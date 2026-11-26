@@ -70,14 +70,3 @@ VerificationTest[
 ]
 
 (* rules give their settings both ways, and their names as "Properties" *)
-VerificationTest[
-	With[{rules = Information[prelude, "Rules"]},
-		{
-			rules["Properties"] === Information[rules, "Properties"] === Keys[First[rules]],
-			AllTrue[rules["Properties"], Function[setting, rules[setting] === Information[rules, setting]]],
-			rules["Prop"]
-		}
-	],
-	{True, True, True},
-	TestID -> "Rules-give-their-settings-both-ways"
-]

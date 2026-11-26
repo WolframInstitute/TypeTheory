@@ -99,10 +99,8 @@ TypeTheoryRules[rules_TypeTheoryRules?rulesQ, changes__Rule] := Failure["Invalid
 	"MessageParameters" -> {{changes}, $ruleSettings}
 |>]
 
-(* the settings of rules, which rules[setting] and Information[rules, setting] give alike, and "Properties" their names *)
-(rules : TypeTheoryRules[settings_Association])["Properties"] /; rulesQ[rules] := Keys[settings]
+(* the value of a setting of rules, which the kernel reads *)
 (rules : TypeTheoryRules[settings_Association])[setting_String] /; rulesQ[rules] := Lookup[settings, setting, Missing["NotAvailable", setting]]
-TypeTheoryRules /: Information[rules : TypeTheoryRules[settings_Association], property_String] /; rulesQ[rules] && (property === "Properties" || KeyExistsQ[settings, property]) := rules[property]
 
 $defaultRules = TypeTheoryRules["CalculusOfInductiveConstructions"]
 

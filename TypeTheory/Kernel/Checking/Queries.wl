@@ -60,6 +60,9 @@ PackageScoped[termSyntax]
 PackageScoped[unnamedEnvironment]
 PackageScoped[declarationOf]
 PackageScoped[checkedQueryTerm]
+PackageScoped[typeAndValueConstants]
+PackageScoped[termAnnotation]
+PackageScoped[termImplementation]
 
 
 (* ::Section:: *)
@@ -95,6 +98,9 @@ NormalForm[term, \"Implementations\" -> True] lets the Wolfram Language compute 
 
 withNormalFormCheck::usage = "withNormalFormCheck[expr] gives {result, redexes}: the result of expr, and the normal forms NormalForm computed while it ran that hold a beta-redex, a function applied to an argument, which no normal form may."
 checkedQueryTerm::usage = "checkedQueryTerm[environment, term, expected, universeParameters] elaborates the TypeTheoryTerm term in environment against expected, or None, and checks it, giving {coreTerm, coreType} as elaborateClosedTerm does."
+typeAndValueConstants::usage = "typeAndValueConstants[environment, term] gives the constants the type and the value of the TypeTheoryTerm term mention, each held."
+termAnnotation::usage = "termAnnotation[environment, term] gives the annotation of the hole or the constant the TypeTheoryTerm term is, or a Failure."
+termImplementation::usage = "termImplementation[environment, term] gives the function that computes the axiom the TypeTheoryTerm term is, or a Failure."
 termEnvironment::usage = "termEnvironment[term] gives the environment of the TypeTheoryTerm term, or the default environment if it has none."
 unnamedEnvironment::usage = "unnamedEnvironment[HoldComplete[term]] gives the environment a term given without one is in, the default environment."
 heldTerm::usage = "heldTerm[term] gives HoldComplete[expr] for the TypeTheoryTerm term holding expr."
@@ -155,15 +161,7 @@ checkedQueryTerm[environment_, term_TypeTheoryTerm, expected_, universeParameter
 
 
 TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "AxiomClosure"] := TypeTheoryAxiomClosure[term]
-TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Constants"] := catchKernelFailure[ReleaseHold /@ typeAndValueConstants[termEnvironment[term], term]]
 TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Holes"] := catchKernelFailure[termHoles[termEnvironment[term], term]]
-TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Annotation"] := catchKernelFailure[termAnnotation[termEnvironment[term], term]]
-TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Implementation"] := catchKernelFailure[termImplementation[termEnvironment[term], term]]
-(* the properties of a term, which Information[term, property] and term[property] give alike *)
-$termProperties = {"AxiomClosure", "Holes", "Constants", "Annotation", "ProofTree", "Implementation", "Expression"}
-TypeTheoryTerm /: Information[TypeTheoryTerm[_, ___], "Properties"] := $termProperties
-TypeTheoryTerm[_, ___]["Properties"] := $termProperties
-(term : TypeTheoryTerm[_, ___])[property_String] /; MemberQ[$termProperties, property] := Information[term, property]
 
 (* the Wolfram Language reading of a term: the expression it is, as it is written, its constants the symbols that name
    them and its data as the Wolfram Language writes them; it evaluates as the result of the function, or is wrapped in
@@ -171,7 +169,6 @@ TypeTheoryTerm[_, ___]["Properties"] := $termProperties
    the two evaluate to the same expression where the term's definitions are the Wolfram Language's *)
 TypeTheoryExpression[term_TypeTheoryTerm] := Replace[termReading[term], HoldComplete[expression_] :> expression]
 TypeTheoryExpression[term_TypeTheoryTerm, wrapper_] := Replace[termReading[term], HoldComplete[expression_] :> wrapper[expression]]
-TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Expression"] := TypeTheoryExpression[term]
 
 (* the reading is of the term as it is written, which TypeTheoryType checks, and of a normal form as it is read back *)
 termReading[term_TypeTheoryTerm] := catchKernelFailure[Replace[wolframReading[heldExpression[term], Join[quotientReadings[termEnvironment[term]], domainReadings[termEnvironment[term]]]], {
@@ -273,7 +270,6 @@ readQ[HoldComplete[expression_]] := FreeQ[
 	{0, Infinity},
 	Heads -> True
 ]
-
 
 
 (* TypeTheoryType holds its argument, an expression of the type theory as a statement of TypeTheoryProof is, or a
@@ -583,55 +579,7 @@ registeredSuccessorQ[environment_, successor_] := Replace[naturalNumberSettings[
 (*Environments as associations*)
 
 
-(* the declaration of a constant, which remembers the environment it was read from: it shows its constants there, and
-   its type and term are terms of it *)
-(environment : TypeTheoryEnvironment[_Symbol])[name_] /; environmentQ[environment] :=
-	rememberDisplayEnvironment[declarationOf[environment, HoldComplete[name], "Display"], environment]
-
-
-(* ::Subsection:: *)
-(*The parts of a declaration*)
-
-
-(* a declaration's name as written, and its type and its term as terms of the environment it was read from, or else of
-   the default environment; an axiom and an inductive type have no term. declaration[property] and
-   Information[declaration, property] give each alike *)
-TypeTheoryDefinition[name_, ___]["Name"] := name
-TypeTheoryTheorem[name_, ___]["Name"] := name
-TypeTheoryAxiom[name_, ___]["Name"] := name
-TypeTheoryInductiveType[name_, ___]["Name"] := name
-TypeTheoryRewriteRule[name_, ___]["Name"] := name
-TypeTheoryRewriteRule[___]["Properties"] := {"Name"}
-TypeTheoryRewriteRule /: Information[declaration : TypeTheoryRewriteRule[___], property : "Name" | "Properties"] := declaration[property]
-
-(declaration : TypeTheoryDefinition[_, Typed[_, type_], ___])["Type"] := declarationTerm[declaration, type]
-(declaration : TypeTheoryDefinition[_, value_, ___])["Type"] := TypeTheoryType[Evaluate[declarationTerm[declaration, value]]]
-(declaration : TypeTheoryDefinition[_, Typed[value_, type_], ___])["Term"] := declarationTerm[declaration, Typed[value, type]]
-(declaration : TypeTheoryDefinition[_, value_, ___])["Term"] := declarationTerm[declaration, value]
-TypeTheoryDefinition[___]["Properties"] := {"Name", "Type", "Term"}
-TypeTheoryDefinition /: Information[declaration : TypeTheoryDefinition[___], property_String] /; MemberQ[Append[declaration["Properties"], "Properties"], property] := declaration[property]
-
-TypeTheoryTheorem[_, proof_TypeTheoryProof, ___]["Type"] := proof["Statement"]
-TypeTheoryTheorem[_, proof_TypeTheoryProof, ___]["Term"] := proof["Term"]
-(declaration : TypeTheoryTheorem[_, statement_, Except[_Rule | _RuleDelayed], ___])["Type"] := declarationTerm[declaration, statement]
-(declaration : TypeTheoryTheorem[_, statement_, term : Except[_Rule | _RuleDelayed], ___])["Term"] := declarationTerm[declaration, Typed[term, statement]]
-TypeTheoryTheorem[___]["Properties"] := {"Name", "Type", "Term"}
-TypeTheoryTheorem /: Information[declaration : TypeTheoryTheorem[___], property_String] /; MemberQ[Append[declaration["Properties"], "Properties"], property] := declaration[property]
-
-(declaration : TypeTheoryAxiom[_, type_, ___])["Type"] := declarationTerm[declaration, type]
-TypeTheoryAxiom[___]["Properties"] := {"Name", "Type"}
-TypeTheoryAxiom /: Information[declaration : TypeTheoryAxiom[___], property_String] /; MemberQ[Append[declaration["Properties"], "Properties"], property] := declaration[property]
-
-(declaration : TypeTheoryInductiveType[_, type_, _List, ___])["Type"] := declarationTerm[declaration, type]
-TypeTheoryInductiveType[___]["Properties"] := {"Name", "Type"}
-TypeTheoryInductiveType /: Information[declaration : TypeTheoryInductiveType[___], property_String] /; MemberQ[Append[declaration["Properties"], "Properties"], property] := declaration[property]
-
-SetAttributes[declarationTerm, HoldRest]
-declarationTerm[declaration_, expression_] := Replace[declarationEnvironment[declaration], {
-	None :> TypeTheoryTerm[expression],
-	environment_ :> TypeTheoryTerm[expression, environment]
-}]
-
+(* environment[name] and the parts of a declaration are in Terms/Properties.wl; what the kernel reads stays here *)
 TypeTheoryEnvironment /: Keys[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := ReleaseHold /@ environmentNames[environment]
 TypeTheoryEnvironment /: Length[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := environmentCount[environment]
 TypeTheoryEnvironment /: KeyExistsQ[environment : TypeTheoryEnvironment[_Symbol]?environmentQ, name_] := constantDeclaredQ[environment, HoldComplete[name]]

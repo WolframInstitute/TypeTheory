@@ -1089,28 +1089,6 @@ VerificationTest[
 
 (* a term, a declaration and a derivation give their properties both ways: object["Properties"] and
    Information[object, "Properties"] are one list, and object[property] and Information[object, property] agree on each *)
-VerificationTest[
-	With[
-		{
-			objects = {
-				TypeTheoryTerm[2 + 3, prelude],
-				prelude["additionZeroRight"],
-				prelude["equalityCongruence"],
-				prelude[NonNegativeIntegers],
-				TypeTheoryAxiom["assumed", 1 + 1 == 2],
-				TypeTheoryProofTree[TypeTheoryTerm["equalityReflexivity"[4], prelude]]
-			}
-		},
-		Function[object, {
-			object["Properties"] === Information[object, "Properties"],
-			! MemberQ[object["Properties"], "Properties"],
-			AllTrue[object["Properties"], Function[property, object[property] === Information[object, property]]]
-		}] /@ objects
-	],
-	ConstantArray[{True, True, True}, 6],
-	TestID -> "Terms-declarations-and-derivations-give-their-properties-both-ways"
-]
-
 (* a quantifier over variables of a domain of the Wolfram Language reads with the domain in an Element of its condition,
    variables of one domain sharing it, as elaboration reads it back; another variable's type is left out, and where the
    environment declares Element, as "ZFC" does, no domain reads so *)
