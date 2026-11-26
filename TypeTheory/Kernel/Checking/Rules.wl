@@ -109,19 +109,3 @@ $defaultRules = TypeTheoryRules["CalculusOfInductiveConstructions"]
 rulesSetting[environment_, setting_String] := First[environmentRules[environment]][setting]
 
 
-TypeTheoryRules /: MakeBoxes[rules : TypeTheoryRules[settings_Association], format : StandardForm | TraditionalForm] /; rulesQ[rules] :=
-	BoxForm`ArrangeSummaryBox[
-		TypeTheoryRules,
-		rules,
-		None,
-		{BoxForm`SummaryItem[{"Name: ", settings["Name"]}]},
-		{
-			BoxForm`SummaryItem[{"Prop: ", settings["Prop"]}],
-			BoxForm`SummaryItem[{"Rewrite rules: ", settings["RewriteRules"]}],
-			BoxForm`SummaryItem[{"Quotients: ", settings["Quotients"]}],
-			BoxForm`SummaryItem[{"Quantities: ", settings["Quantities"]}],
-			BoxForm`SummaryItem[{"Cubical: ", settings["Cubical"]}]
-		},
-		format,
-		"Interpretable" -> Automatic
-	]

@@ -1590,3 +1590,49 @@ derivationBoxes[TypeTheoryProofTree[rule_String, claim_, premises_List], form_] 
 	],
 	StyleBox[Lookup[$ruleLabels, rule, rule], FontSize -> 10]
 }]
+
+
+(* ::Subsection:: *)
+(*Summary boxes of environments and rules*)
+
+
+(* an environment's summary: its counts of constants by kind, its natural numbers and its rules; outside Checking/,
+   since showing an environment decides nothing *)
+TypeTheoryEnvironment /: MakeBoxes[environment : TypeTheoryEnvironment[store_Symbol], format : StandardForm] /; environmentQ[environment] := With[
+	{count = environmentCount[environment], kindCounts = environmentKindCounts[environment], naturalNumbers = store["NaturalNumbers"]},
+	BoxForm`ArrangeSummaryBox[
+		TypeTheoryEnvironment,
+		environment,
+		None,
+		{
+			BoxForm`SummaryItem[{"Constants: ", count}],
+			BoxForm`SummaryItem[{"Theorems: ", Lookup[kindCounts, "Theorem", 0]}]
+		},
+		{
+			BoxForm`SummaryItem[{"Inductive types: ", Lookup[kindCounts, "InductiveType", 0]}],
+			BoxForm`SummaryItem[{"Axioms: ", Lookup[kindCounts, "Axiom", 0]}],
+			BoxForm`SummaryItem[{"Natural numbers: ", If[naturalNumbers === None, "none", HoldForm @@ naturalNumbers["Type"]]}],
+			BoxForm`SummaryItem[{"Rules: ", First[store["Rules"]]["Name"]}]
+		},
+		format,
+		"Interpretable" -> Automatic
+	]
+]
+
+(* rules' summary: their name and settings *)
+TypeTheoryRules /: MakeBoxes[rules : TypeTheoryRules[settings_Association], format : StandardForm | TraditionalForm] /; rulesQ[rules] :=
+	BoxForm`ArrangeSummaryBox[
+		TypeTheoryRules,
+		rules,
+		None,
+		{BoxForm`SummaryItem[{"Name: ", settings["Name"]}]},
+		{
+			BoxForm`SummaryItem[{"Prop: ", settings["Prop"]}],
+			BoxForm`SummaryItem[{"Rewrite rules: ", settings["RewriteRules"]}],
+			BoxForm`SummaryItem[{"Quotients: ", settings["Quotients"]}],
+			BoxForm`SummaryItem[{"Quantities: ", settings["Quantities"]}],
+			BoxForm`SummaryItem[{"Cubical: ", settings["Cubical"]}]
+		},
+		format,
+		"Interpretable" -> Automatic
+	]

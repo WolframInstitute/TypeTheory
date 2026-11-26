@@ -423,23 +423,3 @@ recursionFailure[_, _] := Failure["RecursionLimit", <|
 |>]
 
 
-TypeTheoryEnvironment /: MakeBoxes[environment : TypeTheoryEnvironment[store_Symbol], format : StandardForm] /; environmentQ[environment] := With[
-	{count = environmentCount[environment], kindCounts = environmentKindCounts[environment], naturalNumbers = store["NaturalNumbers"]},
-	BoxForm`ArrangeSummaryBox[
-		TypeTheoryEnvironment,
-		environment,
-		None,
-		{
-			BoxForm`SummaryItem[{"Constants: ", count}],
-			BoxForm`SummaryItem[{"Theorems: ", Lookup[kindCounts, "Theorem", 0]}]
-		},
-		{
-			BoxForm`SummaryItem[{"Inductive types: ", Lookup[kindCounts, "InductiveType", 0]}],
-			BoxForm`SummaryItem[{"Axioms: ", Lookup[kindCounts, "Axiom", 0]}],
-			BoxForm`SummaryItem[{"Natural numbers: ", If[naturalNumbers === None, "none", HoldForm @@ naturalNumbers["Type"]]}],
-			BoxForm`SummaryItem[{"Rules: ", First[store["Rules"]]["Name"]}]
-		},
-		format,
-		"Interpretable" -> Automatic
-	]
-]
