@@ -1174,3 +1174,35 @@ VerificationTest[
 	},
 	TestID -> "Fast-propositionTypeQ-matches-propositionQ-and-handles-aliases-cubical-and-deep-Pi-chains"
 ]
+
+(* a term, a declaration and a derivation give their properties both ways: object["Properties"] and
+   Information[object, "Properties"] are one list, and object[property] and Information[object, property] agree on each *)
+VerificationTest[
+	With[
+		{
+			objects = {
+				TypeTheoryTerm[2 + 3, prelude],
+				prelude["additionZeroRight"],
+				prelude["equalityCongruence"],
+				prelude[NonNegativeIntegers],
+				TypeTheoryAxiom["assumed", 1 + 1 == 2],
+				TypeTheoryProofTree[TypeTheoryTerm["equalityReflexivity"[4], prelude]]
+			}
+		},
+		Function[object, {
+			object["Properties"] === Information[object, "Properties"],
+			! MemberQ[object["Properties"], "Properties"],
+			AllTrue[object["Properties"], Function[property, object[property] === Information[object, property]]]
+		}] /@ objects
+	],
+	ConstantArray[{True, True, True}, 6],
+	TestID -> "Terms-declarations-and-derivations-give-their-properties-both-ways"
+]
+
+VerificationTest[
+	With[{tree = TypeTheoryProofTree[TypeTheoryTerm["equalityReflexivity"[4], prelude]]},
+		{tree["Properties"], tree["Rule"], Head[tree["Claim"]], tree["Premises"]}
+	],
+	{{"Rule", "Claim", "Premises"}, "equalityReflexivity", TypeTheoryTerm, {}},
+	TestID -> "A-derivation-gives-its-rule-claim-and-premises"
+]

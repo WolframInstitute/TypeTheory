@@ -159,6 +159,12 @@ TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Constants"] := cat
 TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Holes"] := catchKernelFailure[termHoles[termEnvironment[term], term]]
 TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Annotation"] := catchKernelFailure[termAnnotation[termEnvironment[term], term]]
 TypeTheoryProofTree[term : TypeTheoryTerm[_, ___]] := catchKernelFailure[proofTree[termEnvironment[term], term]]
+(* the parts of a derivation, which tree[property] and Information[tree, property] give alike *)
+TypeTheoryProofTree[rule_String, _, _List]["Rule"] := rule
+TypeTheoryProofTree[_String, claim_, _List]["Claim"] := claim
+TypeTheoryProofTree[_String, _, premises_List]["Premises"] := premises
+TypeTheoryProofTree[_String, _, _List]["Properties"] := {"Rule", "Claim", "Premises"}
+TypeTheoryProofTree /: Information[tree : TypeTheoryProofTree[_String, _, _List], property : "Rule" | "Claim" | "Premises" | "Properties"] := tree[property]
 TypeTheoryProof /: Information[proof : TypeTheoryProof[_Association], "ProofTree"] := TypeTheoryProofTree[proof]
 (* a proof, by its term; an unfinished proof by the term built so far, each open goal a leaf whose rule is the hole's
    name, ?1 for the first goal listed, and whose claim is the goal, its hypotheses and what is left to prove, as the hole
@@ -178,7 +184,11 @@ TypeTheoryProofTree[TypeTheoryProof[data_Association]] := catchKernelFailure @ I
 $openGoalLeaves = <||>
 TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "ProofTree"] := TypeTheoryProofTree[term]
 TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Implementation"] := catchKernelFailure[termImplementation[termEnvironment[term], term]]
-TypeTheoryTerm /: Information[TypeTheoryTerm[_, ___], "Properties"] := {"AxiomClosure", "Holes", "Constants", "Annotation", "ProofTree", "Implementation", "Expression"}
+(* the properties of a term, which Information[term, property] and term[property] give alike *)
+$termProperties = {"AxiomClosure", "Holes", "Constants", "Annotation", "ProofTree", "Implementation", "Expression"}
+TypeTheoryTerm /: Information[TypeTheoryTerm[_, ___], "Properties"] := $termProperties
+TypeTheoryTerm[_, ___]["Properties"] := $termProperties
+(term : TypeTheoryTerm[_, ___])[property_String] /; MemberQ[$termProperties, property] := Information[term, property]
 
 (* the Wolfram Language reading of a term: the expression it is, as it is written, its constants the symbols that name
    them and its data as the Wolfram Language writes them; it evaluates as the result of the function, or is wrapped in
@@ -584,30 +594,37 @@ registeredSuccessorQ[environment_, successor_] := Replace[naturalNumberSettings[
 
 
 (* a declaration's name as written, and its type and its term as terms of the environment it was read from, or else of
-   the default environment; an axiom and an inductive type have no term *)
+   the default environment; an axiom and an inductive type have no term. declaration[property] and
+   Information[declaration, property] give each alike *)
 TypeTheoryDefinition[name_, ___]["Name"] := name
 TypeTheoryTheorem[name_, ___]["Name"] := name
 TypeTheoryAxiom[name_, ___]["Name"] := name
 TypeTheoryInductiveType[name_, ___]["Name"] := name
 TypeTheoryRewriteRule[name_, ___]["Name"] := name
+TypeTheoryRewriteRule[___]["Properties"] := {"Name"}
+TypeTheoryRewriteRule /: Information[declaration : TypeTheoryRewriteRule[___], property : "Name" | "Properties"] := declaration[property]
 
 (declaration : TypeTheoryDefinition[_, Typed[_, type_], ___])["Type"] := declarationTerm[declaration, type]
 (declaration : TypeTheoryDefinition[_, value_, ___])["Type"] := TypeTheoryType[Evaluate[declarationTerm[declaration, value]]]
 (declaration : TypeTheoryDefinition[_, Typed[value_, type_], ___])["Term"] := declarationTerm[declaration, Typed[value, type]]
 (declaration : TypeTheoryDefinition[_, value_, ___])["Term"] := declarationTerm[declaration, value]
-TypeTheoryDefinition[___]["Properties"] := {"Name", "Type", "Term", "Properties"}
+TypeTheoryDefinition[___]["Properties"] := {"Name", "Type", "Term"}
+TypeTheoryDefinition /: Information[declaration : TypeTheoryDefinition[___], property_String] /; MemberQ[Append[declaration["Properties"], "Properties"], property] := declaration[property]
 
 TypeTheoryTheorem[_, proof_TypeTheoryProof, ___]["Type"] := proof["Statement"]
 TypeTheoryTheorem[_, proof_TypeTheoryProof, ___]["Term"] := proof["Term"]
 (declaration : TypeTheoryTheorem[_, statement_, Except[_Rule | _RuleDelayed], ___])["Type"] := declarationTerm[declaration, statement]
 (declaration : TypeTheoryTheorem[_, statement_, term : Except[_Rule | _RuleDelayed], ___])["Term"] := declarationTerm[declaration, Typed[term, statement]]
-TypeTheoryTheorem[___]["Properties"] := {"Name", "Type", "Term", "Properties"}
+TypeTheoryTheorem[___]["Properties"] := {"Name", "Type", "Term"}
+TypeTheoryTheorem /: Information[declaration : TypeTheoryTheorem[___], property_String] /; MemberQ[Append[declaration["Properties"], "Properties"], property] := declaration[property]
 
 (declaration : TypeTheoryAxiom[_, type_, ___])["Type"] := declarationTerm[declaration, type]
-TypeTheoryAxiom[___]["Properties"] := {"Name", "Type", "Properties"}
+TypeTheoryAxiom[___]["Properties"] := {"Name", "Type"}
+TypeTheoryAxiom /: Information[declaration : TypeTheoryAxiom[___], property_String] /; MemberQ[Append[declaration["Properties"], "Properties"], property] := declaration[property]
 
 (declaration : TypeTheoryInductiveType[_, type_, _List, ___])["Type"] := declarationTerm[declaration, type]
-TypeTheoryInductiveType[___]["Properties"] := {"Name", "Type", "Properties"}
+TypeTheoryInductiveType[___]["Properties"] := {"Name", "Type"}
+TypeTheoryInductiveType /: Information[declaration : TypeTheoryInductiveType[___], property_String] /; MemberQ[Append[declaration["Properties"], "Properties"], property] := declaration[property]
 
 SetAttributes[declarationTerm, HoldRest]
 declarationTerm[declaration_, expression_] := Replace[declarationEnvironment[declaration], {

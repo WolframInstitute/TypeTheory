@@ -20,7 +20,7 @@ RelatedTutorials: [RulesAndComputation, HomotopyTypeTheory, Quantities, CubicalT
 
 - The rules are what the kernel allows and computes; the declarations of an environment are what it assumes. Every environment carries the rules it was started with and checks each declaration and term by them.
 - <code>[TypeTheoryEnvironment]()[*rules*]</code> gives the environment with no constants that follows *rules*, the same one each time, and <code>[TypeTheoryEnvironment]()[*rules*, {*declaration1*, ...}]</code> extends it. Every environment made from it follows the same rules, and <code>[Information]()[*env*, "Rules"]</code> gives them.
-- <code>*rules*[*setting*]</code> gives the value of a setting. Each setting is [True]() or [False]():
+- <code>*rules*[*setting*]</code> gives the value of a setting, as <code>[Information]()[*rules*, *setting*]</code> does, and <code>*rules*["Properties"]</code> the names of the settings. Each setting is [True]() or [False]():
 
 | setting | CalculusOfInductiveConstructions | MartinLofTypeTheory | CubicalTypeTheory |
 | --- | --- | --- | --- |

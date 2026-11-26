@@ -180,7 +180,7 @@ VerificationTest[
 			prelude["equalityCongruence"]["Properties"]
 		}
 	],
-	{{"Name", "Type", "Term", "Properties"}, "naturalNumberEqualityDecidable", True, True, True, {"Name", "Type", "Term", "Properties"}},
+	{{"Name", "Type", "Term"}, "naturalNumberEqualityDecidable", True, True, True, {"Name", "Type", "Term"}},
 	TestID -> "A-declaration-gives-its-name-type-and-term"
 ]
 
