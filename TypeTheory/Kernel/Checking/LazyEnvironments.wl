@@ -1318,27 +1318,17 @@ writePartitionedBlocks[stream_, items_List, blockSize_Integer, wrap_] := Module[
 	{Developer`ToPackedArray[ranges], ByteArray[Catenate[Normal /@ digests]]}
 ]
 
-buildDepBlock[localIds_List, effectiveRecords_List, nameToId_Association] := Module[
-	{stmtOffsets = {1}, stmtTargets = {}, proofOffsets = {1}, proofTargets = {}, sNames, pNames, sIds, pIds},
-	Do[
-		{sNames, pNames} = recordDependencyNames[rec];
-		sIds = Sort[DeleteDuplicates[DeleteCases[Lookup[nameToId, sNames, 0], 0]]];
-		pIds = Sort[DeleteDuplicates[DeleteCases[Lookup[nameToId, pNames, 0], 0]]];
-		AppendTo[stmtTargets, sIds];
-		AppendTo[stmtOffsets, Last[stmtOffsets] + Length[sIds]];
-		AppendTo[proofTargets, pIds];
-		AppendTo[proofOffsets, Last[proofOffsets] + Length[pIds]],
-		{rec, effectiveRecords}
-	];
+buildDepBlock[localIds_List, effectiveRecords_List, nameToId_Association] := With[
+	{ids = Map[Function[record, Map[Function[used, Sort[DeleteDuplicates[DeleteCases[Lookup[nameToId, used, 0], 0]]]], recordDependencyNames[record]]], effectiveRecords]},
 	<|
-		"StmtOffsets" -> Developer`ToPackedArray[stmtOffsets],
-		"StmtTargets" -> Developer`ToPackedArray[Catenate[stmtTargets]],
-		"ProofOffsets" -> Developer`ToPackedArray[proofOffsets],
-		"ProofTargets" -> Developer`ToPackedArray[Catenate[proofTargets]]
+		"StmtOffsets" -> Developer`ToPackedArray[Accumulate[Prepend[Map[Length, Map[First, ids]], 1]]],
+		"StmtTargets" -> Developer`ToPackedArray[Catenate[Map[First, ids]]],
+		"ProofOffsets" -> Developer`ToPackedArray[Accumulate[Prepend[Map[Length, Map[Last, ids]], 1]]],
+		"ProofTargets" -> Developer`ToPackedArray[Catenate[Map[Last, ids]]]
 	|>
 ]
 
-(* Compute exact WXF-identical record hashes (or Format 1 hashes when cubicalSystem is present) *)
+(* Compute exact WXF-identical record hashes (or those of a WXF file of "FormatVersion" 1 when cubicalSystem is present) *)
 computeTTERecordHashes[names_List, encoded_List, stmtRows_List, proofRows_List, leaves_List, labels_List, hasCubical_] := Module[
 	{allRows, depths, rowPrints, refRecords},
 	If[names === {}, Return[<||>, Module]];
@@ -1949,6 +1939,13 @@ flushWriterProofNodes[writer_Symbol, force_] := Module[{bs = writer["BlockSizes"
    and rewrite those > 2^40 entries in ProofStream blocks + DirBuffer to stmtNodeCount + (id - 2^40) on close! *)
 $streamProofTag = 2^40
 
+(* the dependency entries of a record, of its statement and of its proof: the sorted ids of the constants it uses that
+   the file has, and the names of those it does not *)
+recordDependencyEntries[effective_, nameToId_] := Map[
+	Function[used, {Sort[DeleteDuplicates[DeleteCases[Lookup[nameToId, used, 0], 0]]], Select[used, Function[name, ! KeyExistsQ[nameToId, name]]]}],
+	recordDependencyNames[effective]
+]
+
 writeTTEBatch[writer_Symbol, records_Association] := catchKernelFailure @ Block[
 	{
 		$f3NodeIndex = writer["StmtNodeIndex"], $f3SharedStmtIndex = <||>, $f3LocalNodeRow = <||>, $f3NodeCount = writer["StmtNodeCount"],
@@ -1962,7 +1959,7 @@ writeTTEBatch[writer_Symbol, records_Association] := catchKernelFailure @ Block[
 		includeProofs = writer["IncludeProofs"], bs = writer["BlockSizes"], maxDedupe = writer["MaxDedupeNodes"],
 		names = Keys[records], recs = Values[records], encoded, stmtRows, cubicalPairs, proofRows,
 		sLeaves1, sLabels1, sLeaves2, sLabels2, newLeaves, newLabels,
-		proofCount = writer["ProofNodeCount"], sNames, pNames, sIds, pIds,
+		proofCount = writer["ProofNodeCount"],
 		nameToId = writer["NameToId"], startId = Length[writer["Names"]], batchHashes
 	},
 	If[TrueQ[writer["Closed"]], kernelFailure["WriterClosed", "The TTE writer is already closed.", {}]];
@@ -2017,16 +2014,17 @@ writeTTEBatch[writer_Symbol, records_Association] := catchKernelFailure @ Block[
 	Do[
 		With[{n = names[[i]], e = encoded[[i]]},
 			If[e["Kind"] === "RewriteRule", writer["RewriteRuleIndex"] = Merge[{writer["RewriteRuleIndex"], <|e["Effective"]["Head"] -> {n}|>}, Apply[Join]]];
-			If[KeyExistsQ[e["Effective"], "Overloads"], writer["OverloadIndex"] = Merge[{writer["OverloadIndex"], <|e["Effective"]["Overloads"] -> {n}|>}, Apply[Join]]];
-			If[ TrueQ[writer["IncludeDependencies"]],
-				{sNames, pNames} = recordDependencyNames[e["Effective"]];
-				sIds = Sort[DeleteDuplicates[DeleteCases[Lookup[nameToId, sNames, 0], 0]]];
-				pIds = Sort[DeleteDuplicates[DeleteCases[Lookup[nameToId, pNames, 0], 0]]];
-				writer["DepStmtBuf"] = Append[writer["DepStmtBuf"], {sIds, Select[sNames, Function[depN, ! KeyExistsQ[nameToId, depN]]]}];
-				writer["DepProofBuf"] = Append[writer["DepProofBuf"], {pIds, Select[pNames, Function[depN, ! KeyExistsQ[nameToId, depN]]]}]
-			]
+			If[KeyExistsQ[e["Effective"], "Overloads"], writer["OverloadIndex"] = Merge[{writer["OverloadIndex"], <|e["Effective"]["Overloads"] -> {n}|>}, Apply[Join]]]
 		],
 		{i, Length[names]}
+	];
+	(* the batch's dependency entries, its statements' and its proofs', joined to the buffers once: appending each one
+	   copied the buffer, which made a batch quadratic in its records *)
+	If[ TrueQ[writer["IncludeDependencies"]],
+		With[{entries = Map[Function[e, recordDependencyEntries[e["Effective"], nameToId]], encoded]},
+			writer["DepStmtBuf"] = Join[writer["DepStmtBuf"], Map[First, entries]];
+			writer["DepProofBuf"] = Join[writer["DepProofBuf"], Map[Last, entries]]
+		]
 	];
 	(* Incrementally flush newly interned leaves, labels, cubical pairs, nodes, metadata, and deps *)
 	newLeaves = Join[sLeaves1, sLeaves2];
