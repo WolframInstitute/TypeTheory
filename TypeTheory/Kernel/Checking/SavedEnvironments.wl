@@ -41,8 +41,8 @@ file is read held, with BinaryDeserialize[bytes, HoldComplete], and nothing in i
 every symbol it holds outside HoldComplete and HoldForm, keys included, must be one of those a saved environment is
 written with, its packed integer arrays aside, and then every row must name earlier rows only, every name must be a
 name, and the records and settings may hold only core terms and inert data, and annotations only data, so that no
-code a file carries can run. Format 2 is that of tables: the rows are checked at once, as integers, and their terms
-built a depth at a time, where a file of format 1, still read, has each row checked and built on its own.
+code a file carries can run. A WXF file of "FormatVersion" 2 is one of tables: the rows are checked at once, as integers,
+and their terms built a depth at a time, where one of version 1, still read, has each row checked and built on its own.
 
 The paclet's own library environments are saved in its Environments directory when it is released, and read
 from there when they are first asked for if the kernel that wrote them is the one loading them; otherwise they
@@ -151,7 +151,7 @@ TypeTheoryEnvironment /: Export[file : (_String | File[_String]), environment : 
 	saveEnvironment[Replace[file, File[path_] :> path], environment]
 TypeTheoryEnvironment /: Export[file : (_String | File[_String]), environment : TypeTheoryEnvironment[_Symbol]?environmentQ, "WXF"] :=
 	saveEnvironment[Replace[file, File[path_] :> path], environment]
-(* Format 3 is the TTE format of Import and Export, whose converter Formats/EnvironmentFiles.wl registers. Wolfram 15 takes a
+(* TTE is the TTE format of Import and Export, whose converter Formats/EnvironmentFiles.wl registers. Wolfram 15 takes a
    registered format by its name, not by the extension of a file, so a .tte file and "FormatVersion" -> 3 name it here;
    Export[file, environment, "TTE"] goes to the converter itself. *)
 TypeTheoryEnvironment /: Export[file : (_String | File[_String]), environment : TypeTheoryEnvironment[_Symbol]?environmentQ, options : (_Rule | _RuleDelayed) ...] /; ToLowerCase[FileExtension[file]] === "tte" :=
@@ -559,7 +559,7 @@ TypeTheoryEnvironment[File[file_String], options : OptionsPattern[loadEnvironmen
 	OptionValue[loadEnvironment, {options}, "Check"]
 ]
 
-loadEnvironment[file_String, check_] /; format3FileQ[file] := loadFormat3Environment[file, check]
+loadEnvironment[file_String, check_] /; tteFileQ[file] := loadTTEEnvironment[file, check]
 loadEnvironment[file_String, check_] := Block[{loadData = readEnvironmentFile[file], loadBase, loaded},
 	If[ loadData["KernelHash"] =!= $kernelHash && ! TrueQ[check],
 		kernelFailure[

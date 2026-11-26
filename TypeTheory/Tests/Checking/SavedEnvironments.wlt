@@ -388,7 +388,7 @@ VerificationTest[
 
 (* Cross-record pointer duplication between a constructor (original pointers) and its kernel-generated
    recursor (rebuilt pointers): a 35-deep (2^35-leaf) shared-DAG parameterized inductive type must
-   compute Signature, export/reload Format 2 .wxf and Format 3 .tte with identical content hashes,
+   compute Signature, export/reload .wxf and .tte with identical content hashes,
    and encode unseeded CompiledKernel environmentInput without exponential SameQ fallback. *)
 VerificationTest[
 	Block[{WolframInstitute`TypeTheory`PackageScope`$hashConsMode = "Adaptive"},

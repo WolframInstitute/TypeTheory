@@ -1,6 +1,6 @@
 (* ::Package:: *)
 
-(* Tests for Format 3 (.tte) single-file seekable lazy environments: round-trip parity with Format 2,
+(* Tests for TTE (.tte) single-file seekable lazy environments: round-trip parity with WXF files,
    zero proof I/O on statement/type/signature/overlay queries, all 11 constant kinds + cubical systems,
    statement-only cuts, streaming batch writer with multi-block chunking, FD pool & on-disk change guards,
    and trust-boundary forgery/tampering rejections.
@@ -20,8 +20,8 @@ sym[name_String] := Symbol[pkg <> name]
 prelude = TypeTheoryEnvironment["Prelude"]
 arithmetic = Append[prelude, TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]]
 
-(* Helper to rewrite a Format 3 file's section/meta/manifest with valid SHA-256s for forgery tests *)
-rewriteFormat3File[srcFile_String, dstFile_String, transform_] := Module[
+(* Helper to rewrite a TTE file's section/meta/manifest with valid SHA-256s for forgery tests *)
+rewriteTTEFile[srcFile_String, dstFile_String, transform_] := Module[
 	{
 		raw = Normal[ReadByteArray[srcFile]], fileSize, headerBytes, header,
 		metaBytes, meta, manBytes, manifest, dirBytes, sectionDir,
@@ -32,7 +32,7 @@ rewriteFormat3File[srcFile_String, dstFile_String, transform_] := Module[
 	},
 	fileSize = Length[raw];
 	headerBytes = ByteArray[Take[raw, {fileSize - 255, fileSize}]];
-	header = sym["decodeFormat3Header"][headerBytes, srcFile];
+	header = sym["decodeTTEHeader"][headerBytes, srcFile];
 	readRaw = Function[{o, l}, ByteArray[Take[raw, {o + 1, o + l}]]];
 	meta = BinaryDeserialize[readRaw[header["MetaOffset"], header["MetaLength"]]];
 	manifest = BinaryDeserialize[readRaw[header["ManifestOffset"], header["ManifestLength"]]];
@@ -78,7 +78,7 @@ rewriteFormat3File[srcFile_String, dstFile_String, transform_] := Module[
 	newManOff = StreamPosition[outStream];
 	newManDig = sym["sha256Bytes"][newManBytes];
 	BinaryWrite[outStream, newManBytes];
-	newHeader = sym["encodeFormat3Header"][Join[newState["Header"], <|
+	newHeader = sym["encodeTTEHeader"][Join[newState["Header"], <|
 		"SectionDirOffset" -> newDirOff,
 		"SectionDirLength" -> Length[newDirBytes],
 		"MetaOffset" -> newMetaOff,
@@ -95,7 +95,7 @@ rewriteFormat3File[srcFile_String, dstFile_String, transform_] := Module[
 
 
 (* ::Section:: *)
-(*Round-Trip, Format 2 Hash Parity, and Auto-Detection*)
+(*Round-Trip, WXF Hash Parity, and Auto-Detection*)
 
 
 VerificationTest[
@@ -106,7 +106,7 @@ VerificationTest[
 	},
 	(* through the TTE format of Import and Export, Export gives the file name, as it does for every format *)
 	{tteFile["arith"], tteFile["arith_standalone"], wxfFile["arith_f3"]},
-	TestID -> "Export-writes-Format-3-by-extension-and-FormatVersion-option"
+	TestID -> "Export-writes-TTE-by-extension-and-FormatVersion-option"
 ]
 
 VerificationTest[
@@ -131,7 +131,7 @@ VerificationTest[
 		}
 	],
 	{True, True, True, 3, 3, False, True, True, True, True, True, True, True},
-	TestID -> "Format-3-matches-Format-2-content-hash-and-all-queries-with-magic-auto-detect"
+	TestID -> "TTE-matches-WXF-content-hash-and-all-queries-with-magic-auto-detect"
 ]
 
 VerificationTest[
@@ -147,7 +147,7 @@ VerificationTest[
 		}
 	],
 	{True, True, True, True},
-	TestID -> "TypeTheoryCheck-verifies-Format-3-environments-compiled-and-symbolic"
+	TestID -> "TypeTheoryCheck-verifies-TTE-environments-compiled-and-symbolic"
 ]
 
 
@@ -207,7 +207,7 @@ VerificationTest[
 		}
 	],
 	{True, True, True},
-	TestID -> "Format-3-round-trips-cubical-systems-with-matching-hash-and-check"
+	TestID -> "TTE-round-trips-cubical-systems-with-matching-hash-and-check"
 ]
 
 VerificationTest[
@@ -234,7 +234,7 @@ VerificationTest[
 		}
 	],
 	{True, True, True, True, True, True},
-	TestID -> "Format-3-round-trips-rewrite-rules-and-annotations-cleanly"
+	TestID -> "TTE-round-trips-rewrite-rules-and-annotations-cleanly"
 ]
 
 
@@ -245,7 +245,7 @@ VerificationTest[
 VerificationTest[
 	Module[{fFull = tteFile["arith_standalone"], fOptCut = tteFile["opt_cut"], fZeroCut = tteFile["zero_cut"], loadedOpt, loadedZero, extCut},
 		Export[fOptCut, arithmetic, "Standalone" -> True, "IncludeProofs" -> False];
-		sym["cutFormat3StatementFile"][fFull, fZeroCut];
+		sym["cutTTEStatementFile"][fFull, fZeroCut];
 		loadedOpt = TypeTheoryEnvironment[File[fOptCut]];
 		loadedZero = TypeTheoryEnvironment[File[fZeroCut]];
 		(* Overlay on statement-only cut uses preserved CSR DepBlocks for O(cone) CompiledKernel check *)
@@ -319,7 +319,7 @@ VerificationTest[
 			"StmtNode" -> 16, "ProofNode" -> 16, "Leaf" -> 8, "Label" -> 8,
 			"RecordMeta" -> 7, "RecordDir" -> 11, "NameBucket" -> 9, "Cubical" -> 8
 		|>;
-		writer = sym["openFormat3Writer"][file,
+		writer = sym["openTTEWriter"][file,
 			"Rules" -> Information[arithmetic, "Rules"],
 			"Base" -> None,
 			"NaturalNumbers" -> First[arithmetic]["NaturalNumbers"],
@@ -329,10 +329,10 @@ VerificationTest[
 		allNames = sym["environmentNames"][arithmetic];
 		batchChunks = Partition[allNames, UpTo[23]];
 		Do[
-			sym["writeFormat3Batch"][writer, AssociationMap[Function[n, sym["constantRecord"][arithmetic, n]], chunk]],
+			sym["writeTTEBatch"][writer, AssociationMap[Function[n, sym["constantRecord"][arithmetic, n]], chunk]],
 			{chunk, batchChunks}
 		];
-		sym["closeFormat3Writer"][writer];
+		sym["closeTTEWriter"][writer];
 		loaded = TypeTheoryEnvironment[File[file]];
 		WolframInstitute`TypeTheory`PackageScope`$lazyProofBlockReadCount = 0;
 		TypeTheoryType[TwoPlusTwo, loaded];
@@ -347,7 +347,7 @@ VerificationTest[
 		}
 	],
 	{True, True, True, True, 0, True},
-	TestID -> "Streaming-batch-writer-with-small-blocks-round-trips-and-matches-Format-2-hash"
+	TestID -> "Streaming-batch-writer-with-small-blocks-round-trips-and-matches-WXF-hash"
 ]
 
 
@@ -387,7 +387,7 @@ VerificationTest[
 		}
 	],
 	{True, True, True},
-	TestID -> "Format-3-decodes-deep-terms-and-shared-DAGs-without-hitting-RecursionLimit"
+	TestID -> "TTE-decodes-deep-terms-and-shared-DAGs-without-hitting-RecursionLimit"
 ]
 
 
@@ -404,7 +404,7 @@ VerificationTest[
 		TypeTheoryEnvironment[File[bad]]["Tag"]
 	],
 	"SavedEnvironmentInvalid",
-	TestID -> "Tampered-Format-3-header-is-refused-on-open"
+	TestID -> "Tampered-TTE-header-is-refused-on-open"
 ]
 
 (* 2. Flip a byte inside a lazily loaded ProofNodeBlock -> opens fine, fails on first proof touch *)
@@ -412,7 +412,7 @@ VerificationTest[
 	Module[{src = tteFile["arith_standalone"], bad = tteFile["bad_proof_block"], raw, fileSize, header, sectionDir, pOff, pLen, loaded, typeOK, err},
 		raw = Normal[ReadByteArray[src]];
 		fileSize = Length[raw];
-		header = sym["decodeFormat3Header"][ByteArray[Take[raw, {fileSize - 255, fileSize}]], src];
+		header = sym["decodeTTEHeader"][ByteArray[Take[raw, {fileSize - 255, fileSize}]], src];
 		sectionDir = BinaryDeserialize[ByteArray[Take[raw, {header["SectionDirOffset"] + 1, header["SectionDirOffset"] + header["SectionDirLength"]}]]];
 		{pOff, pLen} = First[sectionDir["ProofNodeBlocks"]];
 		raw[[pOff + Quotient[pLen, 2]]] = BitXor[raw[[pOff + Quotient[pLen, 2]]], 1];
@@ -433,7 +433,7 @@ VerificationTest[
 		Block[{evilCall},
 			SetAttributes[evilCall, HoldAll];
 			evilCall[x_] := AppendTo[calls, x];
-			rewriteFormat3File[tteFile["arith"], bad, Function[st,
+			rewriteTTEFile[tteFile["arith"], bad, Function[st,
 				Append[st, "RawMetaBytes" -> BinarySerialize[Unevaluated[Association[
 					"Format" -> "TypeTheoryEnvironment", "FormatVersion" -> 3, "KernelHash" -> "",
 					"Rules" -> evilCall[1], "Base" -> None, "NaturalNumbers" -> None,
@@ -446,7 +446,7 @@ VerificationTest[
 		]
 	],
 	{True, "SavedEnvironmentInvalid", {}},
-	TestID -> "Crafted-Format-3-Meta-carrying-code-is-refused-without-evaluating-it"
+	TestID -> "Crafted-TTE-Meta-carrying-code-is-refused-without-evaluating-it"
 ]
 
 (* 4. Crafted SectionDirectory carrying code in key (even with valid SHA-256!) -> refused without running code *)
@@ -455,7 +455,7 @@ VerificationTest[
 		Block[{evilDirCall},
 			SetAttributes[evilDirCall, HoldAll];
 			evilDirCall[x_] := AppendTo[calls, x];
-			rewriteFormat3File[tteFile["arith"], bad, Function[st,
+			rewriteTTEFile[tteFile["arith"], bad, Function[st,
 				Append[st, "RawSectionDirBytes" -> BinarySerialize[Unevaluated[Association[evilDirCall[99] -> {8, 8}]]]]
 			]];
 			res = TypeTheoryEnvironment[File[bad]];
@@ -463,7 +463,7 @@ VerificationTest[
 		]
 	],
 	{True, "SavedEnvironmentInvalid", {}},
-	TestID -> "Crafted-Format-3-SectionDirectory-carrying-code-is-refused-without-evaluating-it"
+	TestID -> "Crafted-TTE-SectionDirectory-carrying-code-is-refused-without-evaluating-it"
 ]
 
 (* 4b. Crafted Manifest carrying unevaluated compound ByteArray[evilCall[...]] (even with valid SHA-256!) -> refused without running code *)
@@ -472,7 +472,7 @@ VerificationTest[
 		Block[{evilManCall},
 			SetAttributes[evilManCall, HoldAll];
 			evilManCall[x_] := AppendTo[calls, x];
-			rewriteFormat3File[tteFile["arith"], bad, Function[st,
+			rewriteTTEFile[tteFile["arith"], bad, Function[st,
 				Append[st, "RawManifestBytes" -> BinarySerialize[Unevaluated[Association["SectionDirectory" -> ByteArray[evilManCall[42]]]]]]
 			]];
 			res = TypeTheoryEnvironment[File[bad]];
@@ -480,13 +480,13 @@ VerificationTest[
 		]
 	],
 	{True, "SavedEnvironmentInvalid", {}},
-	TestID -> "Crafted-Format-3-Manifest-with-unevaluated-compound-ByteArray-is-refused-without-evaluating-it"
+	TestID -> "Crafted-TTE-Manifest-with-unevaluated-compound-ByteArray-is-refused-without-evaluating-it"
 ]
 
 (* 5. Forged DAG cycle / self-reference in NodeBlock (with valid SHA-256!) -> rejected by lazy DAG decoder *)
 VerificationTest[
 	Module[{bad = tteFile["bad_dag_cycle"], loaded, err},
-		rewriteFormat3File[tteFile["arith"], bad, Function[st,
+		rewriteTTEFile[tteFile["arith"], bad, Function[st,
 			Module[{entries = st["SectionDirectory"]["NodeBlocks"], mat},
 				mat = Normal[BinaryDeserialize[st["ReadRaw"][entries[[1, 1]], entries[[1, 2]]]]];
 				(* Make row 1 reference itself (row 1 -> row 1 cycle!) *)
@@ -505,7 +505,7 @@ VerificationTest[
 (* 6. Forged RewriteRuleIndex pointing to non-RewriteRule constant (valid SHA-256!) -> rejected on fetch and check *)
 VerificationTest[
 	Module[{bad = tteFile["bad_rw_index"], loaded, fetchErr, checkErr},
-		rewriteFormat3File[tteFile["arith"], bad, Function[st,
+		rewriteTTEFile[tteFile["arith"], bad, Function[st,
 			Append[st, "Meta" -> Append[st["Meta"], "RewriteRuleIndex" -> <|HoldComplete[TwoPlusTwo] -> {HoldComplete[TwoPlusTwo]}|>]]
 		]];
 		loaded = TypeTheoryEnvironment[File[bad]];
@@ -520,7 +520,7 @@ VerificationTest[
 (* 7. Forged OverloadIndex pointing to constant without Overloads (valid SHA-256!) -> rejected on fetch and check *)
 VerificationTest[
 	Module[{bad = tteFile["bad_overload_index"], loaded, fetchErr, checkErr},
-		rewriteFormat3File[tteFile["arith"], bad, Function[st,
+		rewriteTTEFile[tteFile["arith"], bad, Function[st,
 			Append[st, "Meta" -> Append[st["Meta"], "OverloadIndex" -> <|HoldComplete[Plus] -> {HoldComplete[TwoPlusTwo]}|>]]
 		]];
 		loaded = TypeTheoryEnvironment[File[bad]];
@@ -535,7 +535,7 @@ VerificationTest[
 (* 8. Forged CSR DepBlocks omitting a dependency (valid SHA-256!) -> rejected by TypeTheoryCheck *)
 VerificationTest[
 	Module[{bad = tteFile["bad_deps"], loaded, checkErr},
-		rewriteFormat3File[tteFile["arith"], bad, Function[st,
+		rewriteTTEFile[tteFile["arith"], bad, Function[st,
 			Module[{entries = st["SectionDirectory"]["DepBlocks"], dep},
 				dep = BinaryDeserialize[st["ReadRaw"][entries[[1, 1]], entries[[1, 2]]]];
 				dep["StmtOffsets"] = Developer`ToPackedArray[ConstantArray[1, Length[dep["StmtOffsets"]]]];
@@ -556,7 +556,7 @@ VerificationTest[
 (* 9. Different KernelHash refused on Check -> False, accepted on Check -> True *)
 VerificationTest[
 	Module[{bad = tteFile["other_kernel"], errUnchecked, okChecked},
-		rewriteFormat3File[tteFile["arith"], bad, Function[st,
+		rewriteTTEFile[tteFile["arith"], bad, Function[st,
 			Append[st, "Meta" -> Append[st["Meta"], "KernelHash" -> "0000000000000000000000000000000000000000000000000000000000000000"]]
 		]];
 		errUnchecked = TypeTheoryEnvironment[File[bad]];

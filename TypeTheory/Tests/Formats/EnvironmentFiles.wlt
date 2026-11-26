@@ -1,6 +1,6 @@
 (* ::Package:: *)
 
-(* Tests for Formats/EnvironmentFiles.wl: Format 3 environment files as the TTE format of Import and Export, registered
+(* Tests for Formats/EnvironmentFiles.wl: TTE environment files as the TTE format of Import and Export, registered
    with ImportExport`RegisterImport and ImportExport`RegisterExport when the paclet loads.
    Run with: wolframscript -f scripts/run_tests.wls TypeTheory/Tests/Formats/EnvironmentFiles.wlt *)
 
@@ -60,7 +60,7 @@ VerificationTest[
 
 VerificationTest[
 	{
-		WolframInstitute`TypeTheory`PackageScope`$environmentFileExportOptions === Keys[Options[WolframInstitute`TypeTheory`PackageScope`saveFormat3Environment]],
+		WolframInstitute`TypeTheory`PackageScope`$environmentFileExportOptions === Keys[Options[WolframInstitute`TypeTheory`PackageScope`saveTTEEnvironment]],
 		Export[formatFile["statements.tte"], prelude, "TTE", "IncludeProofs" -> False] === formatFile["statements.tte"],
 		Export[formatFile["full.tte"], prelude, "TTE"];
 		FileByteCount[formatFile["statements.tte"]] < FileByteCount[formatFile["full.tte"]],

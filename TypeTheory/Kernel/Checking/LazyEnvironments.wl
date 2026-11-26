@@ -1,15 +1,15 @@
 (* ::Package:: *)
 
 (*
-Format 3 (.tte): single-file seekable lazy environments.
+TTE (.tte): single-file seekable lazy environments.
 
-A Format 3 file holds the DAG row table of Format 2 partitioned into fixed-size compressed WXF blocks,
+A TTE file holds the DAG row table of a WXF file partitioned into fixed-size compressed WXF blocks,
 with a 256-byte little-endian header, a two-level on-disk NameIndex, fixed-stride RecordDirBlocks,
 declaration-order RecordMetaBlocks, trailing ProofNodeBlocks (for Theorem and Opaque proofs only),
-optional RecordHashBlocks and CSR DepBlocks, a Meta chunk whose "Hash" is identical to Format 2's
+optional RecordHashBlocks and CSR DepBlocks, a Meta chunk whose "Hash" is identical to a WXF file's
 environmentContentHash, a SectionDirectory, and a header-bound per-block SHA-256 Manifest.
 
-Opening a Format 3 file verifies the header, Meta, Manifest, SectionDirectory, and coarse NameIndex
+Opening a TTE file verifies the header, Meta, Manifest, SectionDirectory, and coarse NameIndex
 without materializing constant names or decoding any term DAGs. Every lazily read block is verified
 against its 32-byte SHA-256 digest in Manifest and checked held (BinaryDeserialize[..., HoldComplete]
 plus heldDataQ) before anything evaluates. File descriptors are managed by a global bounded LRU stream
@@ -24,13 +24,13 @@ WolframKernel v2.
 (*PackageScoped*)
 
 
-PackageScoped[format3FileQ]
-PackageScoped[loadFormat3Environment]
-PackageScoped[saveFormat3Environment]
-PackageScoped[cutFormat3StatementFile]
-PackageScoped[openFormat3Writer]
-PackageScoped[writeFormat3Batch]
-PackageScoped[closeFormat3Writer]
+PackageScoped[tteFileQ]
+PackageScoped[loadTTEEnvironment]
+PackageScoped[saveTTEEnvironment]
+PackageScoped[cutTTEStatementFile]
+PackageScoped[openTTEWriter]
+PackageScoped[writeTTEBatch]
+PackageScoped[closeTTEWriter]
 PackageScoped[lazySourceQ]
 PackageScoped[lazyConstantIndex]
 PackageScoped[lazyConstantDeclaredQ]
@@ -51,8 +51,8 @@ PackageScoped[lazyMaterializeRecords]
 PackageScoped[lazyVerifyDeps]
 PackageScoped[closeLazyStreams]
 PackageScoped[lazyStreamPoolCount]
-PackageScoped[encodeFormat3Header]
-PackageScoped[decodeFormat3Header]
+PackageScoped[encodeTTEHeader]
+PackageScoped[decodeTTEHeader]
 PackageScoped[sha256Bytes]
 PackageScoped[$lazyStreamPoolLimit]
 PackageScoped[$lazyBlockReadCount]
@@ -63,14 +63,14 @@ PackageScoped[$lazyProofBlockReadCount]
 (*Usage Messages*)
 
 
-format3FileQ::usage = "format3FileQ[file] gives True if file begins with the 8-byte Format 3 magic header."
-loadFormat3Environment::usage = "loadFormat3Environment[file, check] opens a Format 3 (.tte) file lazily, checking its manifest and metadata, and replays every declaration if check is True."
-saveFormat3Environment::usage = "saveFormat3Environment[file, environment, options] writes environment to file in Format 3 (.tte) and gives File[file]."
-cutFormat3StatementFile::usage = "cutFormat3StatementFile[sourceFile, targetFile] writes a statement-only Format 3 (.tte) file from sourceFile without decoding term blocks, converting stripped theorems and opaque constants into axioms."
-openFormat3Writer::usage = "openFormat3Writer[file, options] opens a streaming Format 3 (.tte) writer."
-writeFormat3Batch::usage = "writeFormat3Batch[writer, records] appends an Association of <|HoldComplete[name] -> record, ...|> to a streaming Format 3 writer."
-closeFormat3Writer::usage = "closeFormat3Writer[writer] finalizes a streaming Format 3 writer, writing trailing proof blocks, index, metadata, manifest, and header, and gives File[file]."
-lazySourceQ::usage = "lazySourceQ[source] gives True if source is a valid Format 3 lazy environment handle."
+tteFileQ::usage = "tteFileQ[file] gives True if file begins with the 8-byte TTE magic header."
+loadTTEEnvironment::usage = "loadTTEEnvironment[file, check] opens a TTE (.tte) file lazily, checking its manifest and metadata, and replays every declaration if check is True."
+saveTTEEnvironment::usage = "saveTTEEnvironment[file, environment, options] writes environment to file in TTE (.tte) and gives File[file]."
+cutTTEStatementFile::usage = "cutTTEStatementFile[sourceFile, targetFile] writes a statement-only TTE (.tte) file from sourceFile without decoding term blocks, converting stripped theorems and opaque constants into axioms."
+openTTEWriter::usage = "openTTEWriter[file, options] opens a streaming TTE (.tte) writer."
+writeTTEBatch::usage = "writeTTEBatch[writer, records] appends an Association of <|HoldComplete[name] -> record, ...|> to a streaming TTE writer."
+closeTTEWriter::usage = "closeTTEWriter[writer] finalizes a streaming TTE writer, writing trailing proof blocks, index, metadata, manifest, and header, and gives File[file]."
+lazySourceQ::usage = "lazySourceQ[source] gives True if source is a valid TTE lazy environment handle."
 lazyConstantIndex::usage = "lazyConstantIndex[source, HoldComplete[name]] gives the 1-based local constant index of name in source, or 0 if not present."
 lazyConstantDeclaredQ::usage = "lazyConstantDeclaredQ[source, HoldComplete[name]] gives True if name is declared in source or its base."
 lazyConstantKind::usage = "lazyConstantKind[source, HoldComplete[name]] gives the Kind string of name in source without decoding its terms."
@@ -88,28 +88,28 @@ recordDependencyNames::usage = "recordDependencyNames[record] gives {statementDe
 lazyDependencyCone::usage = "lazyDependencyCone[source, seedNames, includeProof] gives the sorted local constant IDs in the transitive dependency cone of seedNames."
 lazyMaterializeRecords::usage = "lazyMaterializeRecords[store] materializes all records of a lazy environment store into an Association."
 lazyVerifyDeps::usage = "lazyVerifyDeps[environment] verifies that CSR DepBlocks (if present) contain every constant dependency of every record in environment."
-closeLazyStreams::usage = "closeLazyStreams[] closes all open file streams in the global lazy Format 3 stream pool."
-lazyStreamPoolCount::usage = "lazyStreamPoolCount[] gives the number of currently open file streams in the global lazy Format 3 stream pool."
-encodeFormat3Header::usage = "encodeFormat3Header[fields] encodes the 256-byte Format 3 little-endian footer/header."
-decodeFormat3Header::usage = "decodeFormat3Header[bytes, file] decodes and SHA-256-verifies a 256-byte Format 3 footer/header."
+closeLazyStreams::usage = "closeLazyStreams[] closes all open file streams in the global lazy TTE stream pool."
+lazyStreamPoolCount::usage = "lazyStreamPoolCount[] gives the number of currently open file streams in the global lazy TTE stream pool."
+encodeTTEHeader::usage = "encodeTTEHeader[fields] encodes the 256-byte TTE little-endian footer/header."
+decodeTTEHeader::usage = "decodeTTEHeader[bytes, file] decodes and SHA-256-verifies a 256-byte TTE footer/header."
 sha256Bytes::usage = "sha256Bytes[byteArray] gives the 32-byte SHA-256 digest of byteArray."
-$lazyStreamPoolLimit::usage = "$lazyStreamPoolLimit is the maximum number of open file streams kept in the global Format 3 LRU stream pool."
-$lazyBlockReadCount::usage = "$lazyBlockReadCount counts disk block reads performed by Format 3 lazy environments."
-$lazyProofBlockReadCount::usage = "$lazyProofBlockReadCount counts ProofNodeBlocks disk reads performed by Format 3 lazy environments."
+$lazyStreamPoolLimit::usage = "$lazyStreamPoolLimit is the maximum number of open file streams kept in the global TTE LRU stream pool."
+$lazyBlockReadCount::usage = "$lazyBlockReadCount counts disk block reads performed by TTE lazy environments."
+$lazyProofBlockReadCount::usage = "$lazyProofBlockReadCount counts ProofNodeBlocks disk reads performed by TTE lazy environments."
 
 
 (* ::Section:: *)
 (*Function Definitions*)
 
 
-$format3Magic = {84, 84, 69, 51, 0, 0, 0, 3}
-$format3HeaderSize = 256
+$tteMagic = {84, 84, 69, 51, 0, 0, 0, 3}
+$tteHeaderSize = 256
 
-$format3FlagProofs = 1
-$format3FlagDeps = 2
-$format3FlagRecordHashes = 4
-$format3FlagStatementOnly = 8
-$format3FlagCubical = 16
+$tteFlagProofs = 1
+$tteFlagDeps = 2
+$tteFlagRecordHashes = 4
+$tteFlagStatementOnly = 8
+$tteFlagCubical = 16
 
 $defaultBlockSizes = <|
 	"StmtNode" -> 65536,
@@ -122,12 +122,12 @@ $defaultBlockSizes = <|
 	"Cubical" -> 16384
 |>
 
-$format3KindToCode = <|
+$tteKindToCode = <|
 	"Axiom" -> 1, "Definition" -> 2, "Opaque" -> 3, "Theorem" -> 4,
 	"InductiveType" -> 5, "Constructor" -> 6, "Recursor" -> 7,
 	"RewriteRule" -> 8, "Quotient" -> 9, "Cubical" -> 10, "Hole" -> 11
 |>
-$format3CodeToKind = AssociationMap[Reverse, $format3KindToCode]
+$tteCodeToKind = AssociationMap[Reverse, $tteKindToCode]
 
 $lazyStreamPoolLimit = 0
 $lazyStreamPool = <||>
@@ -175,12 +175,12 @@ readExactBytes[stream_, offset_Integer, length_Integer] := Module[{raw},
 	ByteArray[raw]
 ]
 
-format3FileQ[file_String] := If[ ! FileExistsQ[file] || Quiet[FileByteCount[file]] < 8 + $format3HeaderSize,
+tteFileQ[file_String] := If[ ! FileExistsQ[file] || Quiet[FileByteCount[file]] < 8 + $tteHeaderSize,
 	False,
 	Module[{stream},
 		WithCleanup[
 			stream = Quiet[OpenRead[file, BinaryFormat -> True]],
-			If[! MatchQ[stream, _InputStream], False, Quiet[BinaryReadList[stream, "Byte", 8]] === $format3Magic],
+			If[! MatchQ[stream, _InputStream], False, Quiet[BinaryReadList[stream, "Byte", 8]] === $tteMagic],
 			If[MatchQ[stream, _InputStream], Quiet[Close[stream]]]
 		]
 	]
@@ -246,7 +246,7 @@ poolStreamFor[source_Symbol] := Module[
 ]
 
 readSourceRange[source_Symbol, offset_Integer, length_Integer] := Module[{path = source["Path"], expectedSize = source["ByteCount"], expectedDate = source["FileDate"], stream},
-	If[ offset < 8 || length < 0 || offset + length > expectedSize - $format3HeaderSize,
+	If[ offset < 8 || length < 0 || offset + length > expectedSize - $tteHeaderSize,
 		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {path}]
 	];
 	If[ ! IntegerQ[$lazyStreamPoolLimit] || $lazyStreamPoolLimit <= 0,
@@ -270,10 +270,10 @@ readSourceRange[source_Symbol, offset_Integer, length_Integer] := Module[{path =
 (*Header encoding / decoding & verified block reading*)
 
 
-encodeFormat3Header[fields_Association] := Module[{prefix, digest},
+encodeTTEHeader[fields_Association] := Module[{prefix, digest},
 	prefix = Join[
-		$format3Magic,
-		encodeUint64LE[$format3HeaderSize],
+		$tteMagic,
+		encodeUint64LE[$tteHeaderSize],
 		encodeUint64LE[fields["Flags"]],
 		encodeUint64LE[fields["ConstantCount"]],
 		encodeUint64LE[fields["StmtNodeCount"]],
@@ -298,8 +298,8 @@ encodeFormat3Header[fields_Association] := Module[{prefix, digest},
 	ByteArray[Join[prefix, Normal[digest], ConstantArray[0, 8]]]
 ]
 
-decodeFormat3Header[headerBytes_ByteArray, file_String] := Module[{raw = Normal[headerBytes], expectedDigest, actualDigest, fields},
-	If[ Length[raw] =!= $format3HeaderSize || Take[raw, 8] =!= $format3Magic,
+decodeTTEHeader[headerBytes_ByteArray, file_String] := Module[{raw = Normal[headerBytes], expectedDigest, actualDigest, fields},
+	If[ Length[raw] =!= $tteHeaderSize || Take[raw, 8] =!= $tteMagic,
 		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {file}]
 	];
 	expectedDigest = ByteArray[Take[raw, {217, 248}]];
@@ -329,7 +329,7 @@ decodeFormat3Header[headerBytes_ByteArray, file_String] := Module[{raw = Normal[
 		"MetaSha256" -> ByteArray[Take[raw, {153, 184}]],
 		"ManifestSha256" -> ByteArray[Take[raw, {185, 216}]]
 	|>;
-	If[ fields["HeaderSize"] =!= $format3HeaderSize ||
+	If[ fields["HeaderSize"] =!= $tteHeaderSize ||
 		Min[Lookup[fields, {"StmtNodeBlockSize", "ProofNodeBlockSize", "LeafBlockSize", "LabelBlockSize", "RecordMetaBlockSize"}]] < 1,
 		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {file}]
 	];
@@ -425,10 +425,10 @@ readVerifiedBlock[source_Symbol, section_String, blockIndex_Integer, blankKeys_]
 
 
 (* ::Subsection:: *)
-(*Validation of Format 3 metadata, blocks, and records*)
+(*Validation of TTE metadata, blocks, and records*)
 
 
-format3MetaQ[meta_Association, header_Association] := And[
+tteMetaQ[meta_Association, header_Association] := And[
 	SubsetQ[Keys[meta], {"Format", "FormatVersion", "KernelHash", "Rules", "Base", "NaturalNumbers", "RewriteRuleIndex", "OverloadIndex", "KindCounts", "BlockSizes", "Hash"}],
 	meta["Format"] === "TypeTheoryEnvironment",
 	meta["FormatVersion"] === 3,
@@ -442,7 +442,7 @@ format3MetaQ[meta_Association, header_Association] := And[
 	AssociationQ[meta["BlockSizes"]] && AllTrue[Values[meta["BlockSizes"]], Function[n, IntegerQ[n] && n >= 1]],
 	StringQ[meta["Hash"]]
 ]
-format3MetaQ[_, _] := False
+tteMetaQ[_, _] := False
 
 indexAssociationQ[index_Association] := And[
 	AllTrue[Keys[index], nameQ],
@@ -451,46 +451,46 @@ indexAssociationQ[index_Association] := And[
 indexAssociationQ[_] := False
 
 kindCountsQ[counts_Association, total_Integer] := And[
-	SubsetQ[Keys[$format3KindToCode], Keys[counts]],
+	SubsetQ[Keys[$tteKindToCode], Keys[counts]],
 	AllTrue[Values[counts], Function[n, IntegerQ[n] && n >= 0]],
 	Total[Values[counts]] == total
 ]
 kindCountsQ[_, _] := False
 
 (* Record metadata validation: allows termRef[0] for Type slot, termRef[-1] for Value slot, and 1..stmtNodeCount for Recursor/RewriteRule terms *)
-format3RecordMetaQ[record_Association, stmtNodeCount_Integer] := And[
-	KeyExistsQ[$format3KindToCode, record["Kind"]],
-	format3InertQ[KeyDrop[record, "Annotation"], stmtNodeCount],
+tteRecordMetaQ[record_Association, stmtNodeCount_Integer] := And[
+	KeyExistsQ[$tteKindToCode, record["Kind"]],
+	tteInertQ[KeyDrop[record, "Annotation"], stmtNodeCount],
 	annotationQ[Lookup[record, "Annotation", None]]
 ]
-format3RecordMetaQ[_, _] := False
+tteRecordMetaQ[_, _] := False
 
-format3InertQ[_String | _Integer | True | False | None | Infinity, _] := True
-format3InertQ[termRef[0 | -1], _] := True
-format3InertQ[termRef[reference_Integer], stmtNodeCount_Integer] := 1 <= reference <= stmtNodeCount
-format3InertQ[list_List, stmtNodeCount_Integer] := AllTrue[list, Function[element, format3InertQ[element, stmtNodeCount]]]
-format3InertQ[association_Association, stmtNodeCount_Integer] := And[
-	AllTrue[Keys[association], Function[key, format3InertQ[key, stmtNodeCount]]],
-	AllTrue[Values[association], Function[value, format3InertQ[value, stmtNodeCount]]]
+tteInertQ[_String | _Integer | True | False | None | Infinity, _] := True
+tteInertQ[termRef[0 | -1], _] := True
+tteInertQ[termRef[reference_Integer], stmtNodeCount_Integer] := 1 <= reference <= stmtNodeCount
+tteInertQ[list_List, stmtNodeCount_Integer] := AllTrue[list, Function[element, tteInertQ[element, stmtNodeCount]]]
+tteInertQ[association_Association, stmtNodeCount_Integer] := And[
+	AllTrue[Keys[association], Function[key, tteInertQ[key, stmtNodeCount]]],
+	AllTrue[Values[association], Function[value, tteInertQ[value, stmtNodeCount]]]
 ]
-format3InertQ[value_, _] := nameQ[value] || levelQ[value] || leafTermQ[value]
+tteInertQ[value_, _] := nameQ[value] || levelQ[value] || leafTermQ[value]
 
 
 (* ::Subsection:: *)
-(*Opening a Format 3 file*)
+(*Opening a TTE file*)
 
 
 lazySourceQ[source_Symbol] := IntegerQ[source["Identifier"]]
 lazySourceQ[_] := False
 
-loadFormat3Environment[file_String, check_] := Module[
+loadTTEEnvironment[file_String, check_] := Module[
 	{
 		snapshot = fileSnapshot[file], fileSize, fileDate, stream, headerBytes, header,
 		metaBytes, meta, manifestBytes, manifest, sectionDirBytes, sectionDir,
 		coarseBytes, coarseHashes, loadBase, source, loadedStore, loaded, rewrittenIndex, overloadedIndex
 	},
 	{fileSize, fileDate} = snapshot;
-	If[ fileSize < 8 + $format3HeaderSize,
+	If[ fileSize < 8 + $tteHeaderSize,
 		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {file}]
 	];
 	WithCleanup[
@@ -498,14 +498,14 @@ loadFormat3Environment[file_String, check_] := Module[
 		If[ ! MatchQ[stream, _InputStream],
 			kernelFailure["SavedEnvironmentUnreadable", "`1` cannot be opened.", {file}]
 		];
-		If[ Normal[readExactBytes[stream, 0, 8]] =!= $format3Magic,
+		If[ Normal[readExactBytes[stream, 0, 8]] =!= $tteMagic,
 			kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {file}]
 		];
-		headerBytes = readExactBytes[stream, fileSize - $format3HeaderSize, $format3HeaderSize];
-		header = decodeFormat3Header[headerBytes, file];
-		If[ header["MetaOffset"] < 8 || header["MetaOffset"] + header["MetaLength"] > fileSize - $format3HeaderSize ||
-			header["ManifestOffset"] < 8 || header["ManifestOffset"] + header["ManifestLength"] > fileSize - $format3HeaderSize ||
-			header["SectionDirOffset"] < 8 || header["SectionDirOffset"] + header["SectionDirLength"] > fileSize - $format3HeaderSize,
+		headerBytes = readExactBytes[stream, fileSize - $tteHeaderSize, $tteHeaderSize];
+		header = decodeTTEHeader[headerBytes, file];
+		If[ header["MetaOffset"] < 8 || header["MetaOffset"] + header["MetaLength"] > fileSize - $tteHeaderSize ||
+			header["ManifestOffset"] < 8 || header["ManifestOffset"] + header["ManifestLength"] > fileSize - $tteHeaderSize ||
+			header["SectionDirOffset"] < 8 || header["SectionDirOffset"] + header["SectionDirLength"] > fileSize - $tteHeaderSize,
 			kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {file}]
 		];
 		metaBytes = readExactBytes[stream, header["MetaOffset"], header["MetaLength"]];
@@ -514,7 +514,7 @@ loadFormat3Environment[file_String, check_] := Module[
 		If[MatchQ[stream, _InputStream], Quiet[Close[stream]]]
 	];
 	meta = deserializeHeldChecked[metaBytes, header["MetaSha256"], {}, file];
-	If[ ! AssociationQ[meta] || ! format3MetaQ[meta, header],
+	If[ ! AssociationQ[meta] || ! tteMetaQ[meta, header],
 		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {file}]
 	];
 	manifest = deserializeHeldChecked[manifestBytes, header["ManifestSha256"], "ByteArrays", file];
@@ -668,7 +668,7 @@ readRecordMetaBlock[source_Symbol, blockIndex_Integer] := With[{block = readVeri
 	If[ ! AssociationQ[block] || ! SubsetQ[Keys[block], {"Names", "Meta"}] ||
 		! ListQ[block["Names"]] || ! ListQ[block["Meta"]] || Length[block["Names"]] =!= Length[block["Meta"]] ||
 		! AllTrue[block["Names"], nameQ] ||
-		! AllTrue[block["Meta"], Function[m, format3RecordMetaQ[m, source["StmtNodeCount"]]]],
+		! AllTrue[block["Meta"], Function[m, tteRecordMetaQ[m, source["StmtNodeCount"]]]],
 		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
 	];
 	block
@@ -762,7 +762,7 @@ fetchNodeRow[source_Symbol, rowId_Integer, allowProof_] := Module[
 
 fetchCubicalPairs[source_Symbol, start_Integer, count_Integer] := Module[
 	{blockSize = Lookup[source["Meta"]["BlockSizes"], "Cubical", 16384], pairs = {}, index, block, pos},
-	If[ BitAnd[source["Header"]["Flags"], $format3FlagCubical] == 0 || start < 1 || count < 0,
+	If[ BitAnd[source["Header"]["Flags"], $tteFlagCubical] == 0 || start < 1 || count < 0,
 		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
 	];
 	Table[
@@ -867,7 +867,7 @@ lazyConstantKind[source_Symbol, name_HoldComplete] := With[{localId = lazyConsta
 	If[ localId == 0,
 		constantStatementRecord[source["Base"], name]["Kind"],
 		With[{kindCode = First[recordDirEntry[source, localId]]},
-			Lookup[$format3CodeToKind, kindCode, kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]]
+			Lookup[$tteCodeToKind, kindCode, kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]]
 		]
 	]
 ]
@@ -892,14 +892,14 @@ lazyConstantRecord[source_Symbol, name_HoldComplete, includeProof_] := Module[
 	];
 	dir = recordDirEntry[source, localId];
 	{kindCode, typeRoot, valueRoot} = Take[dir, 3];
-	kind = Lookup[$format3CodeToKind, kindCode, kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]];
+	kind = Lookup[$tteCodeToKind, kindCode, kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]];
 	metaPair = recordMetaEntry[source, localId];
 	{metaName, meta} = metaPair;
 	If[ metaName =!= name,
 		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
 	];
 	(* Statement-only cut converts stripped Theorem/Opaque records honestly to Axiom *)
-	If[ BitAnd[source["Header"]["Flags"], $format3FlagStatementOnly] =!= 0 && kind === "Axiom" && MemberQ[{"Theorem", "Opaque"}, meta["Kind"]],
+	If[ BitAnd[source["Header"]["Flags"], $tteFlagStatementOnly] =!= 0 && kind === "Axiom" && MemberQ[{"Theorem", "Opaque"}, meta["Kind"]],
 		meta = Join[<|"Kind" -> "Axiom"|>, KeyDrop[meta, {"Kind", "Value"}]]
 	];
 	If[ meta["Kind"] =!= kind,
@@ -941,7 +941,7 @@ lazyEnvironmentNames[source_Symbol] := Join[environmentNames[source["Base"]], la
 lazyNamesOfKind[source_Symbol, kind_String] := Module[
 	{
 		baseNames = Select[environmentNames[source["Base"]], Function[n, constantStatementRecord[source["Base"], n]["Kind"] === kind]],
-		count = source["ConstantCount"], targetCode = Lookup[$format3KindToCode, kind, 0],
+		count = source["ConstantCount"], targetCode = Lookup[$tteKindToCode, kind, 0],
 		dirBlockSize, dirBlocks, matchingIds = {}, b, mat, localHits, offset = 0
 	},
 	If[count == 0 || targetCode == 0, Return[baseNames, Module]];
@@ -962,7 +962,7 @@ lazyRecordHashes[source_Symbol] := Module[
 	{baseHashes = environmentRecordHashes[source["Base"]], count = source["ConstantCount"], names, blockCount, rows},
 	If[count == 0, Return[baseHashes, Module]];
 	names = lazyLocalNames[source];
-	If[ BitAnd[source["Header"]["Flags"], $format3FlagRecordHashes] =!= 0,
+	If[ BitAnd[source["Header"]["Flags"], $tteFlagRecordHashes] =!= 0,
 		blockCount = Length[Lookup[source["SectionDirectory"], "RecordHashBlocks", {}]];
 		rows = Join @@ Table[
 			With[{mat = readVerifiedBlock[source, "RecordHashBlocks", b, "PackedInteger"]},
@@ -995,7 +995,7 @@ lazyMaterializeRecords[store_Symbol] := Module[{source = store["LazySource"], na
 (*Optional CSR DepBlocks queries & verification*)
 
 
-lazyHasDepsQ[source_Symbol] := BitAnd[source["Header"]["Flags"], $format3FlagDeps] =!= 0
+lazyHasDepsQ[source_Symbol] := BitAnd[source["Header"]["Flags"], $tteFlagDeps] =!= 0
 
 readDepBlock[source_Symbol, blockIndex_Integer] := With[{block = readVerifiedBlock[source, "DepBlocks", blockIndex, {"StmtOffsets", "StmtTargets", "ProofOffsets", "ProofTargets"}]},
 	If[ ! AssociationQ[block] || ! SubsetQ[Keys[block], {"StmtOffsets", "StmtTargets", "ProofOffsets", "ProofTargets"}] ||
@@ -1149,10 +1149,10 @@ lazyVerifyDeps[TypeTheoryEnvironment[store_Symbol]] := Module[
 
 
 (* ::Subsection:: *)
-(*Writing Format 3 (.tte) files*)
+(*Writing TTE (.tte) files*)
 
 
-Options[saveFormat3Environment] = {
+Options[saveTTEEnvironment] = {
 	"IncludeProofs" -> True,
 	"IncludeDependencies" -> True,
 	"Standalone" -> False,
@@ -1169,7 +1169,7 @@ $f3LeafCount = 0
 $f3LabelCount = 0
 $f3StreamingProofQ = False
 
-(* Two-level DAG deduplication for Format 3: $f3LocalNodeRow caches expression pointers within one record,
+(* Two-level DAG deduplication for TTE: $f3LocalNodeRow caches expression pointers within one record,
    while $f3NodeIndex / $f3SharedStmtIndex deduplicate globally across records by flat 5-integer row tuples
    (or {"c", pairs} for cubicalSystem), keeping zero composite WL terms in global index keys. *)
 f3LookupTuple[key_] := Lookup[$f3NodeIndex, Key[key], Lookup[$f3SharedStmtIndex, Key[key], 0]]
@@ -1178,16 +1178,16 @@ f3InternLeaf[leaf_] := Lookup[$f3LeafIndex, Key[leaf], ($f3LeafCount++; Sow[leaf
 
 f3InternLabel[label_] := Lookup[$f3LabelIndex, Key[label], ($f3LabelCount++; Sow[label, $f3LabelSowTag]; $f3LabelIndex[label] = $f3LabelCount)]
 
-(* Node emission helper supporting both Format 2 codes 1..5 and code 6 for cubicalSystem *)
-format3EmitTerm[root_] := If[ ! compositeTermQ[root],
+(* Node emission helper supporting both the WXF table's codes 1..5 and code 6 for cubicalSystem *)
+tteEmitTerm[root_] := If[ ! compositeTermQ[root],
 	-f3InternLeaf[root],
 	If[ AssociationQ[$f3LocalNodeRow],
-		format3EmitTermLocal[root],
-		Block[{$f3LocalNodeRow = <||>}, format3EmitTermLocal[root]]
+		tteEmitTermLocal[root],
+		Block[{$f3LocalNodeRow = <||>}, tteEmitTermLocal[root]]
 	]
 ]
 
-format3EmitTermLocal[root_] := If[ KeyExistsQ[$f3LocalNodeRow, root],
+tteEmitTermLocal[root_] := If[ KeyExistsQ[$f3LocalNodeRow, root],
 	Lookup[$f3LocalNodeRow, Key[root]],
 	Block[{emitStack = {{root, False}, None}, emitEntry, emitCur, emitReady, emitRow, emitPairs, emitKey, emitExisting, emitStart},
 		While[ emitStack =!= None,
@@ -1198,13 +1198,13 @@ format3EmitTermLocal[root_] := If[ KeyExistsQ[$f3LocalNodeRow, root],
 			If[ ! KeyExistsQ[$f3LocalNodeRow, emitCur],
 				If[ emitReady,
 					If[ Head[emitCur] === cubicalSystem,
-						emitPairs = Map[format3Part, First[emitCur], {2}];
+						emitPairs = Map[ttePart, First[emitCur], {2}];
 						emitKey = {"c", emitPairs};
 						emitExisting = f3LookupTuple[emitKey];
 						If[ emitExisting > 0,
 							$f3LocalNodeRow[emitCur] = emitExisting,
 							If[ TrueQ[$f3StreamingProofQ],
-								kernelFailure["UnsupportedStreamingCubicalProof", "Cubical system terms inside theorem proofs are not supported by the streaming Format 3 writer; use Export directly.", {}]
+								kernelFailure["UnsupportedStreamingCubicalProof", "Cubical system terms inside theorem proofs are not supported by the streaming TTE writer; use Export directly.", {}]
 							];
 							emitStart = $f3CubicalCount + 1;
 							Scan[Function[pair, Sow[pair, $f3CubicalTag]], emitPairs];
@@ -1213,7 +1213,7 @@ format3EmitTermLocal[root_] := If[ KeyExistsQ[$f3LocalNodeRow, root],
 							$f3NodeIndex[emitKey] = ++$f3NodeCount;
 							$f3LocalNodeRow[emitCur] = $f3NodeCount
 						],
-						emitRow = format3PackRow[emitCur];
+						emitRow = ttePackRow[emitCur];
 						emitExisting = f3LookupTuple[emitRow];
 						If[ emitExisting > 0,
 							$f3LocalNodeRow[emitCur] = emitExisting,
@@ -1222,7 +1222,7 @@ format3EmitTermLocal[root_] := If[ KeyExistsQ[$f3LocalNodeRow, root],
 							$f3LocalNodeRow[emitCur] = $f3NodeCount
 						]
 					],
-					emitStack = format3PushChildren[emitCur, {{emitCur, True}, emitStack}]
+					emitStack = ttePushChildren[emitCur, {{emitCur, True}, emitStack}]
 				]
 			]
 		];
@@ -1230,49 +1230,49 @@ format3EmitTermLocal[root_] := If[ KeyExistsQ[$f3LocalNodeRow, root],
 	]
 ]
 
-format3PushChild[child_, stack_] := If[compositeTermQ[child] && ! KeyExistsQ[$f3LocalNodeRow, child], {{child, False}, stack}, stack]
+ttePushChild[child_, stack_] := If[compositeTermQ[child] && ! KeyExistsQ[$f3LocalNodeRow, child], {{child, False}, stack}, stack]
 
-format3PushChildren[application[f_, a_], stack_] := format3PushChild[f, format3PushChild[a, stack]]
-format3PushChildren[(lambdaAbstraction | dependentFunctionType)[_, dom_, body_, _], stack_] := format3PushChild[dom, format3PushChild[body, stack]]
-format3PushChildren[localDefinition[_, type_, val_, body_], stack_] := format3PushChild[type, format3PushChild[val, format3PushChild[body, stack]]]
-format3PushChildren[projection[_, _, t_], stack_] := format3PushChild[t, stack]
-format3PushChildren[cubicalSystem[branches_List], stack_] := Fold[Function[{rest, b}, format3PushChild[b, rest]], stack, Reverse[Flatten[branches, 1]]]
-format3PushChildren[_, stack_] := stack
+ttePushChildren[application[f_, a_], stack_] := ttePushChild[f, ttePushChild[a, stack]]
+ttePushChildren[(lambdaAbstraction | dependentFunctionType)[_, dom_, body_, _], stack_] := ttePushChild[dom, ttePushChild[body, stack]]
+ttePushChildren[localDefinition[_, type_, val_, body_], stack_] := ttePushChild[type, ttePushChild[val, ttePushChild[body, stack]]]
+ttePushChildren[projection[_, _, t_], stack_] := ttePushChild[t, stack]
+ttePushChildren[cubicalSystem[branches_List], stack_] := Fold[Function[{rest, b}, ttePushChild[b, rest]], stack, Reverse[Flatten[branches, 1]]]
+ttePushChildren[_, stack_] := stack
 
-format3Part[term_] := If[compositeTermQ[term],
+ttePart[term_] := If[compositeTermQ[term],
 	Lookup[$f3LocalNodeRow, Key[term]],
 	-f3InternLeaf[term]
 ]
 
-format3Label[label_] := f3InternLabel[label]
+tteLabel[label_] := f3InternLabel[label]
 
-format3PackRow[application[f_, a_]] := {1, format3Part[f], format3Part[a], 0, 0}
-format3PackRow[lambdaAbstraction[name_, dom_, body_, binder_]] := {2, format3Label[name], format3Part[dom], format3Part[body], format3Label[binder]}
-format3PackRow[dependentFunctionType[name_, dom_, cod_, binder_]] := {3, format3Label[name], format3Part[dom], format3Part[cod], format3Label[binder]}
-format3PackRow[localDefinition[name_, type_, val_, body_]] := {4, format3Label[name], format3Part[type], format3Part[val], format3Part[body]}
-format3PackRow[projection[struct_, index_, term_]] := {5, format3Label[struct], index, format3Part[term], 0}
+ttePackRow[application[f_, a_]] := {1, ttePart[f], ttePart[a], 0, 0}
+ttePackRow[lambdaAbstraction[name_, dom_, body_, binder_]] := {2, tteLabel[name], ttePart[dom], ttePart[body], tteLabel[binder]}
+ttePackRow[dependentFunctionType[name_, dom_, cod_, binder_]] := {3, tteLabel[name], ttePart[dom], ttePart[cod], tteLabel[binder]}
+ttePackRow[localDefinition[name_, type_, val_, body_]] := {4, tteLabel[name], ttePart[type], ttePart[val], ttePart[body]}
+ttePackRow[projection[struct_, index_, term_]] := {5, tteLabel[struct], index, ttePart[term], 0}
 
 (* Encode non-Type/non-Value composite terms (Recursor rules, RewriteRule LHS/RHS) into termRef[row] *)
-format3EncodeMetaValue[value_] := Which[
-	compositeTermQ[value], termRef[format3EmitTerm[value]],
-	AssociationQ[value], Map[format3EncodeMetaValue, value],
-	ListQ[value], Map[format3EncodeMetaValue, value],
+tteEncodeMetaValue[value_] := Which[
+	compositeTermQ[value], termRef[tteEmitTerm[value]],
+	AssociationQ[value], Map[tteEncodeMetaValue, value],
+	ListQ[value], Map[tteEncodeMetaValue, value],
 	True, value
 ]
 
-format3EncodeRecordStmt[record_Association, includeProofs_] := If[ record["Kind"] === "Recursor",
-	Block[{$f3LocalNodeRow = <||>}, format3EncodeRecordStmtBody[record, includeProofs]],
-	format3EncodeRecordStmtBody[record, includeProofs]
+tteEncodeRecordStmt[record_Association, includeProofs_] := If[ record["Kind"] === "Recursor",
+	Block[{$f3LocalNodeRow = <||>}, tteEncodeRecordStmtBody[record, includeProofs]],
+	tteEncodeRecordStmtBody[record, includeProofs]
 ]
 
-format3EncodeRecordStmtBody[record_Association, includeProofs_] := Module[
+tteEncodeRecordStmtBody[record_Association, includeProofs_] := Module[
 	{effective = record, kind, typeRoot = 0, meta, flags = 0},
 	If[ ! TrueQ[includeProofs] && MemberQ[{"Theorem", "Opaque"}, effective["Kind"]],
 		effective = Join[<|"Kind" -> "Axiom"|>, KeyDrop[effective, {"Kind", "Value"}]]
 	];
 	kind = effective["Kind"];
 	If[ KeyExistsQ[effective, "Type"] && effective["Type"] =!= None,
-		typeRoot = format3EmitTerm[effective["Type"]]
+		typeRoot = tteEmitTerm[effective["Type"]]
 	];
 	If[Lookup[effective, "Annotation", None] =!= None, flags = BitOr[flags, 1]];
 	If[KeyExistsQ[effective, "Overloads"], flags = BitOr[flags, 2]];
@@ -1283,16 +1283,16 @@ format3EncodeRecordStmtBody[record_Association, includeProofs_] := Module[
 				k === "Type" && v =!= None, termRef[0],
 				k === "Value" && v =!= None, termRef[-1],
 				k === "Annotation", v,
-				True, format3EncodeMetaValue[v]
+				True, tteEncodeMetaValue[v]
 			]
 		],
 		effective
 	]];
 	<|
 		"Kind" -> kind,
-		"KindCode" -> $format3KindToCode[kind],
+		"KindCode" -> $tteKindToCode[kind],
 		"TypeRoot" -> typeRoot,
-		"ValueRoot" -> If[kind === "Definition" && KeyExistsQ[effective, "Value"], format3EmitTerm[effective["Value"]], 0],
+		"ValueRoot" -> If[kind === "Definition" && KeyExistsQ[effective, "Value"], tteEmitTerm[effective["Value"]], 0],
 		"Flags" -> flags,
 		"Meta" -> meta,
 		"DeferredProof" -> If[TrueQ[includeProofs] && MemberQ[{"Theorem", "Opaque"}, kind] && KeyExistsQ[effective, "Value"], effective["Value"], None],
@@ -1338,8 +1338,8 @@ buildDepBlock[localIds_List, effectiveRecords_List, nameToId_Association] := Mod
 	|>
 ]
 
-(* Compute exact Format-2-identical record hashes (or Format 1 hashes when cubicalSystem is present) *)
-computeFormat3RecordHashes[names_List, encoded_List, stmtRows_List, proofRows_List, leaves_List, labels_List, hasCubical_] := Module[
+(* Compute exact WXF-identical record hashes (or Format 1 hashes when cubicalSystem is present) *)
+computeTTERecordHashes[names_List, encoded_List, stmtRows_List, proofRows_List, leaves_List, labels_List, hasCubical_] := Module[
 	{allRows, depths, rowPrints, refRecords},
 	If[names === {}, Return[<||>, Module]];
 	If[ TrueQ[hasCubical],
@@ -1350,13 +1350,13 @@ computeFormat3RecordHashes[names_List, encoded_List, stmtRows_List, proofRows_Li
 			allRows = Developer`ToPackedArray[allRows];
 			depths = Developer`ToPackedArray[rowDepths[allRows]];
 			rowPrints = rowFingerprints[allRows, depths, valueFingerprints[leaves], valueFingerprints[labels]];
-			refRecords = AssociationThread[names, Map[format3FingerprintRecord[#, leaves] &, encoded]];
+			refRecords = AssociationThread[names, Map[tteFingerprintRecord[#, leaves] &, encoded]];
 			recordHashesOf[refRecords, rowPrints]
 		]
 	]
 ]
 
-format3FingerprintRecord[entry_Association, leaves_List] := Module[
+tteFingerprintRecord[entry_Association, leaves_List] := Module[
 	{typePart = entry["TypeRoot"], valPart = entry["ValueRoot"], meta = entry["Meta"]},
 	Map[
 		Function[v, Replace[v, {
@@ -1367,17 +1367,17 @@ format3FingerprintRecord[entry_Association, leaves_List] := Module[
 	]
 ]
 
-saveFormat3Environment[file_String, environment : TypeTheoryEnvironment[store_Symbol], options : OptionsPattern[saveFormat3Environment]] := catchKernelFailure @ Block[
+saveTTEEnvironment[file_String, environment : TypeTheoryEnvironment[store_Symbol], options : OptionsPattern[saveTTEEnvironment]] := catchKernelFailure @ Block[
 	{
 		$f3NodeIndex = <||>, $f3SharedStmtIndex = <||>, $f3LocalNodeRow = <||>, $f3NodeCount = 0, $f3LeafIndex = <||>, $f3LabelIndex = <||>, $f3LeafCount = 0, $f3LabelCount = 0, $f3CubicalCount = 0,
 		$f3NodeSowTag, $f3LeafSowTag, $f3LabelSowTag, $f3CubicalTag, $f3StreamingProofQ = False
 	},
 	Module[
 	{
-		includeProofs = TrueQ[OptionValue[saveFormat3Environment, {options}, "IncludeProofs"]],
-		includeDeps = TrueQ[OptionValue[saveFormat3Environment, {options}, "IncludeDependencies"]],
-		standalone = TrueQ[OptionValue[saveFormat3Environment, {options}, "Standalone"]],
-		blockSizes = resolveBlockSizes[OptionValue[saveFormat3Environment, {options}, "BlockSizes"]],
+		includeProofs = TrueQ[OptionValue[saveTTEEnvironment, {options}, "IncludeProofs"]],
+		includeDeps = TrueQ[OptionValue[saveTTEEnvironment, {options}, "IncludeDependencies"]],
+		standalone = TrueQ[OptionValue[saveTTEEnvironment, {options}, "Standalone"]],
+		blockSizes = resolveBlockSizes[OptionValue[saveTTEEnvironment, {options}, "BlockSizes"]],
 		saveBase, baseCount, allNames, localNames, localRecords,
 		stmtPhase, encoded, stmtRows, cubicalPairs, proofPhase, proofRows,
 		leaves, labels, hasCubical, dirRows, recordHashes, allRecordHashes, contentHash,
@@ -1400,7 +1400,7 @@ saveFormat3Environment[file_String, environment : TypeTheoryEnvironment[store_Sy
 	(* Phase 1: Statement/Definition/Recursor/RewriteRule nodes (1 .. stmtNodeCount) *)
 	$f3NodeSowTag = "StmtNodes";
 	{encoded, {stmtRows, cubicalPairs}} = Reap[
-		Map[Function[rec, format3EncodeRecordStmt[rec, includeProofs]], localRecords],
+		Map[Function[rec, tteEncodeRecordStmt[rec, includeProofs]], localRecords],
 		{"StmtNodes", $f3CubicalTag}
 	];
 	stmtRows = Replace[stmtRows, {{r_List} :> r, {} -> {}}];
@@ -1411,7 +1411,7 @@ saveFormat3Environment[file_String, environment : TypeTheoryEnvironment[store_Sy
 		Map[
 			Function[entry,
 				If[ entry["DeferredProof"] =!= None,
-					Append[entry, "ValueRoot" -> format3EmitTerm[entry["DeferredProof"]]],
+					Append[entry, "ValueRoot" -> tteEmitTerm[entry["DeferredProof"]]],
 					entry
 				]
 			],
@@ -1424,7 +1424,7 @@ saveFormat3Environment[file_String, environment : TypeTheoryEnvironment[store_Sy
 	labels = Keys[$f3LabelIndex];
 	hasCubical = cubicalPairs =!= {};
 	dirRows = Map[Function[e, {e["KindCode"], e["TypeRoot"], e["ValueRoot"], e["Flags"]}], encoded];
-	recordHashes = computeFormat3RecordHashes[localNames, encoded, stmtRows, proofRows, leaves, labels, hasCubical];
+	recordHashes = computeTTERecordHashes[localNames, encoded, stmtRows, proofRows, leaves, labels, hasCubical];
 	allRecordHashes = Replace[saveBase, {
 		None :> recordHashes,
 		{_, baseEnv_} :> Join[environmentRecordHashes[baseEnv], recordHashes]
@@ -1452,15 +1452,15 @@ saveFormat3Environment[file_String, environment : TypeTheoryEnvironment[store_Sy
 		Apply[Join]
 	];
 	kindCounts = Counts[Lookup[encoded, "Kind"]];
-	If[proofRows =!= {}, flags = BitOr[flags, $format3FlagProofs]];
-	If[includeDeps && localNames =!= {}, flags = BitOr[flags, $format3FlagDeps]];
-	If[localNames =!= {}, flags = BitOr[flags, $format3FlagRecordHashes]];
-	If[! includeProofs, flags = BitOr[flags, $format3FlagStatementOnly]];
-	If[hasCubical, flags = BitOr[flags, $format3FlagCubical]];
+	If[proofRows =!= {}, flags = BitOr[flags, $tteFlagProofs]];
+	If[includeDeps && localNames =!= {}, flags = BitOr[flags, $tteFlagDeps]];
+	If[localNames =!= {}, flags = BitOr[flags, $tteFlagRecordHashes]];
+	If[! includeProofs, flags = BitOr[flags, $tteFlagStatementOnly]];
+	If[hasCubical, flags = BitOr[flags, $tteFlagCubical]];
 	WithCleanup[
 		stream = OpenWrite[file, BinaryFormat -> True],
 		(* Leading 8-byte magic header *)
-		writeAllBytes[stream, ByteArray[$format3Magic]];
+		writeAllBytes[stream, ByteArray[$tteMagic]];
 		(* 1. LeafBlocks *)
 		{sectionDir["LeafBlocks"], manifest["LeafBlocks"]} = writePartitionedBlocks[stream, leaves, blockSizes["Leaf"], Identity];
 		(* 2. LabelBlocks *)
@@ -1566,7 +1566,7 @@ saveFormat3Environment[file_String, environment : TypeTheoryEnvironment[store_Sy
 		manifestDigest = sha256Bytes[manifestBytes];
 		writeAllBytes[stream, manifestBytes];
 		(* 14. Finalize 256-byte Footer/Header at EOF *)
-		headerBytes = encodeFormat3Header[<|
+		headerBytes = encodeTTEHeader[<|
 			"Flags" -> flags,
 			"ConstantCount" -> Length[localNames],
 			"StmtNodeCount" -> Length[stmtRows],
@@ -1596,12 +1596,12 @@ saveFormat3Environment[file_String, environment : TypeTheoryEnvironment[store_Sy
 
 
 (* ::Subsection:: *)
-(*Zero-decode statement-only cut from an existing Format 3 file*)
+(*Zero-decode statement-only cut from an existing TTE file*)
 
 
-cutFormat3StatementFile[sourceFile_String, targetFile_String] := catchKernelFailure @ Module[
+cutTTEStatementFile[sourceFile_String, targetFile_String] := catchKernelFailure @ Module[
 	{
-		loaded = loadFormat3Environment[ExpandFileName[sourceFile], False],
+		loaded = loadTTEEnvironment[ExpandFileName[sourceFile], False],
 		source, header, meta, sectionDir, manifest,
 		outStream, newSectionDir = <||>, newManifest = <||>,
 		copySection, dirBlockCount, newDirRanges = {}, newDirDigests = {}, b, mat, updated,
@@ -1615,7 +1615,7 @@ cutFormat3StatementFile[sourceFile_String, targetFile_String] := catchKernelFail
 	manifest = source["Manifest"];
 	WithCleanup[
 		outStream = OpenWrite[targetFile, BinaryFormat -> True],
-		writeAllBytes[outStream, ByteArray[$format3Magic]];
+		writeAllBytes[outStream, ByteArray[$tteMagic]];
 		(* Copy verbatim all non-proof, non-RecordDir sections without decoding any term DAGs *)
 		copySection = Function[secName,
 			If[ KeyExistsQ[sectionDir, secName],
@@ -1664,7 +1664,7 @@ cutFormat3StatementFile[sourceFile_String, targetFile_String] := catchKernelFail
 			newManifest["RecordDirBlocks"] = ByteArray[Catenate[Normal /@ newDirDigests]]
 		];
 		(* Preserve statement-only CSR DepBlocks (empty ProofTargets) so CompiledKernel cone extraction stays O(cone) *)
-		If[ BitAnd[header["Flags"], $format3FlagDeps] =!= 0 && KeyExistsQ[sectionDir, "DepBlocks"],
+		If[ BitAnd[header["Flags"], $tteFlagDeps] =!= 0 && KeyExistsQ[sectionDir, "DepBlocks"],
 			Module[{depBlockCount = Length[sectionDir["DepBlocks"]], depRanges = {}, depDigests = {}, db, res},
 				Do[
 					db = readDepBlock[source, b];
@@ -1692,7 +1692,7 @@ cutFormat3StatementFile[sourceFile_String, targetFile_String] := catchKernelFail
 		];
 		(* Recompute record hashes for stripped theorem/opaque statements only (zero proof decoding!) *)
 		cutHashes = Module[{localNames = lazyLocalNames[source], baseHashes = environmentRecordHashes[source["Base"]], existing, strippedNames},
-			existing = If[ BitAnd[header["Flags"], $format3FlagRecordHashes] =!= 0,
+			existing = If[ BitAnd[header["Flags"], $tteFlagRecordHashes] =!= 0,
 				KeyDrop[lazyRecordHashes[source], Keys[baseHashes]],
 				recordFingerprints[AssociationMap[Function[n, lazyConstantRecord[source, n, False]], localNames]]
 			];
@@ -1729,8 +1729,8 @@ cutFormat3StatementFile[sourceFile_String, targetFile_String] := catchKernelFail
 			"HexString"
 		];
 		newFlags = BitOr[
-			BitAnd[header["Flags"], BitNot[$format3FlagProofs]],
-			BitOr[$format3FlagStatementOnly, If[Length[cutHashes] > 0, $format3FlagRecordHashes, 0]]
+			BitAnd[header["Flags"], BitNot[$tteFlagProofs]],
+			BitOr[$tteFlagStatementOnly, If[Length[cutHashes] > 0, $tteFlagRecordHashes, 0]]
 		];
 		newMeta = Join[meta, <|"KindCounts" -> newKindCounts, "Hash" -> newHash|>];
 		metaOffset = StreamPosition[outStream];
@@ -1745,7 +1745,7 @@ cutFormat3StatementFile[sourceFile_String, targetFile_String] := catchKernelFail
 		manBytes = BinarySerialize[newManifest, PerformanceGoal -> "Size"];
 		manDigest = sha256Bytes[manBytes];
 		writeAllBytes[outStream, manBytes];
-		headerBytes = encodeFormat3Header[<|
+		headerBytes = encodeTTEHeader[<|
 			"Flags" -> newFlags,
 			"ConstantCount" -> header["ConstantCount"],
 			"StmtNodeCount" -> header["StmtNodeCount"],
@@ -1774,10 +1774,10 @@ cutFormat3StatementFile[sourceFile_String, targetFile_String] := catchKernelFail
 
 
 (* ::Subsection:: *)
-(*Streaming / incremental Format 3 writer (O(batch) peak RAM)*)
+(*Streaming / incremental TTE writer (O(batch) peak RAM)*)
 
 
-Options[openFormat3Writer] = {
+Options[openTTEWriter] = {
 	"Rules" -> Automatic,
 	"Base" -> None,
 	"NaturalNumbers" -> None,
@@ -1787,21 +1787,21 @@ Options[openFormat3Writer] = {
 	"MaxDedupeNodes" -> 500000
 }
 
-openFormat3Writer[file_String, options : OptionsPattern[openFormat3Writer]] := catchKernelFailure @ Module[{writer},
+openTTEWriter[file_String, options : OptionsPattern[openTTEWriter]] := catchKernelFailure @ Module[{writer},
 	Module[{
-			rules = Replace[OptionValue[openFormat3Writer, {options}, "Rules"], Automatic :> $defaultRules],
-			base = OptionValue[openFormat3Writer, {options}, "Base"],
-			natural = OptionValue[openFormat3Writer, {options}, "NaturalNumbers"],
-			includeProofs = TrueQ[OptionValue[openFormat3Writer, {options}, "IncludeProofs"]],
-			includeDeps = TrueQ[OptionValue[openFormat3Writer, {options}, "IncludeDependencies"]],
-			blockSizes = resolveBlockSizes[OptionValue[openFormat3Writer, {options}, "BlockSizes"]],
-			maxDedupe = Replace[OptionValue[openFormat3Writer, {options}, "MaxDedupeNodes"], Except[_Integer?Positive] -> 500000],
+			rules = Replace[OptionValue[openTTEWriter, {options}, "Rules"], Automatic :> $defaultRules],
+			base = OptionValue[openTTEWriter, {options}, "Base"],
+			natural = OptionValue[openTTEWriter, {options}, "NaturalNumbers"],
+			includeProofs = TrueQ[OptionValue[openTTEWriter, {options}, "IncludeProofs"]],
+			includeDeps = TrueQ[OptionValue[openTTEWriter, {options}, "IncludeDependencies"]],
+			blockSizes = resolveBlockSizes[OptionValue[openTTEWriter, {options}, "BlockSizes"]],
+			maxDedupe = Replace[OptionValue[openTTEWriter, {options}, "MaxDedupeNodes"], Except[_Integer?Positive] -> 500000],
 			mainStream = OpenWrite[file, BinaryFormat -> True],
 			proofTmp = file <> ".proofs.tmp",
 			proofStream
 		},
 		proofStream = If[includeProofs, OpenWrite[proofTmp, BinaryFormat -> True], None];
-		writeAllBytes[mainStream, ByteArray[$format3Magic]];
+		writeAllBytes[mainStream, ByteArray[$tteMagic]];
 		writer["File"] = file;
 		writer["ProofTmp"] = proofTmp;
 		writer["MainStream"] = mainStream;
@@ -1949,7 +1949,7 @@ flushWriterProofNodes[writer_Symbol, force_] := Module[{bs = writer["BlockSizes"
    and rewrite those > 2^40 entries in ProofStream blocks + DirBuffer to stmtNodeCount + (id - 2^40) on close! *)
 $streamProofTag = 2^40
 
-writeFormat3Batch[writer_Symbol, records_Association] := catchKernelFailure @ Block[
+writeTTEBatch[writer_Symbol, records_Association] := catchKernelFailure @ Block[
 	{
 		$f3NodeIndex = writer["StmtNodeIndex"], $f3SharedStmtIndex = <||>, $f3LocalNodeRow = <||>, $f3NodeCount = writer["StmtNodeCount"],
 		$f3LeafIndex = writer["LeafIndex"], $f3LabelIndex = writer["LabelIndex"],
@@ -1965,14 +1965,14 @@ writeFormat3Batch[writer_Symbol, records_Association] := catchKernelFailure @ Bl
 		proofCount = writer["ProofNodeCount"], sNames, pNames, sIds, pIds,
 		nameToId = writer["NameToId"], startId = Length[writer["Names"]], batchHashes
 	},
-	If[TrueQ[writer["Closed"]], kernelFailure["WriterClosed", "The Format 3 writer is already closed.", {}]];
+	If[TrueQ[writer["Closed"]], kernelFailure["WriterClosed", "The TTE writer is already closed.", {}]];
 	If[Length[records] == 0, Return[writer, Module]];
 	Do[nameToId[names[[i]]] = startId + i, {i, Length[names]}];
 	writer["NameToId"] = nameToId;
 	writer["Names"] = Join[writer["Names"], names];
 	(* Phase 1: Statement nodes (uses ONLY StmtNodeIndex so statement rows never point to proof rows) *)
 	{encoded, {stmtRows, cubicalPairs, sLeaves1, sLabels1}} = Reap[
-		Map[Function[rec, format3EncodeRecordStmt[rec, includeProofs]], recs],
+		Map[Function[rec, tteEncodeRecordStmt[rec, includeProofs]], recs],
 		{"StmtNodes", "NewCubical", "NewLeaves", "NewLabels"}
 	];
 	stmtRows = Replace[stmtRows, {{r_List} :> r, {} -> {}}];
@@ -1990,7 +1990,7 @@ writeFormat3Batch[writer_Symbol, records_Association] := catchKernelFailure @ Bl
 		Map[
 			Function[entry,
 				If[ entry["DeferredProof"] =!= None,
-					Append[entry, "ValueRoot" -> format3EmitTerm[entry["DeferredProof"]]],
+					Append[entry, "ValueRoot" -> tteEmitTerm[entry["DeferredProof"]]],
 					entry
 				]
 			],
@@ -2061,7 +2061,7 @@ remapStreamProofMatrix[mat_, stmtCount_Integer] := Module[{arr = Normal[mat], ro
 	]]
 ]
 
-closeFormat3Writer[writer_Symbol] := catchKernelFailure @ Module[
+closeTTEWriter[writer_Symbol] := catchKernelFailure @ Module[
 	{
 		file = writer["File"], stream = writer["MainStream"], bs = writer["BlockSizes"],
 		stmtCount = writer["StmtNodeCount"], proofCount = writer["ProofNodeCount"],
@@ -2144,7 +2144,7 @@ closeFormat3Writer[writer_Symbol] := catchKernelFailure @ Module[
 				If[MatchQ[proofIn, _InputStream], Quiet[Close[proofIn]]]
 			]
 		];
-		(* Compute Meta["Hash"] matching Format 2 *)
+		(* Compute Meta["Hash"] matching a WXF file's *)
 		baseEnv = Replace[base, {None -> None, name_String :> TypeTheoryEnvironment[name], env_?environmentQ :> env}];
 		baseHashes = If[baseEnv === None, <||>, environmentRecordHashes[baseEnv]];
 		allHashes = Join[baseHashes, AssociationThread[localNames, writer["RecordHashList"]]];
@@ -2159,11 +2159,11 @@ closeFormat3Writer[writer_Symbol] := catchKernelFailure @ Module[
 			"SHA256",
 			"HexString"
 		];
-		If[proofCount > 0, flags = BitOr[flags, $format3FlagProofs]];
-		If[TrueQ[writer["IncludeDependencies"]] && localNames =!= {}, flags = BitOr[flags, $format3FlagDeps]];
-		If[writer["RecordHashList"] =!= {}, flags = BitOr[flags, $format3FlagRecordHashes]];
-		If[! TrueQ[writer["IncludeProofs"]], flags = BitOr[flags, $format3FlagStatementOnly]];
-		If[writer["CubicalCount"] > 0, flags = BitOr[flags, $format3FlagCubical]];
+		If[proofCount > 0, flags = BitOr[flags, $tteFlagProofs]];
+		If[TrueQ[writer["IncludeDependencies"]] && localNames =!= {}, flags = BitOr[flags, $tteFlagDeps]];
+		If[writer["RecordHashList"] =!= {}, flags = BitOr[flags, $tteFlagRecordHashes]];
+		If[! TrueQ[writer["IncludeProofs"]], flags = BitOr[flags, $tteFlagStatementOnly]];
+		If[writer["CubicalCount"] > 0, flags = BitOr[flags, $tteFlagCubical]];
 		meta = <|
 			"Format" -> "TypeTheoryEnvironment",
 			"FormatVersion" -> 3,
@@ -2191,7 +2191,7 @@ closeFormat3Writer[writer_Symbol] := catchKernelFailure @ Module[
 		manBytes = BinarySerialize[manifest, PerformanceGoal -> "Size"];
 		manDigest = sha256Bytes[manBytes];
 		writeAllBytes[stream, manBytes];
-		headerBytes = encodeFormat3Header[<|
+		headerBytes = encodeTTEHeader[<|
 			"Flags" -> flags,
 			"ConstantCount" -> Length[localNames],
 			"StmtNodeCount" -> stmtCount,

@@ -3,7 +3,7 @@
 (*
 EnvironmentFiles: the TTE format of Import and Export, outside Checking/, whose files are all trusted sources.
 
-A Format 3 environment file (.tte, read and written in LazyEnvironments.wl) is a format of Import and Export: loading
+A TTE environment file (.tte, read and written in LazyEnvironments.wl) is a format of Import and Export: loading
 the paclet registers its converters with the framework's own functions, ImportExport`RegisterImport and
 ImportExport`RegisterExport, as Wolfram's formats are registered:
 
@@ -11,7 +11,7 @@ ImportExport`RegisterExport, as Wolfram's formats are registered:
 	Import[file, {"TTE", element}]        the element "Environment", "Constants" or "Hash"
 	Import[file, "TTE", "Check" -> True]  the environment with every declaration checked again, as for a file that a
 	                                      TypeTheory with another kernel wrote
-	Export[file, environment, "TTE"]      the environment written, with the options of saveFormat3Environment
+	Export[file, environment, "TTE"]      the environment written, with the options of saveTTEEnvironment
 
 This file decides nothing: Import reads with TypeTheoryEnvironment[File[file]], which checks the file's header and
 the hash of every block it reads, and refuses a forged file, so it stays outside $trustedSources. Wolfram 15 takes a
@@ -36,17 +36,17 @@ PackageScoped[$environmentFileExportOptions]
 
 importEnvironmentFile::usage = "importEnvironmentFile[file, options] is the import converter of the TTE format: the rules of the environment file holds, or $Failed."
 exportEnvironmentFile::usage = "exportEnvironmentFile[file, environment, options] is the export converter of the TTE format: it writes environment to file in \
-Format 3 and gives file, or $Failed."
+TTE and gives file, or $Failed."
 environmentElement::usage = "environmentElement[property][rules, options] is the element property of the TTE format: Information of the environment in \
 the rules an import gave."
-$environmentFileExportOptions::usage = "$environmentFileExportOptions are the options Export takes for the TTE format, those of saveFormat3Environment."
+$environmentFileExportOptions::usage = "$environmentFileExportOptions are the options Export takes for the TTE format, those of saveTTEEnvironment."
 
 
 (* ::Section:: *)
 (*Definitions*)
 
 
-(* the names of the options of saveFormat3Environment, written out since this file may load before LazyEnvironments.wl *)
+(* the names of the options of saveTTEEnvironment, written out since this file may load before LazyEnvironments.wl *)
 $environmentFileExportOptions = {"IncludeProofs", "IncludeDependencies", "Standalone", "BlockSizes"}
 
 (* Import and Export read a converter's failure only as $Failed, so a converter fails as Wolfram's own do, with the
@@ -62,7 +62,7 @@ environmentElement[property_String][rules_List, ___] := Replace[
 ]
 
 exportEnvironmentFile[file_String, environment_?environmentQ, options___] := Replace[
-	saveFormat3Environment[file, environment, FilterRules[{options}, $environmentFileExportOptions]],
+	saveTTEEnvironment[file, environment, FilterRules[{options}, $environmentFileExportOptions]],
 	{File[_] :> file, _ :> $Failed}
 ]
 (* Export hands the converter its expression as the default element, "Environment" :> environment *)

@@ -2770,7 +2770,7 @@ givenWithoutProofs[records_List, trusted_Integer] /; TrueQ[$omitGivenProofs] && 
 ]
 givenWithoutProofs[records_List, _Integer] := records
 
-(* When checking an overlay on top of a lazy Format 3 base with CSR DepBlocks, pull only the transitive
+(* When checking an overlay on top of a lazy TTE base with CSR DepBlocks, pull only the transitive
    statement-dependency cone of the overlay declarations + natural-number registrations (zero proof I/O) *)
 lazyConeSelection[environment : TypeTheoryEnvironment[store_Symbol], trusted_Integer, natural_, equations_List] := Module[
 	{source = store["LazySource"], overlay, seedNames, coneIds, coneLocalNames, baseNames},
