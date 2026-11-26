@@ -348,7 +348,7 @@ recursor's rule forged in a store or in a saved file is refused.
 `$trustedSources` (Checking/SavedEnvironments.wl): Terms/CoreTerms.wl and every file of Checking, the kernel and
 everything that decides what is accepted, the save and load format among them. The library, the tactics, elaboration
 and display are outside it: a changed lemma or tactic keeps saved environments readable, and a changed trusted source
-refuses them until they are read with `"Check" -> True`. A file also records the content hash of the base it was saved
+refuses them until they are read with `"Check" -> True`. So what only reads or shows what the kernel keeps lives outside Checking, which code that stays trusted never calls: the properties of terms, declarations, an environment's constants and rules (`object[property]`, `Information[object, property]`, Terms/Properties.wl), the summary boxes of environments and rules (Terms/Formatting.wl) and proof trees (Proofs/ProofTrees.wl); a term's "AxiomClosure" and "Holes", which audit it, `rules[setting]`, which the kernel reads, and `TypeTheoryExpression`, which `NormalForm` reads axioms' arguments with, stay. Changing a property or a display then leaves saved environments readable. A file also records the content hash of the base it was saved
 over, a hash of the base's declarations, and reading compares it with the base's hash now, so a file over a base whose
 declarations changed is refused in the same way. The tests (Tests/Checking/SavedEnvironments.wlt): every file of
 Checking is in the list, and nothing of the library, the proofs or elaboration; the kernel hash is the one made from
