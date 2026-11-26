@@ -174,7 +174,7 @@ TypeTheoryExpression[term_TypeTheoryTerm, wrapper_] := Replace[termReading[term]
 TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Expression"] := TypeTheoryExpression[term]
 
 (* the reading is of the term as it is written, which TypeTheoryType checks, and of a normal form as it is read back *)
-termReading[term_TypeTheoryTerm] := catchKernelFailure[Replace[wolframReading[heldExpression[term], quotientReadings[termEnvironment[term]]], {
+termReading[term_TypeTheoryTerm] := catchKernelFailure[Replace[wolframReading[heldExpression[term], Join[quotientReadings[termEnvironment[term]], domainReadings[termEnvironment[term]]]], {
 	None :> kernelFailure["NoExpression", "`1` has no reading as an expression of the Wolfram Language.", {term}]
 }]]
 
@@ -240,6 +240,31 @@ quotientReading[environment_, name_String, reading_] := If[ ! constantDeclaredQ[
 		_ -> {}
 	}]
 ]
+
+(* A quantifier over variables of a domain of the Wolfram Language reads as the Wolfram Language writes it, the domain in
+   an Element of its condition, as elaboration reads it back: ForAll[{Typed[n, Integers]}, n < 2 n] is
+   ForAll[n, Element[n, Integers], n < 2 n], and variables of one domain share an Element, Element[x | y, Integers]. The
+   types of its other variables are left out, as every type is. Where the environment declares Element, as "ZFC"
+   declares the membership of sets, Element is that constant, and no domain reads so. *)
+domainReadings[environment_] := If[constantDeclaredQ[environment, HoldComplete[Element]], {}, $domainReadings]
+
+(* Naturals is held: its value is NonNegativeIntegers, and a term may write either *)
+$domainReadings = With[{domain = NonNegativeIntegers | HoldPattern[Naturals] | Integers | Rationals | Booleans}, {
+	HoldPattern[(quantifier : ForAll | Exists)[binder : Typed[_Symbol, domain], body_]] :> domainQuantifier[quantifier, {}, {}, {binder}, body],
+	HoldPattern[(quantifier : ForAll | Exists)[{binders__}, body_]] /; MemberQ[Unevaluated[{binders}], Typed[_Symbol, domain]] :>
+		domainQuantifier[quantifier, {}, {}, {binders}, body],
+	(* the binders in order: a variable of a domain joins the Element of its domain, or opens one *)
+	HoldPattern[domainQuantifier[quantifier_, {done___}, {before___, Element[Verbatim[Alternatives][names__], kind_], after___}, {Typed[name_Symbol, kind_], rest___}, body_]] :>
+		domainQuantifier[quantifier, {done, name}, {before, Element[Alternatives[names, name], kind], after}, {rest}, body],
+	HoldPattern[domainQuantifier[quantifier_, {done___}, {before___, Element[first_Symbol, kind_], after___}, {Typed[name_Symbol, kind_], rest___}, body_]] :>
+		domainQuantifier[quantifier, {done, name}, {before, Element[Alternatives[first, name], kind], after}, {rest}, body],
+	HoldPattern[domainQuantifier[quantifier_, {done___}, {conditions___}, {Typed[name_Symbol, kind : domain], rest___}, body_]] :>
+		domainQuantifier[quantifier, {done, name}, {conditions, Element[name, kind]}, {rest}, body],
+	HoldPattern[domainQuantifier[quantifier_, {done___}, conditions_, {binder_, rest___}, body_]] :> domainQuantifier[quantifier, {done, binder}, conditions, {rest}, body],
+	HoldPattern[domainQuantifier[quantifier_, {name_}, {condition_}, {}, body_]] :> quantifier[name, condition, body],
+	HoldPattern[domainQuantifier[quantifier_, {names__}, {condition_}, {}, body_]] :> quantifier[{names}, condition, body],
+	HoldPattern[domainQuantifier[quantifier_, {names__}, {conditions__}, {}, body_]] :> quantifier[{names}, And[conditions], body]
+}]
 
 (* read: no constant named by a string, symbol of the type theory, as InductiveRecursor or Typed, or unread class is left *)
 readQ[HoldComplete[expression_]] := FreeQ[

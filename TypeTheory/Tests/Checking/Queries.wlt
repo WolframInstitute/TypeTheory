@@ -1110,3 +1110,35 @@ VerificationTest[
 	ConstantArray[{True, True, True}, 6],
 	TestID -> "Terms-declarations-and-derivations-give-their-properties-both-ways"
 ]
+
+(* a quantifier over variables of a domain of the Wolfram Language reads with the domain in an Element of its condition,
+   variables of one domain sharing it, as elaboration reads it back; another variable's type is left out, and where the
+   environment declares Element, as "ZFC" does, no domain reads so *)
+VerificationTest[
+	With[
+		{
+			reading = Function[term, TypeTheoryExpression[term, HoldComplete]],
+			single = TypeTheoryTerm[ForAll[{Typed[n, Integers]}, n < 2 n], "Integers"],
+			shared = TypeTheoryTerm[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[m, Naturals]}, a + b == b + a + m], "Integers"]
+		},
+		{
+			reading[single],
+			reading[shared],
+			reading[TypeTheoryTerm[Exists[{Typed[n, Integers]}, n + 3 == 1], "Integers"]],
+			reading[TypeTheoryTerm[ForAll[{Typed[f, NonNegativeIntegers -> NonNegativeIntegers], Typed[n, NonNegativeIntegers]}, f[n] == f[n]], prelude]],
+			reading[TypeTheoryTerm[ForAll[{Typed[a, "Set"]}, ForAll[{Typed[n, NonNegativeIntegers]}, n == n]], "ZFC"]],
+			Replace[reading[single], HoldComplete[expression_] :> DefinitionallyEqualQ[TypeTheoryTerm[expression, "Integers"], single]],
+			Replace[reading[shared], HoldComplete[expression_] :> DefinitionallyEqualQ[TypeTheoryTerm[expression, "Integers"], shared]]
+		}
+	],
+	{
+		HoldComplete[ForAll[n, Element[n, Integers], n < 2 n]],
+		HoldComplete[ForAll[{a, b, m}, Element[a | b, Integers] && Element[m, NonNegativeIntegers], a + b == b + a + m]],
+		HoldComplete[Exists[n, Element[n, Integers], n + 3 == 1]],
+		HoldComplete[ForAll[{f, n}, Element[n, NonNegativeIntegers], f[n] == f[n]]],
+		HoldComplete[ForAll[{a}, ForAll[{n}, n == n]]],
+		True,
+		True
+	},
+	TestID -> "A-quantifier-over-a-domain-reads-with-the-domain-in-Element"
+]
