@@ -1163,74 +1163,74 @@ resolveBlockSizes[Automatic] := $defaultBlockSizes
 resolveBlockSizes[custom_Association] := Join[$defaultBlockSizes, KeyTake[custom, Keys[$defaultBlockSizes]]]
 resolveBlockSizes[_] := $defaultBlockSizes
 
-$f3SharedStmtIndex = <||>
-$f3LocalNodeRow = None
-$f3LeafCount = 0
-$f3LabelCount = 0
-$f3StreamingProofQ = False
+$tteSharedStmtIndex = <||>
+$tteLocalNodeRow = None
+$tteLeafCount = 0
+$tteLabelCount = 0
+$tteStreamingProofQ = False
 
-(* Two-level DAG deduplication for TTE: $f3LocalNodeRow caches expression pointers within one record,
-   while $f3NodeIndex / $f3SharedStmtIndex deduplicate globally across records by flat 5-integer row tuples
+(* Two-level DAG deduplication for TTE: $tteLocalNodeRow caches expression pointers within one record,
+   while $tteNodeIndex / $tteSharedStmtIndex deduplicate globally across records by flat 5-integer row tuples
    (or {"c", pairs} for cubicalSystem), keeping zero composite WL terms in global index keys. *)
-f3LookupTuple[key_] := Lookup[$f3NodeIndex, Key[key], Lookup[$f3SharedStmtIndex, Key[key], 0]]
+tteLookupTuple[key_] := Lookup[$tteNodeIndex, Key[key], Lookup[$tteSharedStmtIndex, Key[key], 0]]
 
-f3InternLeaf[leaf_] := Lookup[$f3LeafIndex, Key[leaf], ($f3LeafCount++; Sow[leaf, $f3LeafSowTag]; $f3LeafIndex[leaf] = $f3LeafCount)]
+tteInternLeaf[leaf_] := Lookup[$tteLeafIndex, Key[leaf], ($tteLeafCount++; Sow[leaf, $tteLeafSowTag]; $tteLeafIndex[leaf] = $tteLeafCount)]
 
-f3InternLabel[label_] := Lookup[$f3LabelIndex, Key[label], ($f3LabelCount++; Sow[label, $f3LabelSowTag]; $f3LabelIndex[label] = $f3LabelCount)]
+tteInternLabel[label_] := Lookup[$tteLabelIndex, Key[label], ($tteLabelCount++; Sow[label, $tteLabelSowTag]; $tteLabelIndex[label] = $tteLabelCount)]
 
 (* Node emission helper supporting both the WXF table's codes 1..5 and code 6 for cubicalSystem *)
 tteEmitTerm[root_] := If[ ! compositeTermQ[root],
-	-f3InternLeaf[root],
-	If[ AssociationQ[$f3LocalNodeRow],
+	-tteInternLeaf[root],
+	If[ AssociationQ[$tteLocalNodeRow],
 		tteEmitTermLocal[root],
-		Block[{$f3LocalNodeRow = <||>}, tteEmitTermLocal[root]]
+		Block[{$tteLocalNodeRow = <||>}, tteEmitTermLocal[root]]
 	]
 ]
 
-tteEmitTermLocal[root_] := If[ KeyExistsQ[$f3LocalNodeRow, root],
-	Lookup[$f3LocalNodeRow, Key[root]],
+tteEmitTermLocal[root_] := If[ KeyExistsQ[$tteLocalNodeRow, root],
+	Lookup[$tteLocalNodeRow, Key[root]],
 	Block[{emitStack = {{root, False}, None}, emitEntry, emitCur, emitReady, emitRow, emitPairs, emitKey, emitExisting, emitStart},
 		While[ emitStack =!= None,
 			emitEntry = First[emitStack];
 			emitStack = Last[emitStack];
 			emitCur = First[emitEntry];
 			emitReady = Last[emitEntry];
-			If[ ! KeyExistsQ[$f3LocalNodeRow, emitCur],
+			If[ ! KeyExistsQ[$tteLocalNodeRow, emitCur],
 				If[ emitReady,
 					If[ Head[emitCur] === cubicalSystem,
 						emitPairs = Map[ttePart, First[emitCur], {2}];
 						emitKey = {"c", emitPairs};
-						emitExisting = f3LookupTuple[emitKey];
+						emitExisting = tteLookupTuple[emitKey];
 						If[ emitExisting > 0,
-							$f3LocalNodeRow[emitCur] = emitExisting,
-							If[ TrueQ[$f3StreamingProofQ],
+							$tteLocalNodeRow[emitCur] = emitExisting,
+							If[ TrueQ[$tteStreamingProofQ],
 								kernelFailure["UnsupportedStreamingCubicalProof", "Cubical system terms inside theorem proofs are not supported by the streaming TTE writer; use Export directly.", {}]
 							];
-							emitStart = $f3CubicalCount + 1;
-							Scan[Function[pair, Sow[pair, $f3CubicalTag]], emitPairs];
-							$f3CubicalCount += Length[emitPairs];
-							Sow[{6, emitStart, Length[emitPairs], 0, 0}, $f3NodeSowTag];
-							$f3NodeIndex[emitKey] = ++$f3NodeCount;
-							$f3LocalNodeRow[emitCur] = $f3NodeCount
+							emitStart = $tteCubicalCount + 1;
+							Scan[Function[pair, Sow[pair, $tteCubicalTag]], emitPairs];
+							$tteCubicalCount += Length[emitPairs];
+							Sow[{6, emitStart, Length[emitPairs], 0, 0}, $tteNodeSowTag];
+							$tteNodeIndex[emitKey] = ++$tteNodeCount;
+							$tteLocalNodeRow[emitCur] = $tteNodeCount
 						],
 						emitRow = ttePackRow[emitCur];
-						emitExisting = f3LookupTuple[emitRow];
+						emitExisting = tteLookupTuple[emitRow];
 						If[ emitExisting > 0,
-							$f3LocalNodeRow[emitCur] = emitExisting,
-							Sow[emitRow, $f3NodeSowTag];
-							$f3NodeIndex[emitRow] = ++$f3NodeCount;
-							$f3LocalNodeRow[emitCur] = $f3NodeCount
+							$tteLocalNodeRow[emitCur] = emitExisting,
+							Sow[emitRow, $tteNodeSowTag];
+							$tteNodeIndex[emitRow] = ++$tteNodeCount;
+							$tteLocalNodeRow[emitCur] = $tteNodeCount
 						]
 					],
 					emitStack = ttePushChildren[emitCur, {{emitCur, True}, emitStack}]
 				]
 			]
 		];
-		Lookup[$f3LocalNodeRow, Key[root]]
+		Lookup[$tteLocalNodeRow, Key[root]]
 	]
 ]
 
-ttePushChild[child_, stack_] := If[compositeTermQ[child] && ! KeyExistsQ[$f3LocalNodeRow, child], {{child, False}, stack}, stack]
+ttePushChild[child_, stack_] := If[compositeTermQ[child] && ! KeyExistsQ[$tteLocalNodeRow, child], {{child, False}, stack}, stack]
 
 ttePushChildren[application[f_, a_], stack_] := ttePushChild[f, ttePushChild[a, stack]]
 ttePushChildren[(lambdaAbstraction | dependentFunctionType)[_, dom_, body_, _], stack_] := ttePushChild[dom, ttePushChild[body, stack]]
@@ -1240,11 +1240,11 @@ ttePushChildren[cubicalSystem[branches_List], stack_] := Fold[Function[{rest, b}
 ttePushChildren[_, stack_] := stack
 
 ttePart[term_] := If[compositeTermQ[term],
-	Lookup[$f3LocalNodeRow, Key[term]],
-	-f3InternLeaf[term]
+	Lookup[$tteLocalNodeRow, Key[term]],
+	-tteInternLeaf[term]
 ]
 
-tteLabel[label_] := f3InternLabel[label]
+tteLabel[label_] := tteInternLabel[label]
 
 ttePackRow[application[f_, a_]] := {1, ttePart[f], ttePart[a], 0, 0}
 ttePackRow[lambdaAbstraction[name_, dom_, body_, binder_]] := {2, tteLabel[name], ttePart[dom], ttePart[body], tteLabel[binder]}
@@ -1261,7 +1261,7 @@ tteEncodeMetaValue[value_] := Which[
 ]
 
 tteEncodeRecordStmt[record_Association, includeProofs_] := If[ record["Kind"] === "Recursor",
-	Block[{$f3LocalNodeRow = <||>}, tteEncodeRecordStmtBody[record, includeProofs]],
+	Block[{$tteLocalNodeRow = <||>}, tteEncodeRecordStmtBody[record, includeProofs]],
 	tteEncodeRecordStmtBody[record, includeProofs]
 ]
 
@@ -1359,8 +1359,8 @@ tteFingerprintRecord[entry_Association, leaves_List] := Module[
 
 saveTTEEnvironment[file_String, environment : TypeTheoryEnvironment[store_Symbol], options : OptionsPattern[saveTTEEnvironment]] := catchKernelFailure @ Block[
 	{
-		$f3NodeIndex = <||>, $f3SharedStmtIndex = <||>, $f3LocalNodeRow = <||>, $f3NodeCount = 0, $f3LeafIndex = <||>, $f3LabelIndex = <||>, $f3LeafCount = 0, $f3LabelCount = 0, $f3CubicalCount = 0,
-		$f3NodeSowTag, $f3LeafSowTag, $f3LabelSowTag, $f3CubicalTag, $f3StreamingProofQ = False
+		$tteNodeIndex = <||>, $tteSharedStmtIndex = <||>, $tteLocalNodeRow = <||>, $tteNodeCount = 0, $tteLeafIndex = <||>, $tteLabelIndex = <||>, $tteLeafCount = 0, $tteLabelCount = 0, $tteCubicalCount = 0,
+		$tteNodeSowTag, $tteLeafSowTag, $tteLabelSowTag, $tteCubicalTag, $tteStreamingProofQ = False
 	},
 	Module[
 	{
@@ -1388,15 +1388,15 @@ saveTTEEnvironment[file_String, environment : TypeTheoryEnvironment[store_Symbol
 		localNames
 	];
 	(* Phase 1: Statement/Definition/Recursor/RewriteRule nodes (1 .. stmtNodeCount) *)
-	$f3NodeSowTag = "StmtNodes";
+	$tteNodeSowTag = "StmtNodes";
 	{encoded, {stmtRows, cubicalPairs}} = Reap[
 		Map[Function[rec, tteEncodeRecordStmt[rec, includeProofs]], localRecords],
-		{"StmtNodes", $f3CubicalTag}
+		{"StmtNodes", $tteCubicalTag}
 	];
 	stmtRows = Replace[stmtRows, {{r_List} :> r, {} -> {}}];
 	cubicalPairs = Replace[cubicalPairs, {{p_List} :> p, {} -> {}}];
 	(* Phase 2: Trailing Theorem/Opaque Proof nodes (stmtNodeCount + 1 .. total) *)
-	$f3NodeSowTag = "ProofNodes";
+	$tteNodeSowTag = "ProofNodes";
 	{encoded, proofRows} = Reap[
 		Map[
 			Function[entry,
@@ -1410,8 +1410,8 @@ saveTTEEnvironment[file_String, environment : TypeTheoryEnvironment[store_Symbol
 		"ProofNodes"
 	];
 	proofRows = Replace[proofRows, {{r_List} :> r, {} -> {}}];
-	leaves = Keys[$f3LeafIndex];
-	labels = Keys[$f3LabelIndex];
+	leaves = Keys[$tteLeafIndex];
+	labels = Keys[$tteLabelIndex];
 	hasCubical = cubicalPairs =!= {};
 	dirRows = Map[Function[e, {e["KindCode"], e["TypeRoot"], e["ValueRoot"], e["Flags"]}], encoded];
 	recordHashes = computeTTERecordHashes[localNames, encoded, stmtRows, proofRows, leaves, labels, hasCubical];
@@ -1948,11 +1948,11 @@ recordDependencyEntries[effective_, nameToId_] := Map[
 
 writeTTEBatch[writer_Symbol, records_Association] := catchKernelFailure @ Block[
 	{
-		$f3NodeIndex = writer["StmtNodeIndex"], $f3SharedStmtIndex = <||>, $f3LocalNodeRow = <||>, $f3NodeCount = writer["StmtNodeCount"],
-		$f3LeafIndex = writer["LeafIndex"], $f3LabelIndex = writer["LabelIndex"],
-		$f3LeafCount = writer["LeafCount"], $f3LabelCount = writer["LabelCount"], $f3CubicalCount = writer["CubicalCount"],
-		$f3NodeSowTag = "StmtNodes", $f3LeafSowTag = "NewLeaves", $f3LabelSowTag = "NewLabels", $f3CubicalTag = "NewCubical",
-		$f3StreamingProofQ = False
+		$tteNodeIndex = writer["StmtNodeIndex"], $tteSharedStmtIndex = <||>, $tteLocalNodeRow = <||>, $tteNodeCount = writer["StmtNodeCount"],
+		$tteLeafIndex = writer["LeafIndex"], $tteLabelIndex = writer["LabelIndex"],
+		$tteLeafCount = writer["LeafCount"], $tteLabelCount = writer["LabelCount"], $tteCubicalCount = writer["CubicalCount"],
+		$tteNodeSowTag = "StmtNodes", $tteLeafSowTag = "NewLeaves", $tteLabelSowTag = "NewLabels", $tteCubicalTag = "NewCubical",
+		$tteStreamingProofQ = False
 	},
 	Module[
 	{
@@ -1976,13 +1976,13 @@ writeTTEBatch[writer_Symbol, records_Association] := catchKernelFailure @ Block[
 	cubicalPairs = Replace[cubicalPairs, {{p_List} :> p, {} -> {}}];
 	sLeaves1 = Replace[sLeaves1, {{l_List} :> l, {} -> {}}];
 	sLabels1 = Replace[sLabels1, {{l_List} :> l, {} -> {}}];
-	writer["StmtNodeCount"] = $f3NodeCount;
-	(* Phase 2: Proof nodes share StmtNodeIndex read-only ($f3SharedStmtIndex) + batch-local proof dedup ($f3NodeIndex = <||>) *)
-	$f3SharedStmtIndex = $f3NodeIndex;
-	$f3NodeIndex = <||>;
-	$f3NodeSowTag = "ProofNodes";
-	$f3StreamingProofQ = True;
-	$f3NodeCount = $streamProofTag + proofCount;
+	writer["StmtNodeCount"] = $tteNodeCount;
+	(* Phase 2: Proof nodes share StmtNodeIndex read-only ($tteSharedStmtIndex) + batch-local proof dedup ($tteNodeIndex = <||>) *)
+	$tteSharedStmtIndex = $tteNodeIndex;
+	$tteNodeIndex = <||>;
+	$tteNodeSowTag = "ProofNodes";
+	$tteStreamingProofQ = True;
+	$tteNodeCount = $streamProofTag + proofCount;
 	{encoded, {proofRows, sLeaves2, sLabels2}} = Reap[
 		Map[
 			Function[entry,
@@ -1998,14 +1998,14 @@ writeTTEBatch[writer_Symbol, records_Association] := catchKernelFailure @ Block[
 	proofRows = Replace[proofRows, {{r_List} :> r, {} -> {}}];
 	sLeaves2 = Replace[sLeaves2, {{l_List} :> l, {} -> {}}];
 	sLabels2 = Replace[sLabels2, {{l_List} :> l, {} -> {}}];
-	writer["ProofNodeCount"] = $f3NodeCount - $streamProofTag;
+	writer["ProofNodeCount"] = $tteNodeCount - $streamProofTag;
 	(* Bound dedup caches to MaxDedupeNodes so streaming stays O(batch) RAM & linear time *)
-	writer["StmtNodeIndex"] = If[Length[$f3SharedStmtIndex] > maxDedupe, <||>, $f3SharedStmtIndex];
-	writer["LeafIndex"] = If[Length[$f3LeafIndex] > maxDedupe, <||>, $f3LeafIndex];
-	writer["LabelIndex"] = If[Length[$f3LabelIndex] > maxDedupe, <||>, $f3LabelIndex];
-	writer["LeafCount"] = $f3LeafCount;
-	writer["LabelCount"] = $f3LabelCount;
-	writer["CubicalCount"] = $f3CubicalCount;
+	writer["StmtNodeIndex"] = If[Length[$tteSharedStmtIndex] > maxDedupe, <||>, $tteSharedStmtIndex];
+	writer["LeafIndex"] = If[Length[$tteLeafIndex] > maxDedupe, <||>, $tteLeafIndex];
+	writer["LabelIndex"] = If[Length[$tteLabelIndex] > maxDedupe, <||>, $tteLabelIndex];
+	writer["LeafCount"] = $tteLeafCount;
+	writer["LabelCount"] = $tteLabelCount;
+	writer["CubicalCount"] = $tteCubicalCount;
 	(* Compute batch record hashes independently from Effective records (format-2 structural fingerprints!) *)
 	batchHashes = recordFingerprints[AssociationThread[names, Lookup[encoded, "Effective"]]];
 	writer["RecordHashList"] = Join[writer["RecordHashList"], Values[batchHashes]];
