@@ -2957,14 +2957,20 @@ checkedWithRechecks[function_, input_, recheck_] := Module[{current = input, ver
    among them: the rules of a recursor are checked after every declaration, which a pass that ends at an undecided
    record does not reach, so a recursor stays checked until a pass ends. The constant at through itself, a recursor or
    not, has been checked by the recheck. *)
-trustedThrough[input_, through_Integer] := With[{order = Normal[input["Order"]], recursors = recursorPositions[input]},
-	With[{count = First[FirstPosition[Abs[order], through, {Length[order]}, {1}, Heads -> False]]},
-		Append[input, "Order" -> Developer`ToPackedArray[Join[
-			Function[index, If[index > 0 && index =!= through && KeyExistsQ[recursors, index], index, -Abs[index]]] /@ Take[order, count],
-			Drop[order, count]
-		]]]
-	]
+trustedThrough[input_, through_Integer] := trustedPrefix[input, First[FirstPosition[Abs[Normal[input["Order"]]], through, {Length[input["Order"]]}, {1}, Heads -> False]], through]
+
+(* The input with the first count constants of its order taken as they are, but for the recursors among them other
+   than checked, whose rules are checked after every declaration *)
+trustedPrefix[input_, count_Integer, checked_] := With[{order = Normal[input["Order"]], recursors = recursorPositions[input]},
+	Append[input, "Order" -> Developer`ToPackedArray[Join[
+		Function[index, If[index > 0 && index =!= checked && KeyExistsQ[recursors, index], index, -Abs[index]]] /@ Take[order, UpTo[count]],
+		Drop[order, UpTo[count]]
+	]]]
 ]
+
+(* the number of the constants in order that a run of the program declared: the eleventh number of its result, or none
+   for a shorter one *)
+declaredCount[result_] := Replace[result, {{_, _, _, _, _, _, _, _, _, _, count_Integer, ___} :> Max[count, 0], _ :> 0}]
 
 (* the positions of the recursors among the names of an input *)
 recursorPositions[input_] := Association[Function[position, position -> True] /@ Flatten[Position[Lookup[Values[input["Records"]], "Kind"], "Recursor", {1}, Heads -> False]]]
@@ -3180,8 +3186,10 @@ compiledCheckWith[function_, input_, capacityFactor_] := Block[{result},
 				"MessageParameters" -> {input["EnvironmentConstants"]},
 				"Constants" -> input["EnvironmentConstants"]
 			|>],
+		(* the run again with twice the room, the constants this one declared taken as they are: their checks read the
+		   same rows, and a check writes nothing into the arena that a later one reads but that the constant is declared *)
 		MemberQ[$capacityStatuses, result[[1]]] && capacityFactor < 16,
-			compiledCheckWith[function, MapAt[Function[settings, Developer`ToPackedArray[ReplacePart[settings, Append[Thread[{1, 2, 10, 11} -> 2 settings[[{1, 2, 10, 11}]]], 7 -> Min[settings[[7]] + 1, 25]]]]], input, "Settings"], 2 capacityFactor],
+			compiledCheckWith[function, MapAt[Function[settings, Developer`ToPackedArray[ReplacePart[settings, Append[Thread[{1, 2, 10, 11} -> 2 settings[[{1, 2, 10, 11}]]], 7 -> Min[settings[[7]] + 1, 25]]]]], trustedPrefix[input, declaredCount[result], None], "Settings"], 2 capacityFactor],
 		(* in an environment with a literal the arena does not hold, a record of the environment that it does not accept,
 		   or on which a literal passes its limit, is undecided: it may need the value of such a literal *)
 		Or[

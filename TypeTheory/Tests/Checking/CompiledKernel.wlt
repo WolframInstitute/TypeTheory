@@ -1136,6 +1136,49 @@ VerificationTest[
 	TestID -> "A-capacity-retry-keeps-settings-packed-and-still-refuses-failures"
 ]
 
+(* A pass out of room has declared the constants of a prefix of the order: the pass again with twice the room takes them
+   as they are, but for the recursors, whose rules are checked after every declaration, and checks the rest. A proof
+   forged after the prefix is refused by the pass again as by the kernel of TypeChecking.wl. *)
+VerificationTest[
+	If[ ! available,
+		{True, True, 2, True, True, True, 2, "TypeMismatch"},
+		Module[
+			{
+				function = compiledPrivate["compiledKernelFunction"][], input = compiledPrivate["environmentInput"][matrixEnvironment, 0, 0, 1],
+				orders = {}, recording, roomed, room, declared, verdict, calls, first, second, recursors, forged, forgedVerdict, forgedCalls
+			},
+			recording[nodes_, levels_, constants_, flat_, order_, settings_] := (AppendTo[orders, Normal[order]]; function[nodes, levels, constants, flat, order, settings]);
+			roomed[given_, nodes_] := Append[given, "Settings" -> Developer`ToPackedArray[ReplacePart[Normal[given["Settings"]], 1 -> nodes]]];
+			declared[given_] := Replace[function[given["Nodes"], given["Levels"], given["Constants"], given["Flat"], given["Order"], compiledPrivate["compiledRunSettings"][given]], {
+				{status_, _, _, _, _, _, _, _, _, _, count_, ___} :> {status, count}}];
+			room = SelectFirst[Length[input["Nodes"]] + {50, 100, 200, 500}, Function[nodes, MatchQ[declared[roomed[input, nodes]], {22 | 23 | 24 | 25, count_ /; 0 < count < Length[input["Order"]]}]], 0];
+			verdict = compiledPrivate["compiledCheckWith"][recording, roomed[input, room], 1];
+			calls = Length[orders];
+			{first, second} = Take[PadRight[orders, 2, {{}}], 2];
+			recursors = compiledPrivate["recursorPositions"][input];
+			forged = compiledPrivate["environmentInput"][forge[matrixEnvironment, HoldComplete["usesTwo"], Function[record,
+				Association[record, "Value" -> Replace[record["Value"], naturalLiteral[2] -> naturalLiteral[3], {0, Infinity}]]]], 0, 0, 1];
+			orders = {};
+			forgedVerdict = compiledPrivate["compiledCheckWith"][recording, roomed[forged, room], 1];
+			forgedCalls = Length[orders];
+			With[{count = Last[declared[roomed[input, room]]]},
+				{
+					room > 0,
+					MatchQ[verdict, Success["EnvironmentChecked", _]],
+					calls,
+					Abs[second] === first && Drop[second, count] === Drop[first, count],
+					Select[Take[second, count], Positive] === Select[Take[first, count], Function[index, KeyExistsQ[recursors, index]]],
+					Select[Take[second, count], Positive] =!= {},
+					forgedCalls,
+					forgedVerdict["Tag"]
+				}
+			]
+		]
+	],
+	{True, True, 2, True, True, True, 2, "TypeMismatch"},
+	TestID -> "A-capacity-retry-takes-the-declared-prefix-as-it-is-and-checks-the-rest"
+]
+
 (* Batched lambda, dependent-function and chained local-definition telescopes:
    - a 60-binder dependent lambda telescope (lam (x_0 : Nat) (p_0 : x_0 == x_0) ... ) exercises arenaLambdaType,
      arenaAbstractFVars and arenaFunctionTypeSort; both kernels accept the honest term and reject a forged body;
