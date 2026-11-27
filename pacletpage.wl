@@ -15,14 +15,12 @@ $docsDirectory = FileNameJoin[{$repoDirectory, "docs", "paclet", "en"}]
 
 $siteAccount = "wolframinstitute@wolframinstitute.org"
 
-$minimumPacletPage = "0.3.101"
+(* the PacletPage the site is built with, exactly this version: each PacletPage release installs itself on this machine,
+   and loading the newest would change the version in the middle of a build *)
+$pacletPageVersion = "0.3.102"
 
 $pacletPageResource = "https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage"
 
-versionKey[version_String] := PadRight[FromDigits /@ StringCases[version, DigitCharacter ..], 3]
-
-newEnoughQ[paclet_PacletObject] := Order[versionKey[paclet["Version"]], versionKey[$minimumPacletPage]] <= 0
-newEnoughQ[_] := False
 
 (* The library environments, saved where the paclet reads them from: built here from this checkout, so that the
    files name this checkout's kernel and the archive carries them. TypeTheoryEnvironment is named in full: this
@@ -59,24 +57,26 @@ ensureCompiledKernel[] := (
 	]
 )
 
-(* The newest PacletPage this machine has, with a checkout named by PACLETPAGE_DIR added to the
-   candidates. Nothing is installed: a missing or older PacletPage stops the script with the line that
-   installs the current release. *)
+(* PacletPage $pacletPageVersion, loaded from its own directory, so that a newer one installed meanwhile is not
+   loaded instead; or the newest of a checkout named by PACLETPAGE_DIR, whatever its version. Nothing is installed: a
+   missing PacletPage stops the script with the line that installs the current release. *)
 
 loadPacletPage[] := Module[{directory = Environment["PACLETPAGE_DIR"], paclet},
 	If[ StringQ[directory],
 		If[! DirectoryQ[directory], Print["FATAL: PACLETPAGE_DIR is not a directory: ", directory]; Exit[1]];
-		PacletDirectoryLoad[directory]
-	];
-	paclet = First[PacletFind["WolframInstitute/PacletPage"], None];
-	If[ ! newEnoughQ[paclet],
-		Print["FATAL: PacletPage ", $minimumPacletPage, " or later is needed; this machine has ", If[paclet === None, "none", paclet["Version"]], ". Install it with"];
-		Print["    PacletInstall[ResourceObject[\"", $pacletPageResource, "\"]]"];
-		Print["or set PACLETPAGE_DIR to a PacletPage checkout."];
-		Exit[1]
-	];
-	Needs["WolframInstitute`PacletPage`"];
-	paclet["Version"]
+		PacletDirectoryLoad[directory];
+		Needs["WolframInstitute`PacletPage`"];
+		First[PacletFind["WolframInstitute/PacletPage"]]["Version"],
+		paclet = First[PacletFind[{"WolframInstitute/PacletPage", $pacletPageVersion}], None];
+		If[ paclet === None,
+			Print["FATAL: PacletPage ", $pacletPageVersion, " is needed; this machine has ", Replace[Through[PacletFind["WolframInstitute/PacletPage"]["Version"]], {} -> "none"], ". Install it with"];
+			Print["    PacletInstall[ResourceObject[\"", $pacletPageResource, "\"]]"];
+			Print["or set PACLETPAGE_DIR to a PacletPage checkout."];
+			Exit[1]
+		];
+		Get[FileNameJoin[{paclet["Location"], "Kernel", "PacletPage.wl"}]];
+		paclet["Version"]
+	]
 ]
 
 (* as many parallel kernels as PACLETPAGE_PARALLEL says when it is set, a small count on a machine other builds share;
