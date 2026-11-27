@@ -66,6 +66,8 @@ Information[rh, "Kinds"]
 
 <!-- => <|"InductiveType" -> 7970, "Constructor" -> 8342, "Recursor" -> 7972, "Quotient" -> 4, "Definition" -> 214231, "Axiom" -> 1246186|> -->
 
+No theorem is among the kinds, and the summary above shows none: the archive holds statements only, so each of the development's 1,246,092 theorems is saved without its proof and is read as an axiom of its statement. The other 94 axioms are the development's own axioms and its opaque constants, which lose their values the same way. Every one of the theorems was checked with its proof before its proof was left out (see the last section).
+
 [KeyExistsQ]() checks membership through the two-level on-disk name index:
 
 ```wl
