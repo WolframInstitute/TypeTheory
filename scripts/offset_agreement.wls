@@ -10,14 +10,14 @@
 
    Every pair of terms from the bases zero, x, y, successor[x] and x + y, with each offset, written as successors, as the
    base plus a literal and as the base plus zero plus a literal, is compared by definitional equality with
-   $naturalOffsetRule and $foldedAddition on and off: the rule and the addition reduced by its equations against
-   unfolding alone. Unfolding terminates in this range, so the two must agree. The literal value of each
+   $naturalOffsetRule, $foldedAddition and $foldedProducts on and off: the rule, and the addition, multiplication and
+   power reduced by their equations, against unfolding alone. Unfolding terminates in this range, so the two must agree. The literal value of each
    term and of the sum of each pair, which the kernel reads by offsets, must be the one peeling successors after weak head
    normal forms gives, with the addition unfolded, the kernel's way before the offsets: the same integer, or None for both. Past the range, where
    peeling cannot finish, the literal values of 120 terms with random offsets up to 2^64 must be the offsets' sums: the
    offset over zero, None over a variable. A term read as stuck, which no literal can be, must have no literal value by
    peeling either. Products and powers of neutral terms by literals are compared too, with the product rule and the
-   neutral reading on and off (below). It prints the counts and the times, and the cases that disagree, and exits
+   neutral reading on and off, and products and powers by y + n, folded and unfolded (below). It prints the counts and the times, and the cases that disagree, and exits
    with status 1 on a disagreement. The run is held under a memory cap. *)
 
 repositoryRoot = ParentDirectory[DirectoryName[$InputFileName]]
@@ -92,7 +92,7 @@ largeCases = BlockRandom[SeedRandom[2026]; Flatten[Function[k, {
 result = MemoryConstrained[
 	{
 		AbsoluteTiming[compared[]],
-		Block[{WolframInstitute`TypeTheory`PackageScope`$naturalOffsetRule = False, WolframInstitute`TypeTheory`PackageScope`$foldedAddition = False}, AbsoluteTiming[compared[]]]
+		Block[{WolframInstitute`TypeTheory`PackageScope`$naturalOffsetRule = False, WolframInstitute`TypeTheory`PackageScope`$foldedAddition = False, WolframInstitute`TypeTheory`PackageScope`$foldedProducts = False}, AbsoluteTiming[compared[]]]
 	},
 	4*^9,
 	"MemoryLimit"
@@ -137,7 +137,7 @@ recursorCompared[] := Function[triple, scope["definitionallyEqualQ"][prelude, re
 values = MemoryConstrained[
 	{
 		AbsoluteTiming[offsetLiteralValue /@ valueTerms],
-		Block[{WolframInstitute`TypeTheory`PackageScope`$foldedAddition = False}, AbsoluteTiming[peeledLiteralValue /@ valueTerms]],
+		Block[{WolframInstitute`TypeTheory`PackageScope`$foldedAddition = False, WolframInstitute`TypeTheory`PackageScope`$foldedProducts = False}, AbsoluteTiming[peeledLiteralValue /@ valueTerms]],
 		AbsoluteTiming[Function[case, offsetLiteralValue[First[case]]] /@ largeCases]
 	},
 	4*^9,
@@ -147,7 +147,7 @@ values = MemoryConstrained[
 recursorResults = MemoryConstrained[
 	{
 		recursorCompared[],
-		Block[{WolframInstitute`TypeTheory`PackageScope`$naturalOffsetRule = False, WolframInstitute`TypeTheory`PackageScope`$foldedAddition = False}, recursorCompared[]]
+		Block[{WolframInstitute`TypeTheory`PackageScope`$naturalOffsetRule = False, WolframInstitute`TypeTheory`PackageScope`$foldedAddition = False, WolframInstitute`TypeTheory`PackageScope`$foldedProducts = False}, recursorCompared[]]
 	},
 	4*^9,
 	"MemoryLimit"
@@ -250,7 +250,8 @@ productResults = MemoryConstrained[
 				WolframInstitute`TypeTheory`PackageScope`$naturalProductRule = False,
 				WolframInstitute`TypeTheory`PackageScope`$neutralStuckReading = False,
 				WolframInstitute`TypeTheory`PackageScope`$naturalOffsetRule = False,
-				WolframInstitute`TypeTheory`PackageScope`$foldedAddition = False
+				WolframInstitute`TypeTheory`PackageScope`$foldedAddition = False,
+				WolframInstitute`TypeTheory`PackageScope`$foldedProducts = False
 			},
 			AbsoluteTiming[productsCompared[]]
 		]
@@ -289,7 +290,60 @@ largeProductDisagreements = Pick[largeProductCases, MapThread[Function[{result, 
 
 Print[Length[largeProductCases], " products by literals up to 2^64, ", Count[Last /@ largeProductCases, True], " expected equal; ", Length[largeProductDisagreements], " disagree, in ", Round[largeProductTime, 0.01], " s"]
 
+(* products and powers by y + n, n from 1, of the bases, which the multiplication and power reduce by their equations,
+   against their chains t y + t ... + t of n additions and t^y t ... t of n products, with every rule on and with every
+   rule off: unfolding alone terminates in this range, so the two must agree. Past it, by y + 100000001, unfolding alone
+   goes past the recursion limit where the operations are compiled from structural recursion
+   (Tests/Checking/NaturalNumbers.wlt). *)
+offsetProductForms = Join[
+	Catenate[Outer[Function[{base, n}, timesHeld[base, plusHeld[HoldComplete[productY], literalHeld[n]]]], productBases, Range[4], 1]],
+	Catenate[Outer[Function[{base, n}, powerHeld[base, plusHeld[HoldComplete[productY], literalHeld[n]]]], productBases, Range[3], 1]]
+]
+
+offsetChainForms = Join[
+	Catenate[Outer[Function[{base, n}, Fold[plusHeld, timesHeld[base, HoldComplete[productY]], ConstantArray[base, n]]], productBases, Range[4], 1]],
+	Catenate[Outer[Function[{base, n}, Fold[timesHeld, powerHeld[base, HoldComplete[productY]], ConstantArray[base, n]]], productBases, Range[3], 1]]
+]
+
+offsetForms = Join[offsetProductForms, offsetChainForms]
+
+offsetTerms = productTerm /@ offsetForms
+
+offsetPairs = Tuples[{Range[Length[offsetProductForms]], Range[Length[offsetForms]]}]
+
+offsetsCompared[] := Function[pair, DefinitionallyEqualQ[offsetTerms[[First[pair]]], offsetTerms[[Last[pair]]]]] /@ offsetPairs
+
+offsetResults = MemoryConstrained[
+	{
+		AbsoluteTiming[offsetsCompared[]],
+		Block[
+			{
+				WolframInstitute`TypeTheory`PackageScope`$naturalProductRule = False,
+				WolframInstitute`TypeTheory`PackageScope`$neutralStuckReading = False,
+				WolframInstitute`TypeTheory`PackageScope`$naturalOffsetRule = False,
+				WolframInstitute`TypeTheory`PackageScope`$foldedAddition = False,
+				WolframInstitute`TypeTheory`PackageScope`$foldedProducts = False
+			},
+			AbsoluteTiming[offsetsCompared[]]
+		]
+	},
+	4*^9,
+	"MemoryLimit"
+]
+
+If[ offsetResults === "MemoryLimit",
+	Print["The comparison of products by offsets went past 4 GB."];
+	Exit[1]
+]
+
+{{offsetFoldedTime, offsetsFolded}, {offsetUnfoldedTime, offsetsUnfolded}} = offsetResults
+
+offsetDisagreements = Pick[offsetPairs, MapThread[Function[{with, without}, with =!= without || ! BooleanQ[with]], {offsetsFolded, offsetsUnfolded}]]
+
+Print[Length[offsetPairs], " pairs of products and powers by y + n, ", Count[offsetsFolded, True], " equal; ", Length[offsetDisagreements], " disagree with unfolding alone or are undecided, folded ", Round[offsetFoldedTime, 0.01], " s, unfolding alone ", Round[offsetUnfoldedTime, 0.01], " s"]
+
 Scan[Function[pair, Print["disagree: ", InputForm[{productForms[[First[pair]]], productForms[[Last[pair]]]}]]], Take[productDisagreements, UpTo[10]]]
+Scan[Function[pair, Print["disagree: ", InputForm[{offsetForms[[First[pair]]], offsetForms[[Last[pair]]]}]]], Take[offsetDisagreements, UpTo[10]]]
 Scan[Function[case, Print["disagree: ", InputForm[case]]], Take[largeProductDisagreements, UpTo[10]]]
 
-Exit[If[disagreements === {} && valueDisagreements === {} && largeDisagreements === {} && stuckDisagreements === {} && recursorDisagreements === {} && productDisagreements === {} && largeProductDisagreements === {}, 0, 1]]
+Exit[If[disagreements === {} && valueDisagreements === {} && largeDisagreements === {} && stuckDisagreements === {} && recursorDisagreements === {} && productDisagreements === {} && largeProductDisagreements === {} && offsetDisagreements === {}, 0, 1]]

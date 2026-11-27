@@ -81,6 +81,18 @@ way, before the rule could read through it.
   later reading, `literalValue`, the offset rule and lazy delta, still sees the offset. Lazy delta still unfolds a stuck
   addition as any definition, so a sum written as its recursor is equal to it. `$foldedAddition` turns it off for the
   agreement test.
+- **The registered multiplication and power reduce by their checked equations where the second argument reduces to
+  zero or a successor** (post-0.65.0 batch, 2026-11-27, approved by Stephen for review): `t * 0` is `0`,
+  `t * successor[s]` is `t * s + t`, `t ^ 0` is `1` and `t ^ successor[s]` is `t ^ s * t`, the sum and product the
+  registered ones, in weak head reduction and in lazy delta alike (`productReduct`, `unfoldedConstant`). Six theorems of
+  the grh-lean development reached the recursion limit without it: Lean compiles `Nat.mul` and `Nat.pow` from structural
+  recursion, the first of the pairs a recursor builds of the values below each call, so unfolding a product by
+  `x + 100000001` forced the product at every predecessor first, each inside the last. A positive literal and a stuck
+  argument stay with the definition, as before: peeling a literal by the equation turned `x^3 2^63` against
+  `x^2 2^63`, which the recursors on the literal decide by their steps, into the products at each predecessor in turn.
+  `$foldedProducts` turns it off for the agreement test; `A-multiplication-and-a-power-compiled-from-structural-recursion-reduce-by-their-equations-folded`
+  checks the compiled shape. Unequal factors times `y + 100000001`, `x^3 (y + 100000001)` against
+  `x^2 (y + 100000001)`, still reach the recursion limit, folded or not.
 - **The offset rule is a loop,** at one depth: both offsets positive, the smaller is stripped; one offset 0 over a base
   that is not zero, against a positive one, that base is reduced and read again; two numerals are decided by their
   numbers; and what is left once neither side has an offset to strip is compared once by general definitional equality.

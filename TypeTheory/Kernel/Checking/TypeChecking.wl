@@ -540,6 +540,13 @@ reduceConstant[environment_, context_, term_, name_, levels_, arguments_] := con
    t + 0 is t and t + successor[s] is successor[t + s], so its offset stays readable *)
 constantReduct[environment_, context_, term_, name_, {}, {left_, right_}, None] /; $unfoldDefinitions && TrueQ[$foldedAddition] && registeredAdditionQ[environment, name] :=
 	additionReduct[environment, context, term, name, left, right]
+(* the registered multiplication and power reduce by their defining equations too, their recursion folded, where the
+   second argument reduces to zero or a successor (NaturalNumbers.wl, productReduct); elsewhere their definitions *)
+constantReduct[environment_, context_, term_, name_, {}, {left_, right_}, None] /; $unfoldDefinitions && TrueQ[$foldedProducts] && foldedProductRole[environment, name] =!= None :=
+	Replace[
+		productReduct[environment, context, name, foldedProductRole[environment, name], left, right],
+		None :> reduceByKind[environment, context, term, name, {}, {left, right}, constantStatementRecord[environment, name]]
+	]
 constantReduct[environment_, context_, term_, name_, levels_, arguments_, None] := reduceByKind[environment, context, term, name, levels, arguments, constantStatementRecord[environment, name]]
 constantReduct[_, _, _, _, _, _, result_] := result
 
@@ -883,8 +890,18 @@ projectionFunctionQ[value_] := MatchQ[value, _lambdaAbstraction] &&
 (* the definition at the head of term unfolded, and reduced as far as it reduces without unfolding another *)
 unfoldedHead[environment_, context_, term_] := Replace[applicationSpine[term], {
 	{constantReference[name_, levels_], arguments_List} :>
-		reducedHeadWithoutUnfolding[environment, context, unfoldDefinition[constantStatementRecord[environment, name], levels, arguments]]
+		reducedHeadWithoutUnfolding[environment, context, unfoldedConstant[environment, context, name, levels, arguments]]
 }]
+
+(* the registered multiplication and power unfold by their defining equations where the second argument reduces to
+   zero or a successor, as they reduce (constantReduct): unfolding their definition there computes the product at every
+   predecessor first where the definition is compiled from structural recursion *)
+unfoldedConstant[environment_, context_, name_, {}, {left_, right_}] /; TrueQ[$foldedProducts] && foldedProductRole[environment, name] =!= None :=
+	Replace[
+		productReduct[environment, context, name, foldedProductRole[environment, name], left, right],
+		None :> unfoldDefinition[constantStatementRecord[environment, name], {}, {left, right}]
+	]
+unfoldedConstant[environment_, _, name_, levels_, arguments_] := unfoldDefinition[constantStatementRecord[environment, name], levels, arguments]
 
 normalFormsEqualQ[environment_, context_, a_, b_] := Which[
 	MatchQ[a, _lambdaAbstraction],

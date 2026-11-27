@@ -909,3 +909,59 @@ VerificationTest[
 	{False, 8, True, False},
 	TestID -> "A-recursor-whose-major-premise-unfolds-to-a-constructor-is-no-stuck-term"
 ]
+
+(* A multiplication and a power compiled from structural recursion, each the first of the pairs a recursor builds, as
+   a compiler builds the values below a structural call, registered, and a wrapper over the multiplication, as a
+   library's instances wrap it. Their definitions compute the operation at every predecessor of the second argument
+   before the last, so unfolding them at b (a + 100000001), a and b axioms, went deeper than the kernel recurses, in
+   weak head normal form and in lazy delta alike, and this test reached the recursion limit. Both reduce by their
+   defining equations, checked at registration, folded: b (a + 100000001) is b (a + 100000000) + b and
+   b^(a + 100000001) is b^(a + 100000000) b, which decides each comparison below at once, refuses the forged step
+   and accepts the true one. On literals they still compute. *)
+naturalPairs[name_String, initial_, step_] := TypeTheoryDefinition[name, Typed[
+	Function[{Typed[t, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+		Function[{Typed[k, NonNegativeIntegers]}, "NaturalPair"],
+		"naturalPair"[initial, "zero"],
+		Function[{Typed[k, NonNegativeIntegers], Typed[r, "NaturalPair"]}, "naturalPair"[step[r[[1]], t], "zero"]],
+		s
+	]],
+	NonNegativeIntegers -> NonNegativeIntegers -> "NaturalPair"
+]]
+
+pairsCompiled = TypeTheoryEnvironment[
+	TypeTheoryEnvironment[TypeTheoryEnvironment[], TakeWhile[Normal[prelude], Function[declaration, ! MatchQ[declaration, TypeTheoryNaturalNumbers[_, _, _, operations_Association /; KeyExistsQ[operations, "Multiplication"]]]]]],
+	{
+		TypeTheoryInductiveType["NaturalPair", TypeUniverse[1], {"naturalPair" -> ForAll[{Typed[first, NonNegativeIntegers], Typed[second, NonNegativeIntegers]}, "NaturalPair"]}],
+		naturalPairs["timesPairs", "zero", Function[{r, t}, r + t]],
+		TypeTheoryDefinition["timesFirst", Typed[Function[{Typed[t, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, "timesPairs"[t, s][[1]]], NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]],
+		naturalPairs["powerPairs", "successor"["zero"], Function[{r, t}, "timesFirst"[r, t]]],
+		TypeTheoryDefinition["powerFirst", Typed[Function[{Typed[t, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, "powerPairs"[t, s][[1]]], NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]],
+		TypeTheoryNaturalNumbers[NonNegativeIntegers, "zero", "successor", <|"Multiplication" -> "timesFirst", "Power" -> "powerFirst"|>],
+		TypeTheoryDefinition["timesWrapped", Typed[Function[{Typed[t, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, "timesFirst"[t, s]], NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]],
+		TypeTheoryAxiom["a", NonNegativeIntegers],
+		TypeTheoryAxiom["b", NonNegativeIntegers]
+	}
+]
+
+SetAttributes[pairsTimed, HoldAll]
+pairsTimed[expression_] := Replace[AbsoluteTiming[expression], {time_, result_} :> {Replace[result, failure_Failure :> First[failure]], time < 1}]
+
+pairsDeclared[environment_] := Replace[environment, {failure_Failure :> First[failure], _ :> Length[environment]}]
+
+VerificationTest[
+	{
+		pairsTimed[DefinitionallyEqualQ[TypeTheoryTerm["timesWrapped"["b", "a" + 100000001] + 1, pairsCompiled], TypeTheoryTerm["timesWrapped"["b", "a" + 100000000] + "b" + 1, pairsCompiled]]],
+		pairsTimed[DefinitionallyEqualQ[TypeTheoryTerm["timesWrapped"["b", "a" + 100000001] + 1, pairsCompiled], TypeTheoryTerm["timesWrapped"["b", "a" + 100000000] + "a" + 1, pairsCompiled]]],
+		pairsTimed[DefinitionallyEqualQ[TypeTheoryTerm["powerFirst"["b", "a" + 100000001] + 1, pairsCompiled], TypeTheoryTerm["timesFirst"["powerFirst"["b", "a" + 100000000], "b"] + 1, pairsCompiled]]],
+		pairsTimed[DefinitionallyEqualQ[TypeTheoryTerm["powerFirst"["b", "a" + 100000001] + 1, pairsCompiled], TypeTheoryTerm["timesFirst"["powerFirst"["b", "a" + 100000000], "a"] + 1, pairsCompiled]]],
+		pairsTimed[pairsDeclared[TypeTheoryEnvironment[pairsCompiled, {TypeTheoryTheorem["forgedStep",
+			"timesWrapped"["b", "a" + 100000001] == "timesWrapped"["b", "a" + 100000000] + "a",
+			"equalityReflexivity"["timesWrapped"["b", "a" + 100000000] + "a"]]}]]],
+		pairsTimed[pairsDeclared[TypeTheoryEnvironment[pairsCompiled, {TypeTheoryTheorem["provedStep",
+			"timesWrapped"["b", "a" + 100000001] == "timesWrapped"["b", "a" + 100000000] + "b",
+			"equalityReflexivity"["timesWrapped"["b", "a" + 100000000] + "b"]]}]]],
+		TypeTheoryExpression[NormalForm[TypeTheoryTerm["timesWrapped"[3, 4] + "powerFirst"[2, 10], pairsCompiled]]]
+	},
+	{{True, True}, {False, True}, {True, True}, {False, True}, {"TypeMismatch", True}, {Length[pairsCompiled] + 1, True}, 1036},
+	TestID -> "A-multiplication-and-a-power-compiled-from-structural-recursion-reduce-by-their-equations-folded"
+]

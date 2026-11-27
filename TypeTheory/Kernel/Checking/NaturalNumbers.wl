@@ -44,6 +44,9 @@ PackageScoped[registeredAdditionQ]
 PackageScoped[uncheckedRegistrationQ]
 PackageScoped[additionReduct]
 PackageScoped[$foldedAddition]
+PackageScoped[foldedProductRole]
+PackageScoped[productReduct]
+PackageScoped[$foldedProducts]
 PackageScoped[$naturalOffsetRule]
 PackageScoped[naturalProductsEqualQ]
 PackageScoped[$naturalProductRule]
@@ -67,6 +70,9 @@ uncheckedRegistrationQ::usage = "uncheckedRegistrationQ[environment, HoldComplet
 registeredAdditionQ::usage = "registeredAdditionQ[environment, HoldComplete[name]] gives True if name is the registered addition of the natural numbers of environment."
 additionReduct::usage = "additionReduct[environment, context, term, HoldComplete[name], t, s] reduces the registered addition t + s by its defining equations: t where s reduces to zero, the successor of t + s' where s reduces to a successor of s' or a positive literal, and term where s is stuck."
 $foldedAddition::usage = "$foldedAddition is True where the registered addition reduces by its defining equations, its recursion folded; False unfolds its definition, for the agreement test."
+foldedProductRole::usage = "foldedProductRole[environment, HoldComplete[name]] gives \"Multiplication\" or \"Power\" where name is the registered multiplication or power of the natural numbers of environment, and None otherwise."
+productReduct::usage = "productReduct[environment, context, HoldComplete[name], role, t, s] reduces the registered multiplication or power t s by its defining equations: zero or one where s reduces to zero, t s' + t or t^s' t where s reduces to a successor of s', and None where s reduces to a positive literal or is stuck, which the definition reduces as it did."
+$foldedProducts::usage = "$foldedProducts is True where the registered multiplication and power reduce by their defining equations, their recursion folded; False unfolds their definitions, for the agreement test."
 $naturalOffsetRule::usage = "$naturalOffsetRule is True where definitional equality compares natural numbers by their offsets; False compares them by unfolding alone."
 naturalProductsEqualQ::usage = "naturalProductsEqualQ[environment, context, a, b] decides whether a and b, each a factor times a positive literal, or each a factor to a positive literal's power, by the registered operation, with neutral factors, are definitionally equal: exactly where the literals are equal and the factors are; None for any other a and b."
 $neutralStuckReading::usage = "$neutralStuckReading is True where a term whose weak head normal form is neutral is read as no literal at once; False reads it by peeling its value, as the agreement test compares."
@@ -794,3 +800,41 @@ additionReduct[environment_, context_, term_, name_, left_, right_] := With[
 		}]
 	]
 ]
+
+(* The registered multiplication and power reduce by their defining equations, checked at registration, their recursion
+   folded as the addition's is: t * 0 is 0 and t * successor[s] is t * s + t, t ^ 0 is 1 and t ^ successor[s] is
+   t ^ s * t, where s reduces to zero or a successor; None otherwise, and the definition unfolds as it did. Unfolding the
+   definition at a successor left what the operation's recursion is compiled to, as Lean's structural recursion is, by
+   projections of a recursor's pairs: no reading of stuck terms knows such a term, so each was read by its value, a
+   step of the recursion on its second argument at a time and each inside the last. A product by x + 100000001, x a
+   variable, so went down 100000001 steps and past the recursion limit, where the folded product is a sum of products
+   that are stuck at once. The sum and the product are the registered operations, in the equations' terms. A positive
+   literal stays with the definition: the readings of products by literals (naturalProductsEqualQ) and two recursors on
+   one literal, compared by their steps, decide x^3 2^63 against x^2 2^63 at once, where peeling the literal by the
+   equation compared the products at each of its predecessors in turn and reached the recursion limit. *)
+$foldedProducts = True
+
+foldedProductRole[environment_, name_HoldComplete] := Replace[naturalNumberSettings[environment], {
+	settings_Association :> Replace[Lookup[settings["Roles"], Key[name], None], Except["Multiplication" | "Power"] -> None],
+	_ -> None
+}]
+
+productReduct[environment_, context_, name_, role_String, left_, right_] := With[
+	{settings = naturalNumberSettings[environment], reduced = weakHeadNormalForm[environment, context, right]},
+	Replace[reduced, {
+		naturalLiteral[0] :> productBase[role],
+		constantReference[zero_, {}] /; zero === settings["Zero"] :> productBase[role],
+		application[constantReference[head_, {}], predecessor_] /; head === settings["Successor"] :> productStep[settings, role, constantReference[name, {}], left, predecessor],
+		_ -> None
+	}]
+]
+
+productBase["Multiplication"] := naturalLiteral[0]
+productBase["Power"] := naturalLiteral[1]
+
+(* t * successor[s] is t * s + t, by the registered addition; t ^ successor[s] is t ^ s * t, by the registered
+   multiplication, which a registered power requires *)
+productStep[settings_, "Multiplication", operation_, left_, predecessor_] :=
+	makeApplication[constantReference[settings["Operations"]["Addition"], {}], {makeApplication[operation, {left, predecessor}], left}]
+productStep[settings_, "Power", operation_, left_, predecessor_] :=
+	makeApplication[constantReference[settings["Operations"]["Multiplication"], {}], {makeApplication[operation, {left, predecessor}], left}]
