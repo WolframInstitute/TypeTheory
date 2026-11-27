@@ -92,7 +92,13 @@ way, before the rule could read through it.
   `x^2 2^63`, which the recursors on the literal decide by their steps, into the products at each predecessor in turn.
   `$foldedProducts` turns it off for the agreement test; `A-multiplication-and-a-power-compiled-from-structural-recursion-reduce-by-their-equations-folded`
   checks the compiled shape. Unequal factors times `y + 100000001`, `x^3 (y + 100000001)` against
-  `x^2 (y + 100000001)`, still reach the recursion limit, folded or not.
+  `x^2 (y + 100000001)`, still reach the recursion limit, folded or not. The same batch unfolds the registered addition by its
+  equations in lazy delta too, where its second argument reduces to zero, a successor or a positive literal
+  (`unfoldedConstant`): lazy delta called `unfoldDefinition` directly, so the folded addition held only in weak head
+  reduction. A seventh shard showed it: the product fold turned `1500000 (y + 1)` into `1500000 y + 1500000`, and
+  comparing two such sums unfolded Lean's compiled `Nat.add` by the literal, 442 nested comparisons deep before the
+  limit. Folded, the offset rule reads the 1500000 at once. A stuck addition still unfolds as any definition.
+  `An-addition-compiled-from-structural-recursion-unfolds-by-its-equations-in-lazy-delta` checks it.
 - **The offset rule is a loop,** at one depth: both offsets positive, the smaller is stripped; one offset 0 over a base
   that is not zero, against a positive one, that base is reduced and read again; two numerals are decided by their
   numbers; and what is left once neither side has an offset to strip is compared once by general definitional equality.

@@ -965,3 +965,39 @@ VerificationTest[
 	{{True, True}, {False, True}, {True, True}, {False, True}, {"TypeMismatch", True}, {Length[pairsCompiled] + 1, True}, 1036},
 	TestID -> "A-multiplication-and-a-power-compiled-from-structural-recursion-reduce-by-their-equations-folded"
 ]
+
+(* An addition compiled from structural recursion too, registered with a multiplication over it. The product of 1500000
+   by a + 1 folds to 1500000 a + 1500000, an addition by a literal; lazy delta, comparing 1500000 (a + 1) with
+   1500000 (b + 1), unfolded that addition by its definition, one successor of 1500000 a level, past the recursion
+   limit, as a theorem of the grh-lean development did. The addition unfolds by its equations there too, so the offset
+   rule reads 1500000 at once. *)
+sumsCompiled = TypeTheoryEnvironment[
+	beforeNaturalNumbers,
+	{
+		TypeTheoryInductiveType["NaturalPair", TypeUniverse[1], {"naturalPair" -> ForAll[{Typed[first, NonNegativeIntegers], Typed[second, NonNegativeIntegers]}, "NaturalPair"]}],
+		naturalPairs["plusPairs", t, Function[{Typed[r, NonNegativeIntegers], Typed[t, NonNegativeIntegers]}, "successor"[r]]],
+		TypeTheoryDefinition["plusFirst", Typed[Function[{Typed[t, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, "plusPairs"[t, s][[1]]], NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]],
+		naturalPairs["timesPairs", "zero", Function[{r, t}, "plusFirst"[r, t]]],
+		TypeTheoryDefinition["timesFirst", Typed[Function[{Typed[t, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, "timesPairs"[t, s][[1]]], NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]],
+		TypeTheoryNaturalNumbers[NonNegativeIntegers, "zero", "successor", <|"Addition" -> "plusFirst", "Multiplication" -> "timesFirst"|>],
+		TypeTheoryAxiom["a", NonNegativeIntegers],
+		TypeTheoryAxiom["b", NonNegativeIntegers]
+	}
+]
+
+VerificationTest[
+	{
+		pairsTimed[DefinitionallyEqualQ[TypeTheoryTerm["timesFirst"[1500000, "plusFirst"["a", 1]], sumsCompiled], TypeTheoryTerm["plusFirst"["timesFirst"[1500000, "a"], 1500000], sumsCompiled]]],
+		pairsTimed[DefinitionallyEqualQ[TypeTheoryTerm["timesFirst"[1500000, "plusFirst"["a", 1]], sumsCompiled], TypeTheoryTerm["plusFirst"["timesFirst"[1500000, "a"], 1499999], sumsCompiled]]],
+		pairsTimed[DefinitionallyEqualQ[TypeTheoryTerm["timesFirst"[1500000, "plusFirst"["a", 1]], sumsCompiled], TypeTheoryTerm["timesFirst"[1500000, "plusFirst"["b", 1]], sumsCompiled]]],
+		pairsTimed[pairsDeclared[TypeTheoryEnvironment[sumsCompiled, {TypeTheoryTheorem["forgedSum",
+			"timesFirst"[1500000, "plusFirst"["a", 1]] == "plusFirst"["timesFirst"[1500000, "a"], 1499999],
+			"equalityReflexivity"["timesFirst"[1500000, "plusFirst"["a", 1]]]]}]]],
+		pairsTimed[pairsDeclared[TypeTheoryEnvironment[sumsCompiled, {TypeTheoryTheorem["provedSum",
+			"timesFirst"[1500000, "plusFirst"["a", 1]] == "plusFirst"["timesFirst"[1500000, "a"], 1500000],
+			"equalityReflexivity"["timesFirst"[1500000, "plusFirst"["a", 1]]]]}]]],
+		TypeTheoryExpression[NormalForm[TypeTheoryTerm["plusFirst"["timesFirst"[3, 4], 5], sumsCompiled]]]
+	},
+	{{True, True}, {False, True}, {False, True}, {"TypeMismatch", True}, {Length[sumsCompiled] + 1, True}, 17},
+	TestID -> "An-addition-compiled-from-structural-recursion-unfolds-by-its-equations-in-lazy-delta"
+]

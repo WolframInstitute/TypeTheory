@@ -890,18 +890,27 @@ projectionFunctionQ[value_] := MatchQ[value, _lambdaAbstraction] &&
 (* the definition at the head of term unfolded, and reduced as far as it reduces without unfolding another *)
 unfoldedHead[environment_, context_, term_] := Replace[applicationSpine[term], {
 	{constantReference[name_, levels_], arguments_List} :>
-		reducedHeadWithoutUnfolding[environment, context, unfoldedConstant[environment, context, name, levels, arguments]]
+		reducedHeadWithoutUnfolding[environment, context, unfoldedConstant[environment, context, term, name, levels, arguments]]
 }]
 
-(* the registered multiplication and power unfold by their defining equations where the second argument reduces to
-   zero or a successor, as they reduce (constantReduct): unfolding their definition there computes the product at every
-   predecessor first where the definition is compiled from structural recursion *)
-unfoldedConstant[environment_, context_, name_, {}, {left_, right_}] /; TrueQ[$foldedProducts] && foldedProductRole[environment, name] =!= None :=
+(* The registered operations unfold by their defining equations, as they reduce (constantReduct), where unfolding a
+   definition compiled from structural recursion computes the operation at every predecessor of its second argument
+   first, one level each. The addition where the second argument reduces to zero, a successor or a positive literal:
+   t + successor[s] is successor[t + s], whose offset the offset rule then reads at once; the product of 1500000 by
+   y + 1, folded to 1500000 y + 1500000, otherwise unfolded the addition by its literal 1500000 one successor a level, in
+   a theorem of the grh-lean development. A stuck addition still unfolds as any definition, so a sum written as its
+   recursor is equal to it. The multiplication and power where the second argument reduces to zero or a successor
+   (productReduct). *)
+unfoldedConstant[environment_, context_, term_, name_, {}, {left_, right_}] /; TrueQ[$foldedAddition] && registeredAdditionQ[environment, name] :=
+	With[{reduct = additionReduct[environment, context, term, name, left, right]},
+		If[reduct === term, unfoldDefinition[constantStatementRecord[environment, name], {}, {left, right}], reduct]
+	]
+unfoldedConstant[environment_, context_, _, name_, {}, {left_, right_}] /; TrueQ[$foldedProducts] && foldedProductRole[environment, name] =!= None :=
 	Replace[
 		productReduct[environment, context, name, foldedProductRole[environment, name], left, right],
 		None :> unfoldDefinition[constantStatementRecord[environment, name], {}, {left, right}]
 	]
-unfoldedConstant[environment_, _, name_, levels_, arguments_] := unfoldDefinition[constantStatementRecord[environment, name], levels, arguments]
+unfoldedConstant[environment_, _, _, name_, levels_, arguments_] := unfoldDefinition[constantStatementRecord[environment, name], levels, arguments]
 
 normalFormsEqualQ[environment_, context_, a_, b_] := Which[
 	MatchQ[a, _lambdaAbstraction],
