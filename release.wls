@@ -69,4 +69,20 @@ If[ AssociationQ[result["Check"]],
 	If[! TrueQ[result["Check", "OK"]], Exit[1]]
 ]
 
+(* the sha256sum sidecars of the archive's copies in Paclets/, public, which PacletPage verifies a pinned archive
+   against: the copies are the archive as built, so its hash is theirs. PureMath pins the versioned copy. *)
+If[ ! dryRun && MemberQ[$resourceOptions, "Archive" -> _String],
+	With[
+		{
+			directory = Lookup[$resourceOptions, "Archive"],
+			hash = FileHash[result["Resource", "Archive"], "SHA256", "HexString"],
+			version = PacletObject[File[$pacletDirectory]]["Version"]
+		},
+		Scan[
+			Function[file, Print["sidecar: ", CloudExport[hash <> "  " <> file <> "\n", "Text", CloudObject[directory <> "/" <> file <> ".sha256"], Permissions -> "Public"]]],
+			{"WolframInstitute__TypeTheory-" <> version <> ".paclet", "WolframInstitute__TypeTheory.paclet"}
+		]
+	]
+]
+
 Print["done"]
