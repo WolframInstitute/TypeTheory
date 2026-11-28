@@ -1,0 +1,98 @@
+(* ::Package:: *)
+
+(* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ and PowerMod, no axiom of their
+   own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   functions PureMath writes with them read as definitions. *)
+
+PacletDirectoryLoad[Directory[]]
+
+Needs["WolframInstitute`TypeTheory`"]
+
+numbers = TypeTheoryEnvironment["NumberTheory"]
+
+(* True or False as "Decide" proves the statement or its negation, None where it proves neither *)
+SetAttributes[decidedValue, HoldFirst]
+decidedValue[statement_] := Which[
+	TypeTheoryProof[statement, numbers, {"Decide"}]["Goals"] === {}, True,
+	TypeTheoryProof[Not[statement], numbers, {"Decide"}]["Goals"] === {}, False,
+	True, None
+]
+
+
+VerificationTest[
+	{Information[numbers, "Axioms"] === Information[TypeTheoryEnvironment["Integers"], "Axioms"], MatchQ[TypeTheoryCheck[numbers], _Success]},
+	{True, True},
+	TestID -> "The-number-theory-environment-declares-no-axiom-of-its-own"
+]
+
+(* each closed instance is decided by computation, and as the Wolfram Language's function computes it: Divisible of
+   natural numbers, and of integers, which the overloaded name takes by the arguments' types *)
+VerificationTest[
+	{
+		Flatten[Table[With[{n = n, m = m}, decidedValue[Divisible[n, m]] === Divisible[n, m]], {n, 0, 20}, {m, 1, 6}]],
+		Flatten[Table[With[{x = x, y = y}, decidedValue[Divisible[x, y]] === Divisible[x, y]], {x, -8, 8}, {y, {-3, 2, 5}}]]
+	},
+	{ConstantArray[True, 21 * 6], ConstantArray[True, 17 * 3]},
+	TestID -> "Divisibility-of-closed-instances-is-decided-as-the-Wolfram-Language-computes-it"
+]
+
+VerificationTest[
+	{
+		Table[With[{x = x}, {decidedValue[EvenQ[x]], decidedValue[OddQ[x]]}], {x, -5, 5}] === Table[{EvenQ[x], OddQ[x]}, {x, -5, 5}],
+		Flatten[Table[
+			With[{a = a, n = n, m = m}, WeakHeadNormalForm[TypeTheoryTerm[PowerMod[a, n, m], numbers]] === TypeTheoryTerm @@ {PowerMod[a, n, m], numbers}],
+			{a, 0, 6}, {n, 0, 5}, {m, 1, 7}
+		]] === ConstantArray[True, 7 * 6 * 7],
+		decidedValue[Divisible[0, 0]],
+		decidedValue[Divisible[5, 0]]
+	},
+	{True, True, True, False},
+	TestID -> "Parity-and-modular-powers-compute-and-0-divides-only-0"
+]
+
+VerificationTest[
+	{
+		First[TypeTheoryType[TypeTheoryTerm[PrimeQ, numbers]]],
+		First[TypeTheoryType[TypeTheoryTerm[PowerMod, numbers]]],
+		Sort[Keys[TypeTheoryAxiomClosure[TypeTheoryTerm[PrimeQ, numbers]]]]
+	},
+	{NonNegativeIntegers -> TypeUniverse[0], NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers, {}},
+	TestID -> "PrimeQ-and-PowerMod-are-definitions-of-natural-numbers"
+]
+
+(* a proof that does not prove its statement is refused, and so is a decision of a false instance *)
+VerificationTest[
+	{
+		FailureQ[TypeTheoryEnvironment[numbers, {TypeTheoryTheorem["forgedDivisibility", Divisible[7, 2], "equalityReflexivity"[0]]}]],
+		TypeTheoryProof[Divisible[7, 2], numbers, {"Decide"}]["Goals"] =!= {},
+		FailureQ[TypeTheoryEnvironment[numbers, {TypeTheoryTheorem["forgedPrimality", PrimeQ[4], "equalityReflexivity"[0]]}]]
+	},
+	{True, True, True},
+	TestID -> "A-forged-proof-of-a-divisibility-is-still-refused"
+]
+
+(* PureMath's CongruentQ and FermatPseudoprimeQ, as PureMath writes them, read as definitions in this environment,
+   and their closed instances are decided: 341 is a pseudoprime to the base 2 *)
+VerificationTest[
+	Block[{CongruentQ, FermatPseudoprimeQ},
+		CongruentQ[a_Integer, b_Integer, m_Integer?Positive] := Divisible[a - b, m];
+		CongruentQ[___] := False;
+		FermatPseudoprimeQ[n_Integer, a_Integer] := (PowerMod[a, n - 1, n] === 1) /; n > 1;
+		FermatPseudoprimeQ[___] := False;
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{formalized = TypeTheoryEnvironment[numbers, Join[TypeTheoryFormalize[CongruentQ, numbers], TypeTheoryFormalize[FermatPseudoprimeQ, numbers]]]},
+				{
+					TypeTheoryFormalize[CongruentQ, numbers] === {TypeTheoryDefinition[CongruentQ, Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, NonNegativeIntegers]}, m > 0 && Divisible[a - b, m]]]},
+					TypeTheoryFormalize[FermatPseudoprimeQ, numbers] === {TypeTheoryDefinition[FermatPseudoprimeQ, Function[{Typed[n, NonNegativeIntegers], Typed[a, Integers]}, n > 1 && PowerMod[a, n - 1, n] == 1]]},
+					TypeTheoryProof[CongruentQ[2^7, 2, 7], formalized, {"Decide"}]["Goals"],
+					TypeTheoryProof[Not[CongruentQ[2^4, 2, 4]], formalized, {"Decide"}]["Goals"],
+					TypeTheoryProof[FermatPseudoprimeQ[341, 2], formalized, {"Decide"}]["Goals"]
+				}
+			]
+		]
+	],
+	True | {True, True, {}, {}, {}},
+	SameTest -> MatchQ,
+	TestID -> "PureMath's-CongruentQ-and-FermatPseudoprimeQ-read-as-definitions"
+]

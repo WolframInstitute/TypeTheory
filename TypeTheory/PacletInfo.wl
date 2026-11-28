@@ -36,7 +36,8 @@ PacletObject[<|
 				{"HomotopyTypeTheory", "HomotopyTypeTheory.wxf"},
 				{"Cubical", "Cubical.wxf"},
 				{"Wolfram23", "Wolfram23.wxf"},
-				{"ZFC", "ZFC.wxf"}
+				{"ZFC", "ZFC.wxf"},
+				{"NumberTheory", "NumberTheory.wxf"}
 			}
 		},
 		{"LibraryLink", "Root" -> "LibraryResources"}

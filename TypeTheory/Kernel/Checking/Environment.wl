@@ -250,7 +250,7 @@ defaultEnvironment[] := Which[
 		preludeEnvironment[]
 ]
 
-$environmentNames = {"Prelude", "Constructive", "HomotopyTypeTheory", "Integers", "Rationals", "Machine", "MachineReals", "Cubical", "WolframLanguage", "Wolfram23", "ZFC"}
+$environmentNames = {"Prelude", "Constructive", "HomotopyTypeTheory", "Integers", "Rationals", "Machine", "MachineReals", "Cubical", "WolframLanguage", "Wolfram23", "ZFC", "NumberTheory"}
 
 SetTypeTheoryEnvironment[environment_?environmentQ] := ($TypeTheoryEnvironment = environment)
 

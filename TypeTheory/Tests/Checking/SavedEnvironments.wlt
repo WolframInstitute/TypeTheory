@@ -332,8 +332,8 @@ VerificationTest[
 		}
 	],
 	{
-		Sort[{"Constructive", "Prelude", "Integers", "Rationals", "Machine", "MachineReals", "HomotopyTypeTheory", "Cubical", "Wolfram23", "ZFC"}],
-		Sort[{"Constructive", "Prelude", "Integers", "Rationals", "Machine", "MachineReals", "HomotopyTypeTheory", "Cubical", "Wolfram23", "ZFC"}]
+		Sort[{"Constructive", "Prelude", "Integers", "Rationals", "Machine", "MachineReals", "HomotopyTypeTheory", "Cubical", "Wolfram23", "ZFC", "NumberTheory"}],
+		Sort[{"Constructive", "Prelude", "Integers", "Rationals", "Machine", "MachineReals", "HomotopyTypeTheory", "Cubical", "Wolfram23", "ZFC", "NumberTheory"}]
 	},
 	TestID -> "Every-library-environment-the-release-saves-is-an-asset-of-the-paclet"
 ]

@@ -7,9 +7,13 @@
    and the count of definitions at the end. It is the baseline of docs/notes/SuperfunctionsInNumberTheory.md, whose
    table it prints again as the elaborator grows.
 
-       wolframscript -f scripts/formalize_number_theory.wls
+       wolframscript -f scripts/formalize_number_theory.wls [environment]
 
-   It needs the paclet Wolfram/KernelCompiler, as TypeTheoryFormalize does. *)
+   The environment is "NumberTheory" by default, which gives Divisible and PowerMod their meanings; "Integers" shows what
+   the reading does without them. It needs the paclet Wolfram/KernelCompiler, as TypeTheoryFormalize does: installed, or
+   in the directory KERNELCOMPILER_DIR names, as on a machine where it is not installed. *)
+
+Replace[Environment["KERNELCOMPILER_DIR"], directory_String /; DirectoryQ[directory] :> PacletDirectoryLoad[directory]]
 
 PacletDirectoryLoad[FileNameJoin[{ParentDirectory[DirectoryName[$InputFileName]], "TypeTheory"}]]
 
@@ -60,11 +64,15 @@ powerModBySquaring[a_, n_, m_] := If[EvenQ[n], Mod[powerModBySquaring[a, Quotien
 (* a sum with an iterator *)
 sumOfSquares[n_Integer] := Sum[k^2, {k, 0, n}]
 
+environmentName = Replace[Rest[$ScriptCommandLine], {{name_String, ___} :> name, _ -> "NumberTheory"}]
+
+Print["in TypeTheoryEnvironment[\"", environmentName, "\"]"]
+
 (* "definition", "definition, untyped" where its arguments got no types, "axiom" with the reason the axiom's annotation
-   gives, or the tag of a Failure *)
+   gives, or the tag of a Failure; the environment's name goes in by With, as TypeTheoryFormalize holds its arguments *)
 SetAttributes[formalizationKind, HoldFirst]
 formalizationKind[symbol_] := Replace[
-	TimeConstrained[MemoryConstrained[TypeTheoryFormalize[symbol, "Integers"], 2 * 10^9, "MemoryCapped"], 60, "TimedOut"],
+	With[{name = environmentName}, TimeConstrained[MemoryConstrained[TypeTheoryFormalize[symbol, name], 2 * 10^9, "MemoryCapped"], 60, "TimedOut"]],
 	{
 		{___, _TypeTheoryDefinition} :> "definition",
 		{___, TypeTheoryAxiom[___, "Annotation" -> annotation_Association, ___]} :> "axiom: " <> Lookup[annotation, "NotRead", "?"] <> ": " <> Lookup[annotation, "Message", ""],
@@ -75,7 +83,7 @@ formalizationKind[symbol_] := Replace[
 ]
 
 SetAttributes[typedDefinitionQ, HoldFirst]
-typedDefinitionQ[symbol_] := ! FreeQ[TypeTheoryFormalize[symbol, "Integers"], _Typed]
+typedDefinitionQ[symbol_] := With[{name = environmentName}, ! FreeQ[TypeTheoryFormalize[symbol, name], _Typed]]
 
 kinds = Map[
 	Function[symbol,
