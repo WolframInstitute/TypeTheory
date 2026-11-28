@@ -352,7 +352,7 @@ chainOrCatchAllTranslation[definitions_List] := If[ catchAllQ[Last[definitions]]
    false for a predicate, which the first value is, and the body itself for any other function, which the second is:
    the conditions are then the domain it is read on, which the definition does not keep *)
 singleTranslation[definition_, otherwise_] := Catch[
-	With[{clause = clauseParts[definitionInstructions[definition]]},
+	With[{clause = withGuardedNaturals[clauseParts[definitionInstructions[definition]]]},
 		With[{binders = chainBinders[{clause}]},
 			Replace[
 				Reap[
@@ -374,6 +374,29 @@ singleTranslation[definition_, otherwise_] := Catch[
 	untranslatable,
 	Function[{value, tag}, value]
 ]
+
+(* The natural numbers of a definition alone, with a catch-all after it or none: an integer argument that its conditions
+   require to be at least 0 is a natural number, by a conjunct Positive[x], x > k for k >= -1 or x >= k for k >= 0, as
+   FermatPseudoprimeQ's n > 1 makes the exponent n - 1 a natural number. The conditions stay; the integers below 0 that
+   they exclude are outside the type. A chain of conditions keeps its integers, whose later definitions take those. *)
+withGuardedNaturals[clause_Association] := With[
+	{
+		positions = Association[KeyValueMap[Function[{position, local}, local -> position], clause["Locals"]]]
+	},
+	Append[clause, "Naturals" -> Union[clause["Naturals"], Select[
+		Lookup[positions, DeleteCases[Map[naturalLocal, conjuncts[clause["Guard"]]], None], Nothing],
+		Function[position, Lookup[clause["Heads"], position, None] === "System`Integer"]
+	]]]
+]
+
+conjuncts[None] := {}
+conjuncts[coreForm["Call"]["System`And", parts_List]] := Catenate[Map[conjuncts, parts]]
+conjuncts[condition_] := {condition}
+
+naturalLocal[coreForm["Call"]["System`Positive" | "System`NonNegative", {coreForm["Local"][local_String]}]] := local
+naturalLocal[coreForm["Call"]["System`Greater", {coreForm["Local"][local_String], coreForm["Constant"][k_Integer /; k >= -1]}]] := local
+naturalLocal[coreForm["Call"]["System`GreaterEqual", {coreForm["Local"][local_String], coreForm["Constant"][k_Integer /; k >= 0]}]] := local
+naturalLocal[_] := None
 
 functionOfBinders[binders_List][HoldComplete[term_]] :=
 	Replace[Join @@ (binderSyntax /@ binders), HoldComplete[parameters___] :> HoldComplete[Function[{parameters}, term]]]

@@ -199,8 +199,8 @@ VerificationTest[
 
 (* a predicate's conditions and pattern tests, with a catch-all f[___] := False after them or none, read as the
    conjunction of the conditions and its body; && and || as the connectives, === on the values as equality, a call of
-   a formalized predicate as a call; a pattern test NonNegative of an integer gives the natural numbers; and a closed
-   instance computes *)
+   a formalized predicate as a call; an integer that a pattern test or the conditions of a definition alone require to
+   be at least 0 is a natural number; and a closed instance computes *)
 VerificationTest[
 	Block[{tested, conditioned, joined, either, same, divides, congruent, square, integers = TypeTheoryEnvironment["Integers"]},
 		tested[n_Integer?Positive] := Mod[n, 3] == 1;
@@ -216,8 +216,8 @@ VerificationTest[
 			True,
 			With[{formalized = TypeTheoryEnvironment[integers, TypeTheoryFormalize[tested, integers]]},
 				{
-					Last[TypeTheoryFormalize[tested, integers]] === TypeTheoryDefinition[tested, Function[{Typed[n, Integers]}, n > 0 && Mod[n, 3] == 1]],
-					Last[TypeTheoryFormalize[conditioned, integers]] === TypeTheoryDefinition[conditioned, Function[{Typed[a, Integers], Typed[m, Integers]}, m > 0 && Mod[a, m] == 0]],
+					Last[TypeTheoryFormalize[tested, integers]] === TypeTheoryDefinition[tested, Function[{Typed[n, NonNegativeIntegers]}, n > 0 && Mod[n, 3] == 1]],
+					Last[TypeTheoryFormalize[conditioned, integers]] === TypeTheoryDefinition[conditioned, Function[{Typed[a, Integers], Typed[m, NonNegativeIntegers]}, m > 0 && Mod[a, m] == 0]],
 					Last[TypeTheoryFormalize[joined, integers]] === TypeTheoryDefinition[joined, Function[{Typed[n, Integers]}, n > 1 && Mod[n, 2] == 1]],
 					Last[TypeTheoryFormalize[either, integers]] === TypeTheoryDefinition[either, Function[{Typed[n, Integers]}, n > 5 || n < -5]],
 					Last[TypeTheoryFormalize[same, integers]] === TypeTheoryDefinition[same, Function[{Typed[a, Integers], Typed[b, Integers]}, Mod[a - b, 7] == 0]],
@@ -227,7 +227,7 @@ VerificationTest[
 					},
 					Last[TypeTheoryFormalize[square, integers]] === TypeTheoryDefinition[square, Function[{Typed[n, NonNegativeIntegers]}, n^2]],
 					TypeTheoryProof[tested[4], formalized, {"Decide"}]["Goals"],
-					TypeTheoryProof[Not[tested[-2]], formalized, {"Decide"}]["Goals"]
+					TypeTheoryProof[Not[tested[3]], formalized, {"Decide"}]["Goals"]
 				}
 			]
 		]
