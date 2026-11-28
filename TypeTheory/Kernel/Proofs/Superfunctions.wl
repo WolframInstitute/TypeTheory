@@ -1951,7 +1951,7 @@ determineProposition[HoldComplete[proposition_], environmentSpec_, Hold[opts___]
 			reportProgress["Checking decidability...", 0.08];
 			compDecidable = decidableInstanceQ[environment, coreStmt, uParams];
 			negStmt = coreNegation[environment, coreStmt];
-			determinePipeline[environment, coreStmt, negStmt, uParams, surfaceTerm, compDecidable, methodOpt, timeBudget, maxModelSize, llmEval]
+			Block[{$instanceEvidence = None}, determinePipeline[environment, coreStmt, negStmt, uParams, surfaceTerm, compDecidable, methodOpt, timeBudget, maxModelSize, llmEval]]
 		]
 	]
 ]
@@ -2074,7 +2074,16 @@ tryQuickCounterexample[environment_, coreStmt_, negStmt_, uParams_List, surfaceT
 			pNeg = tryBooleanCounterexample[environment, coreStmt, negStmt, uParams];
 			If[ ! FailureQ[pNeg],
 				determineResult["Refuted", surfaceTerm, pNeg, extractCounterexampleFromProof[environment, coreStmt, pNeg], None, None, compDecidable, "BooleanCounterexample", <||>],
-				None
+
+				(* then instances of natural numbers and integers, evaluated by name; their evidence is kept for an
+				   undetermined result *)
+				With[{numeric = tryNumericCounterexample[environment, coreStmt, negStmt, uParams, remainingBudget[timeLimit]]},
+					$instanceEvidence = numeric["Evidence"];
+					If[ MatchQ[numeric["Proof"], _TypeTheoryProof],
+						determineResult["Refuted", surfaceTerm, numeric["Proof"], extractCounterexampleFromProof[environment, coreStmt, numeric["Proof"]], None, None, compDecidable, "InstanceSearch", <||>],
+						None
+					]
+				]
 			]
 		]
 	],
@@ -2100,31 +2109,198 @@ tryBooleanCounterexample[environment_, universalCore_, negStmt_, uParams_List] :
 		];
 		If[ found === None,
 			Failure["NoBooleanCounterexample", <||>],
+			refuteByInstance[environment, universalCore, negStmt, uParams, found]
+		]
+	]
+]
 
-			With[{inst = instantiateUniversalCore[environment, universalCore, found]},
-				{negInstProof = proveFromCore[environment, coreNegation[environment, inst], uParams, {TypeTheoryTactic["Decide"]}]},
-				If[ FailureQ[negInstProof],
-					negInstProof,
-					With[{hId = freshFreeVariable[], negTerm = completedProofTerm[negInstProof]},
-						{
-							ctx = extendContext[<||>, hId, HoldComplete["h"], universalCore, "Explicit"],
-							body = Construct[application, negTerm, makeApplication[freeVariable[hId], found]]
-						},
-						{proofTerm = makeLambda[ctx, {hId}, body]},
-						{
-							st = newProofState[environment, negStmt, uParams]
-						},
-						verifyProofInKernel[
-							environment,
-							negStmt,
-							uParams,
-							proofState @ solveGoal[First[st], First[First[st]["Goals"]], proofTerm, {}]
-						]
-					]
-				]
+(* The refutation of a universal statement by an instance, values the core terms of its leading binders: the negation of
+   the instance, decided by computation, applied to the hypothesis at the values, checked by the kernel *)
+refuteByInstance[environment_, universalCore_, negStmt_, uParams_List, values_List] := With[{inst = instantiateUniversalCore[environment, universalCore, values]},
+	{negTerm = negatedInstanceTerm[environment, inst, uParams]},
+	If[ FailureQ[negTerm],
+		negTerm,
+		With[{hId = freshFreeVariable[]},
+			{
+				ctx = extendContext[<||>, hId, HoldComplete["h"], universalCore, "Explicit"],
+				body = Construct[application, negTerm, makeApplication[freeVariable[hId], values]]
+			},
+			{proofTerm = makeLambda[ctx, {hId}, body]},
+			{
+				st = newProofState[environment, negStmt, uParams]
+			},
+			verifyProofInKernel[
+				environment,
+				negStmt,
+				uParams,
+				proofState @ solveGoal[First[st], First[First[st]["Goals"]], proofTerm, {}]
 			]
 		]
 	]
+]
+
+(* The proof term of the negation of a closed instance: its negation decided by computation, or, for an implication that
+   has no decision as a whole, its premises decided true and its conclusion decided false, λf. ¬Q (f p1 ... pk) *)
+negatedInstanceTerm[environment_, inst_, uParams_List] := With[{direct = proveFromCore[environment, coreNegation[environment, inst], uParams, {TypeTheoryTactic["Decide"]}]},
+	If[ ! FailureQ[direct],
+		completedProofTerm[direct],
+		Replace[splitPropositionalImplication[environment, <||>, inst], {
+			KeyValuePattern[{"Premises" -> premises : {__}, "Consequent" -> consequent_}] :> With[
+				{
+					premiseProofs = Map[Function[premise, proveFromCore[environment, premise, uParams, {TypeTheoryTactic["Decide"]}]], premises],
+					consequentRefutation = proveFromCore[environment, coreNegation[environment, consequent], uParams, {TypeTheoryTactic["Decide"]}]
+				},
+				If[ AnyTrue[Append[premiseProofs, consequentRefutation], FailureQ],
+					Failure["UndecidedInstance", <||>],
+					With[{fId = freshFreeVariable[]},
+						makeLambda[
+							extendContext[<||>, fId, HoldComplete["f"], inst, "Explicit"],
+							{fId},
+							Construct[application, completedProofTerm[consequentRefutation], makeApplication[freeVariable[fId], Map[completedProofTerm, premiseProofs]]]
+						]
+					]
+				]
+			],
+			_ :> direct
+		}]
+	]
+]
+
+(* --- Assumption Engine E6: predicate guards --- *)
+
+(* The environment's predicates as guards: each predicate of one natural number or one integer that the environment names
+   by a symbol, as PrimeQ or OddQ, applied to each variable of its type, is a candidate where the statement has a
+   counterexample and the search finds none under the guard. The weakest come first, those the most instances meet;
+   each carries its evidence, which an open assumption returns, as its proof is usually out of the heuristics' reach. *)
+abducePredicateGuards[environment_, varContext_, varIds_List, bodyCore_, coreStmt_, uParams_List] := If[
+	varIds === {} || Length[varIds] > 4 || instanceSearch[environment, coreStmt, 400, remainingBudget[budgetScaled[1]]]["Counterexamples"] === {},
+	{},
+	SortBy[
+		Select[
+			Catenate[Map[
+				Function[id, Map[
+					Function[guard, predicateGuardCandidate[environment, varContext, varIds, bodyCore, guard]],
+					predicateGuards[environment, numberDomainExtended[environment, varContext, varContext[id]["Type"]], freeVariable[id]]
+				]],
+				varIds
+			]],
+			AssociationQ
+		],
+		Function[candidate, -candidate["Extra"]["Evidence"]["Checked"]]
+	]
+]
+
+(* the guards of a variable: the predicates of its domain applied to it, and for a natural number those of the
+   integers, applied to it as an integer *)
+predicateGuards[environment_, NonNegativeIntegers, variable_] := Join[
+	Map[Function[predicate, Construct[application, coreConstant[predicate], variable]], environmentPredicates[environment, NonNegativeIntegers]],
+	Map[Function[predicate, Construct[application, coreConstant[predicate], coreIntegerOfNatural[variable]]], environmentPredicates[environment, Integers]]
+]
+predicateGuards[environment_, Integers, variable_] :=
+	Map[Function[predicate, Construct[application, coreConstant[predicate], variable]], environmentPredicates[environment, Integers]]
+predicateGuards[_, _, _] := {}
+
+(* the guard where the search finds no counterexample under it, with the instances it found true; None otherwise *)
+predicateGuardCandidate[environment_, varContext_, varIds_, bodyCore_, guard_] := With[
+	{search = If[ deadlineExceededQ[],
+		<|"Counterexamples" -> {}, "Checked" -> 0|>,
+		instanceSearch[environment, makeDependentFunctionType[varContext, varIds, coreImplication[guard, bodyCore]], 600, remainingBudget[budgetScaled[1]]]
+	]},
+	If[ search["Counterexamples"] === {} && search["Checked"] > 0,
+		<|"Scope" -> "Local", "CoreAssumption" -> guard, "Method" -> "PredicateGuard", "Extra" -> <|"Evidence" -> KeyTake[search, {"Checked", "Bound"}]|>|>,
+		None
+	]
+]
+
+(* the predicates of a domain, NonNegativeIntegers or Integers, that the environment names by symbols: constants of type
+   domain -> Prop, in the order they were declared; none from an environment of more than 5000 constants *)
+environmentPredicates[environment_, domain : NonNegativeIntegers | Integers] := If[ environmentCount[environment] > 5000,
+	{},
+	Select[
+		Cases[environmentNames[environment], HoldComplete[_Symbol]],
+		Function[name, MatchQ[
+			Quiet[catchKernelFailure[constantStatementRecord[environment, name]["Type"]]],
+			dependentFunctionType[_, constantReference[HoldComplete[domain], {}], universeSort[0], _]
+		]]
+	]
+]
+environmentPredicates[_, _] := {}
+
+(* Search of instances, as the Wolfram Language computes them: the leading binders of natural numbers and integers of a
+   universal statement take small values, the smallest first, and its body is evaluated, each constant named by a
+   function of the language called by that name (instanceTruth). The instances it finds false are counterexamples to
+   try in the kernel, at most three; the instances it finds true are the evidence. Untrusted: the kernel decides each
+   counterexample again, and evidence proves nothing. *)
+instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := Module[{unpacked, ids, context, domains, variables, body},
+	unpacked = peelLeadingDataBinders[environment, <||>, coreStmt];
+	ids = unpacked["VariableIds"];
+	context = unpacked["Context"];
+	domains = Map[Function[id, numberDomainExtended[environment, context, context[id]["Type"]]], ids];
+	body = If[ ids === {} || Length[ids] > 4 || ! SubsetQ[{NonNegativeIntegers, Integers}, domains],
+		$Failed,
+		Block[{$namedCalls = True}, corePropToWolfram[environment, context, AssociationThread[ids, Table[Subscript[\[FormalX], k], {k, Length[ids]}]], unpacked["Body"]]]
+	];
+	If[ body === $Failed,
+		<|"Domains" -> domains, "Counterexamples" -> {}, "Checked" -> 0, "Bound" -> 0|>,
+		variables = Table[Subscript[\[FormalX], k], {k, Length[ids]}];
+		With[{tuples = instanceTuples[domains, count]},
+			Module[{counterexamples = {}, checked = 0},
+				TimeConstrained[
+					Catch[Scan[
+						Function[values, Replace[instanceTruth[body, variables, values], {
+							False :> (AppendTo[counterexamples, values]; If[Length[counterexamples] >= 3, Throw[Null, instanceSearch]]),
+							True :> checked++,
+							_ :> Null
+						}]],
+						tuples
+					], instanceSearch],
+					timeLimit
+				];
+				<|"Domains" -> domains, "Counterexamples" -> counterexamples, "Checked" -> checked, "Bound" -> Max[Abs[Flatten[tuples]]]|>
+			]
+		]
+	]
+]
+
+(* the body's value at the values: the variables replaced, then each named call made; True, False, or what it gives
+   where it is neither, as an unevaluated call *)
+instanceTruth[body_, variables_List, values_List] := Quiet[TimeConstrained[
+	ReplaceAll[ReplaceAll[body, Thread[variables -> values]], namedCall[HoldComplete[function_]][arguments___] :> function[arguments]],
+	0.5,
+	$Aborted
+]]
+
+(* about count tuples of values, the smallest first: the natural numbers from 0, the integers 0, 1, -1, 2, -2, ... *)
+instanceTuples[domains_List, count_Integer] := With[{size = Max[2, Floor[count^(1 / Length[domains])]]},
+	SortBy[
+		Tuples[Map[Function[domain, Take[If[domain === Integers, Prepend[Riffle[Range[size], -Range[size]], 0], Range[0, size]], UpTo[size]]], domains]],
+		{Max[Abs[#]] &, Total[Abs[#]] &, Count[#, _?Negative] &}
+	]
+]
+
+(* the core literal of a value in its domain *)
+instanceLiteral[NonNegativeIntegers, value_Integer] := naturalLiteral[value]
+instanceLiteral[Integers, value_Integer] := coreIntegerLiteral[value]
+
+(* A refutation of a universal statement over natural numbers and integers by an instance the search finds false and
+   the kernel decides, the first of at most three that it decides; None where the search finds none, and the evidence
+   either way, as instanceSearch gives it *)
+tryNumericCounterexample[environment_, universalCore_, negStmt_, uParams_List, timeLimit_] := With[
+	{search = instanceSearch[environment, universalCore, 2000, timeLimit]},
+	<|
+		"Proof" -> Replace[
+			SelectFirst[
+				Map[
+					Function[values, refuteByInstance[environment, universalCore, negStmt, uParams, MapThread[instanceLiteral, {search["Domains"], values}]]],
+					search["Counterexamples"]
+				],
+				Function[proof, ! FailureQ[proof]],
+				None
+			],
+			Except[_TypeTheoryProof] -> None
+		],
+		"Evidence" -> KeyTake[search, {"Checked", "Bound"}]
+	|>
 ]
 
 collectBooleanUniversalBinders[environment_, context_, term_] := Replace[weakHeadNormalForm[environment, context, term], {
@@ -2409,8 +2585,13 @@ buildUndeterminedResult[environment_, coreStmt_, uParams_List, surfaceTerm_, com
 			]
 		]
 	];
-	determineResult["Undetermined", surfaceTerm, None, None, None, None, compDecidable, "SearchExhausted", details]
+	determineResult["Undetermined", surfaceTerm, None, None, None, None, compDecidable, "SearchExhausted", Join[details, evidenceDetails[$instanceEvidence]]]
 ]
+
+(* the instances a search found true, where it found some: evidence for the statement, which proves nothing *)
+$instanceEvidence = None
+evidenceDetails[evidence : KeyValuePattern["Checked" -> checked_Integer /; checked > 0]] := <|"Evidence" -> evidence|>
+evidenceDetails[_] := <||>
 
 
 (* ::Section:: *)
@@ -2516,7 +2697,8 @@ findAssumptions[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] := 
 						rawCandidates = Join[
 							rawCandidates,
 							abduceCounterexampleGuards[environment, varContext, varIds, bodyCore, coreStmt, uParams],
-							abduceAlgebraicProperties[environment, coreStmt, uParams]
+							abduceAlgebraicProperties[environment, coreStmt, uParams],
+							abducePredicateGuards[environment, varContext, varIds, bodyCore, coreStmt, uParams]
 						]
 					]
 				];
@@ -2671,18 +2853,27 @@ verifyAndFilterAssumption[environment_, coreStmt_, varContext_, varIds_List, bod
 							If[ isTrivial,
 								None,
 
-								<|
-									"Assumption" -> coreToTypeTheoryTerm[environment, If[scope === "Local", varContext, <||>], coreA],
-									"Statement" -> coreToTypeTheoryTerm[environment, <||>, implCore],
-									"Proof" -> If[FailureQ[proof], None, proof],
-									"Witness" -> witness,
-									"Scope" -> scope,
-									"Method" -> method,
-									"Verified" -> ! FailureQ[proof],
-									"CoreAssumption" -> coreA,
-									"Complexity" -> coreComplexity[coreA],
-									"Extra" -> Lookup[cand, "Extra", <||>]
-								|>
+								Join[
+									<|
+										"Assumption" -> coreToTypeTheoryTerm[environment, If[scope === "Local", varContext, <||>], coreA],
+										"Statement" -> coreToTypeTheoryTerm[environment, <||>, implCore],
+										"Proof" -> If[FailureQ[proof], None, proof],
+										"Witness" -> witness,
+										"Scope" -> scope,
+										"Method" -> method,
+										"Verified" -> ! FailureQ[proof]
+									|>,
+									(* an open assumption has the evidence of the instances where it was found, in place of a proof *)
+									If[ FailureQ[proof] && KeyExistsQ[Lookup[cand, "Extra", <||>], "Evidence"],
+										<|"Evidence" -> cand["Extra"]["Evidence"]|>,
+										<||>
+									],
+									<|
+										"CoreAssumption" -> coreA,
+										"Complexity" -> coreComplexity[coreA],
+										"Extra" -> Lookup[cand, "Extra", <||>]
+									|>
+								]
 							]
 						]
 					]
@@ -2981,6 +3172,8 @@ corePropToWolfram[environment_, context_, varMap_Association, term_] := Replace[
 		With[{wlP = corePropToWolfram[environment, context, varMap, premise], wlC = corePropToWolfram[environment, context, varMap, codomain]},
 			If[wlP === $Failed || wlC === $Failed, $Failed, Implies[wlP, wlC]]
 		],
+	(* where a search evaluates instances, a predicate named by a function of the language, as PrimeQ, by its name *)
+	other_ /; TrueQ[$namedCalls] && namedCallQ[other] :> namedCallOf[environment, context, varMap, other],
 	other_ :> With[{reduced = weakHeadNormalForm[environment, context, other]},
 		If[reduced =!= other, corePropToWolfram[environment, context, varMap, reduced], $Failed]
 	]
@@ -3017,8 +3210,63 @@ coreExprToWolfram[environment_, context_, varMap_Association, term_] := Replace[
 		With[{w = coreExprToWolfram[environment, context, varMap, a]}, If[w === $Failed, $Failed, -w]],
 	application[constantReference[HoldComplete["integerOfNatural" | "rationalOfInteger"], _], a_] :>
 		coreExprToWolfram[environment, context, varMap, a],
+	(* the remainder, the quotient and the modular power, of natural numbers or integers, as the libraries define them
+	   at a divisor 0: Mod[n, 0] is n, Quotient[n, 0] is 0 *)
+	application[application[constantReference[HoldComplete[op : Mod | Quotient | "integerMod" | "integerQuotient"], _], l_], r_] :>
+		With[{wlL = coreExprToWolfram[environment, context, varMap, l], wlR = coreExprToWolfram[environment, context, varMap, r]},
+			If[ wlL === $Failed || wlR === $Failed,
+				$Failed,
+				Replace[op, {Mod | "integerMod" :> remainderOf[wlL, wlR], Quotient | "integerQuotient" :> quotientOf[wlL, wlR]}]
+			]
+		],
+	application[application[application[constantReference[HoldComplete[PowerMod | "integerPowerMod"], _], a_], n_], m_] :>
+		With[{wlA = coreExprToWolfram[environment, context, varMap, a], wlN = coreExprToWolfram[environment, context, varMap, n], wlM = coreExprToWolfram[environment, context, varMap, m]},
+			If[MemberQ[{wlA, wlN, wlM}, $Failed], $Failed, powerModOf[wlA, wlN, wlM]]
+		],
+	(* where a search evaluates instances, a function of the language by its name, and a definition by its value *)
+	other_ /; TrueQ[$namedCalls] :> instanceExpression[environment, context, varMap, other],
 	_ :> $Failed
 }]
+
+(* the libraries' remainder, quotient and modular power, which differ from the Wolfram Language's at a divisor 0 only;
+   on a symbol they stay Mod, Quotient and PowerMod *)
+remainderOf[n_, 0] := n
+remainderOf[n_, m_] := Mod[n, m]
+quotientOf[_, 0] := 0
+quotientOf[n_, m_] := Quotient[n, m]
+powerModOf[a_, n_, 0] := a^n
+powerModOf[a_, n_, m_] := PowerMod[a, n, m]
+
+(* Named calls, made where instanceSearch sets $namedCalls: a constant named by a function of the Wolfram Language that
+   computes on numbers, a built-in of $evaluatedByName or a symbol with definitions of its own, as PureMath's CongruentQ,
+   is namedCall[HoldComplete[f]][arguments], which stays as it is until the search puts numbers in and calls f. So a
+   search tests a constant by the function it is named by, the conformance the plan asks for, and the kernel decides
+   each instance it keeps. The built-ins whose meaning in the libraries differs at an edge, as Mod at a divisor 0, are
+   translated by their meaning above instead. *)
+$namedCalls = False
+
+$evaluatedByName = HoldComplete /@ Unevaluated[{PrimeQ, EvenQ, OddQ, GCD, LCM, Factorial, Binomial, EulerPhi, PrimePi, Fibonacci, CoprimeQ, SquareFreeQ}]
+
+evaluatedByNameQ[HoldComplete[symbol_Symbol]] := MemberQ[$evaluatedByName, HoldComplete[symbol]] ||
+	(Context[Unevaluated[symbol]] =!= "System`" && DownValues[Unevaluated[symbol]] =!= {})
+evaluatedByNameQ[_] := False
+
+namedCallQ[term_] := MatchQ[applicationSpine[term], {constantReference[name_HoldComplete, _], {__}} /; evaluatedByNameQ[name]]
+
+namedCallOf[environment_, context_, varMap_, term_] := Replace[applicationSpine[term], {
+	{constantReference[name_HoldComplete, _], arguments_List} :> With[{values = Map[Function[argument, coreExprToWolfram[environment, context, varMap, argument]], arguments]},
+		If[MemberQ[values, $Failed], $Failed, namedCall[name] @@ values]
+	],
+	_ -> $Failed
+}]
+
+(* a term of a search's instance: a named call, or the value of a definition, one step of reduction at a time *)
+instanceExpression[environment_, context_, varMap_, term_] := If[ namedCallQ[term],
+	namedCallOf[environment, context, varMap, term],
+	With[{reduced = weakHeadNormalForm[environment, context, term]},
+		If[reduced =!= term, coreExprToWolfram[environment, context, varMap, reduced], $Failed]
+	]
+]
 
 
 (* Wolfram Language condition -> core TypeTheory proposition *)

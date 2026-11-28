@@ -25,6 +25,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, TypeTheoryIntroduction, Progra
 - `"Status"` is one of `"Proved"`, `"Refuted"`, `"Independent"` or `"Undetermined"`.
 - `"ComputationallyDecidable"` is an orthogonal [True]()/[False]() field recording whether a [Decidable]() instance synthesizes for *proposition* in the environment, separate from whether a proof was found.
 - When `"Status"` is `"Undetermined"` in an environment without classical axioms (such as `"Constructive"`), `"Details"` reports `"ClassicallyProvable"` and `"RequiredAxioms"` if the proposition is provable in the prelude.
+- A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the *k* instances with values up to *b* that hold, which proves nothing.
 - The following options can be given:
 
 | Option | Default | Description |

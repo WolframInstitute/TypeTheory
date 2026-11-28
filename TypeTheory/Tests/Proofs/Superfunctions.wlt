@@ -497,3 +497,80 @@ VerificationTest[
 	{"Proved", "Proved", True, True, "Terminating"},
 	TestID -> "ProgressReporting-option-works-across-all-four-superfunctions"
 ]
+
+
+(* ::Section:: *)
+(*Number Theory: Instances Evaluated by Name*)
+
+
+(* a congruence of the number-theory environment, written as PureMath's CongruentQ reads *)
+congruences = TypeTheoryEnvironment["NumberTheory", {
+	TypeTheoryDefinition["congruent", Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, NonNegativeIntegers]}, m > 0 && Divisible[a - b, m]]]
+}]
+
+(* the naive conjecture that every modulus behaves as a prime is refuted at its smallest counterexample, by an instance
+   the search finds false and the kernel decides, premise by premise; the refutation is a theorem *)
+VerificationTest[
+	With[{result = TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[1 <= n, "congruent"[a^n, a, n]]], congruences, ProgressReporting -> False]},
+		{result["Status"], result["Counterexample"], result["Method"], theoremAcceptedQ[congruences, result["Proof"]]}
+	],
+	{"Refuted", <|"n" -> 4, "a" -> 2|>, "InstanceSearch", True},
+	TestID -> "Determine-refutes-the-naive-Fermat-conjecture-at-4-by-instance-search"
+]
+
+(* a guard too weak is refuted too: the odd moduli fail at 9 *)
+VerificationTest[
+	TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[n >= 3 && OddQ[n], "congruent"[a^n, a, n]]], congruences, ProgressReporting -> False]["Counterexample"],
+	<|"n" -> 9, "a" -> 2|>,
+	TestID -> "Determine-refutes-the-odd-guard-at-9"
+]
+
+(* Fermat's little theorem, out of the heuristics' reach, is undetermined with the evidence of the instances it holds on,
+   PrimeQ evaluated by its name *)
+VerificationTest[
+	With[{result = TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], "congruent"[a^p, a, p]]], congruences, ProgressReporting -> False]},
+		{result["Status"], Lookup[Lookup[result["Details"], "Evidence", <||>], "Checked", 0] > 100}
+	],
+	{"Undetermined", True},
+	TestID -> "Determine-leaves-Fermat's-theorem-undetermined-with-evidence"
+]
+
+(* the missing hypothesis of the naive conjecture is the environment's PrimeQ, open with its evidence *)
+VerificationTest[
+	With[{found = TypeTheoryAssumptions[ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[1 <= n, "congruent"[a^n, a, n]]], congruences, "IncludeOpen" -> True, ProgressReporting -> False]},
+		With[{guards = Select[found, Function[item, item["Method"] === "PredicateGuard"]]},
+			{
+				Map[Function[item, Replace[item["Assumption"], TypeTheoryTerm[term_, ___] :> HoldForm[term]]], guards],
+				AllTrue[guards, Function[item, ! TrueQ[item["Verified"]] && Lookup[item, "Evidence", <||>]["Checked"] > 100]]
+			}
+		]
+	],
+	{{HoldForm[PrimeQ[n]]}, True},
+	TestID -> "Assumptions-proposes-PrimeQ-as-the-guard-of-the-naive-Fermat-conjecture"
+]
+
+(* a predicate named by a function of the language stays a named call on a variable, so that PrimeQ of a symbol, which
+   the language takes as False, is never evaluated; a search calls it on numbers only *)
+VerificationTest[
+	With[{x = Subscript[\[FormalX], 1]},
+		Block[{WolframInstitute`TypeTheory`Proofs`Superfunctions`Private`$namedCalls = True},
+			With[{translated = WolframInstitute`TypeTheory`Proofs`Superfunctions`Private`corePropToWolfram[
+				congruences,
+				<||>,
+				<|"x" -> x|>,
+				WolframInstitute`TypeTheory`PackageScope`application[
+					WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[PrimeQ], {}],
+					WolframInstitute`TypeTheory`PackageScope`freeVariable["x"]
+				]
+			]},
+				{
+					MatchQ[translated, WolframInstitute`TypeTheory`Proofs`Superfunctions`Private`namedCall[HoldComplete[PrimeQ]][x]],
+					WolframInstitute`TypeTheory`Proofs`Superfunctions`Private`instanceTruth[translated, {x}, {7}],
+					WolframInstitute`TypeTheory`Proofs`Superfunctions`Private`instanceTruth[translated, {x}, {9}]
+				}
+			]
+		]
+	],
+	{True, True, False},
+	TestID -> "A-named-call-stays-inert-on-a-variable-and-computes-on-numbers"
+]
