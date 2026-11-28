@@ -16,6 +16,11 @@
        wolframscript -f release.wls [--no-cache]   build, deploy and publish
        wolframscript -f release.wls --dry-run      build and check the documentation and the archive; deploy nothing
        wolframscript -f release.wls --republish    replace the deployed release of this same version
+       wolframscript -f release.wls --docs-built   publish the notebooks build_docs.wls built, building none
+
+   --docs-built leaves the documentation to an earlier build_docs.wls, on a machine that can evaluate every page: on a
+   pod, the tutorial that imports Mathlib has no Mathlib, so the Mac builds the documentation and the pod publishes it
+   (scripts/release_on_pod.sh).
 *)
 
 Get[FileNameJoin[{DirectoryName[$InputFileName], "pacletpage.wl"}]]
@@ -40,7 +45,7 @@ saveLibraryEnvironments[]
 
 ensureCompiledKernel[]
 
-buildDocumentation[]
+If[MemberQ[$ScriptCommandLine, "--docs-built"], Print["documentation: as built before, none built here"], buildDocumentation[]]
 
 result = WolframInstitute`PacletPage`PublishPacletPage[$pacletDirectory, "TypeTheory",
 	"Build" -> False,

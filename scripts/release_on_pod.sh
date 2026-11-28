@@ -26,11 +26,13 @@ redact() {
 cd /work/repo || { echo "release_on_pod: no /work/repo"; exit 2; }
 export PACLETPAGE_DIR=/work/PacletPage
 pin=$(sed -n 's/^\$pacletPageVersion = "\([0-9.]*\)"$/\1/p' pacletpage.wl)
-release() { wolframscript -f release.wls "$@" 2>&1 | redact; }
+# TT_DOCS_BUILT=1: publish the notebooks the tree carries, built on the Mac by build_docs.wls (release.wls --docs-built)
+docs=; [ "${TT_DOCS_BUILT:-}" = 1 ] && docs=--docs-built
+release() { wolframscript -f release.wls $docs "$@" 2>&1 | redact; }
 
 echo "=== dry run $(date -u +%H:%M:%SZ), as $WOLFRAM_ID, PacletPage pinned $pin"
 release --dry-run > dry-run.log
-grep -E "^(PacletPage|pages:|archive:|resource:|compiled kernel|FATAL|FAILED|UNEVALUATED)" dry-run.log | cut -c1-200
+grep -E "^(PacletPage|pages:|documentation:|archive:|resource:|compiled kernel|FATAL|FAILED|UNEVALUATED)" dry-run.log | cut -c1-200
 grep -q "^PacletPage $pin, dry run" dry-run.log || { echo "=== STOP: the dry run did not load PacletPage $pin"; exit 5; }
 grep -q "loads alone: True" dry-run.log || { echo "=== STOP: the archive of the dry run does not load alone"; tail -20 dry-run.log | cut -c1-200; exit 3; }
 evaluated=$(sed -n 's/^pages: [0-9]* (\([0-9]*\) evaluated.*/\1/p' dry-run.log | tail -1)
