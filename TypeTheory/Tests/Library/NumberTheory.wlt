@@ -96,3 +96,22 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "PureMath's-CongruentQ-and-FermatPseudoprimeQ-read-as-definitions"
 ]
+
+(* division with remainder: the division identity, and the remainder below a divisor other than 0, theorems resting on
+   the prelude's axioms at most *)
+VerificationTest[
+	{
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["divisionIdentity", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, n == s Quotient[n, s] + Mod[n, s]], numbers]
+		],
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["remainderLess", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[n, s] < s]], numbers]
+		],
+		SubsetQ[{"choice", "propositionalExtensionality", "quotientSoundness"}, Keys[TypeTheoryAxiomClosure[TypeTheoryTerm["divisionIdentity", numbers]]]],
+		SubsetQ[{"choice", "propositionalExtensionality", "quotientSoundness"}, Keys[TypeTheoryAxiomClosure[TypeTheoryTerm["remainderLess", numbers]]]]
+	},
+	{True, True, True, True},
+	TestID -> "Division-with-remainder-is-proved"
+]

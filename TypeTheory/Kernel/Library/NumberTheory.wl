@@ -47,9 +47,17 @@ $numberTheoryDeclarations::usage = "$numberTheoryDeclarations is the list of the
 
 TypeTheoryEnvironment["NumberTheory"] := numberTheoryEnvironment[]
 
+(* the declarations in order, each theorem proved by its tactics in the environment so far *)
 numberTheoryEnvironment[] := numberTheoryEnvironment[] = withoutStoreTracking[
-	libraryEnvironment["NumberTheory", integersEnvironment[], TypeTheoryEnvironment[integersEnvironment[], $numberTheoryDeclarations]]
+	libraryEnvironment["NumberTheory", integersEnvironment[], withStoreCleanup[Fold[addNumberTheoryDeclaration, integersEnvironment[], $numberTheoryDeclarations]]]
 ]
+
+SetAttributes[numberTheoryTheorem, HoldAll]
+
+addNumberTheoryDeclaration[failure_Failure, _] := failure
+addNumberTheoryDeclaration[environment_, numberTheoryTheorem[name_, statement_, tactics_List]] :=
+	TypeTheoryEnvironment[environment, {TypeTheoryTheorem[name, TypeTheoryProof[statement, environment, tactics]]}]
+addNumberTheoryDeclaration[environment_, declaration_] := TypeTheoryEnvironment[environment, {declaration}]
 
 $numberTheoryDeclarations = {
 	(* m divides n, of natural numbers and of integers, by the remainder: Mod[n, 0] is n, so that 0 divides 0 only *)
@@ -103,5 +111,55 @@ $numberTheoryDeclarations = {
 	TypeTheoryDefinition["integerPowerMod", Typed[
 		Function[{Typed[x, Integers], Typed[n, NonNegativeIntegers], Typed[y, Integers]}, "integerMod"["integerPower"[x, n], y]],
 		Integers -> NonNegativeIntegers -> Integers -> Integers
-	]]
+	]],
+
+	(* Division with remainder. The remainder and the quotient recur on the dividend, the divisor s fixed, and branch on
+	   whether the remainder's successor is s: at k + 1 the remainder returns to 0 and the quotient counts one more, or
+	   the remainder counts one more and the quotient stays. The step says which, by recursion on that Boolean with the
+	   equation of its value, and the division identity and the bound on the remainder follow by induction. *)
+	TypeTheoryTheorem["remainderQuotientSuccessor",
+		ForAll[{Typed[k, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Or[
+			And[Mod[k + 1, s] == 0, And[Quotient[k + 1, s] == Quotient[k, s] + 1, Mod[k, s] + 1 == s]],
+			And[Mod[k + 1, s] == Mod[k, s] + 1, And[Quotient[k + 1, s] == Quotient[k, s], Not[Mod[k, s] + 1 == s]]]
+		]],
+		Function[{Typed[k, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, InductiveRecursor[Booleans][
+			Function[{Typed[b, Booleans]}, Implies["equal"["successor"[Mod[k, s]], s] == b, Or[
+				And[
+					InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], "successor"[Mod[k, s]], 0, b] == 0,
+					And[InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], Quotient[k, s], "successor"[Quotient[k, s]], b] == Quotient[k, s] + 1, Mod[k, s] + 1 == s]
+				],
+				And[
+					InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], "successor"[Mod[k, s]], 0, b] == Mod[k, s] + 1,
+					And[InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], Quotient[k, s], "successor"[Quotient[k, s]], b] == Quotient[k, s], Not[Mod[k, s] + 1 == s]]
+				]
+			]]],
+			Function[{Typed[e, "equal"["successor"[Mod[k, s]], s] == "false"]},
+				"orIntroductionRight"["andIntroduction"["equalityReflexivity"[Mod[k, s] + 1], "andIntroduction"["equalityReflexivity"[Quotient[k, s]], "equalFalse"["successor"[Mod[k, s]], s, e]]]]
+			],
+			Function[{Typed[e, "equal"["successor"[Mod[k, s]], s] == "true"]},
+				"orIntroductionLeft"["andIntroduction"["equalityReflexivity"[0], "andIntroduction"["equalityReflexivity"[Quotient[k, s] + 1], "equalTrue"["successor"[Mod[k, s]], s, e]]]]
+			],
+			"equal"["successor"[Mod[k, s]], s]
+		]["equalityReflexivity"["equal"["successor"[Mod[k, s]], s]]]]
+	],
+	numberTheoryTheorem["divisionIdentity",
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, n == s Quotient[n, s] + Mod[n, s]],
+		{
+			"Introduce"[n, s], "Induction"[n], "Reflexivity", "Introduce"[k, ih], "Cases"["remainderQuotientSuccessor"[k, s]],
+			"Introduce"[h], "Cases"[h], "Introduce"[h1, h23], "Cases"[h23], "Introduce"[h2, h3], "Rewrite"[h1], "Rewrite"[h2], "LinearArithmetic",
+			"Introduce"[g], "Cases"[g], "Introduce"[g1, g23], "Cases"[g23], "Introduce"[g2, g3], "Rewrite"[g1], "Rewrite"[g2], "LinearArithmetic"
+		}
+	],
+	(* the remainder is below a divisor other than 0; where its successor is not the divisor, it is still below it *)
+	numberTheoryTheorem["remainderLess",
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[n, s] < s]],
+		{
+			"Introduce"[n, s, positive], "Induction"[n], "Change"[0 < s], "LinearArithmetic", "Introduce"[k, ih], "Cases"["remainderQuotientSuccessor"[k, s]],
+			"Introduce"[h], "Cases"[h], "Introduce"[h1, h23], "Cases"[h23], "Introduce"[h2, h3], "Rewrite"[h1], "LinearArithmetic",
+			"Introduce"[g], "Cases"[g], "Introduce"[g1, g23], "Cases"[g23], "Introduce"[g2, g3], "Rewrite"[g1],
+			"Cases"["lessEqualTotality"[s, Mod[k, s] + 1]],
+			"Introduce"[c], "Have"[e, Mod[k, s] + 1 == s], "LinearArithmetic", "Exact"[InductiveRecursor[False][Function[{Typed[f, False]}, Mod[k, s] + 1 < s], g3[e]]],
+			"Introduce"[c], "Assumption"
+		}
+	]
 }

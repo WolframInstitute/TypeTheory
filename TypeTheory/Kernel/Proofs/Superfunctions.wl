@@ -3228,14 +3228,15 @@ coreExprToWolfram[environment_, context_, varMap_Association, term_] := Replace[
 	_ :> $Failed
 }]
 
-(* the libraries' remainder, quotient and modular power, which differ from the Wolfram Language's at a divisor 0 only;
-   on a symbol they stay Mod, Quotient and PowerMod *)
+(* the libraries' remainder, quotient and modular power, which differ from the Wolfram Language's at a divisor 0 only:
+   Mod and the others where the divisor is a number other than 0, and inert where it is a variable, so that an instance
+   search's divisor 0, put in after the translation, still gets the libraries' value *)
 remainderOf[n_, 0] := n
-remainderOf[n_, m_] := Mod[n, m]
+remainderOf[n_, m_Integer] := Mod[n, m]
 quotientOf[_, 0] := 0
-quotientOf[n_, m_] := Quotient[n, m]
+quotientOf[n_, m_Integer] := Quotient[n, m]
 powerModOf[a_, n_, 0] := a^n
-powerModOf[a_, n_, m_] := PowerMod[a, n, m]
+powerModOf[a_Integer, n_Integer, m_Integer] := PowerMod[a, n, m]
 
 (* Named calls, made where instanceSearch sets $namedCalls: a constant named by a function of the Wolfram Language that
    computes on numbers, a built-in of $evaluatedByName or a symbol with definitions of its own, as PureMath's CongruentQ,

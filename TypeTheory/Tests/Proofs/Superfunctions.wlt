@@ -574,3 +574,11 @@ VerificationTest[
 	{True, True, False},
 	TestID -> "A-named-call-stays-inert-on-a-variable-and-computes-on-numbers"
 ]
+
+(* the libraries' remainder at a divisor 0 is the dividend, also where the search puts the 0 in after translating: the
+   bound on the remainder fails at s == 0 *)
+VerificationTest[
+	KeyTake[TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Mod[n, s] < s], congruences, ProgressReporting -> False], {"Status", "Counterexample"}],
+	<|"Status" -> "Refuted", "Counterexample" -> <|"n" -> 0, "s" -> 0|>|>,
+	TestID -> "Determine-refutes-the-remainder-bound-at-a-divisor-0"
+]
