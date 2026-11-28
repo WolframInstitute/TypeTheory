@@ -71,7 +71,7 @@ registeredAdditionQ::usage = "registeredAdditionQ[environment, HoldComplete[name
 additionReduct::usage = "additionReduct[environment, context, term, HoldComplete[name], t, s] reduces the registered addition t + s by its defining equations: t where s reduces to zero, the successor of t + s' where s reduces to a successor of s' or a positive literal, and term where s is stuck."
 $foldedAddition::usage = "$foldedAddition is True where the registered addition reduces by its defining equations, its recursion folded; False unfolds its definition, for the agreement test."
 foldedProductRole::usage = "foldedProductRole[environment, HoldComplete[name]] gives \"Multiplication\" or \"Power\" where name is the registered multiplication or power of the natural numbers of environment, and None otherwise."
-productReduct::usage = "productReduct[environment, context, HoldComplete[name], role, t, s] reduces the registered multiplication or power t s by its defining equations: zero or one where s reduces to zero, t s' + t or t^s' t where s reduces to a successor of s', and None where s reduces to a positive literal or is stuck, which the definition reduces as it did."
+productReduct::usage = "productReduct[environment, context, HoldComplete[name], role, t, s] reduces the registered multiplication or power t s by its defining equations: zero or one where s reduces to zero, t s' + t or t^s' t where s reduces to a successor of s', c s'' + c k at once for a positive literal c and s of offset k > 1 over s'', and None where s reduces to a positive literal or is stuck, which the definition reduces as it did."
 $foldedProducts::usage = "$foldedProducts is True where the registered multiplication and power reduce by their defining equations, their recursion folded; False unfolds their definitions, for the agreement test."
 $naturalOffsetRule::usage = "$naturalOffsetRule is True where definitional equality compares natural numbers by their offsets; False compares them by unfolding alone."
 naturalProductsEqualQ::usage = "naturalProductsEqualQ[environment, context, a, b] decides whether a and b, each a factor times a positive literal, or each a factor to a positive literal's power, by the registered operation, with neutral factors, are definitionally equal: exactly where the literals are equal and the factors are; None for any other a and b."
@@ -824,10 +824,28 @@ productReduct[environment_, context_, name_, role_String, left_, right_] := With
 	Replace[reduced, {
 		naturalLiteral[0] :> productBase[role],
 		constantReference[zero_, {}] /; zero === settings["Zero"] :> productBase[role],
-		application[constantReference[head_, {}], predecessor_] /; head === settings["Successor"] :> productStep[settings, role, constantReference[name, {}], left, predecessor],
+		application[constantReference[head_, {}], predecessor_] /; head === settings["Successor"] :> Replace[
+			literalFactorProduct[environment, context, settings, role, constantReference[name, {}], left, reduced],
+			None :> productStep[settings, role, constantReference[name, {}], left, predecessor]
+		],
 		_ -> None
 	}]
 ]
+
+(* c (s + k), for a positive literal c and k > 1 the offset of the second argument over s, is c s + c k at once: k
+   steps of c successor[u] = c u + c, each followed by c steps of v + c = successor[v + (c - 1)], which the addition
+   takes only as c is a literal, give k c successors of c s, as c s + c k does. A product of 10^10 by s + k so reads
+   its offset k 10^10 at once, where one step a round peeled k rounds. For a factor that is no literal the steps leave
+   ((t s + t) + t) ..., which is t s + k t only by the associativity of addition, a theorem and no step: no shortcut. *)
+literalFactorProduct[environment_, context_, settings_, "Multiplication", operation_, left_, reduced_] := Replace[
+	{weakHeadNormalForm[environment, context, left], naturalOffset[settings, reduced]},
+	{
+		{naturalLiteral[c_Integer ? Positive], {base_, k_Integer}} /; k > 1 && ! zeroBaseQ[settings, base] :>
+			makeApplication[constantReference[settings["Operations"]["Addition"], {}], {makeApplication[operation, {naturalLiteral[c], base}], naturalLiteral[c k]}],
+		_ -> None
+	}
+]
+literalFactorProduct[_, _, _, _, _, _, _] := None
 
 productBase["Multiplication"] := naturalLiteral[0]
 productBase["Power"] := naturalLiteral[1]

@@ -290,19 +290,22 @@ largeProductDisagreements = Pick[largeProductCases, MapThread[Function[{result, 
 
 Print[Length[largeProductCases], " products by literals up to 2^64, ", Count[Last /@ largeProductCases, True], " expected equal; ", Length[largeProductDisagreements], " disagree, in ", Round[largeProductTime, 0.01], " s"]
 
-(* products and powers by y + n, n from 1, of the bases, which the multiplication and power reduce by their equations,
+(* products and powers by y + n, n from 1, of the bases and of the literals 2 and 7, which the multiplication and power reduce by their equations,
    against their chains t y + t ... + t of n additions and t^y t ... t of n products, with every rule on and with every
    rule off: unfolding alone terminates in this range, so the two must agree. Past it, by y + 100000001, unfolding alone
    goes past the recursion limit where the operations are compiled from structural recursion
    (Tests/Checking/NaturalNumbers.wlt). *)
+(* the bases, and the literals 2 and 7, whose products by y + n read their offsets at once *)
+offsetBases = Join[productBases, {literalHeld[2], literalHeld[7]}]
+
 offsetProductForms = Join[
-	Catenate[Outer[Function[{base, n}, timesHeld[base, plusHeld[HoldComplete[productY], literalHeld[n]]]], productBases, Range[4], 1]],
-	Catenate[Outer[Function[{base, n}, powerHeld[base, plusHeld[HoldComplete[productY], literalHeld[n]]]], productBases, Range[3], 1]]
+	Catenate[Outer[Function[{base, n}, timesHeld[base, plusHeld[HoldComplete[productY], literalHeld[n]]]], offsetBases, Range[4], 1]],
+	Catenate[Outer[Function[{base, n}, powerHeld[base, plusHeld[HoldComplete[productY], literalHeld[n]]]], offsetBases, Range[3], 1]]
 ]
 
 offsetChainForms = Join[
-	Catenate[Outer[Function[{base, n}, Fold[plusHeld, timesHeld[base, HoldComplete[productY]], ConstantArray[base, n]]], productBases, Range[4], 1]],
-	Catenate[Outer[Function[{base, n}, Fold[timesHeld, powerHeld[base, HoldComplete[productY]], ConstantArray[base, n]]], productBases, Range[3], 1]]
+	Catenate[Outer[Function[{base, n}, Fold[plusHeld, timesHeld[base, HoldComplete[productY]], ConstantArray[base, n]]], offsetBases, Range[4], 1]],
+	Catenate[Outer[Function[{base, n}, Fold[timesHeld, powerHeld[base, HoldComplete[productY]], ConstantArray[base, n]]], offsetBases, Range[3], 1]]
 ]
 
 offsetForms = Join[offsetProductForms, offsetChainForms]

@@ -98,7 +98,14 @@ way, before the rule could read through it.
   reduction. A seventh shard showed it: the product fold turned `1500000 (y + 1)` into `1500000 y + 1500000`, and
   comparing two such sums unfolded Lean's compiled `Nat.add` by the literal, 442 nested comparisons deep before the
   limit. Folded, the offset rule reads the 1500000 at once. A stuck addition still unfolds as any definition.
-  `An-addition-compiled-from-structural-recursion-unfolds-by-its-equations-in-lazy-delta` checks it.
+  `An-addition-compiled-from-structural-recursion-unfolds-by-its-equations-in-lazy-delta` checks it. The last of the
+  seven shards then looped instead: products of literals such as 10^10 by `s + k` were peeled one successor a round,
+  1.1 million additions in 14 minutes and 8 GiB in 80. A product by a positive literal `c` now reads the whole offset
+  `k` of its second argument at once, `c (s + k)` as `c s + c k` (`literalFactorProduct`, approved by Stephen only for a
+  literal factor): `k` steps of `c successor[u] = c u + c`, each with `c` steps of the addition by the literal `c`, give
+  its `k c` successors. A factor that is no literal takes no shortcut: `((t s + t) + t) ...` is `t s + k t` only by the
+  associativity of addition, a theorem. `A-product-by-a-literal-reads-the-offset-of-its-second-argument-at-once` checks
+  both, and the agreement script compares products of 2 and 7 by `y + n` with their unfolded chains.
 - **The offset rule is a loop,** at one depth: both offsets positive, the smaller is stripped; one offset 0 over a base
   that is not zero, against a positive one, that base is reduced and read again; two numerals are decided by their
   numbers; and what is left once neither side has an offset to strip is compared once by general definitional equality.

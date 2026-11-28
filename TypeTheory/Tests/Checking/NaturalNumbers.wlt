@@ -1001,3 +1001,23 @@ VerificationTest[
 	{{True, True}, {False, True}, {False, True}, {"TypeMismatch", True}, {Length[sumsCompiled] + 1, True}, 17},
 	TestID -> "An-addition-compiled-from-structural-recursion-unfolds-by-its-equations-in-lazy-delta"
 ]
+
+(* A product by a positive literal c reads the offset k of its second argument over s at once, as c s + c k: k steps
+   of the multiplication's equation, each with c steps of the addition by the literal c, give its k c successors. One
+   step a round peeled 400000 rounds of 10^10 here, as a theorem of the grh-lean development did for hours. A factor
+   that is no literal takes no shortcut, since ((b a + b) + b) + b is b a + b 3 only by the associativity of addition:
+   the two differ, as with the folds off. *)
+VerificationTest[
+	{
+		pairsTimed[DefinitionallyEqualQ[TypeTheoryTerm["plusFirst"["timesFirst"[10000000000, "plusFirst"["a", 400000]], 1], sumsCompiled], TypeTheoryTerm["plusFirst"["timesFirst"[10000000000, "a"], 4000000000000001], sumsCompiled]]],
+		pairsTimed[DefinitionallyEqualQ[TypeTheoryTerm["plusFirst"["timesFirst"[10000000000, "plusFirst"["a", 400000]], 1], sumsCompiled], TypeTheoryTerm["plusFirst"["timesFirst"[10000000000, "a"], 4000000000000000], sumsCompiled]]],
+		pairsTimed[DefinitionallyEqualQ[TypeTheoryTerm["timesFirst"[10000000000, "plusFirst"["a", 400000]], sumsCompiled], TypeTheoryTerm["timesFirst"[10000000000, "plusFirst"["b", 400000]], sumsCompiled]]],
+		pairsTimed[DefinitionallyEqualQ[TypeTheoryTerm["timesFirst"[7, "plusFirst"["a", 3]], sumsCompiled], TypeTheoryTerm["plusFirst"["timesFirst"[7, "a"], 21], sumsCompiled]]],
+		DefinitionallyEqualQ[TypeTheoryTerm["timesFirst"["b", "plusFirst"["a", 3]], sumsCompiled], TypeTheoryTerm["plusFirst"["timesFirst"["b", "a"], "timesFirst"["b", 3]], sumsCompiled]],
+		Block[{WolframInstitute`TypeTheory`PackageScope`$foldedProducts = False, WolframInstitute`TypeTheory`PackageScope`$foldedAddition = False},
+			DefinitionallyEqualQ[TypeTheoryTerm["timesFirst"["b", "plusFirst"["a", 3]], sumsCompiled], TypeTheoryTerm["plusFirst"["timesFirst"["b", "a"], "timesFirst"["b", 3]], sumsCompiled]]
+		]
+	},
+	{{True, True}, {False, True}, {False, True}, {True, True}, False, False},
+	TestID -> "A-product-by-a-literal-reads-the-offset-of-its-second-argument-at-once"
+]
