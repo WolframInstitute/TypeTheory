@@ -27,11 +27,14 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - The definitions are read by the compiler of the WolframKernel project, from the paclet Wolfram/KernelCompiler, which TypeTheory loads when it first formalizes a symbol. Where it is missing, [TypeTheoryFormalize]() gives a [Failure]() tagged `"KernelCompilerMissing"` that names how to install it.
 - [TypeTheoryFormalize]() has the [HoldAll]() attribute: *symbol* is a symbol with [DownValues](), which are read and never evaluated.
 - A symbol is a [TypeTheoryDefinition]() where it has one definition, its arguments bound by plain patterns or by `_Integer` and `_Rational`, and its body arithmetic, list literals, string literals, calls of built-ins that have a signature, and calls of other symbols, formalized first and declared before it. Its arguments are the variables of the body; any other symbol in the body, as `t` in `D[y, t]`, has no counterpart, and the function is an axiom.
+- A pattern test, `n_Integer?Positive`, is a condition, `Positive[n]` read as `n > 0`, and `n_Integer?NonNegative` gives the argument the natural numbers. So does a definition alone, or before a catch-all, whose conditions require an integer argument to be at least 0, as `n > 1` or `?Positive` does: the integers below 0, which it would not take, are outside the type. A definition with conditions is read as its body where they hold. Where they do not, a definition for any arguments after it, `f[___] := False`, gives the value, so that a predicate with its conditions and such a catch-all is their conjunction with its body; with no catch-all, a predicate is false there, and any other function is its body everywhere, the conditions then the domain on which the definition is the function.
+- `&&`, `||` and `!` are the connectives, an [If]() whose branch is [True]() or [False]() one of them, and [SameQ]() and [UnsameQ]() of two values equality and inequality.
 - Two definitions by structural recursion on a list, `f[{}]` and `f[{x_, rest___}]`, whose body calls `f` only on `{rest}`, are a definition by the recursor of [List](). Its result type is the type of the empty case, or the one `"Type"` gives as `{a} -> b`, and its elements are of any type where they can be.
 - Two definitions by recursion on a natural number, `f[0]` and `f[n_]`, whose body calls `f` only on `n - 1`, perhaps with `n_Integer` and the condition `n > 0`, are a definition by the recursor of the natural numbers, of the type its zero case gives the result, or the one `"Type"` gives. Other arguments, passed on unchanged in the recursive call as in `power[x_, 0] = 1; power[x_, n_] := x power[x, n - 1]`, are arguments of the definition outside the recursion.
 - Definitions each but the last with a condition, `f[x_ /; c] := a`, and [If]() in a body, are [If]() by the decision of the condition, a [Decidable]() instance that elaboration finds. [If]() is a definition of the prelude by the recursor of [Decidable](), and is declared with the definition where the environment has no [If](), as the constructive one.
 - A type that `"Type"` gives decides the arguments, also where the heads of the patterns, as `_Integer`, would give them another.
 - Otherwise it is a [TypeTheoryAxiom]() with `"Implementation" -> symbol`: the Wolfram Language computes it, and the kernel never does. A function that calls itself through another function is an axiom, and so is a function whose definitions take different numbers of arguments, which needs `"Type"`.
+- The axiom's `"Annotation"` says why its definitions are not read, as `<|"NotRead" -> tag, "Message" -> sentence|>`, and <code>[Information]()[*environment*, "Annotations"]</code> lists it. The tag is `"Call"` for a call of a function with no meaning in the environment, `"Pattern"` for a pattern with no counterpart, `"Form"` for a part of the body with none, `"Recursion"` for a recursion that is not read, `"Definitions"` for several definitions that are no recursion and no chain of conditions, `"Type"` for a value read that does not type, and `"Lowering"` where the compiler does not lower the definitions.
 - The option `"Type" -> type` gives the type the constant must have, and <code>[TypeTheoryFormalize]()[[Typed]()[*symbol*, *type*], ...]</code> is the same: a definition is checked against it, and where none checks, the axiom takes it. Without it, an axiom's type is `Expressions -> ... -> Expressions`, one [Expressions]() for each argument, [Expressions]() being the type of any Wolfram Language expression: the inductive type of expressions of the prelude, and an axiom, declared with the coercions of the environment's numbers into it, where the environment lacks it, as the constructive environment does.
 - The strings are [Strings](): [StringReverse]() has the signature `Strings -> Strings`, [StringLength]() `Strings -> ℕ` and [StringJoin]() `Strings -> Strings -> Strings`. In the prelude, which has [Strings](), a string literal is the string it is. Where the environment has no [Strings](), as the constructive one, [Strings]() is declared as an axiom where a definition needs it, and a string literal `"abc"` is a constant of it, named by its [InputForm]() and declared with the definition that uses it.
 - A built-in that a body calls is declared by its signature, where the environment does not declare it already: precise where the built-in allows, as [Simplify]() with the type ∀ A, A → A, and over [Expressions]() otherwise, as [D]() with `Expressions -> Expressions -> Expressions` and [Sqrt]() with `Expressions -> Expressions`. The numbers of the environment go into [Expressions]() by coercions. No equation about a built-in is assumed.
@@ -78,14 +81,22 @@ TypeTheoryFormalize[twice]
 
 ---
 
-A function that does not translate, because [Style]() has no signature, is an axiom that the Wolfram Language computes:
+A function that does not translate, because [Framed]() has no signature, is an axiom that the Wolfram Language computes:
 
 ```wl
-styled[x_] := Style[x, Bold];
-TypeTheoryFormalize[styled]
+framed[x_] := Framed[x];
+TypeTheoryFormalize[framed]
 ```
 
-<!-- => {axiom styled : Expressions → Expressions} -->
+<!-- => {axiom framed : Expressions → Expressions} -->
+
+The axiom's annotation says why:
+
+```wl
+Information[TypeTheoryEnvironment[TypeTheoryFormalize[framed]], "Annotations"]
+```
+
+<!-- => <|framed -> <|"NotRead" -> "Call", "Message" -> "It calls Framed, which has no meaning in the environment."|>|> -->
 
 ## Scope
 
@@ -303,6 +314,35 @@ WeakHeadNormalForm[TypeTheoryTerm[clamp[2], clamped]]
 ```
 
 <!-- => 2 -->
+
+---
+
+A predicate with a pattern test and a catch-all after it is their conjunction:
+
+```wl
+congruent[a_Integer, b_Integer, m_Integer?Positive] := Mod[a - b, m] == 0;
+congruent[___] := False;
+TypeTheoryFormalize[congruent, "Integers"]
+```
+
+<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ ℕ) ↦ m > 0 ∧ a - b mod m = 0} -->
+
+A closed instance is decided by computation:
+
+```wl
+TypeTheoryProof[congruent[17, 2, 5], TypeTheoryEnvironment["Integers", TypeTheoryFormalize[congruent, "Integers"]], {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
+
+A pattern test `NonNegative` of an integer gives the natural numbers:
+
+```wl
+squared[n_Integer?NonNegative] := n^2;
+TypeTheoryFormalize[squared, "Integers"]
+```
+
+<!-- => {definition squared := (n ∶ ℕ) ↦ n^2} -->
 
 ## Options
 

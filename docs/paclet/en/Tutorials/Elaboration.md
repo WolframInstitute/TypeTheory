@@ -370,14 +370,41 @@ TypeTheoryType[greeting, TypeTheoryEnvironment[integers, TypeTheoryFormalize[gre
 
 <!-- => Strings → Strings -->
 
-A function whose definitions do not fit, here because [Style]() has no signature, is an axiom that the Wolfram Language computes and the kernel never runs:
+A function whose definitions do not fit, here because [Framed]() has no signature, is an axiom that the Wolfram Language computes and the kernel never runs:
 
 ```wl
-styled[x_] := Style[x, Bold];
-Last[TypeTheoryFormalize[styled, integers]]
+framed[x_] := Framed[x];
+Last[TypeTheoryFormalize[framed, integers]]
 ```
 
-<!-- => axiom styled : Expressions → Expressions -->
+<!-- => axiom framed : Expressions → Expressions -->
+
+The axiom keeps the reason in its annotation, which [Information]() lists for an environment:
+
+```wl
+Information[TypeTheoryEnvironment[integers, TypeTheoryFormalize[framed, integers]], "Annotations"]
+```
+
+<!-- => <|framed -> <|"NotRead" -> "Call", "Message" -> "It calls Framed, which has no meaning in the environment."|>|> -->
+
+A predicate is read as a proposition. Its conditions, pattern tests among them, and a definition for any arguments after them are the conjunction of the conditions with its body, as a mathematician would write it; `&&` and `||` are the connectives, and `===` of two values is equality:
+
+```wl
+congruent[a_Integer, b_Integer, m_Integer?Positive] := Mod[a - b, m] == 0;
+congruent[___] := False;
+TypeTheoryFormalize[congruent, integers]
+```
+
+<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ ℕ) ↦ m > 0 ∧ a - b mod m = 0} -->
+
+A pattern test `NonNegative` of an integer says that the argument is a natural number:
+
+```wl
+squared[n_Integer?NonNegative] := n^2;
+TypeTheoryFormalize[squared, integers]
+```
+
+<!-- => {definition squared := (n ∶ ℕ) ↦ n^2} -->
 
 A function has a second meaning, its rules, which every definition with a deterministic pattern has, whatever its body: with `"Meaning" -> "Rules"`, [TypeTheoryFormalize]() reads the match program of each rule as a match of the prelude, and the rules as a definition of type `Expressions -> Option[Expressions]`, the expression that an expression rewrites to. Nothing is elaborated but the term, and the types are those of expressions, so it is faithful to the Wolfram Language where the first meaning is mathematical. [The Wolfram Language](paclet:WolframInstitute/TypeTheory/tutorial/TheWolframLanguage) tutorial reads the rules of a function:
 
