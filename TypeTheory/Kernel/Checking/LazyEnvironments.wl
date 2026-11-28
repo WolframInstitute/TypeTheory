@@ -462,7 +462,7 @@ tteRecordMetaQ[record_Association, stmtNodeCount_Integer] := And[
 	KeyExistsQ[$tteKindToCode, record["Kind"]],
 	tteInertQ[KeyDrop[record, {"Annotation", "Tactics"}], stmtNodeCount],
 	annotationQ[Lookup[record, "Annotation", None]],
-	MatchQ[Lookup[record, "Tactics", None], None | HoldComplete[_List]]
+	MatchQ[Lookup[record, "Tactics", None], None | HoldComplete[{___TypeTheoryTactic}]]
 ]
 tteRecordMetaQ[_, _] := False
 

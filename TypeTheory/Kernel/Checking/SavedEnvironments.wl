@@ -761,7 +761,7 @@ recordQ[record_Association, rows_] := And[
 	MemberQ[{"Axiom", "Definition", "Opaque", "Theorem", "InductiveType", "Constructor", "Recursor", "RewriteRule", "Quotient", "Cubical", "Hole"}, record["Kind"]],
 	inertQ[KeyDrop[record, {"Annotation", "Tactics"}], rows],
 	annotationQ[Lookup[record, "Annotation", None]],
-	MatchQ[Lookup[record, "Tactics", None], None | HoldComplete[_List]]
+	MatchQ[Lookup[record, "Tactics", None], None | HoldComplete[{___TypeTheoryTactic}]]
 ]
 recordQ[_, _] := False
 

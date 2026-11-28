@@ -474,6 +474,21 @@ VerificationTest[
 			First[TypeTheoryEnvironment[prelude, {TypeTheoryTheorem["forged", 1 == 2, "equalityReflexivity"[1]]}]]
 		}
 	],
-	{{TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Ring"]}, True, {}, {"Ring"}, True, {}, True, "TypeMismatch", "TypeMismatch"},
+	{{TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Ring"]}, True, {}, {TypeTheoryTactic["Ring"]}, True, {}, True, "TypeMismatch", "TypeMismatch"},
 	TestID -> "A-theorem-keeps-the-tactics-of-its-proof-as-data-checking-never-reads"
+]
+
+(* Tactics given by hand are kept as TypeTheoryTactic objects, which hold their arguments, so reading them back
+   evaluates nothing; a value that is no tactic is refused *)
+sideEffects = 0
+sideEffect := (sideEffects++; 0)
+
+VerificationTest[
+	{
+		TypeTheoryEnvironment[prelude, {TypeTheoryTheorem["tagged", 1 == 1, "equalityReflexivity"[1], "Tactics" -> {"Introduce"[n], "Exact"[sideEffect], "Ring"}]}]["tagged"]["Tactics"],
+		sideEffects,
+		First[TypeTheoryEnvironment[prelude, {TypeTheoryTheorem["badTactics", 1 == 1, "equalityReflexivity"[1], "Tactics" -> {1}]}]]
+	},
+	{{TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Exact", sideEffect], TypeTheoryTactic["Ring"]}, 0, "InvalidOption"},
+	TestID -> "Tactics-given-by-hand-hold-their-arguments"
 ]

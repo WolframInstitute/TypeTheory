@@ -419,8 +419,25 @@ annotationField[annotation_] := <|"Annotation" -> annotation|>
    None for none and for a proof given as a term. *)
 declarationTactics[Hold[options___]] := Replace[
 	Cases[Hold[options], HoldPattern["Tactics" -> tactics_] :> HoldComplete[tactics], {1}],
-	{{} -> None, {HoldComplete[None], ___} -> None, {tactics_, ___} :> tactics}
+	{{} -> None, {HoldComplete[None], ___} -> None, {tactics_, ___} :> heldTactics[tactics]}
 ]
+
+(* tactics kept as TypeTheoryTactic objects, which hold their arguments, so that reading them back evaluates nothing:
+   "Name" and "Name"[arguments], as a proof takes them, become TypeTheoryTactic["Name", arguments], held; anything else
+   is no tactic. A tactic's arguments evaluate only where the tactics are run again. *)
+heldTactics[HoldComplete[tactics_List]] := Replace[
+	Replace[HoldComplete[tactics], {
+		tactic_TypeTheoryTactic :> tactic,
+		name_String :> TypeTheoryTactic[name],
+		name_String[arguments___] :> TypeTheoryTactic[name, arguments],
+		Automatic :> TypeTheoryTactic[Automatic]
+	}, {2}],
+	{
+		held : HoldComplete[{___TypeTheoryTactic}] :> held,
+		_ :> kernelFailure["InvalidOption", "The value of the option \"Tactics\" must be a list of tactics.", {}]
+	}
+]
+heldTactics[_] := kernelFailure["InvalidOption", "The value of the option \"Tactics\" must be a list of tactics.", {}]
 
 proofTactics[TypeTheoryProof[data_Association]] := Replace[Lookup[data, "Tactics", {}], {{} -> None, tactics_List :> HoldComplete[tactics]}]
 

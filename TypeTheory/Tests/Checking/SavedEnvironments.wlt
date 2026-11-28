@@ -483,3 +483,22 @@ VerificationTest[
 	{{TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Ring"]}, {TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Ring"]}, TypeTheoryAxiom},
 	TestID -> "A-theorems-tactics-are-saved-with-it-and-left-out-with-its-proof"
 ]
+
+(* a saved theorem's tactics are TypeTheoryTactic objects or nothing: a file whose "Tactics" holds anything else is
+   refused, a .wxf and a .tte alike, so reading a theorem's tactics evaluates nothing *)
+VerificationTest[
+	With[
+		{
+			wxfRecordQ = Symbol["WolframInstitute`TypeTheory`Checking`SavedEnvironments`Private`recordQ"],
+			tteRecordQ = Symbol["WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`tteRecordMetaQ"]
+		},
+		{
+			wxfRecordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{TypeTheoryTactic["Ring"]}]|>, 10],
+			wxfRecordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{Print[1]}]|>, 10],
+			tteRecordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{TypeTheoryTactic["Ring"]}]|>, 10],
+			tteRecordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{Print[1]}]|>, 10]
+		}
+	],
+	{True, False, True, False},
+	TestID -> "A-saved-theorems-tactics-are-tactics-or-the-file-is-refused"
+]
