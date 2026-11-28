@@ -325,7 +325,7 @@ congruent[___] := False;
 TypeTheoryFormalize[congruent, "Integers"]
 ```
 
-<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ ℕ) ↦ m > 0 ∧ a - b mod m = 0} -->
+<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ ℕ) ↦ m > 0 ∧ Mod[a - b, m] == 0} -->
 
 A closed instance is decided by computation:
 
