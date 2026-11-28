@@ -324,3 +324,23 @@ A TypeTheory release follows each of phases 1, 3 and 5, and PureMath repins when
    are proved; the rest stay with the theorem in PureMath.
 3. The guidelines and the ratchet wait until the elaborator has grown.
 4. This session ("Superfunctions") extends the elaborator, E1-E8, as well as the superfunctions.
+
+## Progress
+
+**2026-11-28, phases 0 and 1** (branch worktree-superfunctions-number-theory-plan, on 0.64.3; measured on wl-build4,
+Wolfram 15.0.1, KernelCompiler 0.1.8):
+- E1-E4 (e9ce6ff, f984209): an axiom says why its definitions are not read; pattern tests, conditions, a catch-all,
+  connectives, `===` and tail calls are read, and an integer its conditions require nonnegative is a natural number.
+- L1, first part (b597713): `TypeTheoryEnvironment["NumberTheory"]` with `Divisible`, `EvenQ`, `OddQ`, `PrimeQ` and
+  `PowerMod`, decidable where needed, no axiom. `scripts/formalize_number_theory.wls`: 15 of 21 definitions read in it,
+  11 in `"Integers"`, 5 before. The six left are Pascal's rule (E5), Euclid's algorithm and repeated squaring (E6), trial
+  division and a sum (E7).
+- Stage 0: PureMath's `CongruentQ` and `FermatPseudoprimeQ`, as PureMath writes them, read as definitions;
+  `FermatPseudoprimeQ[341, 2]` is decided.
+- S1-S3 (6464832), stages 1-3: the naive conjecture is refuted at `n == 4, a == 2` in 1.0 s, the odd guard at `n == 9`;
+  Fermat's theorem is undetermined with 1936 instances checked; `TypeTheoryAssumptions` proposes `PrimeQ[n]`, open, with
+  576 instances, in 7.0 s.
+
+Next: L1's second part (`PrimeQ` decidable, `GCD`, `Factorial`, `Binomial`) and L2 (the division identity and the laws
+of `Mod`), then S4 (the environment's lemmas in the prover) and S7 on `proof["Tactics"]`, which TypeTheory added in
+0.64.x.
