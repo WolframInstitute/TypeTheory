@@ -793,7 +793,7 @@ declarationSyntax[environment_, name_, record_, mode_] := With[
 			Function[role, syntaxHead[Rule, {syntaxString[role], syntaxSymbol[HoldComplete[True]]}]] /@ Keys[Select[recordRoles[record], TrueQ]],
 			overloadsOptionSyntax[record]
 		]],
-		"Theorem" :> syntaxHead[TypeTheoryTheorem, Join[{nameSyntax, typeSyntax, Block[{$expectedTypeKnown = True}, readBack[environment, record["Value"], mode]]}, universeOption, annotationOptionSyntax[record]]],
+		"Theorem" :> syntaxHead[TypeTheoryTheorem, Join[{nameSyntax, typeSyntax, Block[{$expectedTypeKnown = True}, readBack[environment, record["Value"], mode]]}, universeOption, annotationOptionSyntax[record], tacticsOptionSyntax[record]]],
 		"InductiveType" :> syntaxHead[TypeTheoryInductiveType, Join[
 			{
 				nameSyntax,
@@ -817,6 +817,9 @@ overloadsOptionSyntax[record_] := Replace[Lookup[record, "Overloads", None], {No
 implementationOptionSyntax[record_] := Replace[Lookup[record, "Implementation", None], {None -> {}, implementation_HoldComplete :> {syntaxHead[Rule, {syntaxString["Implementation"], toSyntax @@ implementation}]}}]
 
 annotationOptionSyntax[record_] := Replace[Lookup[record, "Annotation", None], {None -> {}, annotation_ :> {syntaxOther[HoldComplete["Annotation" -> annotation]]}}]
+
+(* the tactics a theorem's proof ran, an option of its declaration, as they were recorded *)
+tacticsOptionSyntax[record_] := Replace[Lookup[record, "Tactics", None], {None -> {}, HoldComplete[tactics_] :> {syntaxOther[HoldComplete["Tactics" -> tactics]]}}]
 
 (* the option "UniverseParameters" of a declaration read back for display is left out where Automatic gives the same
    list, the symbols and strings in the universe levels of its arguments in the order they appear; an exact read back,
@@ -1226,7 +1229,7 @@ redeclare[original_, replayed_, name_, record_] := Replace[record["Kind"], {
 	"Axiom" :> declareAxiom[replayed, name, record["UniverseParameters"], record["Type"], Lookup[record, "Annotation", None], Lookup[record, "Overloads", None], Lookup[record, "Implementation", None]],
 	"Hole" :> declareHole[replayed, name, record["UniverseParameters"], record["Type"], record["Annotation"], record["Theorem"]],
 	"Definition" | "Opaque" :> declareDefinition[replayed, name, record["UniverseParameters"], record["Type"], record["Value"], recordRoles[record]],
-	"Theorem" :> declareTheorem[replayed, name, record["UniverseParameters"], record["Type"], record["Value"], Lookup[record, "Annotation", None]],
+	"Theorem" :> declareTheorem[replayed, name, record["UniverseParameters"], record["Type"], record["Value"], Lookup[record, "Annotation", None], Lookup[record, "Tactics", None]],
 	"RewriteRule" :> declareRewriteRule[replayed, name, record["UniverseParameters"], record["NumberOfVariables"], record["LeftHandSide"], record["RightHandSide"]],
 	"Quotient" :> declareQuotients[replayed, record["Equality"], record["QuotientNames"]],
 	"Cubical" :> declareCubical[replayed, record["Sum"]],
@@ -1293,7 +1296,7 @@ translatedRecord[original_, target_, name_, record_, direction_, translate_] := 
 	"Hole" :> declareHole[target, name, record["UniverseParameters"], translate[record["Type"]], record["Annotation"], record["Theorem"]],
 	"Definition" | "Opaque" :> declareDefinition[target, name, record["UniverseParameters"], translate[record["Type"]], translate[record["Value"]], recordRoles[record]],
 	"Theorem" /; direction === "GainProp" :> declareDefinition[target, name, record["UniverseParameters"], translate[record["Type"]], translate[record["Value"]]],
-	"Theorem" :> declareTheorem[target, name, record["UniverseParameters"], translate[record["Type"]], translate[record["Value"]], Lookup[record, "Annotation", None]],
+	"Theorem" :> declareTheorem[target, name, record["UniverseParameters"], translate[record["Type"]], translate[record["Value"]], Lookup[record, "Annotation", None], Lookup[record, "Tactics", None]],
 	"RewriteRule" :> declareRewriteRule[target, name, record["UniverseParameters"], record["NumberOfVariables"], translate[record["LeftHandSide"]], translate[record["RightHandSide"]]],
 	"Quotient" :> declareQuotients[target, record["Equality"], record["QuotientNames"]],
 	"Cubical" :> declareCubical[target, record["Sum"]],

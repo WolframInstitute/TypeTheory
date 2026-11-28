@@ -168,7 +168,7 @@ VerificationTest[
 ]
 
 (* the parts of a declaration read from an environment are terms of it: the type is the constant's type, and the term
-   has that type *)
+   has that type; a theorem, as equalityCongruence, also gives the tactics of its proof *)
 VerificationTest[
 	With[{declaration = prelude["naturalNumberEqualityDecidable"]},
 		{
@@ -180,7 +180,7 @@ VerificationTest[
 			prelude["equalityCongruence"]["Properties"]
 		}
 	],
-	{{"Name", "Type", "Term"}, "naturalNumberEqualityDecidable", True, True, True, {"Name", "Type", "Term"}},
+	{{"Name", "Type", "Term"}, "naturalNumberEqualityDecidable", True, True, True, {"Name", "Type", "Term", "Tactics"}},
 	TestID -> "A-declaration-gives-its-name-type-and-term"
 ]
 

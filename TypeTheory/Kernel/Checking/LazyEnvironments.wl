@@ -460,8 +460,9 @@ kindCountsQ[_, _] := False
 (* Record metadata validation: allows termRef[0] for Type slot, termRef[-1] for Value slot, and 1..stmtNodeCount for Recursor/RewriteRule terms *)
 tteRecordMetaQ[record_Association, stmtNodeCount_Integer] := And[
 	KeyExistsQ[$tteKindToCode, record["Kind"]],
-	tteInertQ[KeyDrop[record, "Annotation"], stmtNodeCount],
-	annotationQ[Lookup[record, "Annotation", None]]
+	tteInertQ[KeyDrop[record, {"Annotation", "Tactics"}], stmtNodeCount],
+	annotationQ[Lookup[record, "Annotation", None]],
+	MatchQ[Lookup[record, "Tactics", None], None | HoldComplete[_List]]
 ]
 tteRecordMetaQ[_, _] := False
 
@@ -1268,7 +1269,7 @@ tteEncodeRecordStmt[record_Association, includeProofs_] := If[ record["Kind"] ==
 tteEncodeRecordStmtBody[record_Association, includeProofs_] := Module[
 	{effective = record, kind, typeRoot = 0, meta, flags = 0},
 	If[ ! TrueQ[includeProofs] && MemberQ[{"Theorem", "Opaque"}, effective["Kind"]],
-		effective = Join[<|"Kind" -> "Axiom"|>, KeyDrop[effective, {"Kind", "Value"}]]
+		effective = Join[<|"Kind" -> "Axiom"|>, KeyDrop[effective, {"Kind", "Value", "Tactics"}]]
 	];
 	kind = effective["Kind"];
 	If[ KeyExistsQ[effective, "Type"] && effective["Type"] =!= None,
@@ -1282,7 +1283,7 @@ tteEncodeRecordStmtBody[record_Association, includeProofs_] := Module[
 			k -> Which[
 				k === "Type" && v =!= None, termRef[0],
 				k === "Value" && v =!= None, termRef[-1],
-				k === "Annotation", v,
+				k === "Annotation" || k === "Tactics", v,
 				True, tteEncodeMetaValue[v]
 			]
 		],

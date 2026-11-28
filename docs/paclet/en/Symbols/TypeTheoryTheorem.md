@@ -24,6 +24,7 @@ RelatedTutorials: [TypeTheoryIntroduction]
 - A proof may leave parts to give with [TypeTheoryHole](), or with the tactic `"Hole"`: the environment then holds a constant <code>[TypeTheoryHole]()[*name*, *k*]</code> for each hole, before the theorem, and <code>[Information]()[[TypeTheoryTerm]()[*name*, *env*], "Holes"]</code> lists them. A proof with goals still open is no proof and gives a [Failure]().
 - The option `"UniverseParameters" -> {u, ...}` lists the universe parameters; [Automatic]() takes the symbols and strings in universe levels, in the order they appear, and makes each level that nothing in the declaration decides one more, `"u_1"`, `"u_2"`, ….
 - The option `"Annotation" -> *data*` keeps *data*, a citation, the statement in words or anything else, in the theorem's record as it is given: <code>[Information]()[[TypeTheoryTerm]()[*name*, *env*], "Annotation"]</code> gives it back, and [Normal]() and a saved environment keep it.
+- A theorem proved by a [TypeTheoryProof]() keeps the tactics the proof ran, as `proof["Tactics"]` gives them, so that [TypeTheoryProof]()[*statement*, *tactics*] proves the statement again: <code>*declaration*["Tactics"]</code> and <code>[Information]()[*declaration*, "Tactics"]</code> give them, and the declaration read from an environment shows them as its option `"Tactics"`. The kernel never reads them, as it never reads an annotation. A theorem proved by a term has none, `{}`; the option `"Tactics" -> {*tactic*, ...}` gives them by hand. A `.tte` file of statements alone leaves them out with the proofs.
 
 ## Basic Examples
 
@@ -226,6 +227,32 @@ Information[TypeTheoryTerm[OnePlusOne, cited], "Annotation"]
 ```
 
 <!-- => "Principia Mathematica, *54.43" -->
+
+### Tactics
+
+A theorem proved by tactics:
+
+```wl
+zeroRight = TypeTheoryEnvironment[TypeTheoryTheorem[ZeroRight, TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n + 0 == n], {"Introduce"[n], "Ring"}]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+
+Its declaration keeps the tactics:
+
+```wl
+zeroRight[ZeroRight]["Tactics"]
+```
+
+<!-- => {TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Ring"]} -->
+
+They prove the statement again:
+
+```wl
+TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n + 0 == n], zeroRight[ZeroRight]["Tactics"]]["Goals"]
+```
+
+<!-- => {} -->
 
 ### UniverseParameters
 

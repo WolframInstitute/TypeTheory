@@ -64,7 +64,14 @@ TypeTheoryTheorem[_, proof_TypeTheoryProof, ___]["Type"] := proof["Statement"]
 TypeTheoryTheorem[_, proof_TypeTheoryProof, ___]["Term"] := proof["Term"]
 (declaration : TypeTheoryTheorem[_, statement_, Except[_Rule | _RuleDelayed], ___])["Type"] := declarationTerm[declaration, statement]
 (declaration : TypeTheoryTheorem[_, statement_, term : Except[_Rule | _RuleDelayed], ___])["Term"] := declarationTerm[declaration, Typed[term, statement]]
-TypeTheoryTheorem[___]["Properties"] := {"Name", "Type", "Term"}
+(* the tactics that built a theorem's proof, as proof["Tactics"] gives them, so TypeTheoryProof[statement,
+   declaration["Tactics"]] proves its statement again: kept with the theorem from its TypeTheoryProof, an option of the
+   declaration read back; none, {}, for a proof given as a term *)
+TypeTheoryTheorem[_, proof_TypeTheoryProof, ___]["Tactics"] := proof["Tactics"]
+TypeTheoryTheorem[_, _, proof_TypeTheoryProof, ___]["Tactics"] := proof["Tactics"]
+TypeTheoryTheorem[___, "Tactics" -> tactics_List, ___]["Tactics"] := tactics
+TypeTheoryTheorem[___]["Tactics"] := {}
+TypeTheoryTheorem[___]["Properties"] := {"Name", "Type", "Term", "Tactics"}
 TypeTheoryTheorem /: Information[declaration : TypeTheoryTheorem[___], property_String] /; MemberQ[Append[declaration["Properties"], "Properties"], property] := declaration[property]
 
 (declaration : TypeTheoryAxiom[_, type_, ___])["Type"] := declarationTerm[declaration, type]

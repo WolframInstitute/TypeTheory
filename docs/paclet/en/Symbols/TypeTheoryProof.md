@@ -341,6 +341,14 @@ TypeTheoryProof[ForAll[{n}, 0 + n == n], proof["Tactics"]]["Term"] === proof["Te
 
 <!-- => True -->
 
+A theorem declared from the proof keeps them:
+
+```wl
+TypeTheoryEnvironment[TypeTheoryTheorem[ZeroPlus, proof]][ZeroPlus]["Tactics"] === proof["Tactics"]
+```
+
+<!-- => True -->
+
 The properties of a proof:
 
 ```wl

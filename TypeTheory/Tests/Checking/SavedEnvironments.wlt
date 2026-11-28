@@ -466,3 +466,20 @@ VerificationTest[
 	{True, True, True, True, True, True},
 	TestID -> "Cross-record-constructor-and-recursor-shared-DAG-encodes-without-SameQ-explosion"
 ]
+
+(* the tactics a theorem keeps are saved with it: a .wxf and a whole .tte read them back, and a .tte of the statements
+   alone leaves them out with the proofs, its theorems axioms *)
+VerificationTest[
+	Module[{dir = CreateDirectory[], theorems, result},
+		theorems = TypeTheoryEnvironment[prelude, {TypeTheoryTheorem["zeroRight", TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n], {"Introduce"[n], "Ring"}]]}];
+		result = {
+			TypeTheoryEnvironment[File[First[Export[FileNameJoin[{dir, "theorems.wxf"}], theorems]]]]["zeroRight"]["Tactics"],
+			Import[Export[FileNameJoin[{dir, "theorems.tte"}], theorems], "TTE"]["zeroRight"]["Tactics"],
+			Head[Import[Export[FileNameJoin[{dir, "statements.tte"}], theorems, "IncludeProofs" -> False], "TTE"]["zeroRight"]]
+		};
+		DeleteDirectory[dir, DeleteContents -> True];
+		result
+	],
+	{{TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Ring"]}, {TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Ring"]}, TypeTheoryAxiom},
+	TestID -> "A-theorems-tactics-are-saved-with-it-and-left-out-with-its-proof"
+]

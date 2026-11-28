@@ -127,7 +127,8 @@ and gives environment with the definition name added.\n\
 declareDefinition[environment, HoldComplete[name], {HoldComplete[u], ...}, type, value, <|\"Instance\" -> True, \"Coercion\" -> True|>] adds it as an instance or \
 a coercion for elaboration, which the kernel checks as any definition. With \"Opaque\" -> True its record is of the kind \"Opaque\", which never unfolds."
 declareTheorem::usage = "declareTheorem[environment, HoldComplete[name], {HoldComplete[u], ...}, statement, proof] checks that statement is a proposition, or \
-under rules without Prop a type, and that proof proves it, and gives environment with the theorem name added."
+under rules without Prop a type, and that proof proves it, and gives environment with the theorem name added. declareTheorem[environment, name, universes, statement, \
+proof, annotation, HoldComplete[tactics]] keeps the annotation and the tactics that built proof with it, data that checking never reads."
 declareRewriteRule::usage = "declareRewriteRule[environment, HoldComplete[name], {HoldComplete[u], ...}, numberOfVariables, left, right] checks the rewrite rule \
 whose sides are the core functions left and right of its variables, and gives environment with it added."
 emptyEnvironmentOf::usage = "emptyEnvironmentOf[rules] gives the environment with no constants that follows rules, the same one each time."
@@ -150,7 +151,7 @@ theorems and holes are added without the kernel's checks, inductive types with t
 
 Options[TypeTheoryAxiom] = {"UniverseParameters" -> Automatic, "Annotation" -> None, "Overloads" -> None, "Implementation" -> None}
 Options[TypeTheoryDefinition] = {"UniverseParameters" -> Automatic, "Instance" -> False, "Coercion" -> False, "Opaque" -> False, "Overloads" -> None}
-Options[TypeTheoryTheorem] = {"UniverseParameters" -> Automatic, "Annotation" -> None}
+Options[TypeTheoryTheorem] = {"UniverseParameters" -> Automatic, "Annotation" -> None, "Tactics" -> None}
 Options[TypeTheoryInductiveType] = {"Parameters" -> Automatic, "UniverseParameters" -> Automatic}
 Options[TypeTheoryRewriteRule] = {"UniverseParameters" -> Automatic}
 
@@ -413,6 +414,19 @@ declarationAnnotation[Hold[options___]] := Replace[Cases[Hold[options], HoldPatt
 annotationField[None] := <||>
 annotationField[annotation_] := <|"Annotation" -> annotation|>
 
+(* The tactics a theorem's proof ran, kept with the theorem as data, as its annotation is: checking never reads them.
+   The "Tactics" given, held as written, or None; else those a TypeTheoryProof recorded (proof["Tactics"]), held, or
+   None for none and for a proof given as a term. *)
+declarationTactics[Hold[options___]] := Replace[
+	Cases[Hold[options], HoldPattern["Tactics" -> tactics_] :> HoldComplete[tactics], {1}],
+	{{} -> None, {HoldComplete[None], ___} -> None, {tactics_, ___} :> tactics}
+]
+
+proofTactics[TypeTheoryProof[data_Association]] := Replace[Lookup[data, "Tactics", {}], {{} -> None, tactics_List :> HoldComplete[tactics]}]
+
+tacticsField[None] := <||>
+tacticsField[tactics_HoldComplete] := <|"Tactics" -> tactics|>
+
 (* a definition keeps the type it is given, implicit binders included, and its value only has to have
    that type: an imported projection, for one, takes its parameters explicitly in the value *)
 addDeclaration[environment_, TypeTheoryDefinition[name_, Typed[value_, type_], options : OptionsPattern[]]] := With[
@@ -467,9 +481,11 @@ addDeclaration[environment_, TypeTheoryTheorem[name_, statement_, proof_, option
 	{universeParameters = declarationUniverseParameters[TypeTheoryTheorem, Hold[options], {toSyntax[statement], toSyntax[proof]}]},
 	Replace[Block[{$propositionExpected = True}, generalizedType[environment, HoldComplete[statement], universeParameters]], {type_, parameters_} :>
 		Block[{$elaboratedHoles = {}},
-			declareTheoremWithHoles[
-				environment, HoldComplete[name], parameters, type, theoremValue[environment, HoldComplete[proof], type, parameters],
-				declarationAnnotation[Hold[options]]
+			With[{valueAndTactics = theoremValue[environment, HoldComplete[proof], type, parameters]},
+				declareTheoremWithHoles[
+					environment, HoldComplete[name], parameters, type, First[valueAndTactics],
+					declarationAnnotation[Hold[options]], Replace[declarationTactics[Hold[options]], None :> Last[valueAndTactics]]
+				]
 			]
 		]
 	]
@@ -479,17 +495,20 @@ addDeclaration[environment_, TypeTheoryTheorem[name_, statement_, proof_, option
    into, as a proof given with its statement is (theoremValue) *)
 addDeclaration[environment_, TypeTheoryTheorem[name_, proof_, options : OptionsPattern[]]] := Replace[Block[{$TypeTheoryEnvironment = environment}, proof], {
 	state : TypeTheoryProof[_Association] :> Block[{$elaboratedHoles = {}},
-		declareTheoremWithHoles[environment, HoldComplete[name], proofUniverseParameters[state], proofStatement[state], completedProofTerm[state], declarationAnnotation[Hold[options]]]
+		declareTheoremWithHoles[
+			environment, HoldComplete[name], proofUniverseParameters[state], proofStatement[state], completedProofTerm[state],
+			declarationAnnotation[Hold[options]], Replace[declarationTactics[Hold[options]], None :> proofTactics[state]]
+		]
 	],
 	failure_Failure :> throwFailure[failure],
 	other_ :> kernelFailure["ProofExpected", "`1` is not a TypeTheoryProof.", {Short[other]}]
 }]
 
-declareTheoremWithHoles[environment_, name_, universeParameters_, type_, value_, annotation_] := If[ $elaboratedHoles === {},
-	declareTheorem[environment, name, universeParameters, type, value, annotation],
+declareTheoremWithHoles[environment_, name_, universeParameters_, type_, value_, annotation_, tactics_ : None] := If[ $elaboratedHoles === {},
+	declareTheorem[environment, name, universeParameters, type, value, annotation, tactics],
 	declareWithHoles[
 		environment, name, universeParameters, value, $elaboratedHoles,
-		Function[{extended, closedValue}, declareTheorem[extended, name, universeParameters, type, closedValue, annotation]]
+		Function[{extended, closedValue}, declareTheorem[extended, name, universeParameters, type, closedValue, annotation, tactics]]
 	]
 ]
 
@@ -591,12 +610,13 @@ rewriteRuleSides[HoldComplete[other_]] := kernelFailure["RewriteRuleSpecificatio
 
 (* A proof written as TypeTheoryProof[...] runs here, in the environment the theorem goes into: in a list of
    declarations, those before it are there and those after it are not. Its term is checked by the kernel as any
-   theorem's value is. Any other proof is a term, which may also name a finished proof stored in a symbol. *)
+   theorem's value is. Any other proof is a term, which may also name a finished proof stored in a symbol. The value
+   comes with the tactics the proof ran, held, or None for a term (declarationTactics). *)
 theoremValue[environment_, HoldComplete[proof_TypeTheoryProof], _, _] := Replace[Block[{$TypeTheoryEnvironment = environment}, proof], {
-	state : TypeTheoryProof[_Association] :> completedProofTerm[state],
+	state : TypeTheoryProof[_Association] :> {completedProofTerm[state], proofTactics[state]},
 	failure_Failure :> throwFailure[failure]
 }]
-theoremValue[environment_, held_HoldComplete, type_, universeParameters_List] := closedValue[environment, held, type, universeParameters]
+theoremValue[environment_, held_HoldComplete, type_, universeParameters_List] := {closedValue[environment, held, type, universeParameters], None}
 
 (* A type or value given in full, every argument and universe level written out, as an import writes it,
    goes into the declaration without elaboration: the kernel checks the declaration all the same. *)
@@ -759,7 +779,7 @@ termConstantReferences[root_] := Block[
 ]
 
 (* a theorem is a proposition, or under rules without Prop a type, and its proof is never unfolded *)
-declareTheorem[environment_, name_HoldComplete, universeParameters_List, type_, value_, annotation_ : None] := withCheckedTerms[
+declareTheorem[environment_, name_HoldComplete, universeParameters_List, type_, value_, annotation_ : None, tactics_ : None] := withCheckedTerms[
 	If[ ! $deferKernelChecks,
 		checkUniverseParameters[name, universeParameters, {type, value}];
 		If[ ! levelEquivalentQ[sortLevel[environment, <||>, type], 0] && rulesSetting[environment, "Prop"],
@@ -768,7 +788,7 @@ declareTheorem[environment_, name_HoldComplete, universeParameters_List, type_, 
 		checkHasType[environment, <||>, value, type];
 		If[rulesSetting[environment, "Quantities"], checkLiveUses[environment, value]]
 	];
-	addConstantRecords[environment, <|name -> Join[<|"Kind" -> "Theorem", "Type" -> type, "UniverseParameters" -> universeParameters, "Value" -> value|>, annotationField[annotation]]|>]
+	addConstantRecords[environment, <|name -> Join[<|"Kind" -> "Theorem", "Type" -> type, "UniverseParameters" -> universeParameters, "Value" -> value|>, annotationField[annotation], tacticsField[tactics]]|>]
 ]
 
 (* The left side is an axiom applied to a pattern: each argument is a variable of the rule, a term

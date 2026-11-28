@@ -447,3 +447,33 @@ VerificationTest[
 	{TypeTheoryEnvironment, Failure},
 	TestID -> "The-compiled-path-checks-a-DAG-of-2^40-leaves-without-walking-it"
 ]
+
+(* A theorem keeps the tactics its proof ran, as data that checking never reads, as it keeps its annotation: given a
+   TypeTheoryProof, alone or after its statement, it records proof["Tactics"], which prove the statement again; given a
+   term, none. Tactics change no verdict: a forged proof is refused with them as without, and a proof is accepted with
+   tactics that never ran. The declarations read back keep them. *)
+VerificationTest[
+	With[
+		{
+			theorems = TypeTheoryEnvironment[prelude, {
+				TypeTheoryTheorem["zeroRight", TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n], {"Introduce"[n], "Ring"}]],
+				TypeTheoryTheorem["zeroRightStated", ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n], TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n], {"Introduce"[n], "Ring"}]],
+				TypeTheoryTheorem["oneIsOne", 1 == 1, "equalityReflexivity"[1]],
+				TypeTheoryTheorem["oneIsOneTagged", 1 == 1, "equalityReflexivity"[1], "Tactics" -> {"Ring"}]
+			}]
+		},
+		{
+			theorems["zeroRight"]["Tactics"],
+			theorems["zeroRightStated"]["Tactics"] === theorems["zeroRight"]["Tactics"],
+			theorems["oneIsOne"]["Tactics"],
+			theorems["oneIsOneTagged"]["Tactics"],
+			Information[theorems["zeroRight"], "Tactics"] === theorems["zeroRight"]["Tactics"],
+			TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n], theorems["zeroRight"]["Tactics"]]["Goals"],
+			TypeTheoryEnvironment[TypeTheoryEnvironment[], Normal[theorems]]["zeroRight"]["Tactics"] === theorems["zeroRight"]["Tactics"],
+			First[TypeTheoryEnvironment[prelude, {TypeTheoryTheorem["forged", 1 == 2, "equalityReflexivity"[1], "Tactics" -> {"Ring"}]}]],
+			First[TypeTheoryEnvironment[prelude, {TypeTheoryTheorem["forged", 1 == 2, "equalityReflexivity"[1]]}]]
+		}
+	],
+	{{TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Ring"]}, True, {}, {"Ring"}, True, {}, True, "TypeMismatch", "TypeMismatch"},
+	TestID -> "A-theorem-keeps-the-tactics-of-its-proof-as-data-checking-never-reads"
+]
