@@ -1947,12 +1947,12 @@ determineProposition[HoldComplete[proposition_], environmentSpec_, Hold[opts___]
 		maxModelSize = Replace[OptionValue[TypeTheoryDetermine, {opts}, "MaxModelSize"], Except[_Integer?Positive] -> 3];
 		llmEval = OptionValue[TypeTheoryDetermine, {opts}, "LLMEvaluator"];
 		progressOpt = OptionValue[TypeTheoryDetermine, {opts}, ProgressReporting];
-		withSuperfunctionProgress["TypeTheoryDetermine", progressOpt, timeBudget,
+		Block[{$superfunctionScale = superfunctionScale[timeBudget]}, withSuperfunctionProgress["TypeTheoryDetermine", progressOpt, timeBudget,
 			reportProgress["Checking decidability...", 0.08];
 			compDecidable = decidableInstanceQ[environment, coreStmt, uParams];
 			negStmt = coreNegation[environment, coreStmt];
 			Block[{$instanceEvidence = None}, determinePipeline[environment, coreStmt, negStmt, uParams, surfaceTerm, compDecidable, methodOpt, timeBudget, maxModelSize, llmEval]]
-		]
+		]]
 	]
 ]
 
@@ -2064,31 +2064,39 @@ tryDecideBoth[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_, com
 	]
 ]
 
-tryQuickCounterexample[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_, compDecidable_, timeLimit_] := TimeConstrained[
-	Module[{pNeg},
-		pNeg = proveFromCore[environment, negStmt, uParams, {TypeTheoryTactic["Counterexample"]}];
-		If[ ! FailureQ[pNeg],
-			determineResult["Refuted", surfaceTerm, pNeg, extractCounterexampleFromProof[environment, coreStmt, pNeg], None, None, compDecidable, "Counterexample", <||>],
-
-			(* Also probe Boolean universal counterexample *)
-			pNeg = tryBooleanCounterexample[environment, coreStmt, negStmt, uParams];
+tryQuickCounterexample[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_, compDecidable_, timeLimit_] := Replace[
+	TimeConstrained[
+		Module[{pNeg},
+			pNeg = proveFromCore[environment, negStmt, uParams, {TypeTheoryTactic["Counterexample"]}];
 			If[ ! FailureQ[pNeg],
-				determineResult["Refuted", surfaceTerm, pNeg, extractCounterexampleFromProof[environment, coreStmt, pNeg], None, None, compDecidable, "BooleanCounterexample", <||>],
+				determineResult["Refuted", surfaceTerm, pNeg, extractCounterexampleFromProof[environment, coreStmt, pNeg], None, None, compDecidable, "Counterexample", <||>],
 
-				(* then instances of natural numbers and integers, evaluated by name; their evidence is kept for an
-				   undetermined result *)
-				With[{numeric = tryNumericCounterexample[environment, coreStmt, negStmt, uParams, remainingBudget[timeLimit]]},
-					$instanceEvidence = numeric["Evidence"];
-					If[ MatchQ[numeric["Proof"], _TypeTheoryProof],
-						determineResult["Refuted", surfaceTerm, numeric["Proof"], extractCounterexampleFromProof[environment, coreStmt, numeric["Proof"]], None, None, compDecidable, "InstanceSearch", <||>],
-						None
-					]
+				(* Also probe Boolean universal counterexample *)
+				pNeg = tryBooleanCounterexample[environment, coreStmt, negStmt, uParams];
+				If[ ! FailureQ[pNeg],
+					determineResult["Refuted", surfaceTerm, pNeg, extractCounterexampleFromProof[environment, coreStmt, pNeg], None, None, compDecidable, "BooleanCounterexample", <||>],
+					None
 				]
 			]
-		]
+		],
+		timeLimit,
+		None
 	],
-	timeLimit,
-	None
+	None :> numericRefutation[environment, coreStmt, negStmt, uParams, surfaceTerm, compDecidable]
+]
+
+(* Instances of natural numbers and integers, evaluated by name, after the tactic: in a slice of their own, which scales
+   with the budget, so that a tactic that takes its whole slice on a slow machine leaves the search its time; the search
+   is counted in instances, about 2000, and their evidence is kept for an undetermined result *)
+numericRefutation[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_, compDecidable_] := If[ deadlineExceededQ[],
+	None,
+	With[{numeric = tryNumericCounterexample[environment, coreStmt, negStmt, uParams, remainingBudget[budgetScaled[6]]]},
+		$instanceEvidence = numeric["Evidence"];
+		If[ MatchQ[numeric["Proof"], _TypeTheoryProof],
+			determineResult["Refuted", surfaceTerm, numeric["Proof"], extractCounterexampleFromProof[environment, coreStmt, numeric["Proof"]], None, None, compDecidable, "InstanceSearch", <||>],
+			None
+		]
+	]
 ]
 
 (* Refute ForAll[{Typed[b1, Booleans], ...}, body] by enumerating {false, true}^k *)
