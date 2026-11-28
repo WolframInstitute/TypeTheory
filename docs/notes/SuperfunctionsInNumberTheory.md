@@ -11,8 +11,8 @@ Revised the same day after the user's review: hand-written `Types.wl` and `Theor
 The formal content should come from PureMath's own definitions by elaboration, from guidelines for writing PureMath
 functions that cost no speed, or both; and the plan should say with scepticism how far that goes.
 
-The work is split between this repository (the superfunctions, session "Superfunctions"; elaboration and the libraries,
-session "TypeTheory") and PureMath (session "PureMath").
+The work is split between this repository (the superfunctions, the elaborator and the number-theory library, session
+"Superfunctions"; releases, session "TypeTheory") and PureMath (session "PureMath").
 
 ## The principle: formal content is derived, not written twice
 
@@ -230,7 +230,7 @@ Lucas's converse of Fermat's theorem, which needs the order of an element, and b
 No new exported function is planned: `TypeTheoryFormalize` and the four superfunctions grow. No trusted file changes,
 except a library environment's name in `$environmentNames` if the vocabulary gets an environment of its own.
 
-### Elaboration (Elaboration/WolframDefinitions.wl, untrusted; session "TypeTheory")
+### Elaboration (Elaboration/WolframDefinitions.wl, untrusted; session "Superfunctions")
 
 - **E1. The reason for an axiom.** A function that is not read as a definition says why, in the axiom's annotation. The
   ledger and the guidelines' ratchet need it; it is first because it turns the table above into a script.
@@ -250,7 +250,7 @@ except a library environment's name in `$environmentNames` if the vocabulary get
   modest: the same information as a declaration by hand, but in the Wolfram Language, without a type, and shared with a
   test. Last in order.
 
-### Library (session "TypeTheory")
+### Library (session "Superfunctions"; the environment's name reviewed by Stephen)
 
 - **L1. The System vocabulary of elementary number theory,** each a definition named by its symbol: first `Divisible`,
   `EvenQ`, `OddQ`, `PrimeQ`, `GCD`, `PowerMod`, `Factorial`, `Binomial`, on the natural numbers and the integers as each
@@ -317,11 +317,10 @@ A TypeTheory release follows each of phases 1, 3 and 5, and PureMath repins when
 - **Loops with assignments on mathematical integers** are unplanned beyond E6; functions written that way stay on rung 3
   until that reading exists.
 - **A search is not reproducible,** above all with an LLM; the proof lock is what a build replays.
-- **Choices for the user:**
-  1. Where the System vocabulary lives: an environment of its own over `"Integers"` (recommended, one new name in a
-     trusted list) or `"Integers"` itself.
-  2. Where lemmas about System symbols alone are kept (lemmas 1-7): in TypeTheory's library as they are proved
-     (recommended for 1-3, which every user of `Mod` needs) or in PureMath with the theorem.
-  3. The guidelines and the ratchet are PureMath's conventions, for its session to adopt.
-  4. Who extends the elaborator: the session "TypeTheory", which owns it, or this session together with the
-     superfunctions that E6 and the conformance step lean on.
+## Decisions (the user, 2026-11-28)
+
+1. The System vocabulary is an environment of its own over `"Integers"`, which adds one name to `$environmentNames`.
+2. Lemmas about System symbols alone that every user of `Mod` needs (lemmas 1-3) go into TypeTheory's library as they
+   are proved; the rest stay with the theorem in PureMath.
+3. The guidelines and the ratchet wait until the elaborator has grown.
+4. This session ("Superfunctions") extends the elaborator, E1-E8, as well as the superfunctions.
