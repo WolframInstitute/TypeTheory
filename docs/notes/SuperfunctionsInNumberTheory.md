@@ -361,3 +361,39 @@ by reducing `n - r` by `s` modulo them.
 Open: PureMath's `CongruentQ` is over the integers (`"integerDivisible"`), these lemmas over the natural numbers. The
 next hand lemma bridges them: for natural numbers `x`, `y` and `0 < m`, `CongruentQ[x, y, m]` exactly where
 `Mod[x, m] == Mod[y, m]`.
+
+**2026-11-28, S4: the environment's theorems in the prover.** After `Automatic`, the prover of every superfunction
+takes instances of the environment's theorems as hypotheses (`lemmaSaturationProof` in Proofs/Superfunctions.wl):
+- forward, at the statement's subterms: a theorem is found by the applications of a head other than arithmetic in its
+  conclusion that hold all its variables (`"divisionIdentity"` at each `Mod[n, s]`, `"remainderAddition"` at
+  `Mod[a + b, s]`), and its premises are proved from the hypotheses by `"LinearArithmetic"`;
+- backward, at the target: a theorem whose conclusion matches it (`Mod[n, s] == r` of `"remainderUnique"`) has the
+  variable the match leaves solved from an equation among its premises. The quotient of `n == s q + r` comes from writing
+  each variable of a remainder as `s Quotient[x, s] + Mod[x, s]` and each remainder of a compound `X` as
+  `X - s Quotient[X, s]`, then dividing `n - r` by `s` into a polynomial with natural coefficients. Its premises are
+  proved from the hypotheses and the forward instances;
+- the statement is closed by the first of: assumption, rewriting with the instances' equations of a lemma's head and
+  the hypotheses' equations, `"LinearArithmetic"`, `"PolynomialReduce"`. The proof, `λ x h. P[x, h, instances]`, is
+  checked by the kernel.
+
+`TypeTheoryDetermine` in `"NumberTheory"` with `TimeConstraint -> 30` on wl-build4, from the code before powers were
+read, a change that touches none of these statements:
+
+| Statement | Proved in | Through |
+|---|---|---|
+| a congruence respects sums | 1.1 s | forward: `"remainderAddition"` twice, rewriting |
+| `Mod[Mod[n, s], s] == Mod[n, s]` | 0.85 s | backward, `q = 0` |
+| `Mod[n + s, s] == Mod[n, s]` | 1.3 s | backward, `q = 1 + Quotient[n, s]` |
+| `Mod[s n, s] == 0` | 0.78 s | backward, `q = n` |
+| `Quotient[n + s, s] == Quotient[n, s] + 1` | 1.2 s | backward through `"quotientUnique"`, `r = Mod[n, s]` |
+| `Mod[a + s b, s] == Mod[a, s]` | 1.5 s | backward |
+| the remainder of a sum of three | 8.6 s | backward, `q` with three quotients |
+
+With powers read (the current code): `Mod[a^2, s] == Mod[Mod[a, s]^2, s]` in 5.1 s, a congruence respects products in
+1.5 s. In the library cut before `"remainderAddition"`, the laws of `Mod` for sums and products, the last row of the
+hand-supplied column, are proved in 5.9 s and 7.9 s, with the quotient the hand scripts wrote. The library keeps its
+scripts, which build without a search. In that cut a congruence that respects sums is undetermined: it takes the
+sum's law and then rewriting, two steps, and S4 makes one.
+
+Next: chains of two steps (an instance's premises by the saturation itself), the bridge lemma above, then `PrimeQ`
+decidable and the binomial lemmas. A proof by saturation is a term, not tactics, so S7 replays it by its term.

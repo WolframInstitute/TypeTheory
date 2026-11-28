@@ -26,6 +26,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, TypeTheoryIntroduction, Progra
 - `"ComputationallyDecidable"` is an orthogonal [True]()/[False]() field recording whether a [Decidable]() instance synthesizes for *proposition* in the environment, separate from whether a proof was found.
 - When `"Status"` is `"Undetermined"` in an environment without classical axioms (such as `"Constructive"`), `"Details"` reports `"ClassicallyProvable"` and `"RequiredAxioms"` if the proposition is provable in the prelude.
 - A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the *k* instances with values up to *b* that hold, which proves nothing.
+- Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient *q* of <code>*n* == *s* *q* + *r*</code>, solved by algebra. Their premises are proved by arithmetic, and the proof is checked by the kernel like any other.
 - The following options can be given:
 
 | Option | Default | Description |
@@ -106,6 +107,26 @@ TypeTheoryDetermine[term]
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℤ x - x == 0, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
+
+### The Environment's Theorems
+
+In `"NumberTheory"`, the theorem that the remainder of a sum is the remainder of the sum of the remainders proves that a congruence respects sums:
+
+```wl
+TypeTheoryDetermine[ForAll[{a, b, c, s}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a + c, s] == Mod[b + c, s]]]], "NumberTheory"]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ ∀_s∶ℕ 1 <= s ⇒ Mod[a, s] == Mod[b, s] ⇒ Mod[a + c, s] == Mod[b + c, s], "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
+
+---
+
+The uniqueness of the quotient proves an equation of quotients, with the remainder it needs, <code>[Mod]()[n, s]</code>, solved from <code>n + s == s (Quotient[n, s] + 1) + r</code>:
+
+```wl
+TypeTheoryDetermine[ForAll[{n, s}, Implies[1 <= s, Quotient[n + s, s] == Quotient[n, s] + 1]], "NumberTheory"]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ ∀_s∶ℕ 1 <= s ⇒ Quotient[n + s, s] == Quotient[n, s] + 1, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
 
 ### Certified Independence
 

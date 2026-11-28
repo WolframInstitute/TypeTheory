@@ -582,3 +582,39 @@ VerificationTest[
 	<|"Status" -> "Refuted", "Counterexample" -> <|"n" -> 0, "s" -> 0|>|>,
 	TestID -> "Determine-refutes-the-remainder-bound-at-a-divisor-0"
 ]
+
+
+(* ::Section:: *)
+(*Number Theory: the Environment's Theorems*)
+
+
+(* the prover takes instances of the environment's theorems at the statement's subterms as hypotheses: the remainder of
+   a sum, Mod[a + c, s] == Mod[Mod[a, s] + Mod[c, s], s] of "remainderAddition", proves that a congruence respects sums,
+   and the proof is a theorem of the environment; the integers' environment, without those theorems, proves nothing *)
+VerificationTest[
+	{
+		With[
+			{result = TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a + c, s] == Mod[b + c, s]]]], congruences, ProgressReporting -> False]},
+			{result["Status"], theoremAcceptedQ[congruences, result["Proof"]]}
+		],
+		TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a + c, s] == Mod[b + c, s]]]], TypeTheoryEnvironment["Integers"], ProgressReporting -> False]["Status"]
+	},
+	{{"Proved", True}, "Undetermined"},
+	TestID -> "Determine-proves-that-a-congruence-respects-sums-from-the-environment's-theorems"
+]
+
+(* backward: the conclusion Mod[n, s] == r of "remainderUnique" matches the target, and the quotient q, which no subterm
+   shows, is solved from its premise n == s q + r: Quotient[n, s] + 1 for Mod[n + s, s], b + Quotient[a, s] for
+   Mod[a + s b, s]; of "quotientUnique" the remainder Mod[n, s] *)
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[congruences, result["Proof"]]}],
+		{
+			TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[n + s, s] == Mod[n, s]]], congruences, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[a + s b, s] == Mod[a, s]]], congruences, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Quotient[n + s, s] == Quotient[n, s] + 1]], congruences, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 3],
+	TestID -> "Determine-proves-remainders-and-quotients-by-uniqueness-with-the-quotient-solved"
+]
