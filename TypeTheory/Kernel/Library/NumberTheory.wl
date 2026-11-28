@@ -161,5 +161,63 @@ $numberTheoryDeclarations = {
 			"Introduce"[c], "Have"[e, Mod[k, s] + 1 == s], "LinearArithmetic", "Exact"[InductiveRecursor[False][Function[{Typed[f, False]}, Mod[k, s] + 1 < s], g3[e]]],
 			"Introduce"[c], "Assumption"
 		}
+	],
+	(* The quotient and the remainder are the only ones: where n == s q + r with r below s, q is Quotient[n, s] and r is
+	   Mod[n, s]. A quotient other than q, below it or above it, would put the remainder at s or beyond, which takes the
+	   product of the order of the quotients with 1 <= s: the cases of the order, the two strict ones absurd. *)
+	numberTheoryTheorem["quotientUnique",
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers], Typed[q, NonNegativeIntegers], Typed[r, NonNegativeIntegers]},
+			Implies[r < s, Implies[n == s q + r, Quotient[n, s] == q]]
+		],
+		{
+			"Introduce"[n, s, q, r, hr, hn],
+			"Have"[positive, 1 <= s], "LinearArithmetic",
+			"Have"[identity, n == s Quotient[n, s] + Mod[n, s]], "Exact"["divisionIdentity"[n, s]],
+			"Have"[bound, Mod[n, s] < s], "Exact"["remainderLess"[n, s, positive]],
+			"Cases"["lessEqualTotality"[Quotient[n, s], q]],
+			"Introduce"[c1], "Cases"["lessEqualTotality"[q, Quotient[n, s]]],
+			"Introduce"[c2], "LinearArithmetic",
+			"Introduce"[c2], "Have"[absurd, Typed[False, TypeUniverse[0]]], "NonlinearArithmetic", "Exact"[InductiveRecursor[False][Function[{Typed[f, False]}, Quotient[n, s] == q], absurd]],
+			"Introduce"[c1], "Have"[absurd, Typed[False, TypeUniverse[0]]], "NonlinearArithmetic", "Exact"[InductiveRecursor[False][Function[{Typed[f, False]}, Quotient[n, s] == q], absurd]]
+		}
+	],
+	numberTheoryTheorem["remainderUnique",
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers], Typed[q, NonNegativeIntegers], Typed[r, NonNegativeIntegers]},
+			Implies[r < s, Implies[n == s q + r, Mod[n, s] == r]]
+		],
+		{
+			"Introduce"[n, s, q, r, hr, hn],
+			"Have"[quotient, Quotient[n, s] == q], "Exact"["quotientUnique"[n, s, q, r, hr, hn]],
+			"Have"[identity, n == s Quotient[n, s] + Mod[n, s]], "Exact"["divisionIdentity"[n, s]],
+			"Rewrite"[quotient, "At" -> identity],
+			"LinearArithmetic"
+		}
+	],
+	(* The remainder of a sum or a product by a divisor other than 0 is that of the sum or the product of the remainders:
+	   the division identities of the two and of the remainders' sum or product give the dividend as s q + r, the quotient
+	   written out, and the uniqueness of the remainder concludes *)
+	numberTheoryTheorem["remainderAddition",
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[a + b, s] == Mod[Mod[a, s] + Mod[b, s], s]]],
+		{
+			"Introduce"[a, b, s, positive],
+			"Have"[hr, Mod[Mod[a, s] + Mod[b, s], s] < s], "Exact"["remainderLess"[Mod[a, s] + Mod[b, s], s, positive]],
+			"Have"[ia, a == s Quotient[a, s] + Mod[a, s]], "Exact"["divisionIdentity"[a, s]],
+			"Have"[ib, b == s Quotient[b, s] + Mod[b, s]], "Exact"["divisionIdentity"[b, s]],
+			"Have"[ir, Mod[a, s] + Mod[b, s] == s Quotient[Mod[a, s] + Mod[b, s], s] + Mod[Mod[a, s] + Mod[b, s], s]], "Exact"["divisionIdentity"[Mod[a, s] + Mod[b, s], s]],
+			"Have"[hn, a + b == s (Quotient[a, s] + Quotient[b, s] + Quotient[Mod[a, s] + Mod[b, s], s]) + Mod[Mod[a, s] + Mod[b, s], s]], "NonlinearArithmetic",
+			"Exact"["remainderUnique"[a + b, s, Quotient[a, s] + Quotient[b, s] + Quotient[Mod[a, s] + Mod[b, s], s], Mod[Mod[a, s] + Mod[b, s], s], hr, hn]]
+		}
+	],
+	numberTheoryTheorem["remainderMultiplication",
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[a b, s] == Mod[Mod[a, s] Mod[b, s], s]]],
+		{
+			"Introduce"[a, b, s, positive],
+			"Have"[hr, Mod[Mod[a, s] Mod[b, s], s] < s], "Exact"["remainderLess"[Mod[a, s] Mod[b, s], s, positive]],
+			"Have"[ia, a == s Quotient[a, s] + Mod[a, s]], "Exact"["divisionIdentity"[a, s]],
+			"Have"[ib, b == s Quotient[b, s] + Mod[b, s]], "Exact"["divisionIdentity"[b, s]],
+			"Have"[ir, Mod[a, s] Mod[b, s] == s Quotient[Mod[a, s] Mod[b, s], s] + Mod[Mod[a, s] Mod[b, s], s]], "Exact"["divisionIdentity"[Mod[a, s] Mod[b, s], s]],
+			"Have"[hn, a b == s (s Quotient[a, s] Quotient[b, s] + Quotient[a, s] Mod[b, s] + Mod[a, s] Quotient[b, s] + Quotient[Mod[a, s] Mod[b, s], s]) + Mod[Mod[a, s] Mod[b, s], s]], "PolynomialReduce",
+			"Exact"["remainderUnique"[a b, s, s Quotient[a, s] Quotient[b, s] + Quotient[a, s] Mod[b, s] + Mod[a, s] Quotient[b, s] + Quotient[Mod[a, s] Mod[b, s], s], Mod[Mod[a, s] Mod[b, s], s], hr, hn]]
+		}
 	]
 }

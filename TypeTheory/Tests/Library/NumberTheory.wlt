@@ -115,3 +115,23 @@ VerificationTest[
 	{True, True, True, True},
 	TestID -> "Division-with-remainder-is-proved"
 ]
+
+(* the quotient and the remainder are unique, and the remainder of a sum or a product is that of the sum or product of
+   the remainders, each resting on the prelude's axioms at most *)
+VerificationTest[
+	{
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["remainderUnique", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers], Typed[q, NonNegativeIntegers], Typed[r, NonNegativeIntegers]}, Implies[r < s, Implies[n == s q + r, Mod[n, s] == r]]], numbers]
+		],
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["remainderMultiplication", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[a b, s] == Mod[Mod[a, s] Mod[b, s], s]]], numbers]
+		],
+		AllTrue[{"quotientUnique", "remainderUnique", "remainderAddition", "remainderMultiplication"}, Function[name,
+			SubsetQ[{"choice", "propositionalExtensionality", "quotientSoundness"}, Keys[TypeTheoryAxiomClosure[TypeTheoryTerm @@ {name, numbers}]]]
+		]]
+	},
+	{True, True, True},
+	TestID -> "Quotient-and-remainder-are-unique-and-the-remainder-respects-sums-and-products"
+]
