@@ -12,11 +12,14 @@ whichever context the paclet puts them, as coreForm["Call"][...].
 
 TypeTheoryFormalize makes a symbol a constant, at the best of two tiers:
 
-	a definition       its single definition translates: arguments bound by plain or head-typed patterns, a body of
-	                   arithmetic, calls of built-ins with a signature here and of other symbols, formalized first;
-	                   elaboration types it, or checks it against the type the option "Type" gives
+	a definition       its definitions translate: arguments bound by plain, head-typed or tested patterns, conditions
+	                   and a catch-all read as a chain of If or, for a predicate, as a conjunction, a body of
+	                   arithmetic, connectives, calls of built-ins with a signature here and of other symbols,
+	                   formalized first, or a structural recursion on a list or a natural number; elaboration types
+	                   it, or checks it against the type the option "Type" gives
 	an axiom           otherwise, of the type "Type" gives, or of the type Expressions -> ... -> Expressions its
-	                   arguments take, with "Implementation" -> symbol: Wolfram computes it, the kernel never does
+	                   arguments take, with "Implementation" -> symbol: Wolfram computes it, the kernel never does;
+	                   its "Annotation" says why its definitions are not read (readingAnnotation)
 
 A built-in that a body calls gets its signature from $wolframSignatures, declared only where it is used and not
 declared already: precise where the built-in allows, as Simplify : A -> A, and over Expressions, the type of any
@@ -160,9 +163,25 @@ formalizeType[Hold[options___]] := Replace[Cases[Hold[options], HoldPattern["Typ
 (* the symbols formalized now, so that two that call each other end as axioms, not in a loop *)
 $formalizing = {}
 
+(* Why a symbol's definitions are not read as a definition: notRead[tag, sentence], which the axiom that stands for the
+   symbol keeps as its annotation, <|"NotRead" -> tag, "Message" -> sentence|>, so that Information[environment,
+   "Annotations"] says of each such axiom what kept it one. The tags group the reasons:
+	"Call"         the body calls a function that has no meaning in the environment
+	"Pattern"      a pattern of the arguments has no counterpart
+	"Form"         the body has a form of Core with no counterpart
+	"Recursion"    a recursion the reading does not translate
+	"Definitions"  several definitions that are no recursion and no chain of conditions
+	"Type"         the value read does not type
+	"Lowering"     the compiler does not lower the definitions *)
+readingAnnotation[notRead[tag_String, message_String]] := <|"NotRead" -> tag, "Message" -> message|>
+
+SetAttributes[heldName, HoldAllComplete]
+heldName[symbol_Symbol] := SymbolName[Unevaluated[symbol]]
+heldName[other_] := ToString[Unevaluated[other], InputForm]
+
 formalize[environment_, held_HoldComplete, type_] := Block[{$formalizing = Append[$formalizing, held]},
 	Replace[lowerDefinitions[held], {
-		_Failure /; type =!= None :> {implementedAxiom[held, type]},
+		failure_Failure /; type =!= None :> {implementedAxiom[held, type, notRead["Lowering", failure["Message"]]]},
 		failure_Failure :> failure,
 		program_ :> formalizeProgram[environment, held, type, Cases[Lookup[First[program], fullName @@ held, {}], coreForm["Definition"][___]]]
 	}]
@@ -172,25 +191,39 @@ SetAttributes[fullName, HoldAllComplete]
 fullName[symbol_Symbol] := Context[Unevaluated[symbol]] <> SymbolName[Unevaluated[symbol]]
 
 formalizeProgram[environment_, held_, type_, definitions_List] := Replace[translatedDefinitions[held, definitions], {
-	{value_HoldComplete, calls_List} :> candidateDeclarations[environment, held, type, definitions, calls, Function[extended, DeleteDuplicates[{value, withoutHeadTypes[value]}]]],
+	{"Values", values_List, calls_List} :>
+		candidateDeclarations[environment, held, type, definitions, calls, Function[extended, DeleteDuplicates[Catenate[Map[Function[value, {value, withoutHeadTypes[value]}], values]]]]],
 	{"NaturalRecursion", parts_Association, calls_List} :>
 		candidateDeclarations[environment, held, type, definitions, calls, Function[extended, naturalRecursionCandidates[extended, type, parts]]],
 	{"ListRecursion", parts_Association, calls_List} :>
 		candidateDeclarations[environment, held, type, definitions, calls, Function[extended, listRecursionCandidates[extended, type, parts]]],
-	_ :> fallbackDeclarations[environment, held, type, definitions]
+	reason_notRead :> fallbackDeclarations[environment, held, type, definitions, reason],
+	_ :> fallbackDeclarations[environment, held, type, definitions, notRead["Definitions", "Its definitions are not read."]]
 }]
 
 (* the declarations the calls need, then the definition of the first candidate value that checks; the fallback where
-   none does *)
+   none does, with the failure of the first *)
 candidateDeclarations[environment_, held_, type_, definitions_, calls_, candidatesOf_] := Replace[calledDeclarations[environment, held, calls], {
 	declarations_List :> With[{extended = TypeTheoryEnvironment[environment, declarations]},
-		Replace[
-			SelectFirst[candidatesOf[extended], Function[value, ! FailureQ[Quiet[TypeTheoryEnvironment[extended, {definitionOf[held, value, type]}]]]], None],
-			{None :> fallbackDeclarations[environment, held, type, definitions], value_ :> Append[declarations, definitionOf[held, value, type]]}
+		With[{candidates = candidatesOf[extended]},
+			Replace[
+				SelectFirst[candidates, Function[value, ! FailureQ[Quiet[TypeTheoryEnvironment[extended, {definitionOf[held, value, type]}]]]], None],
+				{
+					None :> fallbackDeclarations[environment, held, type, definitions, typeReason[extended, held, type, candidates]],
+					value_ :> Append[declarations, definitionOf[held, value, type]]
+				}
+			]
 		]
 	],
-	_ :> fallbackDeclarations[environment, held, type, definitions]
+	reason_notRead :> fallbackDeclarations[environment, held, type, definitions, reason]
 }]
+
+(* why no candidate value is a definition: the failure of the first, or that there is none *)
+typeReason[_, _, _, {}] := notRead["Type", "No value read from its definitions has a type."]
+typeReason[environment_, held_, type_, {value_, ___}] := notRead["Type", Replace[
+	Quiet[TypeTheoryEnvironment[environment, {definitionOf[held, value, type]}]],
+	{failure_Failure :> failure["Message"], _ -> "The value read from its definitions does not type."}
+]]
 
 (* the value with its arguments untyped, for a type given that the heads of its patterns, as _Integer, would contradict,
    such as NonNegativeIntegers -> NonNegativeIntegers *)
@@ -201,16 +234,19 @@ definitionOf[HoldComplete[symbol_], HoldComplete[value_], None] := TypeTheoryDef
 definitionOf[HoldComplete[symbol_], HoldComplete[value_], HoldComplete[type_]] := TypeTheoryDefinition[symbol, Typed[value, type]]
 
 (* the axiom that the symbol computes, of the type given, or of the type Expressions -> ... -> Expressions its
-   arguments take *)
-fallbackDeclarations[_, held_, None, {}] :=
+   arguments take, with the reason it is no definition *)
+fallbackDeclarations[_, held_, None, {}, _] :=
 	kernelFailure["Unformalizable", "`1` has no definitions to formalize: define it, or give its type with \"Type\".", {HoldForm @@ held}]
-fallbackDeclarations[environment_, held_, None, definitions_] := Replace[definitionArities[definitions], {
-	{arity_Integer} :> Append[missingDeclarations[environment, expressionsDeclarations[environment]], implementedAxiom[held, expressionsType[arity]]],
+fallbackDeclarations[environment_, held_, None, definitions_, reason_] := Replace[definitionArities[definitions], {
+	{arity_Integer} :> Append[missingDeclarations[environment, expressionsDeclarations[environment]], implementedAxiom[held, expressionsType[arity], reason]],
 	_ :> kernelFailure["Unformalizable", "The definitions of `1` do not take one number of arguments: give its type with \"Type\".", {HoldForm @@ held}]
 }]
-fallbackDeclarations[_, held_, type_HoldComplete, _] := {implementedAxiom[held, type]}
+fallbackDeclarations[_, held_, type_HoldComplete, _, reason_] := {implementedAxiom[held, type, reason]}
 
-implementedAxiom[HoldComplete[symbol_], HoldComplete[type_]] := TypeTheoryAxiom[symbol, type, "Implementation" -> symbol]
+(* the annotation goes in evaluated, as TypeTheoryAxiom holds its arguments *)
+implementedAxiom[HoldComplete[symbol_], HoldComplete[type_], reason_notRead] := With[{annotation = readingAnnotation[reason]},
+	TypeTheoryAxiom[symbol, type, "Implementation" -> symbol, "Annotation" -> annotation]
+]
 
 definitionArities[definitions_] := Union[Cases[definitions, coreForm["Definition"][_, coreForm["Program"][{___, coreForm["Length"][{}, arity_Integer], ___}], ___] :> arity]]
 
@@ -223,7 +259,7 @@ SetAttributes[declarationName, HoldAllComplete]
 declarationName[(TypeTheoryAxiom | TypeTheoryDefinition)[name_, ___]] := HoldComplete[name]
 
 (* the declarations the calls of a body need: the signatures of the built-ins not declared yet, and the formalization of
-   the other symbols first; None where a call has neither *)
+   the other symbols first; the reason, notRead, where a call has neither *)
 calledDeclarations[environment_, held_, calls_List] := Catch[
 	Fold[
 		Function[{declarations, call}, Join[declarations, calledDeclaration[TypeTheoryEnvironment[environment, declarations], held, call]]],
@@ -231,14 +267,16 @@ calledDeclarations[environment_, held_, calls_List] := Catch[
 		DeleteDuplicates[calls]
 	],
 	untranslatable,
-	Function[{value, tag}, None]
+	Function[{value, tag}, value]
 ]
 
 calledDeclaration[environment_, held_, call_HoldComplete] := Which[
 	constantDeclaredQ[environment, call],
 		{},
-	call === held || MemberQ[$formalizing, call],
-		Throw[None, untranslatable],
+	call === held,
+		Throw[notRead["Recursion", "It calls itself other than by a recursion on a list or a natural number that the reading translates."], untranslatable],
+	MemberQ[$formalizing, call],
+		Throw[notRead["Recursion", "It calls " <> heldName @@ call <> ", which calls it back."], untranslatable],
 	KeyExistsQ[$wolframSignatures, call],
 		missingDeclarations[environment, Join[
 			If[FreeQ[$wolframSignatures[call], Expressions], {}, expressionsDeclarations[environment]],
@@ -249,9 +287,13 @@ calledDeclaration[environment_, held_, call_HoldComplete] := Which[
 	MatchQ[call, HoldComplete[name_String /; StringStartsQ[name, "\""]]],
 		missingDeclarations[environment, Append[stringsDeclarations[environment], Replace[call, HoldComplete[name_] :> TypeTheoryAxiom[name, Strings]]]],
 	systemSymbolQ @@ call,
-		Throw[None, untranslatable],
+		Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which has no meaning in the environment."], untranslatable],
 	True,
-		Replace[formalize[environment, call, None], {declarations_List :> declarations, _ :> Throw[None, untranslatable]}]
+		Replace[formalize[environment, call, None], {
+			declarations_List :> declarations,
+			failure_Failure :> Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which is not formalized: " <> failure["Message"]], untranslatable],
+			_ :> Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which is not formalized."], untranslatable]
+		}]
 ]
 
 SetAttributes[systemSymbolQ, HoldAllComplete]
@@ -262,27 +304,95 @@ systemSymbolQ[symbol_Symbol] := Context[Unevaluated[symbol]] === "System`"
 (*Translating definitions*)
 
 
-(* {HoldComplete[value], {HoldComplete[called], ...}} for a symbol's definitions, or None: one definition whose
-   arguments are bound by plain or head-typed patterns, and whose body has a counterpart *)
-translatedDefinitions[_, {coreForm["Definition"][_, coreForm["Program"][instructions_List], body_, ___]}] := Catch[
-	With[{binders = definitionBinders[instructions]},
-		Replace[Reap[translatedCore[body, Association[Function[binder, binder["Local"] -> binder["Symbol"]] /@ binders]], untranslatedCall], {
-			{HoldComplete[term_], calls_} :> {
-				Replace[Join @@ (binderSyntax /@ binders), HoldComplete[parameters___] :> HoldComplete[Function[{parameters}, term]]],
-				Catenate[calls]
-			}
-		}]
+(* A reading of a symbol's definitions: {"Values", {HoldComplete[value], ...}, {HoldComplete[called], ...}}, the values
+   to try in order, or a recursion, {"NaturalRecursion" | "ListRecursion", parts, calls}; None where no reading applies,
+   and notRead with the reason where one applies and fails. One definition: its arguments bound by plain, head-typed or
+   tested patterns, its body with a counterpart *)
+translatedDefinitions[_, {definition_}] := singleTranslation[definition, None]
+(* several: a recursion on a list, then on a natural number, then a chain of conditions; the reason of the first that
+   applies where none reads *)
+translatedDefinitions[held_, definitions : {_, __}] := With[{list = listRecursionTranslation[held, definitions]},
+	If[ readingQ[list],
+		list,
+		With[{natural = naturalRecursionTranslation[held, definitions]},
+			If[ readingQ[natural],
+				natural,
+				With[{chain = chainOrCatchAllTranslation[definitions]},
+					If[ readingQ[chain],
+						chain,
+						FirstCase[{list, natural, chain}, _notRead, notRead["Definitions", "Its definitions are no recursion on a list or a natural number, and no chain of conditions."]]
+					]
+				]
+			]
+		]
+	]
+]
+
+readingQ[reading_] := MatchQ[reading, {"Values", _List, _List} | {"NaturalRecursion" | "ListRecursion", _Association, _List}]
+
+definitionInstructions[coreForm["Definition"][_, coreForm["Program"][instructions_List], ___]] := instructions
+definitionBody[coreForm["Definition"][_, _, body_, ___]] := body
+
+(* a definition for any arguments, f[___] := value, after the others: the value where no condition of theirs holds *)
+catchAllQ[definition_] := MatchQ[definitionInstructions[definition], {coreForm["MinLength"][{}, 0]}]
+
+chainOrCatchAllTranslation[definitions_List] := If[ catchAllQ[Last[definitions]],
+	Replace[Catch[translatedCore[definitionBody[Last[definitions]], <||>], untranslatable, Function[{value, tag}, value]], {
+		otherwise_HoldComplete :> If[ Length[definitions] == 2,
+			singleTranslation[First[definitions], otherwise],
+			chainTranslation[Most[definitions], otherwise]
+		],
+		reason_ :> reason
+	}],
+	chainTranslation[definitions, None]
+]
+
+(* One definition, with the value otherwise of a catch-all after it or None. Where it has conditions, a pattern test
+   among them, its value where they hold is its body; where they do not, the catch-all's value, or, with no catch-all,
+   false for a predicate, which the first value is, and the body itself for any other function, which the second is:
+   the conditions are then the domain it is read on, which the definition does not keep *)
+singleTranslation[definition_, otherwise_] := Catch[
+	With[{clause = clauseParts[definitionInstructions[definition]]},
+		With[{binders = chainBinders[{clause}]},
+			Replace[
+				Reap[
+					With[{locals = clauseLocals[clause, binders]},
+						With[{body = translatedCore[definitionBody[definition], locals]},
+							Which[
+								clause["Guard"] === None, {body},
+								otherwise =!= None, {conditional[translatedCore[clause["Guard"], locals], body, otherwise]},
+								True, {conditional[translatedCore[clause["Guard"], locals], body, HoldComplete[False]], body}
+							]
+						]
+					],
+					untranslatedCall
+				],
+				{values_List, calls_} :> {"Values", functionOfBinders[binders] /@ values, Catenate[calls]}
+			]
+		]
 	],
 	untranslatable,
-	Function[{value, tag}, None]
+	Function[{value, tag}, value]
 ]
+
+functionOfBinders[binders_List][HoldComplete[term_]] :=
+	Replace[Join @@ (binderSyntax /@ binders), HoldComplete[parameters___] :> HoldComplete[Function[{parameters}, term]]]
+
+(* the locals of a clause's arguments as the binders name them *)
+clauseLocals[clause_Association, binders_List] := Association[MapThread[Rule, {Values[clause["Locals"]], Map[Function[binder, binder["Symbol"]], binders]}]]
+
+(* If[condition, a, b], as a conjunction where b is false, a disjunction where a is true, and a negation where a is
+   false and b true: how && and || lower, and how a predicate's conditions read *)
+conditional[HoldComplete[condition_], HoldComplete[then_], HoldComplete[False]] := HoldComplete[condition && then]
+conditional[HoldComplete[condition_], HoldComplete[True], HoldComplete[otherwise_]] := HoldComplete[condition || otherwise]
+conditional[HoldComplete[condition_], HoldComplete[False], HoldComplete[True]] := HoldComplete[! condition]
+conditional[HoldComplete[condition_], HoldComplete[then_], HoldComplete[otherwise_]] := (
+	Sow[HoldComplete[If], untranslatedCall];
+	HoldComplete[If[condition, then, otherwise]]
+)
 (* two definitions by structural recursion on a list, f[{}] and f[{x_, rest___}], whose body calls f only on {rest}:
    {"ListRecursion", <|"Empty" -> HoldComplete[value], "Prepend" -> HoldComplete[value], "Head" -> HoldComplete[x],
    "Rest" -> HoldComplete[rest]|>, calls}, the prepend case's value naming the recursion's result recursionResult *)
-translatedDefinitions[held_, definitions : {_, __}] := Replace[
-	listRecursionTranslation[held, definitions],
-	None :> Replace[naturalRecursionTranslation[held, definitions], None :> guardChainTranslation[definitions]]
-]
 
 (* two definitions by recursion on a natural number, f[..., 0, ...] and f[..., n_, ...], the second calling f only on n - 1
    with its other arguments as they are, perhaps with n an _Integer and the condition n > 0, n >= 1 or n != 0, which
@@ -299,12 +409,12 @@ naturalRecursionTranslation[held_, definitions : {_, _}] := Catch[
 				successorParts = clauseParts[DeleteCases[successor[[2, 1]], coreForm["Guard"][_]]],
 				guards = Cases[successor[[2, 1]], coreForm["Guard"][test_] :> test]
 			},
-			With[{arity = successorParts["Arity"], local = Lookup[successorParts["Locals"], position, Throw[None, untranslatable]]},
+			With[{arity = successorParts["Arity"], local = Lookup[successorParts["Locals"], position, Throw[naturalRecursionReason, untranslatable]]},
 				If[ zeroParts["Arity"] =!= arity || Keys[successorParts["Locals"]] =!= Range[arity] || Keys[zeroParts["Locals"]] =!= DeleteCases[Range[arity], position] ||
 						! MemberQ[{None, "System`Integer"}, Lookup[successorParts["Heads"], position, None]] ||
 						! AllTrue[guards, MatchQ[coreForm["Call"]["System`Greater" | "System`Unequal", {coreForm["Local"][local], coreForm["Constant"][0]}] |
 							coreForm["Call"]["System`GreaterEqual", {coreForm["Local"][local], coreForm["Constant"][1]}]]],
-					Throw[None, untranslatable]
+					Throw[naturalRecursionReason, untranslatable]
 				];
 				With[
 					{
@@ -333,7 +443,12 @@ naturalRecursionTranslation[held_, definitions : {_, _}] := Catch[
 		_ :> None
 	}],
 	untranslatable,
-	Function[{value, tag}, None]
+	Function[{value, tag}, value]
+]
+
+naturalRecursionReason = notRead[
+	"Recursion",
+	"Its definitions recur on a natural number, but other than f[0] and f[n] calling f on n - 1 with its other arguments as they are."
 ]
 
 (* the position whose argument a definition's pattern gives as 0, or None *)
@@ -383,12 +498,12 @@ listRecursionTranslation[held_, definitions : {_, _}] := Catch[
 	Replace[SortBy[definitions, Function[definition, ! emptyListDefinitionQ[definition]]], {
 		{empty_?emptyListDefinitionQ, prepend : coreForm["Definition"][_, coreForm["Program"][instructions_List], body_, ___]} :> With[
 			{
-				head = FirstCase[instructions, coreForm["Bind"][source_String, local_String, {1, 1}] :> {source, local}, Throw[None, untranslatable]],
-				rest = FirstCase[instructions, coreForm["BindSequence"][source_String, local_String, {1}, 2, 0] :> {source, local}, Throw[None, untranslatable]]
+				head = FirstCase[instructions, coreForm["Bind"][source_String, local_String, {1, 1}] :> {source, local}, Throw[listRecursionReason, untranslatable]],
+				rest = FirstCase[instructions, coreForm["BindSequence"][source_String, local_String, {1}, 2, 0] :> {source, local}, Throw[listRecursionReason, untranslatable]]
 			},
 			If[ Sort[instructions[[All, 0]]] =!= Sort[coreForm /@ {"Length", "MinLength", "HeadIs", "Bind", "BindSequence"}] ||
 					! MemberQ[instructions, coreForm["HeadIs"][{1}, "System`List"]],
-				Throw[None, untranslatable]
+				Throw[listRecursionReason, untranslatable]
 			];
 			Replace[
 				{
@@ -407,69 +522,127 @@ listRecursionTranslation[held_, definitions : {_, _}] := Catch[
 		_ :> None
 	}],
 	untranslatable,
-	Function[{value, tag}, None]
+	Function[{value, tag}, value]
 ]
 translatedDefinitions[_, _] := None
 
+listRecursionReason = notRead["Recursion", "Its definitions recur on a list, but other than f[{}] and f[{x_, rest___}] calling f on {rest}."]
+
 (* definitions whose arguments are bound alike, each but the last with a condition: If[condition, value, ...], the
-   last value where no condition holds; the arguments are the last definition's, each definition's own names for them
-   taken as theirs *)
-guardChainTranslation[definitions_List] := Catch[
-	With[{clauses = clauseParts /@ definitions[[All, 2, 1]]},
-		If[ ! AllTrue[Most[clauses], Function[clause, clause["Guard"] =!= None]] || Last[clauses]["Guard"] =!= None || Length[Union[clauses[[All, "Arity"]]]] != 1,
-			Throw[None, untranslatable]
+   last value where no condition holds, or, where the last has a condition too, the value otherwise of a catch-all
+   after them; the arguments are the last definition's, each definition's own names for them taken as theirs *)
+chainTranslation[definitions_List, otherwise_] := Catch[
+	With[{clauses = Map[clauseParts, Map[definitionInstructions, definitions]]},
+		If[ ! AllTrue[Most[clauses], guardedQ] || (guardedQ[Last[clauses]] && otherwise === None) ||
+				Length[Union[Map[Function[clause, clause["Arity"]], clauses]]] != 1,
+			Throw[
+				notRead["Definitions", "Of its definitions each but the last needs a condition, the last too where no definition for any arguments follows, and all take the same number of arguments."],
+				untranslatable
+			]
 		];
 		With[{binders = chainBinders[clauses]},
 			Replace[
 				Reap[
 					Fold[
-						Function[{rest, clauseValue}, With[{locals = Association[Thread[Values[clauseValue[[1]]["Locals"]] -> binders[[All, "Symbol"]]]]},
-							Replace[{translatedCore[clauseValue[[1]]["Guard"], locals], translatedCore[clauseValue[[2]], locals], rest},
-								{HoldComplete[condition_], HoldComplete[value_], HoldComplete[otherwise_]} :> HoldComplete[If[condition, value, otherwise]]
-							]
+						Function[{rest, clauseAndBody}, With[{locals = clauseLocals[First[clauseAndBody], binders]},
+							conditional[translatedCore[First[clauseAndBody]["Guard"], locals], translatedCore[Last[clauseAndBody], locals], rest]
 						]],
-						translatedCore[definitions[[-1, 3]], Association[Thread[Values[Last[clauses]["Locals"]] -> binders[[All, "Symbol"]]]]],
-						Reverse[Transpose[{Most[clauses], definitions[[;; -2, 3]]}]]
+						lastValue[Last[clauses], definitionBody[Last[definitions]], binders, otherwise],
+						Reverse[Transpose[{Most[clauses], Map[definitionBody, Most[definitions]]}]]
 					],
 					untranslatedCall
 				],
-				{HoldComplete[term_], calls_} :> {
-					Replace[Join @@ (binderSyntax /@ binders), HoldComplete[parameters___] :> HoldComplete[Function[{parameters}, term]]],
-					Append[Catenate[calls], HoldComplete[If]]
-				}
+				{value_HoldComplete, calls_} :> {"Values", {functionOfBinders[binders][value]}, Catenate[calls]}
 			]
 		]
 	],
 	untranslatable,
-	Function[{value, tag}, None]
+	Function[{value, tag}, value]
 ]
 
-(* the parts of a definition's match program: its arity, the local of each argument by position, the head each is
-   typed by, and its condition or None; anything else does not translate *)
+guardedQ[clause_Association] := clause["Guard"] =!= None
+
+(* the last definition's value, under its condition where a catch-all's value follows it *)
+lastValue[clause_, body_, binders_, otherwise_] := With[{locals = clauseLocals[clause, binders]},
+	If[ guardedQ[clause],
+		conditional[translatedCore[clause["Guard"], locals], translatedCore[body, locals], otherwise],
+		translatedCore[body, locals]
+	]
+]
+
+(* The parts of a definition's match program: its arity, the local of each argument by position, the name of each, the
+   head that types it, the positions a pattern test NonNegative of an integer gives the natural numbers, and its
+   conditions joined by And, or None; anything else does not translate. A pattern test x_?test binds its argument once
+   more, as a local of no name, and is the condition test[x] *)
 clauseParts[instructions_List] := With[
 	{
-		arity = FirstCase[instructions, coreForm["Length"][{}, n_Integer] :> n, Throw[None, untranslatable]],
-		guards = Cases[instructions, coreForm["Guard"][test_] :> test]
+		arity = FirstCase[instructions, coreForm["Length"][{}, n_Integer] :> n, Throw[notRead["Pattern", "It has a definition for any number of arguments."], untranslatable]],
+		locals = KeySort[Association[Cases[instructions, coreForm["Bind"][_String, local_String, {position_Integer}] :> position -> local]]],
+		heads = Association[Cases[instructions, coreForm["HeadIs"][{position_Integer}, head_String] :> position -> head]],
+		tested = Association[Cases[instructions, coreForm["Bind"][None, local_String, {position_Integer}] :> local -> position]]
 	},
-	If[ ! AllTrue[instructions, MatchQ[coreForm["Length"][{}, _] | coreForm["Bind"][_, _, {_Integer}] | coreForm["HeadIs"][{_Integer}, _String] | coreForm["Guard"][_]]] ||
-			Length[guards] > 1,
-		Throw[None, untranslatable]
-	];
-	<|
-		"Arity" -> arity,
-		"Locals" -> KeySort[Association[Cases[instructions, coreForm["Bind"][source_String, local_String, {position_Integer}] :> position -> local]]],
-		"Sources" -> Association[Cases[instructions, coreForm["Bind"][source_String, _, {position_Integer}] :> position -> source]],
-		"Heads" -> Association[Cases[instructions, coreForm["HeadIs"][{position_Integer}, head_String] :> position -> head]],
-		"Guard" -> First[guards, None]
-	|>
+	Replace[SelectFirst[instructions, Function[instruction, ! MatchQ[instruction, $clauseInstruction]], None], {
+		None -> Null,
+		instruction_ :> Throw[notRead["Pattern", "Its arguments are matched by " <> instructionDescription[instruction] <> ", which the reading does not translate."], untranslatable]
+	}];
+	With[{tests = Cases[instructions, coreForm["Guard"][test_] :> test]},
+		With[
+			{
+				guards = ReplaceAll[
+					Select[tests, Function[test, ! naturalTestQ[test, tested, heads]]],
+					coreForm["Local"][local_String] /; KeyExistsQ[tested, local] :>
+						coreForm["Local"][Lookup[locals, tested[local], Throw[notRead["Pattern", "A pattern test tests an argument with no name."], untranslatable]]]
+				]
+			},
+			<|
+				"Arity" -> arity,
+				"Locals" -> locals,
+				"Sources" -> Association[Cases[instructions, coreForm["Bind"][source_String, _, {position_Integer}] :> position -> source]],
+				"Heads" -> heads,
+				"Naturals" -> Map[Function[test, testedPosition[test, tested]], Select[tests, Function[test, naturalTestQ[test, tested, heads]]]],
+				"Guard" -> Replace[guards, {{} -> None, {guard_} :> guard, all_ :> coreForm["Call"]["System`And", all]}]
+			|>
+		]
+	]
 ]
 
+(* a pattern test NonNegative of an argument whose head is Integer, which gives it the natural numbers *)
+naturalTestQ[test_, tested_Association, heads_Association] := MatchQ[
+	test,
+	coreForm["Call"]["System`NonNegative", {coreForm["Local"][local_String /; KeyExistsQ[tested, local] && Lookup[heads, tested[local], None] === "System`Integer"]}]
+]
+
+testedPosition[coreForm["Call"][_, {coreForm["Local"][local_String]}], tested_Association] := tested[local]
+
+$clauseInstruction = coreForm["Length"][{}, _] | coreForm["Bind"][_String | None, _String, {_Integer}] | coreForm["HeadIs"][{_Integer}, _String] | coreForm["Guard"][_]
+
+instructionDescription[coreForm["BindSequence"][___]] := "a sequence pattern"
+instructionDescription[coreForm["MinLength"][___]] := "a pattern of any number of arguments"
+instructionDescription[coreForm["Same"][___]] := "a literal argument"
+instructionDescription[coreForm["Bind"][_, _, position_List]] := "a pattern inside an argument, at " <> ToString[position]
+instructionDescription[coreForm["HeadIs"][position_List, head_String]] := "the head " <> Last[StringSplit[head, "`"]] <> " inside an argument, at " <> ToString[position]
+instructionDescription[coreForm["Kernel" | "Choose"][___]] := "a pattern the Wolfram Language searches"
+instructionDescription[coreForm[name_String][___]] := "the match instruction " <> name
+instructionDescription[_] := "an unknown match instruction"
+
 (* the binders of a chain: the last definition's names, each argument typed by the head every definition gives it,
-   where they agree *)
+   or by the natural numbers where a pattern test NonNegative of each gives them *)
 chainBinders[clauses_List] := With[{last = Last[clauses]},
-	If[ Keys[last["Locals"]] =!= Range[last["Arity"]] || ! AllTrue[clauses, Function[clause, Keys[clause["Locals"]] === Range[last["Arity"]]]], Throw[None, untranslatable]];
-	Function[position, With[{heads = Union[Lookup[clauses[[All, "Heads"]], position, None]]},
-		<|"Symbol" -> ToExpression[last["Sources"][position], InputForm, HoldComplete], "Type" -> headType[If[Length[heads] == 1, First[heads], Throw[None, untranslatable]]]|>
+	If[ ! AllTrue[clauses, Function[clause, Keys[clause["Locals"]] === Range[last["Arity"]]]],
+		Throw[notRead["Pattern", "An argument of its definitions has a pattern with no name, or one named twice."], untranslatable]
+	];
+	Function[position, With[
+		{
+			heads = Union[Map[Function[clause, Lookup[clause["Heads"], position, None]], clauses]],
+			naturals = Union[Map[Function[clause, MemberQ[clause["Naturals"], position]], clauses]]
+		},
+		If[ Length[heads] != 1 || Length[naturals] != 1,
+			Throw[notRead["Pattern", "Its definitions type argument " <> IntegerString[position] <> " differently."], untranslatable]
+		];
+		<|
+			"Symbol" -> ToExpression[last["Sources"][position], InputForm, HoldComplete],
+			"Type" -> If[First[naturals], HoldComplete[NonNegativeIntegers], headType[First[heads]]]
+		|>
 	]] /@ Range[last["Arity"]]
 ]
 
@@ -506,24 +679,13 @@ listRecursionValue[parts_, elementBinders_HoldComplete, elementTypeHeld_HoldComp
 	]
 ]
 
-(* each argument bound once, at its own position, its type a head the patterns give *)
-definitionBinders[instructions_List] := With[
-	{
-		arity = FirstCase[instructions, coreForm["Length"][{}, n_Integer] :> n, Throw[None, untranslatable]],
-		binds = Association[Cases[instructions, coreForm["Bind"][source_String, local_String, {position_Integer}] :> position -> <|"Source" -> source, "Local" -> local|>]],
-		heads = Association[Cases[instructions, coreForm["HeadIs"][{position_Integer}, head_String] :> position -> head]]
-	},
-	If[ ! AllTrue[instructions, MatchQ[coreForm["Length"][{}, _] | coreForm["Bind"][_, _, {_Integer}] | coreForm["HeadIs"][{_Integer}, _String]]] ||
-			Sort[Keys[binds]] =!= Range[arity],
-		Throw[None, untranslatable]
-	];
-	Function[position, Join[binds[position], <|"Symbol" -> ToExpression[binds[position]["Source"], InputForm, HoldComplete], "Type" -> headType[Lookup[heads, position, None]]|>]] /@ Range[arity]
-]
-
 headType[None] := None
 headType["System`Integer"] := HoldComplete[Integers]
 headType["System`Rational"] := HoldComplete[Rationals]
-headType[_] := Throw[None, untranslatable]
+headType[head_String] := Throw[
+	notRead["Pattern", "An argument of head " <> Last[StringSplit[head, "`"]] <> " has no type the reading gives: give the type with \"Type\"."],
+	untranslatable
+]
 
 binderSyntax[binder_] := Replace[{binder["Symbol"], binder["Type"]}, {
 	{HoldComplete[symbol_], None} :> HoldComplete[symbol],
@@ -550,14 +712,27 @@ naturalRecursiveCallQ[arguments_List] := And[
 	AllTrue[Normal[$naturalRecursion["Others"]], Function[other, MatchQ[arguments[[First[other]]], coreForm["Local"][Last[other]] | coreForm["Evaluated"][coreForm["Local"][Last[other]]]]]]
 ]
 
-(* If in a body, its branches the last value of their steps *)
-translatedCore[coreForm["If"][condition_, then_, otherwise_, ___], locals_] := (
-	Sow[HoldComplete[If], untranslatedCall];
-	Replace[Function[part, translatedCore[part, locals]] /@ {condition, then, otherwise}, {HoldComplete[c_], HoldComplete[a_], HoldComplete[b_]} :> HoldComplete[If[c, a, b]]]
-)
+(* If in a body, its branches the last value of their steps; && and || lower to it, with True and False as branches *)
+translatedCore[coreForm["If"][condition_, then_, otherwise_, ___], locals_] := Replace[
+	Function[part, translatedCore[part, locals]] /@ {condition, then, otherwise},
+	{c_HoldComplete, a_HoldComplete, b_HoldComplete} :> conditional[c, a, b]
+]
+translatedCore[coreForm["Global"]["System`True"], _] := HoldComplete[True]
+translatedCore[coreForm["Global"]["System`False"], _] := HoldComplete[False]
+translatedCore[coreForm["Constant"][value : True | False], _] := HoldComplete[value]
+(* a call in last position, which the compiler lowers apart, is a call *)
+translatedCore[coreForm["Continue"][callee_String, arguments_List], locals_] := translatedCore[coreForm["Call"][callee, arguments], locals]
+(* the sameness of two values of the types a definition gives is their equality *)
+translatedCore[coreForm["Call"]["System`SameQ", {left_, right_}], locals_] := translatedCore[coreForm["Call"]["System`Equal", {left, right}], locals]
+translatedCore[coreForm["Call"]["System`UnsameQ", {left_, right_}], locals_] := translatedCore[coreForm["Call"]["System`Unequal", {left, right}], locals]
+(* the signs as comparisons with 0, as the patterns x_?Positive and x_?NonNegative test them *)
+translatedCore[coreForm["Call"]["System`Positive", {x_}], locals_] := translatedCore[coreForm["Call"]["System`Greater", {x, coreForm["Constant"][0]}], locals]
+translatedCore[coreForm["Call"]["System`NonNegative", {x_}], locals_] := translatedCore[coreForm["Call"]["System`GreaterEqual", {x, coreForm["Constant"][0]}], locals]
+translatedCore[coreForm["Call"]["System`Negative", {x_}], locals_] := translatedCore[coreForm["Call"]["System`Less", {x, coreForm["Constant"][0]}], locals]
+translatedCore[coreForm["Call"]["System`NonPositive", {x_}], locals_] := translatedCore[coreForm["Call"]["System`LessEqual", {x, coreForm["Constant"][0]}], locals]
 translatedCore[coreForm["Steps"][{coreForm["Rewritten"][] ..., last_}], locals_] := translatedCore[last, locals]
 translatedCore[coreForm["Evaluated"][core_], locals_] := translatedCore[core, locals]
-translatedCore[coreForm["Local"][local_String], locals_] := Lookup[locals, local, Throw[None, untranslatable]]
+translatedCore[coreForm["Local"][local_String], locals_] := Lookup[locals, local, Throw[notRead["Form", "Its body uses a variable that its patterns do not bind."], untranslatable]]
 translatedCore[coreForm["Constant"][constant_Integer], _] := HoldComplete[constant]
 translatedCore[coreForm["Constant"][constant_Rational], _] := HoldComplete[constant]
 (* a string literal: the list of its character codes where strings are that, as in TypeTheoryEnvironment["WolframLanguage"],
@@ -574,7 +749,13 @@ translatedCore[coreForm["Call"][callee_String, arguments_List], locals_] := With
 	If[! MemberQ[$surfaceHeads, callee], Sow[head, untranslatedCall]];
 	Replace[Join[head, Join @@ (Function[argument, translatedCore[argument, locals]] /@ arguments)], HoldComplete[function_, parts___] :> HoldComplete[function[parts]]]
 ]
-translatedCore[_, _] := Throw[None, untranslatable]
+translatedCore[form_, _] := Throw[notRead["Form", "Its body has " <> formDescription[form] <> ", which the reading does not translate."], untranslatable]
+
+formDescription[coreForm["Global"][name_String]] := "the symbol " <> Last[StringSplit[name, "`"]]
+formDescription[coreForm["Interpret"][___]] := "code that the compiler leaves to the evaluator"
+formDescription[coreForm["Constant"][constant_]] := "the constant " <> ToString[constant, InputForm]
+formDescription[coreForm[name_String][___]] := "the form " <> name <> " of the compiler's Core"
+formDescription[_] := "a part that is no form of the compiler's Core"
 
 
 (* ::Subsection:: *)

@@ -60,12 +60,14 @@ powerModBySquaring[a_, n_, m_] := If[EvenQ[n], Mod[powerModBySquaring[a, Quotien
 (* a sum with an iterator *)
 sumOfSquares[n_Integer] := Sum[k^2, {k, 0, n}]
 
-(* "definition", "definition, untyped" where its arguments got no types, "axiom", or the tag of a Failure *)
+(* "definition", "definition, untyped" where its arguments got no types, "axiom" with the reason the axiom's annotation
+   gives, or the tag of a Failure *)
 SetAttributes[formalizationKind, HoldFirst]
 formalizationKind[symbol_] := Replace[
 	TimeConstrained[MemoryConstrained[TypeTheoryFormalize[symbol, "Integers"], 2 * 10^9, "MemoryCapped"], 60, "TimedOut"],
 	{
 		{___, _TypeTheoryDefinition} :> "definition",
+		{___, TypeTheoryAxiom[___, "Annotation" -> annotation_Association, ___]} :> "axiom: " <> Lookup[annotation, "NotRead", "?"] <> ": " <> Lookup[annotation, "Message", ""],
 		{___, _TypeTheoryAxiom} -> "axiom",
 		failure_Failure :> failure["Tag"],
 		other_ :> ToString[other]

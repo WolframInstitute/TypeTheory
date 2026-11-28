@@ -25,7 +25,7 @@ VerificationTest[
 (* with the compiler: a definition that translates is typed by elaboration, the symbols it calls formalized first and
    the built-ins it calls declared by their signatures, the string functions over Strings and each string literal the
    string of its character codes; one that does not, as one of Style, is an axiom Wolfram computes, of the type
-   "Type" gives or over Expressions. Without it, an axiom of the type "Type" gives. *)
+   "Type" gives or over Expressions, whose annotation says why. Without it, an axiom of the type "Type" gives. *)
 VerificationTest[
 	Block[{$TypeTheoryEnvironment = TypeTheoryEnvironment["Rationals"], square, next, simplified, styled, reversed, greeting},
 		square[x_Integer] := x^2 + 1;
@@ -35,14 +35,23 @@ VerificationTest[
 		reversed[s_] := StringReverse[s];
 		greeting[s_] := StringJoin["Hello, ", s];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
-			{TypeTheoryFormalize[styled, "Type" -> Integers -> Integers]} === {{TypeTheoryAxiom[styled, Integers -> Integers, "Implementation" -> styled]}},
+			MatchQ[
+				TypeTheoryFormalize[styled, "Type" -> Integers -> Integers],
+				{TypeTheoryAxiom[styled, Integers -> Integers, "Implementation" -> styled, "Annotation" -> KeyValuePattern["NotRead" -> "Lowering"]]}
+			],
 			{
 				TypeTheoryFormalize[square] === {TypeTheoryDefinition[square, Function[{Typed[x, Integers]}, x^2 + 1]]},
 				First[TypeTheoryType[TypeTheoryTerm[next, TypeTheoryEnvironment[$TypeTheoryEnvironment, TypeTheoryFormalize[next]]]]] === (Integers -> Integers),
 				TypeTheoryFormalize[simplified][[All, 1]] === {Simplify, simplified},
-				Last[TypeTheoryFormalize[styled]] === TypeTheoryAxiom[styled, Expressions -> Expressions, "Implementation" -> styled],
+				MatchQ[
+					Last[TypeTheoryFormalize[styled]],
+					TypeTheoryAxiom[styled, Expressions -> Expressions, "Implementation" -> styled, "Annotation" -> KeyValuePattern[{"NotRead" -> "Form", "Message" -> _?(StringContainsQ["Bold"])}]]
+				],
 				Last[TypeTheoryFormalize[reversed]] === TypeTheoryDefinition[reversed, Function[{s}, StringReverse[s]]],
-				TypeTheoryFormalize[styled, "Type" -> Integers -> Integers] === {TypeTheoryAxiom[styled, Integers -> Integers, "Implementation" -> styled]},
+				MatchQ[
+					TypeTheoryFormalize[styled, "Type" -> Integers -> Integers],
+					{TypeTheoryAxiom[styled, Integers -> Integers, "Implementation" -> styled, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}
+				],
 				MatchQ[Last[TypeTheoryFormalize[greeting]], HoldPattern[TypeTheoryDefinition[greeting, Function[{s}, StringJoin["string"[{72, 101, 108, 108, 111, 44, 32}], s]]]]],
 				First[TypeTheoryType[TypeTheoryTerm[greeting, TypeTheoryEnvironment[$TypeTheoryEnvironment, TypeTheoryFormalize[greeting]]]]] === (Strings -> Strings)
 			} === {True, True, True, True, True, True, True, True}
@@ -160,4 +169,70 @@ VerificationTest[
 	],
 	True,
 	TestID -> "Built-ins-total-on-lists-have-signatures-over-their-elements"
+]
+
+(* an axiom that stands for definitions the reading does not translate says why in its annotation, by a tag that groups
+   the reasons and a sentence, which Information[environment, "Annotations"] lists *)
+VerificationTest[
+	Block[{framed, stringSize, euclid, summed, integers = TypeTheoryEnvironment["Integers"]},
+		framed[x_] := Framed[x];
+		stringSize[s_String] := StringLength[s];
+		euclid[a_, 0] := a;
+		euclid[a_, b_] := euclid[b, Mod[a, b]];
+		summed[n_Integer] := Sum[k, {k, 0, n}];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{reasons = Map[Function[symbol, Last[TypeTheoryFormalize[symbol, integers]], HoldFirst], Unevaluated[{framed, stringSize, euclid, summed}]]},
+				{
+					Map[Function[axiom, Replace[axiom, TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> Lookup[annotation, "NotRead"]]], reasons],
+					AllTrue[reasons, Function[axiom, MatchQ[axiom, TypeTheoryAxiom[___, "Annotation" -> KeyValuePattern["Message" -> _String], ___]]]],
+					Values[Information[TypeTheoryEnvironment[integers, TypeTheoryFormalize[framed, integers]], "Annotations"]] ===
+						{Replace[First[reasons], TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation]}
+				}
+			]
+		]
+	],
+	True | {{"Call", "Pattern", "Recursion", "Form"}, True, True},
+	SameTest -> MatchQ,
+	TestID -> "An-axiom-for-definitions-not-read-says-why"
+]
+
+(* a predicate's conditions and pattern tests, with a catch-all f[___] := False after them or none, read as the
+   conjunction of the conditions and its body; && and || as the connectives, === on the values as equality, a call of
+   a formalized predicate as a call; a pattern test NonNegative of an integer gives the natural numbers; and a closed
+   instance computes *)
+VerificationTest[
+	Block[{tested, conditioned, joined, either, same, divides, congruent, square, integers = TypeTheoryEnvironment["Integers"]},
+		tested[n_Integer?Positive] := Mod[n, 3] == 1;
+		tested[___] := False;
+		conditioned[a_Integer, m_Integer] /; m > 0 := Mod[a, m] == 0;
+		joined[n_Integer] := n > 1 && Mod[n, 2] == 1;
+		either[n_Integer] := n > 5 || n < -5;
+		same[a_Integer, b_Integer] := Mod[a - b, 7] === 0;
+		divides[d_Integer, n_Integer] := Mod[n, d] == 0;
+		congruent[a_Integer, b_Integer, m_Integer] := divides[m, a - b];
+		square[n_Integer?NonNegative] := n^2;
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{formalized = TypeTheoryEnvironment[integers, TypeTheoryFormalize[tested, integers]]},
+				{
+					Last[TypeTheoryFormalize[tested, integers]] === TypeTheoryDefinition[tested, Function[{Typed[n, Integers]}, n > 0 && Mod[n, 3] == 1]],
+					Last[TypeTheoryFormalize[conditioned, integers]] === TypeTheoryDefinition[conditioned, Function[{Typed[a, Integers], Typed[m, Integers]}, m > 0 && Mod[a, m] == 0]],
+					Last[TypeTheoryFormalize[joined, integers]] === TypeTheoryDefinition[joined, Function[{Typed[n, Integers]}, n > 1 && Mod[n, 2] == 1]],
+					Last[TypeTheoryFormalize[either, integers]] === TypeTheoryDefinition[either, Function[{Typed[n, Integers]}, n > 5 || n < -5]],
+					Last[TypeTheoryFormalize[same, integers]] === TypeTheoryDefinition[same, Function[{Typed[a, Integers], Typed[b, Integers]}, Mod[a - b, 7] == 0]],
+					TypeTheoryFormalize[congruent, integers] === {
+						TypeTheoryDefinition[divides, Function[{Typed[d, Integers], Typed[n, Integers]}, Mod[n, d] == 0]],
+						TypeTheoryDefinition[congruent, Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, Integers]}, divides[m, a - b]]]
+					},
+					Last[TypeTheoryFormalize[square, integers]] === TypeTheoryDefinition[square, Function[{Typed[n, NonNegativeIntegers]}, n^2]],
+					TypeTheoryProof[tested[4], formalized, {"Decide"}]["Goals"],
+					TypeTheoryProof[Not[tested[-2]], formalized, {"Decide"}]["Goals"]
+				}
+			]
+		]
+	],
+	True | {True, True, True, True, True, True, True, {}, {}},
+	SameTest -> MatchQ,
+	TestID -> "Conditions-connectives-and-calls-of-predicates-read-as-propositions"
 ]
