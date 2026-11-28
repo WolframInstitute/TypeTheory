@@ -344,3 +344,20 @@ Wolfram 15.0.1, KernelCompiler 0.1.8):
 Next: L1's second part (`PrimeQ` decidable, `GCD`, `Factorial`, `Binomial`) and L2 (the division identity and the laws
 of `Mod`), then S4 (the environment's lemmas in the prover) and S7 on `proof["Tactics"]`, which TypeTheory added in
 0.64.x.
+
+**2026-11-28, phase 2, lemmas 1 and 2** (c92ec05, 8801cc8). The first entries of the hand-supplied column:
+
+| Lemma | `TypeTheoryDetermine` alone | Supplied by hand |
+|---|---|---|
+| division identity, remainder below the divisor | undetermined, 1892 and 1936 instances hold | a proof term for the step of `Mod` and `Quotient` at `k + 1`, and a tactic script each |
+| uniqueness of quotient and remainder | not tried | a tactic script each |
+| `Mod` of sums and products | undetermined, 1584 instances hold | a tactic script each |
+
+All the scripts share one pattern: the division identity at each `Mod` and `Quotient` subterm, the quotient written out
+and checked by arithmetic (`"NonlinearArithmetic"`, `"PolynomialReduce"` for products), and the uniqueness of the
+remainder. That pattern is S4's first road: the identities instantiated at the goal's subterms, and the quotient found
+by reducing `n - r` by `s` modulo them.
+
+Open: PureMath's `CongruentQ` is over the integers (`"integerDivisible"`), these lemmas over the natural numbers. The
+next hand lemma bridges them: for natural numbers `x`, `y` and `0 < m`, `CongruentQ[x, y, m]` exactly where
+`Mod[x, m] == Mod[y, m]`.
