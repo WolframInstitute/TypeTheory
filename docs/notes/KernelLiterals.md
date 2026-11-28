@@ -82,7 +82,7 @@ way, before the rule could read through it.
   addition as any definition, so a sum written as its recursor is equal to it. `$foldedAddition` turns it off for the
   agreement test.
 - **The registered multiplication and power reduce by their checked equations where the second argument reduces to
-  zero or a successor** (post-0.65.0 batch, 2026-11-27, approved by Stephen for review): `t * 0` is `0`,
+  zero or a successor** (post-0.65.0 batch, 2026-11-27): `t * 0` is `0`,
   `t * successor[s]` is `t * s + t`, `t ^ 0` is `1` and `t ^ successor[s]` is `t ^ s * t`, the sum and product the
   registered ones, in weak head reduction and in lazy delta alike (`productReduct`, `unfoldedConstant`). Six theorems of
   the grh-lean development reached the recursion limit without it: Lean compiles `Nat.mul` and `Nat.pow` from structural
@@ -101,8 +101,8 @@ way, before the rule could read through it.
   `An-addition-compiled-from-structural-recursion-unfolds-by-its-equations-in-lazy-delta` checks it. The last of the
   seven shards then looped instead: products of literals such as 10^10 by `s + k` were peeled one successor a round,
   1.1 million additions in 14 minutes and 8 GiB in 80. A product by a positive literal `c` now reads the whole offset
-  `k` of its second argument at once, `c (s + k)` as `c s + c k` (`literalFactorProduct`, approved by Stephen only for a
-  literal factor): `k` steps of `c successor[u] = c u + c`, each with `c` steps of the addition by the literal `c`, give
+  `k` of its second argument at once, `c (s + k)` as `c s + c k` (`literalFactorProduct`, only for a literal
+  factor): `k` steps of `c successor[u] = c u + c`, each with `c` steps of the addition by the literal `c`, give
   its `k c` successors. A factor that is no literal takes no shortcut: `((t s + t) + t) ...` is `t s + k t` only by the
   associativity of addition, a theorem. `A-product-by-a-literal-reads-the-offset-of-its-second-argument-at-once` checks
   both, and the agreement script compares products of 2 and 7 by `y + n` with their unfolded chains.

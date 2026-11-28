@@ -78,6 +78,7 @@ PackageScoped[binderQ]
 PackageScoped[leafTermQ]
 PackageScoped[levelQ]
 PackageScoped[annotationQ]
+PackageScoped[tacticsDataQ]
 PackageScoped[$pacletDirectory]
 PackageScoped[$kernelHash]
 PackageScoped[$trustedSources]
@@ -101,6 +102,7 @@ $kernelHash::usage = "$kernelHash is the SHA-256 of the save format's version an
 $trustedSources::usage = "$trustedSources is the list of the kernel sources that decide what is accepted, as paths under Kernel/, whose hash a saved environment records."
 kernelSourcesHash::usage = "kernelSourcesHash[label, {{path, hash}, ...}] gives the SHA-256, in hexadecimal digits, of the bytes of the label and a line for each source file, its hash and its path: the same string on every engine."
 termRef::usage = "termRef[row] stands in a saved environment for the term of a row of its table."
+tacticsDataQ::usage = "tacticsDataQ[tactics] gives True if tactics is None or the held list of TypeTheoryTactic objects, named by atomic strings or Automatic, that a theorem keeps, which reading back evaluates nothing."
 
 
 (* ::Section:: *)
@@ -761,7 +763,7 @@ recordQ[record_Association, rows_] := And[
 	MemberQ[{"Axiom", "Definition", "Opaque", "Theorem", "InductiveType", "Constructor", "Recursor", "RewriteRule", "Quotient", "Cubical", "Hole"}, record["Kind"]],
 	inertQ[KeyDrop[record, {"Annotation", "Tactics"}], rows],
 	annotationQ[Lookup[record, "Annotation", None]],
-	MatchQ[Lookup[record, "Tactics", None], None | HoldComplete[{___TypeTheoryTactic}]]
+	tacticsDataQ[Lookup[record, "Tactics", None]]
 ]
 recordQ[_, _] := False
 
@@ -775,6 +777,18 @@ annotationQ[(Rule | RuleDelayed)[key_, value_]] := annotationQ[key] && annotatio
 annotationQ[HoldForm[_] | HoldComplete[_]] := True
 annotationQ[(DateObject | Missing)[arguments___]] := AllTrue[{arguments}, annotationQ]
 annotationQ[_] := False
+
+(* The tactics a theorem keeps, held: TypeTheoryTactic objects named by an atomic string or Automatic, which hold their
+   arguments completely, so that reading them back evaluates nothing. A name that is a symbol or a compound expression,
+   String[...] among them, would evaluate as the tactic is read, and is no tactic. *)
+tacticsDataQ[None] := True
+tacticsDataQ[HoldComplete[{tactics___}]] := AllTrue[Map[heldTacticQ, Unevaluated[{tactics}]], TrueQ]
+tacticsDataQ[_] := False
+
+SetAttributes[heldTacticQ, HoldAllComplete]
+heldTacticQ[TypeTheoryTactic[name_String, ___]] := AtomQ[Unevaluated[name]]
+heldTacticQ[TypeTheoryTactic[Automatic, ___]] := True
+heldTacticQ[___] := False
 
 (* data that holds nothing that could evaluate: strings, numbers, names, levels, core leaves and terms by row *)
 inertQ[_String | _Integer | True | False | None | Infinity, _] := True

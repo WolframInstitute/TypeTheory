@@ -197,7 +197,9 @@ instantiateProofTerm::usage = "instantiateProofTerm[data, term] replaces the sol
 Options[TypeTheoryProof] = {"UniverseParameters" -> Automatic}
 
 SetAttributes[TypeTheoryProof, HoldAllComplete]
-SetAttributes[TypeTheoryTactic, HoldAll]
+(* a tactic holds its arguments completely, Evaluate and their upvalues too: a theorem's tactics read from a file
+   are data, which nothing evaluates until they run again *)
+SetAttributes[TypeTheoryTactic, HoldAllComplete]
 SetAttributes[TypeTheoryTactic, SequenceHold]
 
 (* a tactic may be written as its name applied to its arguments, held as TypeTheoryTactic holds them *)

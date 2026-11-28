@@ -484,8 +484,13 @@ VerificationTest[
 	TestID -> "A-theorems-tactics-are-saved-with-it-and-left-out-with-its-proof"
 ]
 
-(* a saved theorem's tactics are TypeTheoryTactic objects or nothing: a file whose "Tactics" holds anything else is
-   refused, a .wxf and a .tte alike, so reading a theorem's tactics evaluates nothing *)
+(* a saved theorem's tactics are TypeTheoryTactic objects named by an atomic string or Automatic, or nothing: a file
+   whose "Tactics" holds anything else, a tactic named by a symbol or by a compound String[...] among them, which
+   would evaluate as it is read, is refused, a .wxf and a .tte alike. A tactic holds its arguments completely, Evaluate
+   too, so reading a theorem's tactics evaluates nothing. *)
+savedSideEffects = 0
+savedSideEffect := (savedSideEffects++; 0)
+
 VerificationTest[
 	With[
 		{
@@ -493,12 +498,16 @@ VerificationTest[
 			tteRecordQ = Symbol["WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`tteRecordMetaQ"]
 		},
 		{
-			wxfRecordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{TypeTheoryTactic["Ring"]}]|>, 10],
-			wxfRecordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{Print[1]}]|>, 10],
-			tteRecordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{TypeTheoryTactic["Ring"]}]|>, 10],
-			tteRecordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{Print[1]}]|>, 10]
+			Function[recordQ, {
+				recordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{TypeTheoryTactic["Ring"], TypeTheoryTactic[Automatic]}]|>, 10],
+				recordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{Print[1]}]|>, 10],
+				recordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{TypeTheoryTactic[savedSideEffect]}]|>, 10],
+				recordQ[<|"Kind" -> "Theorem", "Tactics" -> HoldComplete[{TypeTheoryTactic[String[savedSideEffect]]}]|>, 10]
+			}] /@ {wxfRecordQ, tteRecordQ},
+			ReleaseHold[HoldComplete[{TypeTheoryTactic["Exact", Evaluate[savedSideEffect]]}]] === {TypeTheoryTactic["Exact", Evaluate[savedSideEffect]]},
+			savedSideEffects
 		}
 	],
-	{True, False, True, False},
+	{{{True, False, False, False}, {True, False, False, False}}, True, 0},
 	TestID -> "A-saved-theorems-tactics-are-tactics-or-the-file-is-refused"
 ]

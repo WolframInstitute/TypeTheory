@@ -427,13 +427,14 @@ declarationTactics[Hold[options___]] := Replace[
    is no tactic. A tactic's arguments evaluate only where the tactics are run again. *)
 heldTactics[HoldComplete[tactics_List]] := Replace[
 	Replace[HoldComplete[tactics], {
-		tactic_TypeTheoryTactic :> tactic,
-		name_String :> TypeTheoryTactic[name],
-		name_String[arguments___] :> TypeTheoryTactic[name, arguments],
+		tactic : TypeTheoryTactic[name_String, ___] /; AtomQ[Unevaluated[name]] :> tactic,
+		tactic : TypeTheoryTactic[Automatic, ___] :> tactic,
+		name_String /; AtomQ[Unevaluated[name]] :> TypeTheoryTactic[name],
+		name_String[arguments___] /; AtomQ[Unevaluated[name]] :> TypeTheoryTactic[name, arguments],
 		Automatic :> TypeTheoryTactic[Automatic]
 	}, {2}],
 	{
-		held : HoldComplete[{___TypeTheoryTactic}] :> held,
+		held_HoldComplete /; tacticsDataQ[held] :> held,
 		_ :> kernelFailure["InvalidOption", "The value of the option \"Tactics\" must be a list of tactics.", {}]
 	}
 ]
