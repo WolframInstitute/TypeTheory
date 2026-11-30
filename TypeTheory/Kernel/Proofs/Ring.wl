@@ -175,16 +175,33 @@ foundCofactors[target_, divisors_List, variables_List] := With[{reduced = Quiet 
 	]
 ]
 
+(* The search stops where the system would have more than $largestCofactorUnknowns unknowns: a goal among a dozen
+   hypotheses has a dozen atoms, and the monomials of degree 3 in 15 of them are 816 for each hypothesis. The monomials
+   are made degree by degree, C(n + d, d) of them; the tuples of exponents filtered by their total were (d + 1)^n, and
+   4^15 of them filled memory in a fraction of a second (2026-11-30). *)
 linearCofactors[_, _, _, degree_Integer, limit_] /; degree > limit := None
+linearCofactors[_, {}, _, _, _] := None
 linearCofactors[target_, divisors_List, variables_List, degree_Integer, limit_] := Module[{monomials, unknowns, cofactors, solution},
-	monomials = Times @@@ (Function[exponents, variables^exponents] /@ Select[Tuples[Range[0, degree], Length[variables]], Function[exponents, Total[exponents] <= degree]]);
-	unknowns = Table[\[FormalU][i, j], {i, Length[divisors]}, {j, Length[monomials]}];
-	cofactors = unknowns . monomials;
-	solution = Quiet @ Solve[Thread[coefficientsIn[Expand[target - cofactors . divisors], variables] == 0], Flatten[unknowns]];
-	If[ MatchQ[solution, {{___Rule}, ___}],
-		Expand[cofactors /. First[solution] /. \[FormalU][___] -> 0],
-		linearCofactors[target, divisors, variables, degree + 1, limit]
+	monomials = monomialsUpTo[variables, degree];
+	If[ Length[divisors] * Length[monomials] > $largestCofactorUnknowns,
+		None,
+		unknowns = Table[\[FormalU][i, j], {i, Length[divisors]}, {j, Length[monomials]}];
+		cofactors = unknowns . monomials;
+		solution = Quiet @ Solve[Thread[coefficientsIn[Expand[target - cofactors . divisors], variables] == 0], Flatten[unknowns]];
+		If[ MatchQ[solution, {{___Rule}, ___}],
+			Expand[cofactors /. First[solution] /. \[FormalU][___] -> 0],
+			linearCofactors[target, divisors, variables, degree + 1, limit]
+		]
 	]
+]
+
+$largestCofactorUnknowns = 2000
+
+(* the monomials in the variables of total degree at most the degree, 1 among them *)
+monomialsUpTo[variables_List, degree_Integer] := Fold[
+	Function[{monomials, unused}, Union[monomials, Flatten[Outer[Times, monomials, variables]]]],
+	{1},
+	Range[degree]
 ]
 
 (* the coefficients of a polynomial in the variables, unknowns kept in them; with no variables the polynomial is its

@@ -105,6 +105,32 @@ VerificationTest[
 	TestID -> "PolynomialReduce-fails-where-no-combination-gives-the-goal"
 ]
 
+(* among many atoms the search for cofactors stays small: the monomials of degree 3 in 13 atoms are made degree by
+   degree, 560 of them, where the tuples of exponents filtered by their total were 4^13, 67 million, and filled memory *)
+VerificationTest[
+	MemoryConstrained[
+		First @ TypeTheoryProof[
+			ForAll[
+				{
+					Typed[x1, NonNegativeIntegers], Typed[x2, NonNegativeIntegers], Typed[x3, NonNegativeIntegers], Typed[x4, NonNegativeIntegers], Typed[x5, NonNegativeIntegers],
+					Typed[x6, NonNegativeIntegers], Typed[x7, NonNegativeIntegers], Typed[x8, NonNegativeIntegers], Typed[x9, NonNegativeIntegers], Typed[x10, NonNegativeIntegers],
+					Typed[x11, NonNegativeIntegers], Typed[x12, NonNegativeIntegers], Typed[x13, NonNegativeIntegers]
+				},
+				Implies[x1 == x2 x3, Implies[x4 == x5 x6, Implies[x7 == x8 x9, Implies[x10 == x11 x12, x1 x4 x7 == x13 + 1]]]]
+			],
+			prelude,
+			{
+				TypeTheoryTactic["Introduce", x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, h1, h2, h3, h4],
+				TypeTheoryTactic["PolynomialReduce"]
+			}
+		],
+		10^9,
+		"OutOfMemory"
+	],
+	"NoCombination",
+	TestID -> "PolynomialReduce-among-many-atoms-stays-within-memory"
+]
+
 (* the term of a finished proof written out and read again checks against the statement: an implicit argument that the
    term read back has lost, and that no elaboration finds, fails here and not where the term is used *)
 readBackChecks[proof_] := MatchQ[TypeTheoryCheck[ToExpression[ToString[proof["Term"], InputForm]], proof["Statement"]], _Success]
