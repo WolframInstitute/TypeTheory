@@ -430,3 +430,58 @@ remainders is an equivalence by the equality's laws, and a congruence for `Plus`
 supplied by hand. `CongruentQ`'s form waits for the bridge. The bridge comes down to one fact about the integers,
 `integerQuotient[m k, m] == k` for every integer `k` and `1 <= m`, through the two forms of an integer, `iN[j]` and
 `-iN[j + 1]`. The integers' library has neither that case split nor the quotient of a negative number yet.
+
+**2026-12-01, the bridge, and lemma 3 in `CongruentQ`'s own form.**
+
+The bridge (78ed3ef) is seven theorems in `"NumberTheory"`, each a tactic script, 128 tactic steps in all (38 of them
+in `"integerDivisibleMultiple"`):
+- `"integerCases"`: an integer is `iN[j]` or `-iN[j + 1]`, by the pair it is the class of and `"lessEqualTotality"`.
+- `"integerQuotientOfNegative"`: by `"Reflexivity"`, since the integers' quotient computes on `-iN[t + 1]`.
+- `"integerOfNaturalInjective"`: from `"integerExact"`.
+- `"integerDivisibleMultiple"`: a multiple of `k + 1` is divisible by it, by the two forms and the uniqueness of the
+  quotient.
+- `"remainderAddMultiple"`.
+- The bridge in both directions: `"divisibleOfEqualRemainders"` and `"equalRemaindersOfDivisible"`.
+
+They are the next entries of the hand-supplied column. One trap on the way: `x - y q` of integers reads as
+`x + (-y) q`, while `Mod`'s definition has `x - (y q)`, so a `"Change"` to the unfolded remainder is written with
+`"integerSubtraction"` and `"integerMultiplication"` themselves.
+
+S4 then learned what statements in `CongruentQ`'s form need:
+- **Conjunctions:** a hypothesis that is a conjunction gives each conjunct, and a target that is one is proved conjunct by
+  conjunct. `CongruentQ` unfolds to `m > 0 && Divisible[a - b, m]`.
+- **Casts:** `x + z` where integers are expected reads as `iN[x] + iN[z]`. It is folded into `iN[x + z]`, the form the
+  natural numbers' theorems are stated in, with the proofs carried along `"integerOfNaturalAddition"`,
+  `"integerOfNaturalMultiplication"` and `"integerOfNaturalPower"` by `"equalitySubstitution"`.
+- **Hypothesis instances:** a theorem whose premise a hypothesis matches is instantiated there, so `Divisible` of the
+  hypothesis gives the equal remainders.
+- **Nested premises:** a backward instance's premise about a lemma's head, as `Mod[x + z, m] == Mod[y + z, m]`, is proved
+  by the whole prover once more, with nothing nested further. That includes induction, for the powers.
+- **Conclusions as written:** a theorem's conclusion is kept as written. It had been stored weak-head normalized, so
+  `Divisible[x - y, m]` was stored as the remainder it unfolds to and matched no target.
+
+With the congruence defined as PureMath writes it, `Function[{a, b, m}, m > 0 && Divisible[a - b, m]]`, Determine proves
+on wl-build4 with `TimeConstraint -> 45`:
+
+| Statement about `congruent[a, b, m]` | Proved in |
+|---|---|
+| `m > 0` implies `congruent[x, x, m]` | 0.87 s |
+| symmetric | 1.8 s |
+| transitive | 2.8 s |
+| respects sums: `congruent[x + z, y + z, m]` | 7.0 s |
+| respects products | 4.1 s |
+| respects powers: `congruent[x^n, y^n, m]` | 7.5 s |
+
+Keeping conclusions as written also made `"equalRemaindersOfDivisible"` a backward instance of every
+`Mod[x, m] == Mod[y, m]`. Its premise restates the target in the integers, and the nested prover spent its time
+there: the power laws of `Mod` fell to undetermined. So the cheap work comes first:
+1. assumption and rewriting with the forward instances alone;
+2. the backward premises by tactics;
+3. the whole prover on a backward premise only where it is a step down, a premise of the natural numbers for a target
+   of the integers;
+4. otherwise only in the provers' last strategy, after induction.
+
+The `Mod` statements of the earlier tables keep their times within a second.
+
+Lemma 3 of the outline is closed in the form the tutorial states it, with nothing supplied by hand beyond the library's
+theorems. Next: `PrimeQ` decidable, then `Binomial` and sums for lemmas 5-8.

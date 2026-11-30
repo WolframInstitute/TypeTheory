@@ -633,3 +633,22 @@ VerificationTest[
 	ConstantArray[{"Proved", True}, 2],
 	TestID -> "Determine-proves-the-power-laws-of-Mod-by-induction-with-the-environment's-theorems"
 ]
+
+(* the congruence as PureMath writes CongruentQ, m > 0 && Divisible[a - b, m], is an equivalence and respects sums,
+   products and powers: its conjunctions split, the casts of x + z folded into one, "equalRemaindersOfDivisible" at the
+   hypothesis and "divisibleOfEqualRemainders" backward at the target, whose premise of remainders the prover proves
+   again, by induction for the power *)
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[congruences, result["Proof"]]}],
+		{
+			TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies["congruent"[x, y, m], "congruent"[y, x, m]]], congruences, TimeConstraint -> 45, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[z, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies["congruent"[x, y, m], Implies["congruent"[y, z, m], "congruent"[x, z, m]]]], congruences, TimeConstraint -> 45, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[z, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies["congruent"[x, y, m], "congruent"[x + z, y + z, m]]], congruences, TimeConstraint -> 45, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[z, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies["congruent"[x, y, m], "congruent"[x z, y z, m]]], congruences, TimeConstraint -> 45, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies["congruent"[x, y, m], "congruent"[x^n, y^n, m]]], congruences, TimeConstraint -> 45, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 5],
+	TestID -> "Determine-proves-that-CongruentQ-is-a-congruence"
+]
