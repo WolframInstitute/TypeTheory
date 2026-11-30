@@ -17,7 +17,16 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	PowerMod        PowerMod[a, n, m] of natural numbers, Mod[a^n, m], its exponent a natural number;
 	                "integerPowerMod" of an integer base and modulus
 
-Nothing here is an axiom: each declaration is a definition, checked by the kernel.
+The theorems the provers use, by tactic scripts:
+
+	division        "divisionIdentity", "remainderLess", "quotientUnique", "remainderUnique"
+	laws of Mod     "remainderAddition", "remainderMultiplication", "remainderIdempotent", "remainderAddMultiple"
+	the bridge      "divisibleOfEqualRemainders" and "equalRemaindersOfDivisible": for natural numbers x, y and
+	                1 <= m, Divisible[x - y, m] of the integers exactly where Mod[x, m] == Mod[y, m], the step from
+	                a congruence as PureMath writes CongruentQ to remainders; with "integerCases",
+	                "integerQuotientOfNegative", "integerOfNaturalInjective" and "integerDivisibleMultiple"
+
+Nothing here is an axiom: each declaration is a definition or a theorem, checked by the kernel.
 *)
 
 
@@ -228,6 +237,130 @@ $numberTheoryDeclarations = {
 			"Introduce"[n, s, positive],
 			"Have"[hn, Mod[n, s] == s 0 + Mod[n, s]], "LinearArithmetic",
 			"Exact"["remainderUnique"[Mod[n, s], s, 0, Mod[n, s], "remainderLess"[n, s, positive], hn]]
+		}
+	],
+	(* a multiple of the divisor added leaves the remainder *)
+	numberTheoryTheorem["remainderAddMultiple",
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[a + s b, s] == Mod[a, s]]],
+		{
+			"Introduce"[a, b, s, positive],
+			"Have"[ia, a == s Quotient[a, s] + Mod[a, s]], "Exact"["divisionIdentity"[a, s]],
+			"Have"[hn, a + s b == s (Quotient[a, s] + b) + Mod[a, s]], "PolynomialReduce",
+			"Exact"["remainderUnique"[a + s b, s, Quotient[a, s] + b, Mod[a, s], "remainderLess"[a, s, positive], hn]]
+		}
+	],
+	(* The bridge between divisibility of integers and remainders of natural numbers, which a congruence written as
+	   PureMath writes CongruentQ, m > 0 && Divisible[a - b, m], needs: for natural numbers x, y and 1 <= m,
+	   Divisible[x - y, m] of the integers exactly where Mod[x, m] == Mod[y, m]. On the way: an integer is a natural
+	   number or the negation of a successor, by the pair it is the class of; the integers' quotient of a negative
+	   number, by computation; the cast of natural numbers is one to one; and a multiple of a positive m is divisible
+	   by m, by the two forms of the integer and the uniqueness of the natural numbers' quotient. *)
+	numberTheoryTheorem["integerCases",
+		ForAll[{Typed[z, Integers]}, Or[Exists[{Typed[j, NonNegativeIntegers]}, z == "integerOfNatural"[j]], Exists[{Typed[j, NonNegativeIntegers]}, z == "integerNegation"["integerOfNatural"[j + 1]]]]],
+		{
+			"Introduce"[z], "Induction"[z], "Introduce"[p],
+			"Cases"["lessEqualTotality"[p[[2]], p[[1]]]],
+			"Introduce"[le],
+			"Cases"["lessEqualWitness"[p[[2]], p[[1]], le]],
+			"Introduce"[j, e],
+			"Have"[r, "integerRelation"[p, "pair"[j, 0]]], "Change"[p[[1]] + 0 == j + p[[2]]], "LinearArithmetic",
+			"Exact"["orIntroductionLeft"["existsIntroduction"[j, "quotientSoundness"[r]]]],
+			"Introduce"[lt],
+			"Cases"["lessEqualWitness"[p[[1]] + 1, p[[2]], lt]],
+			"Introduce"[j, e],
+			"Have"[r, "integerRelation"[p, "pair"[0, j + 1]]], "Change"[p[[1]] + (j + 1) == 0 + p[[2]]], "LinearArithmetic",
+			"Exact"["orIntroductionRight"["existsIntroduction"[j, "quotientSoundness"[r]]]]
+		}
+	],
+	numberTheoryTheorem["integerQuotientOfNegative",
+		ForAll[{Typed[t, NonNegativeIntegers], Typed[k, NonNegativeIntegers]},
+			"integerQuotient"["integerNegation"["integerOfNatural"[t + 1]], "integerOfNatural"[k + 1]] == "integerNegation"["integerOfNatural"[Quotient[t, k + 1] + 1]]
+		],
+		{"Introduce"[t, k], "Reflexivity"}
+	],
+	numberTheoryTheorem["integerOfNaturalInjective",
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Implies["integerOfNatural"[a] == "integerOfNatural"[b], a == b]],
+		{
+			"Introduce"[a, b, h],
+			"Have"[r, a + 0 == b + 0], "Exact"["integerExact"["pair"[a, 0], "pair"[b, 0], h]],
+			"LinearArithmetic"
+		}
+	],
+	(* the remainder of a multiple is x - m Quotient[x, m] with Quotient[x, m] the multiplier, of either form; the
+	   remainder is written with the integers' own subtraction and product, as Mod is defined, since x - m q reads as
+	   x + (-m) q *)
+	numberTheoryTheorem["integerDivisibleMultiple",
+		ForAll[{Typed[k, NonNegativeIntegers], Typed[z, Integers]}, Divisible["integerOfNatural"[k + 1] z, "integerOfNatural"[k + 1]]],
+		{
+			"Introduce"[k, z],
+			"Cases"["integerCases"[z]],
+			"Introduce"[w], "Cases"[w], "Introduce"[j, e], "Rewrite"[e],
+			"Have"[lt, 0 < k + 1], "LinearArithmetic",
+			"Have"[eq, (k + 1) j == (k + 1) j + 0], "Reflexivity",
+			"Have"[qn, Quotient[(k + 1) j, k + 1] == j], "Exact"["quotientUnique"[(k + 1) j, k + 1, j, 0, lt, eq]],
+			"Have"[qi, "integerQuotient"["integerOfNatural"[k + 1] "integerOfNatural"[j], "integerOfNatural"[k + 1]] == "integerOfNatural"[j]],
+			"Rewrite"["integerOfNaturalMultiplication"[k + 1, j], "RightToLeft"], "Rewrite"["integerQuotientOfNatural"[(k + 1) j, k]], "Rewrite"[qn],
+			"Change"["integerSubtraction"["integerOfNatural"[k + 1] "integerOfNatural"[j], "integerMultiplication"["integerOfNatural"[k + 1], "integerQuotient"["integerOfNatural"[k + 1] "integerOfNatural"[j], "integerOfNatural"[k + 1]]]] == "integerOfNatural"[0]],
+			"Rewrite"[qi], "Ring",
+			"Introduce"[w], "Cases"[w], "Introduce"[j, e], "Rewrite"[e],
+			"Have"[lt, k < k + 1], "LinearArithmetic",
+			"Have"[eq, (k + 1) j + k == (k + 1) j + k], "Reflexivity",
+			"Have"[qn, Quotient[(k + 1) j + k, k + 1] == j], "Exact"["quotientUnique"[(k + 1) j + k, k + 1, j, k, lt, eq]],
+			"Have"[pm, "integerOfNatural"[k + 1] "integerNegation"["integerOfNatural"[j + 1]] == "integerNegation"["integerOfNatural"[((k + 1) j + k) + 1]]], "Ring",
+			"Have"[qi, "integerQuotient"["integerOfNatural"[k + 1] "integerNegation"["integerOfNatural"[j + 1]], "integerOfNatural"[k + 1]] == "integerNegation"["integerOfNatural"[j + 1]]],
+			"Rewrite"[pm], "Rewrite"["integerQuotientOfNegative"[(k + 1) j + k, k]], "Rewrite"[qn],
+			"Change"["integerSubtraction"["integerOfNatural"[k + 1] "integerNegation"["integerOfNatural"[j + 1]], "integerMultiplication"["integerOfNatural"[k + 1], "integerQuotient"["integerOfNatural"[k + 1] "integerNegation"["integerOfNatural"[j + 1]], "integerOfNatural"[k + 1]]]] == "integerOfNatural"[0]],
+			"Rewrite"[qi], "Ring"
+		}
+	],
+	(* equal remainders: x - y is m times the difference of the quotients, by the division identities cast to the
+	   integers *)
+	numberTheoryTheorem["divisibleOfEqualRemainders",
+		ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[m, NonNegativeIntegers]},
+			Implies[1 <= m, Implies[Mod[x, m] == Mod[y, m], Divisible["integerOfNatural"[x] - "integerOfNatural"[y], "integerOfNatural"[m]]]]
+		],
+		{
+			"Introduce"[x, y, m, positive, same],
+			"Cases"["lessEqualWitness"[1, m, positive]], "Introduce"[k0, e0],
+			"Have"[e, m == k0 + 1], "LinearArithmetic",
+			"Rewrite"[e], "Rewrite"[e, "At" -> same],
+			"Have"[ix0, "integerOfNatural"[x] == "integerOfNatural"[(k0 + 1) Quotient[x, k0 + 1] + Mod[x, k0 + 1]]],
+			"Exact"["equalityCongruence"[Function[{Typed[w, NonNegativeIntegers]}, "integerOfNatural"[w]], "divisionIdentity"[x, k0 + 1]]],
+			"Have"[iy0, "integerOfNatural"[y] == "integerOfNatural"[(k0 + 1) Quotient[y, k0 + 1] + Mod[y, k0 + 1]]],
+			"Exact"["equalityCongruence"[Function[{Typed[w, NonNegativeIntegers]}, "integerOfNatural"[w]], "divisionIdentity"[y, k0 + 1]]],
+			"Have"[ix, "integerOfNatural"[x] == "integerOfNatural"[k0 + 1] "integerOfNatural"[Quotient[x, k0 + 1]] + "integerOfNatural"[Mod[x, k0 + 1]]], "Rewrite"[ix0], "Ring",
+			"Have"[iy, "integerOfNatural"[y] == "integerOfNatural"[k0 + 1] "integerOfNatural"[Quotient[y, k0 + 1]] + "integerOfNatural"[Mod[y, k0 + 1]]], "Rewrite"[iy0], "Ring",
+			"Have"[im, "integerOfNatural"[Mod[x, k0 + 1]] == "integerOfNatural"[Mod[y, k0 + 1]]], "Rewrite"[same],
+			"Have"[d, "integerOfNatural"[x] - "integerOfNatural"[y] == "integerOfNatural"[k0 + 1] ("integerOfNatural"[Quotient[x, k0 + 1]] - "integerOfNatural"[Quotient[y, k0 + 1]])],
+			"Rewrite"[ix], "Rewrite"[iy], "Rewrite"[im], "Ring",
+			"Rewrite"[d],
+			"Exact"["integerDivisibleMultiple"[k0, "integerOfNatural"[Quotient[x, k0 + 1]] - "integerOfNatural"[Quotient[y, k0 + 1]]]]
+		}
+	],
+	(* m divides x - y: x - y is m times the integers' quotient, which is a natural number j, so x == y + m j, or the
+	   negation of one, so y == x + m (j + 1); a multiple of m added leaves the remainder *)
+	numberTheoryTheorem["equalRemaindersOfDivisible",
+		ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[m, NonNegativeIntegers]},
+			Implies[1 <= m, Implies[Divisible["integerOfNatural"[x] - "integerOfNatural"[y], "integerOfNatural"[m]], Mod[x, m] == Mod[y, m]]]
+		],
+		{
+			"Introduce"[x, y, m, positive, h],
+			"Cases"["lessEqualWitness"[1, m, positive]], "Introduce"[k0, e0],
+			"Have"[e, m == k0 + 1], "LinearArithmetic",
+			"Rewrite"[e], "Rewrite"[e, "At" -> h],
+			"Have"[pos, 1 <= k0 + 1], "LinearArithmetic",
+			"Have"[hm, "integerSubtraction"["integerOfNatural"[x] - "integerOfNatural"[y], "integerMultiplication"["integerOfNatural"[k0 + 1], "integerQuotient"["integerOfNatural"[x] - "integerOfNatural"[y], "integerOfNatural"[k0 + 1]]]] == "integerOfNatural"[0]],
+			"Exact"[h],
+			"Have"[dq, "integerOfNatural"[x] - "integerOfNatural"[y] == "integerOfNatural"[k0 + 1] "integerQuotient"["integerOfNatural"[x] - "integerOfNatural"[y], "integerOfNatural"[k0 + 1]]], "PolynomialReduce",
+			"Cases"["integerCases"["integerQuotient"["integerOfNatural"[x] - "integerOfNatural"[y], "integerOfNatural"[k0 + 1]]]],
+			"Introduce"[w], "Cases"[w], "Introduce"[j, e1], "Rewrite"[e1, "At" -> dq],
+			"Have"[ex, "integerOfNatural"[x] == "integerOfNatural"[y + (k0 + 1) j]], "PolynomialReduce",
+			"Have"[nx, x == y + (k0 + 1) j], "Exact"["integerOfNaturalInjective"[x, y + (k0 + 1) j, ex]],
+			"Rewrite"[nx], "Exact"["remainderAddMultiple"[y, j, k0 + 1, pos]],
+			"Introduce"[w], "Cases"[w], "Introduce"[j, e1], "Rewrite"[e1, "At" -> dq],
+			"Have"[ey, "integerOfNatural"[y] == "integerOfNatural"[x + (k0 + 1) (j + 1)]], "PolynomialReduce",
+			"Have"[ny, y == x + (k0 + 1) (j + 1)], "Exact"["integerOfNaturalInjective"[y, x + (k0 + 1) (j + 1), ey]],
+			"Rewrite"[ny], "Exact"["equalitySymmetry"["remainderAddMultiple"[x, j + 1, k0 + 1, pos]]]
 		}
 	]
 }

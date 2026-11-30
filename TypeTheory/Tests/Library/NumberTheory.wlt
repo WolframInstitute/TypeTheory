@@ -139,3 +139,31 @@ VerificationTest[
 	{True, True, True, True},
 	TestID -> "Quotient-and-remainder-are-unique-and-the-remainder-respects-sums-and-products"
 ]
+
+(* the bridge: for natural numbers and 1 <= m, m divides x - y in the integers exactly where Mod[x, m] == Mod[y, m],
+   both directions resting on the prelude's axioms at most; a congruence written as PureMath writes CongruentQ follows
+   from equal remainders *)
+VerificationTest[
+	{
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["divisibleOfEqualRemainders", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[1 <= m, Implies[Mod[x, m] == Mod[y, m], Divisible["integerOfNatural"[x] - "integerOfNatural"[y], "integerOfNatural"[m]]]]], numbers]
+		],
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["equalRemaindersOfDivisible", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[1 <= m, Implies[Divisible["integerOfNatural"[x] - "integerOfNatural"[y], "integerOfNatural"[m]], Mod[x, m] == Mod[y, m]]]], numbers]
+		],
+		AllTrue[{"integerCases", "integerDivisibleMultiple", "divisibleOfEqualRemainders", "equalRemaindersOfDivisible", "remainderAddMultiple"}, Function[name,
+			SubsetQ[{"choice", "propositionalExtensionality", "quotientSoundness"}, Keys[TypeTheoryAxiomClosure[TypeTheoryTerm @@ {name, numbers}]]]
+		]],
+		With[{congruences = TypeTheoryEnvironment[numbers, {TypeTheoryDefinition["congruent", Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, NonNegativeIntegers]}, m > 0 && Divisible[a - b, m]]]}]},
+			TypeTheoryProof[
+				ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[1 <= m, Implies[Mod[x, m] == Mod[y, m], "congruent"[x, y, m]]]],
+				congruences,
+				{"Introduce"[x, y, m, positive, same], "Exact"["andIntroduction"[positive, "divisibleOfEqualRemainders"[x, y, m, positive, same]]]}
+			]["Goals"]
+		]
+	},
+	{True, True, True, {}},
+	TestID -> "Divisibility-of-a-difference-is-equality-of-remainders"
+]
