@@ -16,18 +16,18 @@ This tutorial downloads the statement-only `.tte` archive once, opens it lazily 
 
 ## Downloading the Archive
 
-The statement-only archive `rh-statements.tte` keeps every definition, inductive type, constructor, recursor, quotient and theorem statement in `riemannHypothesis`'s dependency cone, together with a compressed CSR dependency index, while omitting proof bodies so the file stays small enough for interactive use. Download it once into a local cache directory; a copy of another size, as a download cut short, is fetched again:
+The statement-only archive `rh-statements-481509d2.tte` keeps every definition, inductive type, constructor, recursor, quotient and theorem statement in `riemannHypothesis`'s dependency cone, together with a compressed CSR dependency index, while omitting proof bodies so the file stays small enough for interactive use. Download it once into a local cache directory; a copy of another size, as a download cut short, is fetched again:
 
 ```wl
 rhDirectory = FileNameJoin[{$UserBaseDirectory, "ApplicationData", "TypeTheory"}];
 If[! DirectoryQ[rhDirectory], CreateDirectory[rhDirectory]];
-rhFile = FileNameJoin[{rhDirectory, "rh-statements.tte"}];
-rhURL = "https://www.wolframcloud.com/obj/wolframinstitute/TypeTheoryData/rh-statements.tte";
-If[! FileExistsQ[rhFile] || FileByteCount[rhFile] =!= 773270624, URLDownload[rhURL, rhFile]];
+rhFile = FileNameJoin[{rhDirectory, "rh-statements-481509d2.tte"}];
+rhURL = "https://www.wolframcloud.com/obj/wolframinstitute/TypeTheoryData/rh-statements-481509d2.tte";
+If[! FileExistsQ[rhFile] || FileByteCount[rhFile] =!= 693856374, URLDownload[rhURL, rhFile]];
 FileByteCount[rhFile]
 ```
 
-<!-- => 773270624 -->
+<!-- => 693856374 -->
 
 ## Opening the Environment Lazily
 
@@ -46,7 +46,7 @@ Opening the entire 1.48-million-constant library takes a fraction of a second:
 Quantity[Round[openTime, 0.001], "Seconds"]
 ```
 
-<!-- => Quantity[0.127, "Seconds"] -->
+<!-- => Quantity[0.185, "Seconds"] -->
 
 ## Metadata and Constant Lookup
 
@@ -118,32 +118,86 @@ TypeTheoryType["riemannZeta", rh]
 
 <!-- => TypeTheoryTerm["Complex" -> "Complex", rh] -->
 
-## Proving New Theorems on Top of the Archive
+## Proving `RiemannHypothesis` from the Archive's Lemmas
 
 Extending a lazy [TypeTheoryEnvironment]() with a new declaration creates an overlay without copying or materializing the base archive. When the kernel checks the new theorem, it reads only the transitive statement cone of the constants the new proof mentions.
 
-Declare and check a simple theorem directly on top of `RiemannHypothesis`:
+In Levent Alpöge's development, the top-level proof chain finishes with `UpperTheory.FinalTheorems.everyCharacter` and `allChi` (which both have type `UpperTheory.EveryCharacter`, the generalized Riemann hypothesis for all Dirichlet characters), followed by `rhOfAll`, which deduces `RiemannHypothesis` from `allChi`, and `riemannHypothesis`, whose outermost proof step is `rhOfAll`. Inspecting those lemma statements decodes only their blocks:
+
+```wl
+TypeTheoryType["allChi", rh]
+```
+
+<!-- => TypeTheoryTerm["UpperTheory.EveryCharacter", rh] -->
+
+And `rhOfAll` has type `RiemannHypothesis`:
+
+```wl
+TypeTheoryType["rhOfAll", rh]
+```
+
+<!-- => TypeTheoryTerm["RiemannHypothesis", rh] -->
+
+In the statement-only archive, `rhOfAll` is recorded as an axiom of `RiemannHypothesis`. Declaring `riemannHypothesisFromLemmas` on top of `rh` with `rhOfAll` as its proof term checks the outermost step of `riemannHypothesis`'s real proof directly in the kernel without loading the rest of the 1.48-million-constant archive:
 
 ```wl
 extended = TypeTheoryEnvironment[
 	rh,
-	TypeTheoryTheorem[
-		"riemannHypothesisSelfImplies",
-		"RiemannHypothesis" -> "RiemannHypothesis",
-		Function[{Typed[h, "RiemannHypothesis"]}, h]
-	]
+	TypeTheoryTheorem["riemannHypothesisFromLemmas", "RiemannHypothesis", "rhOfAll"]
 ]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 1484706 constants -->
 
-The new theorem is checked by the kernel and can be queried alongside the base archive:
+The new theorem is checked by the kernel and has type `RiemannHypothesis`:
 
 ```wl
-TypeTheoryType["riemannHypothesisSelfImplies", extended]
+TypeTheoryType["riemannHypothesisFromLemmas", extended]
 ```
 
-<!-- => TypeTheoryTerm[Implies["RiemannHypothesis", "RiemannHypothesis"], extended] -->
+<!-- => TypeTheoryTerm["RiemannHypothesis", extended] -->
+
+Inspect the constants referenced by the proof term:
+
+```wl
+Information[TypeTheoryTerm["rhOfAll", rh], "Constants"]
+```
+
+<!-- => {"RiemannHypothesis"} -->
+
+## How the Archive Was Made
+
+The archive was produced from the exported Lean 4 proof stream (`solution.ndjson.zst`, 1,065,214,335 expression DAG nodes) without running Lean in the checking path, using [LeanLink](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink) and TypeTheory's compiled kernel:
+
+1. **Export and index the Lean 4 proof stream.** `lean4export` writes the Lean environment to `solution.ndjson.zst`, and LeanLink's standalone C tool `leanexport` indexes it into binary tables and slices the dependency cone of `riemannHypothesis` into 649 self-contained WXF shards (each carrying proof terms only for its target theorems, with earlier theorems axiomatized):
+
+```wl
+#| eval: false
+(* Shell step: index solution.ndjson.zst and cut 649 shards via LeanLink's leanexport *)
+(* leanexport convert tables < solution.ndjson                                        *)
+(* leanexport cone tables cone-rh.tsv riemannHypothesis                               *)
+(* leanexport slice-batch tables manifest.txt                                         *)
+```
+
+2. **Translate and check every cone in TypeTheory's compiled kernel.** For each shard, [LeanLink](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink) translates the WXF slice into TypeTheory core declarations (`LeanToTypeTheory` / `importExportSlice`) and checks them with `Method -> "Compiled"`, verifying zero holes and zero rewrite rules, and writing each shard's structural [Information]() `"Signature"` receipt. Across all 649 shards (1,246,092 theorems), checking and fingerprinting took 86.82 CPU-hours on Linux x86-64 with a peak single-shard memory of 14.28 GiB:
+
+```wl
+#| eval: false
+Needs["Wolfram`LeanLink`"];
+Needs["WolframInstitute`TypeTheory`"];
+
+env = LeanToTypeTheory[shardFile, Method -> "Compiled"];
+Information[env, "Holes"]        (* <||> *)
+Information[env, "RewriteRules"] (* {}   *)
+sig = Information[env, "Signature"];
+```
+
+3. **Stitch receipts and save the statement-only `.tte` archive.** A standalone stitcher checks that all 1,246,092 theorems are proved with zero fingerprint mismatches, zero topological order violations and only `{Classical.choice, Quot.sound, propext}` remaining as root axioms. Finally, the statement-only archive is written in `.tte` format with proof bodies omitted (661.7 MB on disk) so it opens lazily in a fraction of a second inside a standard desktop kernel:
+
+```wl
+#| eval: false
+Export["rh-statements-481509d2.tte", env, "TTE", "IncludeProofs" -> False]
+```
 
 ## Verification and Trust Boundary
 
