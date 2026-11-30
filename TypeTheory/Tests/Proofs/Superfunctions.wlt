@@ -618,3 +618,18 @@ VerificationTest[
 	ConstantArray[{"Proved", True}, 3],
 	TestID -> "Determine-proves-remainders-and-quotients-by-uniqueness-with-the-quotient-solved"
 ]
+
+(* induction with the environment's theorems: in the step of the exponent, a^(n + 1) is a^n a, and the remainder of
+   products with the induction hypothesis closes it; the power law also rewrites by "remainderIdempotent" at
+   Mod[Mod[a, s], s], which only an instance's right side shows; TimeConstraint scales the proof's slice *)
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[congruences, result["Proof"]]}],
+		{
+			TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a^n, s] == Mod[b^n, s]]]], congruences, TimeConstraint -> 45, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[a^n, s] == Mod[Mod[a, s]^n, s]]], congruences, TimeConstraint -> 45, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 2],
+	TestID -> "Determine-proves-the-power-laws-of-Mod-by-induction-with-the-environment's-theorems"
+]

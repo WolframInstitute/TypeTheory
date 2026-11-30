@@ -397,3 +397,36 @@ sum's law and then rewriting, two steps, and S4 makes one.
 
 Next: chains of two steps (an instance's premises by the saturation itself), the bridge lemma above, then `PrimeQ`
 decidable and the binomial lemmas. A proof by saturation is a term, not tactics, so S7 replays it by its term.
+
+**2026-11-30, lemma 3 over the natural numbers, by `TypeTheoryDetermine` alone.** S4 now also closes the steps of an
+induction:
+- The basic closer of the provers' induction ends with the saturation over the goal's context, whose binders come in any
+  order, data and hypotheses mixed.
+- A power by a successor is the product it is defined as, `a^n a`.
+- Induction tries an exponent first.
+- Where the first round of instances fails, a second round at the subterms of their conclusions adds equations to
+  rewrite with, as the new library theorem `"remainderIdempotent"`, `Mod[Mod[n, s], s] == Mod[n, s]`, at
+  `Mod[Mod[a, s], s]`.
+- A premise is proved from the forward instances that share a subterm with it, not all of them.
+- A statement the saturation failed on fails again at once.
+- `TypeTheoryDetermine`'s proof slices scale with `TimeConstraint` (S8 for those two slices).
+
+On the way, `"PolynomialReduce"` filled gigabytes in a fraction of a second on a step's goal with a dozen hypotheses.
+It listed the monomials of its cofactors as all tuples of exponents filtered by their total: 4^15 at degree 3 among 15
+atoms. Fixed in Proofs/Ring.wl, degree by degree with a cap.
+
+Measured with `TimeConstraint -> 30` on wl-build4:
+
+| Statement | Proved in |
+|---|---|
+| a congruence respects powers: `Mod[a, s] == Mod[b, s]` implies `Mod[a^n, s] == Mod[b^n, s]` | 6.4 s |
+| `Mod[a^n, s] == Mod[Mod[a, s]^n, s]` | 3.4 s |
+| a congruence respects sums | 1.1 s |
+| `Mod[n + s, s] == Mod[n, s]`, `Quotient[n + s, s] == Quotient[n, s] + 1` | 1.2 s, 1.1 s |
+| the remainder of a sum of three | 6.8 s |
+
+With the sums and products of the last progress entry, lemma 3 over the natural numbers is closed: equality of
+remainders is an equivalence by the equality's laws, and a congruence for `Plus`, `Times` and `Power`, none of it
+supplied by hand. `CongruentQ`'s form waits for the bridge. The bridge comes down to one fact about the integers,
+`integerQuotient[m k, m] == k` for every integer `k` and `1 <= m`, through the two forms of an integer, `iN[j]` and
+`-iN[j + 1]`. The integers' library has neither that case split nor the quotient of a negative number yet.

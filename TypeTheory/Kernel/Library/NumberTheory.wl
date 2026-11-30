@@ -219,5 +219,15 @@ $numberTheoryDeclarations = {
 			"Have"[hn, a b == s (s Quotient[a, s] Quotient[b, s] + Quotient[a, s] Mod[b, s] + Mod[a, s] Quotient[b, s] + Quotient[Mod[a, s] Mod[b, s], s]) + Mod[Mod[a, s] Mod[b, s], s]], "PolynomialReduce",
 			"Exact"["remainderUnique"[a b, s, s Quotient[a, s] Quotient[b, s] + Quotient[a, s] Mod[b, s] + Mod[a, s] Quotient[b, s] + Quotient[Mod[a, s] Mod[b, s], s], Mod[Mod[a, s] Mod[b, s], s], hr, hn]]
 		}
+	],
+	(* a remainder is its own remainder, by the uniqueness of the remainder with the quotient 0; the provers rewrite with
+	   it, as in Mod[a^n a, s] == Mod[Mod[a, s]^n Mod[a, s], s] *)
+	numberTheoryTheorem["remainderIdempotent",
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[Mod[n, s], s] == Mod[n, s]]],
+		{
+			"Introduce"[n, s, positive],
+			"Have"[hn, Mod[n, s] == s 0 + Mod[n, s]], "LinearArithmetic",
+			"Exact"["remainderUnique"[Mod[n, s], s, 0, Mod[n, s], "remainderLess"[n, s, positive], hn]]
+		}
 	]
 }

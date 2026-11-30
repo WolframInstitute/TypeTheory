@@ -743,7 +743,14 @@ trySpecializedBasicTacticsInner[proof_TypeTheoryProof] := Module[{attempt},
 					If[ ! FailureQ[attempt],
 						attempt,
 
-						proveFromExcludedMiddleInState[proof]
+						attempt = Quiet @ catchKernelFailure[proveFromExcludedMiddleInState[proof]];
+						If[ ! FailureQ[attempt],
+							attempt,
+
+							(* the environment's theorems over the goal's context, as an induction step's
+							   Mod[a^n a, s] == Mod[b^n b, s] by the remainder of products and the hypothesis *)
+							Quiet @ catchKernelFailure[lemmaSaturationInState[introduceAll[proof]]]
+						]
 					]
 				]
 			]
@@ -926,62 +933,113 @@ proofTimedOut[timeLimit_] := Failure["TimedOut", <|"MessageTemplate" -> "Proof s
 (*The environment's lemmas (S4)*)
 
 
-(* The environment's theorems as hypotheses. A statement ForAll[{x...}, Implies[h..., target]] is proved where its
-   target follows by arithmetic, or by rewriting, from its hypotheses and from instances of the environment's theorems,
-   found two ways. Forward, a theorem is found by the applications in its conclusion that hold all its variables and
-   have a head that is no arithmetic, Mod[n, s] of "divisionIdentity" or Mod[a + b, s] of "remainderAddition", matched
-   against the statement's subterms; its premises are proved from the hypotheses by arithmetic. Backward, a theorem
-   whose conclusion matches the target, as Mod[n, s] == r of "remainderUnique", has its other variable solved from an
-   equation among its premises, as the quotient q of n == s q + r (equationSolution); its premises are proved by
-   arithmetic from the hypotheses and the forward instances, which take the backward premises' subterms too. The proof
-   is λ x h. P[x, h, instances], P a proof of the statement with the instances as hypotheses, checked by the kernel. *)
-lemmaSaturationProof[environment_, coreStatement_, universeParameters_List] := Module[
-	{unpacked, ids, context, split, premises, target, backward, forward, forwardProved, backwardProved, conclusions, strengthened, inner},
-	unpacked = peelLeadingDataBinders[environment, <||>, coreStatement];
-	ids = unpacked["VariableIds"];
-	context = unpacked["Context"];
-	split = splitPropositionalImplication[environment, context, unpacked["Body"]];
-	premises = split["Premises"];
-	target = split["Consequent"];
+(* The environment's theorems as hypotheses. A statement ForAll[{x...}, Implies[h..., target]], its data binders and its
+   hypotheses in any order, as a goal's context has them, is proved where its target follows by arithmetic, or by
+   rewriting, from its hypotheses and from instances of the environment's theorems, found two ways. Forward, a theorem
+   is found by the applications in its conclusion that hold all its variables and have a head that is no arithmetic,
+   Mod[n, s] of "divisionIdentity" or Mod[a + b, s] of "remainderAddition", matched against the statement's subterms;
+   its premises are proved from the hypotheses by arithmetic. Backward, a theorem whose conclusion matches the target,
+   as Mod[n, s] == r of "remainderUnique", has its other variable solved from an equation among its premises, as the
+   quotient q of n == s q + r (equationSolution); its premises are proved by arithmetic from the hypotheses and the
+   forward instances that share a subterm with them, the forward instances taking the backward premises' subterms too.
+   Where that fails, a second round of forward instances at the subterms of the first round's conclusions, equations to
+   rewrite with only, as Mod[Mod[a, s], s] == Mod[a, s], is tried by rewriting. A power by a successor is the product it
+   is defined as, a^n a, in the target and the hypotheses. The proof is λ x h. P[x, h, instances], P a proof of the
+   statement with the instances as hypotheses, checked by the kernel.
+   A statement it fails on fails again at once: the provers try it on the statement and again on each goal they make of
+   it, and a store never changes; the last 64 failures are kept, by the statement with its binders' names left out. *)
+$saturationFailures = <||>
+lemmaSaturationProof[environment_, coreStatement_, universeParameters_List] := With[{key = {environment, universeParameters, namelessBinders[coreStatement]}},
+	If[ KeyExistsQ[$saturationFailures, key],
+		$saturationFailures[key],
+		With[{result = saturationProofOf[environment, coreStatement, universeParameters]},
+			If[ FailureQ[result], $saturationFailures = Append[Take[$saturationFailures, -Min[63, Length[$saturationFailures]]], key -> result]];
+			result
+		]
+	]
+]
+
+namelessBinders[term_] := ReplaceRepeated[term, dependentFunctionType[Except[None], domain_, codomain_, binder_] :> dependentFunctionType[None, domain, codomain, binder]]
+
+saturationProofOf[environment_, coreStatement_, universeParameters_List] := Module[
+	{telescope, ids, hypothesisIds, premises, target, backward, first, firstProved, backwardProved, attempt},
+	telescope = saturationTelescope[environment, <||>, coreStatement, {}, {}];
+	hypothesisIds = telescope["HypothesisIds"];
+	ids = Select[telescope["Order"], Function[id, ! MemberQ[hypothesisIds, id]]];
+	premises = Map[successorPowersUnfolded, telescope["Premises"]];
+	target = successorPowersUnfolded[telescope["Target"]];
 	backward = Take[backwardInstances[environment, target], UpTo[4]];
-	forward = Take[
+	first = Take[
 		Select[
 			lemmaInstances[environment, Join[{target}, premises, Catenate[Map[Function[instance, instance["Premises"]], backward]]]],
 			Function[instance, atomicConclusionQ[instance["Conclusion"]]]
 		],
 		UpTo[16]
 	];
-	forwardProved = provedInstances[forward, Function[premise, premiseProof[environment, context, ids, premises, premise, universeParameters, {"Assumption", "LinearArithmetic"}]]];
-	backwardProved = With[{hypotheses = Join[premises, Map[Function[instance, instance["Conclusion"]], forwardProved]]},
-		provedInstances[backward, Function[premise, premiseProof[environment, context, ids, hypotheses, premise, universeParameters, {"Assumption", "LinearArithmetic", "PolynomialReduce"}]]]
-	];
-	conclusions = Map[Function[instance, instance["Conclusion"]], Join[forwardProved, backwardProved]];
-	If[ conclusions === {} || MatchQ[weakHeadNormalForm[environment, context, target], dependentFunctionType[_, domain_, _, _] /; ! TrueQ[Quiet[propositionQ[environment, context, domain]]]],
+	firstProved = provedInstances[first, Function[premise, premiseProof[environment, telescope["Context"], ids, premises, <||>, premise, universeParameters, {"Assumption", "LinearArithmetic"}]]];
+	backwardProved = provedInstances[backward, Function[premise,
+		premiseProof[environment, telescope["Context"], ids, premises, relevantConclusions[firstProved, premise], premise, universeParameters, {"Assumption", "LinearArithmetic", "PolynomialReduce"}]
+	]];
+	If[ firstProved === {} && backwardProved === {} || MatchQ[weakHeadNormalForm[environment, telescope["Context"], target], dependentFunctionType[_, domain_, _, _] /; ! TrueQ[Quiet[propositionQ[environment, telescope["Context"], domain]]]],
 		Failure["NoLemmaInstances", <||>],
-		strengthened = makeDependentFunctionType[context, ids, Fold[Function[{rest, premise}, coreImplication[premise, rest]], target, Reverse[Join[premises, conclusions]]]];
-		inner = saturatedFinish[environment, strengthened, universeParameters, Length[ids], Length[premises], conclusions];
+		attempt = saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, firstProved, backwardProved, {"Assumption", "Rewrite", "LinearArithmetic", "PolynomialReduce"}];
+		If[ ! FailureQ[attempt],
+			attempt,
+			With[
+				{
+					second = provedInstances[
+						Take[
+							Select[
+								lemmaInstances[environment, Map[Function[instance, instance["Conclusion"]], Join[firstProved, backwardProved]]],
+								Function[instance, rewritingEquationQ[instance["Conclusion"]] && ! MemberQ[Map[Function[known, known["Conclusion"]], firstProved], instance["Conclusion"]]]
+							],
+							UpTo[8]
+						],
+						Function[premise, premiseProof[environment, telescope["Context"], ids, premises, <||>, premise, universeParameters, {"Assumption", "LinearArithmetic"}]]
+					]
+				},
+				If[ second === {},
+					attempt,
+					saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, Join[firstProved, second], backwardProved, {"Rewrite"}]
+				]
+			]
+		]
+	]
+]
+
+(* The statement proved with the instances as further hypotheses, by the finishers given, and the proof of the
+   statement itself, checked by the kernel, or a Failure *)
+saturationAttempt[environment_, coreStatement_, universeParameters_, telescope_, ids_, premises_, target_, forwardProved_, backwardProved_, finishers_List] := With[
+	{context = telescope["Context"], conclusions = Map[Function[instance, instance["Conclusion"]], Join[forwardProved, backwardProved]]},
+	With[
+		{inner = saturatedFinish[
+			environment,
+			makeDependentFunctionType[context, ids, Fold[Function[{rest, premise}, coreImplication[premise, rest]], target, Reverse[Join[premises, conclusions]]]],
+			universeParameters,
+			Length[ids],
+			Length[premises],
+			conclusions,
+			finishers
+		]},
 		If[ FailureQ[inner],
 			inner,
-			With[{hypothesisIds = Table[freshFreeVariable[], Length[premises]]},
-				With[
-					{
-						full = Fold[Function[{current, pair}, extendContext[current, First[pair], HoldComplete["h"], Last[pair], "Explicit"]], context, Transpose[{hypothesisIds, premises}]],
-						locals = Join[Map[freeVariable, ids], Map[freeVariable, hypothesisIds]],
-						state = newProofState[environment, coreStatement, universeParameters]
-					},
-					With[{forwardTerms = Map[Function[instance, instanceTerm[instance, locals]], forwardProved]},
-						verifyProofInKernel[
-							environment,
-							coreStatement,
-							universeParameters,
-							proofState @ solveGoal[First[state], First[First[state]["Goals"]],
-								makeLambda[
-									full,
-									Join[ids, hypothesisIds],
-									makeApplication[completedProofTerm[inner], Join[locals, forwardTerms, Map[Function[instance, instanceTerm[instance, Join[locals, forwardTerms]]], backwardProved]]]
-								],
-								{}
-							]
+			With[
+				{
+					locals = Join[Map[freeVariable, ids], Map[freeVariable, telescope["HypothesisIds"]]],
+					state = newProofState[environment, coreStatement, universeParameters]
+				},
+				With[{forwardTerms = Map[Function[instance, instanceTerm[instance, locals, {}]], forwardProved]},
+					verifyProofInKernel[
+						environment,
+						coreStatement,
+						universeParameters,
+						proofState @ solveGoal[First[state], First[First[state]["Goals"]],
+							makeLambda[
+								context,
+								telescope["Order"],
+								makeApplication[completedProofTerm[inner], Join[locals, forwardTerms, Map[Function[instance, instanceTerm[instance, locals, forwardTerms]], backwardProved]]]
+							],
+							{}
 						]
 					]
 				]
@@ -990,12 +1048,55 @@ lemmaSaturationProof[environment_, coreStatement_, universeParameters_List] := M
 	]
 ]
 
-(* the instance's proof: the theorem at its arguments and, at its premises' places, their proofs at the arguments given,
-   the locals and, for a backward instance, the forward instances' proofs *)
-instanceTerm[instance_Association, arguments_List] := makeApplication[
+(* The binders of a statement, in their order, data and hypotheses, up to its target: a hypothesis on which the rest
+   depends ends them *)
+saturationTelescope[environment_, context_, term_, order_List, premises_List] := Replace[weakHeadNormalForm[environment, context, term], {
+	dependentFunctionType[_, domain_, codomain_, _] /; TrueQ[Quiet[propositionQ[environment, context, domain]]] && looseBoundRange[codomain] == 0 :> With[{id = freshFreeVariable[]},
+		saturationTelescope[environment, extendContext[context, id, HoldComplete["h"], domain, "Explicit"], codomain, Append[order, id], Append[premises, id -> domain]]
+	],
+	dependentFunctionType[name_, domain_, codomain_, binder_] /; ! TrueQ[Quiet[propositionQ[environment, context, domain]]] :> With[{id = freshFreeVariable[]},
+		saturationTelescope[environment, extendContext[context, id, name, domain, binder], betaNormalize[instantiateBoundVariable[codomain, freeVariable[id]]], Append[order, id], premises]
+	],
+	_ :> <|"Context" -> context, "Order" -> order, "HypothesisIds" -> Keys[premises], "Premises" -> Values[premises], "Target" -> term|>
+}]
+
+(* a power by a successor as the product it is defined as, Power[a, successor[n]] as a^n a *)
+successorPowersUnfolded[term_] := ReplaceRepeated[
+	term,
+	application[application[constantReference[HoldComplete[Power], _], base_], application[constantReference[HoldComplete["successor"], _], exponent_]] :>
+		With[{product = coreNaturalTimes[coreNaturalPower[base, exponent], base]}, product /; True]
+]
+
+(* the first goal closed by the environment's theorems over its context, a proof state, or a Failure *)
+lemmaSaturationInState[proof_TypeTheoryProof] := With[{data = First[proof]},
+	If[ data["Goals"] === {},
+		proof,
+		With[{goal = First[data["Goals"]]},
+			With[{current = currentGoal[data, goal]},
+				With[{ids = Keys[current["Context"]]},
+					With[{saturated = lemmaSaturationProof[data["Environment"], makeDependentFunctionType[current["Context"], ids, current["Type"]], data["UniverseParameters"]]},
+						If[ FailureQ[saturated],
+							saturated,
+							proofState @ solveGoal[data, goal, makeApplication[completedProofTerm[saturated], Map[freeVariable, ids]], {}]
+						]
+					]
+				]
+			]
+		]
+	]
+]
+
+(* the instance's proof: the theorem at its arguments and, at its premises' places, their proofs at the locals and the
+   proofs of the forward instances each used *)
+instanceTerm[instance_Association, locals_List, forwardTerms_List] := makeApplication[
 	coreConstant[instance["Lemma"]],
 	Fold[
-		Function[{terms, slot}, Append[terms, Replace[slot, {{"Data", term_} :> term, {"Premise", k_Integer} :> makeApplication[Extract[instance["PremiseProofs"], k], arguments]}]]],
+		Function[{terms, slot}, Append[terms, Replace[slot, {
+			{"Data", term_} :> term,
+			{"Premise", k_Integer} :> With[{proof = Extract[instance["PremiseProofs"], k]},
+				makeApplication[proof["Term"], Join[locals, Map[Function[index, Extract[forwardTerms, index]], proof["Forward"]]]]
+			]
+		}]]],
 		{},
 		instance["Slots"]
 	]
@@ -1011,14 +1112,29 @@ provedInstances[instances_List, prove_] := With[
 	]
 ]
 
-(* a proof of ForAll[{x...}, Implies[h..., premise]] by the first of the tactics that proves it, each tried only when
-   those before it fail: its term, applied to the locals later, or a Failure *)
-premiseProof[environment_, context_, ids_, hypotheses_, premise_, universeParameters_, tactics_List] := With[
-	{statement = makeDependentFunctionType[context, ids, Fold[Function[{rest, hypothesis}, coreImplication[hypothesis, rest]], premise, Reverse[hypotheses]]]},
+(* the conclusions of the instances that share a subterm of a lemma's head with the term, by their positions *)
+relevantConclusions[instances_List, term_] := With[{sites = triggerSites[term]},
+	Association[Select[
+		MapIndexed[Function[{instance, position}, First[position] -> instance["Conclusion"]], instances],
+		Function[rule, Intersection[triggerSites[Last[rule]], sites] =!= {}]
+	]]
+]
+
+(* the applications of heads that find lemmas among the subterms *)
+triggerSites[term_] := DeleteDuplicates[Cases[term, site_application /; triggerHeadQ[First[applicationSpine[site]]], {0, Infinity}]]
+
+(* A proof of ForAll[{x...}, Implies[h..., c..., premise]], the c the conclusions of the forward instances given by
+   their positions, by the first of the tactics that proves it, each tried only when those before it fail:
+   <|"Term" -> its term, "Forward" -> the positions|>, the term applied to the locals and those instances' proofs
+   later, or a Failure *)
+premiseProof[environment_, context_, ids_, premises_, forward_Association, premise_, universeParameters_, tactics_List] := With[
+	{statement = makeDependentFunctionType[context, ids, Fold[Function[{rest, hypothesis}, coreImplication[hypothesis, rest]], premise, Reverse[Join[premises, Values[forward]]]]]},
 	With[{introduced = introduceAll[newProofState[environment, statement, universeParameters]]},
 		Replace[
 			firstClosedState[Map[Function[tactic, Function[Quiet[catchKernelFailure[TypeTheoryTactic[tactic][introduced]]]]], tactics]],
-			state_TypeTheoryProof :> With[{verified = verifyProofInKernel[environment, statement, universeParameters, state]}, If[FailureQ[verified], verified, completedProofTerm[verified]]]
+			state_TypeTheoryProof :> With[{verified = verifyProofInKernel[environment, statement, universeParameters, state]},
+				If[FailureQ[verified], verified, <|"Term" -> completedProofTerm[verified], "Forward" -> Keys[forward]|>]
+			]
 		]
 	]
 ]
@@ -1121,12 +1237,13 @@ coreOfAlgebra[polynomial_] := Replace[polynomial, {
 	Power[base_, k_Integer] :> Fold[Function[{total, unused}, coreNaturalTimes[total, coreOfAlgebra[base]]], coreOfAlgebra[base], Range[k - 1]]
 }]
 
-(* The strengthened statement after its binders are introduced: by rewriting and reflexivity, or by arithmetic, the first
-   that closes it, each tried only when those before it fail. The rewriting takes the instances' equations whose left side
-   is the application of a lemma's head, as Mod[a + b, s] == ..., then the hypotheses' equations, each where it
-   applies; an instance as the division identity a + b == s Quotient[a + b, s] + Mod[a + b, s] would rewrite a sum
-   everywhere, and only arithmetic uses it. *)
-saturatedFinish[environment_, statement_, universeParameters_, dataCount_Integer, premiseCount_Integer, conclusions_List] := With[
+(* The strengthened statement after its binders are introduced, by the first of the finishers that closes it, each tried
+   only when those before it fail: "Assumption", where a backward instance is the target; "Rewrite", rewriting and
+   reflexivity; "LinearArithmetic"; "PolynomialReduce". The rewriting takes the instances' equations whose left side is
+   the application of a lemma's head, as Mod[a + b, s] == ..., then the hypotheses' equations, each where it applies; an
+   instance as the division identity a + b == s Quotient[a + b, s] + Mod[a + b, s] would rewrite a sum everywhere, and
+   only arithmetic uses it. *)
+saturatedFinish[environment_, statement_, universeParameters_, dataCount_Integer, premiseCount_Integer, conclusions_List, finishers_List] := With[
 	{names = Table[Symbol["WolframInstitute`TypeTheory`Proofs`Superfunctions`Private`saturated" <> IntegerString[k]], {k, dataCount + premiseCount + Length[conclusions]}]},
 	With[
 		{
@@ -1139,21 +1256,21 @@ saturatedFinish[environment_, statement_, universeParameters_, dataCount_Integer
 		If[ ! MatchQ[introduced, _TypeTheoryProof],
 			Failure["NoIntroduction", <||>],
 			Replace[
-				firstClosedState[{
-					(* a backward instance is the target *)
-					Function[Quiet[catchKernelFailure[TypeTheoryTactic["Assumption"][introduced]]]],
-					(* a rewrite that leaves both sides the same closes the goal itself *)
-					Function[Replace[
-						Fold[
-							Function[{state, name}, Replace[Quiet[catchKernelFailure[TypeTheoryTactic["Rewrite", name][state]]], Except[_TypeTheoryProof] -> state]],
-							introduced,
-							rewrites
-						],
-						state_TypeTheoryProof /; state["Goals"] =!= {} :> Quiet[catchKernelFailure[TypeTheoryTactic["Reflexivity"][state]]]
-					]],
-					Function[Quiet[catchKernelFailure[TypeTheoryTactic["LinearArithmetic"][introduced]]]],
-					Function[Quiet[catchKernelFailure[TypeTheoryTactic["PolynomialReduce"][introduced]]]]
-				}],
+				firstClosedState[Map[
+					Function[finisher, Replace[finisher, {
+						"Rewrite" :> Function[Replace[
+							Fold[
+								Function[{state, name}, Replace[Quiet[catchKernelFailure[TypeTheoryTactic["Rewrite", name][state]]], Except[_TypeTheoryProof] -> state]],
+								introduced,
+								rewrites
+							],
+							(* a rewrite that leaves both sides the same closes the goal itself *)
+							state_TypeTheoryProof /; state["Goals"] =!= {} :> Quiet[catchKernelFailure[TypeTheoryTactic["Reflexivity"][state]]]
+						]],
+						tactic_String :> Function[Quiet[catchKernelFailure[TypeTheoryTactic[tactic][introduced]]]]
+					}]],
+					finishers
+				]],
 				state_TypeTheoryProof :> verifyProofInKernel[environment, statement, universeParameters, state]
 			]
 		]
@@ -1176,7 +1293,7 @@ atomicConclusionQ[conclusion_] := ! MatchQ[conclusion, _dependentFunctionType] &
 
 (* The instances of the environment's theorems at the terms' subterms, distinct: each <|"Lemma" -> name, "Slots" ->
    {{"Data", term} | {"Premise", k}, ...}, "Premises" -> {premise, ...}, "Conclusion" -> conclusion|> *)
-lemmaInstances[environment_, terms_List] := With[{sites = DeleteDuplicates[Cases[terms, site_application /; triggerHeadQ[First[applicationSpine[site]]], {0, Infinity}]]},
+lemmaInstances[environment_, terms_List] := With[{sites = triggerSites[terms]},
 	DeleteDuplicatesBy[
 		Catenate[Map[
 			Function[lemma, Catenate[Map[
@@ -2167,6 +2284,8 @@ tryNaturalInductionProof[state_TypeTheoryProof] := Module[
 		current = currentGoal[data, goal];
 		env = data["Environment"];
 		natVars = Select[Keys[current["Context"]], Function[id, naturalNumberTypeQ[env, current["Context"], current["Context"][id]["Type"]]]];
+		(* an exponent first: a^n unfolds at the successor of n, and induction on the base of a power rarely helps *)
+		natVars = Join[Select[natVars, Function[id, exponentVariableQ[current["Type"], id]]], Select[natVars, Function[id, ! exponentVariableQ[current["Type"], id]]]];
 		If[ natVars === {},
 			Failure["NoNaturalVariables", <||>],
 
@@ -2193,6 +2312,9 @@ tryNaturalInductionProof[state_TypeTheoryProof] := Module[
 		]
 	]
 ]
+
+(* whether the variable is an exponent of a power in the term *)
+exponentVariableQ[term_, id_Integer] := ! FreeQ[term, application[application[constantReference[HoldComplete[Power | "integerPower" | "rationalPower"], _], _], freeVariable[id]]]
 
 runInductionOnVar[proof_TypeTheoryProof, varId_Integer] := Module[{data, goal, current, varName, indState},
 	data = First[proof];
@@ -2335,7 +2457,8 @@ determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_,
 			(* 3. Positive proof portfolio *)
 			result = If[ useHeuristicQ[methodOpt] && ! deadlineExceededQ[],
 				reportProgress["Running proof portfolio...", 0.45];
-				With[{pos = enhancedProveCore[environment, coreStmt, uParams, remainingBudget[Min[6, timeBudget / 2]]]},
+				(* the slice scales with TimeConstraint, 6 s at its default *)
+				With[{pos = enhancedProveCore[environment, coreStmt, uParams, remainingBudget[Min[budgetScaled[6], timeBudget / 2]]]},
 					If[ ! FailureQ[pos],
 						determineResult["Proved", surfaceTerm, pos, None, extractWitnessFromProof[environment, coreStmt, pos], None, compDecidable, "Portfolio", <||>],
 						None
@@ -2349,7 +2472,7 @@ determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_,
 				(* 4. Negative proof portfolio *)
 				result = If[ useHeuristicQ[methodOpt] && ! deadlineExceededQ[],
 					reportProgress["Running refutation portfolio...", 0.62];
-					With[{neg = enhancedProveCore[environment, negStmt, uParams, remainingBudget[Min[5, timeBudget / 3]]]},
+					With[{neg = enhancedProveCore[environment, negStmt, uParams, remainingBudget[Min[budgetScaled[5], timeBudget / 3]]]},
 						If[ ! FailureQ[neg],
 							determineResult["Refuted", surfaceTerm, neg, extractCounterexampleFromProof[environment, coreStmt, neg], None, None, compDecidable, "NegationPortfolio", <||>],
 							None

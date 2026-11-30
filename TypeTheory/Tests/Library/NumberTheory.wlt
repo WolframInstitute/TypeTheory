@@ -128,10 +128,14 @@ VerificationTest[
 			TypeTheoryType[TypeTheoryTerm["remainderMultiplication", numbers]],
 			TypeTheoryTerm[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[a b, s] == Mod[Mod[a, s] Mod[b, s], s]]], numbers]
 		],
-		AllTrue[{"quotientUnique", "remainderUnique", "remainderAddition", "remainderMultiplication"}, Function[name,
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["remainderIdempotent", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[Mod[n, s], s] == Mod[n, s]]], numbers]
+		],
+		AllTrue[{"quotientUnique", "remainderUnique", "remainderAddition", "remainderMultiplication", "remainderIdempotent"}, Function[name,
 			SubsetQ[{"choice", "propositionalExtensionality", "quotientSoundness"}, Keys[TypeTheoryAxiomClosure[TypeTheoryTerm @@ {name, numbers}]]]
 		]]
 	},
-	{True, True, True},
+	{True, True, True, True},
 	TestID -> "Quotient-and-remainder-are-unique-and-the-remainder-respects-sums-and-products"
 ]
