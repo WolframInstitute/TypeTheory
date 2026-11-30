@@ -5,6 +5,14 @@ Each entry names the versions released in that week; releases are tagged `v<vers
 `git log v0.38.0..v0.39.0` gives the commits of one. An entry is a summary, not a list of commits: several
 commits and releases that build one feature are one line.
 
+## 2026-W49 (November 30 to December 6), in progress
+
+Version 0.65.1.
+
+### Documentation
+
+- **Six guides instead of one, every listing dashed.** The TypeTheory guide's sixteen sections become six guides it links, as PureMath's are: Terms and Environments, Checking and Computing, Proofs, The Prelude, Integers, Rationals and Machine Integers, and Homotopy and Cubical Type Theory. Every function listing shows a long dash between its names and its description, those that list the names of constants too (issue #2).
+
 ## 2026-W48 (November 23 to 29), in progress
 
 Versions 0.60.1 to 0.65.0.
