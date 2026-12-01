@@ -42,3 +42,25 @@ VerificationTest[
 	{True, True, True},
 	TestID -> "Rules-give-their-settings-both-ways"
 ]
+
+(* TypeTheorySignature gives what Information[env, "Signature"] gives, and a constant's hash in it by its name, held, a
+   string or a symbol; a theorem's hash is that of an axiom of its statement, and a name not declared is a failure *)
+VerificationTest[
+	With[
+		{
+			withTheorem = Append[prelude, TypeTheoryTheorem[signatureClaim, 2 + 2 == 4, "equalityReflexivity"[4]]],
+			withAxiom = Append[prelude, TypeTheoryAxiom[signatureClaim, 2 + 2 == 4]]
+		},
+		{
+			TypeTheorySignature[withTheorem] === Information[withTheorem, "Signature"],
+			TypeTheorySignature[withTheorem, signatureClaim] === TypeTheorySignature[withTheorem]["Records"][HoldComplete[signatureClaim]],
+			TypeTheorySignature[withTheorem, signatureClaim] === TypeTheorySignature[withAxiom, signatureClaim],
+			Block[{signatureClaim = 5}, TypeTheorySignature[withTheorem, signatureClaim]] === TypeTheorySignature[withTheorem, signatureClaim],
+			TypeTheorySignature[prelude, "equalityReflexivity"] === TypeTheorySignature[prelude]["Records"][HoldComplete["equalityReflexivity"]],
+			MatchQ[TypeTheorySignature[prelude, "equalityReflexivity"], {_Integer, _Integer, _Integer, _Integer}],
+			MatchQ[TypeTheorySignature[prelude, signatureUndeclared], Failure["UnknownConstant", _]]
+		}
+	],
+	{True, True, True, True, True, True, True},
+	TestID -> "TypeTheorySignature-gives-the-signature-and-a-constants-hash-by-name"
+]

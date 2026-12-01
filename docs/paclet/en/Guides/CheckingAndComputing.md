@@ -20,6 +20,7 @@ Types, checking, axiom closures, formalizing Wolfram Language functions, and com
 - [TypeTheoryType]() — the type of a term
 - [TypeTheoryCheck]() — a term checked against a type, or a whole environment checked again
 - [TypeTheoryAxiomClosure]() — the axioms a term rests on
+- [TypeTheorySignature]() — the signature of an environment, each constant's structural hash, a theorem's as an axiom of its statement: environments that state the same constants have the same one
 - [TypeTheoryProofTree]() — the natural-deduction derivation of a proof of propositional logic, drawn
 - [TypeTheoryFormalize]() — the declarations that make a Wolfram Language function a constant: a definition where its definitions translate, an axiom it computes otherwise
 - [Expressions]() — the expressions of the Wolfram Language, written as they are, as `a + b c`, `Unevaluated[e]` keeping one from computing, with [Atoms](), `"atom"`, [Construct](), [Arguments]() and [ExpressionEvaluate](), all in the prelude, where [Replace](), [ReplaceList](), [ReplaceAll]() and [ReplaceRepeated]() rewrite with rules translated to matches

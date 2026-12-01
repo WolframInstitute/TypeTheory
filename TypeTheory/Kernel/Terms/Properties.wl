@@ -5,8 +5,26 @@ Properties: what object[property] and Information[object, property] give of a te
 constant and rules, outside Checking/, whose files are all trusted sources. Each property is read from what the kernel
 checks or keeps, through its package-scoped functions; the properties that audit a term, its "AxiomClosure" and its
 "Holes", stay in Checking/Queries.wl, and so does what the kernel itself reads, as rules[setting]. So a change here
-leaves the kernel's hash, and every saved environment, as they are.
+leaves the kernel's hash, and every saved environment, as they are. TypeTheorySignature gives an environment's
+signature, which Checking/Queries.wl computes, as a function of its own.
 *)
+
+
+(* ::Section:: *)
+(*PackageExported*)
+
+
+PackageExported[TypeTheorySignature]
+
+
+(* ::Section:: *)
+(*Usage Messages*)
+
+
+TypeTheorySignature::usage = "TypeTheorySignature[env] gives the signature of the environment env, as Information[env, \"Signature\"] does: \
+<|\"Rules\" -> rules, \"NaturalNumbers\" -> numbers, \"Records\" -> <|HoldComplete[name] -> hash, ...|>|>, the structural hash of each constant in \
+the order the constants were declared, a theorem's hash being that of an axiom of its statement. \
+TypeTheorySignature[env, name] gives the structural hash of the constant name, a list of four integers."
 
 
 (* ::Section:: *)
@@ -36,6 +54,29 @@ TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Expression"] := Ty
    its type and term are terms of it *)
 (environment : TypeTheoryEnvironment[_Symbol])[name_] /; environmentQ[environment] :=
 	rememberDisplayEnvironment[declarationOf[environment, HoldComplete[name], "Display"], environment]
+
+
+(* ::Subsection:: *)
+(*An environment's signature*)
+
+
+(* the signature Information gives (Checking/Queries.wl), and a constant's hash in it by the constant's name, held as
+   names are: two environments whose signatures agree name by name and in order state the same constants, so a
+   theorem proved in one is a theorem of the other's statement. A constant's hash is read from the whole signature, as
+   Information computes it, so that the two never differ. *)
+SetAttributes[TypeTheorySignature, HoldRest]
+
+TypeTheorySignature[environment : TypeTheoryEnvironment[_Symbol]] := Information[environment, "Signature"]
+
+TypeTheorySignature[environment : TypeTheoryEnvironment[_Symbol], name_] := catchKernelFailure @ With[
+	{signature = Information[environment, "Signature"]},
+	If[ FailureQ[signature],
+		signature,
+		With[{hash = Lookup[signature["Records"], Key[HoldComplete[name]], Missing["UnknownConstant"]]},
+			If[MissingQ[hash], kernelFailure["UnknownConstant", "`1` is not declared.", {HoldForm[name]}], hash]
+		]
+	]
+]
 
 
 (* ::Subsection:: *)

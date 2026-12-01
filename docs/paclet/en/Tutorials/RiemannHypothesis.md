@@ -179,7 +179,7 @@ The archive was produced from the exported Lean 4 proof stream (`solution.ndjson
 (* leanexport slice-batch tables manifest.txt                                         *)
 ```
 
-2. **Translate and check every cone in TypeTheory's compiled kernel.** For each shard, [LeanLink](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink) translates the WXF slice into TypeTheory core declarations (`LeanToTypeTheory` / `importExportSlice`) and checks them with `Method -> "Compiled"`, verifying zero holes and zero rewrite rules, and writing each shard's structural [Information]() `"Signature"` receipt. Across all 649 shards (1,246,092 theorems), checking and fingerprinting took 86.82 CPU-hours on Linux x86-64 with a peak single-shard memory of 14.28 GiB:
+2. **Translate and check every cone in TypeTheory's compiled kernel.** For each shard, [LeanLink](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink) translates the WXF slice into TypeTheory core declarations (`LeanToTypeTheory` / `importExportSlice`) and checks them with `Method -> "Compiled"`, verifying zero holes and zero rewrite rules, and writing each shard's signature, as [TypeTheorySignature]() gives it, as its receipt. Across all 649 shards (1,246,092 theorems), checking and fingerprinting took 86.82 CPU-hours on Linux x86-64 with a peak single-shard memory of 14.28 GiB:
 
 ```wl
 #| eval: false
@@ -189,7 +189,7 @@ Needs["WolframInstitute`TypeTheory`"];
 env = LeanToTypeTheory[shardFile, Method -> "Compiled"];
 Information[env, "Holes"]        (* <||> *)
 Information[env, "RewriteRules"] (* {}   *)
-sig = Information[env, "Signature"];
+sig = TypeTheorySignature[env];
 ```
 
 3. **Stitch receipts and save the statement-only `.tte` archive.** A standalone stitcher checks that all 1,246,092 theorems are proved with zero fingerprint mismatches, zero topological order violations and only `{Classical.choice, Quot.sound, propext}` remaining as root axioms. Finally, the statement-only archive is written in `.tte` format with proof bodies omitted (661.7 MB on disk) so it opens lazily in a fraction of a second inside a standard desktop kernel:
@@ -209,7 +209,7 @@ Since Levent Alpöge's original Lean 4 release on November 20, 2026 (15,531,759 
 | `grh-lean` readable (Nov 25) | 299,902 (803 files) | 222,109 | 177,369 / 177,369 (100%) | 6.63 | 4.46 GiB | `1130860710,790290930,425220180,1184700563` |
 | `grh-lean` compact (Nov 25) | 76,149 (794 files) | 209,630 | 165,578 / 165,581 (99.998%) | 5.24 | 5.04 GiB | `1130860710,790290930,425220180,1184700563` |
 
-Across all three editions, the structural [Information]() `"Signature"` fingerprint of `riemannHypothesis` is identical bit-for-bit, confirming that every edition proves the same Mathlib statement `RiemannHypothesis`. Both the original release and the `readable` edition are verified at 100% with zero holes, zero rewrite rules, zero fingerprint mismatches and only `{Classical.choice, Quot.sound, propext}` as root axioms; compressing to `readable` cuts constant count by 6.7x, worker CPU-hours by 13.1x and peak memory by 3.2x. In the `compact` edition, 165,578 of 165,581 theorems (including `riemannHypothesis`) pass under `TypeTheory 0.65.0` in 5.24 CPU-hours, with three isolated single-theorem shards remaining under investigation.
+Across all three editions, the structural fingerprint of `riemannHypothesis`, <code>[TypeTheorySignature]()[*env*, "riemannHypothesis"]</code>, is identical bit-for-bit, confirming that every edition proves the same Mathlib statement `RiemannHypothesis`. Both the original release and the `readable` edition are verified at 100% with zero holes, zero rewrite rules, zero fingerprint mismatches and only `{Classical.choice, Quot.sound, propext}` as root axioms; compressing to `readable` cuts constant count by 6.7x, worker CPU-hours by 13.1x and peak memory by 3.2x. In the `compact` edition, 165,578 of 165,581 theorems (including `riemannHypothesis`) pass under `TypeTheory 0.65.0` in 5.24 CPU-hours, with three isolated single-theorem shards remaining under investigation.
 
 ## Verification and Trust Boundary
 
@@ -219,4 +219,4 @@ Every one of the 1,246,092 theorems in the exported Lean 4 development of Levent
 - `Quot.sound`
 - `propext`
 
-Because a statement-only `.tte` omits proof bodies, it marks stripped theorems as axioms while preserving the exact structural [Information]() `"Signature"` of every constant, so each theorem's statement fingerprint matches the full proof-checked receipts bit-for-bit.
+Because a statement-only `.tte` omits proof bodies, it marks stripped theorems as axioms while preserving the exact structural signature of every constant, as [TypeTheorySignature]() gives it, so each theorem's statement fingerprint matches the full proof-checked receipts bit-for-bit.
