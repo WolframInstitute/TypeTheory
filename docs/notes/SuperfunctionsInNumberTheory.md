@@ -578,3 +578,24 @@ The 10 left in `"NumberTheory"`: absorption, the uniqueness of the quotient and 
 the five theorems of the bridge to the integers. Next for absorption: a split at a recursion site where nothing makes the
 variable positive, and a theorem with an arithmetic left side found by its applications of a lemma's head, for the
 cofactor search to combine.
+
+**Absorption by `TypeTheoryDetermine`.** With `TimeConstraint -> 60` in the library's environment before it,
+`"binomialAbsorption"` is proved in 15 to 25 s. The proof is induction on `n` for every `k`, with a split on `k` in the
+step. It needed four general capabilities:
+- **A split without positivity.** A natural variable at a recursion site is split also where nothing makes it positive,
+  and its case 0 is proved, not refuted.
+- **Arithmetic left sides found inside.** A theorem whose left side is arithmetic is also found by its applications of a
+  lemma's head, as the induction hypothesis `(k + 1) Binomial[n + 1, k + 1] == ...` at `Binomial[n + 1, j + 1]`.
+- **The cofactor search.** Where the target's sides are equal as polynomials given the equations of the hypotheses and
+  instances, by a Groebner basis, the saturation attempts it by `"PolynomialReduce"`. Absorption's step is such a
+  combination, of Pascal's rule twice and the hypothesis at `j` and `j + 1`, with the cofactors `j + 2` and `n + 1`.
+- **One form for sums.** A sum of a term and numbers is the term and one number, `(x + 1) + 1` as `x + 2`, and `k + 1`
+  matches `x + 2` with `k == x + 1`.
+
+One bug found on the way: an instance taken at a site under a binder, as Pascal's rule inside the hypothesis
+`ForAll[k, ...]`, held a loose bound variable, and the kernel refused every proof built with it. Sites under such binders
+are left out now. With `TimeConstraint -> 30` the counts stay 14, 40 and 69, since absorption needs the longer budget.
+Euclid's lemma is not proved even with `TimeConstraint -> 300`. Its parts are: the remainder of a factor,
+`Mod[a b, p] == 0` implies `Mod[Mod[a, p] b, p] == 0`, proved now by rewriting and the cofactor search; and
+`Not[Mod[a, p] == 0]` implies `1 <= Mod[a, p]`, by an order's totality. Their composition through the cancellation, with
+`Mod[a, p]` for the unit, is not found yet.

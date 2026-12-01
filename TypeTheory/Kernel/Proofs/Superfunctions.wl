@@ -1495,9 +1495,17 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 			Function[If[ closure === {},
 				Failure["NoForwardInstances", <||>],
 				With[{driven = drivenOnce[]},
-					If[ polynomialConsequenceQ[target, Join[premises, Map[Function[instance, instance["Conclusion"]], driven]]],
-						saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, driven, {}, {"PolynomialReduce"}],
-						Failure["NotAPolynomialConsequence", <||>]
+					With[{equations = Join[premises, Map[Function[instance, instance["Conclusion"]], driven]]},
+						Which[
+							polynomialConsequenceQ[target, equations],
+								saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, driven, {}, {"PolynomialReduce"}],
+							(* or the target as rewriting leaves it, the remainders inside it reduced: Mod[Mod[a, p] b, p] as
+							   Mod[Mod[a, p] Mod[b, p], p], which the remainder of a product a b equals *)
+							polynomialConsequenceQ[simulatedRewrite[target, premises, driven], equations],
+								saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, driven, {}, {"RewritePolynomialReduce"}],
+							True,
+								Failure["NotAPolynomialConsequence", <||>]
+						]
 					]
 				]
 			]],
@@ -2116,12 +2124,14 @@ saturatedFinish[environment_, statement_, universeParameters_, dataCount_Integer
 						(* "RewriteReversed", the instances in the other order, where two rewrite the same subterm, as a
 						   definition's successor rule and a Pascal rule; the pass again while it changes the goal, four
 						   times at most, since a rewrite late in a pass makes the subterm of one earlier *)
-						rewrite : "Rewrite" | "RewriteReversed" :> Function[Replace[
+						(* "RewritePolynomialReduce", the pass in order and then the cofactor search among the closers, where
+						   the rewritten target follows from the equations as polynomials *)
+						rewrite : "Rewrite" | "RewriteReversed" | "RewritePolynomialReduce" :> Function[Replace[
 							FixedPoint[
 								Function[current, Fold[
 									Function[{state, name}, rewrittenBy[rewrittenBy[state, {name}], hypothesisRewrites]],
 									current,
-									instanceRewrites[If[rewrite === "Rewrite", Identity, Reverse]]
+									instanceRewrites[If[rewrite === "RewriteReversed", Reverse, Identity]]
 								]],
 								rewrittenBy[introduced, hypothesisRewrites],
 								4,
@@ -2129,7 +2139,7 @@ saturatedFinish[environment_, statement_, universeParameters_, dataCount_Integer
 							],
 							state_TypeTheoryProof /; ! goalsClosedQ[state] :> firstClosedState[Map[
 								Function[tactic, Function[Quiet[catchKernelFailure[TypeTheoryTactic[tactic][state]]]]],
-								{"Assumption", "Reflexivity", "Ring"}
+								If[rewrite === "RewritePolynomialReduce", {"Assumption", "Reflexivity", "Ring", "PolynomialReduce"}, {"Assumption", "Reflexivity", "Ring"}]
 							]]
 						]],
 						(* a hypothesis and its negation, or a disjunction each of whose disjuncts the hypotheses refute *)
