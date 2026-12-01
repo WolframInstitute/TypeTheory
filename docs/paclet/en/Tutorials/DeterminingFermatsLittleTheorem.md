@@ -17,14 +17,14 @@ Fermat's little theorem says that for a prime p and every number a, a^p and a le
 <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> gives the Wolfram Language's functions of elementary number theory their meaning: [Divisible](), [PrimeQ](), [Mod](), [Quotient]() and [Binomial](), each a definition, with the theorems the provers use. The congruence is written as Wolfram Language code is, as PureMath writes `CongruentQ`:
 
 ```wl
-congruent[a_Integer, b_Integer, m_Integer?Positive] := Divisible[a - b, m]
-congruent[___] := False
+congruentQ[a_Integer, b_Integer, m_Integer?Positive] := Divisible[a - b, m]
+congruentQ[___] := False
 ```
 
 [TypeTheoryFormalize]() reads it as a definition, and the environment of this tutorial is the number-theory environment with it:
 
 ```wl
-fermat = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[congruent, "NumberTheory"]]
+fermat = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[congruentQ, "NumberTheory"]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 412 constants -->
@@ -32,10 +32,10 @@ fermat = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[congruent, "N
 The pattern test becomes a condition, and the catch-all makes the predicate false elsewhere. A modulus that is a positive integer is a natural number at least 1:
 
 ```wl
-fermat[congruent]
+fermat[congruentQ]
 ```
 
-<!-- => definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ ℕ) ↦ m > 0 ∧ Divisible[a - b, m] -->
+<!-- => definition congruentQ := (a ∶ ℤ) (b ∶ ℤ) (m ∶ ℕ) ↦ m > 0 ∧ Divisible[a - b, m] -->
 
 Its axioms are the integers':
 
@@ -47,25 +47,25 @@ Information[fermat, "Axioms"] === Information[TypeTheoryEnvironment["Integers"],
 
 ## A Conjecture, Refuted
 
-Does every modulus behave like a prime? [TypeTheoryDetermine]() searches the statement at small numbers, each instance evaluated by the Wolfram Language, `congruent` by the definition above:
+Does every modulus behave like a prime? [TypeTheoryDetermine]() searches the statement at small numbers, each instance evaluated by the Wolfram Language, `congruentQ` by the definition above:
 
 ```wl
-TypeTheoryDetermine[ForAll[{n, Typed[a, NonNegativeIntegers]}, Implies[1 <= n, congruent[a^n, a, n]]], fermat]
+TypeTheoryDetermine[ForAll[{n, Typed[a, NonNegativeIntegers]}, Implies[1 <= n, congruentQ[a^n, a, n]]], fermat]
 ```
 
-<!-- => <|"Status" -> "Refuted", "Statement" -> ∀_n∶ℕ ∀_a∶ℕ 1 <= n ⇒ congruent[a^n, a, n], "Proof" -> Proof complete, "Counterexample" -> <|"n" -> 4, "a" -> 2|>, "Witness" -> None, "Models" -> None, "Axioms" -> <|"quotientSoundness" -> "Proposition"|>, "Constructive" -> False, "ComputationallyDecidable" -> True, "Method" -> "InstanceSearch", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Refuted", "Statement" -> ∀_n∶ℕ ∀_a∶ℕ 1 <= n ⇒ congruentQ[a^n, a, n], "Proof" -> Proof complete, "Counterexample" -> <|"n" -> 4, "a" -> 2|>, "Witness" -> None, "Models" -> None, "Axioms" -> <|"quotientSoundness" -> "Proposition"|>, "Constructive" -> False, "ComputationallyDecidable" -> True, "Method" -> "InstanceSearch", "Details" -> <||>|> -->
 
-2^4 - 2 is 14, which 4 does not divide. The kernel decides the instance found false, and the refutation is a theorem, the negation of the statement. The variable `a` is typed as a natural number. Left to elaboration it would be an integer, the type `congruent` takes, and the theorem below would be a different statement.
+2^4 - 2 is 14, which 4 does not divide. The kernel decides the instance found false, and the refutation is a theorem, the negation of the statement. The variable `a` is typed as a natural number. Left to elaboration it would be an integer, the type `congruentQ` takes, and the theorem below would be a different statement.
 
 ## The Missing Hypothesis
 
 [TypeTheoryAssumptions]() proposes the predicates of the environment as guards on a variable and keeps those under which no counterexample turns up:
 
 ```wl
-TypeTheoryAssumptions[ForAll[{n, Typed[a, NonNegativeIntegers]}, Implies[1 <= n, congruent[a^n, a, n]]], fermat, "IncludeOpen" -> True]
+TypeTheoryAssumptions[ForAll[{n, Typed[a, NonNegativeIntegers]}, Implies[1 <= n, congruentQ[a^n, a, n]]], fermat, "IncludeOpen" -> True]
 ```
 
-<!-- => {<|"Assumption" -> PrimeQ[n], "Statement" -> ∀_n∶ℕ ∀_a∶ℕ PrimeQ[n] ⇒ 1 <= n ⇒ congruent[a^n, a, n], "Proof" -> None, "Witness" -> None, "Scope" -> "Local", "Method" -> "PredicateGuard", "Verified" -> False, "Evidence" -> <|"Checked" -> 576, "Bound" -> 23|>|>} -->
+<!-- => {<|"Assumption" -> PrimeQ[n], "Statement" -> ∀_n∶ℕ ∀_a∶ℕ PrimeQ[n] ⇒ 1 <= n ⇒ congruentQ[a^n, a, n], "Proof" -> None, "Witness" -> None, "Scope" -> "Local", "Method" -> "PredicateGuard", "Verified" -> False, "Evidence" -> <|"Checked" -> 576, "Bound" -> 23|>|>} -->
 
 The guard is [PrimeQ](), open: no proof yet, but 576 instances checked.
 
@@ -74,10 +74,10 @@ The guard is [PrimeQ](), open: no proof yet, but 576 instances checked.
 With the guard, the search finds no counterexample, and the provers alone find no proof:
 
 ```wl
-TypeTheoryDetermine[ForAll[{p, Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], congruent[a^p, a, p]]], fermat]
+TypeTheoryDetermine[ForAll[{p, Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], congruentQ[a^p, a, p]]], fermat]
 ```
 
-<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_p∶ℕ ∀_a∶ℕ PrimeQ[p] ⇒ congruent[a^p, a, p], "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> None, "Constructive" -> None, "ComputationallyDecidable" -> True, "Method" -> "SearchExhausted", "Details" -> <|"Evidence" -> <|"Checked" -> 1936, "Bound" -> 43|>|>|> -->
+<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_p∶ℕ ∀_a∶ℕ PrimeQ[p] ⇒ congruentQ[a^p, a, p], "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> None, "Constructive" -> None, "ComputationallyDecidable" -> True, "Method" -> "SearchExhausted", "Details" -> <|"Evidence" -> <|"Checked" -> 1936, "Bound" -> 43|>|>|> -->
 
 That is the honest answer before any lemma exists. The theorem needs an outline.
 
@@ -199,10 +199,10 @@ determineStep["fermatLittleTheorem", ForAll[{p, a}, Implies[PrimeQ[p], Mod[a^p, 
 And in the form of the conjecture, with the congruence read from the Wolfram Language. The prover splits the definition's conjunction. A prime is positive, and the library's bridge between divisibility of integers and remainders, `"divisibleOfEqualRemainders"`, takes the theorem just proved:
 
 ```wl
-determineStep["fermatLittleTheoremCongruent", ForAll[{p, Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], congruent[a^p, a, p]]]]
+determineStep["fermatLittleTheoremCongruent", ForAll[{p, Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], congruentQ[a^p, a, p]]]]
 ```
 
-<!-- => theorem fermatLittleTheoremCongruent : ∀_p∶ℕ ∀_a∶ℕ PrimeQ[p] ⇒ congruent[a^p, a, p] -->
+<!-- => theorem fermatLittleTheoremCongruent : ∀_p∶ℕ ∀_a∶ℕ PrimeQ[p] ⇒ congruentQ[a^p, a, p] -->
 
 The environment still has the integers' axioms, and nothing more:
 
