@@ -503,6 +503,7 @@ suffices for Fermat's theorem. Measured with `TimeConstraint -> 120` on wl-build
 | | the sums below a prime: `PrimeQ[p]` and `m < p` imply `Mod[binomialSum[p, a, m], p] == 1` | 11 s |
 | 8 | the freshman's dream: `PrimeQ[p]` implies `Mod[(a + 1)^p, p] == Mod[a^p + 1, p]` | 12 s |
 | 9 | Fermat's little theorem: `PrimeQ[p]` implies `Mod[a^p, p] == Mod[a, p]` | 7.2 s |
+| 9 | as PureMath states it: `PrimeQ[p]` implies `congruent[a^p, a, p]`, the congruence as PureMath's `CongruentQ` reads | 1.5 s |
 
 80 s in all (53 s in another run of `scripts/determine_fermat.wls`, which prints this table). The hand-supplied column for this stretch is the library's, theorems about System symbols each by a tactic
 script: `"binomialVanishes"`, `"binomialDiagonal"`, `"binomialOne"`, `"binomialAbsorption"` (lemma 5),
@@ -543,5 +544,6 @@ Two findings on the way:
 - `"PolynomialReduce"` proves absorption's step from Pascal's rule twice and the hypothesis at two points, which are
   polynomial identities with cofactors `j + 2` and `n + 1`.
 
-Next: lemma 3's `CongruentQ` form for steps 8 and 9 (they are stated with `Mod` here), `Sum` in elaboration (E7) so
-that `binomialSum` is read from a Wolfram Language definition, and the tutorial (P4).
+The last row needs nothing new: the theorem in `Mod` form and the bridge `"divisibleOfEqualRemainders"` close it.
+
+Next: `Sum` in elaboration (E7), so that `binomialSum` is read from a Wolfram Language definition, and the tutorial (P4).

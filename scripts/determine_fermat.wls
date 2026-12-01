@@ -39,7 +39,7 @@ SetAttributes[chain, HoldRest]
 chain[name_String, statement_] := With[
 	{timed = AbsoluteTiming[MemoryConstrained[TypeTheoryDetermine[statement, current, TimeConstraint -> timeConstraint, ProgressReporting -> False], 3*^9, "OutOfMemory"]]},
 	total = total + First[timed];
-	Print[name, ": ", NumberForm[First[timed], {6, 1}], " s, ", Replace[Last[timed], {result_Association :> result["Status"], other_ :> other}]];
+	Print[name, ": ", ToString[NumberForm[First[timed], {6, 1}]], " s, ", Replace[Last[timed], {result_Association :> result["Status"], other_ :> other}]];
 	If[ MatchQ[Last[timed], _Association] && Last[timed]["Status"] === "Proved",
 		With[{next = TypeTheoryEnvironment[current, {TypeTheoryTheorem[name, Last[timed]["Proof"]]}]},
 			If[FailureQ[next], (Print["  not accepted: ", next["Message"]]; Abort[]), current = next]
@@ -57,4 +57,11 @@ chain["binomialSumBelowPrime", ForAll[{Typed[p, NonNegativeIntegers], Typed[a, N
 chain["freshmansDream", ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[(a + 1)^p, p] == Mod[a^p + 1, p]]]]
 chain["fermatLittleTheorem", ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[a^p, p] == Mod[a, p]]]]
 
-Print["Fermat's little theorem, every step by TypeTheoryDetermine, in ", NumberForm[total, {6, 1}], " s; axioms beyond the library's: ", Length[Information[current, "Axioms"]] - Length[Information[TypeTheoryEnvironment["NumberTheory"], "Axioms"]]]
+(* and as PureMath states it, with the congruence as TypeTheoryFormalize reads PureMath's CongruentQ: m > 0 and m divides
+   a - b in the integers *)
+current = TypeTheoryEnvironment[current, {
+	TypeTheoryDefinition["congruent", Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, NonNegativeIntegers]}, m > 0 && Divisible[a - b, m]]]
+}]
+chain["fermatLittleTheoremCongruent", ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], "congruent"[a^p, a, p]]]]
+
+Print["Fermat's little theorem, every step by TypeTheoryDetermine, in ", ToString[NumberForm[total, {6, 1}]], " s; axioms beyond the library's: ", Length[Information[current, "Axioms"]] - Length[Information[TypeTheoryEnvironment["NumberTheory"], "Axioms"]]]
