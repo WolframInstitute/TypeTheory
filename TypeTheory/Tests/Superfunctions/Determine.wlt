@@ -181,3 +181,19 @@ VerificationTest[
 	TestID -> "Determine-cancels-a-nonzero-factor-of-the-integers-by-cases"
 ]
 
+VerificationTest[
+	(* a hypothesis whose sides differ by a product is factored for "integerProductZero": x y == x z is x (y - z) == 0,
+	   x^2 == 0 is x x == 0 *)
+	With[{numberTheory = TypeTheoryEnvironment["NumberTheory"]},
+		Map[
+			Function[result, {result["Status"], theoremAcceptedQ[numberTheory, result["Proof"]]}],
+			{
+				TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers], Typed[z, Integers]}, Implies[x y == x z && Not[x == 0], y == z]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False],
+				TypeTheoryDetermine[ForAll[{Typed[x, Integers]}, Implies[x^2 == 0, x == 0]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False]
+			}
+		]
+	],
+	{{"Proved", True}, {"Proved", True}},
+	TestID -> "Determine-factors-a-hypothesis-to-cancel-a-factor-of-the-integers"
+]
+

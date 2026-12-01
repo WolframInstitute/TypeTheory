@@ -102,12 +102,12 @@ disjunctionCasesProof[environment_, coreStatement_, universeParameters_List] := 
 							Select[
 								(* at the statement's subterms, and the theorems a hypothesis is a premise of, as x == 0 || y == 0
 								   of x y == 0 *)
-								Join[lemmaInstances[environment, Join[{target}, premises]], hypothesisInstances[environment, premises]],
+								Join[lemmaInstances[environment, Join[{target}, premises]], hypothesisInstances[environment, premises], factoredHypothesisInstances[environment, premises]],
 								Function[instance, disjunctionQ[instance["Conclusion"]] && casesRelevantQ[instance["Conclusion"], target, premises]]
 							],
 							UpTo[4]
 						],
-						Function[premise, premiseProof[environment, telescope["Context"], ids, premises, <||>, premise, universeParameters, {"Assumption", "LinearArithmetic"}]]
+						Function[premise, premiseProof[environment, telescope["Context"], ids, premises, <||>, premise, universeParameters, {"Assumption", "LinearArithmetic", "PolynomialReduce"}]]
 					],
 					UpTo[2]
 				]},
@@ -451,9 +451,16 @@ conjunctProof[environment_, context_, ids_, conjuncts_List, target_, universePar
 		proof_Association :> proof["Term"],
 		(* a cheap fact, as the bound 1 <= p of a prime, wants the tactics alone *)
 		failure_Failure /; TrueQ[$conjunctTacticsOnly] :> failure,
-		(* the saturation itself, not split again: a conjunction stays among the hypotheses beside its conjuncts *)
-		_Failure :> With[{saturated = saturationProofOf[environment, makeDependentFunctionType[context, ids, Fold[Function[{rest, premise}, coreImplication[premise, rest]], target, Reverse[conjuncts]]], universeParameters]},
-			If[FailureQ[saturated], saturated, completedProofTerm[saturated]]
+		(* the saturation itself, not split again: a conjunction stays among the hypotheses beside its conjuncts; and the
+		   cases of a theorem's disjunctive conclusion, now that the conjuncts are hypotheses of their own, as x == 0 ||
+		   y - z == 0 of x y == x z *)
+		_Failure :> With[{statement = makeDependentFunctionType[context, ids, Fold[Function[{rest, premise}, coreImplication[premise, rest]], target, Reverse[conjuncts]]]},
+			With[{saturated = firstSuccess[{
+				Function[saturationProofOf[environment, statement, universeParameters]],
+				Function[disjunctionCasesProof[environment, statement, universeParameters]]
+			}]},
+				If[FailureQ[saturated], saturated, completedProofTerm[saturated]]
+			]
 		]
 	}
 ]
@@ -1056,6 +1063,65 @@ provedInstances[instances_List, prove_] := Module[{proofs = <||>, proofOf, settl
 
 (* The instances of the theorems with a premise about a lemma's head that a hypothesis matches, as
    "equalRemaindersOfDivisible" at a hypothesis Divisible[x - y, m], each variable bound by the match *)
+(* The instances of a theorem whose premise is a product equal to 0, as "integerProductZero"'s x y == 0, at a hypothesis
+   of the integers whose sides differ by a product: x y == x z is x (y - z) == 0, x^2 == 0 is x x == 0 and x^2 == y^2 is
+   (x - y) (x + y) == 0, the factors Wolfram's FactorList finds. The premise follows from the hypothesis by
+   "PolynomialReduce"; the case split on the conclusion then cancels a factor. *)
+factoredHypothesisInstances[environment_, hypotheses_List] := With[{lemmas = Select[environmentLemmas[environment], productZeroLemmaQ]},
+	If[ lemmas === {},
+		{},
+		Catenate[Map[
+			Function[hypothesis, Replace[hypothesis, {
+				application[application[application[constantReference[HoldComplete[Equal], _], constantReference[HoldComplete[Integers], _]], left_], right_] :>
+					With[{factors = productFactors[Expand[algebraOf[left] - algebraOf[right]]]},
+						If[ factors === None,
+							{},
+							Map[
+								Function[lemma, Replace[First[lemma["Premises"]], {
+									application[application[application[_, _], application[application[_, freeVariable[v1_]], freeVariable[v2_]]], _] :>
+										instanceOf[lemma, <|v1 -> integerCoreOfAlgebra[First[factors]], v2 -> integerCoreOfAlgebra[Last[factors]]|>]
+								}]],
+								lemmas
+							]
+						]
+					],
+				_ -> {}
+			}]],
+			hypotheses
+		]]
+	]
+]
+
+(* a theorem of one premise a b == 0 of the integers, its two variables the factors *)
+productZeroLemmaQ[lemma_Association] := MatchQ[lemma["Premises"], {
+	application[application[application[constantReference[HoldComplete[Equal], _], constantReference[HoldComplete[Integers], _]],
+		application[application[constantReference[HoldComplete["integerMultiplication"], _], freeVariable[v1_]], freeVariable[v2_]]],
+		application[constantReference[HoldComplete["integerOfNatural"], _], naturalLiteral[0]]
+	] /; v1 =!= v2 && Sort[{v1, v2}] === Sort[lemma["Variables"]]
+}]
+
+(* {a, b} with a b the polynomial, a its first factor that is no number, or None where it has fewer than two *)
+productFactors[0] := None
+productFactors[polynomial_] := With[{factors = FactorList[polynomial]},
+	With[
+		{
+			constant = Times @@ Map[Function[factor, First[factor]^Last[factor]], Select[factors, Function[factor, NumericQ[First[factor]]]]],
+			others = Catenate[Map[Function[factor, ConstantArray[First[factor], Last[factor]]], Select[factors, Function[factor, ! NumericQ[First[factor]]]]]]
+		},
+		If[Length[others] < 2, None, {First[others], constant Times @@ Rest[others]}]
+	]
+]
+
+(* a polynomial of algebraOf as a term of the integers *)
+integerCoreOfAlgebra[polynomial_] := Replace[polynomial, {
+	k_Integer :> coreIntegerLiteral[k],
+	coreAtom[term_] :> term,
+	(* the parts as a list: the rest of Times[-1, z] would evaluate to z *)
+	sum_Plus :> With[{parts = List @@ sum}, Fold[Function[{total, part}, coreIntegerAddition[total, integerCoreOfAlgebra[part]]], integerCoreOfAlgebra[First[parts]], Rest[parts]]],
+	product_Times :> With[{parts = List @@ product}, Fold[Function[{total, part}, coreIntegerMultiplication[total, integerCoreOfAlgebra[part]]], integerCoreOfAlgebra[First[parts]], Rest[parts]]],
+	Power[base_, k_Integer?Positive] :> Fold[Function[{total, unused}, coreIntegerMultiplication[total, integerCoreOfAlgebra[base]]], integerCoreOfAlgebra[base], Range[k - 1]]
+}]
+
 (* whether a proposition is an equation with an operation on a side, as x y == 0 of the integers' "integerProductZero",
    which finds the theorems it is a premise of though it has no subterm of a lemma's head; an equation of two variables,
    which every equation would match, never *)
