@@ -17,7 +17,7 @@ $siteAccount = "wolframinstitute@wolframinstitute.org"
 
 (* the PacletPage the site is built with, exactly this version: each PacletPage release installs itself on this machine,
    and loading the newest would change the version in the middle of a build *)
-$pacletPageVersion = "0.3.111"
+$pacletPageVersion = "0.3.113"
 
 $pacletPageResource = "https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/PacletPage"
 
