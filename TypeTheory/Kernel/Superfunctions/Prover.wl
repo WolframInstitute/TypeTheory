@@ -111,7 +111,7 @@ unfoldPowerSuccessorInGoal[proof_TypeTheoryProof] := Module[{d = First[proof], g
 	]
 ]
 
-(* Prove natural inequality a <= b by contradiction via lessEqualTotality (handles x^2 + y^2 == 25 |- x <= 5 via NonlinearArithmetic!) *)
+(* Prove natural inequality a <= b by contradiction via lessEqualTotality (handles x^2 + y^2 == 25 |- x <= 5 via NonlinearArithmetic) *)
 proveNaturalBoundByContradictionInState[proof_TypeTheoryProof] := Module[{d = First[proof], g, cur, env, aTerm, bTerm, totApplied, orType, idL, idR, gL, gR, ctxL, ctxR, motive, elimTerm, splitSt, closed},
 	g = First[d["Goals"]];
 	cur = currentGoal[d, g];
@@ -453,10 +453,6 @@ tryNaturalInductionProof[state_TypeTheoryProof] := Module[
 	]
 ]
 
-(* whether the variable is an argument of the term where a theorem of the environment that rewrites has x + 1 in its
-   left side, as m of s[p, a, m] with the rule s[n, a, m + 1] == s[n, a, m] + ...: the place a definition recurses on *)
-recursionVariableQ[environment_, term_, id_Integer] := recursionScore[environment, term, id] > 0
-
 (* how many of the environment's theorems that rewrite have x + 1 where the variable is an argument of the term: the
    bound m of s[p, a, m] scores the successor rule s[n, a, m + 1] == ... and a Pascal rule for the sums, p only the
    latter's s[n + 1, a, m + 1] *)
@@ -564,7 +560,7 @@ runUnrolledNaturalInduction[proof_TypeTheoryProof, varId_Integer, shift_Integer]
 		currentState,
 		If[ goalsClosedQ[currentState],
 			currentState,
-			(* Now run induction on the shifted variable! *)
+			(* Now run induction on the shifted variable. *)
 			runInductionOnVar[currentState, currentVarId]
 		]
 	]

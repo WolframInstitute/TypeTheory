@@ -85,7 +85,7 @@ terminationPointwiseRules[heldExpr_HoldComplete, heldRules_HoldComplete, environ
 									Break[]
 								];
 								If[ withKernelCaches[definitionallyEqualQ[rulesEnv, <||>, nextCore, curCore]],
-									(* Reached fixed point in k steps! *)
+									(* Reached fixed point in k steps. *)
 									Break[]
 								];
 								curCore = nextCore;
@@ -268,11 +268,11 @@ terminationPointwiseSymbol[heldExpr_HoldComplete, heldHead : HoldComplete[head_S
 
 						Which[
 							nextOpt === "None",
-								(* Terminates in k steps: iterStep[k + 1, e] == none! *)
+								(* Terminates in k steps: iterStep[k + 1, e] == none. *)
 								buildDownValuesTerminationResult[iterEnv, heldExpr, exprCore, curCore, k],
 
 							cycleStart =!= None,
-								(* Lasso cycle: prove ForAll[n, Not[iterateDownValues[n, e] == none]] by kernel induction! *)
+								(* Lasso cycle: prove ForAll[n, Not[iterateDownValues[n, e] == none]] by kernel induction. *)
 								With[{lassoProof = buildLassoNonTerminationProof[iterEnv, exprCore, stepHistory, "DownValues"]},
 									<|
 										"Status" -> If[FailureQ[lassoProof], "Undetermined", "NonTerminating"],
@@ -329,7 +329,7 @@ buildDownValuesTerminationResult[iterEnv_, heldExpr_, exprCore_, nfCore_, steps_
 	eqTerm = coreEquality[optExpr, iterN, noneTerm, {1}];
 	pred = makeLambda[ctx, {nId}, eqTerm];
 	exStmt = makeApplication[coreConstant[HoldComplete[Exists], {1}], {coreNaturals[], pred}];
-	(* Witness is steps + 1, where iterateDownValues[steps + 1, e] computes to none by Reflexivity! *)
+	(* Witness is steps + 1, where iterateDownValues[steps + 1, e] computes to none by Reflexivity. *)
 	witProof = proveFromCore[iterEnv, exStmt, {}, {
 		TypeTheoryTactic["Witness", steps + 1],
 		TypeTheoryTactic["Reflexivity"]
@@ -346,9 +346,9 @@ buildDownValuesTerminationResult[iterEnv_, heldExpr_, exprCore_, nfCore_, steps_
 	|>
 ]
 
-(* Kernel-checked induction proof of lasso non-termination for ANY prefix m >= 0 and period p >= 1!
+(* Kernel-checked induction proof of lasso non-termination for any prefix m >= 0 and period p >= 1.
    Proves: ForAll[n, Or[iter[n, e0] == state_0, ..., iter[n, e0] == state_{m+p-1}]],
-   then derives ForAll[n, Not[halted[iter[n, e0]]]]! *)
+   then derives ForAll[n, Not[halted[iter[n, e0]]]]. *)
 buildLassoNonTerminationProof[env_, exprCore_, states_List, mode : "DownValues" | "Rules"] := Module[
 	{nId, ctx, optExpr, noneTerm, iterN, invBody, invStmt, invProof, finalStmt, finalProof},
 	nId = freshFreeVariable[];
@@ -369,7 +369,7 @@ buildLassoNonTerminationProof[env_, exprCore_, states_List, mode : "DownValues" 
 
 			(* Now derive ForAll[n, Not[iterateDownValues[n, e0] == none]] from invProof *)
 			finalStmt = makeDependentFunctionType[ctx, {nId}, coreNegation[env, coreEquality[optExpr, iterN, noneTerm, {1}]]];
-			deriveNotNoneFromLassoInvariant[env, finalStmt, invProof, optExpr, noneTerm, states]
+			deriveNotNoneFromLassoInvariant[env, finalStmt, invProof, optExpr]
 		],
 
 		(* Mode "Rules": ForAll[n, SameQ[ReplaceAll[iterateReplaceAll[n, e0], "targetRules"], iterateReplaceAll[n, e0]] == "false"] *)
@@ -392,7 +392,7 @@ buildLassoNonTerminationProof[env_, exprCore_, states_List, mode : "DownValues" 
 					{1}
 				]
 			];
-			deriveNotFixedFromLassoInvariant[env, finalStmt, invProof, states]
+			deriveNotFixedFromLassoInvariant[env, finalStmt, invProof]
 		]
 	]
 ]
@@ -465,7 +465,7 @@ closeLassoLeafBranch[proof_TypeTheoryProof, numStates_Integer] := Module[{d = Fi
 	g = First[d["Goals"]];
 	ctx = currentGoal[d, g]["Context"];
 	eqId = SelectFirst[Reverse[Keys[ctx]], Function[id, MatchQ[weakHeadNormalForm[d["Environment"], ctx, ctx[id]["Type"]], application[application[application[constantReference[HoldComplete[Equal], _], _], _], _]]], None];
-	(* Unfold one step of iterateDownValues / iterateReplaceAll on the goal so ih's LHS appears! *)
+	(* Unfold one step of iterateDownValues / iterateReplaceAll on the goal so ih's LHS appears. *)
 	unfolded = unfoldIterStepInGoal[proof];
 	rewritten = If[ eqId === None,
 		unfolded,
@@ -492,7 +492,7 @@ closeLassoLeafBranch[proof_TypeTheoryProof, numStates_Integer] := Module[{d = Fi
 	]
 ]
 
-(* Unfold one step of iterateDownValues[successor[k], e] or iterateReplaceAll[successor[k], e] while keeping the recursive call folded! *)
+(* Unfold one step of iterateDownValues[successor[k], e] or iterateReplaceAll[successor[k], e] while keeping the recursive call folded. *)
 unfoldIterStepInGoal[proof_TypeTheoryProof] := Module[{d = First[proof], g, cur, env, newType, newG, dvConst},
 	g = First[d["Goals"]];
 	cur = currentGoal[d, g];
@@ -551,15 +551,15 @@ unfoldIterStepInGoal[proof_TypeTheoryProof] := Module[{d = First[proof], g, cur,
 	]
 ]
 
-(* From invProof : ForAll[n, Or[iter[n, e0] == some[s_i], ...]], prove ForAll[n, Not[iter[n, e0] == none]] *)
-deriveNotNoneFromLassoInvariant[env_, finalStmt_, invProof_TypeTheoryProof, optExpr_, noneTerm_, states_List] := Module[
-	{state, invTerm = completedProofTerm[invProof], nId, hEqId, invHypId, goalId, ctx, d, closed},
-	state = newProofState[env, finalStmt, {}];
-	state = Quiet @ catchKernelFailure[runTactics[state, {TypeTheoryTactic["Introduce", n, hEq]}]];
+(* From invProof : ForAll[n, Or[iter[n, e0] == some[s_i], ...]], the statement finalStmt about n: its binders introduced
+   by introduction, a tactic, the invariant at n added as a hypothesis, its disjunction split, and each case closed by
+   closeCase, a function of the proof state with the case's equation among its hypotheses *)
+lassoInvariantProof[env_, finalStmt_, invProof_TypeTheoryProof, introduction_, closeCase_] := Module[
+	{state, invTerm = completedProofTerm[invProof], d, goalId, ctx, nId, invHypId, closed},
+	state = Quiet @ catchKernelFailure[introduction[newProofState[env, finalStmt, {}]]];
 	If[ FailureQ[state],
 		state,
 
-		(* Add invApplied = invTerm[n] as a local hypothesis via pendingAbstraction *)
 		d = First[state];
 		goalId = First[d["Goals"]];
 		ctx = currentGoal[d, goalId]["Context"];
@@ -570,12 +570,8 @@ deriveNotNoneFromLassoInvariant[env_, finalStmt_, invProof_TypeTheoryProof, optE
 				invApplied = Construct[application, invTerm, freeVariable[nId]],
 				newGoal = freshMetavariableId[]
 			},
-			{
-				invAppliedType = betaNormalize[inferType[env, ctx, invApplied]]
-			},
-			{
-				ctx2 = extendContext[ctx, invHypId, HoldComplete["hInv"], invAppliedType, "Explicit"]
-			},
+			{invAppliedType = betaNormalize[inferType[env, ctx, invApplied]]},
+			{ctx2 = extendContext[ctx, invHypId, HoldComplete["hInv"], invAppliedType, "Explicit"]},
 			{
 				stepState = proofState @ solveGoal[
 					d,
@@ -584,7 +580,6 @@ deriveNotNoneFromLassoInvariant[env_, finalStmt_, invProof_TypeTheoryProof, optE
 					{newGoal -> <|"Context" -> ctx2, "Type" -> currentGoal[d, goalId]["Type"], "Case" -> None|>}
 				]
 			},
-			(* Split the Or invariant; each leaf has iter[n, e0] == some[s_i] and iter[n, e0] == none -> prove False by Option recursor! *)
 			closed = closeAllGoalsWith[stepState, Function[cur,
 				With[{cd = First[cur]},
 					{cg = First[cd["Goals"]]},
@@ -594,9 +589,7 @@ deriveNotNoneFromLassoInvariant[env_, finalStmt_, invProof_TypeTheoryProof, optE
 						With[{nm = cctx[orId]["Name"]},
 							Quiet @ catchKernelFailure[Replace[nm, HoldComplete[sym_] :> TypeTheoryTactic["Cases", sym][cur]]]
 						],
-						With[{intro = introduceAll[cur]},
-							closeSomeEqualsNoneBranch[intro, optExpr]
-						]
+						closeCase[introduceAll[cur]]
 					]
 				]
 			]];
@@ -604,6 +597,10 @@ deriveNotNoneFromLassoInvariant[env_, finalStmt_, invProof_TypeTheoryProof, optE
 		]
 	]
 ]
+
+(* ForAll[n, Not[iter[n, e0] == none]]: each case's iter[n, e0] == some[s_i] meets the hypothesis iter[n, e0] == none *)
+deriveNotNoneFromLassoInvariant[env_, finalStmt_, invProof_TypeTheoryProof, optExpr_] :=
+	lassoInvariantProof[env, finalStmt, invProof, TypeTheoryTactic["Introduce", n, hEq], Function[proof, closeSomeEqualsNoneBranch[proof, optExpr]]]
 
 (* Prove False in a branch that has hEq : t == none and hSome : t == some[s] *)
 closeSomeEqualsNoneBranch[proof_TypeTheoryProof, optExpr_] := Module[
@@ -616,9 +613,9 @@ closeSomeEqualsNoneBranch[proof_TypeTheoryProof, optExpr_] := Module[
 	If[ someHypId === None || noneHypId === None,
 		Failure["MissingOptionEquations", <||>],
 
-		(* Rewrite t -> none in someHypId, or transport True along equalitySymmetry[someHyp] ++ noneHyp!
+		(* Rewrite t -> none in someHypId, or transport True along equalitySymmetry[someHyp] ++ noneHyp.
 		   Even cleaner: build isSome : Option[Expressions] -> Prop := Option_rec[False, _ |-> True],
-		   prove isSome[some[s]] = True by "trueIntroduction", transport along sym[someHyp] and noneHyp to get isSome[none] = False! *)
+		   prove isSome[some[s]] = True by "trueIntroduction", transport along sym[someHyp] and noneHyp to get isSome[none] = False. *)
 		With[
 			{
 				tTerm = Last[First[ctx[someHypId]["Type"]]],
@@ -665,60 +662,20 @@ closeSomeEqualsNoneBranch[proof_TypeTheoryProof, optExpr_] := Module[
 	]
 ]
 
-deriveNotFixedFromLassoInvariant[env_, finalStmt_, invProof_TypeTheoryProof, states_List] := Module[
-	{state, invTerm = completedProofTerm[invProof], d, goalId, ctx, nId, invHypId, closed},
-	state = newProofState[env, finalStmt, {}];
-	state = Quiet @ catchKernelFailure[TypeTheoryTactic["Introduce", n][state]];
-	If[ FailureQ[state],
-		state,
+(* ForAll[n, the states differ from a fixed point]: each case closes by rewriting with its equation, the last
+   equation among the hypotheses, and Reflexivity *)
+deriveNotFixedFromLassoInvariant[env_, finalStmt_, invProof_TypeTheoryProof] :=
+	lassoInvariantProof[env, finalStmt, invProof, TypeTheoryTactic["Introduce", n], rewrittenByLastEquation]
 
-		d = First[state];
-		goalId = First[d["Goals"]];
-		ctx = currentGoal[d, goalId]["Context"];
-		nId = First[Keys[ctx]];
-		invHypId = freshFreeVariable[];
-		With[
-			{
-				invApplied = Construct[application, invTerm, freeVariable[nId]],
-				newGoal = freshMetavariableId[]
-			},
-			{invAppliedType = betaNormalize[inferType[env, ctx, invApplied]]},
-			{ctx2 = extendContext[ctx, invHypId, HoldComplete["hInv"], invAppliedType, "Explicit"]},
-			{
-				stepState = proofState @ solveGoal[
-					d,
-					goalId,
-					Construct[application, pendingAbstraction[ctx2, {invHypId}, metavariable[newGoal]], invApplied],
-					{newGoal -> <|"Context" -> ctx2, "Type" -> currentGoal[d, goalId]["Type"], "Case" -> None|>}
-				]
-			},
-			closed = closeAllGoalsWith[stepState, Function[cur,
-				With[{cd = First[cur]},
-					{cg = First[cd["Goals"]]},
-					{cctx = currentGoal[cd, cg]["Context"]},
-					{orId = SelectFirst[Reverse[Keys[cctx]], Function[id, MatchQ[weakHeadNormalForm[env, cctx, cctx[id]["Type"]], application[application[constantReference[HoldComplete[Or], _], _], _]]], None]},
-					If[ orId =!= None,
-						With[{nm = cctx[orId]["Name"]},
-							Quiet @ catchKernelFailure[Replace[nm, HoldComplete[sym_] :> TypeTheoryTactic["Cases", sym][cur]]]
-						],
-						With[{intro = introduceAll[cur]},
-							With[{id2 = First[intro], g2 = First[First[intro]["Goals"]]},
-								With[{ctxL = currentGoal[id2, g2]["Context"]},
-									With[{eqId = SelectFirst[Reverse[Keys[ctxL]], Function[id, MatchQ[ctxL[id]["Type"], application[application[application[constantReference[HoldComplete[Equal], _], _], _], _]]], None]},
-										With[{nm = ctxL[eqId]["Name"]},
-											Quiet @ catchKernelFailure[runTactics[intro, {Replace[nm, HoldComplete[sym_] :> TypeTheoryTactic["Rewrite", sym]], TypeTheoryTactic["Reflexivity"]}]]
-										]
-									]
-								]
-							]
-						]
-					]
-				]
-			]];
-			verifyProofInKernel[env, finalStmt, {}, closed]
-		]
+rewrittenByLastEquation[proof_TypeTheoryProof] := With[{data = First[proof]},
+	{context = currentGoal[data, First[data["Goals"]]]["Context"]},
+	{equationId = SelectFirst[Reverse[Keys[context]], Function[id, MatchQ[context[id]["Type"], application[application[application[constantReference[HoldComplete[Equal], _], _], _], _]]], None]},
+	If[ equationId === None,
+		Failure["NoEquation", <||>],
+		Quiet @ catchKernelFailure[runTactics[proof, {Replace[context[equationId]["Name"], HoldComplete[sym_] :> TypeTheoryTactic["Rewrite", sym]], TypeTheoryTactic["Reflexivity"]}]]
 	]
 ]
+rewrittenByLastEquation[other_] := other
 
 (* ::Subsection:: *)
 (*Global Rewrite Rule System Termination*)
@@ -761,7 +718,7 @@ terminationGlobalRules[heldRules_HoldComplete, environmentSpec_, Hold[opts___]] 
 ]
 
 (* Synthesize linear polynomial weights w_h(u_1, ..., u_m) = c0 + Sum[c_j * u_j] (c0 >= 0, c_j >= 1)
-   and KERNEL-PROVE w(rhs) < w(lhs) for every rule using an InductiveRecursor[Expressions] measure! *)
+   and prove in the kernel w(rhs) < w(lhs) for every rule using an InductiveRecursor[Expressions] measure. *)
 certifyRewriteRulesByWeight[environment_, rulesList_List, heldRules_HoldComplete] := Module[
 	{parsedRules, heads, weightParams, constraints, sol, weights, measureEnv, ruleProofs},
 	parsedRules = parseFirstOrderRule /@ rulesList;
@@ -785,7 +742,7 @@ certifyRewriteRulesByWeight[environment_, rulesList_List, heldRules_HoldComplete
 			2,
 			{}
 		];
-		(* Fallback for nonlinear polynomial weight constraints (e.g. a[b[x]] :> b[a[x]]): fast finite grid search! *)
+		(* Fallback for nonlinear polynomial weight constraints (e.g. a[b[x]] :> b[a[x]]): fast finite grid search. *)
 		If[ ! MatchQ[sol, {_List, ___}],
 			sol = searchSmallWeightAssignment[weightParams, parsedRules]
 		];
@@ -801,7 +758,7 @@ certifyRewriteRulesByWeight[environment_, rulesList_List, heldRules_HoldComplete
 			If[ FailureQ[measureEnv],
 				None,
 
-				(* Prove ForAll[xs, expressionWeight[rhs] < expressionWeight[lhs]] for EVERY rule in the kernel! *)
+				(* Prove ForAll[xs, expressionWeight[rhs] < expressionWeight[lhs]] for every rule in the kernel. *)
 				ruleProofs = MapIndexed[
 					Function[{rule, idx},
 						reportProgress[
@@ -1021,7 +978,7 @@ buildHeadDispatchHeld[{{hName_String, arity_Integer} -> {c0_Integer, coeffs_List
 buildNaturalListHeld[{}] := HoldComplete[Typed[{}, {NonNegativeIntegers}]]
 buildNaturalListHeld[{c_Integer, rest___}] := Replace[buildNaturalListHeld[{rest}], HoldComplete[r_] :> HoldComplete[Prepend[c][r]]]
 
-(* Prove ForAll[{Typed[x1, Expressions], ...}, expressionWeight[rhs] < expressionWeight[lhs]] in the kernel! *)
+(* Prove ForAll[{Typed[x1, Expressions], ...}, expressionWeight[rhs] < expressionWeight[lhs]] in the kernel. *)
 proveRuleWeightDecrease[measureEnv_, rule_Association] := Module[
 	{varIds, varMap, ctx, lhsCore, rhsCore, ineqCore, stmtCore, proof},
 	varIds = Table[freshFreeVariable[], Length[rule["Variables"]]];
@@ -1038,7 +995,7 @@ proveRuleWeightDecrease[measureEnv_, rule_Association] := Module[
 		Construct[application, coreConstant[HoldComplete["expressionWeight"]], lhsCore]
 	];
 	stmtCore = makeDependentFunctionType[ctx, varIds, ineqCore];
-	(* Introduce variables, compute expressionWeight symbolically by Change/NormalForm, close with LinearArithmetic! *)
+	(* Introduce variables, compute expressionWeight symbolically by Change/NormalForm, close with LinearArithmetic. *)
 	proof = enhancedProveCore[measureEnv, stmtCore, {}, 3.0];
 	If[ ! FailureQ[proof],
 		proof,
@@ -1048,7 +1005,7 @@ proveRuleWeightDecrease[measureEnv_, rule_Association] := Module[
 			With[{d = First[state]},
 				{g = First[d["Goals"]]},
 				{cur = currentGoal[d, g]},
-				(* Read the introduced lhs/rhs from cur["Type"] so free variable IDs match cur["Context"]! *)
+				(* Read the introduced lhs/rhs from cur["Type"] so free variable IDs match cur["Context"]. *)
 				With[{sides = Replace[weakHeadNormalForm[measureEnv, cur["Context"], cur["Type"]], {
 					application[application[constantReference[HoldComplete[LessEqual], _], application[constantReference[HoldComplete["successor"], _], r_]], l_] :> {r, l},
 					application[application[constantReference[HoldComplete[LessEqual], _], application[application[constantReference[HoldComplete[Plus], _], r_], naturalLiteral[1]]], l_] :> {r, l},
@@ -1149,7 +1106,7 @@ instantiatePatternWithZero[HoldComplete[lhs_]] := ReplaceAll[HoldComplete[lhs], 
 (* Certify unbounded non-termination for unary self-embedding rule f[x_] := f[body[x]] (e.g. g[x_] := g[x + 1])
    in "DownValues[f]":
    Proves by induction on n : NonNegativeIntegers that Exists[{e : Expressions}, iterateDownValues[n, f[0]] == some[Construct[f, e]]],
-   hence ForAll[n, Not[iterateDownValues[n, f[0]] == none]]! *)
+   hence ForAll[n, Not[iterateDownValues[n, f[0]] == none]]. *)
 certifySelfEmbeddingDivergence[env_, HoldComplete[symbol_Symbol], dvs_List] := Module[
 	{cleanDvs = unwrapHeldDefinition /@ dvs, matchSelf, rulesDecls, dvName, iterEnv, headAtomExpr, seedExpr, invStmt, invProof, finalStmt, finalProof},
 	matchSelf = SelectFirst[
@@ -1208,7 +1165,7 @@ certifySelfEmbeddingDivergence[env_, HoldComplete[symbol_Symbol], dvs_List] := M
 					If[ stepImgFn === $Failed,
 						None,
 
-						(* Prove ForAll[n, Exists[x : Expressions, iterateDownValues[n, f[0]] == some[f[x]]]] by induction on n! *)
+						(* Prove ForAll[n, Exists[x : Expressions, iterateDownValues[n, f[0]] == some[f[x]]]] by induction on n. *)
 						With[{nId = freshFreeVariable[], xId = freshFreeVariable[]},
 							{
 								ctxN = extendContext[<||>, nId, HoldComplete["n"], coreNaturals[], "Explicit"],
@@ -1295,7 +1252,7 @@ proveSelfEmbeddingInvariant[env_, invStmtCore_, zeroAtom_, stepImgFn_, mkCall_, 
 			If[ FailureQ[baseSolved],
 				baseSolved,
 
-				(* Inductive step: introduce k, ih; unpack ih : Exists[x, iter[k, f[0]] == some[f[x]]]; rewrite; witness stepImgFn[x]; Reflexivity! *)
+				(* Inductive step: introduce k, ih; unpack ih : Exists[x, iter[k, f[0]] == some[f[x]]]; rewrite; witness stepImgFn[x]; Reflexivity. *)
 				baseSolved = Quiet @ catchKernelFailure[runTactics[baseSolved, {TypeTheoryTactic["Introduce", k, ih]}]];
 				If[ FailureQ[baseSolved],
 					baseSolved,

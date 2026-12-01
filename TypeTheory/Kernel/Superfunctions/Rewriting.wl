@@ -504,10 +504,6 @@ firstClosedState[thunks_List] := Catch[
 	firstClosedState
 ]
 
-(* an equation whose left side applies a head that finds lemmas, to rewrite with *)
-rewritingEquationQ[application[application[application[constantReference[HoldComplete[Equal], _], _], left_application], _]] := triggerHeadQ[First[applicationSpine[left]]]
-rewritingEquationQ[_] := False
-
 (* whether an instance rewrites, by its theorem's left side as written (lemmaShape) *)
 rewritesQ[instance_Association] := TrueQ[Lookup[instance, "Rewrites", False]]
 

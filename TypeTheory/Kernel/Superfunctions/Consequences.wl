@@ -167,7 +167,7 @@ verifyAndFilterConsequence[environment_, coreP_, uParams_List, cand_Association,
 				If[ FailureQ[proof],
 					None,
 
-					(* Gate 2: Exact proof-term relevance — bound variable h : P must occur free in normalized proof body! *)
+					(* Gate 2: Exact proof-term relevance — bound variable h : P must occur free in normalized proof body. *)
 					proofTerm = Quiet @ catchKernelFailure[betaNormalize[completedProofTerm[proof]]];
 					isRelevant = MatchQ[proofTerm, lambdaAbstraction[_, _, body_, _] /; boundVariableOccursQ[body, 0]];
 					If[ ! isRelevant,

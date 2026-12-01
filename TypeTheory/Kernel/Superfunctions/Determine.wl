@@ -344,7 +344,7 @@ instantiateUniversalCore[environment_, term_, {val_, rest___}] := Replace[weakHe
 (* Certified Model Independence:
    Detects opaque signature axioms in coreStmt (e.g. opaque f : N -> N, c : N, or opaque type T with operations).
    Substitutes candidate concrete interpretations, verifies all constraining axioms of environment hold in each
-   interpretation, and kernel-proves P in M_true and Not[P] in M_false! *)
+   interpretation, and kernel-proves P in M_true and Not[P] in M_false. *)
 tryModelIndependence[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_, compDecidable_, maxModelSize_Integer] := Module[
 	{mentioned, opaqueAxioms, opaqueTypes, opaqueValues, propAxioms, candidates, trueModel, falseModel},
 	mentioned = DeleteDuplicates[Cases[coreStmt, constantReference[name_, _] :> name, {0, Infinity}]];
@@ -356,7 +356,7 @@ tryModelIndependence[environment_, coreStmt_, negStmt_, uParams_List, surfaceTer
 	If[ opaqueAxioms === {},
 		None,
 
-		(* Any propositional axioms in environment that mention these opaque symbols must also hold in any valid model! *)
+		(* Any propositional axioms in environment that mention these opaque symbols must also hold in any valid model. *)
 		propAxioms = Select[environmentNames[environment], Function[name,
 			With[{rec = constantRecord[environment, name]},
 				rec["Kind"] === "Axiom" &&
@@ -522,7 +522,7 @@ concreteInterpretationsForType[environment_, name_HoldComplete, type_] := Module
 	]
 ]
 
-(* Finite carrier models: interpret opaque carrier type T as Booleans (size 2) or Unit (True? no, True is Prop; use Booleans!) *)
+(* Finite carrier models: interpret opaque carrier type T as Booleans (size 2) or Unit (True? no, True is Prop; use Booleans) *)
 generateFiniteCarrierModels[environment_, carrierName_HoldComplete, opaqueValues_List, maxModelSize_Integer] := Module[
 	{carrierKey = nameToKey[carrierName], boolCarrier = coreBooleans[], perSymbol, combos},
 	If[ ! constantDeclaredQ[environment, HoldComplete[Booleans]],

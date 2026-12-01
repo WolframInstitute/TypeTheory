@@ -134,7 +134,7 @@ terminationSymbol[heldSym : HoldComplete[symbol_Symbol], environmentSpec_, Hold[
 	]
 ]
 
-(* Formalize symbol with "Meaning" -> "Function": if CIC accepts a TypeTheoryDefinition (not an opaque axiom), it is structurally terminating! *)
+(* Formalize symbol with "Meaning" -> "Function": if CIC accepts a TypeTheoryDefinition (not an opaque axiom), it is structurally terminating. *)
 terminationSymbolAsFunction[heldSym : HoldComplete[symbol_Symbol], environmentSpec_] := Module[{env, decls, extEnv, mainDecl},
 	reportProgress["Formalizing function for structural recursion check...", 0.35];
 	env = If[environmentSpec === Automatic, TypeTheoryEnvironment["Integers"], resolveEnvironmentArg[environmentSpec]];
@@ -169,14 +169,14 @@ terminationSymbolAsFunction[heldSym : HoldComplete[symbol_Symbol], environmentSp
 	]
 ]
 
-(* Analyze symbol as a rewrite rule system ("Meaning" -> "Rules"):
-   1. Polynomial weight interpretation (M4)
-   2. Concrete lasso detection (M1)
-   3. Unbounded self-embedding divergence invariant (M5, e.g. g[x_] := g[x + 1]) *)
 (* Strip optional HoldPattern wrapper produced by definitionStatements around LHS *)
 unwrapHeldDefinition[HoldComplete[SetDelayed[Verbatim[HoldPattern][lhs_], rhs_]]] := HoldComplete[SetDelayed[lhs, rhs]]
 unwrapHeldDefinition[other_] := other
 
+(* Analyze symbol as a rewrite rule system ("Meaning" -> "Rules"):
+   1. Polynomial weight interpretation (M4)
+   2. Concrete lasso detection (M1)
+   3. Unbounded self-embedding divergence invariant (M5, e.g. g[x_] := g[x + 1]) *)
 terminationSymbolAsRules[heldSym : HoldComplete[symbol_Symbol], environmentSpec_, Hold[opts___]] := Module[
 	{env, dvs, rulesList, weightRes, testExpr, lassoRes, selfEmbedRes},
 	env = If[environmentSpec === Automatic, TypeTheoryEnvironment["Prelude"], resolveEnvironmentArg[environmentSpec]];
@@ -199,7 +199,7 @@ terminationSymbolAsRules[heldSym : HoldComplete[symbol_Symbol], environmentSpec_
 			If[ AssociationQ[lassoRes] && lassoRes["Status"] === "NonTerminating",
 				Append[lassoRes, "Witness" -> HoldForm @@ testExpr],
 
-				(* Try self-embedding divergence invariant (e.g. g[x_] := g[x + 1] preserves head g[_] forever!) *)
+				(* Try self-embedding divergence invariant (e.g. g[x_] := g[x + 1] preserves head g[_] forever) *)
 				selfEmbedRes = certifySelfEmbeddingDivergence[env, heldSym, dvs];
 				If[ AssociationQ[selfEmbedRes],
 					selfEmbedRes,

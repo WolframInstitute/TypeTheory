@@ -175,7 +175,7 @@ proveNaturalSubtractionInState[proof_TypeTheoryProof] := Module[
 								{newGoalId -> <|"Context" -> ctx2, "Type" -> current["Type"], "Case" -> None|>}
 							]
 						},
-						(* Rewrite a -> k + b, then Subtract[k + b, b] -> k; stop as soon as Goals === {}! *)
+						(* Rewrite a -> k + b, then Subtract[k + b, b] -> k; stop as soon as Goals === {}. *)
 						subProof = Quiet @ catchKernelFailure[
 							With[{s1 = Replace[eqName, HoldComplete[sym_] :> TypeTheoryTactic["Rewrite", sym][stepState]]},
 								If[ FailureQ[s1] || s1["Goals"] === {},
@@ -564,7 +564,7 @@ solveUnpackedIntegerLinearGoal[proof_TypeTheoryProof, slacks_List, {goalA_, goal
 	hypWls = Expand[ReplaceAll[#, atomRules]] & /@ hypDiffPolys;
 
 	(* Find nonnegative integer coefficients m_j for slack variables k_j, unrestricted integer coefficients for eq hypotheses, and constant c >= 0 such that
-	   goalB - goalA == c + Sum[m_j * k_j] + Sum[r_i * (eqLhs_i - eqRhs_i)] identically in all atoms! *)
+	   goalB - goalA == c + Sum[m_j * k_j] + Sum[r_i * (eqLhs_i - eqRhs_i)] identically in all atoms. *)
 	With[
 		{
 			slackWlVars = Function[s, ReplaceAll[integerAtom[coreIntegerOfNatural[freeVariable[First[s]]]], atomRules]] /@ slacks,

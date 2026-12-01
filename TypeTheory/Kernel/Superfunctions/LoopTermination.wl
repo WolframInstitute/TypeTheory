@@ -188,8 +188,8 @@ parseIntegerRecursionDefinition[HoldComplete[symbol_Symbol], HoldComplete[SetDel
 parseIntegerRecursionDefinition[_, _, _] := None
 
 (* Analyze extracted integer loop/recursion:
-   M3: Unconditional affine Farkas ranking function -> kernel-checked descent & fuel termination proof!
-   M5+M6: Empirical probe -> divergence invariant + termination precondition -> kernel-checked conditional or non-termination proof! *)
+   M3: Unconditional affine Farkas ranking function -> kernel-checked descent & fuel termination proof.
+   M5+M6: Empirical probe -> divergence invariant + termination precondition -> kernel-checked conditional or non-termination proof. *)
 analyzeIntegerLoopOrRecursion[heldSym : HoldComplete[symbol_Symbol], spec_Association, methodOpt_, maxSteps_Integer, llmEval_] := Module[
 	{intsEnv, initExpr = spec["Init"], guardExpr = spec["Guard"], stepExpr = spec["Step"],
 	 ranking, descentProof, termSamples, divSamples, witnessN, precondResult, divResult, llmRank},
@@ -382,7 +382,7 @@ proveAffineRankingInKernel[intsEnv_, guardExpr_, stepExpr_, invExpr_, measureExp
 
 		nonNegCore = coreIntegerLessEqual[coreIntegerLiteral[0], muCore];
 		decCore = coreIntegerLess[muNextCore, muCore];
-		(* Prove nonNeg and dec separately, then combine with andIntroduction into one kernel-checked theorem! *)
+		(* Prove nonNeg and dec separately, then combine with andIntroduction into one kernel-checked theorem. *)
 		With[
 			{
 				hypWrap = Function[concl,
@@ -402,7 +402,7 @@ proveAffineRankingInKernel[intsEnv_, guardExpr_, stepExpr_, invExpr_, measureExp
 			If[ FailureQ[p1] || FailureQ[p2],
 				Failure["RankingProofFailed", <||>],
 
-				(* Combine p1 and p2 into a single kernel-checked proof of combinedStmt! *)
+				(* Combine p1 and p2 into a single kernel-checked proof of combinedStmt. *)
 				combineTwoImplicationProofs[intsEnv, combinedStmt, p1, p2, nonNegCore, decCore, invExpr =!= True]
 			]
 		]
@@ -424,14 +424,14 @@ proveIntegerImplicationGuard[intsEnv_, stmtCore_] := Module[{st, intro, unpacked
 	closed = Quiet @ catchKernelFailure[proveIntegerLinearInState[unpacked]];
 	If[ ! FailureQ[closed] && goalsClosedQ[closed],
 		verifyProofInKernel[intsEnv, stmtCore, {}, closed],
-		(* Also try if guard is i != 0 and inv is 0 <= i -> in fact 0 <= i && i != 0 implies 1 <= i! *)
+		(* Also try if guard is i != 0 and inv is 0 <= i -> in fact 0 <= i && i != 0 implies 1 <= i. *)
 		closed = Quiet @ catchKernelFailure[proveIntegerLinearWithDisequality[unpacked]];
 		verifyProofInKernel[intsEnv, stmtCore, {}, closed]
 	]
 ]
 
-(* Handle hypotheses containing both integerLessEqual[0, i] and Not[i == 0]: unpack 0 <= i into i == 0 + k, Cases on k : ℕ!
-   k = 0 gives i == 0 (contradicting Not[i == 0]); k = m + 1 gives i == m + 1 (so 1 <= i)! *)
+(* Handle hypotheses containing both integerLessEqual[0, i] and Not[i == 0]: unpack 0 <= i into i == 0 + k, Cases on k : ℕ.
+   k = 0 gives i == 0 (contradicting Not[i == 0]); k = m + 1 gives i == m + 1 (so 1 <= i). *)
 proveIntegerLinearWithDisequality[proof_TypeTheoryProof] := Module[
 	{d = First[proof], g, ctx, env, neqId, targetVar, leId, unpacked, kId, eqId, splitSt, closed},
 	g = First[d["Goals"]];
@@ -464,8 +464,8 @@ proveIntegerLinearWithDisequality[proof_TypeTheoryProof] := Module[
 									If[ FailureQ[splitSt],
 										splitSt,
 
-										(* Branch 1 (k = 0): derive contradiction from eq : i == 0 + 0 and neq : i != 0!
-										   Branch 2 (k = m + 1): prove goal by proveIntegerLinearInState! *)
+										(* Branch 1 (k = 0): derive contradiction from eq : i == 0 + 0 and neq : i != 0.
+										   Branch 2 (k = m + 1): prove goal by proveIntegerLinearInState. *)
 										closeAllGoalsWith[splitSt, Function[cur,
 											With[{sub = introduceAll[cur]},
 												With[{res1 = Quiet @ catchKernelFailure[proveIntegerLinearInState[sub]]},
@@ -548,7 +548,7 @@ synthesizeDivergenceInvariant[initExpr_, guardExpr_, stepExpr_, witnessN_Integer
 ]
 
 (* Kernel-prove the divergence invariant at witnessN:
-   I(init(witnessN)) && ForAll[i : Integers, I(i) => (guard(i) && I(step(i)))]! *)
+   I(init(witnessN)) && ForAll[i : Integers, I(i) => (guard(i) && I(step(i)))]. *)
 proveDivergenceInvariantInKernel[intsEnv_, initExpr_, guardExpr_, stepExpr_, witnessN_Integer, invExpr_] := Module[
 	{initVal, invInst, guardInst, stepInst, iId, ctx, revMap, invCore, guardCore, invStepCore, initInvCore, pInit, pStep, pGuard, combined},
 	initVal = Quiet[ReplaceAll[initExpr, \[FormalN] -> witnessN]];
@@ -573,7 +573,7 @@ proveDivergenceInvariantInKernel[intsEnv_, initExpr_, guardExpr_, stepExpr_, wit
 			pInit = enhancedProveCore[intsEnv, initInvCore, {}, 1.5];
 			pStep = proveIntegerImplicationGuard[intsEnv, stepStmt];
 			pGuard = proveIntegerImplicationGuard[intsEnv, guardStmt];
-			(* Even if guard is i != 0 (not an order inequality), prove i <= -1 => i != 0! *)
+			(* Even if guard is i != 0 (not an order inequality), prove i <= -1 => i != 0. *)
 			If[ FailureQ[pGuard],
 				pGuard = proveIntegerOrderImpliesDisequality[intsEnv, guardStmt]
 			];
@@ -612,7 +612,7 @@ proveDivergenceInvariantInKernel[intsEnv_, initExpr_, guardExpr_, stepExpr_, wit
 (* Prove ForAll[i, i <= -1 => i != 0] or ForAll[i, 1 <= i => i != 0] in Integers *)
 proveIntegerOrderImpliesDisequality[intsEnv_, stmtCore_] := Module[{st, intro, rew, d2, g2, ctx2, closedHyp, closed},
 	st = newProofState[intsEnv, stmtCore, {}];
-	(* Introduce with distinct explicit names so Rewrite ... "At" -> hLe unambiguously targets the order hypothesis! *)
+	(* Introduce with distinct explicit names so Rewrite ... "At" -> hLe unambiguously targets the order hypothesis. *)
 	intro = Quiet @ catchKernelFailure[runTactics[st, {TypeTheoryTactic["Introduce", "iVal", "hOrder", "hEq"]}]];
 	If[ FailureQ[intro],
 		intro,

@@ -163,7 +163,7 @@ withSuperfunctionProgress::usage = "withSuperfunctionProgress[title, progress, t
 (*Function Definitions*)
 
 
-(* Local proof-state utilities (self-contained so Superfunctions.wl stays completely decoupled from ProofStates.wl internals) *)
+(* The proof-state helpers ProofStates.wl keeps private, the superfunctions' own copies *)
 statementQ[Unevaluated[_Association]] := False
 statementQ[Unevaluated[statement_]] :=
 	FreeQ[ReplaceAll[HoldComplete[statement], (Rule | RuleDelayed)[_, _] -> Null], _Pattern | _Blank | _BlankSequence | _BlankNullSequence]
@@ -480,7 +480,6 @@ coreNaturalTimes[left_, right_] := makeApplication[coreConstant[HoldComplete[Tim
 
 coreNaturalPower[left_, right_] := makeApplication[coreConstant[HoldComplete[Power]], {left, right}]
 
-coreNaturalSubtract[left_, right_] := makeApplication[coreConstant[HoldComplete[Subtract]], {left, right}]
 
 coreIntegerOfNatural[term_] := Construct[application, coreConstant[HoldComplete["integerOfNatural"]], term]
 
@@ -491,7 +490,6 @@ coreIntegerLiteral[n_Integer?Negative] := coreIntegerNegation[coreIntegerOfNatur
 
 coreIntegerAddition[left_, right_] := makeApplication[coreConstant[HoldComplete["integerAddition"]], {left, right}]
 
-coreIntegerSubtraction[left_, right_] := makeApplication[coreConstant[HoldComplete["integerSubtraction"]], {left, right}]
 
 coreIntegerMultiplication[left_, right_] := makeApplication[coreConstant[HoldComplete["integerMultiplication"]], {left, right}]
 
@@ -502,8 +500,6 @@ coreExists[type_, name_HoldComplete, body_, levels_List : {1}] := With[
 	{predicate = Construct[lambdaAbstraction, name, type, body, "Explicit"]},
 	makeApplication[coreConstant[HoldComplete[Exists], levels], {type, predicate}]
 ]
-
-coreTermSize[term_] := LeafCount[term]
 
 (* Complexity metric for non-triviality comparisons on core propositions *)
 coreComplexity[application[f_, a_]] := 1 + coreComplexity[f] + coreComplexity[a]

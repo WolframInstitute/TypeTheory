@@ -121,7 +121,7 @@ invokeLLMCandidates[prompt_String, llmEval_, timeLimit_ : 30] := Module[{resolve
 	]
 ]
 
-(* Extract candidate WL expressions (one per line or fenced code block) as HoldComplete expressions without evaluating them! *)
+(* Extract candidate WL expressions (one per line or fenced code block) as HoldComplete expressions without evaluating them. *)
 parseLLMWolframExpressions[text_String] := Module[{unwrapped, lines, parsedLines, blockExprs},
 	unwrapped = StringReplace[text, {
 		"```" ~~ LetterCharacter ... ~~ "\n" -> "\n",
