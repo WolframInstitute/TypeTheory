@@ -218,3 +218,19 @@ VerificationTest[
 	TestID -> "Determine-proves-divisibility-transitive-by-the-known-remainders"
 ]
 
+VerificationTest[
+	(* the induction hypothesis Mod[k^2 + k, 2] == 0 rewrites the compound k^2 + k inside (k + 1)^2 + (k + 1) as a
+	   polynomial, so that the quotient of the step is Quotient[k^2 + k, 2] + k + 1 *)
+	With[{numberTheory = TypeTheoryEnvironment["NumberTheory"]},
+		Map[
+			Function[result, {result["Status"], theoremAcceptedQ[numberTheory, result["Proof"]]}],
+			{
+				TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, Mod[n^2 + n, 2] == 0], numberTheory, TimeConstraint -> 60, ProgressReporting -> False],
+				TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, Mod[n^3 + 2 n, 3] == 0], numberTheory, TimeConstraint -> 60, ProgressReporting -> False]
+			}
+		]
+	],
+	{{"Proved", True}, {"Proved", True}},
+	TestID -> "Determine-proves-divisibility-of-a-polynomial-by-induction-with-a-compound-remainder"
+]
+

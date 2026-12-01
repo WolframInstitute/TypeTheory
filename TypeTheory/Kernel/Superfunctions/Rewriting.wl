@@ -102,7 +102,29 @@ computedNumber[term_] := If[ $triggerEnvironment === None,
 
 (* the polynomial with each variable of a remainder or a quotient and each remainder of a compound written by the
    division identity, until nothing changes *)
-remaindersExpanded[polynomial_] := FixedPoint[Function[current, Expand[ReplaceAll[current, remainderRules[current]]]], polynomial, 8]
+remaindersExpanded[polynomial_] := compoundRemaindersReduced[FixedPoint[Function[current, Expand[ReplaceAll[current, remainderRules[current]]]], polynomial, 8]]
+
+(* A known remainder of a compound, Mod[k^2 + k, 2] == 0 of an induction hypothesis, rewrites the compound wherever the
+   polynomial holds it as a polynomial and not as written: the polynomial reduced by the relation k^2 + k ==
+   2 Quotient[k^2 + k, 2], its atoms first, so that (k + 1)^2 + (k + 1), k^2 + 3 k + 2, is 2 Quotient[k^2 + k, 2] + 2 k + 2,
+   divisible by 2. A polynomial the relation does not reduce stays as it is. *)
+compoundRemaindersReduced[polynomial_] := Fold[
+	Function[{current, known}, Replace[known, {
+		{x_, d_, value_} /; ! MatchQ[algebraOf[x], _coreAtom | _Integer] :> With[
+			{
+				relation = Expand[algebraOf[x] - algebraOf[d] coreAtom[quotientTerm[x, d]] - algebraOf[value]],
+				atoms = Variables[algebraOf[x]]
+			},
+			Replace[
+				Quiet[PolynomialReduce[current, {relation}, Join[atoms, Complement[Variables[current], atoms]]]],
+				{{{_}, reduced_} /; reduced =!= current :> Expand[reduced], _ -> current}
+			]
+		],
+		_ -> current
+	}]],
+	polynomial,
+	$knownRemainders
+]
 
 remainderRules[polynomial_] := Join[
 	(* first the remainders known, as Mod[s[n], p] == 1 of an induction hypothesis and Mod[Binomial[p, k], p] == 0: the
