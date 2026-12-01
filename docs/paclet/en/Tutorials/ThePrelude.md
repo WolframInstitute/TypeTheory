@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: ThePrelude
-Title: The TypeTheory Prelude
+Title: 2. The TypeTheory Prelude
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/ThePrelude

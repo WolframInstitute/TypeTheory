@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: TheRationals
-Title: The Rationals
+Title: 7. The Rationals
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/TheRationals

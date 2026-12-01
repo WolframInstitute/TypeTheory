@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: AutomatedAnalysisAndDiscovery
-Title: Automated Analysis and Discovery
+Title: 11. Automated Analysis and Discovery
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/AutomatedAnalysisAndDiscovery

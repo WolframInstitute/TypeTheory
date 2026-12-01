@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: ProgramsAndProofs
-Title: Programs and Proofs
+Title: 5. Programs and Proofs
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/ProgramsAndProofs

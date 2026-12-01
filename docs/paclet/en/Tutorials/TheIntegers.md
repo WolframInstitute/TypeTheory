@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: TheIntegers
-Title: The Integers
+Title: 6. The Integers
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/TheIntegers

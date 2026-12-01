@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: HomotopyTypeTheory
-Title: Homotopy Type Theory
+Title: 16. Homotopy Type Theory
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/HomotopyTypeTheory

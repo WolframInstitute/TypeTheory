@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: MathlibInTypeTheory
-Title: Mathlib in TypeTheory
+Title: 19. Mathlib in TypeTheory
 Context: WolframInstitute`TypeTheory`
 ContextPath: [Wolfram`LeanLink`]
 Paclet: WolframInstitute/TypeTheory

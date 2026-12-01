@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: Elaboration
-Title: Elaboration
+Title: 3. Elaboration
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/Elaboration

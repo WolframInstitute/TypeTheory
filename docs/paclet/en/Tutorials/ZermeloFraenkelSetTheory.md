@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: ZermeloFraenkelSetTheory
-Title: Zermelo-Fraenkel Set Theory
+Title: 18. Zermelo-Fraenkel Set Theory
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/ZermeloFraenkelSetTheory

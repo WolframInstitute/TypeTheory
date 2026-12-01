@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: WolframLanguageTheorems
-Title: Wolfram Language Theorems
+Title: 10. Wolfram Language Theorems
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/WolframLanguageTheorems

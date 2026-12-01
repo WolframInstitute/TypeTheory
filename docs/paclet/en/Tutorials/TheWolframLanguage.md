@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: TheWolframLanguage
-Title: The Wolfram Language
+Title: 8. The Wolfram Language
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/TheWolframLanguage

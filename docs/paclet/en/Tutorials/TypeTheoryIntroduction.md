@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: TypeTheoryIntroduction
-Title: Getting Started with TypeTheory
+Title: 1. Getting Started with TypeTheory
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/TypeTheoryIntroduction

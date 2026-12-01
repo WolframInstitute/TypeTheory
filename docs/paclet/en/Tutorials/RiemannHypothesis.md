@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: RiemannHypothesis
-Title: The Riemann Hypothesis in TypeTheory
+Title: 20. The Riemann Hypothesis in TypeTheory
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/RiemannHypothesis

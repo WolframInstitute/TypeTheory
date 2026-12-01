@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: PatternsAndRewriting
-Title: Patterns and Rewriting
+Title: 9. Patterns and Rewriting
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/PatternsAndRewriting

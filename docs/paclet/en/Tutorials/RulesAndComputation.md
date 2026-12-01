@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: RulesAndComputation
-Title: Rules and Computation
+Title: 13. Rules and Computation
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/RulesAndComputation

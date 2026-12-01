@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: DeterminingFermatsLittleTheorem
-Title: Determining Fermat's Little Theorem
+Title: 12. Determining Fermat's Little Theorem
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/DeterminingFermatsLittleTheorem

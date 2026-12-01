@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: Paradoxes
-Title: Paradoxes
+Title: 14. Paradoxes
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/Paradoxes

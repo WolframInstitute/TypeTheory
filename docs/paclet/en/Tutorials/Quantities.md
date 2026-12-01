@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: Quantities
-Title: Erased and Affine Variables
+Title: 15. Erased and Affine Variables
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/Quantities

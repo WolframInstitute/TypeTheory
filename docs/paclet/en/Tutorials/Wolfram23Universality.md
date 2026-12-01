@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: Wolfram23Universality
-Title: The Universality of Wolfram's (2,3) Turing Machine
+Title: 21. The Universality of Wolfram's (2,3) Turing Machine
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/Wolfram23Universality

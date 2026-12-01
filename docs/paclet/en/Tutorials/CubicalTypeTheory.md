@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: CubicalTypeTheory
-Title: Cubical Type Theory
+Title: 17. Cubical Type Theory
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/CubicalTypeTheory

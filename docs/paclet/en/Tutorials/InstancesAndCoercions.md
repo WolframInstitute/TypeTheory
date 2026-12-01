@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: InstancesAndCoercions
-Title: Instances and Coercions
+Title: 4. Instances and Coercions
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/InstancesAndCoercions
