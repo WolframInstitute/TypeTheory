@@ -697,3 +697,24 @@ VerificationTest[
 	ConstantArray[{"Proved", True}, 4],
 	TestID -> "Determine-proves-each-step-of-Fermat's-little-theorem-from-those-before"
 ]
+
+(* by contradiction: a negated target is a hypothesis with False as the target, and an instance's conclusion meets the
+   negation of a hypothesis, or its disjuncts each do, as Euclid's lemma's against Not[Mod[a, p] == 0] and
+   Not[Mod[b, p] == 0]; an order by its totality, the other case refuted so, as k <= n where Binomial[n, k] is not 0, since
+   n < k makes it 0 by "binomialVanishes" *)
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[TypeTheoryEnvironment["NumberTheory"], result["Proof"]]}],
+		{
+			TypeTheoryDetermine[
+				ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[Not[Mod[a, p] == 0], Implies[Not[Mod[b, p] == 0], Not[Mod[a b, p] == 0]]]]],
+				"NumberTheory",
+				TimeConstraint -> 30,
+				ProgressReporting -> False
+			],
+			TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[Not[Binomial[n, k] == 0], k <= n]], "NumberTheory", TimeConstraint -> 30, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 2],
+	TestID -> "Determine-proves-by-contradiction-and-by-the-totality-of-an-order"
+]

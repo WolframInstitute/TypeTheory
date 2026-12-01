@@ -975,11 +975,81 @@ $saturationFailures = <||>
 lemmaSaturationProof[environment_, coreStatement_, universeParameters_List] := With[{key = {environment, universeParameters, $saturationDepth, TrueQ[$saturationNesting], TrueQ[$saturationLocalLemmas], namelessBinders[coreStatement]}},
 	If[ KeyExistsQ[$saturationFailures, key],
 		$saturationFailures[key],
-		With[{result = Block[{$triggerEnvironment = environment}, conjunctionSaturationProof[environment, coreStatement, universeParameters]]},
+		With[{result = Block[{$triggerEnvironment = environment}, Replace[
+			conjunctionSaturationProof[environment, coreStatement, universeParameters],
+			_Failure :> totalitySaturationProof[environment, coreStatement, universeParameters]
+		]]},
 			If[ FailureQ[result], $saturationFailures = Append[Take[$saturationFailures, -Min[63, Length[$saturationFailures]]], key -> result]];
 			result
 		]
 	]
+]
+
+(* An order of natural numbers by its totality, where the saturation alone fails: of x <= y the cases x <= y, the target,
+   and y < x, refuted by the saturation with it as a hypothesis and False as the target, where a theorem's instance
+   contradicts a hypothesis ("Contradiction"): k <= n where Binomial[n, k] is not 0, since n < k makes it 0. Of x < y the
+   cases y <= x, refuted, and x < y. The proof applies the recursor of Or to "lessEqualTotality"; a Failure where the
+   target is no such order or the other case is not refuted. *)
+totalitySaturationProof[environment_, coreStatement_, universeParameters_List] := With[{telescope = saturationTelescope[environment, <||>, coreStatement, {}, {}]},
+	Replace[telescope["Target"], {
+		application[application[constantReference[HoldComplete[LessEqual], _], x_], y_] :> orderCasesProof[environment, coreStatement, universeParameters, telescope, {x, y}, "Left"],
+		application[application[constantReference[HoldComplete[Less], _], x_], y_] :> orderCasesProof[environment, coreStatement, universeParameters, telescope, {y, x}, "Right"],
+		_ :> Failure["NoOrderTarget", <||>]
+	}]
+]
+
+(* the target as the case of "lessEqualTotality"[a, b], Or[a <= b, b < a], on the side given, and the other side refuted *)
+orderCasesProof[environment_, coreStatement_, universeParameters_List, telescope_Association, {a_, b_}, side_String] := With[
+	{
+		context = telescope["Context"],
+		order = telescope["Order"],
+		target = telescope["Target"],
+		totality = makeApplication[coreConstant[HoldComplete["lessEqualTotality"]], {a, b}]
+	},
+	Replace[Quiet[catchKernelFailure[weakHeadNormalForm[environment, context, inferType[environment, context, totality]]]], {
+		orType : application[application[constantReference[HoldComplete[Or], _], left_], right_] :> With[
+			{other = If[side === "Left", right, left]},
+			With[{refutation = lemmaSaturationProof[environment, makeDependentFunctionType[context, order, coreImplication[other, coreFalse[]]], universeParameters]},
+				If[ FailureQ[refutation],
+					refutation,
+					With[
+						{
+							hypothesis = freshFreeVariable[],
+							refuting = makeApplication[completedProofTerm[refutation], Map[freeVariable, order]],
+							state = newProofState[environment, coreStatement, universeParameters]
+						},
+						With[
+							{
+								identity = makeLambda[extendContext[context, hypothesis, HoldComplete["h"], If[side === "Left", left, right], "Explicit"], {hypothesis}, freeVariable[hypothesis]],
+								absurd = makeLambda[
+									extendContext[context, hypothesis, HoldComplete["h"], other, "Explicit"],
+									{hypothesis},
+									makeApplication[coreConstant[HoldComplete["falseElimination"]], {target, makeApplication[refuting, {freeVariable[hypothesis]}]}]
+								]
+							},
+							verifyProofInKernel[
+								environment,
+								coreStatement,
+								universeParameters,
+								proofState @ solveGoal[First[state], First[First[state]["Goals"]],
+									makeLambda[context, order, makeApplication[coreConstant[recursorName[HoldComplete[Or]], {}], {
+										left,
+										right,
+										Construct[lambdaAbstraction, HoldComplete["t"], orType, liftBoundVariables[target, 1, 0], "Explicit"],
+										If[side === "Left", identity, absurd],
+										If[side === "Left", absurd, identity],
+										totality
+									}]],
+									{}
+								]
+							]
+						]
+					]
+				]
+			]
+		],
+		_ :> Failure["NoTotality", <||>]
+	}]
 ]
 
 namelessBinders[term_] := ReplaceRepeated[term, dependentFunctionType[Except[None], domain_, codomain_, binder_] :> dependentFunctionType[None, domain, codomain, binder]]
@@ -1165,12 +1235,12 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 			Take[
 				Select[
 					lemmaInstances[environment, Join[{target}, premises, Catenate[Map[Function[instance, instance["Premises"]], backward]]]],
-					Function[instance, atomicConclusionQ[instance["Conclusion"]]]
+					Function[instance, usableConclusionQ[instance["Conclusion"], target]]
 				],
 				UpTo[16]
 			],
 			(* the theorems a hypothesis is a premise of, last, so that rewriting with them comes after the rest *)
-			Take[Select[hypothesisInstances[environment, premises], Function[instance, atomicConclusionQ[instance["Conclusion"]]]], UpTo[4]]
+			Take[Select[hypothesisInstances[environment, premises], Function[instance, usableConclusionQ[instance["Conclusion"], target]]], UpTo[4]]
 		],
 		Function[instance, instance["Conclusion"]]
 	];
@@ -1200,7 +1270,7 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 			(* the forward instances alone, by assumption and rewriting *)
 			Function[If[ closure === {},
 				Failure["NoForwardInstances", <||>],
-				saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, closure, {}, {"Assumption", "Rewrite", "RewriteReversed"}]
+				saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, closure, {}, {"Assumption", "Rewrite", "RewriteReversed", "Contradiction"}]
 			]],
 			(* the backward instances, their premises by tactics *)
 			Function[backwardSaturationProof[environment, coreStatement, universeParameters, telescope, ids, premises, target, backward, firstProved, False]],
@@ -1210,7 +1280,7 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 				With[{driven = drivenOnce[]},
 					If[ driven === closure,
 						Failure["NoSaturatedProof", <||>],
-						saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, driven, {}, {"Assumption", "Rewrite", "RewriteReversed"}]
+						saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, driven, {}, {"Assumption", "Rewrite", "RewriteReversed", "Contradiction"}]
 					]
 				]
 			]],
@@ -1256,7 +1326,7 @@ unfoldedBackwardAttempt[environment_, coreStatement_, universeParameters_, teles
 						]]},
 							If[ proved === {},
 								Failure["NoBackwardInstances", <||>],
-								saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, facts, proved, {"Assumption", "Rewrite", "RewriteReversed"}]
+								saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, facts, proved, {"Assumption", "Rewrite", "RewriteReversed", "Contradiction"}]
 							]
 						]
 					]
@@ -1284,7 +1354,7 @@ backwardSaturationProof[environment_, coreStatement_, universeParameters_, teles
 	]]];
 	If[ firstProved === {} && backwardProved === {} || MatchQ[weakHeadNormalForm[environment, telescope["Context"], target], dependentFunctionType[_, domain_, _, _] /; ! TrueQ[Quiet[propositionQ[environment, telescope["Context"], domain]]]],
 		Failure["NoLemmaInstances", <||>],
-		attempt = saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, firstProved, backwardProved, {"Assumption", "Rewrite", "LinearArithmetic", "PolynomialReduce"}];
+		attempt = saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, firstProved, backwardProved, {"Assumption", "Rewrite", "LinearArithmetic", "PolynomialReduce", "Contradiction"}];
 		If[ ! FailureQ[attempt],
 			attempt,
 			With[
@@ -1315,7 +1385,15 @@ backwardSaturationProof[environment_, coreStatement_, universeParameters_, teles
    leaves sides equal or equal as polynomials, or the target is a conclusion: a failing attempt's tactics, its
    introductions and rewrites under dozens of hypotheses, took most of a saturation's time (2026-12-01) *)
 saturationAttempt[environment_, coreStatement_, universeParameters_, telescope_, ids_, premises_, target_, forwardProved_, backwardProved_, finishers_List] /;
-	SubsetQ[{"Assumption", "Rewrite", "RewriteReversed"}, finishers] && ! simulatedClosableQ[target, premises, Join[forwardProved, backwardProved]] := Failure["NotClosedByRewriting", <||>]
+	SubsetQ[{"Assumption", "Rewrite", "RewriteReversed", "Contradiction"}, finishers] && ! simulatedClosableQ[target, premises, Join[forwardProved, backwardProved]] &&
+		! contradictionVisibleQ[environment, telescope["Context"], Join[premises, Map[Function[instance, instance["Conclusion"]], Join[forwardProved, backwardProved]]]] := Failure["NotClosedByRewriting", <||>]
+
+(* whether a proposition and its negation are among the hypotheses, or a disjunction whose disjuncts they each refute,
+   which "Contradiction" closes *)
+contradictionVisibleQ[environment_, context_, hypotheses_List] := With[
+	{refuted = DeleteCases[Map[Function[hypothesis, Replace[negatedProposition[environment, context, hypothesis], x : Except[None] :> naturalNormalized[x]]], hypotheses], None]},
+	refuted =!= {} && AnyTrue[hypotheses, Function[hypothesis, MemberQ[refuted, hypothesis] || disjunctionQ[hypothesis] && refutedDisjunctionQ[hypothesis, refuted]]]
+]
 saturationAttempt[environment_, coreStatement_, universeParameters_, telescope_, ids_, premises_, target_, forwardProved_, backwardProved_, finishers_List] := With[
 	{context = telescope["Context"], conclusions = Map[Function[instance, instance["Conclusion"]], Join[forwardProved, backwardProved]]},
 	With[
@@ -1569,9 +1647,13 @@ triggerSites[term_] := DeleteDuplicates[Cases[term, site_application /; triggerH
    their positions, by the first of the tactics that proves it, each tried only when those before it fail:
    <|"Term" -> its term, "Forward" -> the positions|>, the term applied to the locals and those instances' proofs
    later, or a Failure *)
+(* a closed premise, as PrimeQ[7] of a theorem used at 7, also by computation, "Decide" *)
 premiseProof[environment_, context_, ids_, premises_, forward_Association, premise_, universeParameters_, tactics_List] := With[
-	{statement = makeDependentFunctionType[context, ids, Fold[Function[{rest, hypothesis}, coreImplication[hypothesis, rest]], premise, Reverse[Join[premises, Values[forward]]]]]},
-	Replace[closedStatementProof[environment, statement, universeParameters, tactics], term : Except[_Failure] :> <|"Term" -> term, "Forward" -> Keys[forward]|>]
+	{
+		statement = makeDependentFunctionType[context, ids, Fold[Function[{rest, hypothesis}, coreImplication[hypothesis, rest]], premise, Reverse[Join[premises, Values[forward]]]]],
+		closedTactics = If[FreeQ[premise, _freeVariable] && ! MemberQ[tactics, "Decide"], Append[tactics, "Decide"], tactics]
+	},
+	Replace[closedStatementProof[environment, statement, universeParameters, closedTactics], term : Except[_Failure] :> <|"Term" -> term, "Forward" -> Keys[forward]|>]
 ]
 
 (* The proof term of a closed statement by the first of the tactics that proves it, or a Failure, remembered by the
@@ -1810,6 +1892,8 @@ saturatedFinish[environment_, statement_, universeParameters_, dataCount_Integer
 								{"Assumption", "Reflexivity", "Ring"}
 							]]
 						]],
+						(* a hypothesis and its negation, or a disjunction each of whose disjuncts the hypotheses refute *)
+						"Contradiction" :> Function[Quiet[catchKernelFailure[closeAllGoalsWith[introduced, contradictionStep]]]],
 						tactic_String :> Function[Quiet[catchKernelFailure[TypeTheoryTactic[tactic][introduced]]]]
 					}]],
 					finishers
@@ -2018,6 +2102,53 @@ quantifiedEquationQ[dependentFunctionType[_, _, codomain_, _]] := quantifiedEqua
 quantifiedEquationQ[application[application[application[constantReference[HoldComplete[Equal], _], _], _], _]] := True
 quantifiedEquationQ[_] := False
 
+(* The first goal of a proof state closed by a contradiction among its hypotheses, or split by cases on a disjunction
+   among them each of whose disjuncts the hypotheses refute; the state, or a Failure. A hypothesis Not[X] and a hypothesis
+   X prove any goal, by "falseElimination"; a disjunction is split with "Cases", whose goals the next steps close. *)
+contradictionStep[proof_TypeTheoryProof] := With[{introduced = introduceAll[proof]},
+	With[{data = First[introduced]},
+		If[ data["Goals"] === {},
+			introduced,
+			With[{current = currentGoal[data, First[data["Goals"]]]},
+				With[
+					{
+						negated = Association[KeyValueMap[Function[{id, entry}, Replace[negatedProposition[data["Environment"], current["Context"], entry["Type"]], {None -> Nothing, x_ :> (naturalNormalized[x] -> id)}]], current["Context"]]],
+						positive = KeyValueMap[Function[{id, entry}, id -> naturalNormalized[entry["Type"]]], current["Context"]]
+					},
+					Replace[
+						SelectFirst[positive, Function[rule, KeyExistsQ[negated, Last[rule]]], None],
+						{
+							(id_ -> type_) :> proofState @ solveGoal[data, First[data["Goals"]], makeApplication[coreConstant[HoldComplete["falseElimination"]], {current["Type"], makeApplication[freeVariable[negated[type]], {freeVariable[id]}]}], {}],
+							None :> Replace[
+								SelectFirst[positive, Function[rule, disjunctionQ[Last[rule]] && refutedDisjunctionQ[Last[rule], Keys[negated]]], None],
+								{
+									(id_ -> _) :> Replace[current["Context"][id]["Name"], HoldComplete[name_] :> TypeTheoryTactic["Cases", name][introduced]],
+									None -> Failure["NoContradiction", <||>]
+								}
+							]
+						}
+					]
+				]
+			]
+		]
+	]
+]
+
+(* X of a proposition Not[X] or X -> False, as written or after unfolding, or None *)
+negatedProposition[environment_, context_, type_] := Replace[type, {
+	application[constantReference[HoldComplete[Not], _], x_] :> x,
+	dependentFunctionType[_, x_, constantReference[HoldComplete[False], _], _] :> x,
+	_ :> Replace[Quiet[catchKernelFailure[weakHeadNormalForm[environment, context, type]]], {
+		dependentFunctionType[_, x_, constantReference[HoldComplete[False], _], _] :> x,
+		_ -> None
+	}]
+}]
+
+(* whether each disjunct, through nested disjunctions, is among the refuted propositions *)
+refutedDisjunctionQ[application[application[constantReference[HoldComplete[Or], _], left_], right_], refuted_List] :=
+	refutedDisjunctionQ[left, refuted] && refutedDisjunctionQ[right, refuted]
+refutedDisjunctionQ[disjunct_, refuted_List] := MemberQ[refuted, disjunct]
+
 (* whether a proof state has no goals left, read from its data: its property "Goals" builds each goal's display, which
    took most of a saturation's rewriting under dozens of hypotheses (2026-12-01) *)
 goalsClosedQ[TypeTheoryProof[data_Association]] := data["Goals"] === {}
@@ -2057,6 +2188,13 @@ rewritePriority[instance_Association] := Replace[instance["Conclusion"], {
 
 (* a conclusion that arithmetic or rewriting can use: no disjunction, conjunction, negation or implication *)
 atomicConclusionQ[conclusion_] := ! MatchQ[conclusion, _dependentFunctionType] && ! MatchQ[First[applicationSpine[conclusion]], constantReference[HoldComplete[Or | And | Not], _]]
+
+(* a conclusion the saturation takes: an atomic one, or a disjunction where the target is False, the statement a
+   contradiction, whose disjuncts the hypotheses may each refute, as Euclid's lemma's Mod[a, p] == 0 || Mod[b, p] == 0
+   against Not[Mod[a, p] == 0] and Not[Mod[b, p] == 0] ("Contradiction" in saturatedFinish) *)
+usableConclusionQ[conclusion_, target_] := atomicConclusionQ[conclusion] || MatchQ[target, constantReference[HoldComplete[False], _]] && disjunctionQ[conclusion]
+
+disjunctionQ[conclusion_] := MatchQ[conclusion, application[application[constantReference[HoldComplete[Or], _], _], _]]
 
 (* The instances of the environment's theorems at the terms' subterms, distinct: each <|"Lemma" -> name, "Slots" ->
    {{"Data", term} | {"Premise", k}, ...}, "Premises" -> {premise, ...}, "Conclusion" -> conclusion|> *)
