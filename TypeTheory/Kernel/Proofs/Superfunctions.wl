@@ -1472,6 +1472,12 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 			drivenCache
 		];
 		firstSuccess[{
+			(* the hypotheses' equations alone by the cofactor search, where the target follows from them as polynomials,
+			   as x == y from y - x == 0 of the rationals *)
+			Function[If[ polynomialConsequenceQ[target, premises] && ! closedEquationQ[target],
+				saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, {}, {}, {"LinearArithmetic", "PolynomialReduce"}],
+				Failure["NotAPolynomialConsequence", <||>]
+			]],
 			(* the forward instances alone, by assumption and rewriting *)
 			Function[If[ closure === {},
 				Failure["NoForwardInstances", <||>],
@@ -1502,7 +1508,7 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 					With[{equations = Join[premises, Map[Function[instance, instance["Conclusion"]], driven]]},
 						Which[
 							polynomialConsequenceQ[target, equations],
-								saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, driven, {}, {"PolynomialReduce"}],
+								saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, driven, {}, {"LinearArithmetic", "PolynomialReduce"}],
 							(* or the target as rewriting leaves it, the remainders inside it reduced: Mod[Mod[a, p] b, p] as
 							   Mod[Mod[a, p] Mod[b, p], p], which the remainder of a product a b equals *)
 							polynomialConsequenceQ[simulatedRewrite[target, premises, driven], equations],
@@ -2895,6 +2901,9 @@ splitAndCloseBooleansDF[proof_TypeTheoryProof, fuel_Integer] := If[ goalsClosedQ
 				next = Quiet @ catchKernelFailure[TypeTheoryTactic["Decide"][proof]]
 			];
 			If[ FailureQ[next],
+				next = Quiet @ catchKernelFailure[decideByParts[proof]]
+			];
+			If[ FailureQ[next],
 				next = Quiet @ catchKernelFailure[closeGoalBasic[proof]]
 			];
 			If[FailureQ[next], next, splitAndCloseBooleansDF[next, fuel - 1]]
@@ -2902,6 +2911,36 @@ splitAndCloseBooleansDF[proof_TypeTheoryProof, fuel_Integer] := If[ goalsClosedQ
 	]
 ]
 
+
+(* The first goal decided by its parts, where an implication has no Decidable instance: its premises introduced, a
+   closed one that "Decide" refutes closes the goal by "falseElimination", as the not[true] == true of a Boolean case;
+   else the conclusion decided. A proof state, or a Failure. *)
+decideByParts[proof_TypeTheoryProof] := With[{introduced = introduceAll[proof]},
+	With[{data = First[introduced]},
+		If[ data["Goals"] === {},
+			introduced,
+			With[{current = currentGoal[data, First[data["Goals"]]]},
+				Replace[
+					FirstCase[
+						Normal[current["Context"]],
+						(id_ -> entry_) /; FreeQ[entry["Type"], _freeVariable] && TrueQ[Quiet[propositionQ[data["Environment"], current["Context"], entry["Type"]]]] :>
+							With[{refutation = proveFromCore[data["Environment"], coreNegation[data["Environment"], entry["Type"]], data["UniverseParameters"], {TypeTheoryTactic["Decide"]}]},
+								{id, refutation} /; ! FailureQ[refutation]
+							],
+						None
+					],
+					{
+						{id_, refutation_} :> proofState @ solveGoal[data, First[data["Goals"]], makeApplication[coreConstant[HoldComplete["falseElimination"]], {
+							current["Type"],
+							makeApplication[completedProofTerm[refutation], {freeVariable[id]}]
+						}], {}],
+						None :> TypeTheoryTactic["Decide"][introduced]
+					}
+				]
+			]
+		]
+	]
+]
 
 (* Strategy 3: Introduce all variables/hypotheses and run specialized single-goal tactics *)
 trySpecializedSingleGoal[state_TypeTheoryProof] := Module[{introduced},
