@@ -170,6 +170,21 @@ VerificationTest[
 	TestID -> "Products-of-nonnegative-integers-and-differences-of-ordered-integers-are-nonnegative"
 ]
 
+VerificationTest[
+	{
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["productZero", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Implies[a b == 0, a == 0 || b == 0]], numbers]
+		],
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["integerProductZero", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x y == 0, x == 0 || y == 0]], numbers]
+		]
+	},
+	{True, True},
+	TestID -> "Natural-numbers-and-integers-have-no-zero-divisors"
+]
+
 (* the bridge: for natural numbers and 1 <= m, m divides x - y in the integers exactly where Mod[x, m] == Mod[y, m],
    both directions resting on the prelude's axioms at most; a congruence written as PureMath writes CongruentQ follows
    from equal remainders *)

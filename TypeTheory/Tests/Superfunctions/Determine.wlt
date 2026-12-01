@@ -169,3 +169,15 @@ VerificationTest[
 	TestID -> "Determine-proves-the-integers'-order-as-an-ordered-ring"
 ]
 
+VerificationTest[
+	(* "integerProductZero" is found at the hypothesis x y == 0, whose equation has no subterm of a lemma's head, and its
+	   case y == 0 meets the hypothesis that refutes it *)
+	With[{numberTheory = TypeTheoryEnvironment["NumberTheory"]},
+		With[{result = TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[Not[y == 0], Implies[x y == 0, x == 0]]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False]},
+			{result["Status"], theoremAcceptedQ[numberTheory, result["Proof"]]}
+		]
+	],
+	{"Proved", True},
+	TestID -> "Determine-cancels-a-nonzero-factor-of-the-integers-by-cases"
+]
+

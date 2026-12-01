@@ -191,3 +191,17 @@ VerificationTest[
 	{{HoldForm[PrimeQ[n]]}, True},
 	TestID -> "Assumptions-proposes-PrimeQ-as-the-guard-of-the-naive-Fermat-conjecture"
 ]
+
+VerificationTest[
+	With[{numberTheory = TypeTheoryEnvironment["NumberTheory"]},
+		With[{res = TypeTheoryAssumptions[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x y == 0, x == 0]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False]},
+			{
+				assumptionReadsQ[res, Not[y == "integerOfNatural"[0]]],
+				AllTrue[res, Function[item, TrueQ[item["Verified"]] && theoremAcceptedQ[numberTheory, item["Proof"]]]]
+			}
+		]
+	],
+	{True, True},
+	TestID -> "Assumptions-finds-a-nonzero-factor-of-the-integers"
+]
+

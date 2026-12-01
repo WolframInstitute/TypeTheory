@@ -32,6 +32,8 @@ The theorems the provers use, by tactic scripts:
 	                "integerQuotientOfNegative", "integerOfNaturalInjective" and "integerDivisibleMultiple"
 	the order       "integerNonnegativeMultiplication", 0 <= x y where 0 <= x and 0 <= y, and
 	                "integerDifferenceOfLessEqual", 0 <= y - x where x <= y, of the integers
+	no zero divisors "productZero" of natural numbers and "integerProductZero" of integers: x y == 0 only where
+	                x == 0 or y == 0
 
 Nothing here is an axiom: each declaration is a definition or a theorem, checked by the kernel.
 *)
@@ -478,6 +480,51 @@ $numberTheoryDeclarations = {
 			"Introduce"[x, y, h], "Cases"[h], "Introduce"[k, e],
 			"Have"[d, y - x == 0 + "integerOfNatural"[k]], "Rewrite"[e], "Ring",
 			"Exact"["existsIntroduction"[k, d]]
+		}
+	],
+	(* no zero divisors: a product of natural numbers is 0 only where a factor is, the product of two successors being one;
+	   of integers, by their signs, each case a product of natural numbers cast *)
+	numberTheoryTheorem["productZero",
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Implies[a b == 0, a == 0 || b == 0]],
+		{
+			"Introduce"[a, b], "Cases"[a],
+			"Introduce"[h], "Exact"["orIntroductionLeft"["equalityReflexivity"[0]]],
+			"Introduce"[k], "Cases"[b],
+			"Introduce"[h], "Exact"["orIntroductionRight"["equalityReflexivity"[0]]],
+			"Introduce"[m, h], "Apply"["falseElimination"], "LinearArithmetic"
+		}
+	],
+	numberTheoryTheorem["integerProductZero",
+		ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x y == 0, x == 0 || y == 0]],
+		{
+			"Introduce"[x, y],
+			"Cases"["integerCases"[x]],
+			"Introduce"[wx], "Cases"[wx], "Introduce"[a, ex], "Rewrite"[ex],
+			"Cases"["integerCases"[y]],
+			"Introduce"[wy], "Cases"[wy], "Introduce"[b, ey], "Rewrite"[ey], "Introduce"[h],
+			"Have"[hc, "integerOfNatural"[a b] == "integerOfNatural"[0]], "PolynomialReduce",
+			"Have"[hn, a b == 0], "Exact"["integerOfNaturalInjective"[a b, 0, hc]],
+			"Cases"["productZero"[a, b, hn]],
+			"Introduce"[za], "Rewrite"[za], "Exact"["orIntroductionLeft"["equalityReflexivity"["integerOfNatural"[0]]]],
+			"Introduce"[zb], "Rewrite"[zb], "Exact"["orIntroductionRight"["equalityReflexivity"["integerOfNatural"[0]]]],
+			"Introduce"[wy], "Cases"[wy], "Introduce"[b, ey], "Rewrite"[ey], "Introduce"[h],
+			"Have"[hc, "integerOfNatural"[a (b + 1)] == "integerOfNatural"[0]], "PolynomialReduce",
+			"Have"[hn, a (b + 1) == 0], "Exact"["integerOfNaturalInjective"[a (b + 1), 0, hc]],
+			"Cases"["productZero"[a, b + 1, hn]],
+			"Introduce"[za], "Rewrite"[za], "Exact"["orIntroductionLeft"["equalityReflexivity"["integerOfNatural"[0]]]],
+			"Introduce"[zb], "Apply"["falseElimination"], "LinearArithmetic",
+			"Introduce"[wx], "Cases"[wx], "Introduce"[a, ex], "Rewrite"[ex],
+			"Cases"["integerCases"[y]],
+			"Introduce"[wy], "Cases"[wy], "Introduce"[b, ey], "Rewrite"[ey], "Introduce"[h],
+			"Have"[hc, "integerOfNatural"[(a + 1) b] == "integerOfNatural"[0]], "PolynomialReduce",
+			"Have"[hn, (a + 1) b == 0], "Exact"["integerOfNaturalInjective"[(a + 1) b, 0, hc]],
+			"Cases"["productZero"[a + 1, b, hn]],
+			"Introduce"[za], "Apply"["falseElimination"], "LinearArithmetic",
+			"Introduce"[zb], "Rewrite"[zb], "Exact"["orIntroductionRight"["equalityReflexivity"["integerOfNatural"[0]]]],
+			"Introduce"[wy], "Cases"[wy], "Introduce"[b, ey], "Rewrite"[ey], "Introduce"[h],
+			"Have"[hc, "integerOfNatural"[(a + 1) (b + 1)] == "integerOfNatural"[0]], "PolynomialReduce",
+			"Have"[hn, (a + 1) (b + 1) == 0], "Exact"["integerOfNaturalInjective"[(a + 1) (b + 1), 0, hc]],
+			"Apply"["falseElimination"], "LinearArithmetic"
 		}
 	],
 	(* the remainder of a multiple is x - m Quotient[x, m] with Quotient[x, m] the multiplier, of either form; the

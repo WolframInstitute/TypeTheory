@@ -102,6 +102,16 @@ TypeTheoryAssumptions[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativ
 
 <!-- => {<|"Assumption" -> (Mod[a, s] + Mod[b, s]) + 1 <= s, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_s∶ℕ (Mod[a, s] + Mod[b, s]) + 1 <= s ⇒ Mod[a + b, s] == Mod[a, s] + Mod[b, s], "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "ComparisonGuard", ...|>} -->
 
+---
+
+The integers have no zero divisors, `"NumberTheory"`'s `"integerProductZero"`, so the guard of a cancellation is a nonzero factor:
+
+```wl
+TypeTheoryAssumptions[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x y == 0, x == 0]], "NumberTheory", TimeConstraint -> 60]
+```
+
+<!-- => {<|"Assumption" -> ¬(y == 0), "Statement" -> ∀_x∶ℤ ∀_y∶ℤ ¬(y == 0) ⇒ x y == 0 ⇒ x == 0, "Proof" -> Proof complete, "Scope" -> "Local", ...|>} -->
+
 ### Missing Axioms
 
 In `"Constructive"`, double-negation elimination lacks the law of excluded middle; [TypeTheoryAssumptions]() discovers it via `"AxiomDiff"`:

@@ -98,7 +98,15 @@ disjunctionCasesProof[environment_, coreStatement_, universeParameters_List] := 
 			With[
 				{instances = Take[
 					provedInstances[
-						Take[Select[lemmaInstances[environment, Join[{target}, premises]], Function[instance, disjunctionQ[instance["Conclusion"]] && casesRelevantQ[instance["Conclusion"], target, premises]]], UpTo[4]],
+						Take[
+							Select[
+								(* at the statement's subterms, and the theorems a hypothesis is a premise of, as x == 0 || y == 0
+								   of x y == 0 *)
+								Join[lemmaInstances[environment, Join[{target}, premises]], hypothesisInstances[environment, premises]],
+								Function[instance, disjunctionQ[instance["Conclusion"]] && casesRelevantQ[instance["Conclusion"], target, premises]]
+							],
+							UpTo[4]
+						],
 						Function[premise, premiseProof[environment, telescope["Context"], ids, premises, <||>, premise, universeParameters, {"Assumption", "LinearArithmetic"}]]
 					],
 					UpTo[2]
@@ -116,7 +124,15 @@ disjunctionCasesProof[environment_, coreStatement_, universeParameters_List] := 
    False, is not judged. The cases of a disjunction that cannot settle it, as at a remainder the target has but its sides
    do not need, took the time induction needed (2026-12-01). *)
 casesRelevantQ[disjunction_, target : application[application[application[constantReference[HoldComplete[Equal], _], _], _], _], premises_List] :=
-	AllTrue[disjunctsOf[disjunction], Function[disjunct, polynomialConsequenceQ[target, Join[premises, conjunctsOfProposition[disjunct]]]]]
+	AllTrue[disjunctsOf[disjunction], Function[disjunct,
+		polynomialConsequenceQ[target, Join[premises, conjunctsOfProposition[disjunct]]] || refutedByPremiseQ[disjunct, premises]
+	]]
+
+(* whether a premise is the negation of the proposition, Not[y == 0] of the disjunct y == 0, whose case is a
+   contradiction *)
+refutedByPremiseQ[proposition_, premises_List] := MemberQ[premises,
+	application[constantReference[HoldComplete[Not], _], proposition] | dependentFunctionType[_, proposition, constantReference[HoldComplete[False], _], _]
+]
 
 casesRelevantQ[_, _, _List] := True
 
@@ -1040,10 +1056,17 @@ provedInstances[instances_List, prove_] := Module[{proofs = <||>, proofOf, settl
 
 (* The instances of the theorems with a premise about a lemma's head that a hypothesis matches, as
    "equalRemaindersOfDivisible" at a hypothesis Divisible[x - y, m], each variable bound by the match *)
+(* whether a proposition is an equation with an operation on a side, as x y == 0 of the integers' "integerProductZero",
+   which finds the theorems it is a premise of though it has no subterm of a lemma's head; an equation of two variables,
+   which every equation would match, never *)
+operationEquationQ[application[application[application[constantReference[HoldComplete[Equal], _], _], left_], right_]] :=
+	MatchQ[left, _application] || MatchQ[right, _application]
+operationEquationQ[_] := False
+
 hypothesisInstances[environment_, hypotheses_List] := DeleteCases[
 	Catenate[Map[
 		Function[lemma, Catenate[Map[
-			Function[premise, If[ triggerSites[premise] === {} && ! integerOrderHeadQ[First[applicationSpine[premise]]],
+			Function[premise, If[ triggerSites[premise] === {} && ! integerOrderHeadQ[First[applicationSpine[premise]]] && ! operationEquationQ[premise],
 				{},
 				Map[Function[hypothesis, instanceOf[lemma, completeBinding[coreMatch[premise, hypothesis, lemma["Variables"], <||>], lemma["Variables"]]]], hypotheses]
 			]],
