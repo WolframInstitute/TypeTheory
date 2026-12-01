@@ -607,4 +607,12 @@ them was found nowhere: the rationals' `(y + z) - (x + z) == y - x` never rewrot
 smaller and permutes nothing, found at the applications of those operations. With `TimeConstraint -> 30` the rationals'
 count goes from 69 to 73 of 135: the order respects addition on both sides and negation, and a negation's sign. The
 integers and the number theory stay at 40 and 14. Transitivity of the rationals' order needs
-`z - x == (y - x) + (z - y)`, whose right side has a variable its left side lacks; no instance can be found for it yet.
+`z - x == (y - x) + (z - y)`, whose right side has a variable its left side lacks.
+
+It now comes by a backward step modulo the ring. A theorem's conclusion `R[c, f[a, b]]`, as the closure of the nonnegative
+under addition `0 <= a + b`, meets the target `R[c, T]`, as `0 <= z - x`, where two known `R[c, t]`, as `0 <= y - x` and
+`0 <= z - y` from the hypotheses, give `f[t1, t2]` equal to `T` as a polynomial. The bridge `T == f[t1, t2]` is proved by
+`"Ring"` and rewrites the target to the instance's conclusion. For that the polynomials read the integers' and the
+rationals' ring operations, and the cheap filter of an attempt by rewriting also takes a rewritten target that is an
+instance's conclusion. With `TimeConstraint -> 30`: the rationals 78 of 135, from 73; the integers 40 and the number
+theory 14 unchanged.

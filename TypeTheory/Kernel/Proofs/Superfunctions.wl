@@ -1479,6 +1479,10 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 			]],
 			(* the backward instances, their premises by tactics *)
 			Function[backwardSaturationProof[environment, coreStatement, universeParameters, telescope, ids, premises, target, backward, firstProved, False]],
+			(* a theorem's conclusion R[c, f[a, b]] at the target R[c, T], a and b the arguments of two known R[c, t], where
+			   f[t1, t2] and T are equal as polynomials: 0 <= (y - x) + (z - y) of the closure of the nonnegative under
+			   addition at 0 <= z - x, the bridge z - x == (y - x) + (z - y) by "Ring" *)
+			Function[ringBridgeAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, closure, prove]],
 			(* the instances at the target as rewriting would leave it: they cost a search *)
 			Function[If[ closure === {},
 				Failure["NoForwardInstances", <||>],
@@ -1526,6 +1530,83 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 				backwardSaturationProof[environment, coreStatement, universeParameters, telescope, ids, premises, target, backward, firstProved, True]
 			]]
 		}]
+		]
+	]
+]
+
+(* The theorems with a conclusion R[c, f[v1, v2]], f an operation of arithmetic and v1, v2 two of its variables, met at
+   the target R[c, T] modulo the ring: v1 and v2 bound to the arguments t1, t2 of known propositions R[c, t] among the
+   hypotheses and instances, where f[t1, t2] is T as a polynomial and not as written. The bridge T == f[t1, t2] is proved
+   by "Ring" and rewrites the target to the instance's conclusion, whose premises the facts prove. Sixteen pairs at most
+   for each theorem; a Failure where none closes. *)
+ringBridgeAttempt[environment_, coreStatement_, universeParameters_List, telescope_Association, ids_List, premises_List, target_, closure_List, prove_] := Replace[target, {
+	application[application[relation : constantReference[_, _], fixed_], argument_] /; triggerHeadQ[relation] :> With[
+		{facts = Join[premises, Map[Function[instance, instance["Conclusion"]], closure]]},
+		With[{known = DeleteDuplicates[Cases[facts, application[application[relation, fixed], t_] :> t]]},
+			If[ Length[known] < 2,
+				Failure["NoKnownTerms", <||>],
+				firstSuccess[Catenate[Map[
+					Function[lemma, Replace[lemma["Conclusion"], {
+						application[application[relation, lemmaFixed_], application[application[operation_, freeVariable[v1_]], freeVariable[v2_]]] /;
+							v1 =!= v2 && MemberQ[lemma["Variables"], v1] && MemberQ[lemma["Variables"], v2] && arithmeticSiteQ[application[application[operation, freeVariable[v1]], freeVariable[v2]]] :>
+							With[{binding = coreMatch[lemmaFixed, fixed, lemma["Variables"], <||>]},
+								If[ binding === None,
+									{},
+									Map[
+										Function[pair, Function[ringBridgeCase[environment, coreStatement, universeParameters, telescope, ids, premises, target, closure, prove, lemma, binding, v1, v2, operation, argument, pair]]],
+										Take[Select[Tuples[known, 2], Function[pair, ringEqualQ[makeApplication[operation, pair], argument]]], UpTo[16]]
+									]
+								]
+							],
+						_ -> {}
+					}]],
+					environmentLemmas[environment]
+				]]]
+			]
+		]
+	],
+	_ :> Failure["NoRelationTarget", <||>]
+}]
+
+(* whether two terms differ as written but agree as polynomials *)
+ringEqualQ[left_, right_] := left =!= right && TrueQ[Expand[algebraOf[left] - algebraOf[right]] === 0]
+
+ringBridgeCase[environment_, coreStatement_, universeParameters_List, telescope_Association, ids_List, premises_List, target_, closure_List, prove_, lemma_, binding_, v1_, v2_, operation_, argument_, pair_List] := With[
+	{
+		combined = makeApplication[operation, pair],
+		order = Join[ids, telescope["HypothesisIds"]]
+	},
+	With[{equation = coreEquality[Quiet[catchKernelFailure[inferType[environment, telescope["Context"], argument]]], argument, combined]},
+		With[{closed = makeDependentFunctionType[telescope["Context"], order, equation]},
+			Replace[
+				firstClosedState[{Function[Quiet[catchKernelFailure[TypeTheoryTactic["Ring"][introduceAll[newProofState[environment, closed, universeParameters]]]]]]}],
+				{
+					state_TypeTheoryProof /; goalsClosedQ[state] :> With[{verified = verifyProofInKernel[environment, closed, universeParameters, state]},
+						If[ FailureQ[verified],
+							verified,
+							With[
+								{
+									bridge = <|
+										"Lemma" -> None, "Proof" -> completedProofTerm[verified], "Slots" -> {}, "Premises" -> {}, "PremiseProofs" -> {},
+										"Conclusion" -> equation, "Rewrites" -> True, "SelfFeeding" -> False
+									|>,
+									(* its premises from the hypotheses and the instances that share a subterm with them, as
+									   0 <= y - x of x <= y *)
+									backward = provedInstances[
+										{instanceOf[lemma, Join[binding, <|v1 -> First[pair], v2 -> Last[pair]|>]]},
+										Function[premise, premiseProof[environment, telescope["Context"], ids, premises, relevantConclusions[closure, premise], premise, universeParameters, {"Assumption", "LinearArithmetic"}]]
+									]
+								},
+								If[ backward === {},
+									Failure["PremisesNotProved", <||>],
+									saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, Append[closure, bridge], backward, {"Assumption", "Rewrite"}]
+								]
+							]
+						]
+					],
+					_ :> Failure["NoRingBridge", <||>]
+				}
+			]
 		]
 	]
 ]
@@ -2015,6 +2096,13 @@ algebraOf[term_] := Replace[term, {
 	application[application[constantReference[HoldComplete[Plus], _], l_], r_] :> algebraOf[l] + algebraOf[r],
 	application[application[constantReference[HoldComplete[Times], _], l_], r_] :> algebraOf[l] algebraOf[r],
 	application[application[constantReference[HoldComplete[Power], _], l_], naturalLiteral[k_Integer]] :> algebraOf[l]^k,
+	(* the integers' and the rationals' ring operations and casts, named by strings: a cast of a value is the value *)
+	application[application[constantReference[HoldComplete["integerAddition" | "rationalAddition"], _], l_], r_] :> algebraOf[l] + algebraOf[r],
+	application[application[constantReference[HoldComplete["integerSubtraction" | "rationalSubtraction"], _], l_], r_] :> algebraOf[l] - algebraOf[r],
+	application[application[constantReference[HoldComplete["integerMultiplication" | "rationalMultiplication"], _], l_], r_] :> algebraOf[l] algebraOf[r],
+	application[constantReference[HoldComplete["integerNegation" | "rationalNegation"], _], a_] :> -algebraOf[a],
+	application[constantReference[HoldComplete["integerOfNatural" | "rationalOfInteger"], _], a_] :> algebraOf[a],
+	application[application[constantReference[HoldComplete["integerPower" | "rationalPower"], _], l_], naturalLiteral[k_Integer]] :> algebraOf[l]^k,
 	(* a term that computes to a number, as Mod[0, p], is the number *)
 	other_ :> Replace[computedNumber[other], None -> coreAtom[other]]
 }]
@@ -2240,7 +2328,11 @@ ownOutputQ[instance_Association, known_List] := TrueQ[instance["SelfFeeding"]] &
    as polynomials, which Ring closes; or the target is an instance's conclusion *)
 simulatedClosableQ[target_, premises_List, instances_List] := MemberQ[Map[Function[instance, instance["Conclusion"]], instances], target] || AnyTrue[
 	{instances, Reverse[instances]},
-	Function[ordered, closedEquationQ[simulatedRewrite[target, premises, ordered]]]
+	(* the rewritten target closed as an equation, or an instance's conclusion itself, as the 0 <= (y - x) + (z - y) the
+	   bridge z - x == (y - x) + (z - y) makes of 0 <= z - x *)
+	Function[ordered, With[{rewritten = simulatedRewrite[target, premises, ordered]},
+		closedEquationQ[rewritten] || MemberQ[Map[Function[instance, instance["Conclusion"]], instances], rewritten]
+	]]
 ]
 
 closedEquationQ[application[application[application[constantReference[HoldComplete[Equal], _], _], left_], right_]] :=
