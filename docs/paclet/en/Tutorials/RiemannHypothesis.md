@@ -199,6 +199,18 @@ sig = Information[env, "Signature"];
 Export["rh-statements-481509d2.tte", env, "TTE", "IncludeProofs" -> False]
 ```
 
+## Progression of Public Proofs
+
+Since Levent Alpöge's original Lean 4 release on November 20, 2026 (15,531,759 non-blank code lines across 175,187 files; 17,374,215 lines including blanks), condensed formalizations have been published in [lsernau/grh-lean](https://github.com/lsernau/grh-lean) (commit `72fead10`, November 25, 2026; verification exports at [math.mit.edu/~drew/shortgrh](https://math.mit.edu/~drew/shortgrh/)) in two editions: a "readable" edition (`grh/`, 299,902 non-blank, non-comment code lines; 477,124 lines total) and a "compact" edition (`grh-compact/`, 76,149 code lines; 112,827 lines total). Checking all three editions independently through TypeTheory's compiled kernel tracks how proof compression affects size, checking time and memory:
+
+| Edition | Code lines (non-blank, non-comment) | Unique constants | Theorems checked | Worker CPU-hours | Peak shard RAM | `riemannHypothesis` fingerprint |
+| --- | --- | --- | --- | --- | --- | --- |
+| Original (`alpo.ge`, Nov 20) | 15,531,759 (175,187 files) | 1,484,705 | 1,246,092 / 1,246,092 (100%) | 86.82 | 14.28 GiB | `1130860710,790290930,425220180,1184700563` |
+| `grh-lean` readable (Nov 25) | 299,902 (803 files) | 222,109 | 177,369 / 177,369 (100%) | 6.63 | 4.46 GiB | `1130860710,790290930,425220180,1184700563` |
+| `grh-lean` compact (Nov 25) | 76,149 (794 files) | 209,630 | 165,578 / 165,581 (99.998%) | 5.24 | 5.04 GiB | `1130860710,790290930,425220180,1184700563` |
+
+Across all three editions, the structural [Information]() `"Signature"` fingerprint of `riemannHypothesis` is identical bit-for-bit, confirming that every edition proves the same Mathlib statement `RiemannHypothesis`. Both the original release and the `readable` edition are verified at 100% with zero holes, zero rewrite rules, zero fingerprint mismatches and only `{Classical.choice, Quot.sound, propext}` as root axioms; compressing to `readable` cuts constant count by 6.7x, worker CPU-hours by 13.1x and peak memory by 3.2x. In the `compact` edition, 165,578 of 165,581 theorems (including `riemannHypothesis`) pass under `TypeTheory 0.65.0` in 5.24 CPU-hours, with three isolated single-theorem shards remaining under investigation.
+
 ## Verification and Trust Boundary
 
 Every one of the 1,246,092 theorems in the exported Lean 4 development of Levent Alpöge's claimed proof (`solution.ndjson.zst`, produced with `lean4export`) type-checked in TypeTheory's compiled Calculus of Inductive Constructions kernel across 649 cones (1,484,705 unique constants fingerprinted), with no Lean code in the checking path, zero holes, zero rewrite rules, zero fingerprint mismatches and zero order violations, resting only on Lean's three standard classical axioms:

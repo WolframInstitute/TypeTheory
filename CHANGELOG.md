@@ -22,6 +22,7 @@ Versions 0.65.1 to 0.66.1.
 
 ### Documentation
 
+- **The Riemann Hypothesis tutorial compares the public proofs.** A section from the RH session sets the original release (1,484,705 constants, 1,246,092 theorems) beside the readable and compact editions of lsernau/grh-lean: code lines, constants, theorems checked, CPU-hours and peak memory, with the same `riemannHypothesis` fingerprint in all three; the readable edition is verified in full (177,369 theorems) and the compact one but for three theorems.
 - **The tutorial Determining Fermat's Little Theorem.** The congruence is read from a Wolfram Language definition by `TypeTheoryFormalize`. `TypeTheoryDetermine` refutes the conjecture without a prime at `n == 4, a == 2`, `TypeTheoryAssumptions` proposes `PrimeQ`, and the theorem alone stays undetermined. Then an outline is determined step by step, each proof kept as a theorem, to Fermat's little theorem in `Mod`'s form and in the congruence's. The tutorial ends with what was supplied by hand and how the prover finds the proofs; the guide, `TypeTheoryDetermine`, `TypeTheoryAssumptions` and Automated Analysis and Discovery link it.
 - **Six guides instead of one, every listing dashed.** The TypeTheory guide's sixteen sections become six guides it links, as PureMath's are: Terms and Environments, Checking and Computing, Proofs, The Prelude, Integers, Rationals and Machine Integers, and Homotopy and Cubical Type Theory. Every function listing shows a long dash between its names and its description, those that list the names of constants too (issue #2).
 
