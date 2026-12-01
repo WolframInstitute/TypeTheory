@@ -49,7 +49,7 @@ Find the missing guards for `n^2 <= 2^n` on natural numbers (which fails only at
 assumptions = TypeTheoryAssumptions[ForAll[{n}, n^2 <= 2^n]]
 ```
 
-<!-- => {<|"Assumption" -> 4 <= n, "Statement" -> ∀_n∶ℕ 4 <= n ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 4|>, "Verified" -> True|>, <|"Assumption" -> n != 3, "Statement" -> ∀_n∶ℕ n != 3 ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "CounterexampleRefinement", "Witness" -> <|"n" -> 0|>, "Verified" -> True|>} -->
+<!-- => {<|"Assumption" -> 4 <= n, "Statement" -> ∀_n∶ℕ 4 <= n ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 5|>, "Verified" -> True|>, ..., <|"Assumption" -> ¬(n == 3), "Statement" -> ∀_n∶ℕ ¬(n == 3) ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 0|>, "Verified" -> True|>} -->
 
 Each returned proof is accepted as a theorem by the kernel:
 
