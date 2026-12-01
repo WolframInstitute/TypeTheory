@@ -65,7 +65,7 @@ TypeTheoryDetermine[ForAll[{n, Typed[a, NonNegativeIntegers]}, Implies[1 <= n, c
 TypeTheoryAssumptions[ForAll[{n, Typed[a, NonNegativeIntegers]}, Implies[1 <= n, congruentQ[a^n, a, n]]], fermat, "IncludeOpen" -> True]
 ```
 
-<!-- => {<|"Assumption" -> PrimeQ[n], "Statement" -> ∀_n∶ℕ ∀_a∶ℕ PrimeQ[n] ⇒ 1 <= n ⇒ congruentQ[a^n, a, n], "Proof" -> None, "Witness" -> None, "Scope" -> "Local", "Method" -> "PredicateGuard", "Verified" -> False, "Evidence" -> <|"Checked" -> 576, "Bound" -> 23|>|>} -->
+<!-- => {<|"Assumption" -> PrimeQ[n], "Statement" -> ∀_n∶ℕ ∀_a∶ℕ PrimeQ[n] ⇒ 1 <= n ⇒ congruentQ[a^n, a, n], "Proof" -> None, "Witness" -> None, "Scope" -> "Local", "Method" -> "PredicateGuard", "Verified" -> False, "Evidence" -> <|"Checked" -> 576, "Bound" -> 23|>|>, ...} -->
 
 The guard is [PrimeQ](), open: no proof yet, but 576 instances checked.
 
