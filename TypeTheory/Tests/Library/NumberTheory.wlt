@@ -167,3 +167,32 @@ VerificationTest[
 	{True, True, True, {}},
 	TestID -> "Divisibility-of-a-difference-is-equality-of-remainders"
 ]
+
+(* the Binomial identities and the primes' laws the provers take, theorems by script, each the statement written here,
+   and Binomial computes as the Wolfram Language's *)
+VerificationTest[
+	{
+		Map[
+			Function[proof, proof["Goals"]],
+			{
+				TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[n < k, Binomial[n, k] == 0]], numbers, {"Exact"["binomialVanishes"]}],
+				TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, Binomial[n, n] == 1], numbers, {"Exact"["binomialDiagonal"]}],
+				TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, Binomial[n, 1] == n], numbers, {"Exact"["binomialOne"]}],
+				TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, (k + 1) Binomial[n + 1, k + 1] == (n + 1) Binomial[n, k]], numbers, {"Exact"["binomialAbsorption"]}],
+				TypeTheoryProof[
+					ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[1 <= a, Implies[a < p, Implies[Mod[a b, p] == 0, Mod[b, p] == 0]]]]],
+					numbers,
+					{"Exact"["primeCancellation"]}
+				],
+				TypeTheoryProof[
+					ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[Mod[a b, p] == 0, Mod[a, p] == 0 || Mod[b, p] == 0]]],
+					numbers,
+					{"Exact"["euclidLemma"]}
+				]
+			}
+		],
+		Union[Flatten[Table[With[{n = n, k = k, value = Binomial[n, k]}, decidedValue[Binomial[n, k] == value]], {n, 0, 6}, {k, 0, 7}]]]
+	},
+	{ConstantArray[{}, 6], {True}},
+	TestID -> "The-Binomial-identities-and-Euclid's-lemma-are-theorems"
+]

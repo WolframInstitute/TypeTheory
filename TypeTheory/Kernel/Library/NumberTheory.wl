@@ -16,11 +16,15 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	PrimeQ          of natural numbers: at least 2, with no divisor but 1 and itself
 	PowerMod        PowerMod[a, n, m] of natural numbers, Mod[a^n, m], its exponent a natural number;
 	                "integerPowerMod" of an integer base and modulus
+	Binomial        Binomial[n, k] of natural numbers, by Pascal's rule, its rules "binomialZero",
+	                "binomialZeroSuccessor" and "binomialPascal" holding by computation; "binomialVanishes" above n,
+	                "binomialDiagonal", "binomialOne" and "binomialAbsorption", (k + 1) C(n + 1, k + 1) == (n + 1) C(n, k)
 
 The theorems the provers use, by tactic scripts:
 
 	division        "divisionIdentity", "remainderLess", "quotientUnique", "remainderUnique"
-	laws of Mod     "remainderAddition", "remainderMultiplication", "remainderIdempotent", "remainderAddMultiple"
+	laws of Mod     "remainderAddition", "remainderMultiplication", "remainderIdempotent", "remainderBelow", "remainderAddMultiple"
+	primes          "primeCancellation", a prime cancels from a product a unit below it, and "euclidLemma"
 	the bridge      "divisibleOfEqualRemainders" and "equalRemaindersOfDivisible": for natural numbers x, y and
 	                1 <= m, Divisible[x - y, m] of the integers exactly where Mod[x, m] == Mod[y, m], the step from
 	                a congruence as PureMath writes CongruentQ to remainders; with "integerCases",
@@ -121,6 +125,81 @@ $numberTheoryDeclarations = {
 		Function[{Typed[x, Integers], Typed[n, NonNegativeIntegers], Typed[y, Integers]}, "integerMod"["integerPower"[x, n], y]],
 		Integers -> NonNegativeIntegers -> Integers -> Integers
 	]],
+
+	(* The binomial coefficient of natural numbers, by Pascal's rule, a recursion on k first, so that each of its rules
+	   holds by computation: C(n, 0) is 1, C(0, k + 1) is 0, and C(m + 1, k + 1) is C(m, k) + C(m, k + 1), the first
+	   from the value at k, the second from the recursion on n at k + 1 *)
+	TypeTheoryDefinition[Binomial, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[j, NonNegativeIntegers]}, 1],
+			Function[{Typed[i, NonNegativeIntegers], Typed[c, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[j, NonNegativeIntegers]},
+				InductiveRecursor[NonNegativeIntegers][Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers], 0, Function[{Typed[m, NonNegativeIntegers], Typed[r, NonNegativeIntegers]}, c[m] + r], j]
+			]],
+			k
+		][n]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	numberTheoryTheorem["binomialZero", ForAll[{Typed[n, NonNegativeIntegers]}, Binomial[n, 0] == 1], {"Introduce"[n], "Reflexivity"}],
+	numberTheoryTheorem["binomialZeroSuccessor", ForAll[{Typed[k, NonNegativeIntegers]}, Binomial[0, k + 1] == 0], {"Introduce"[k], "Reflexivity"}],
+	numberTheoryTheorem["binomialPascal",
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Binomial[n + 1, k + 1] == Binomial[n, k] + Binomial[n, k + 1]],
+		{"Introduce"[n, k], "Reflexivity"}
+	],
+	(* C(n, k) is 0 above n: by induction on n for every k, and at k the cases 0, which n < k excludes, and j + 1, by
+	   Pascal's rule and the hypothesis at j and j + 1 *)
+	numberTheoryTheorem["binomialVanishes",
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[n < k, Binomial[n, k] == 0]],
+		{
+			"Introduce"[n], "Induction"[n],
+			"Introduce"[k], "Cases"[k],
+			"Introduce"[h], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[j, h], "Exact"["binomialZeroSuccessor"[j]],
+			"Introduce"[n, ih, k], "Cases"[k],
+			"Introduce"[h], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[j, h],
+			"Have"[h1, n < j], "LinearArithmetic",
+			"Have"[h2, n < j + 1], "LinearArithmetic",
+			"Rewrite"["binomialPascal"[n, j]], "Rewrite"[ih[j, h1]], "Rewrite"[ih[j + 1, h2]], "Reflexivity"
+		}
+	],
+	numberTheoryTheorem["binomialDiagonal",
+		ForAll[{Typed[n, NonNegativeIntegers]}, Binomial[n, n] == 1],
+		{
+			"Introduce"[n], "Induction"[n], "Reflexivity",
+			"Introduce"[n, ih],
+			"Have"[h, n < n + 1], "LinearArithmetic",
+			"Rewrite"["binomialPascal"[n, n]], "Rewrite"[ih], "Rewrite"["binomialVanishes"[n, n + 1, h]], "Reflexivity"
+		}
+	],
+	numberTheoryTheorem["binomialOne",
+		ForAll[{Typed[n, NonNegativeIntegers]}, Binomial[n, 1] == n],
+		{
+			"Introduce"[n], "Induction"[n], "Reflexivity",
+			"Introduce"[n, ih],
+			"Have"[pascal, Binomial[n + 1, 1] == Binomial[n, 0] + Binomial[n, 1]], "Exact"["binomialPascal"[n, 0]],
+			"Rewrite"[pascal], "Rewrite"[ih], "Rewrite"["binomialZero"[n]], "Ring"
+		}
+	],
+	(* (k + 1) C(n + 1, k + 1) == (n + 1) C(n, k): by induction on n for every k; at k + 1 = j + 2 Pascal's rule twice
+	   and the hypothesis at j and j + 1 are the polynomial identities the equation is a combination of *)
+	numberTheoryTheorem["binomialAbsorption",
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, (k + 1) Binomial[n + 1, k + 1] == (n + 1) Binomial[n, k]],
+		{
+			"Introduce"[n], "Induction"[n],
+			"Introduce"[k], "Cases"[k], "Reflexivity", "Introduce"[j], "Reflexivity",
+			"Introduce"[n, ih, k], "Cases"[k],
+			"Have"[one, Binomial[n + 2, 1] == n + 2], "Exact"["binomialOne"[n + 2]],
+			"Change"[1 Binomial[n + 2, 1] == (n + 2) Binomial[n + 1, 0]], "Rewrite"[one], "Rewrite"["binomialZero"[n + 1]], "Ring",
+			"Introduce"[j],
+			"Have"[p1, Binomial[n + 2, j + 2] == Binomial[n + 1, j + 1] + Binomial[n + 1, j + 2]], "Exact"["binomialPascal"[n + 1, j + 1]],
+			"Have"[p2, Binomial[n + 1, j + 1] == Binomial[n, j] + Binomial[n, j + 1]], "Exact"["binomialPascal"[n, j]],
+			"Have"[i1, (j + 2) Binomial[n + 1, j + 2] == (n + 1) Binomial[n, j + 1]], "Exact"[ih[j + 1]],
+			"Have"[i2, (j + 1) Binomial[n + 1, j + 1] == (n + 1) Binomial[n, j]], "Exact"[ih[j]],
+			"Change"[(j + 2) Binomial[n + 2, j + 2] == (n + 2) Binomial[n + 1, j + 1]],
+			"PolynomialReduce"
+		}
+	],
 
 	(* Division with remainder. The remainder and the quotient recur on the dividend, the divisor s fixed, and branch on
 	   whether the remainder's successor is s: at k + 1 the remainder returns to 0 and the quotient counts one more, or
@@ -239,6 +318,15 @@ $numberTheoryDeclarations = {
 			"Exact"["remainderUnique"[Mod[n, s], s, 0, Mod[n, s], "remainderLess"[n, s, positive], hn]]
 		}
 	],
+	(* a number below the divisor is its own remainder, by the uniqueness of the remainder with the quotient 0 *)
+	numberTheoryTheorem["remainderBelow",
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[n < s, Mod[n, s] == n]],
+		{
+			"Introduce"[n, s, h],
+			"Have"[hn, n == s 0 + n], "LinearArithmetic",
+			"Exact"["remainderUnique"[n, s, 0, n, h, hn]]
+		}
+	],
 	(* a multiple of the divisor added leaves the remainder *)
 	numberTheoryTheorem["remainderAddMultiple",
 		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[a + s b, s] == Mod[a, s]]],
@@ -247,6 +335,80 @@ $numberTheoryDeclarations = {
 			"Have"[ia, a == s Quotient[a, s] + Mod[a, s]], "Exact"["divisionIdentity"[a, s]],
 			"Have"[hn, a + s b == s (Quotient[a, s] + b) + Mod[a, s]], "PolynomialReduce",
 			"Exact"["remainderUnique"[a + s b, s, Quotient[a, s] + b, Mod[a, s], "remainderLess"[a, s, positive], hn]]
+		}
+	],
+	(* A prime cancels from a product a unit below it, Euclid's lemma without the greatest common divisor: by strong
+	   induction on the unit c, as induction on a bound n; c is 1, or the remainder of p by c, below c and not 0 since p
+	   is prime, is a smaller unit whose product with b p divides, Mod[p, c] b == p b - Quotient[p, c] (c b) *)
+	numberTheoryTheorem["primeCancellation",
+		ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]},
+			Implies[PrimeQ[p], Implies[1 <= a, Implies[a < p, Implies[Mod[a b, p] == 0, Mod[b, p] == 0]]]]
+		],
+		{
+			"Introduce"[p, a, b, prime, h1, h3, h4],
+			"Have"[strong, ForAll[{Typed[n, NonNegativeIntegers]}, ForAll[{Typed[c, NonNegativeIntegers]}, Implies[1 <= c, Implies[c <= n, Implies[c < p, Implies[Mod[c b, p] == 0, Mod[b, p] == 0]]]]]]],
+			"Have"[two, 2 <= p], "Exact"["andEliminationLeft"[prime]],
+			"Have"[pr, ForAll[{Typed[d, NonNegativeIntegers]}, Implies[Divisible[p, d], d == 1 || d == p]]], "Exact"["andEliminationRight"[prime]],
+			"Have"[ppos, 1 <= p], "LinearArithmetic",
+			"Introduce"[n], "Induction"[n],
+			"Introduce"[c, c1, c2, c3, c4], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[n, ih, c, c1, c2, c3, c4],
+			"Cases"["lessEqualTotality"[c, n]],
+			"Introduce"[le], "Exact"[ih[c, c1, le, c3, c4]],
+			"Introduce"[gt],
+			"Cases"["lessEqualTotality"[c, 1]],
+			"Introduce"[le1],
+			"Have"[e, c == 1], "LinearArithmetic",
+			"Rewrite"[e, "At" -> c4],
+			"Have"[e1, 1 b == b], "Ring",
+			"Rewrite"[e1, "At" -> c4], "Exact"[c4],
+			"Introduce"[gt1],
+			"Have"[rl, Mod[p, c] < c], "Exact"["remainderLess"[p, c, c1]],
+			"Have"[rpos, 1 <= Mod[p, c]],
+			"Cases"["lessEqualTotality"[1, Mod[p, c]]],
+			"Introduce"[r], "Exact"[r],
+			"Introduce"[r],
+			"Have"[z, Mod[p, c] == 0], "LinearArithmetic",
+			"Have"[or, c == 1 || c == p], "Exact"[pr[c, z]],
+			"Cases"[or],
+			"Introduce"[e], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[e], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Have"[ia, p == c Quotient[p, c] + Mod[p, c]], "Exact"["divisionIdentity"[p, c]],
+			"Have"[iab, c b == p Quotient[c b, p] + Mod[c b, p]], "Exact"["divisionIdentity"[c b, p]],
+			"Rewrite"[c4, "At" -> iab],
+			"Have"[eq, Mod[p, c] b + p (Quotient[p, c] Quotient[c b, p]) == p b], "PolynomialReduce",
+			"Have"[m1, Mod[Mod[p, c] b + p (Quotient[p, c] Quotient[c b, p]), p] == Mod[Mod[p, c] b, p]], "Exact"["remainderAddMultiple"[Mod[p, c] b, Quotient[p, c] Quotient[c b, p], p, ppos]],
+			"Have"[m2, Mod[0 + p b, p] == Mod[0, p]], "Exact"["remainderAddMultiple"[0, b, p, ppos]],
+			"Have"[e0, 0 + p b == p b], "Ring",
+			"Rewrite"[e0, "At" -> m2],
+			"Have"[rb, Mod[Mod[p, c] b, p] == 0],
+			"Rewrite"[m1, "RightToLeft"], "Rewrite"[eq], "Exact"[m2],
+			"Have"[rn, Mod[p, c] <= n], "LinearArithmetic",
+			"Have"[rp, Mod[p, c] < p], "LinearArithmetic",
+			"Exact"[ih[Mod[p, c], rpos, rn, rp, rb]],
+			"Have"[self, a <= a], "LinearArithmetic",
+			"Exact"[strong[a, a, h1, self, h3, h4]]
+		}
+	],
+	(* Euclid's lemma: a prime that divides a product divides a factor; the remainder of a by p is 0 or a unit below p,
+	   which cancels from Mod[Mod[a, p] b, p] == 0 *)
+	numberTheoryTheorem["euclidLemma",
+		ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]},
+			Implies[PrimeQ[p], Implies[Mod[a b, p] == 0, Mod[a, p] == 0 || Mod[b, p] == 0]]
+		],
+		{
+			"Introduce"[p, a, b, prime, h],
+			"Have"[two, 2 <= p], "Exact"["andEliminationLeft"[prime]],
+			"Have"[ppos, 1 <= p], "LinearArithmetic",
+			"Cases"["lessEqualTotality"[1, Mod[a, p]]],
+			"Introduce"[c],
+			"Have"[mab, Mod[Mod[a, p] b, p] == 0],
+			"Rewrite"["remainderMultiplication"[Mod[a, p], b, p, ppos]], "Rewrite"["remainderIdempotent"[a, p, ppos]], "Rewrite"["remainderMultiplication"[a, b, p, ppos], "RightToLeft"], "Exact"[h],
+			"Have"[ar, Mod[a, p] < p], "Exact"["remainderLess"[a, p, ppos]],
+			"Exact"["orIntroductionRight"["primeCancellation"[p, Mod[a, p], b, prime, c, ar, mab]]],
+			"Introduce"[c],
+			"Have"[z, Mod[a, p] == 0], "LinearArithmetic",
+			"Exact"["orIntroductionLeft"[z]]
 		}
 	],
 	(* The bridge between divisibility of integers and remainders of natural numbers, which a congruence written as
