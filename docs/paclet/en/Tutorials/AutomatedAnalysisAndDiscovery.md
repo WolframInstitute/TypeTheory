@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/AutomatedAnalysisAndDiscovery
 Keywords: [TypeTheoryDetermine, TypeTheoryAssumptions, TypeTheoryConsequences, TypeTheoryTermination, automated theorem proving, counterexamples, independence, finite models, abduction, forward chaining, termination, ranking functions, Farkas, polynomial interpretation, LLMFunction, verification]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs, PatternsAndRewriting, TheWolframLanguage]
+RelatedTutorials: [TypeTheoryIntroduction, DeterminingFermatsLittleTheorem, ProgramsAndProofs, PatternsAndRewriting, TheWolframLanguage]
 ---
 
 [TypeTheoryProof]() and [TypeTheoryTactic]() build proofs step by step. On top of them sit four high-level analysis and discovery superfunctions: [TypeTheoryDetermine]() decides whether a proposition is provable, refutable, independent, or undetermined; [TypeTheoryAssumptions]() discovers missing hypotheses that make an unprovable statement true; [TypeTheoryConsequences]() derives non-trivial consequences from a statement assumed true; and [TypeTheoryTermination]() certifies termination, conditional termination, or divergence of formalized Wolfram Language programs and rewrite systems.

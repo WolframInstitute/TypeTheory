@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/TypeTheoryAssumptions
 Keywords: [assumptions, abduction, hypotheses, missing assumptions, preconditions, guards, excluded middle, algebraic properties, holes, LLM, LLMFunction]
 SeeAlso: [TypeTheoryDetermine, TypeTheoryConsequences, TypeTheoryTermination, TypeTheoryProof, TypeTheoryTheorem, LLMFunction]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [AutomatedAnalysisAndDiscovery, TypeTheoryIntroduction, ProgramsAndProofs]
+RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheorem, TypeTheoryIntroduction, ProgramsAndProofs]
 ---
 
 ## Usage
