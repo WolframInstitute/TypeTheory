@@ -325,6 +325,33 @@ applyEasyImplicationHypotheses[proof_TypeTheoryProof] := Module[{data, goal, cur
    timeLimit gives Failure["TimedOut", ...] however the time limit's abort arrives: code inside the search can catch it
    and abort again, and that plain abort passes TimeConstrained to the CheckAbort here (4 <= n => n^2 <= 2^n, 2026-11-26),
    so an abort that comes once the time is up counts as the time limit's. *)
+(* The statement with its predicates unfolded: a predicate of a definition whose body is an equation or an inequality of
+   natural numbers or integers, as Divisible[n, m] whose body is Mod[n, m] == 0, is its body in the hypotheses and the
+   target, so that the theorems about the remainder meet it. The two statements are equal by computation. The
+   rationals' order, whose body is an equation of Booleans, stays as written: their theorems are about it. *)
+predicatesUnfolded[environment_, term_] := Replace[term, {
+	dependentFunctionType[name_, domain_, codomain_, binder_] :>
+		Construct[dependentFunctionType, name, predicatesUnfolded[environment, domain], predicatesUnfolded[environment, codomain], binder],
+	application[application[connective : constantReference[HoldComplete[And | Or], _], left_], right_] :>
+		makeApplication[connective, {predicatesUnfolded[environment, left], predicatesUnfolded[environment, right]}],
+	atom_application /; MatchQ[First[applicationSpine[atom]], constantReference[name_, _] /; ! MemberQ[$arithmeticHeads, name]] :> Replace[
+		Quiet[catchKernelFailure[weakHeadNormalForm[environment, <||>, atom]]],
+		{
+			body : application[application[application[constantReference[HoldComplete[Equal], _], constantReference[HoldComplete[NonNegativeIntegers | Integers], _]], _], _] :> body,
+			body : application[application[constantReference[HoldComplete[LessEqual | Less | "integerLessEqual" | "integerLess"], _], _], _] :> body,
+			_ :> atom
+		}
+	]
+}]
+
+(* the proof of the statement whose term proves another statement equal to it by computation *)
+convertedProof[environment_, coreStatement_, universeParameters_List, proof_TypeTheoryProof] := With[{state = First[newProofState[environment, coreStatement, universeParameters]]},
+	verifyProofInKernel[environment, coreStatement, universeParameters, proofState @ solveGoal[state, First[state["Goals"]], completedProofTerm[proof], {}]]
+]
+
+(* True inside the prover's run on a statement with its predicates unfolded, which unfolds nothing again *)
+$predicatesUnfolded = False
+
 enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLimit_ : 5] := With[{started = AbsoluteTime[]}, CheckAbort[
 	TimeConstrained[
 		Module[{state, result},
@@ -376,11 +403,24 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 			];
 			If[! FailureQ[result], result,
 
+			(* 7. The statement with its predicates unfolded, as Divisible[n, m] to Mod[n, m] == 0, where nothing above
+			   proved it as written: the whole prover once more, with the time left, at the top only *)
+			result = With[{unfolded = If[ $saturationDepth == 0 && ! TrueQ[$predicatesUnfolded], predicatesUnfolded[environment, coreStatement], coreStatement]},
+				If[ unfolded === coreStatement,
+					Failure["NoPredicateToUnfold", <||>],
+					Replace[
+						Block[{$predicatesUnfolded = True}, enhancedProveCore[environment, unfolded, universeParameters, Max[0.5, timeLimit - (AbsoluteTime[] - started)]]],
+						proof_TypeTheoryProof :> convertedProof[environment, coreStatement, universeParameters, proof]
+					]
+				]
+			];
+			If[! FailureQ[result], result,
+
 			Failure["NoProofFound", <|
 				"MessageTemplate" -> "No kernel-verified proof was found for `1`.",
 				"MessageParameters" -> {coreToTypeTheoryTerm[environment, <||>, coreStatement]}
 			|>]
-			]]]]]]]]]]
+			]]]]]]]]]]]
 		],
 		timeLimit,
 		proofTimedOut[timeLimit]

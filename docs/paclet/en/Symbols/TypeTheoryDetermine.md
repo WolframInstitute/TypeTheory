@@ -28,6 +28,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the *k* instances with values up to *b* that hold, which proves nothing.
 - Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient *q* of <code>*n* == *s* *q* + *r*</code>, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
 - A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, <code>*x* <= *y*</code> or <code>*x* < *y*</code>, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at *k* + 1.
+- A natural number is split into its cases 0 and *q* + 1 where a definition or a power recurses on it, where it is the divisor of <code>[Mod]()</code>, <code>[Quotient]()</code> or <code>[Divisible]()</code>, whose theorems assume <code>1 <= *s*</code>, or where the target compares it with 0. A predicate whose definition is an equation or an inequality, as <code>[Divisible]()[*n*, *m*]</code>, which is <code>[Mod]()[*n*, *m*] == 0</code>, is unfolded where the theorems do not meet it as written.
 - A target that follows from the equations of the hypotheses and the theorems' instances as polynomials, after rewriting or before, is proved by the cofactor search, `"PolynomialReduce"`, as the step of <code>(*k* + 1) [Binomial]()[*n* + 1, *k* + 1] == (*n* + 1) [Binomial]()[*n*, *k*]</code> by Pascal's rule and the induction hypothesis. An equation of the integers' or the rationals' arithmetic that makes a term smaller rewrites, as <code>(*y* + *z*) - (*x* + *z*) == *y* - *x*</code>, and a theorem's conclusion is met modulo the ring: <code>0 <= *a* + *b*</code> meets <code>0 <= *z* - *x*</code> where <code>0 <= *y* - *x*</code> and <code>0 <= *z* - *y*</code> are known.
 - The following options can be given:
 
@@ -149,6 +150,16 @@ TypeTheoryDetermine[ForAll[{n, k}, Implies[Not[Binomial[n, k] == 0], k <= n]], "
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ ∀_k∶ℕ ¬(Binomial[n, k] == 0) ⇒ k <= n, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+---
+
+A divisor is split into 0 and a successor, and divisibility is unfolded to the remainder it is. Divisibility passes to multiples, by the library's `"remainderZero"` at the divisor 0 and its remainder of a product above it:
+
+```wl
+TypeTheoryDetermine[ForAll[{a, b, d}, Implies[Divisible[a, d], Divisible[a b, d]]], "NumberTheory", TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_d∶ℕ Divisible[a, d] ⇒ Divisible[a b, d], "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 ### Certified Independence
 

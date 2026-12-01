@@ -140,6 +140,21 @@ VerificationTest[
 	TestID -> "Quotient-and-remainder-are-unique-and-the-remainder-respects-sums-and-products"
 ]
 
+VerificationTest[
+	{
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["remainderZero", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[n, NonNegativeIntegers]}, Mod[n, 0] == n], numbers]
+		],
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["quotientZero", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[n, NonNegativeIntegers]}, Quotient[n, 0] == 0], numbers]
+		]
+	},
+	{True, True},
+	TestID -> "By-the-divisor-0-the-remainder-is-the-dividend-and-the-quotient-0"
+]
+
 (* the bridge: for natural numbers and 1 <= m, m divides x - y in the integers exactly where Mod[x, m] == Mod[y, m],
    both directions resting on the prelude's axioms at most; a congruence written as PureMath writes CongruentQ follows
    from equal remainders *)

@@ -29,7 +29,7 @@ PackageScoped[triggerSites]
 contextFactProof::usage = "contextFactProof[environment, context, target, universeParameters] gives a closed term proving target from the hypotheses of context and arithmetic alone, or a Failure."
 lemmaSaturationInState::usage = "lemmaSaturationInState[proof] closes the first goal of proof by lemmaSaturationProof over its context, or gives a Failure."
 lemmaSaturationProof::usage = "lemmaSaturationProof[environment, coreStatement, universeParameters] proves coreStatement by its hypotheses, arithmetic and instances of the environment's theorems, splitting conjunctions, disjunctions and an order's cases, remembered per statement, or gives a Failure."
-positiveCasesInState::usage = "positiveCasesInState[proof] splits a natural variable of the first goal of proof into 0 and q + 1, where a definition or a power recurses on it, and closes the cases, or gives a Failure."
+positiveCasesInState::usage = "positiveCasesInState[proof] splits a natural variable of the first goal of proof into 0 and q + 1, where a definition or a power recurses on it, where it divides, or where the goal compares it with 0, and closes the cases, or gives a Failure."
 provedInstances::usage = "provedInstances[instances, prove] gives the instances whose premises all prove, each with \"PremiseProofs\", prove being a function of a premise that gives its proof or a Failure; an enumerated theorem's instances stop at the first proved."
 $saturationDepth::usage = "$saturationDepth is how deep the saturation is nested in the premises of another, 0 at the top."
 $saturationNesting::usage = "$saturationNesting is True where a backward instance's premise may be proved by the whole prover once more, as in the provers' last strategy."
@@ -899,13 +899,23 @@ positiveCasesInState[proof_TypeTheoryProof] := If[ $positiveCasesDepth > 0,
 					(* the variables the hypotheses make positive first, whose case 0 they refute; then the others, whose
 					   case 0 is proved too, as k of (k + 1) Binomial[n + 1, k + 1] *)
 					With[{candidates = Block[{$triggerEnvironment = data["Environment"]}, With[
-						{sites = Select[Keys[current["Context"]], Function[id,
-							naturalNumberTypeQ[data["Environment"], current["Context"], current["Context"][id]["Type"]] && positiveCaseSiteQ[current["Type"], id]
-						]]},
-						With[{positive = Select[sites, Function[id,
+						{
+							sites = Select[Keys[current["Context"]], Function[id,
+								naturalNumberTypeQ[data["Environment"], current["Context"], current["Context"][id]["Type"]] && positiveCaseSiteQ[current["Type"], id]
+							]],
+							zeroSites = Select[Keys[current["Context"]], Function[id,
+								naturalNumberTypeQ[data["Environment"], current["Context"], current["Context"][id]["Type"]] &&
+									(divisorSiteQ[current["Type"], id] || zeroComparedQ[current["Type"], id]) && ! positiveCaseSiteQ[current["Type"], id]
+							]]
+						},
+						With[{positiveQ = Function[id,
 							! FailureQ[contextFactProof[data["Environment"], current["Context"], coreNaturalLessEqual[Construct[naturalLiteral, 1], freeVariable[id]], data["UniverseParameters"]]]
-						]]},
-							Join[positive, Complement[sites, positive]]
+						]},
+							(* a divisor or a variable compared with 0 splits only where the hypotheses leave it possibly 0:
+							   where they make it positive, the theorems that assume 1 <= s apply as it is *)
+							With[{positive = Select[sites, positiveQ]},
+								Join[positive, Complement[sites, positive], Select[zeroSites, Function[id, ! positiveQ[id]]]]
+							]
 						]
 					]]},
 						(* the first goal alone is split and its cases closed, the goals after it kept as they are: in an
@@ -941,6 +951,15 @@ positiveCaseSiteQ[term_, id_Integer] := exponentVariableQ[term, id] || ! FreeQ[
 	site_application /; triggerHeadQ[First[applicationSpine[site]]] && ! MatchQ[First[applicationSpine[site]], constantReference[HoldComplete[Mod | Quotient | Divisible | PowerMod | "integerMod" | "integerQuotient" | "integerDivisible" | "integerPowerMod"], _]] &&
 		MemberQ[Last[applicationSpine[site]], freeVariable[id]]
 ]
+
+(* whether the variable is the divisor of a remainder, a quotient or a divisibility of natural numbers, where the
+   theorems about them assume 1 <= s: Divisible[n, n] and Mod[a b, s] == Mod[Mod[a, s] Mod[b, s], s] hold at 0 by
+   "remainderZero" and at q + 1 by the theorems *)
+divisorSiteQ[term_, id_Integer] := ! FreeQ[term, application[application[constantReference[HoldComplete[Mod | Quotient | Divisible], _], _], freeVariable[id]]]
+
+(* whether the term compares the variable with 0, as the disjunct a == 0 of a b == 0 => a == 0 || b == 0, whose case 0
+   is that disjunct *)
+zeroComparedQ[term_, id_Integer] := ! FreeQ[term, application[application[application[constantReference[HoldComplete[Equal], _], _], freeVariable[id]], naturalLiteral[0]]]
 
 (* the first goal closed by the environment's theorems over its context, a proof state, or a Failure *)
 lemmaSaturationInState[proof_TypeTheoryProof] := With[{data = First[proof]},

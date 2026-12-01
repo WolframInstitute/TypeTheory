@@ -23,7 +23,8 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 The theorems the provers use, by tactic scripts:
 
 	division        "divisionIdentity", "remainderLess", "quotientUnique", "remainderUnique"
-	laws of Mod     "remainderAddition", "remainderMultiplication", "remainderIdempotent", "remainderBelow", "remainderAddMultiple"
+	laws of Mod     "remainderAddition", "remainderMultiplication", "remainderIdempotent", "remainderBelow", "remainderAddMultiple",
+	                and at a divisor 0 "remainderZero", Mod[n, 0] == n, and "quotientZero", Quotient[n, 0] == 0
 	primes          "primeCancellation", a prime cancels from a product a unit below it, and "euclidLemma"
 	the bridge      "divisibleOfEqualRemainders" and "equalRemaindersOfDivisible": for natural numbers x, y and
 	                1 <= m, Divisible[x - y, m] of the integers exactly where Mod[x, m] == Mod[y, m], the step from
@@ -326,6 +327,16 @@ $numberTheoryDeclarations = {
 			"Have"[hn, n == s 0 + n], "LinearArithmetic",
 			"Exact"["remainderUnique"[n, s, 0, n, h, hn]]
 		}
+	],
+	(* by the divisor 0 the remainder is the dividend and the quotient 0, by induction: the remainder counts up and never
+	   returns to 0, the quotient never counts *)
+	numberTheoryTheorem["remainderZero",
+		ForAll[{Typed[n, NonNegativeIntegers]}, Mod[n, 0] == n],
+		{"Introduce"[n], "Induction"[n], "Reflexivity", "Introduce"[k, ih], "Change"["successor"[Mod[k, 0]] == "successor"[k]], "Rewrite"[ih]}
+	],
+	numberTheoryTheorem["quotientZero",
+		ForAll[{Typed[n, NonNegativeIntegers]}, Quotient[n, 0] == 0],
+		{"Introduce"[n], "Induction"[n], "Reflexivity", "Introduce"[k, ih], "Change"[Quotient[k, 0] == 0], "Exact"[ih]}
 	],
 	(* a multiple of the divisor added leaves the remainder *)
 	numberTheoryTheorem["remainderAddMultiple",

@@ -187,3 +187,22 @@ VerificationTest[
 	ConstantArray[{"Proved", True}, 2],
 	TestID -> "Determine-proves-by-induction-for-every-k-with-a-split-and-matches-a-number-as-a-successor"
 ]
+
+VerificationTest[
+	(* the remainder's theorems assume 1 <= s: a divisor splits into 0, where "remainderZero" computes, and q + 1; a
+	   variable the target compares with 0 splits too; Divisible unfolds to the remainder it is *)
+	With[{numberTheory = TypeTheoryEnvironment["NumberTheory"]},
+		Map[
+			Function[result, {result["Status"], theoremAcceptedQ[numberTheory, result["Proof"]]}],
+			{
+				TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Mod[a b, s] == Mod[Mod[a, s] Mod[b, s], s]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False],
+				TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, Divisible[n, n]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False],
+				TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[d, NonNegativeIntegers]}, Implies[Divisible[a, d], Divisible[a b, d]]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False],
+				TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Implies[a b == 0, a == 0 || b == 0]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False]
+			}
+		]
+	],
+	{{"Proved", True}, {"Proved", True}, {"Proved", True}, {"Proved", True}},
+	TestID -> "Determine-splits-a-divisor-at-0-and-unfolds-divisibility"
+]
+
