@@ -616,3 +616,24 @@ under addition `0 <= a + b`, meets the target `R[c, T]`, as `0 <= z - x`, where 
 rationals' ring operations, and the cheap filter of an attempt by rewriting also takes a rewritten target that is an
 instance's conclusion. With `TimeConstraint -> 30`: the rationals 78 of 135, from 73; the integers 40 and the number
 theory 14 unchanged.
+
+**2026-12-02, soundness, a refactor, and textbook statements.** `TypeTheoryTermination`'s weight method weighed a rule's
+written left side, pattern syntax included, so `f[a_Integer] := f[a + 1]` was `"Terminating"`; a named blank is now a
+variable, the weights apply only to constructor right sides, and an integer recursion is analyzed only where its
+definitions call no other code (released in 0.68.0). `TypeTheoryAssumptions` reads a `Reduce` solution with a parameter as
+a congruence and compares the statement's own terms where `Reduce` solves nothing: `Mod[a + b, s] == Mod[a, s] + Mod[b, s]`
+gets `Mod[a, s] + Mod[b, s] < s`.
+
+At the user's request `Proofs/Superfunctions.wl` (8,900 lines) became the area `Superfunctions/`, fifteen files by
+component, with the 162 helpers that cross files scoped and their usage messages written; thirteen of them were
+ProofStates.wl's own private helpers, copied once, now scoped there and shared.
+
+A probe of textbook statements in the finished environments (`Prelude`, `Integers`, `Rationals`, `NumberTheory`) proved
+16 of 24 at first. The remainder's theorems assume `1 <= s`, so a statement without that premise needs the divisor split
+into 0 and a successor, with `"remainderZero"`, `Mod[n, 0] == n`, for the case 0; a variable the target compares with 0
+splits too; and the prover's last strategy unfolds a predicate whose definition is an equation of natural numbers or
+integers, `Divisible[n, m]` to `Mod[n, m] == 0`. The integers' order, which finds no lemmas forward, became a relation of
+facts: found backward, bridged modulo the ring, with `"integerNonnegativeMultiplication"`. Now 22 of the 24 are proved; the
+two left are the transitivity of `Divisible`, which needs a quotient multiplied out, and `Mod[n^2 + n, 2] == 0`, which
+needs a sum rewritten as `x + 2 k`. Library benchmark at `TimeConstraint -> 30`: the integers 40 of 51, the rationals 80 of
+135, the number theory 17 of 28 (the 14 of 24 before, and three of the four theorems added).
