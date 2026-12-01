@@ -599,3 +599,12 @@ Euclid's lemma is not proved even with `TimeConstraint -> 300`. Its parts are: t
 `Mod[a b, p] == 0` implies `Mod[Mod[a, p] b, p] == 0`, proved now by rewriting and the cofactor search; and
 `Not[Mod[a, p] == 0]` implies `1 <= Mod[a, p]`, by an order's totality. Their composition through the cancellation, with
 `Mod[a, p]` for the unit, is not found yet.
+
+**The arithmetic of the integers and the rationals.** Their operations, `"rationalSubtraction"` and the rest, are named by
+strings and are no heads that find lemmas, so that their laws of a ring do not rewrite everything. An equation about
+them was found nowhere: the rationals' `(y + z) - (x + z) == y - x` never rewrote the premise
+`0 <= (y + z) - (x + z)` of the order's definition by differences. Such an equation now rewrites where it makes the term
+smaller and permutes nothing, found at the applications of those operations. With `TimeConstraint -> 30` the rationals'
+count goes from 69 to 73 of 135: the order respects addition on both sides and negation, and a negation's sign. The
+integers and the number theory stay at 40 and 14. Transitivity of the rationals' order needs
+`z - x == (y - x) + (z - y)`, whose right side has a variable its left side lacks; no instance can be found for it yet.

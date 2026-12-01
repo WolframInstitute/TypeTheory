@@ -2307,6 +2307,10 @@ normalizationInstances[environment_, telescope_Association, ids_List, universePa
 
 arithmeticApplicationQ[site_] := MatchQ[First[applicationSpine[site]], constantReference[HoldComplete[Plus | Times | Power], _]]
 
+(* an application of arithmetic where an equation of arithmetic is found: the natural numbers', or an operation of the
+   integers or the rationals *)
+arithmeticSiteQ[site_] := MatchQ[First[applicationSpine[site]], constantReference[head_, _] /; MemberQ[$arithmeticHeads, head] || numericOperationHeadQ[head]]
+
 (* whether the term's normal form as a polynomial with natural coefficients is smaller than it, or the same sum with its
    number last, 1 + Mod[a, p] as Mod[a, p] + 1 *)
 simplerNormalFormQ[site_] := With[{polynomial = Expand[algebraOf[site]]},
@@ -2469,14 +2473,14 @@ lemmaInstances[environment_, terms_List] := With[
 		sites = triggerSites[terms],
 		(* the applications of arithmetic, for the theorems that rewrite by a left side of arithmetic *)
 		arithmeticSites = If[ AnyTrue[environmentLemmas[environment], Function[lemma, TrueQ[lemma["Arithmetic"]]]],
-			DeleteDuplicates[Cases[terms, site_application /; MatchQ[First[applicationSpine[site]], constantReference[head_, _] /; MemberQ[$arithmeticHeads, head]] && looseBoundRange[site] == 0, {0, Infinity}]],
+			DeleteDuplicates[Cases[terms, site_application /; arithmeticSiteQ[site] && looseBoundRange[site] == 0, {0, Infinity}]],
 			{}
 		]
 	},
 	DeleteDuplicatesBy[
 		Catenate[Map[
 			Function[lemma, Catenate[Map[
-				Function[pattern, DeleteCases[Map[Function[site, instanceOf[lemma, coreMatch[pattern, site, lemma["Variables"], <||>]]], If[TrueQ[lemma["Arithmetic"]] && arithmeticApplicationQ[pattern], arithmeticSites, sites]], None]],
+				Function[pattern, DeleteCases[Map[Function[site, instanceOf[lemma, coreMatch[pattern, site, lemma["Variables"], <||>]]], If[TrueQ[lemma["Arithmetic"]] && arithmeticSiteQ[pattern], arithmeticSites, sites]], None]],
 				lemma["Patterns"]
 			]]],
 			environmentLemmas[environment]
@@ -2709,9 +2713,17 @@ lemmaShape[environment_, name_, type_, context_Association, local_] := Module[{t
 (* Whether a left side of arithmetic rewrites: an application of arithmetic holding every variable and a number, of a
    theorem beyond the integers' library, or of one of the library's laws that makes a term smaller, as 0 x == 0 and
    1 x == x; the library's laws that do not, a + b == b + a and the successor's, never do *)
-arithmeticRewriteQ[name_, left_, right_, variables_List] := MatchQ[First[applicationSpine[left]], constantReference[head_, _] /; MemberQ[$arithmeticHeads, head]] &&
-	! FreeQ[left, _naturalLiteral] && SubsetQ[DeleteDuplicates[Cases[left, freeVariable[id_] :> id, {0, Infinity}]], variables] &&
-	! baseTheoremQ[name]
+(* An equation of the integers' or the rationals' arithmetic, named by strings, rewrites too where it makes the term
+   smaller and permutes nothing, as the rationals' (y + z) - (x + z) == y - x: their operations are no heads that find
+   lemmas, so that their laws of a ring do not rewrite everything, and such a law was found nowhere (2026-12-01). *)
+arithmeticRewriteQ[name_, left_, right_, variables_List] := ! baseTheoremQ[name] && SubsetQ[DeleteDuplicates[Cases[left, freeVariable[id_] :> id, {0, Infinity}]], variables] && Or[
+	MatchQ[First[applicationSpine[left]], constantReference[head_, _] /; MemberQ[$arithmeticHeads, head]] && ! FreeQ[left, _naturalLiteral],
+	MatchQ[First[applicationSpine[left]], constantReference[head_, _] /; numericOperationHeadQ[head]] && LeafCount[right] < LeafCount[left] && ! permutativeQ[left, right, variables]
+]
+
+(* an operation of the integers or the rationals named by a string, as "rationalSubtraction" *)
+numericOperationHeadQ[head_HoldComplete] := MemberQ[$numericStringHeads, head] && ! StringContainsQ[First[head], "Less" | "Greater"]
+numericOperationHeadQ[_] := False
 
 (* whether the right side is the left side with its variables permuted, as op[y, x] of op[x, y] *)
 permutativeQ[left_, right_, variables_List] := Replace[coreMatch[left, right, variables, <||>], {
