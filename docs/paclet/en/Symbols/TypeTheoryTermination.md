@@ -25,10 +25,10 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, TheWolframLanguage, PatternsAn
 - [TypeTheoryTermination]() has the [HoldAll]() attribute so symbols, expressions and rewrite rules are inspected without evaluating.
 - Every `"Terminating"`, `"NonTerminating"` and `"ConditionallyTerminating"` verdict with `"Verified" -> True` is backed by a kernel-checked [TypeTheoryProof]():
   - **Pointwise rewrite termination**: a kernel proof that `iterateReplaceAll[k, expr]` reaches a fixed point in `k` steps (`"Steps" -> k`).
-  - **Global rewrite termination**: a synthesized polynomial weight interpretation `expressionWeight : Expressions -> ℕ` together with kernel-checked strict decrease proofs `expressionWeight[rhs] < expressionWeight[lhs]` for every rule (`"Method" -> "PolynomialWeightInterpretation"`).
+  - **Global rewrite termination**: a synthesized polynomial weight interpretation `expressionWeight : Expressions -> ℕ` together with kernel-checked strict decrease proofs `expressionWeight[rhs] < expressionWeight[lhs]` for every rule (`"Method" -> "PolynomialWeightInterpretation"`). A named blank such as `x_` or `x_Integer` is a variable of the rule. The weights are used only when every right side is built from the rules' own symbols and from symbols with no values, such as `rwA` and `rwB`, so that evaluating a right side is the rewriting they measure.
   - **Pointwise lasso non-termination**: a kernel proof by induction on the step count that `iterateDownValues[n, expr]` stays on a finite cycle and never equals `"none"` (`"Method" -> "LassoCycleInduction"`).
   - **Unbounded divergence**: a kernel proof by induction of a self-embedding invariant showing every step produces another matching call (`"Method" -> "SelfEmbeddingDivergenceInvariant"`).
-  - **Integer loops and recursive functions**: Farkas-synthesized affine ranking functions proved in `"Integers"` (`"Method" -> "FarkasAffineRankingFunction"`), or conditional termination with both a `"Precondition"`, a kernel-checked `"TerminationProof"`, a `"NonTerminationWitness"`, and a kernel-checked `"NonTerminationProof"`.
+  - **Integer loops and recursive functions**: Farkas-synthesized affine ranking functions proved in `"Integers"` (`"Method" -> "FarkasAffineRankingFunction"`), or conditional termination with both a `"Precondition"`, a kernel-checked `"TerminationProof"`, a `"NonTerminationWitness"`, and a kernel-checked `"NonTerminationProof"`. A recursion `f[n_Integer] := body` is analyzed with an [If]() base test or with none, and with base cases on integer literals such as `f[0] := 0`, when its definitions call no other code. It is certified `"NonTerminating"` only when nothing around the recursive call holds or stops its evaluation.
   - **Structural recursion**: functions that [TypeTheoryFormalize]() translates directly into a total [TypeTheoryDefinition]() over an inductive recursor are total by construction (`"Method" -> "StructuralRecursor"`).
 - The following options can be given:
 
@@ -70,7 +70,7 @@ sumLoop[n_Integer] := Module[{i = n, s = 0}, While[i > 0, s += i; i--]; s];
 loopRes = TypeTheoryTermination[sumLoop]
 ```
 
-<!-- => <|"Status" -> "Terminating", "Target" -> sumLoop, "Measure" -> "i", "FuelBound" -> Max[0, n] + 1, "Statement" -> ..., "Proof" -> Proof complete, "Method" -> "FarkasAffineRankingFunction", "Verified" -> True|> -->
+<!-- => <|"Status" -> "Terminating", "Target" -> sumLoop, "Measure" -> "i", "FuelBound" -> 1 + Max[0, n], "Statement" -> ..., "Proof" -> Proof complete, "Method" -> "FarkasAffineRankingFunction", "Verified" -> True|> -->
 
 The descent proof is accepted as a theorem in `"Integers"`:
 
@@ -93,6 +93,18 @@ TypeTheoryTermination[factFn]
 
 <!-- => <|"Status" -> "ConditionallyTerminating", "Target" -> factFn, "Precondition" -> "0 <= n", "Measure" -> "n", "TerminationProof" -> Proof complete, "Proof" -> Proof complete, "NonTerminationWitness" -> <|"n" -> -1|>, "DivergenceInvariant" -> n <= -1, "NonTerminationProof" -> Proof complete, "Method" -> "ConditionalRankingAndDivergence", "Verified" -> True|> -->
 
+---
+
+A base case on a literal, which Wolfram Language tries before the general definition, bounds the recursion in the same way:
+
+```wl
+countToZero[0] := 0;
+countToZero[n_Integer] := countToZero[n - 1];
+TypeTheoryTermination[countToZero]
+```
+
+<!-- => <|"Status" -> "ConditionallyTerminating", "Target" -> countToZero, "Precondition" -> "0 <= n", "Measure" -> "n", "TerminationProof" -> Proof complete, "Proof" -> Proof complete, "NonTerminationWitness" -> <|"n" -> -1|>, "DivergenceInvariant" -> n <= -1, "NonTerminationProof" -> Proof complete, "Method" -> "ConditionalRankingAndDivergence", "Verified" -> True|> -->
+
 ### Non-Termination Certificates
 
 A cyclic rewrite definition is certified `"NonTerminating"` by lasso cycle induction:
@@ -114,6 +126,17 @@ TypeTheoryTermination[growFn, "Meaning" -> "Rules"]
 ```
 
 <!-- => <|"Status" -> "NonTerminating", "Target" -> growFn, "Statement" -> ..., "Proof" -> Proof complete, "Method" -> "SelfEmbeddingDivergenceInvariant", "Verified" -> True|> -->
+
+---
+
+A recursion on an integer with no base case diverges from every input, which a divergence invariant proves in `"Integers"`:
+
+```wl
+climb[a_Integer] := climb[a + 1];
+TypeTheoryTermination[climb]
+```
+
+<!-- => <|"Status" -> "NonTerminating", "Target" -> climb, "Witness" -> <|"a" -> 0|>, "DivergenceInvariant" -> a >= 0, "Statement" -> ..., "Proof" -> Proof complete, "Method" -> "DivergenceInvariant", "Verified" -> True|> -->
 
 ## Options
 
@@ -156,3 +179,14 @@ TypeTheoryTermination[undefinedSymbol]
 ```
 
 <!-- => Failure["NoDefinitions", ...] -->
+
+---
+
+A right side that calls a function with its own evaluation is not measured by weights, since evaluation can rebuild what the rule removed. Here [Apply]() turns `{x}` back into `crate[x]`, so `rebuildLoop[crate[1]]` never ends:
+
+```wl
+rebuildLoop[crate[x_]] := rebuildLoop[Apply[crate, {x}]];
+TypeTheoryTermination[rebuildLoop]
+```
+
+<!-- => <|"Status" -> "Undetermined", "Target" -> rebuildLoop, "Proof" -> None, "Method" -> "SearchExhausted", "Verified" -> False|> -->

@@ -534,10 +534,10 @@ TypeTheoryConsequences[
 [TypeTheoryTermination]() dispatches across six specialized analyzers depending on whether the target is a pointwise expression, a global rewrite system, an integer loop or recursive function, or a total definition:
 
 1. **Pointwise rewrite execution (`"ConcreteExecution"`):** encodes the rules into an environment over [Expressions]() using `"Meaning" -> "Rules"`, defines an iteration combinator `iterateReplaceAll`, computes up to `"MaxSteps"`, and produces a kernel proof that step `k` reaches a fixed point.
-2. **Global rewrite termination (`"PolynomialWeightInterpretation"`):** assigns positive polynomial head weights via [FindInstance]() (with a bounded grid search fallback for nonlinear constraints), defines `expressionWeight : Expressions -> ℕ` in an extended environment, and proves `expressionWeight[rhs] < expressionWeight[lhs]` for every rule in the kernel.
+2. **Global rewrite termination (`"PolynomialWeightInterpretation"`):** assigns positive polynomial head weights via [FindInstance]() (with a bounded grid search fallback for nonlinear constraints), defines `expressionWeight : Expressions -> ℕ` in an extended environment, and proves `expressionWeight[rhs] < expressionWeight[lhs]` for every rule in the kernel. Named blanks such as `x_Integer` are the rules' variables, and the weights apply only when the right sides are built from the rules' own symbols and from symbols with no values, so that evaluation does what the rules say.
 3. **Pointwise lasso cycle induction (`"LassoCycleInduction"`):** detects a repeated expression state `(PrefixLength, Period, States)` under `iterateDownValues` and proves by induction on the step count `n` that the iterate remains on the cycle and never equals `"none"`.
 4. **Unbounded self-embedding divergence (`"SelfEmbeddingDivergenceInvariant"`):** detects self-embedding rules such as `growFn[x_] := growFn[x + 1]` and proves by induction that `Exists[x, iterateDownValues[n, growFn[0]] == some[growFn[x]]]`, hence never `"none"`.
-5. **Farkas affine ranking functions and conditional termination (`"FarkasAffineRankingFunction"`, `"ConditionalRankingAndDivergence"`):** extracts `(Init, Guard, Step)` from integer [While]() loops and recursive [If]() functions, solves Farkas constraints for an affine measure `μ(n, i)`, and proves `guard ⇒ 0 <= μ ∧ μ(step) < μ` in `"Integers"`. When some inputs terminate and others diverge, it synthesizes both the termination precondition with `"TerminationProof"` and a concrete `"NonTerminationWitness"` with an inductive `"NonTerminationProof"`.
+5. **Farkas affine ranking functions and conditional termination (`"FarkasAffineRankingFunction"`, `"ConditionalRankingAndDivergence"`):** extracts `(Init, Guard, Step)` from integer [While]() loops and from recursive functions, with an [If]() base test or none and with base cases on integer literals, whose definitions call no other code, solves Farkas constraints for an affine measure `μ(n, i)`, and proves `guard ⇒ 0 <= μ ∧ μ(step) < μ` in `"Integers"`. When some inputs terminate and others diverge, it synthesizes both the termination precondition with `"TerminationProof"` and a concrete `"NonTerminationWitness"` with an inductive `"NonTerminationProof"`; divergence is claimed only where the recursive call is always made.
 6. **Structural recursion totality (`"StructuralRecursor"`):** when [TypeTheoryFormalize]() translates a symbol directly into a kernel-checked [TypeTheoryDefinition]() over an inductive recursor, every input terminates by strong normalization of the type theory.
 
 ### Pointwise and Global Rewrite Termination
@@ -607,7 +607,7 @@ sumLoop[n_Integer] := Module[{i = n, s = 0}, While[i > 0, s += i; i--]; s];
 sumLoopRes = TypeTheoryTermination[sumLoop]
 ```
 
-<!-- => <|"Status" -> "Terminating", "Target" -> sumLoop, "Measure" -> "i", "FuelBound" -> Max[0, n] + 1, "Statement" -> ..., "Proof" -> Proof complete, "Method" -> "FarkasAffineRankingFunction", "Verified" -> True|> -->
+<!-- => <|"Status" -> "Terminating", "Target" -> sumLoop, "Measure" -> "i", "FuelBound" -> 1 + Max[0, n], "Statement" -> ..., "Proof" -> Proof complete, "Method" -> "FarkasAffineRankingFunction", "Verified" -> True|> -->
 
 Declare the descent proof as a kernel theorem in `"Integers"`:
 
@@ -624,7 +624,7 @@ countUp[n_Integer] := Module[{i = 0, s = 0}, While[i < n, s += i; i++]; s];
 TypeTheoryTermination[countUp]
 ```
 
-<!-- => <|"Status" -> "Terminating", "Target" -> countUp, "Measure" -> -i + n, "FuelBound" -> Max[0, n] + 1, "Statement" -> ..., "Proof" -> Proof complete, "Method" -> "FarkasAffineRankingFunction", "Verified" -> True|> -->
+<!-- => <|"Status" -> "Terminating", "Target" -> countUp, "Measure" -> -i + n, "FuelBound" -> 1 + Max[0, n], "Statement" -> ..., "Proof" -> Proof complete, "Method" -> "FarkasAffineRankingFunction", "Verified" -> True|> -->
 
 An integer factorial with base case `n == 0` terminates on non-negative inputs and diverges on negative inputs. [TypeTheoryTermination]() certifies both sides simultaneously:
 

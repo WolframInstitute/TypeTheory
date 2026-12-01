@@ -7038,7 +7038,7 @@ terminationGlobalRules[heldRules_HoldComplete, environmentSpec_, Hold[opts___]] 
 		rulesList = Replace[heldRules, HoldComplete[{rs___}] :> HoldComplete /@ Unevaluated[{rs}]];
 
 		(* First check M4: linear polynomial weight interpretation *)
-		weightResult = If[ useHeuristicQ[methodOpt],
+		weightResult = If[ useHeuristicQ[methodOpt] && rightSidesInertQ[{}, rulesList],
 			reportProgress["Synthesizing polynomial weight interpretation...", 0.30];
 			certifyRewriteRulesByWeight[environment, rulesList, heldRules],
 			None
@@ -7139,10 +7139,40 @@ certifyRewriteRulesByWeight[environment_, rulesList_List, heldRules_HoldComplete
 	]
 ]
 
+$patternConstructs = Pattern | Blank | BlankSequence | BlankNullSequence | Optional | Repeated | RepeatedNull | Except | HoldPattern | Verbatim | OptionsPattern | PatternSequence | OrderlessPatternSequence | Condition | PatternTest | Alternatives | Longest | Shortest | KeyValuePattern
+
+(* The weight interpretation treats every head of a right side as a free constructor. That models evaluation only
+   when nothing on a right side evaluates by itself: each symbol there is a variable, one of the defined symbols, whose
+   rewriting the rules are, or an inert symbol, one with no values and no attributes but Temporary (a Module's), or
+   List. *)
+rightSidesInertQ[defined_List, rulesList_List] := AllTrue[
+	rulesList,
+	Function[rule, Replace[rule, {
+		HoldComplete[(Rule | RuleDelayed)[lhs_, rhs_]] :> With[
+			{variables = Cases[HoldComplete[lhs], Verbatim[Pattern][x_Symbol, _] :> HoldComplete[x], {0, Infinity}]},
+			AllTrue[
+				DeleteCases[DeleteDuplicates[Cases[HoldComplete[rhs], s_Symbol :> HoldComplete[s], {0, Infinity}, Heads -> True]], HoldComplete[HoldComplete]],
+				Function[symbol, MemberQ[variables, symbol] || MemberQ[defined, symbol] || inertSymbolQ[symbol]]
+			]
+		],
+		_ -> False
+	}]]
+]
+
+inertSymbolQ[HoldComplete[List]] := True
+inertSymbolQ[HoldComplete[symbol_Symbol]] := And[
+	SubsetQ[{Temporary}, Attributes[symbol]],
+	OwnValues[symbol] === {},
+	DownValues[symbol] === {},
+	UpValues[symbol] === {},
+	SubValues[symbol] === {}
+]
+
 parseFirstOrderRule[HoldComplete[(Rule | RuleDelayed)[lhs_, rhs_]]] := Module[{vars, heads},
-	vars = DeleteDuplicates[Cases[HoldComplete[lhs], HoldPattern[Verbatim[Pattern][x_Symbol, Verbatim[Blank][]]] :> HoldComplete[x], {0, Infinity}]];
-	(* Reject rules with sequence blanks, conditions, or nonlinear/higher-order features for first-order weight engine *)
-	If[ ! FreeQ[HoldComplete[lhs], _BlankSequence | _BlankNullSequence | _Condition | _PatternTest | _Alternatives],
+	vars = DeleteDuplicates[Cases[HoldComplete[lhs], HoldPattern[Verbatim[Pattern][x_Symbol, Verbatim[Blank][] | Verbatim[Blank][_Symbol]]] :> HoldComplete[x], {0, Infinity}]];
+	(* A named blank, x_ or x_h, is a variable. Any other pattern construct left on the left side would be weighed as
+	   data, so the rule is not first order *)
+	If[ ! FreeQ[ReplaceAll[HoldComplete[lhs], Verbatim[Pattern][_Symbol, Verbatim[Blank][] | Verbatim[Blank][_Symbol]] -> Null], $patternConstructs],
 		$Failed,
 
 		With[
@@ -7161,7 +7191,7 @@ parseFirstOrderRule[HoldComplete[(Rule | RuleDelayed)[lhs_, rhs_]]] := Module[{v
 ]
 parseFirstOrderRule[_] := $Failed
 
-exprToFirstOrderTree[HoldComplete[Verbatim[Pattern][x_Symbol, Verbatim[Blank][]]], vars_List] := foVar[HoldComplete[x]]
+exprToFirstOrderTree[HoldComplete[Verbatim[Pattern][x_Symbol, Verbatim[Blank][] | Verbatim[Blank][_Symbol]]], vars_List] := foVar[HoldComplete[x]]
 exprToFirstOrderTree[HoldComplete[x_Symbol], vars_List] /; MemberQ[vars, HoldComplete[x]] := foVar[HoldComplete[x]]
 exprToFirstOrderTree[HoldComplete[h_Symbol[args___]], vars_List] := With[
 	{parsedArgs = exprToFirstOrderTree[#, vars] & /@ (HoldComplete /@ Unevaluated[{args}])},
@@ -7512,7 +7542,11 @@ terminationSymbolAsRules[heldSym : HoldComplete[symbol_Symbol], environmentSpec_
 
 		dvs = unwrapHeldDefinition /@ definitionStatements[symbol];
 		rulesList = Cases[dvs, HoldComplete[SetDelayed[lhs_, rhs_]] :> HoldComplete[RuleDelayed[lhs, rhs]]];
-		weightRes = certifyRewriteRulesByWeight[env, rulesList, HoldComplete[symbol]];
+		(* The symbol's own attributes reorder or thread its calls outside its rules *)
+		weightRes = If[ ! IntersectingQ[Attributes[symbol], {Flat, Orderless, OneIdentity, Listable}] && rightSidesInertQ[{HoldComplete[symbol]}, rulesList],
+			certifyRewriteRulesByWeight[env, rulesList, HoldComplete[symbol]],
+			None
+		];
 		If[ AssociationQ[weightRes],
 			weightRes,
 
@@ -7781,30 +7815,57 @@ deriveNotNoneFromExistsInvariant[env_, finalStmtCore_, invProof_TypeTheoryProof,
 (* --- Target 4E: Integer While Loops & Recursive Functions (Farkas Ranking Functions M3, Divergence M5, Conditional M6) --- *)
 
 (* Extract single-variable or multi-variable While loop or single-argument integer recursion from WL DownValues *)
-extractIntegerLoopOrRecursion[HoldComplete[symbol_Symbol], dvs_List] := Module[{cleanDvs = unwrapHeldDefinition /@ dvs, res},
-	(* Pattern 1: Single-argument integer While loop:
-	   f[n_Integer] := Module[{i = init1, ...}, While[guard, updates]; ret] *)
-	res = SelectFirst[cleanDvs, MatchQ[#, HoldComplete[SetDelayed[symbol[Verbatim[Pattern][_, Verbatim[Blank][Integer]]], _Module]]] &, None];
-	If[ res =!= None,
-		parseWhileLoopDefinition[res],
+extractIntegerLoopOrRecursion[HoldComplete[symbol_Symbol], dvs_List] := Module[
+	{cleanDvs = unwrapHeldDefinition /@ dvs, integerDefinitions, bases},
+	(* One definition on an integer parameter, beside base cases on integer literals, which WL tries first: any other
+	   definition takes calls the loop or the recursion does not model *)
+	integerDefinitions = Select[cleanDvs, MatchQ[#, HoldComplete[SetDelayed[symbol[Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]]], _]]] &];
+	bases = Select[cleanDvs, MatchQ[#, HoldComplete[SetDelayed[symbol[_Integer], _]]] &];
+	Which[
+		Length[integerDefinitions] =!= 1 || Length[integerDefinitions] + Length[bases] =!= Length[cleanDvs],
+			None,
 
-		(* Pattern 2: Single-argument integer recursion:
-		   f[n_Integer] := If[baseTest, baseVal, recBody] *)
-		res = SelectFirst[cleanDvs, MatchQ[#, HoldComplete[SetDelayed[symbol[Verbatim[Pattern][_, Verbatim[Blank][Integer]]], _If]]] &, None];
-		If[ res =!= None,
-			parseIntegerRecursionDefinition[HoldComplete[symbol], res],
-			None
-		]
+		(* Pattern 1: Single-argument integer While loop:
+		   f[n_Integer] := Module[{i = init1, ...}, While[guard, updates]; ret] *)
+		MatchQ[First[integerDefinitions], HoldComplete[SetDelayed[_, _Module]]],
+			If[bases === {}, parseWhileLoopDefinition[HoldComplete[symbol], First[integerDefinitions]], None],
+
+		(* Pattern 2: Single-argument integer recursion, f[n_Integer] := If[baseTest, baseVal, recBody], or with no base
+		   test f[n_Integer] := recBody *)
+		True,
+			parseIntegerRecursionDefinition[HoldComplete[symbol], First[integerDefinitions], bases]
 	]
 ]
 
+(* The body reaches no code but its own: every symbol in it is an allowed one, an inert one, or a System symbol that
+   makes no code from data *)
+selfContainedBodyQ[held_HoldComplete, allowed_List] := AllTrue[
+	DeleteCases[DeleteDuplicates[Cases[held, s_Symbol :> HoldComplete[s], {0, Infinity}, Heads -> True]], HoldComplete[HoldComplete]],
+	Function[symbol, MemberQ[allowed, symbol] || inertSymbolQ[symbol] || systemOperationQ[symbol]]
+]
+
+systemOperationQ[HoldComplete[symbol_Symbol]] := Context[Unevaluated[symbol]] === "System`" && ! MemberQ[$codeFromData, HoldComplete[symbol]]
+
+$codeFromData = {
+	HoldComplete[ToExpression], HoldComplete[Symbol], HoldComplete[Get], HoldComplete[Import], HoldComplete[ImportString],
+	HoldComplete[Uncompress], HoldComplete[BinaryDeserialize], HoldComplete[ReleaseHold], HoldComplete[Activate],
+	HoldComplete[Read], HoldComplete[ReadList], HoldComplete[Names], HoldComplete[Evaluate]
+}
+
+(* Integer operations that evaluate every argument and stop nothing: a recursive call under them is always made *)
+$evaluatingIntegerOperations = {
+	HoldComplete[Plus], HoldComplete[Times], HoldComplete[Power], HoldComplete[Subtract], HoldComplete[Minus],
+	HoldComplete[Quotient], HoldComplete[Mod], HoldComplete[Max], HoldComplete[Min], HoldComplete[Abs], HoldComplete[List]
+}
+
 cleanParamName[HoldComplete[sym_Symbol]] := StringReplace[SymbolName[Unevaluated[sym]], "$" ~~ DigitCharacter ... ~~ EndOfString -> ""]
 
-parseWhileLoopDefinition[HoldComplete[SetDelayed[_[Verbatim[Pattern][param_Symbol, _]], Module[inits_List, body_]]]] := Module[
+parseWhileLoopDefinition[HoldComplete[symbol_Symbol], HoldComplete[SetDelayed[_[Verbatim[Pattern][param_Symbol, _]], Module[inits_List, body_]]]] := Module[
 	{initMap, whileExpr, guardHeld, loopBodyHeld, updates, varSyms, paramHeld = HoldComplete[param]},
 	initMap = Association @ Cases[HoldComplete[inits], HoldPattern[Set[v_Symbol, val_]] :> (HoldComplete[v] -> HoldComplete[val]), {2}];
 	whileExpr = Cases[HoldComplete[body], HoldPattern[While[g_, b_]] :> {HoldComplete[g], HoldComplete[b]}, {0, Infinity}];
-	If[ whileExpr === {},
+	(* The loop is the whole computation only when the definition calls neither itself nor code outside it *)
+	If[ whileExpr === {} || ! FreeQ[HoldComplete[inits, body], HoldPattern[symbol]] || ! selfContainedBodyQ[HoldComplete[inits, body], Prepend[Keys[initMap], paramHeld]],
 		None,
 
 		{guardHeld, loopBodyHeld} = First[whileExpr];
@@ -7846,7 +7907,7 @@ parseWhileLoopDefinition[HoldComplete[SetDelayed[_[Verbatim[Pattern][param_Symbo
 		]
 	]
 ]
-parseWhileLoopDefinition[_] := None
+parseWhileLoopDefinition[_, _] := None
 
 extractLoopUpdates[HoldComplete[CompoundExpression[stmts___]]] := Module[{pairs},
 	pairs = Catenate[extractSingleUpdate /@ (HoldComplete /@ Unevaluated[{stmts}])];
@@ -7864,26 +7925,44 @@ extractSingleUpdate[HoldComplete[AddTo[v_Symbol, d_]]] := {HoldComplete[v] -> Ho
 extractSingleUpdate[HoldComplete[SubtractFrom[v_Symbol, d_]]] := {HoldComplete[v] -> HoldComplete[v - d]}
 extractSingleUpdate[_] := {$Failed}
 
-parseIntegerRecursionDefinition[HoldComplete[symbol_Symbol], HoldComplete[SetDelayed[symbol_[Verbatim[Pattern][param_Symbol, _]], If[test_, base_, rec_]]]] := Module[
-	{recCalls, stepArg, wlGuard, wlStep},
-	recCalls = Cases[HoldComplete[rec], HoldPattern[symbol[arg_]] :> HoldComplete[arg], {0, Infinity}];
-	If[ Length[recCalls] =!= 1,
+parseIntegerRecursionDefinition[HoldComplete[symbol_Symbol], HoldComplete[SetDelayed[symbol_[Verbatim[Pattern][param_Symbol, _]], body_]], bases_List] := Module[
+	{branches, test, rec, recCalls, baseValues, wlGuard, wlStep},
+	branches = Replace[HoldComplete[body], {
+		HoldComplete[If[t_, b_, r_]] /; FreeQ[HoldComplete[t, b], HoldPattern[symbol]] :> {HoldComplete[t], HoldComplete[r]},
+		HoldComplete[If[t_, r_, b_]] /; FreeQ[HoldComplete[t, b], HoldPattern[symbol]] :> {HoldComplete[Not[t]], HoldComplete[r]},
+		other_ :> {HoldComplete[False], other}
+	}];
+	{test, rec} = branches;
+	recCalls = Cases[rec, HoldPattern[symbol[arg_]] :> HoldComplete[arg], {0, Infinity}];
+	baseValues = Cases[bases, HoldComplete[SetDelayed[_[k_Integer], value_]] :> {k, HoldComplete[value]}];
+	(* One call, which is the only mention of the symbol, base values that do not call it, and no code reached beyond
+	   the definition: the recursion is then the computation *)
+	If[ Or[
+			Length[recCalls] =!= 1,
+			Count[rec, HoldPattern[symbol], {0, Infinity}, Heads -> True] =!= 1,
+			! selfContainedBodyQ[HoldComplete[body], {HoldComplete[symbol], HoldComplete[param]}],
+			! AllTrue[baseValues, FreeQ[Last[#], HoldPattern[symbol]] && selfContainedBodyQ[Last[#], {}] &]
+		],
 		None,
 
-		stepArg = First[recCalls];
-		wlGuard = Not[ReplaceAll[test, HoldPattern[param] -> \[FormalI]]];
-		wlStep = ReplaceAll[First[stepArg], HoldPattern[param] -> \[FormalI]];
+		wlGuard = And[Not[First[ReplaceAll[test, HoldPattern[param] -> \[FormalI]]]], And @@ Map[\[FormalI] != First[#] &, baseValues]];
+		wlStep = First[ReplaceAll[First[recCalls], HoldPattern[param] -> \[FormalI]]];
 		<|
 			"Kind" -> "IntegerRecursion",
 			"ParamName" -> cleanParamName[HoldComplete[param]],
 			"StateName" -> cleanParamName[HoldComplete[param]],
 			"Init" -> \[FormalN],
 			"Guard" -> wlGuard,
-			"Step" -> wlStep
+			"Step" -> wlStep,
+			(* A divergent run makes the call each time only when nothing around it holds or stops evaluation *)
+			"CallAlwaysMade" -> AllTrue[
+				DeleteCases[DeleteDuplicates[Cases[rec, s_Symbol :> HoldComplete[s], {0, Infinity}, Heads -> True]], HoldComplete[HoldComplete]],
+				Function[held, MemberQ[Join[{HoldComplete[symbol], HoldComplete[param]}, $evaluatingIntegerOperations], held] || inertSymbolQ[held]]
+			]
 		|>
 	]
 ]
-parseIntegerRecursionDefinition[_, _] := None
+parseIntegerRecursionDefinition[_, _, _] := None
 
 
 (* Analyze extracted integer loop/recursion:
@@ -7909,7 +7988,7 @@ analyzeIntegerLoopOrRecursion[heldSym : HoldComplete[symbol_Symbol], spec_Associ
 				"Status" -> "Terminating",
 				"Target" -> HoldForm[symbol],
 				"Measure" -> loopDisplay[ranking["Measure"], spec],
-				"FuelBound" -> ReplaceAll[Max[ranking["Measure"], 0] + 1, \[FormalI] -> initExpr],
+				"FuelBound" -> loopDisplay[ReplaceAll[Max[ranking["Measure"], 0] + 1, \[FormalI] -> initExpr], spec],
 				"Statement" -> descentProof["Statement"],
 				"Proof" -> descentProof,
 				"Method" -> "FarkasAffineRankingFunction",
@@ -7950,23 +8029,30 @@ analyzeConditionalOrDivergentLoop[intsEnv_, heldSym : HoldComplete[symbol_Symbol
 
 		witnessN = First[SortBy[divInputs, {Abs[#], If[# < 0, 1, 0]} &]];
 		divInv = synthesizeDivergenceInvariant[initExpr, guardExpr, stepExpr, witnessN];
-		divProof = If[ divInv =!= None,
+		divProof = If[ divInv =!= None && Lookup[spec, "CallAlwaysMade", True],
 			proveDivergenceInvariantInKernel[intsEnv, initExpr, guardExpr, stepExpr, witnessN, divInv],
 			Failure["NoDivInv", <||>]
 		];
 
-		If[ termInputs === {},
-			(* Purely non-terminating *)
-			<|
-				"Status" -> If[FailureQ[divProof], "Undetermined", "NonTerminating"],
-				"Target" -> HoldForm[symbol],
-				"Witness" -> <|spec["ParamName"] -> witnessN|>,
-				"DivergenceInvariant" -> loopDisplay[divInv, spec],
-				"Statement" -> If[FailureQ[divProof], None, divProof["Statement"]],
-				"Proof" -> If[FailureQ[divProof], None, divProof],
-				"Method" -> "DivergenceInvariant",
-				"Verified" -> ! FailureQ[divProof]
-			|>,
+		Which[
+			(* Purely non-terminating; a witness without a proof is no result, the run it simulates may not be the
+			   evaluation's *)
+			termInputs === {} && FailureQ[divProof],
+				<|"Status" -> "Undetermined", "Target" -> HoldForm[symbol], "Proof" -> None, "Method" -> "SearchExhausted", "Verified" -> False|>,
+
+			termInputs === {},
+				<|
+					"Status" -> "NonTerminating",
+					"Target" -> HoldForm[symbol],
+					"Witness" -> <|spec["ParamName"] -> witnessN|>,
+					"DivergenceInvariant" -> loopDisplay[divInv, spec],
+					"Statement" -> divProof["Statement"],
+					"Proof" -> divProof,
+					"Method" -> "DivergenceInvariant",
+					"Verified" -> True
+				|>,
+
+			True,
 
 			(* Conditionally terminating: synthesize precondition A(n) and ranking function under A(n) *)
 			precond = synthesizeTerminationPrecondition[initExpr, guardExpr, stepExpr, termInputs, divInputs];
@@ -7979,7 +8065,8 @@ analyzeConditionalOrDivergentLoop[intsEnv_, heldSym : HoldComplete[symbol_Symbol
 				Failure["NoCondProof", <||>]
 			];
 			If[ ! FailureQ[condProof],
-				<|
+				(* the divergence outside the precondition is reported only with its proof *)
+				If[FailureQ[divProof], KeyDrop[#, {"NonTerminationWitness", "DivergenceInvariant", "NonTerminationProof"}], #] & @ <|
 					"Status" -> "ConditionallyTerminating",
 					"Target" -> HoldForm[symbol],
 					"Precondition" -> precond["Display"],
@@ -7988,7 +8075,7 @@ analyzeConditionalOrDivergentLoop[intsEnv_, heldSym : HoldComplete[symbol_Symbol
 					"Proof" -> condProof,
 					"NonTerminationWitness" -> <|spec["ParamName"] -> witnessN|>,
 					"DivergenceInvariant" -> loopDisplay[divInv, spec],
-					"NonTerminationProof" -> If[FailureQ[divProof], None, divProof],
+					"NonTerminationProof" -> divProof,
 					"Method" -> "ConditionalRankingAndDivergence",
 					"Verified" -> True
 				|>,
@@ -8267,6 +8354,10 @@ proveDivergenceInvariantInKernel[intsEnv_, initExpr_, guardExpr_, stepExpr_, wit
 			(* Even if guard is i != 0 (not an order inequality), prove i <= -1 => i != 0! *)
 			If[ FailureQ[pGuard],
 				pGuard = proveIntegerOrderImpliesDisequality[intsEnv, guardStmt]
+			];
+			(* A recursion with no base test has the guard True *)
+			If[ FailureQ[pGuard] && guardInst === True,
+				pGuard = enhancedProveCore[intsEnv, guardStmt, {}, 1.5]
 			];
 			If[ FailureQ[pInit] || FailureQ[pStep] || FailureQ[pGuard],
 				Failure["DivergenceProofFailed", <||>],

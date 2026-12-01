@@ -450,6 +450,45 @@ VerificationTest[
 ]
 
 VerificationTest[
+	Module[{growInteger, applyLoop, constructor, peel, successor, r},
+		growInteger[a_Integer] := growInteger[a + 1];
+		applyLoop[constructor[x_]] := applyLoop[Apply[constructor, {x}]];
+		peel[successor[x_]] := peel[x];
+		r = TypeTheoryTermination[growInteger, ProgressReporting -> False];
+		{
+			r["Status"],
+			r["Method"],
+			theoremAcceptedQ[integers, r["Proof"]],
+			TypeTheoryTermination[applyLoop, ProgressReporting -> False]["Status"],
+			TypeTheoryTermination[{constructor[successor[x_]] :> constructor[Apply[successor, {x}]]}, ProgressReporting -> False]["Status"],
+			TypeTheoryTermination[peel, ProgressReporting -> False]["Method"]
+		}
+	],
+	{"NonTerminating", "DivergenceInvariant", True, "Undetermined", "Undetermined", "PolynomialWeightInterpretation"},
+	TestID -> "Termination-weighs-no-pattern-syntax-and-no-right-side-that-evaluates"
+]
+
+VerificationTest[
+	Module[{literalBase, baseCalls, loopThenRecursion, r},
+		literalBase[0] := 0;
+		literalBase[n_Integer] := literalBase[n - 1];
+		baseCalls[n_Integer] := If[n <= 0, baseCalls[5], baseCalls[n - 1]];
+		loopThenRecursion[n_Integer] := Module[{i = n}, While[i > 0, i--]; loopThenRecursion[n]];
+		r = TypeTheoryTermination[literalBase, ProgressReporting -> False];
+		{
+			r["Status"],
+			r["Precondition"],
+			theoremAcceptedQ[integers, r["TerminationProof"]],
+			theoremAcceptedQ[integers, r["NonTerminationProof"]],
+			TypeTheoryTermination[baseCalls, ProgressReporting -> False]["Status"],
+			TypeTheoryTermination[loopThenRecursion, ProgressReporting -> False]["Status"]
+		}
+	],
+	{"ConditionallyTerminating", "0 <= n", True, True, "Undetermined", "Undetermined"},
+	TestID -> "Termination-models-literal-base-cases-and-refuses-calls-outside-the-recursion"
+]
+
+VerificationTest[
 	Module[{sumLoop, r},
 		sumLoop[n_Integer] := Module[{i = n, s = 0}, While[i > 0, s += i; i--]; s];
 		r = TypeTheoryTermination[sumLoop];
