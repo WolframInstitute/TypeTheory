@@ -26,8 +26,9 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - If *proposition* is already provable, [TypeTheoryAssumptions]() returns `{}`.
 - Each result is an [Association]() with `"Assumption"` (the discovered guard or global hypothesis as a [TypeTheoryTerm]()), `"Statement"` (the full guarded theorem), `"Proof"` (a finished, kernel-checked [TypeTheoryProof]() of `"Statement"`), `"Scope"` (`"Local"`, `"Global"` or `"GoalHole"`), `"Method"`, `"Witness"` (a non-vacuity witness when found), and `"Verified" -> True`.
 - Every candidate passes three quality gates before being returned: a kernel-checked proof of the guarded statement, a non-vacuity check rejecting contradictory assumptions such as [False](), and a non-triviality check rejecting assumptions identical to the conclusion (or proving the consequent while ignoring existing premises). Redundant stronger assumptions implied by simpler ones are pruned.
-- The offline heuristic portfolio combines symbolic domain abduction ([Reduce]()), tactic-residual lemma abduction, axiom-diff discovery (for example, excluded middle in `"Constructive"`), counterexample-guided refinement, an algebraic property catalog for opaque operations, and the environment's predicates as guards.
+- The offline heuristic portfolio combines symbolic domain abduction ([Reduce](), whose solution with a parameter, as `n == 2 C[1]`, is read as the congruence `Mod[n, 2] == 0`), tactic-residual lemma abduction, axiom-diff discovery (for example, excluded middle in `"Constructive"`), counterexample-guided refinement, an algebraic property catalog for opaque operations, the environment's predicates as guards, and comparisons of the statement's own terms as guards.
 - A predicate guard is a predicate of one natural number or integer that the environment names by a symbol, as [PrimeQ]() or [OddQ]() of `TypeTheoryEnvironment["NumberTheory"]`, applied to a variable of the statement: it is a candidate where the statement has a counterexample and a search of instances finds none under the guard, the weakest first. Its proof is usually out of reach, so with `"IncludeOpen" -> True` it comes back open, with `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the instances that hold under it, in place of a proof.
+- A comparison guard is `u < v`, `u <= v` or `u == 0` for terms `u` and `v` of the statement, its variables and the applications of its arithmetic, as `Mod[a, s] + Mod[b, s] < s` of `Mod[a + b, s] == Mod[a, s] + Mod[b, s]`, where [Reduce]() solves nothing with a remainder in it. It is a candidate where instances show a counterexample to the statement, none under the guard, and at least three that meet both the guard and the statement's premises; a comparison of the two sides of the conclusion is none.
 - [TimeConstraint]() bounds the whole search, and each step's own time limit scales with it: a candidate whose proof runs out of its first slice is tried again with the time left over. On a slower machine, a larger [TimeConstraint]() gives every step proportionally more time.
 - The following options can be given:
 
@@ -80,6 +81,26 @@ TypeTheoryAssumptions[ForAll[{a, b, c}, Implies[a c == b c, a == b]]]
 <!-- => {<|"Assumption" -> 1 <= c, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ 1 <= c ⇒ a c == b c ⇒ a == b, "Proof" -> Proof complete, "Scope" -> "Local", ...|>} -->
 
 ## Scope
+
+### Congruences
+
+Where [Reduce]() solves the statement with a parameter, here `n == 2 C[1]`, the guard is the congruence that solution states, proved in `"NumberTheory"` from the division identity:
+
+```wl
+TypeTheoryAssumptions[ForAll[{Typed[n, NonNegativeIntegers]}, 2 Quotient[n, 2] == n], "NumberTheory"]
+```
+
+<!-- => {<|"Assumption" -> Mod[n, 2] == 0, "Statement" -> ∀_n∶ℕ Mod[n, 2] == 0 ⇒ 2 Quotient[n, 2] == n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", ...|>} -->
+
+---
+
+Where [Reduce]() solves nothing, a comparison of the statement's own terms can repair it: a sum of remainders is the remainder of the sum while it stays below the divisor:
+
+```wl
+TypeTheoryAssumptions[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Mod[a + b, s] == Mod[a, s] + Mod[b, s]], "NumberTheory", TimeConstraint -> 60]
+```
+
+<!-- => {<|"Assumption" -> (Mod[a, s] + Mod[b, s]) + 1 <= s, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_s∶ℕ (Mod[a, s] + Mod[b, s]) + 1 <= s ⇒ Mod[a + b, s] == Mod[a, s] + Mod[b, s], "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "ComparisonGuard", ...|>} -->
 
 ### Missing Axioms
 

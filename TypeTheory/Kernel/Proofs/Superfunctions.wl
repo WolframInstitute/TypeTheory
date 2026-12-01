@@ -2679,6 +2679,12 @@ naturalNormalized[term_] := ReplaceRepeated[term, {
 	(* a sum of a term and numbers is the term and one number, (x + 1) + 1 as x + 2, the one form patterns meet *)
 	application[application[constantReference[HoldComplete[Plus], _], application[application[constantReference[HoldComplete[Plus], _], x : Except[_naturalLiteral]], naturalLiteral[a_Integer]]], naturalLiteral[b_Integer]] :>
 		With[{sum = coreNaturalPlus[x, Construct[naturalLiteral, a + b]]}, sum /; True],
+	(* addition recurses on its second argument, so x + 0 is x and x + (y + c) is (x + y) + c by computation: the
+	   number outside, where a power or a definition by a successor meets it, as x^(a + (k + 1)) the step of an
+	   induction on k gives *)
+	application[application[constantReference[HoldComplete[Plus], _], x_], naturalLiteral[0]] :> x,
+	application[application[constantReference[HoldComplete[Plus], _], x_], application[application[constantReference[HoldComplete[Plus], _], y : Except[_naturalLiteral]], naturalLiteral[c_Integer]]] :>
+		With[{sum = coreNaturalPlus[coreNaturalPlus[x, y], Construct[naturalLiteral, c]]}, sum /; True],
 	(* a sum or a product of numbers is the number it computes to, 0 + 1 as 1 *)
 	application[application[constantReference[HoldComplete[Plus], _], naturalLiteral[a_Integer]], naturalLiteral[b_Integer]] :> With[{sum = Construct[naturalLiteral, a + b]}, sum /; True],
 	application[application[constantReference[HoldComplete[Times], _], naturalLiteral[a_Integer]], naturalLiteral[b_Integer]] :> With[{product = Construct[naturalLiteral, a b]}, product /; True]
@@ -2816,7 +2822,12 @@ lemmaShape[environment_, name_, type_, context_Association, local_] := Module[{t
    lemmas, so that their laws of a ring do not rewrite everything, and such a law was found nowhere (2026-12-01). *)
 arithmeticRewriteQ[name_, left_, right_, variables_List] := ! baseTheoremQ[name] && SubsetQ[DeleteDuplicates[Cases[left, freeVariable[id_] :> id, {0, Infinity}]], variables] && Or[
 	MatchQ[First[applicationSpine[left]], constantReference[head_, _] /; MemberQ[$arithmeticHeads, head]] && ! FreeQ[left, _naturalLiteral],
-	MatchQ[First[applicationSpine[left]], constantReference[head_, _] /; numericOperationHeadQ[head]] && LeafCount[right] < LeafCount[left] && ! permutativeQ[left, right, variables]
+	MatchQ[First[applicationSpine[left]], constantReference[head_, _] /; numericOperationHeadQ[head]] && ! permutativeQ[left, right, variables] && Or[
+		LeafCount[right] < LeafCount[left],
+		(* or an equation that computes an operation at a natural number it recurses on, as the rationals' x^0 == 1
+		   and x^(n + 1) == x^n x *)
+		MemberQ[Rest[Last[applicationSpine[left]]], naturalLiteral[0] | application[application[constantReference[HoldComplete[Plus], _], _freeVariable], naturalLiteral[1]]]
+	]
 ]
 
 (* an operation of the integers or the rationals named by a string, as "rationalSubtraction" *)
@@ -4260,6 +4271,127 @@ environmentPredicates[environment_, domain : NonNegativeIntegers | Integers] := 
 ]
 environmentPredicates[_, _] := {}
 
+(* --- Assumption Engine E7: comparison guards --- *)
+
+(* Comparisons of the statement's own terms as guards, u < v, u <= v and u == 0 for terms u and v of its natural numbers
+   or its integers, as Mod[a, s] + Mod[b, s] < s of Mod[a + b, s] == Mod[a, s] + Mod[b, s], where Reduce solves nothing
+   with a remainder in it. A guard is a candidate where the instances show a counterexample to the statement, none under
+   the guard, and at least three that meet it; the weakest come first, those the most instances meet, and four at most
+   go on to their proofs. *)
+abduceComparisonGuards[environment_, varContext_, varIds_List, bodyCore_] := Module[
+	{domains, domain, variables, varMap, body, terms, values, tuples, truths, premiseTruths, sides, guards},
+	domains = Map[Function[id, numberDomainExtended[environment, varContext, varContext[id]["Type"]]], varIds];
+	If[ varIds === {} || Length[varIds] > 4 || Length[DeleteDuplicates[domains]] =!= 1 || ! MemberQ[{NonNegativeIntegers, Integers}, First[domains]] || deadlineExceededQ[],
+		{},
+		domain = First[domains];
+		variables = Table[Subscript[\[FormalX], k], {k, Length[varIds]}];
+		varMap = AssociationThread[varIds, variables];
+		body = Block[{$namedCalls = True}, corePropToWolfram[environment, varContext, varMap, bodyCore]];
+		terms = comparisonTerms[domain, varIds, bodyCore];
+		tuples = instanceTuples[domains, 400];
+		If[ body === $Failed || Length[terms] < 2,
+			{},
+			truths = Map[Function[tuple, instanceTruth[body, variables, tuple]], tuples];
+			(* an instance meets a guard only where it meets the statement's premises too: a guard that contradicts them
+			   makes the statement hold vacuously *)
+			premiseTruths = With[{premise = Replace[body, {Implies[premise_, _] :> premise, _ -> True}]},
+				Map[Function[tuple, instanceTruth[premise, variables, tuple]], tuples]
+			];
+			(* and no guard compares the two sides of the conclusion, a strengthening of it *)
+			sides = conclusionSides[bodyCore];
+			(* each term's value at each instance, the instances where every term has one *)
+			values = Map[
+				Function[term, With[{wolfram = coreExprToWolfram[environment, varContext, varMap, term]},
+					Map[Function[tuple, Quiet[ReplaceAll[wolfram, Thread[variables -> tuple]]]], tuples]
+				]],
+				terms
+			];
+			If[ ! MemberQ[truths, False],
+				{},
+				guards = Join[
+					Catenate[Map[
+						Function[pair, {{Less, First[pair], "Term" -> Last[pair]}, {LessEqual, First[pair], "Term" -> Last[pair]}}],
+						Select[Tuples[Range[Length[terms]], 2], Function[pair, First[pair] =!= Last[pair] && ! SubsetQ[sides, Map[Function[index, Extract[terms, index]], pair]]]]
+					]],
+					Map[Function[index, {Equal, index, "Number" -> 0}], Range[Length[terms]]]
+				];
+				Take[
+					SortBy[
+						DeleteCases[Map[Function[guard, comparisonGuardCandidate[environment, domain, terms, values, truths, premiseTruths, guard, Max[Abs[Flatten[tuples]]]]], guards], None],
+						Function[candidate, -candidate["Extra"]["Evidence"]["Checked"]]
+					],
+					UpTo[4]
+				]
+			]
+		]
+	]
+]
+
+(* the guard as a candidate where no instance meeting it is a counterexample and at least three meet it, None otherwise *)
+comparisonGuardCandidate[environment_, domain_, terms_List, values_List, truths_List, premiseTruths_List, {relation_, first_Integer, second_Rule}, bound_] := With[
+	{
+		met = MapThread[
+			Function[{left, right, premise}, IntegerQ[left] && IntegerQ[right] && TrueQ[relation[left, right]] && TrueQ[premise]],
+			{Extract[values, first], Replace[second, {("Term" -> index_) :> Extract[values, index], ("Number" -> number_) :> ConstantArray[number, Length[truths]]}], premiseTruths}
+		]
+	},
+	If[ Count[met, True] >= 3 && ! MemberQ[Pick[truths, met], Except[True]],
+		With[
+			{
+				left = Extract[terms, first],
+				right = Replace[second, {("Term" -> index_) :> Extract[terms, index], ("Number" -> number_) :> wlExprToCoreIn[environment, <||>, domain, number]}]
+			},
+			<|
+				"Scope" -> "Local",
+				"CoreAssumption" -> Replace[relation, {
+					Less :> domainLessCore[domain, left, right],
+					LessEqual :> domainLessEqualCore[domain, left, right],
+					Equal :> coreEquality[domainTypeCore[domain], left, right, {1}]
+				}],
+				"Method" -> "ComparisonGuard",
+				"Extra" -> <|"Evidence" -> <|"Checked" -> Count[met, True], "Bound" -> bound|>|>
+			|>
+		],
+		None
+	]
+]
+
+(* the two sides of the relation a statement concludes, past its premises; none where it concludes no relation *)
+conclusionSides[dependentFunctionType[_, _, codomain_, _]] /; looseBoundRange[codomain] == 0 := conclusionSides[codomain]
+conclusionSides[application[application[relation_, left_], right_]] := {left, right}
+conclusionSides[_] := {}
+
+(* the statement's terms of its domain, its variables and the applications of its arithmetic with them, the smallest
+   first, ten at most *)
+comparisonTerms[domain_, varIds_List, bodyCore_] := Take[
+	SortBy[
+		DeleteDuplicates[Cases[bodyCore, term : (_freeVariable | _application) /; comparisonTermQ[domain, varIds, term], {0, Infinity}]],
+		LeafCount
+	],
+	UpTo[10]
+]
+
+comparisonTermQ[_, varIds_List, freeVariable[id_]] := MemberQ[varIds, id]
+comparisonTermQ[domain_, varIds_List, term_application] := With[{spine = applicationSpine[term]},
+	MatchQ[First[spine], constantReference[head_, _] /; Lookup[comparisonOperations[domain], Key[head], 0] === Length[Last[spine]]] &&
+		AllTrue[Last[spine], Function[argument, comparisonTermQ[domain, varIds, argument] || comparisonLiteralQ[argument]]]
+]
+comparisonTermQ[_, _, _] := False
+
+comparisonLiteralQ[naturalLiteral[_Integer]] := True
+comparisonLiteralQ[application[constantReference[HoldComplete["integerOfNatural"], _], naturalLiteral[_Integer]]] := True
+comparisonLiteralQ[_] := False
+
+(* the operations of a domain with their arities *)
+comparisonOperations[NonNegativeIntegers] := <|
+	HoldComplete[Plus] -> 2, HoldComplete[Times] -> 2, HoldComplete[Power] -> 2, HoldComplete[Subtract] -> 2,
+	HoldComplete[Mod] -> 2, HoldComplete[Quotient] -> 2
+|>
+comparisonOperations[Integers] := <|
+	HoldComplete["integerAddition"] -> 2, HoldComplete["integerMultiplication"] -> 2, HoldComplete["integerSubtraction"] -> 2,
+	HoldComplete["integerPower"] -> 2, HoldComplete["integerNegation"] -> 1, HoldComplete["integerMod"] -> 2, HoldComplete["integerQuotient"] -> 2
+|>
+
 (* Search of instances, as the Wolfram Language computes them: the leading binders of natural numbers and integers of a
    universal statement take small values, the smallest first, and its body is evaluated, each constant named by a
    function of the language called by that name (instanceTruth). The instances it finds false are counterexamples to
@@ -4732,7 +4864,8 @@ findAssumptions[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] := 
 							rawCandidates,
 							abduceCounterexampleGuards[environment, varContext, varIds, bodyCore, coreStmt, uParams],
 							abduceAlgebraicProperties[environment, coreStmt, uParams],
-							abducePredicateGuards[environment, varContext, varIds, bodyCore, coreStmt, uParams]
+							abducePredicateGuards[environment, varContext, varIds, bodyCore, coreStmt, uParams],
+							abduceComparisonGuards[environment, varContext, varIds, bodyCore]
 						]
 					]
 				];
@@ -5115,7 +5248,7 @@ numberDomainExtended[environment_, context_, type_] := Which[
 
 (* Extract clean candidate conditions from Reduce output, stripping redundant nonnegativity domain guards *)
 extractRegionsFromReduce[reduced_, wlVars_List, domains_List] := Module[{expanded, cleaned, disjuncts, candidates = {}},
-	expanded = Quiet[LogicalExpand[reduced]];
+	expanded = Quiet[LogicalExpand[congruenceSolutions[reduced]]];
 	cleaned = stripDomainGuards[expanded, wlVars, domains];
 	If[ cleaned =!= True && cleaned =!= False,
 		AppendTo[candidates, cleaned]
@@ -5146,6 +5279,31 @@ extractRegionsFromReduce[reduced_, wlVars_List, domains_List] := Module[{expande
 		disjuncts
 	];
 	DeleteDuplicates[candidates]
+]
+
+(* A solution with a parameter, v == a C[k] + b over the integers, is the congruence Mod[v, a] == Mod[b, a], the condition
+   it states with no parameter: 2 Quotient[n, 2] == n holds where n == 2 C[1], that is where Mod[n, 2] == 0. The
+   parameter's own conditions, Element[C[k], Integers] and its bounds, go with it; a parameter met in any other way is
+   left, and its candidate fails to translate. *)
+congruenceSolutions[expression_] := Fold[
+	Function[{current, parameter}, With[
+		{
+			converted = ReplaceAll[current, {
+				Equal[v_, right_] /; FreeQ[v, parameter] && parametricLinearQ[right, parameter] :>
+					With[{modulus = Abs[Coefficient[right, parameter]], offset = ReplaceAll[right, parameter -> 0]}, Mod[v, modulus] == Mod[offset, modulus]],
+				Element[parameter, Integers] -> True,
+				condition : (_Inequality | _LessEqual | _Less | _GreaterEqual | _Greater) /; ! FreeQ[condition, parameter] -> True
+			}]
+		},
+		If[FreeQ[converted, parameter], converted, current]
+	]],
+	expression,
+	DeleteDuplicates[Cases[expression, C[_Integer], {0, Infinity}]]
+]
+
+(* a C[k] + b with a a nonzero integer and b an integer *)
+parametricLinearQ[right_, parameter_] := With[{coefficient = Coefficient[right, parameter]},
+	IntegerQ[coefficient] && coefficient =!= 0 && IntegerQ[ReplaceAll[right, parameter -> 0]] && Expand[right - coefficient parameter - ReplaceAll[right, parameter -> 0]] === 0
 ]
 
 stripDomainGuards[expr_, wlVars_List, domains_List] := stripDomainGuardsStep[expr, Pick[wlVars, domains, NonNegativeIntegers]]
@@ -5400,6 +5558,15 @@ wlExprToCoreIn[environment_, revVarMap_, Integers, Times[a_, b__]] := With[
 wlExprToCoreIn[environment_, revVarMap_, NonNegativeIntegers, Power[a_, k_Integer?NonNegative]] := With[
 	{ca = wlExprToCoreIn[environment, revVarMap, NonNegativeIntegers, a]},
 	If[ca === $Failed, $Failed, coreNaturalPower[ca, naturalLiteral[k]]]
+]
+(* the remainder by a number, where the environment declares it: Mod of natural numbers, "integerMod" of integers *)
+wlExprToCoreIn[environment_, revVarMap_, domain : NonNegativeIntegers | Integers, Mod[a_, m_Integer?Positive]] := With[
+	{
+		ca = wlExprToCoreIn[environment, revVarMap, domain, a],
+		cm = wlExprToCoreIn[environment, revVarMap, domain, m],
+		name = If[domain === NonNegativeIntegers, HoldComplete[Mod], HoldComplete["integerMod"]]
+	},
+	If[ca === $Failed || cm === $Failed || ! constantDeclaredQ[environment, name], $Failed, makeApplication[coreConstant[name], {ca, cm}]]
 ]
 wlExprToCoreIn[_, _, _, _] := $Failed
 

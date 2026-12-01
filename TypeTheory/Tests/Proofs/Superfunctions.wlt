@@ -267,6 +267,33 @@ VerificationTest[
 ]
 
 VerificationTest[
+	With[{numberTheory = TypeTheoryEnvironment["NumberTheory"]},
+		With[{res = TypeTheoryAssumptions[ForAll[{Typed[n, NonNegativeIntegers]}, 2 Quotient[n, 2] == n], numberTheory, TimeConstraint -> 60, ProgressReporting -> False]},
+			{
+				assumptionReadsQ[res, Mod[n, 2] == 0],
+				AllTrue[res, Function[item, TrueQ[item["Verified"]] && theoremAcceptedQ[numberTheory, item["Proof"]]]]
+			}
+		]
+	],
+	{True, True},
+	TestID -> "Assumptions-reads-a-solution-with-a-parameter-as-a-congruence"
+]
+
+VerificationTest[
+	With[{numberTheory = TypeTheoryEnvironment["NumberTheory"]},
+		With[{res = TypeTheoryAssumptions[ForAll[{Typed[a, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Mod[a, s] == a], numberTheory, TimeConstraint -> 60, ProgressReporting -> False]},
+			{
+				assumptionReadsQ[res, a + 1 <= s],
+				MemberQ[Lookup[res, "Method"], "ComparisonGuard"],
+				AllTrue[res, Function[item, TrueQ[item["Verified"]] && theoremAcceptedQ[numberTheory, item["Proof"]]]]
+			}
+		]
+	],
+	{True, True, True},
+	TestID -> "Assumptions-compares-the-statements-terms-where-Reduce-solves-nothing"
+]
+
+VerificationTest[
 	With[{res = TypeTheoryAssumptions[ForAll[{Typed[p, TypeUniverse[0]]}, Implies[Not[Not[p]], p]], constructive]},
 		{
 			Length[res] >= 1,
