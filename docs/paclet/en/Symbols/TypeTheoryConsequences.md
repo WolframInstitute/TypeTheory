@@ -30,6 +30,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, TypeTheoryIntroduction, Progra
   4. a non-triviality filter rejecting [True](), *proposition* itself, trivial weakenings, and equivalents (unless `"IncludeEquivalents" -> True`).
 - Redundant weaker consequences implied by stronger discovered consequences are pruned before ranking.
 - The offline heuristic portfolio combines structural elimination, forward-chaining through environment lemmas (such as antisymmetry), symbolic projection via [Reduce](), and equational/algebraic property discovery (such as injectivity, surjectivity, and classical principles).
+- A universal statement whose premise the kernel decides at numbers is specialized at the two smallest values where the premise holds, the variables the premise does not mention kept universal: from <code>[ForAll]()[{*n*, *x*}, [Implies]()[[Divisible]()[*n*, 2], *f*[*n* + *x*] == *f*[*x*]]]</code> the consequence <code>[ForAll]()[*x*, *f*[2 + *x*] == *f*[*x*]]</code>, `"Method" -> "PremiseSpecialization"`.
 - The following options can be given:
 
 | Option | Default | Description |
@@ -114,6 +115,16 @@ TypeTheoryConsequences[ForAll[{Typed[p, TypeUniverse[0]]}, Or[p, Not[p]]], "Cons
 ```
 
 <!-- => {<|"Consequence" -> ∀_p∶Prop ¬¬p ⇒ p, ..., "Verified" -> True|>, <|"Consequence" -> ∀_p∶Prop ∀_q∶Prop ((p ⇒ q) ⇒ p) ⇒ p, ..., "Verified" -> True|>, <|"Consequence" -> ∀_p∶Prop ∀_q∶Prop (¬q ⇒ ¬p) ⇒ p ⇒ q, ..., "Verified" -> True|>} -->
+
+### Specialization Where a Premise Holds
+
+A function whose every even number is a period has the period 2. The premise `Divisible[n, 2]` is decided at numbers, and 0, where it also holds, gives only `f[x] == f[x]`:
+
+```wl
+TypeTheoryConsequences[ForAll[{n, x}, Implies[Divisible[n, 2], periodicFunction[n + x] == periodicFunction[x]]], TypeTheoryEnvironment["NumberTheory", {TypeTheoryAxiom[periodicFunction, NonNegativeIntegers -> NonNegativeIntegers]}], TimeConstraint -> 60]
+```
+
+<!-- => {<|"Consequence" -> ∀_x∶ℕ periodicFunction[2 + x] == periodicFunction[x], ..., "Method" -> "PremiseSpecialization", "Inconsistent" -> False, "Verified" -> True|>, <|"Consequence" -> ∀_x∶ℕ Divisible[x, 2] ⇒ periodicFunction[x + x] == periodicFunction[x], ..., "Method" -> "DiagonalSpecialization", "Inconsistent" -> False, "Verified" -> True|>} -->
 
 ### Inconsistency Short-Circuit
 

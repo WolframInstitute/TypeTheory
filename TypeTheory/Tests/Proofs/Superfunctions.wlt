@@ -718,3 +718,59 @@ VerificationTest[
 	ConstantArray[{"Proved", True}, 2],
 	TestID -> "Determine-proves-by-contradiction-and-by-the-totality-of-an-order"
 ]
+
+(* induction for every value of another variable, with a split in its step: choose[n, k], Pascal's rule by recursion on
+   k first, is 0 above n, by induction on n for every k, at k the cases 0 and j + 1 and the hypothesis at j and j + 1;
+   and choose[n, 1] == n, where Pascal's rule choose[n + 1, k + 1] matches choose[n + 1, 1] with k == 0 *)
+chooseDefined = TypeTheoryEnvironment["Integers", {
+	TypeTheoryDefinition["choose", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[j, NonNegativeIntegers]}, 1],
+			Function[{Typed[i, NonNegativeIntegers], Typed[c, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[j, NonNegativeIntegers]},
+				InductiveRecursor[NonNegativeIntegers][Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers], 0, Function[{Typed[m, NonNegativeIntegers], Typed[r, NonNegativeIntegers]}, c[m] + r], j]
+			]],
+			k
+		][n]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]]
+}]
+chooseRules = TypeTheoryEnvironment[chooseDefined, {
+	TypeTheoryTheorem["chooseZero", TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, "choose"[n, 0] == 1], chooseDefined, {"Introduce"[n], "Reflexivity"}]],
+	TypeTheoryTheorem["chooseZeroSuccessor", TypeTheoryProof[ForAll[{Typed[k, NonNegativeIntegers]}, "choose"[0, k + 1] == 0], chooseDefined, {"Introduce"[k], "Reflexivity"}]],
+	TypeTheoryTheorem["choosePascal", TypeTheoryProof[
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, "choose"[n + 1, k + 1] == "choose"[n, k] + "choose"[n, k + 1]],
+		chooseDefined,
+		{"Introduce"[n, k], "Reflexivity"}
+	]]
+}]
+
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[chooseRules, result["Proof"]]}],
+		{
+			TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[n < k, "choose"[n, k] == 0]], chooseRules, TimeConstraint -> 60, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, "choose"[n, 1] == n], chooseRules, TimeConstraint -> 60, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 2],
+	TestID -> "Determine-proves-by-induction-for-every-k-with-a-split-and-matches-a-number-as-a-successor"
+]
+
+(* a universal statement with a decidable premise, specialized where the premise holds: of an even period, the period 2,
+   the period 0 dropped as trivial *)
+VerificationTest[
+	With[{consequences = TypeTheoryConsequences[
+		ForAll[{n, x}, Implies[Divisible[n, 2], periodicFunction[n + x] == periodicFunction[x]]],
+		TypeTheoryEnvironment["NumberTheory", {TypeTheoryAxiom[periodicFunction, NonNegativeIntegers -> NonNegativeIntegers]}],
+		TimeConstraint -> 60,
+		ProgressReporting -> False
+	]},
+		Map[
+			Function[item, Replace[item["Consequence"], TypeTheoryTerm[term_, ___] :> HoldForm[term]]],
+			Select[consequences, Function[item, item["Method"] === "PremiseSpecialization"]]
+		]
+	],
+	{HoldForm[ForAll[{Typed[x, NonNegativeIntegers]}, periodicFunction[2 + x] == periodicFunction[x]]]},
+	TestID -> "Consequences-specializes-a-decidable-premise-where-it-holds"
+]

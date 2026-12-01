@@ -26,7 +26,8 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - `"ComputationallyDecidable"` is an orthogonal [True]()/[False]() field recording whether a [Decidable]() instance synthesizes for *proposition* in the environment, separate from whether a proof was found.
 - When `"Status"` is `"Undetermined"` in an environment without classical axioms (such as `"Constructive"`), `"Details"` reports `"ClassicallyProvable"` and `"RequiredAxioms"` if the proposition is provable in the prelude.
 - A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the *k* instances with values up to *b* that hold, which proves nothing.
-- Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient *q* of <code>*n* == *s* *q* + *r*</code>, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, and the proof is checked by the kernel like any other.
+- Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient *q* of <code>*n* == *s* *q* + *r*</code>, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
+- A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, <code>*x* <= *y*</code> or <code>*x* < *y*</code>, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at *k* + 1.
 - The following options can be given:
 
 | Option | Default | Description |
@@ -127,6 +128,26 @@ TypeTheoryDetermine[ForAll[{n, s}, Implies[1 <= s, Quotient[n + s, s] == Quotien
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ ∀_s∶ℕ 1 <= s ⇒ Quotient[n + s, s] == Quotient[n, s] + 1, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
+
+### Contradiction and Cases
+
+A negated statement is proved by contradiction. With `a b` divisible by the prime, Euclid's lemma gives that `p` divides `a` or `b`, and each disjunct meets a hypothesis that says it does not:
+
+```wl
+TypeTheoryDetermine[ForAll[{p, a, b}, Implies[PrimeQ[p], Implies[Not[Mod[a, p] == 0], Implies[Not[Mod[b, p] == 0], Not[Mod[a b, p] == 0]]]]], "NumberTheory", TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_p∶ℕ ∀_a∶ℕ ∀_b∶ℕ PrimeQ[p] ⇒ ¬(Mod[a, p] == 0) ⇒ ¬(Mod[b, p] == 0) ⇒ ¬(Mod[a b, p] == 0), "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+---
+
+An order is proved by its two cases. Where `Binomial[n, k]` is not 0, `n < k` is refuted: the library's `"binomialVanishes"` makes it 0:
+
+```wl
+TypeTheoryDetermine[ForAll[{n, k}, Implies[Not[Binomial[n, k] == 0], k <= n]], "NumberTheory", TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ ∀_k∶ℕ ¬(Binomial[n, k] == 0) ⇒ k <= n, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 ### Certified Independence
 

@@ -547,3 +547,34 @@ Two findings on the way:
 The last row needs nothing new: the theorem in `Mod` form and the bridge `"divisibleOfEqualRemainders"` close it.
 
 Next: `Sum` in elaboration (E7), so that `binomialSum` is read from a Wolfram Language definition, and the tutorial (P4).
+
+**2026-12-01, general capabilities, measured on the library itself.** The tutorial (P4) is
+Tutorials/DeterminingFermatsLittleTheorem.md, in 0.66.2. The user asked next for general improvements, not more tuning
+for this theorem. The measure is now the library's own theorems: each is given to `TypeTheoryDetermine`, with
+`TimeConstraint -> 60`, in the environment of the declarations before it, and counted when proved without its script.
+In `"NumberTheory"` that was 11 of 24, and is now 14 of 24 in one run on wl-build4.
+
+| Capability | What it closes |
+|---|---|
+| A closed premise, as `PrimeQ[7]`, tried by `"Decide"` | a theorem used at numbers, where the premise is decidable |
+| A hypothesis and its negation, or a disjunction whose disjuncts the hypotheses each refute (`"Contradiction"`) | Euclid's contrapositive, from Euclid's lemma's disjunction |
+| A negated equation that meets the equation proved by arithmetic | `Mod[k, s] + 1 < s` from `Mod[k, s] < s` and `Not[Mod[k, s] + 1 == s]` |
+| An order of natural numbers by its totality, the other case refuted | `k <= n` where `Binomial[n, k]` is not 0 |
+| A theorem's disjunctive conclusion split into cases, where each case settles the target as polynomials | the division identity's step at `k + 1` (`"remainderQuotientSuccessor"`) |
+| A disjunctive target by one of its disjuncts | |
+| A number matched as a successor, `k + 1` at `1` with `k == 0`; sums and products of numbers folded | `Binomial[n, 1] == n` by Pascal's rule |
+| The split of a positive variable inside an induction's step: it closed every goal of the state at depth 1, the induction's other case among them | `Binomial[n, k] == 0` where `n < k`, by induction on `n` for every `k` |
+| `TypeTheoryConsequences` specializes a premise it decides at the smallest values where it holds | the period 2 of a function each even number is a period of |
+
+Two costs to remember:
+- **Case analysis on every disjunctive instance** took the time induction needed. The power laws of `Mod` went from 2 s
+  to undetermined. Now the cases of a disjunction are tried only where its equations settle the target as polynomials,
+  and not in the provers' early saturation.
+- **A comparison in one kernel misled.** The variant run second reused the first's caches, so it looked fast.
+
+The same measure on the other libraries, with `TimeConstraint -> 30`, is a first baseline: the integers' 40 of 51 and the rationals' 69 of 135. Most of the rationals' left are orders, `rationalLessEqual...`, and cross-multiplied equations, where the integers' order and the quotient's classes meet.
+
+The 10 left in `"NumberTheory"`: absorption, the uniqueness of the quotient and of the remainder, the cancellation and Euclid's lemma, and
+the five theorems of the bridge to the integers. Next for absorption: a split at a recursion site where nothing makes the
+variable positive, and a theorem with an arithmetic left side found by its applications of a lemma's head, for the
+cofactor search to combine.
