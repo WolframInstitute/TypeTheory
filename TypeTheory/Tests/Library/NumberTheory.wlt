@@ -155,6 +155,21 @@ VerificationTest[
 	TestID -> "By-the-divisor-0-the-remainder-is-the-dividend-and-the-quotient-0"
 ]
 
+VerificationTest[
+	{
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["integerNonnegativeMultiplication", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[0 <= x, Implies[0 <= y, 0 <= x y]]], numbers]
+		],
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["integerDifferenceOfLessEqual", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x <= y, 0 <= y - x]], numbers]
+		]
+	},
+	{True, True},
+	TestID -> "Products-of-nonnegative-integers-and-differences-of-ordered-integers-are-nonnegative"
+]
+
 (* the bridge: for natural numbers and 1 <= m, m divides x - y in the integers exactly where Mod[x, m] == Mod[y, m],
    both directions resting on the prelude's axioms at most; a congruence written as PureMath writes CongruentQ follows
    from equal remainders *)

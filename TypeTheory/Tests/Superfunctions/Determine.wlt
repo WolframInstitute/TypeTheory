@@ -151,3 +151,21 @@ VerificationTest[
 	<|"Status" -> "Refuted", "Counterexample" -> <|"n" -> 0, "s" -> 0|>|>,
 	TestID -> "Determine-refutes-the-remainder-bound-at-a-divisor-0"
 ]
+
+VerificationTest[
+	(* the integers' order finds no lemmas forward, yet is found backward, takes the theorems a hypothesis is a premise
+	   of and is bridged modulo the ring: x z <= y z from 0 <= y z - x z, which is 0 <= (y - x) z of the nonnegative
+	   product, 0 <= y - x coming from x <= y *)
+	With[{numberTheory = TypeTheoryEnvironment["NumberTheory"]},
+		Map[
+			Function[result, {result["Status"], theoremAcceptedQ[numberTheory, result["Proof"]]}],
+			{
+				TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers], Typed[z, Integers]}, Implies[x <= y && 0 <= z, x z <= y z]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False],
+				TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[0 <= x && 0 <= y, 0 <= x y + x]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False]
+			}
+		]
+	],
+	{{"Proved", True}, {"Proved", True}},
+	TestID -> "Determine-proves-the-integers'-order-as-an-ordered-ring"
+]
+

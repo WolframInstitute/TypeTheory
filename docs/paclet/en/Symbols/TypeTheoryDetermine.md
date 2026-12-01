@@ -29,6 +29,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient *q* of <code>*n* == *s* *q* + *r*</code>, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
 - A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, <code>*x* <= *y*</code> or <code>*x* < *y*</code>, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at *k* + 1.
 - A natural number is split into its cases 0 and *q* + 1 where a definition or a power recurses on it, where it is the divisor of <code>[Mod]()</code>, <code>[Quotient]()</code> or <code>[Divisible]()</code>, whose theorems assume <code>1 <= *s*</code>, or where the target compares it with 0. A predicate whose definition is an equation or an inequality, as <code>[Divisible]()[*n*, *m*]</code>, which is <code>[Mod]()[*n*, *m*] == 0</code>, is unfolded where the theorems do not meet it as written.
+- The integers' order, whose laws are not found forward, so that they do not fire at every inequality, is still a relation of facts: a theorem concluding it is found backward at the target, as <code>*x* <= *y*</code> from <code>0 <= *y* - *x*</code>; a hypothesis <code>*x* <= *y*</code> takes the theorems it is a premise of, as <code>0 <= *y* - *x*</code>; and a target <code>0 <= *t*</code> meets a theorem <code>0 <= *a* *b*</code> where <code>0 <= *t*1</code> and <code>0 <= *t*2</code> are known and <code>*t*1 *t*2</code> is <code>*t*</code> as a polynomial.
 - A target that follows from the equations of the hypotheses and the theorems' instances as polynomials, after rewriting or before, is proved by the cofactor search, `"PolynomialReduce"`, as the step of <code>(*k* + 1) [Binomial]()[*n* + 1, *k* + 1] == (*n* + 1) [Binomial]()[*n*, *k*]</code> by Pascal's rule and the induction hypothesis. An equation of the integers' or the rationals' arithmetic that makes a term smaller rewrites, as <code>(*y* + *z*) - (*x* + *z*) == *y* - *x*</code>, and a theorem's conclusion is met modulo the ring: <code>0 <= *a* + *b*</code> meets <code>0 <= *z* - *x*</code> where <code>0 <= *y* - *x*</code> and <code>0 <= *z* - *y*</code> are known.
 - The following options can be given:
 
@@ -130,6 +131,16 @@ TypeTheoryDetermine[ForAll[{n, s}, Implies[1 <= s, Quotient[n + s, s] == Quotien
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ ∀_s∶ℕ 1 <= s ⇒ Quotient[n + s, s] == Quotient[n, s] + 1, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
+
+---
+
+The integers' order is an ordered ring's: <code>*x* *z* <= *y* *z*</code> follows from <code>0 <= *y* *z* - *x* *z*</code>, the product <code>(*y* - *x*) *z*</code> of two nonnegative integers, `"NumberTheory"`'s `"integerNonnegativeMultiplication"`:
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers], Typed[z, Integers]}, Implies[x <= y && 0 <= z, x z <= y z]], "NumberTheory", TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℤ ∀_y∶ℤ ∀_z∶ℤ x <= y ∧ 0 <= z ⇒ x z <= y z, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 ### Contradiction and Cases
 

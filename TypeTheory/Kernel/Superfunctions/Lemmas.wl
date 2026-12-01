@@ -17,6 +17,7 @@ PackageScoped[coreMatch]
 PackageScoped[environmentLemmas]
 PackageScoped[goalCandidates]
 PackageScoped[instanceOf]
+PackageScoped[integerOrderHeadQ]
 PackageScoped[lemmaInstances]
 PackageScoped[$localLemmas]
 PackageScoped[localLemmas]
@@ -38,6 +39,7 @@ coreMatch::usage = "coreMatch[pattern, term, variables, binding] gives the bindi
 environmentLemmas::usage = "environmentLemmas[environment] gives the shapes of the environment's theorems that the saturation uses, <|\"Name\", \"Variables\", \"Slots\", \"Premises\", \"Conclusion\", \"Patterns\", \"Rewrites\", ...|>, and of $localLemmas, computed once for each environment."
 goalCandidates::usage = "goalCandidates[environment, context, target, premises] gives the terms of a goal an unknown of a backward instance may stand for, six at most: the sums of a variable and a number in target, then its natural variables.\n\
 goalCandidates[environment, context, target] takes no premises."
+integerOrderHeadQ::usage = "integerOrderHeadQ[head] gives True if head is the integers' order, <= or <, a relation named by a string that finds no lemmas forward yet is found backward, takes the theorems a hypothesis is a premise of, and is bridged modulo the ring."
 instanceOf::usage = "instanceOf[lemma, binding] gives the instance of the theorem shape lemma at the binding, <|\"Lemma\", \"Rewrites\", \"SelfFeeding\", \"Slots\", \"Premises\", \"Conclusion\"|>, or None for a binding None."
 lemmaInstances::usage = "lemmaInstances[environment, terms] gives the distinct instances of the environment's theorems at the subterms of the terms, found by the theorems' patterns."
 $localLemmas::usage = "$localLemmas is the list of the shapes of the hypotheses of the statement being saturated that are theorems themselves, an implication or a universal statement."
@@ -146,6 +148,12 @@ $numericStringHeads = HoldComplete /@ {
 }
 
 $triggerEnvironment = None
+
+(* The integers' order, <= and <, an operation named by a string that finds no lemmas forward, so that the integers'
+   laws do not fire everywhere, is still a relation of facts: a theorem concluding it is found backward, as x <= y from 0
+   <= y - x, a premise of it takes the theorems a hypothesis is a premise of, 0 <= y - x at x <= y, and the bridge
+   modulo the ring takes it, 0 <= (y - x) z of the nonnegative product at 0 <= y z - x z *)
+integerOrderHeadQ[relation_] := MatchQ[relation, constantReference[HoldComplete["integerLessEqual" | "integerLess"], _]]
 
 triggerHeadQ[constantReference[name_HoldComplete, _]] := ! MemberQ[$arithmeticHeads, name] && (! StringQ[First[name]] || stringTriggerQ[name])
 triggerHeadQ[_] := False
@@ -371,7 +379,7 @@ backwardInstances[environment_, target_] := backwardInstances[environment, targe
 backwardInstances[environment_, target_, candidates_List] := With[
 	{instances = Catenate[Map[
 		Function[lemma, backwardInstance[lemma, coreMatch[lemma["Conclusion"], target, lemma["Variables"], <||>], candidates]],
-		Select[environmentLemmas[environment], Function[lemma, ! FreeQ[lemma["Conclusion"], site_application /; triggerHeadQ[First[applicationSpine[site]]]]]]
+		Select[environmentLemmas[environment], Function[lemma, ! FreeQ[lemma["Conclusion"], site_application /; triggerHeadQ[First[applicationSpine[site]]]] || integerOrderHeadQ[First[applicationSpine[lemma["Conclusion"]]]]]]
 	]]},
 	Join[Select[instances, Function[instance, ! TrueQ[instance["Enumerated"]]]], Select[instances, Function[instance, TrueQ[instance["Enumerated"]]]]]
 ]

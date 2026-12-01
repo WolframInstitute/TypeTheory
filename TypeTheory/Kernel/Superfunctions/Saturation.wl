@@ -533,8 +533,15 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 				],
 				UpTo[16]
 			],
-			(* the theorems a hypothesis is a premise of, last, so that rewriting with them comes after the rest *)
-			Take[Select[hypothesisInstances[environment, premises], Function[instance, usableConclusionQ[instance["Conclusion"], target]]], UpTo[4]]
+			(* the theorems a hypothesis is a premise of, last, so that rewriting with them comes after the rest; those that
+			   conclude False after the others, whose premise the hypotheses must refute *)
+			Take[
+				SortBy[
+					Select[hypothesisInstances[environment, premises], Function[instance, usableConclusionQ[instance["Conclusion"], target]]],
+					Function[instance, MatchQ[instance["Conclusion"], constantReference[HoldComplete[False], _]]]
+				],
+				UpTo[4]
+			]
 		],
 		Function[instance, instance["Conclusion"]]
 	];
@@ -635,7 +642,7 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
    by "Ring" and rewrites the target to the instance's conclusion, whose premises the facts prove. Sixteen pairs at most
    for each theorem; a Failure where none closes. *)
 ringBridgeAttempt[environment_, coreStatement_, universeParameters_List, telescope_Association, ids_List, premises_List, target_, closure_List, prove_] := Replace[target, {
-	application[application[relation : constantReference[_, _], fixed_], argument_] /; triggerHeadQ[relation] :> With[
+	application[application[relation : constantReference[_, _], fixed_], argument_] /; triggerHeadQ[relation] || integerOrderHeadQ[relation] :> With[
 		{facts = Join[premises, Map[Function[instance, instance["Conclusion"]], closure]]},
 		With[{known = DeleteDuplicates[Cases[facts, application[application[relation, fixed], t_] :> t]]},
 			If[ Length[known] < 2,
@@ -749,8 +756,9 @@ backwardSaturationProof[environment_, coreStatement_, universeParameters_, teles
 	{backwardProved, attempt},
 	backwardProved = provedInstances[backward, Function[premise, Replace[
 		premiseProof[environment, telescope["Context"], ids, premises, relevantConclusions[firstProved, premise], premise, universeParameters, {"Assumption", "LinearArithmetic", "PolynomialReduce"}],
-		(* a premise about a lemma's head, as Mod[x + z, m] == Mod[y + z, m], by the whole prover, once *)
-		_Failure /; nested && triggerSites[premise] =!= {} && (TrueQ[$saturationNesting] || integerTermQ[target] && ! integerTermQ[premise]) :>
+		(* a premise about a lemma's head, as Mod[x + z, m] == Mod[y + z, m], or of the integers' order, as 0 <= y z - x z,
+		   by the whole prover, once *)
+		_Failure /; nested && (triggerSites[premise] =!= {} || integerOrderHeadQ[First[applicationSpine[premise]]]) && (TrueQ[$saturationNesting] || integerTermQ[target] && ! integerTermQ[premise]) :>
 			nestedPremiseProof[environment, telescope["Context"], ids, premises, premise, universeParameters]
 	]]];
 	If[ firstProved === {} && backwardProved === {} || MatchQ[weakHeadNormalForm[environment, telescope["Context"], target], dependentFunctionType[_, domain_, _, _] /; ! TrueQ[Quiet[propositionQ[environment, telescope["Context"], domain]]]],
@@ -1035,7 +1043,7 @@ provedInstances[instances_List, prove_] := Module[{proofs = <||>, proofOf, settl
 hypothesisInstances[environment_, hypotheses_List] := DeleteCases[
 	Catenate[Map[
 		Function[lemma, Catenate[Map[
-			Function[premise, If[ triggerSites[premise] === {},
+			Function[premise, If[ triggerSites[premise] === {} && ! integerOrderHeadQ[First[applicationSpine[premise]]],
 				{},
 				Map[Function[hypothesis, instanceOf[lemma, completeBinding[coreMatch[premise, hypothesis, lemma["Variables"], <||>], lemma["Variables"]]]], hypotheses]
 			]],
@@ -1069,11 +1077,12 @@ nestedPremiseProof[environment_, context_, ids_, premises_, premise_, universePa
 	]
 ]
 
-(* the conclusions of the instances that share a subterm of a lemma's head with the term, by their positions *)
+(* the conclusions of the instances that share a subterm of a lemma's head with the term, by their positions, and those
+   that are the term itself, as 0 <= y - x of the integers, whose order has no such subterm *)
 relevantConclusions[instances_List, term_] := With[{sites = triggerSites[term]},
 	Association[Select[
 		MapIndexed[Function[{instance, position}, First[position] -> instance["Conclusion"]], instances],
-		Function[rule, Intersection[triggerSites[Last[rule]], sites] =!= {}]
+		Function[rule, Last[rule] === term || Intersection[triggerSites[Last[rule]], sites] =!= {}]
 	]]
 ]
 

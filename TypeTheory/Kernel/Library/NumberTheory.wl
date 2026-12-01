@@ -30,6 +30,8 @@ The theorems the provers use, by tactic scripts:
 	                1 <= m, Divisible[x - y, m] of the integers exactly where Mod[x, m] == Mod[y, m], the step from
 	                a congruence as PureMath writes CongruentQ to remainders; with "integerCases",
 	                "integerQuotientOfNegative", "integerOfNaturalInjective" and "integerDivisibleMultiple"
+	the order       "integerNonnegativeMultiplication", 0 <= x y where 0 <= x and 0 <= y, and
+	                "integerDifferenceOfLessEqual", 0 <= y - x where x <= y, of the integers
 
 Nothing here is an axiom: each declaration is a definition or a theorem, checked by the kernel.
 *)
@@ -457,6 +459,25 @@ $numberTheoryDeclarations = {
 			"Introduce"[a, b, h],
 			"Have"[r, a + 0 == b + 0], "Exact"["integerExact"["pair"[a, 0], "pair"[b, 0], h]],
 			"LinearArithmetic"
+		}
+	],
+	(* the integers' order as an ordered ring needs: a product of two nonnegative integers is nonnegative, x being the
+	   natural number m that 0 <= x says it is, and y - x is nonnegative where x <= y, by the natural number k with
+	   y == x + k *)
+	numberTheoryTheorem["integerNonnegativeMultiplication",
+		ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[0 <= x, Implies[0 <= y, 0 <= x y]]],
+		{
+			"Introduce"[x, y, hx, hy], "Cases"[hx], "Introduce"[m, ex], "Rewrite"[ex],
+			"Have"[eq, (0 + "integerOfNatural"[m]) y == "integerOfNatural"[m] y], "Ring", "Rewrite"[eq],
+			"Exact"["integerNonnegativeScaling"[m, hy]]
+		}
+	],
+	numberTheoryTheorem["integerDifferenceOfLessEqual",
+		ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x <= y, 0 <= y - x]],
+		{
+			"Introduce"[x, y, h], "Cases"[h], "Introduce"[k, e],
+			"Have"[d, y - x == 0 + "integerOfNatural"[k]], "Rewrite"[e], "Ring",
+			"Exact"["existsIntroduction"[k, d]]
 		}
 	],
 	(* the remainder of a multiple is x - m Quotient[x, m] with Quotient[x, m] the multiplier, of either form; the
