@@ -189,11 +189,13 @@ VerificationTest[
 			Function[result, {result["Status"], theoremAcceptedQ[numberTheory, result["Proof"]]}],
 			{
 				TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers], Typed[z, Integers]}, Implies[x y == x z && Not[x == 0], y == z]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False],
-				TypeTheoryDetermine[ForAll[{Typed[x, Integers]}, Implies[x^2 == 0, x == 0]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False]
+				TypeTheoryDetermine[ForAll[{Typed[x, Integers]}, Implies[x^2 == 0, x == 0]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False],
+				(* of the natural numbers by the cancellation tactic, the conjunction split first *)
+				TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers]}, Implies[a b == a c && Not[a == 0], b == c]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False]
 			}
 		]
 	],
-	{{"Proved", True}, {"Proved", True}},
+	{{"Proved", True}, {"Proved", True}, {"Proved", True}},
 	TestID -> "Determine-factors-a-hypothesis-to-cancel-a-factor-of-the-integers"
 ]
 

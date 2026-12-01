@@ -315,6 +315,11 @@ buildLessEqualAdditionWitness[env_, context_, bTerm_, aTerm_, leProof_] := Modul
 ]
 
 (* Specialized tactic C: Multiplication cancellation over NonNegativeIntegers (c != 0 or 1 <= c and a * c == b * c |- a == b) *)
+(* the conjunctions among the hypotheses split first, as a b == a c && Not[a == 0] *)
+proveMultiplicationCancellationInState[proof_TypeTheoryProof] /; ! TrueQ[$conjunctionsUnpacked] := With[
+	{unpacked = Quiet[catchKernelFailure[unpackConjunctionHypotheses[proof]]]},
+	Block[{$conjunctionsUnpacked = True}, proveMultiplicationCancellationInState[If[MatchQ[unpacked, _TypeTheoryProof], unpacked, proof]]]
+]
 proveMultiplicationCancellationInState[proof_TypeTheoryProof] := Module[
 	{data, goal, current, env, eqType, aTerm, bTerm, mulHyp, cVarId, cName, splitState, closed},
 	data = First[proof];
@@ -382,6 +387,8 @@ proveMultiplicationCancellationInState[proof_TypeTheoryProof] := Module[
 		]
 	]
 ]
+
+$conjunctionsUnpacked = False
 
 applyMultiplicationCancellationStep[proof_TypeTheoryProof] := Module[
 	{data, goal, current, env, eqType, aTerm, bTerm, mulHypId, kTerm, prodEq, commProof},
