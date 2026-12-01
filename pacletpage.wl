@@ -29,6 +29,10 @@ $pacletPageResource = "https://www.wolframcloud.com/obj/wolframinstitute/Deploye
 $libraryEnvironmentNames = {"Constructive", "Prelude", "Integers", "Rationals", "Machine", "MachineReals", "HomotopyTypeTheory", "Cubical", "Wolfram23", "ZFC", "NumberTheory"}
 
 saveLibraryEnvironments[] := Module[{directory = FileNameJoin[{$pacletDirectory, "Environments"}]},
+	(* the files saved before go first, before the paclet loads: a library environment is read from its saved file
+	   wherever that file's kernel hash is this kernel's, so a library whose source changed under the same kernel was
+	   saved again from its old file, as 0.66.0's NumberTheory was, without Binomial *)
+	If[DirectoryQ[directory], Scan[DeleteFile, FileNames["*.wxf", directory]]];
 	PacletDirectoryLoad[$pacletDirectory];
 	Needs["WolframInstitute`TypeTheory`"];
 	If[! DirectoryQ[directory], CreateDirectory[directory]];

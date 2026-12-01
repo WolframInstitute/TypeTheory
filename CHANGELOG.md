@@ -7,7 +7,7 @@ commits and releases that build one feature are one line.
 
 ## 2026-W49 (November 30 to December 6), in progress
 
-Versions 0.65.1 to 0.66.0.
+Versions 0.65.1 to 0.66.1.
 
 ### Added
 
@@ -17,6 +17,7 @@ Versions 0.65.1 to 0.66.0.
 
 ### Fixed
 
+- **`TypeTheoryEnvironment["NumberTheory"]` has 0.66.0's theorems (0.66.1).** A library environment is read from the file the release saves with it wherever that file's kernel hash is the running kernel's, and 0.66.0 kept 0.65's kernel, so its release read 0.65's `NumberTheory.wxf` and saved it again: the archive's environment had no `Binomial`, and the steps of Fermat's little theorem failed with `ElaborationFailed`. A release now removes the saved files before saving the libraries, so each is built from its source (`pacletpage.wl`).
 - **`"PolynomialReduce"` among many atoms stays within memory.** Where Wolfram's `PolynomialReduce` finds no cofactors, the tactic solves for cofactors of growing degree, and it listed their monomials as the tuples of exponents filtered by their total: (d + 1)^n tuples for n atoms, 4^15 at degree 3 among 15, which filled gigabytes in a fraction of a second on a goal with a dozen hypotheses. The monomials are now made degree by degree, C(n + d, d) of them, the search stops past 2000 unknowns, and a goal with no useful hypothesis no longer gives `Dot::dotsh` (`Proofs/Ring.wl`).
 
 ### Documentation
