@@ -111,18 +111,26 @@ TypeTheorySignature[TypeTheoryEnvironment[File["rh-statements-481509d2.tte"]], "
 [TypeTheorySignature]() gives what [Information]() gives:
 
 ```wl
-TypeTheorySignature[signatureTheorem] === Information[signatureTheorem, "Signature"]
+TypeTheorySignature[$TypeTheoryEnvironment] === Information[$TypeTheoryEnvironment, "Signature"]
 ```
 
 <!-- => True -->
 
 ---
 
-A statement-only file of an environment has its signature:
+A statement-only file of an environment has its signature. An environment with a theorem:
 
 ```wl
-signatureFile = Export[FileNameJoin[{$TemporaryDirectory, "signatureStatements.tte"}], signatureTheorem, "IncludeProofs" -> False];
-TypeTheorySignature[TypeTheoryEnvironment[File[signatureFile]]] === TypeTheorySignature[signatureTheorem]
+signatureTwoTwo = TypeTheoryEnvironment[{TypeTheoryTheorem["twoTwo", 2 + 2 == 4, "equalityReflexivity"[4]]}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+
+Its statement-only file, which leaves the proof out:
+
+```wl
+signatureFile = Export[FileNameJoin[{$TemporaryDirectory, "signatureStatements.tte"}], signatureTwoTwo, "IncludeProofs" -> False];
+TypeTheorySignature[TypeTheoryEnvironment[File[signatureFile]]] === TypeTheorySignature[signatureTwoTwo]
 ```
 
 <!-- => True -->
