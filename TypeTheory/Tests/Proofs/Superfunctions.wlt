@@ -652,3 +652,48 @@ VerificationTest[
 	ConstantArray[{"Proved", True}, 5],
 	TestID -> "Determine-proves-that-CongruentQ-is-a-congruence"
 ]
+
+(* Fermat's little theorem as an outline of statements, each proved by Determine from those before it, which the
+   environment assumes: Pascal's rule for the partial sums of (a + 1)^n, the binomial theorem, the sums below a prime,
+   the freshman's dream and Fermat's little theorem; the library has the Binomial identities and the cancellation of a
+   unit by a prime, by which a prime divides C(p, k + 1). The freshman's dream splits the prime into q + 1, and the
+   binomial theorem rewrites (a + 1)^q (a + 1), the one form of (a + 1)^(q + 1), before the remainder of a product
+   splits it; Binomial[q + 1, q + 1] == 1 reduces before Pascal's rule expands it. *)
+fermatVocabulary = TypeTheoryEnvironment["NumberTheory", {
+	TypeTheoryDefinition["binomialSum", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			Binomial[n, 0] a^0,
+			Function[{Typed[j, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, s + Binomial[n, j + 1] a^(j + 1)],
+			m
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]]
+}]
+
+fermatSteps = TypeTheoryEnvironment[fermatVocabulary, {
+	TypeTheoryTheorem["binomialSumSuccessor", TypeTheoryProof[
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, "binomialSum"[n, a, m + 1] == "binomialSum"[n, a, m] + Binomial[n, m + 1] a^(m + 1)],
+		fermatVocabulary,
+		{"Introduce"[n, a, m], "Reflexivity"}
+	]],
+	TypeTheoryAxiom["binomialSumPascal", ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, "binomialSum"[n + 1, a, m + 1] == "binomialSum"[n, a, m + 1] + a "binomialSum"[n, a, m]]],
+	TypeTheoryAxiom["binomialTheorem", ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, (a + 1)^n == "binomialSum"[n, a, n]]],
+	TypeTheoryAxiom["primeDividesBinomial", ForAll[{Typed[p, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[k + 1 < p, Mod[Binomial[p, k + 1], p] == 0]]]],
+	TypeTheoryAxiom["binomialSumBelowPrime", ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[m < p, Mod["binomialSum"[p, a, m], p] == 1]]]],
+	TypeTheoryAxiom["freshmansDream", ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[(a + 1)^p, p] == Mod[a^p + 1, p]]]]
+}]
+
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[fermatSteps, result["Proof"]]}],
+		{
+			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[k + 1 < p, Mod[Binomial[p, k + 1], p] == 0]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[m < p, Mod["binomialSum"[p, a, m], p] == 1]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[(a + 1)^p, p] == Mod[a^p + 1, p]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[a^p, p] == Mod[a, p]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 4],
+	TestID -> "Determine-proves-each-step-of-Fermat's-little-theorem-from-those-before"
+]

@@ -197,7 +197,7 @@ conclusionName[type_] := Replace[First[applicationSpine[type]], {constantReferen
 
 (* Introduce all leading universal binders and hypotheses via the exported "Introduce" tactic *)
 introducedHypotheses[data_Association, goal_, _Integer] := Module[{cur = proofState[data], next},
-	While[ ! FailureQ[cur] && cur["Goals"] =!= {},
+	While[ ! FailureQ[cur] && ! goalsClosedQ[cur],
 		next = Quiet @ catchKernelFailure[TypeTheoryTactic["Introduce"][cur]];
 		If[ FailureQ[next],
 			Break[],
@@ -228,7 +228,7 @@ finalizeSuperProof[TypeTheoryProof[data_Association]] := If[ data["Goals"] =!= {
 
 (* Strict kernel check: every finished proof returned as verified must pass checkHasType in the trusted kernel. *)
 verifyProofInKernel[environment_, coreStatement_, universeParameters_List, proof_TypeTheoryProof] := Module[{finalProof, term, checked},
-	If[ proof["Goals"] =!= {},
+	If[ ! goalsClosedQ[proof],
 		Failure["ProofIncomplete", <|
 			"MessageTemplate" -> "The proof still has open goals.",
 			"MessageParameters" -> {}
@@ -606,7 +606,7 @@ makeHeldName[prefix_String, id_Integer] := With[{s = prefix <> IntegerString[id]
 
 (* Run tacticFn on remaining open goals, stopping immediately if a step makes no progress *)
 closeAllGoalsWith[state_TypeTheoryProof, tacticFn_] := Module[{cur = state, next, step = 0},
-	While[ ! FailureQ[cur] && cur["Goals"] =!= {} && step < 40,
+	While[ ! FailureQ[cur] && ! goalsClosedQ[cur] && step < 40,
 		next = tacticFn[cur];
 		If[ FailureQ[next] || next === cur,
 			cur = If[FailureQ[next], next, Failure["NoProgress", <||>]];
@@ -704,7 +704,7 @@ proveNaturalBoundByContradictionInState[proof_TypeTheoryProof] := Module[{d = Fi
 						];
 						splitSt = proofState @ solveGoal[d, g, elimTerm, {gR -> <|"Context" -> ctxR, "Type" -> coreFalse[], "Case" -> None|>}];
 						closed = Quiet @ catchKernelFailure[TypeTheoryTactic["NonlinearArithmetic"][splitSt]];
-						If[! FailureQ[closed] && closed["Goals"] === {}, closed, Failure["ContradictionFailed", <||>]]
+						If[! FailureQ[closed] && goalsClosedQ[closed], closed, Failure["ContradictionFailed", <||>]]
 					]
 				]
 			),
@@ -816,7 +816,7 @@ proofSubgoalInContext[env_, uParams_List, ctx_Association, target_] := Module[{r
 			Quiet @ catchKernelFailure[TypeTheoryTactic["Decide"][st]],
 			Quiet @ catchKernelFailure[TypeTheoryTactic["LinearArithmetic"][st]]
 		},
-		Function[r, MatchQ[r, _TypeTheoryProof] && r["Goals"] === {}],
+		Function[r, MatchQ[r, _TypeTheoryProof] && goalsClosedQ[r]],
 		Failure["NotClosed", <||>]
 	];
 	If[ FailureQ[res],
@@ -925,11 +925,20 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 			result = If[ $saturationDepth == 0, Quiet @ catchKernelFailure[Block[{$saturationNesting = True}, lemmaSaturationProof[environment, coreStatement, universeParameters]]], Failure["Nested", <||>]];
 			If[! FailureQ[result], result,
 
+			(* 6b. The split of a positive variable with the theorems nested so, as the prime p of p | C(p, k + 1): at q + 1
+			   the cancellation of a unit by the prime takes k + 1 for the unit, and its premise
+			   Mod[(k + 1) Binomial[q + 1, k + 1], q + 1] == 0 is proved by the whole prover, by absorption *)
+			result = If[ $saturationDepth == 0,
+				verifyProofInKernel[environment, coreStatement, universeParameters, Quiet @ catchKernelFailure[Block[{$saturationNesting = True}, positiveCasesInState[state]]]],
+				Failure["Nested", <||>]
+			];
+			If[! FailureQ[result], result,
+
 			Failure["NoProofFound", <|
 				"MessageTemplate" -> "No kernel-verified proof was found for `1`.",
 				"MessageParameters" -> {coreToTypeTheoryTerm[environment, <||>, coreStatement]}
 			|>]
-			]]]]]]]]]
+			]]]]]]]]]]
 		],
 		timeLimit,
 		proofTimedOut[timeLimit]
@@ -1145,7 +1154,12 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 	ids = Select[telescope["Order"], Function[id, ! MemberQ[hypothesisIds, id]]];
 	premises = Map[naturalNormalized, telescope["Premises"]];
 	target = naturalNormalized[telescope["Target"]];
-	backward = Take[backwardInstances[environment, target], UpTo[4]];
+	(* an unknown a goal's term stands for only where the premises may nest the whole prover: elsewhere the hard premise
+	   of each candidate, by the cofactor search, took most of an induction's steps (2026-12-01) *)
+	backward = Take[
+		backwardInstances[environment, target, If[TrueQ[$saturationNesting] && $saturationDepth == 0, goalCandidates[environment, telescope["Context"], target], {}]],
+		UpTo[4]
+	];
 	first = DeleteDuplicatesBy[
 		Join[
 			Take[
@@ -1174,7 +1188,14 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 				rewritingClosure[environment, firstProved, Function[premise, premiseProof[environment, telescope["Context"], ids, premises, <||>, premise, universeParameters, {"Assumption", "LinearArithmetic"}]], 2]
 			]
 		},
-		(* each tried only where those before fail, the cheap first *)
+		(* each tried only where those before fail, the cheap first; the instances at the target as rewriting would
+		   leave it computed once, for the two steps that take them *)
+		Module[{drivenCache = None, drivenOnce},
+		drivenOnce[] := If[ drivenCache === None,
+			drivenCache = targetDrivenInstances[environment, target, premises, closure, prove, telescope, ids, universeParameters];
+			drivenCache,
+			drivenCache
+		];
 		firstSuccess[{
 			(* the forward instances alone, by assumption and rewriting *)
 			Function[If[ closure === {},
@@ -1186,12 +1207,20 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 			(* the instances at the target as rewriting would leave it: they cost a search *)
 			Function[If[ closure === {},
 				Failure["NoForwardInstances", <||>],
-				With[{driven = targetDrivenInstances[environment, target, premises, closure, prove, telescope, ids, universeParameters]},
+				With[{driven = drivenOnce[]},
 					If[ driven === closure,
 						Failure["NoSaturatedProof", <||>],
 						saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, driven, {}, {"Assumption", "Rewrite", "RewriteReversed"}]
 					]
 				]
+			]],
+			(* The backward instances at the target as the definitions unfold it, the rules that feed on themselves left
+			   out: Mod[s[n] + Binomial[p, n + 1] a^n a, p] == 1 by the uniqueness of the remainder, its quotient solved
+			   with the remainders known, Mod[s[n], p] == 1 of the induction hypothesis and Mod[Binomial[p, n + 1], p] == 0,
+			   and the division identities its premises need *)
+			Function[If[ closure === {},
+				Failure["NoForwardInstances", <||>],
+				unfoldedBackwardAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, drivenOnce[], prove]
 			]],
 			(* The backward premises by the whole prover: a backward theorem that restates the target would spend the time
 			   a cheaper one does not need. Early, the whole prover takes only a premise of the natural numbers for a target
@@ -1202,6 +1231,38 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 				backwardSaturationProof[environment, coreStatement, universeParameters, telescope, ids, premises, target, backward, firstProved, True]
 			]]
 		}]
+		]
+	]
+]
+
+(* The backward instances at the target unfolded by the instances whose rules do not feed on themselves, with the
+   remainders the hypotheses and instances know for the quotients, the division identities at the subterms of their
+   premises, and their premises proved from those; the statement then by rewriting, the backward instances last in
+   the order and first in the reverse *)
+unfoldedBackwardAttempt[environment_, coreStatement_, universeParameters_, telescope_, ids_, premises_, target_, driven_List, prove_] := With[
+	{unfolded = simulatedRewrite[target, premises, Select[driven, Function[instance, ! TrueQ[instance["SelfFeeding"]]]]]},
+	If[ unfolded === target,
+		Failure["NothingUnfolded", <||>],
+		Block[{$knownRemainders = remainderFacts[Join[premises, Map[Function[instance, instance["Conclusion"]], driven]]]},
+			With[{backward = Take[backwardInstances[environment, unfolded], UpTo[4]]},
+				If[ backward === {},
+					Failure["NoBackwardInstances", <||>],
+					With[{facts = Join[driven, provedInstances[
+						Take[Select[lemmaInstances[environment, Catenate[Map[Function[instance, instance["Premises"]], backward]]], Function[instance, atomicConclusionQ[instance["Conclusion"]]]], UpTo[12]],
+						prove
+					]]},
+						With[{proved = provedInstances[backward, Function[premise,
+							premiseProof[environment, telescope["Context"], ids, premises, relevantConclusions[facts, premise], premise, universeParameters, {"Assumption", "LinearArithmetic", "PolynomialReduce"}]
+						]]},
+							If[ proved === {},
+								Failure["NoBackwardInstances", <||>],
+								saturationAttempt[environment, coreStatement, universeParameters, telescope, ids, premises, target, facts, proved, {"Assumption", "Rewrite", "RewriteReversed"}]
+							]
+						]
+					]
+				]
+			]
+		]
 	]
 ]
 
@@ -1250,6 +1311,11 @@ backwardSaturationProof[environment_, coreStatement_, universeParameters_, teles
 
 (* The statement proved with the instances as further hypotheses, by the finishers given, and the proof of the
    statement itself, checked by the kernel, or a Failure *)
+(* An attempt by assumption and rewriting alone is made only where the rewriting, as rules on the terms, in either order,
+   leaves sides equal or equal as polynomials, or the target is a conclusion: a failing attempt's tactics, its
+   introductions and rewrites under dozens of hypotheses, took most of a saturation's time (2026-12-01) *)
+saturationAttempt[environment_, coreStatement_, universeParameters_, telescope_, ids_, premises_, target_, forwardProved_, backwardProved_, finishers_List] /;
+	SubsetQ[{"Assumption", "Rewrite", "RewriteReversed"}, finishers] && ! simulatedClosableQ[target, premises, Join[forwardProved, backwardProved]] := Failure["NotClosedByRewriting", <||>]
 saturationAttempt[environment_, coreStatement_, universeParameters_, telescope_, ids_, premises_, target_, forwardProved_, backwardProved_, finishers_List] := With[
 	{context = telescope["Context"], conclusions = Map[Function[instance, instance["Conclusion"]], Join[forwardProved, backwardProved]]},
 	With[
@@ -1260,7 +1326,7 @@ saturationAttempt[environment_, coreStatement_, universeParameters_, telescope_,
 			Length[ids],
 			Length[premises],
 			conclusions,
-			Map[rewritesQ, Join[forwardProved, backwardProved]],
+			Map[rewritePriority, Join[forwardProved, backwardProved]],
 			finishers
 		]},
 		If[ FailureQ[inner],
@@ -1359,7 +1425,7 @@ positiveCasesInState[proof_TypeTheoryProof] := If[ $positiveCasesDepth > 0,
 									With[{closed = If[FailureQ[cased], cased, Block[{$positiveCasesDepth = 1}, closeAllGoalsWith[cased, Function[state,
 										Replace[Quiet[catchKernelFailure[contradictionInState[state]]], _Failure :> Quiet[catchKernelFailure[closeGoalBasic[introduceAll[state]]]]]
 									]]]]},
-										If[ MatchQ[closed, _TypeTheoryProof] && closed["Goals"] === {}, Throw[closed, positiveCasesInState]]
+										If[ MatchQ[closed, _TypeTheoryProof] && goalsClosedQ[closed], Throw[closed, positiveCasesInState]]
 									]
 								]],
 								Take[candidates, UpTo[2]]
@@ -1420,12 +1486,33 @@ instanceTerm[instance_Association, locals_List, forwardTerms_List] := makeApplic
 	]
 ]
 
-(* the instances with the proofs of their premises, each distinct premise proved once, those with a premise not proved
-   left out *)
-provedInstances[instances_List, prove_] := With[
-	{proofs = AssociationMap[prove, DeleteDuplicates[Catenate[Map[Function[instance, instance["Premises"]], instances]]]]},
+(* the instances with the proofs of their premises, those with a premise not proved left out: each instance's premises
+   in their order, none after the first that fails, as the hard Mod[a b, p] == 0 of a cancellation whose 1 <= a fails
+   for the candidate; each distinct premise proved once. Of the instances whose unknown a goal's term stands for
+   (backwardInstance), only the first proved of each theorem is kept and none tried after it: the k + 1 of a
+   cancellation, before the q whose premise the whole prover would take its time to fail on. *)
+(* proofOf is a Function, not a definition with a pattern: a pattern variable would be replaced inside the prover passed
+   in as well, Function[premise, ...], whose own variable then names a term and whose body never evaluates *)
+provedInstances[instances_List, prove_] := Module[{proofs = <||>, proofOf, settled = {}},
+	proofOf = Function[asked, If[ KeyExistsQ[proofs, asked],
+		proofs[asked],
+		With[{proof = prove[asked]}, proofs[asked] = proof; proof]
+	]];
 	Select[
-		Map[Function[instance, Append[instance, "PremiseProofs" -> Lookup[proofs, instance["Premises"]]]], instances],
+		Map[
+			Function[instance, If[ TrueQ[instance["Enumerated"]] && MemberQ[settled, instance["Lemma"]],
+				Append[instance, "PremiseProofs" -> {Failure["Settled", <||>]}],
+				With[
+					{proved = Append[instance, "PremiseProofs" -> Catch[
+						Map[Function[premise, With[{proof = proofOf[premise]}, If[FailureQ[proof], Throw[{proof}, provedInstances], proof]]], instance["Premises"]],
+						provedInstances
+					]]},
+					If[ TrueQ[instance["Enumerated"]] && ! MemberQ[proved["PremiseProofs"], _Failure], settled = Append[settled, instance["Lemma"]]];
+					proved
+				]
+			]],
+			instances
+		],
 		Function[instance, ! MemberQ[instance["PremiseProofs"], _Failure]]
 	]
 ]
@@ -1484,30 +1571,44 @@ triggerSites[term_] := DeleteDuplicates[Cases[term, site_application /; triggerH
    later, or a Failure *)
 premiseProof[environment_, context_, ids_, premises_, forward_Association, premise_, universeParameters_, tactics_List] := With[
 	{statement = makeDependentFunctionType[context, ids, Fold[Function[{rest, hypothesis}, coreImplication[hypothesis, rest]], premise, Reverse[Join[premises, Values[forward]]]]]},
-	With[{introduced = introduceAll[newProofState[environment, statement, universeParameters]]},
-		Replace[
-			firstClosedState[Map[Function[tactic, Function[Quiet[catchKernelFailure[TypeTheoryTactic[tactic][introduced]]]]], tactics]],
-			state_TypeTheoryProof :> With[{verified = verifyProofInKernel[environment, statement, universeParameters, state]},
-				If[FailureQ[verified], verified, <|"Term" -> completedProofTerm[verified], "Forward" -> Keys[forward]|>]
+	Replace[closedStatementProof[environment, statement, universeParameters, tactics], term : Except[_Failure] :> <|"Term" -> term, "Forward" -> Keys[forward]|>]
+]
+
+(* The proof term of a closed statement by the first of the tactics that proves it, or a Failure, remembered by the
+   statement with its binders' names left out: the same premise comes back at each instance, round and step of a
+   saturation, and its proofs took most of one once the rewriting was cheap (2026-12-01); the last 4000 are kept *)
+$closedStatementProofs = <||>
+closedStatementProof[environment_, statement_, universeParameters_, tactics_List] := With[{key = {environment, universeParameters, tactics, namelessBinders[statement]}},
+	Lookup[$closedStatementProofs, Key[key], With[
+		{result = With[{introduced = introduceAll[newProofState[environment, statement, universeParameters]]},
+			Replace[
+				firstClosedState[Map[Function[tactic, Function[Quiet[catchKernelFailure[TypeTheoryTactic[tactic][introduced]]]]], tactics]],
+				state_TypeTheoryProof :> With[{verified = verifyProofInKernel[environment, statement, universeParameters, state]},
+					If[FailureQ[verified], verified, completedProofTerm[verified]]
+				]
 			]
-		]
-	]
+		]},
+		$closedStatementProofs = Append[If[Length[$closedStatementProofs] > 4000, <||>, $closedStatementProofs], key -> result];
+		result
+	]]
 ]
 
 (* The instances of the theorems whose conclusion matches the target and applies a head that finds lemmas, as
-   Mod[n, s] == r, a variable the match leaves solved from an equation among the premises *)
-backwardInstances[environment_, target_] := DeleteCases[
-	Map[
-		Function[lemma, backwardInstance[lemma, coreMatch[lemma["Conclusion"], target, lemma["Variables"], <||>]]],
+   Mod[n, s] == r, a variable the match leaves solved from an equation among the premises, or else, where it stands in
+   the arithmetic of the natural numbers, each of the candidates, terms of the goal (goalCandidates); the solved first *)
+backwardInstances[environment_, target_] := backwardInstances[environment, target, {}]
+backwardInstances[environment_, target_, candidates_List] := With[
+	{instances = Catenate[Map[
+		Function[lemma, backwardInstance[lemma, coreMatch[lemma["Conclusion"], target, lemma["Variables"], <||>], candidates]],
 		Select[environmentLemmas[environment], Function[lemma, ! FreeQ[lemma["Conclusion"], site_application /; triggerHeadQ[First[applicationSpine[site]]]]]]
-	],
-	None
+	]]},
+	Join[Select[instances, Function[instance, ! TrueQ[instance["Enumerated"]]]], Select[instances, Function[instance, TrueQ[instance["Enumerated"]]]]]
 ]
 
-backwardInstance[_, None] := None
-backwardInstance[lemma_Association, binding_Association] := With[{left = Complement[lemma["Variables"], Keys[binding]]},
+backwardInstance[_, None, _] := {}
+backwardInstance[lemma_Association, binding_Association, candidates_List] := With[{left = Complement[lemma["Variables"], Keys[binding]]},
 	Which[
-		left === {}, instanceOf[lemma, binding],
+		left === {}, {instanceOf[lemma, binding]},
 		Length[left] == 1, With[
 			{value = FirstCase[
 				Map[Function[premise, equationSolution[boundTerm[premise, binding], First[left]]], lemma["Premises"]],
@@ -1515,10 +1616,43 @@ backwardInstance[lemma_Association, binding_Association] := With[{left = Complem
 				None,
 				{1}
 			]},
-			If[value === None, None, instanceOf[lemma, Append[binding, First[left] -> value]]]
+			Which[
+				value =!= None, {instanceOf[lemma, Append[binding, First[left] -> value]]},
+				naturalArithmeticVariableQ[lemma["Premises"], First[left]], Map[
+					Function[candidate, Append[instanceOf[lemma, Append[binding, First[left] -> candidate]], "Enumerated" -> True]],
+					candidates
+				],
+				True, {}
+			]
 		],
-		True, None
+		True, {}
 	]
+]
+
+(* whether the variable stands in the premises as an operand of the natural numbers' arithmetic or order, as the a of
+   Mod[a b, p] == 0 and 1 <= a, and in no equation as a variable of its polynomial, as the quotient q of n == s q + r,
+   which the equation determines where anything does *)
+naturalArithmeticVariableQ[premises_List, id_Integer] := ! FreeQ[
+	premises,
+	application[application[constantReference[HoldComplete[Plus | Times | LessEqual | Less], _], left_], right_] /; MemberQ[{left, right}, freeVariable[id]]
+] && NoneTrue[premises, Function[premise, MatchQ[premise,
+	application[application[application[constantReference[HoldComplete[Equal], _], _], left_], right_] /;
+		! FreeQ[Variables[Expand[algebraOf[left] - algebraOf[right]]], coreAtom[freeVariable[id]]]
+]]]
+
+(* The terms of a goal an unknown of a backward instance may stand for: the sums of a variable and a number in the
+   target, then the target's variables of the natural numbers, six at most. The cancellation of a unit by a prime,
+   Mod[a b, p] == 0 for Mod[b, p] == 0, takes the k + 1 of Mod[Binomial[q + 1, k + 1], q + 1] for a, which its premises
+   1 <= a and a < p admit and the absorption of k + 1 proves the rest of. *)
+goalCandidates[environment_, context_Association, target_] := Take[
+	DeleteDuplicates[Join[
+		Cases[target, sum : application[application[constantReference[HoldComplete[Plus], _], _freeVariable], _naturalLiteral] :> sum, {0, Infinity}],
+		Select[
+			DeleteDuplicates[Cases[target, _freeVariable, {0, Infinity}]],
+			Function[variable, KeyExistsQ[context, First[variable]] && TrueQ[Quiet[naturalNumberTypeQ[environment, context, context[First[variable]]["Type"]]]]]
+		]
+	]],
+	UpTo[6]
 ]
 
 (* The value of the unknown, a free variable, that an equation of natural numbers linear in it determines, as a term
@@ -1551,14 +1685,36 @@ algebraOf[term_] := Replace[term, {
 	application[application[constantReference[HoldComplete[Plus], _], l_], r_] :> algebraOf[l] + algebraOf[r],
 	application[application[constantReference[HoldComplete[Times], _], l_], r_] :> algebraOf[l] algebraOf[r],
 	application[application[constantReference[HoldComplete[Power], _], l_], naturalLiteral[k_Integer]] :> algebraOf[l]^k,
-	other_ :> coreAtom[other]
+	(* a term that computes to a number, as Mod[0, p], is the number *)
+	other_ :> Replace[computedNumber[other], None -> coreAtom[other]]
 }]
+
+(* the number a term other than arithmetic computes to in the environment a saturation works in, or None *)
+computedNumber[_freeVariable] := None
+computedNumber[term_] := If[ $triggerEnvironment === None,
+	None,
+	Replace[Quiet[catchKernelFailure[weakHeadNormalForm[$triggerEnvironment, <||>, term]]], {
+		naturalLiteral[k_Integer] :> k,
+		constantReference[HoldComplete["zero"], _] :> 0,
+		_ -> None
+	}]
+]
 
 (* the polynomial with each variable of a remainder or a quotient and each remainder of a compound written by the
    division identity, until nothing changes *)
 remaindersExpanded[polynomial_] := FixedPoint[Function[current, Expand[ReplaceAll[current, remainderRules[current]]]], polynomial, 8]
 
 remainderRules[polynomial_] := Join[
+	(* first the remainders known, as Mod[s[n], p] == 1 of an induction hypothesis and Mod[Binomial[p, k], p] == 0: the
+	   remainder is its value, and the term is d Quotient[X, d] plus it *)
+	Catenate[Replace[
+		$knownRemainders,
+		{x_, d_, value_} :> {
+			coreAtom[remainderTerm[x, d]] -> algebraOf[value],
+			coreAtom[x] -> algebraOf[d] coreAtom[quotientTerm[x, d]] + algebraOf[value]
+		},
+		{1}
+	]],
 	Cases[
 		polynomial,
 		coreAtom[term : application[application[constantReference[HoldComplete[Mod], _], x : Except[_freeVariable]], d_]] :>(coreAtom[term] -> algebraOf[x] - algebraOf[d] coreAtom[quotientTerm[x, d]]),
@@ -1573,6 +1729,13 @@ remainderRules[polynomial_] := Join[
 		First
 	]
 ]
+
+(* {X, d, v} for each equation Mod[X, d] == v with v a number among the terms, the remainders the algebra may use *)
+$knownRemainders = {}
+remainderFacts[terms_List] := DeleteDuplicates[Cases[
+	terms,
+	application[application[application[constantReference[HoldComplete[Equal], _], _], application[application[constantReference[HoldComplete[Mod], _], x_], d_]], value : (_naturalLiteral | constantReference[HoldComplete["zero"], _])] :> {x, d, value}
+]]
 
 quotientTerm[x_, d_] := makeApplication[coreConstant[HoldComplete[Quotient]], {x, d}]
 remainderTerm[x_, d_] := makeApplication[coreConstant[HoldComplete[Mod]], {x, d}]
@@ -1601,13 +1764,24 @@ coreOfAlgebra[polynomial_] := Replace[polynomial, {
    the application of a lemma's head, as Mod[a + b, s] == ..., then the hypotheses' equations, each where it applies; an
    instance as the division identity a + b == s Quotient[a + b, s] + Mod[a + b, s] would rewrite a sum everywhere, and
    only arithmetic uses it. *)
-saturatedFinish[environment_, statement_, universeParameters_, dataCount_Integer, premiseCount_Integer, conclusions_List, rewriteFlags_List, finishers_List] := With[
+saturatedFinish[environment_, statement_, universeParameters_, dataCount_Integer, premiseCount_Integer, conclusions_List, rewritePriorities_List, finishers_List] := With[
 	{names = Table[Symbol["WolframInstitute`TypeTheory`Proofs`Superfunctions`Private`saturated" <> IntegerString[k]], {k, dataCount + premiseCount + Length[conclusions]}]},
 	With[
 		{
 			introduced = Quiet[catchKernelFailure[(TypeTheoryTactic @@ Prepend[names, "Introduce"])[newProofState[environment, statement, universeParameters]]]],
-			instanceRewrites = Pick[Take[names, -Length[conclusions]], rewriteFlags],
-			hypothesisRewrites = Take[names, {dataCount + 1, dataCount + premiseCount}]
+			(* the instances that rewrite in turn, those of priority 1 first, the larger left side before the smaller, as the
+			   rules of the simulated rewriting apply outermost first: the binomial theorem at (a + 1)^q (a + 1) before
+			   the one at its (a + 1)^q; and those that rewrite eagerly with the hypotheses (rewritePriority) *)
+			(* in the order found, and in the other for "RewriteReversed", each class reversed on its own, the larger left
+			   side still first, where two rewrite the same subterm, as the partial sums' successor rule and Pascal's *)
+			instanceRewrites = Function[ordered, With[
+				{
+					first = ordered[Pick[Take[names, -Length[conclusions]], rewritePriorities, 1]],
+					sizes = ordered[Pick[Map[Function[conclusion, Replace[conclusion, {application[application[application[_, _], left_], _] :> LeafCount[left], _ -> 0}]], conclusions], rewritePriorities, 1]]
+				},
+				Join[Extract[first, List /@ Ordering[-sizes]], ordered[Pick[Take[names, -Length[conclusions]], rewritePriorities, 3]]]
+			]],
+			hypothesisRewrites = Join[Take[names, {dataCount + 1, dataCount + premiseCount}], Pick[Take[names, -Length[conclusions]], rewritePriorities, 2]]
 		},
 		If[ ! MatchQ[introduced, _TypeTheoryProof],
 			Failure["NoIntroduction", <||>],
@@ -1625,15 +1799,15 @@ saturatedFinish[environment_, statement_, universeParameters_, dataCount_Integer
 								Function[current, Fold[
 									Function[{state, name}, rewrittenBy[rewrittenBy[state, {name}], hypothesisRewrites]],
 									current,
-									If[rewrite === "Rewrite", instanceRewrites, Reverse[instanceRewrites]]
+									instanceRewrites[If[rewrite === "Rewrite", Identity, Reverse]]
 								]],
 								rewrittenBy[introduced, hypothesisRewrites],
 								4,
-								SameTest -> Function[{before, after}, before === after || after["Goals"] === {}]
+								SameTest -> Function[{before, after}, before === after || goalsClosedQ[after]]
 							],
-							state_TypeTheoryProof /; state["Goals"] =!= {} :> firstClosedState[Map[
+							state_TypeTheoryProof /; ! goalsClosedQ[state] :> firstClosedState[Map[
 								Function[tactic, Function[Quiet[catchKernelFailure[TypeTheoryTactic[tactic][state]]]]],
-								{"Reflexivity", "Ring"}
+								{"Assumption", "Reflexivity", "Ring"}
 							]]
 						]],
 						tactic_String :> Function[Quiet[catchKernelFailure[TypeTheoryTactic[tactic][introduced]]]]
@@ -1682,34 +1856,83 @@ rewritingClosure[environment_, instances_List, prove_, rounds_Integer] := Last[N
    a partial sum's Binomial[p, 0] a^0 becomes, where "remainderBelow" applies, eight at most each round; and then the
    arithmetic left with a simpler normal form, as the 0 Mod[a^k, p] of a remainder of a product whose first factor is 0,
    an equation of its own proved by "Ring" *)
-targetDrivenInstances[environment_, target_, premises_List, instances_List, prove_, telescope_Association, ids_List, universeParameters_] := Module[{all = instances},
-	Do[
+targetDrivenInstances[environment_, target_, premises_List, instances_List, prove_, telescope_Association, ids_List, universeParameters_] := Module[
+	{all = instances, fresh = {None}, rounds = 0},
+	(* round by round while a round finds something, six at most: an instance shows the subterm of the next, as the
+	   remainder of a sum shows a remainder of a product, which shows Mod[Binomial[p, k], p]; the freshman's dream
+	   takes five, from (a + 1)^q (a + 1) by the binomial theorem, the partial sums' successor rule, Binomial[q + 1,
+	   q + 1] == 1, the normal form of 1 a^q a and the remainder of a sum to the Mod[binomialSum[q + 1, a, q], q + 1] of
+	   the sums below a prime *)
+	While[ rounds < 6 && fresh =!= {},
 		With[{rewritten = simulatedRewrite[target, premises, all]},
-			all = Join[all, provedInstances[
-				Take[
-					Select[
-						lemmaInstances[environment, {rewritten}],
-						Function[instance, rewritesQ[instance] && ! MemberQ[Map[Function[known, known["Conclusion"]], all], instance["Conclusion"]]]
+			(* their premises proved before eight are taken, so that the instances whose premises fail, as the bound of
+			   a remainder that does not hold, take no place; a rule that feeds on itself not at its own conclusion's
+			   right side *)
+			fresh = Select[
+				Join[
+					Take[
+						provedInstances[
+							Take[
+								Select[
+									lemmaInstances[environment, {rewritten}],
+									Function[instance, rewritesQ[instance] && ! MemberQ[Map[Function[known, known["Conclusion"]], all], instance["Conclusion"]] && ! ownOutputQ[instance, all]]
+								],
+								UpTo[24]
+							],
+							prove
+						],
+						UpTo[8]
 					],
-					UpTo[8]
+					normalizationInstances[environment, telescope, ids, universeParameters, rewritten]
 				],
-				prove
-			]]
-		],
-		{2}
+				Function[instance, ! MemberQ[Map[Function[known, known["Conclusion"]], all], instance["Conclusion"]]]
+			];
+			all = Join[all, fresh]
+		];
+		rounds = rounds + 1
 	];
-	Join[all, normalizationInstances[environment, telescope, ids, universeParameters, simulatedRewrite[target, premises, all]]]
+	all
 ]
 
-(* the term with the hypotheses' and the instances' equations applied as rules until nothing changes, eight times at
-   most *)
-simulatedRewrite[term_, premises_List, instances_List] := FixedPoint[
-	Function[current, ReplaceAll[current, Join[
-		Cases[premises, application[application[application[constantReference[HoldComplete[Equal], _], _], left_application], right_] :> (left -> right)],
-		Cases[Select[instances, rewritesQ], instance_ :> Replace[instance["Conclusion"], application[application[application[constantReference[HoldComplete[Equal], _], _], left_], right_] :> (left -> right)]]
-	]]],
-	term,
-	8
+(* whether an instance of a rule that feeds on itself is at the right side of an instance of the same rule, the
+   remainder of a sum at the Mod[Mod[a, s] + Mod[b, s], s] the remainder of a sum gives *)
+ownOutputQ[instance_Association, known_List] := TrueQ[instance["SelfFeeding"]] && With[
+	{site = Replace[instance["Conclusion"], {application[application[application[_, _], left_], _] :> left, _ -> None}]},
+	site =!= None && AnyTrue[known, Function[other, other["Lemma"] === instance["Lemma"] && ! FreeQ[
+		Replace[other["Conclusion"], {application[application[application[_, _], _], right_] :> right, _ -> None}],
+		site
+	]]]
+]
+
+(* whether rewriting by the instances, in their order or the other, leaves an equation with equal sides, or sides equal
+   as polynomials, which Ring closes; or the target is an instance's conclusion *)
+simulatedClosableQ[target_, premises_List, instances_List] := MemberQ[Map[Function[instance, instance["Conclusion"]], instances], target] || AnyTrue[
+	{instances, Reverse[instances]},
+	Function[ordered, closedEquationQ[simulatedRewrite[target, premises, ordered]]]
+]
+
+closedEquationQ[application[application[application[constantReference[HoldComplete[Equal], _], _], left_], right_]] :=
+	left === right || TrueQ[Expand[algebraOf[left] - algebraOf[right]] === 0]
+closedEquationQ[_] := False
+
+(* the term with the instances' equations applied as rules until nothing changes, eight times at most, as the tactics
+   rewrite (saturatedFinish): those of priority 1 first, then those of priorities 1 and 3, and after each step the
+   hypotheses' and the eager instances' until nothing changes (rewritePriority) *)
+simulatedRewrite[term_, premises_List, instances_List] := With[
+	{
+		premiseRules = Cases[premises, application[application[application[constantReference[HoldComplete[Equal], _], _], left_application], right_] :> (left -> right)],
+		rulesOf = Function[priorities, Cases[
+			Select[instances, Function[instance, MemberQ[priorities, rewritePriority[instance]]]],
+			instance_ :> Replace[instance["Conclusion"], application[application[application[constantReference[HoldComplete[Equal], _], _], left_], right_] :> (left -> right)]
+		]]
+	},
+	With[{eager = With[{rules = Join[premiseRules, rulesOf[{2}]]}, Function[current, FixedPoint[Function[step, ReplaceAll[step, rules]], current, 8]]]},
+		Fold[
+			Function[{current, rules}, FixedPoint[Function[step, eager[ReplaceAll[step, rules]]], current, 8]],
+			eager[term],
+			{rulesOf[{1}], rulesOf[{1, 3}]}
+		]
+	]
 ]
 
 (* An equation X == N for each outermost application of arithmetic X of the term whose normal form N as a polynomial
@@ -1726,9 +1949,13 @@ normalizationInstances[environment_, telescope_Association, ids_List, universePa
 				},
 				With[{closed = makeDependentFunctionType[telescope["Context"], order, equation]},
 					Replace[
-						Quiet[catchKernelFailure[TypeTheoryTactic["Ring"][introduceAll[newProofState[environment, closed, universeParameters]]]]],
+						(* by Ring, or by computation where the term computes to its normal form, as 1 + Mod[0, p] to 1 *)
+						firstClosedState[Map[
+							Function[tactic, Function[Quiet[catchKernelFailure[TypeTheoryTactic[tactic][introduceAll[newProofState[environment, closed, universeParameters]]]]]]],
+							{"Ring", "Reflexivity"}
+						]],
 						{
-							state_TypeTheoryProof /; state["Goals"] === {} :> Replace[verifyProofInKernel[environment, closed, universeParameters, state], {
+							state_TypeTheoryProof /; goalsClosedQ[state] :> Replace[verifyProofInKernel[environment, closed, universeParameters, state], {
 								verified_TypeTheoryProof :> <|
 									"Lemma" -> None, "Proof" -> completedProofTerm[verified], "Slots" -> {}, "Premises" -> {}, "PremiseProofs" -> {},
 									"Conclusion" -> equation, "Rewrites" -> True, "SelfFeeding" -> False
@@ -1756,16 +1983,49 @@ simplerNormalFormQ[site_] := With[{polynomial = Expand[algebraOf[site]]},
 	]
 ]
 
-(* the state rewritten by each of the equations named where it applies, in turn *)
+(* the state rewritten by each of the equations named where it applies, in turn; an equation whose left side is no
+   subterm of the goal is not tried, a rewrite that would find nothing, which took most of a saturation's time *)
 rewrittenBy[state_TypeTheoryProof, names_List] := Fold[
-	Function[{current, name}, If[ current["Goals"] === {}, current, Replace[Quiet[catchKernelFailure[TypeTheoryTactic["Rewrite", name][current]]], Except[_TypeTheoryProof] -> current]]],
+	Function[{current, name}, If[ goalsClosedQ[current] || ! leftSideInGoalQ[current, name],
+		current,
+		Replace[Quiet[catchKernelFailure[TypeTheoryTactic["Rewrite", name][current]]], Except[_TypeTheoryProof] -> current]
+	]],
 	state,
 	names
 ]
 
+(* whether the left side of the equation the hypothesis named is a subterm of the first goal; True for an equation under
+   binders, which the rewrite instantiates, and where it cannot tell; False for a hypothesis that is no equation, as
+   the parts of PrimeQ[p], whose failing rewrites took most of the freshman's dream's (2026-12-01) *)
+leftSideInGoalQ[state_TypeTheoryProof, name_] := With[{data = First[state]},
+	With[{current = currentGoal[data, First[data["Goals"]]]},
+		Replace[
+			SelectFirst[Values[current["Context"]], Function[entry, entry["Name"] === HoldComplete[name]], None],
+			{
+				entry_Association :> Replace[weakHeadNormalForm[data["Environment"], current["Context"], entry["Type"]], {
+					application[application[application[constantReference[HoldComplete[Equal], _], _], left_], _] :> ! FreeQ[current["Type"], left],
+					dependentFunctionType[_, _, codomain_, _] :> quantifiedEquationQ[codomain],
+					_ -> False
+				}],
+				None -> True
+			}
+		]
+	]
+]
+
+(* whether a statement under binders, as written, ends in an equation *)
+quantifiedEquationQ[dependentFunctionType[_, _, codomain_, _]] := quantifiedEquationQ[codomain]
+quantifiedEquationQ[application[application[application[constantReference[HoldComplete[Equal], _], _], _], _]] := True
+quantifiedEquationQ[_] := False
+
+(* whether a proof state has no goals left, read from its data: its property "Goals" builds each goal's display, which
+   took most of a saturation's rewriting under dozens of hypotheses (2026-12-01) *)
+goalsClosedQ[TypeTheoryProof[data_Association]] := data["Goals"] === {}
+goalsClosedQ[_] := False
+
 (* the first proof state without goals that the thunks give, each called only when those before it give none *)
 firstClosedState[thunks_List] := Catch[
-	Scan[Function[thunk, With[{state = thunk[]}, If[ MatchQ[state, _TypeTheoryProof] && state["Goals"] === {}, Throw[state, firstClosedState]]]], thunks];
+	Scan[Function[thunk, With[{state = thunk[]}, If[ MatchQ[state, _TypeTheoryProof] && goalsClosedQ[state], Throw[state, firstClosedState]]]], thunks];
 	Failure["NoSaturatedProof", <||>],
 	firstClosedState
 ]
@@ -1776,6 +2036,24 @@ rewritingEquationQ[_] := False
 
 (* whether an instance rewrites, by its theorem's left side as written (lemmaShape) *)
 rewritesQ[instance_Association] := TrueQ[Lookup[instance, "Rewrites", False]]
+
+(* When an instance rewrites: 0 never; 1 first, the outermost first; 3 after those; 2 eagerly, after every rewrite, as
+   the hypotheses' equations (saturatedFinish, simulatedRewrite). After the rest come the laws that feed on themselves,
+   the remainder of a sum and of a product, which split whatever they find: the binomial theorem rewrites
+   (a + 1)^q (a + 1), the one form of (a + 1)^(q + 1), and absorption (k + 1) Binomial[q + 1, k + 1], before the remainder
+   of a product around them splits the product; and outermost first, the freshman's dream at Mod[(a + 1)^p, p] before the
+   binomial theorem inside it. Eager is an instance that reduces: its left side to a smaller term with no head that finds
+   lemmas, a value as Binomial[q + 1, q + 1] == 1, which Pascal's rule would otherwise expand first; to a subterm of it,
+   as Mod[Mod[x, s], s] == Mod[x, s], which keeps the remainder of a sum from nesting remainders without end; and an
+   arithmetic normal form (normalizationInstances) (2026-12-01). *)
+rewritePriority[instance_Association] := Replace[instance["Conclusion"], {
+	_ /; ! rewritesQ[instance] :> 0,
+	_ /; instance["Lemma"] === None :> 2,
+	application[application[application[constantReference[HoldComplete[Equal], _], _], left_], right_] /; LeafCount[right] < LeafCount[left] &&
+		(FreeQ[right, site_application /; triggerHeadQ[First[applicationSpine[site]]]] || ! FreeQ[left, right]) :> 2,
+	_ /; TrueQ[instance["SelfFeeding"]] :> 3,
+	_ :> 1
+}]
 
 (* a conclusion that arithmetic or rewriting can use: no disjunction, conjunction, negation or implication *)
 atomicConclusionQ[conclusion_] := ! MatchQ[conclusion, _dependentFunctionType] && ! MatchQ[First[applicationSpine[conclusion]], constantReference[HoldComplete[Or | And | Not], _]]
@@ -2062,7 +2340,7 @@ tryBooleanProof[state_TypeTheoryProof] := Module[{introduced, data, goal, curren
 ]
 
 splitAndCloseBooleansDF[proof_TypeTheoryProof, 0] := Failure["BooleanSplitLimit", <||>]
-splitAndCloseBooleansDF[proof_TypeTheoryProof, fuel_Integer] := If[ proof["Goals"] === {},
+splitAndCloseBooleansDF[proof_TypeTheoryProof, fuel_Integer] := If[ goalsClosedQ[proof],
 	proof,
 	Module[{d = First[proof], g, ctx, boolId, next},
 		g = First[d["Goals"]];
@@ -2089,7 +2367,7 @@ splitAndCloseBooleansDF[proof_TypeTheoryProof, fuel_Integer] := If[ proof["Goals
 (* Strategy 3: Introduce all variables/hypotheses and run specialized single-goal tactics *)
 trySpecializedSingleGoal[state_TypeTheoryProof] := Module[{introduced},
 	introduced = introduceAll[state];
-	If[ FailureQ[introduced] || introduced["Goals"] === {},
+	If[ FailureQ[introduced] || goalsClosedQ[introduced],
 		introduced,
 		closeAllGoalsWith[introduced, closeGoalBasic]
 	]
@@ -2156,7 +2434,7 @@ proveEquationalWithConjunctionsInState[proof_TypeTheoryProof] := Module[{unpacke
 		Failure["NoConjunctions", <||>],
 
 		attempt = Quiet @ catchKernelFailure[TypeTheoryTactic[Automatic][unpacked]];
-		If[ ! FailureQ[attempt] && attempt["Goals"] === {},
+		If[ ! FailureQ[attempt] && goalsClosedQ[attempt],
 			attempt,
 			Failure["NotClosedAfterUnpack", <||>]
 		]
@@ -2237,7 +2515,7 @@ proveNaturalSubtractionInState[proof_TypeTheoryProof] := Module[
 								]
 							]
 						];
-						If[ ! FailureQ[subProof] && subProof["Goals"] === {},
+						If[ ! FailureQ[subProof] && goalsClosedQ[subProof],
 							subProof,
 							Failure["SubtractionEliminationFailed", <||>]
 						]
@@ -2423,7 +2701,7 @@ proveMultiplicationCancellationInState[proof_TypeTheoryProof] := Module[
 									]
 								]
 							]];
-							If[! FailureQ[closed] && closed["Goals"] === {}, closed, Failure["CancellationFailed", <||>]]
+							If[! FailureQ[closed] && goalsClosedQ[closed], closed, Failure["CancellationFailed", <||>]]
 						]
 					]
 				]
@@ -2661,7 +2939,7 @@ solveUnpackedIntegerLinearGoal[proof_TypeTheoryProof, slacks_List, {goalA_, goal
 						];
 						(* Prove goalB == goalA + integerOfNatural[witnessNatTerm] by rewriting integerOfNatural over +/* then PolynomialReduce / Ring *)
 						closed = Quiet @ catchKernelFailure[closeIntegerWitnessEquation[stepState]];
-						If[ ! FailureQ[closed] && closed["Goals"] === {},
+						If[ ! FailureQ[closed] && goalsClosedQ[closed],
 							closed,
 							Failure["IntegerWitnessEquationFailed", <||>]
 						]
@@ -2674,19 +2952,19 @@ solveUnpackedIntegerLinearGoal[proof_TypeTheoryProof, slacks_List, {goalA_, goal
 
 closeIntegerWitnessEquation[state_TypeTheoryProof] := Module[{rewritten, attempt},
 	attempt = Quiet @ catchKernelFailure[TypeTheoryTactic["Ring"][state]];
-	If[! FailureQ[attempt] && attempt["Goals"] === {}, attempt,
+	If[! FailureQ[attempt] && goalsClosedQ[attempt], attempt,
 		attempt = Quiet @ catchKernelFailure[TypeTheoryTactic["PolynomialReduce"][state]];
-		If[! FailureQ[attempt] && attempt["Goals"] === {}, attempt,
+		If[! FailureQ[attempt] && goalsClosedQ[attempt], attempt,
 			rewritten = Quiet @ catchKernelFailure[
 				TypeTheoryTactic["RewriteRepeated", "integerOfNaturalAddition", "integerOfNaturalMultiplication"][state]
 			];
 			If[ FailureQ[rewritten],
 				rewritten = state
 			];
-			If[ rewritten["Goals"] === {},
+			If[ goalsClosedQ[rewritten],
 				rewritten,
 				attempt = Quiet @ catchKernelFailure[TypeTheoryTactic["PolynomialReduce"][rewritten]];
-				If[! FailureQ[attempt] && attempt["Goals"] === {}, attempt,
+				If[! FailureQ[attempt] && goalsClosedQ[attempt], attempt,
 					Quiet @ catchKernelFailure[TypeTheoryTactic["Ring"][rewritten]]
 				]
 			]
@@ -2747,7 +3025,7 @@ proveFromExcludedMiddleInState[proof_TypeTheoryProof] := Module[
 
 			splitState = Fold[
 				Function[{st, atomId},
-					If[ FailureQ[st] || st["Goals"] === {},
+					If[ FailureQ[st] || goalsClosedQ[st],
 						st,
 						splitAllOpenGoalsOnAtom[st, emHypId, freeVariable[atomId]]
 					]
@@ -2762,9 +3040,9 @@ proveFromExcludedMiddleInState[proof_TypeTheoryProof] := Module[
 
 (* Split each currently open goal at most once on atomTerm (closing with Intuitionistic first when possible) *)
 splitAllOpenGoalsOnAtom[proof_TypeTheoryProof, emHypId_Integer, atomTerm_] := Module[{cur = proof, nGoals, step},
-	nGoals = Length[proof["Goals"]];
+	nGoals = Length[First[proof]["Goals"]];
 	Do[
-		If[ FailureQ[cur] || cur["Goals"] === {},
+		If[ FailureQ[cur] || goalsClosedQ[cur],
 			Break[]
 		];
 		With[{intu = Quiet @ catchKernelFailure[TypeTheoryTactic["Intuitionistic"][cur]]},
@@ -2865,7 +3143,7 @@ tryAlgebraicWitnessProof[state_TypeTheoryProof] := Module[
 							]
 						},
 						With[{closed = Quiet @ catchKernelFailure[closeGoalBasic[step]]},
-							! FailureQ[closed] && closed["Goals"] === {}
+							! FailureQ[closed] && goalsClosedQ[closed]
 						]
 					]
 				],
@@ -2930,7 +3208,9 @@ tryNaturalInductionProof[state_TypeTheoryProof] := Module[
 				free = Select[natVars, Function[id, FreeQ[Values[KeyDrop[Map[Function[entry, entry["Type"]], current["Context"]], natVars]], freeVariable[id]]]],
 				(* first of all a variable where a theorem that rewrites has a successor, the bound m of a partial sum
 				   s[p, a, m], which its successor rule s[n, a, m + 1] == ... unfolds *)
-				recursive = Select[natVars, Function[id, recursionVariableQ[env, current["Type"], id]]]
+				recursive = With[{scores = AssociationMap[Function[id, recursionScore[env, current["Type"], id]], natVars]},
+					SortBy[Select[natVars, Function[id, scores[id] > 0]], Function[id, -scores[id]]]
+				]
 			},
 			DeleteDuplicates[Join[
 				recursive,
@@ -2948,7 +3228,7 @@ tryNaturalInductionProof[state_TypeTheoryProof] := Module[
 			attempt = Catch[
 				Scan[
 					Function[pair, With[{res = runInductionOnVar[introduced, First[pair], Last[pair]]},
-						If[ ! FailureQ[res] && res["Goals"] === {}, Throw[res, runInductionOnVar]]
+						If[ ! FailureQ[res] && goalsClosedQ[res], Throw[res, runInductionOnVar]]
 					]],
 					Join[Map[Function[id, {id, False}], Take[natVars, UpTo[3]]], Map[Function[id, {id, True}], Take[natVars, UpTo[2]]]]
 				];
@@ -2971,9 +3251,14 @@ tryNaturalInductionProof[state_TypeTheoryProof] := Module[
 
 (* whether the variable is an argument of the term where a theorem of the environment that rewrites has x + 1 in its
    left side, as m of s[p, a, m] with the rule s[n, a, m + 1] == s[n, a, m] + ...: the place a definition recurses on *)
-recursionVariableQ[environment_, term_, id_Integer] := With[
-	{positions = DeleteDuplicates[Catenate[Map[
-		Function[lemma, Catenate[Map[
+recursionVariableQ[environment_, term_, id_Integer] := recursionScore[environment, term, id] > 0
+
+(* how many of the environment's theorems that rewrite have x + 1 where the variable is an argument of the term: the
+   bound m of s[p, a, m] scores the successor rule s[n, a, m + 1] == ... and a Pascal rule for the sums, p only the
+   latter's s[n + 1, a, m + 1] *)
+recursionScore[environment_, term_, id_Integer] := With[
+	{positions = Catenate[Map[
+		Function[lemma, DeleteDuplicates[Catenate[Map[
 			Function[pattern, With[{spine = applicationSpine[pattern]},
 				Catenate[MapIndexed[
 					Function[{argument, index}, If[MatchQ[argument, application[application[constantReference[HoldComplete[Plus], _], _], naturalLiteral[1]]], {{First[spine], First[index]}}, {}]],
@@ -2981,12 +3266,12 @@ recursionVariableQ[environment_, term_, id_Integer] := With[
 				]]
 			]],
 			lemma["Patterns"]
-		]]],
+		]]]],
 		Select[Block[{$triggerEnvironment = environment}, environmentLemmas[environment]], Function[lemma, TrueQ[lemma["Rewrites"]]]]
-	]]]},
-	! FreeQ[term, site_application /; With[{spine = applicationSpine[site]},
-		AnyTrue[positions, Function[position, First[spine] === First[position] && Length[Last[spine]] >= Last[position] && Extract[Last[spine], Last[position]] === freeVariable[id]]]
-	]]
+	]]},
+	Count[positions, position_ /; ! FreeQ[term, site_application /; With[{spine = applicationSpine[site]},
+		First[spine] === First[position] && Length[Last[spine]] >= Last[position] && Extract[Last[spine], Last[position]] === freeVariable[id]
+	]]]
 ]
 
 (* whether the variable is an exponent of a power in the term *)
@@ -3037,7 +3322,7 @@ runUnrolledNaturalInduction[proof_TypeTheoryProof, varId_Integer, shift_Integer]
 	currentState = proof;
 	currentVarId = varId;
 	Do[
-		If[ FailureQ[currentState] || currentState["Goals"] === {},
+		If[ FailureQ[currentState] || goalsClosedQ[currentState],
 			Break[]
 		];
 		With[{d = First[currentState]},
@@ -3054,7 +3339,7 @@ runUnrolledNaturalInduction[proof_TypeTheoryProof, varId_Integer, shift_Integer]
 				];
 				(* First subgoal is the 0 case — close it immediately *)
 				currentState = Quiet @ catchKernelFailure[closeGoalBasic[introduceAll[currentState]]];
-				If[ FailureQ[currentState] || currentState["Goals"] === {},
+				If[ FailureQ[currentState] || goalsClosedQ[currentState],
 					Break[]
 				];
 				(* Second subgoal starts with ForAll[{Typed[k, NonNegativeIntegers]}, ...] — introduce k and track its id *)
@@ -3073,7 +3358,7 @@ runUnrolledNaturalInduction[proof_TypeTheoryProof, varId_Integer, shift_Integer]
 	];
 	If[ FailureQ[currentState],
 		currentState,
-		If[ currentState["Goals"] === {},
+		If[ goalsClosedQ[currentState],
 			currentState,
 			(* Now run induction on the shifted variable! *)
 			runInductionOnVar[currentState, currentVarId]
@@ -4539,7 +4824,7 @@ abduceLemmaResiduals[environment_, varContext_, varIds_List, bodyCore_, uParams_
 	{initProof, introduced, data, goal, current, goalHead, matchingLemmas, results = {}},
 	initProof = newProofState[environment, makeDependentFunctionType[varContext, varIds, bodyCore], uParams];
 	introduced = introduceAll[initProof];
-	If[ FailureQ[introduced] || introduced["Goals"] === {},
+	If[ FailureQ[introduced] || goalsClosedQ[introduced],
 		{},
 
 		data = First[introduced];
@@ -4559,9 +4844,9 @@ abduceLemmaResiduals[environment_, varContext_, varIds_List, bodyCore_, uParams_
 			Scan[
 				Function[lemmaName,
 					With[{applied = Quiet @ catchKernelFailure[Replace[lemmaName, HoldComplete[sym_] :> TypeTheoryTactic["Apply", sym][introduced]]]},
-						If[ MatchQ[applied, _TypeTheoryProof] && applied["Goals"] =!= {},
+						If[ MatchQ[applied, _TypeTheoryProof] && ! goalsClosedQ[applied],
 							With[{remaining = dischargeEasySubgoals[applied]},
-								If[ MatchQ[remaining, _TypeTheoryProof] && Length[remaining["Goals"]] === 1,
+								If[ MatchQ[remaining, _TypeTheoryProof] && Length[First[remaining]["Goals"]] === 1,
 									With[{remData = First[remaining]},
 										{remGoal = currentGoal[remData, First[remData["Goals"]]]},
 										If[ SubsetQ[varIds, mentionedFreeVariables[remGoal["Type"]]] && coreComplexity[remGoal["Type"]] < coreComplexity[bodyCore],
@@ -4584,7 +4869,7 @@ abduceLemmaResiduals[environment_, varContext_, varIds_List, bodyCore_, uParams_
 dischargeEasySubgoals[proof_TypeTheoryProof] := Module[{data = First[proof], currentProof = proof},
 	(* Try closing each goal with Assumption or Reflexivity or Decide; keep unsolved ones *)
 	Do[
-		If[ ! MatchQ[currentProof, _TypeTheoryProof] || currentProof["Goals"] === {},
+		If[ ! MatchQ[currentProof, _TypeTheoryProof] || goalsClosedQ[currentProof],
 			Break[]
 		];
 		With[
@@ -7161,7 +7446,7 @@ proveIntegerImplicationGuard[intsEnv_, stmtCore_] := Module[{st, intro, unpacked
 	unpacked = Quiet @ catchKernelFailure[unpackConjunctionHypotheses[intro]];
 	If[FailureQ[unpacked], unpacked = intro];
 	closed = Quiet @ catchKernelFailure[proveIntegerLinearInState[unpacked]];
-	If[ ! FailureQ[closed] && closed["Goals"] === {},
+	If[ ! FailureQ[closed] && goalsClosedQ[closed],
 		verifyProofInKernel[intsEnv, stmtCore, {}, closed],
 		(* Also try if guard is i != 0 and inv is 0 <= i -> in fact 0 <= i && i != 0 implies 1 <= i! *)
 		closed = Quiet @ catchKernelFailure[proveIntegerLinearWithDisequality[unpacked]];
@@ -7242,7 +7527,7 @@ closeDisequalityZeroBranch[proof_TypeTheoryProof, neqId_Integer] := Module[{d = 
 			{eqGoalId -> <|"Context" -> ctx, "Type" -> eqTarget, "Case" -> None|>}
 		];
 		closed = Quiet @ catchKernelFailure[TypeTheoryTactic["PolynomialReduce"][stepSt]];
-		If[! FailureQ[closed] && closed["Goals"] === {}, closed, Quiet @ catchKernelFailure[TypeTheoryTactic["Ring"][stepSt]]]
+		If[! FailureQ[closed] && goalsClosedQ[closed], closed, Quiet @ catchKernelFailure[TypeTheoryTactic["Ring"][stepSt]]]
 	]
 ]
 
@@ -7531,11 +7816,11 @@ parseLLMWolframExpressions[text_String] := Module[{unwrapped, lines, parsedLines
 (* Run an LLM-proposed tactic list safely; if a few easy subgoals remain, try Automatic on them before kernel verification. *)
 runLLMTacticCandidate[environment_, coreStmt_, uParams_List, surfaceTerm_, HoldComplete[tactics_List]] := Module[{proof, safety = 0},
 	proof = Quiet @ catchKernelFailure[TypeTheoryProof[surfaceTerm, tactics]];
-	If[ MatchQ[proof, _TypeTheoryProof] && proof["Goals"] =!= {},
-		While[ MatchQ[proof, _TypeTheoryProof] && proof["Goals"] =!= {} && safety < 6,
+	If[ MatchQ[proof, _TypeTheoryProof] && ! goalsClosedQ[proof],
+		While[ MatchQ[proof, _TypeTheoryProof] && ! goalsClosedQ[proof] && safety < 6,
 			safety++;
 			With[{next = Quiet @ catchKernelFailure[TypeTheoryTactic[Automatic][proof]]},
-				If[ MatchQ[next, _TypeTheoryProof] && Length[next["Goals"]] < Length[proof["Goals"]],
+				If[ MatchQ[next, _TypeTheoryProof] && Length[First[next]["Goals"]] < Length[First[proof]["Goals"]],
 					proof = next,
 					Break[]
 				]

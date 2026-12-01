@@ -485,3 +485,63 @@ The `Mod` statements of the earlier tables keep their times within a second.
 
 Lemma 3 of the outline is closed in the form the tutorial states it, with nothing supplied by hand beyond the library's
 theorems. Next: `PrimeQ` decidable, then `Binomial` and sums for lemmas 5-8.
+
+**2026-12-01, Fermat's little theorem by `TypeTheoryDetermine`, step by step.**
+
+The outline runs as a chain: each statement is given to `TypeTheoryDetermine` in the environment of those before it,
+and the proof it finds enters that environment as a theorem. No axiom is added anywhere. The vocabulary is
+`"NumberTheory"` and one definition, the partial binomial sums `binomialSum[n, a, m]`, the sum of `Binomial[n, k] a^k`
+for `k` up to `m`. It is written by hand because `Sum` is not elaborated yet (E7). The binomial theorem with `b = 1`
+suffices for Fermat's theorem. Measured with `TimeConstraint -> 120` on wl-build4:
+
+| Step | Statement | Proved in |
+|---|---|---|
+| | `binomialSum[n, a, 0] == 1`, `binomialSum[n, a, m + 1] == binomialSum[n, a, m] + Binomial[n, m + 1] a^(m + 1)` | 0.4 s, 0.1 s |
+| 6 | `PrimeQ[p]` and `k + 1 < p` imply `Mod[Binomial[p, k + 1], p] == 0` | 41 s |
+| | Pascal's rule for the sums: `binomialSum[n + 1, a, m + 1] == binomialSum[n, a, m + 1] + a binomialSum[n, a, m]` | 6.3 s |
+| 7 | the binomial theorem: `(a + 1)^n == binomialSum[n, a, n]` | 2.8 s |
+| | the sums below a prime: `PrimeQ[p]` and `m < p` imply `Mod[binomialSum[p, a, m], p] == 1` | 11 s |
+| 8 | the freshman's dream: `PrimeQ[p]` implies `Mod[(a + 1)^p, p] == Mod[a^p + 1, p]` | 12 s |
+| 9 | Fermat's little theorem: `PrimeQ[p]` implies `Mod[a^p, p] == Mod[a, p]` | 7.2 s |
+
+80 s in all (53 s in another run of `scripts/determine_fermat.wls`, which prints this table). The hand-supplied column for this stretch is the library's, theorems about System symbols each by a tactic
+script: `"binomialVanishes"`, `"binomialDiagonal"`, `"binomialOne"`, `"binomialAbsorption"` (lemma 5),
+`"primeCancellation"` and `"euclidLemma"` (lemma 4), 165 tactic steps, 75 of them for the cancellation. Given
+`"binomialVanishes"`, `TypeTheoryDetermine` proves `"binomialDiagonal"` itself in 0.9 s. The library keeps scripts,
+which build without a search.
+
+What the saturation needed:
+- **The order of rewriting.** The instances apply in this order:
+  1. every rule but those that feed on themselves, outermost first;
+  2. then the rules that feed on themselves, the remainder of a sum and of a product.
+
+  Reductions apply eagerly after every rewrite, as the hypotheses do: a value (`Binomial[q + 1, q + 1] == 1`), a subterm
+  (`Mod[Mod[x, s], s] == Mod[x, s]`) and an arithmetic normal form. So the binomial theorem rewrites `(a + 1)^q (a + 1)`,
+  the one form of `(a + 1)^(q + 1)`, before the remainder of a product splits it. Absorption rewrites
+  `(k + 1) Binomial[q + 1, k + 1]` before the same law does. The freshman's dream applies at `Mod[(a + 1)^p, p]` before
+  the binomial theorem inside it. Pascal's rule never sees the `Binomial[q + 1, q + 1]` the diagonal reduces. The
+  simulated rewriting that finds the instances at the target follows the same order, so it finds instances on the terms
+  the tactics will produce.
+- **Six rounds** of instances at the target as rewriting leaves it; the freshman's dream takes five.
+- **An unknown from the goal's terms.** Of the cancellation, `PrimeQ[p]`, `1 <= a`, `a < p` and `Mod[a b, p] == 0`
+  imply `Mod[b, p] == 0`, and the match leaves `a` open. Where the prover may nest itself, an unknown that stands in the
+  natural numbers' arithmetic, and in no equation that would determine it, takes each sum `x + 1` and each natural
+  variable of the target in turn. The candidates' premises are proved in order, and only the first candidate proved is
+  kept. For step 6 that candidate is `k + 1`, and the premise `Mod[(k + 1) Binomial[q + 1, k + 1], q + 1] == 0` is proved by
+  the whole prover through absorption.
+- **The split of a positive variable with nesting on** is the provers' last strategy, so step 6 splits the prime into
+  `q + 1` first.
+- **Time.** A saturation attempt runs its tactics only where the simulated rewriting closes the equation, premises are
+  proved once per statement (`closedStatementProof`), and only an equation is tried as a rewrite. A proof state's goals
+  are read from its data: the property `"Goals"` built every goal's display on each check, most of a saturation's time
+  under forty hypotheses (18 s to 1.6 s on the freshman's dream). The sums below a prime went from 19 s to 7 s.
+
+Two findings on the way:
+- A local definition with a pattern variable, `proofOf[premise_] := prove[premise]`, also replaced the variable of
+  the prover passed in, `Function[premise, ...]`. Its premise proofs came back unevaluated, and the kernel refused the
+  term as ill-formed.
+- `"PolynomialReduce"` proves absorption's step from Pascal's rule twice and the hypothesis at two points, which are
+  polynomial identities with cofactors `j + 2` and `n + 1`.
+
+Next: lemma 3's `CongruentQ` form for steps 8 and 9 (they are stated with `Mod` here), `Sum` in elaboration (E7) so
+that `binomialSum` is read from a Wolfram Language definition, and the tutorial (P4).
