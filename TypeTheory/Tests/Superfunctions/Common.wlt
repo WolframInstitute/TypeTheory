@@ -90,3 +90,14 @@ VerificationTest[
 	{"Proved", "Proved", True, True, "Terminating"},
 	TestID -> "ProgressReporting-option-works-across-all-four-superfunctions"
 ]
+
+VerificationTest[
+	(* the superfunctions build their proof states with ProofStates.wl's helpers, which record the tactics applied, and
+	   keep no copies of their own *)
+	{
+		KeyExistsQ[First[WolframInstitute`TypeTheory`PackageScope`newProofState[prelude, WolframInstitute`TypeTheory`PackageScope`coreConstant[HoldComplete[True]], {}]], "Tactics"],
+		ListQ[TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, 0 + n == n], prelude, ProgressReporting -> False]["Proof"]["Tactics"]]
+	},
+	{True, True},
+	TestID -> "Superfunctions-share-the-proof-states-of-ProofStates"
+]

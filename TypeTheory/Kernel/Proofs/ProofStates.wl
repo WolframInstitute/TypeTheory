@@ -120,6 +120,19 @@ PackageScoped[goalDisplaySyntax]
 PackageScoped[instantiateProofTerm]
 PackageScoped[openGoalTypes]
 PackageScoped[goalTerm]
+PackageScoped[conclusionName]
+PackageScoped[contextScope]
+PackageScoped[currentGoal]
+PackageScoped[integerTypeQ]
+PackageScoped[mentionedFreeVariables]
+PackageScoped[naturalNumberTypeQ]
+PackageScoped[neededContext]
+PackageScoped[newProofState]
+PackageScoped[proofState]
+PackageScoped[rationalTypeQ]
+PackageScoped[runTactics]
+PackageScoped[solveGoal]
+PackageScoped[statementQ]
 
 
 (* ::Section:: *)
@@ -188,6 +201,20 @@ goalDisplaySyntax::usage = "goalDisplaySyntax[data, id] gives {case, {hypothesis
 openGoalTypes::usage = "openGoalTypes[data] gives the types of the open goals of the proof data, by the goals' identifiers, the solved metavariables in them replaced by their solutions."
 goalTerm::usage = "goalTerm[data, goal] gives the open goal of the proof data as a TypeTheoryTerm of its hypotheses and what is left to prove, as proof[\"Goals\"] lists it."
 instantiateProofTerm::usage = "instantiateProofTerm[data, term] replaces the solved metavariables of the proof data in term by their solutions."
+conclusionName::usage = "conclusionName[type] gives the name of the head constant of the conclusion of type, past its binders, or None."
+contextScope::usage = "contextScope[context] gives the names of the entries of context with their free variables and types, name -> {freeVariable[id], type}."
+currentGoal::usage = "currentGoal[data, goal] gives <|\"Context\", \"Type\"|> of the goal of the proof state data, its metavariables instantiated."
+integerTypeQ::usage = "integerTypeQ[environment, type] gives True if type is the integers of an environment that declares them."
+mentionedFreeVariables::usage = "mentionedFreeVariables[term] gives the ids of the free variables in term, sorted."
+naturalNumberTypeQ::usage = "naturalNumberTypeQ[environment, context, type] gives True if type reduces to the natural numbers."
+neededContext::usage = "neededContext[context, term] gives the entries of context that term mentions, with the entries their types and values mention, and so on."
+newProofState::usage = "newProofState[environment, statement, universeParameters] gives a proof state with the core statement as its one goal and no tactics recorded."
+proofState::usage = "proofState[data] gives the TypeTheoryProof of the proof state data."
+rationalTypeQ::usage = "rationalTypeQ[environment, type] gives True if type is the rationals of an environment that declares them.\n\
+rationalTypeQ[environment, context, type] gives True if type is the rationals."
+runTactics::usage = "runTactics[state, tactics] applies the tactics to the proof state state in turn, stopping at the first Failure."
+solveGoal::usage = "solveGoal[data, goal, term, newGoals] gives the proof state data with goal assigned term and the goals newGoals, a list of id -> <|\"Context\", \"Type\", \"Case\"|>, added in front."
+statementQ::usage = "statementQ[Unevaluated[expression]] gives True if expression can be a statement: not an Association and free of patterns outside rules."
 
 
 (* ::Section:: *)

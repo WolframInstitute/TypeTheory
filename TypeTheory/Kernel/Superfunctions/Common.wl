@@ -13,8 +13,6 @@ kernel's type checker in verifyProofInKernel before it leaves.
 
 
 PackageScoped[budgetScaled]
-PackageScoped[conclusionName]
-PackageScoped[contextScope]
 PackageScoped[coreBooleans]
 PackageScoped[coreComplexity]
 PackageScoped[coreConjunction]
@@ -41,35 +39,24 @@ PackageScoped[coreNaturalTimes]
 PackageScoped[coreNegation]
 PackageScoped[coreRationals]
 PackageScoped[coreTrue]
-PackageScoped[currentGoal]
 PackageScoped[deadlineExceededQ]
 PackageScoped[decidableInstanceQ]
 PackageScoped[extractCounterexampleFromProof]
 PackageScoped[extractWitnessFromProof]
 PackageScoped[flattenConjunctions]
 PackageScoped[goalsClosedQ]
-PackageScoped[integerTypeQ]
 PackageScoped[introduceAll]
-PackageScoped[mentionedFreeVariables]
 PackageScoped[nameToKey]
-PackageScoped[naturalNumberTypeQ]
-PackageScoped[neededContext]
-PackageScoped[newProofState]
 PackageScoped[peelLeadingDataBinders]
 PackageScoped[pendingAbstraction]
 PackageScoped[proofAxiomSummary]
-PackageScoped[proofState]
-PackageScoped[rationalTypeQ]
 PackageScoped[remainingBudget]
 PackageScoped[reportProgress]
 PackageScoped[resolveEnvironmentArg]
 PackageScoped[resolveProposition]
 PackageScoped[retryProofBudget]
-PackageScoped[runTactics]
-PackageScoped[solveGoal]
 PackageScoped[splitPropositionalImplication]
 PackageScoped[$standardAxiomNames]
-PackageScoped[statementQ]
 PackageScoped[$superfunctionDeadline]
 PackageScoped[$superfunctionScale]
 PackageScoped[superfunctionScale]
@@ -86,8 +73,6 @@ PackageScoped[withSuperfunctionProgress]
 verifyProofInKernel::usage = "verifyProofInKernel[environment, coreStatement, universeParameters, proof] verifies with the trusted kernel that proof is finished and its proof term has type coreStatement in environment."
 
 budgetScaled::usage = "budgetScaled[seconds] gives seconds, a step's time limit at the default budget, scaled by $superfunctionScale."
-conclusionName::usage = "conclusionName[type] gives the name of the head constant of the conclusion of type, past its binders, or None."
-contextScope::usage = "contextScope[context] gives the names of the entries of context with their free variables and types, name -> {freeVariable[id], type}."
 coreBooleans::usage = "coreBooleans[] gives the core type Booleans."
 coreComplexity::usage = "coreComplexity[term] gives the number of nodes of the core term term, the measure by which simpler assumptions and consequences come first."
 coreConjunction::usage = "coreConjunction[left, right] gives the core proposition And[left, right]."
@@ -117,26 +102,18 @@ coreNaturalTimes::usage = "coreNaturalTimes[left, right] gives left right of nat
 coreNegation::usage = "coreNegation[environment, statement] gives Not[statement], or statement -> False where environment declares no Not."
 coreRationals::usage = "coreRationals[] gives the core type of rationals."
 coreTrue::usage = "coreTrue[] gives the core proposition True."
-currentGoal::usage = "currentGoal[data, goal] gives <|\"Context\", \"Type\"|> of the goal of the proof state data, its metavariables instantiated."
 deadlineExceededQ::usage = "deadlineExceededQ[] gives True if $superfunctionDeadline has passed."
 decidableInstanceQ::usage = "decidableInstanceQ[environment, coreStatement, universeParameters] gives True if an instance of Decidable[coreStatement] is found in environment."
 extractCounterexampleFromProof::usage = "extractCounterexampleFromProof[environment, universalCore, proof] gives the values, <|name -> value, ...|>, at which the proof of the negation of the universal statement universalCore instantiates it, or None."
 extractWitnessFromProof::usage = "extractWitnessFromProof[environment, existentialCore, proof] gives the witnesses, <|name -> value, ...|>, of the proof of the existential statement existentialCore, or None."
 flattenConjunctions::usage = "flattenConjunctions[proposition] gives the conjuncts of the nested conjunction proposition, {proposition} for any other."
 goalsClosedQ::usage = "goalsClosedQ[proof] gives True if the proof state proof has no goals left, read from its data without building the goals' display."
-integerTypeQ::usage = "integerTypeQ[environment, type] gives True if type is the integers of an environment that declares them."
 introduceAll::usage = "introduceAll[proof] introduces the leading binders and hypotheses of the first goal of proof, as far as \"Introduce\" goes."
-mentionedFreeVariables::usage = "mentionedFreeVariables[term] gives the ids of the free variables in term, sorted."
 nameToKey::usage = "nameToKey[HoldComplete[name]] gives the string of the name name, a symbol or a string.\n\
 nameToKey[other] gives ToString[other]."
-naturalNumberTypeQ::usage = "naturalNumberTypeQ[environment, context, type] gives True if type reduces to the natural numbers."
-neededContext::usage = "neededContext[context, term] gives the entries of context that term mentions, with the entries their types and values mention, and so on."
-newProofState::usage = "newProofState[environment, statement, universeParameters] gives a proof state with the core statement as its one goal."
 peelLeadingDataBinders::usage = "peelLeadingDataBinders[environment, context, term] gives <|\"Context\", \"VariableIds\", \"Body\"|>, the leading binders of term that are no propositions as free variables and the body under them."
 pendingAbstraction::usage = "pendingAbstraction[context, ids, body] stands in a partial proof term for the abstraction of body over the free variables ids of context, made once the proof is finished (verifyProofInKernel)."
 proofAxiomSummary::usage = "proofAxiomSummary[proof] gives <|\"Axioms\" -> closure, \"Constructive\" -> bool|>, the axioms the proof uses and whether none of them is classical."
-proofState::usage = "proofState[data] gives the TypeTheoryProof of the proof state data."
-rationalTypeQ::usage = "rationalTypeQ[environment, type] gives True if type is the rationals of an environment that declares them."
 remainingBudget::usage = "remainingBudget[fallback] gives fallback seconds bounded by the time left before $superfunctionDeadline, at least 0.2.\n\
 remainingBudget[] uses a fallback of 5 seconds."
 reportProgress::usage = "reportProgress[text, fraction] sets the text and the fraction the progress display of the running superfunction shows.\n\
@@ -146,11 +123,8 @@ resolveEnvironmentArg[name] gives the library environment named name.\n\
 resolveEnvironmentArg[other] gives a Failure."
 resolveProposition::usage = "resolveProposition[statement, environment] elaborates the held statement, a surface proposition or a TypeTheoryTerm, in environment, Automatic for the default, and gives <|\"Environment\", \"CoreStatement\", \"UniverseParameters\", \"SurfaceTerm\"|>, or a Failure where it is no proposition."
 retryProofBudget::usage = "retryProofBudget[floor, candidatesLeft] gives the time a candidate's proof gets when it tries again after running out of floor seconds: twice its share of the budget left among candidatesLeft candidates and at least 2 floor, bounded by the deadline; 4 floor without a deadline."
-runTactics::usage = "runTactics[state, tactics] applies the tactics to the proof state state in turn, stopping at the first Failure."
-solveGoal::usage = "solveGoal[data, goal, term, newGoals] gives the proof state data with goal assigned term and the goals newGoals, a list of id -> <|\"Context\", \"Type\", \"Case\"|>, added in front."
 splitPropositionalImplication::usage = "splitPropositionalImplication[environment, context, term] gives <|\"Premises\" -> {p1, ...}, \"Consequent\" -> c|> of the implication p1 -> ... -> c, no premises for any other proposition."
 $standardAxiomNames::usage = "$standardAxiomNames is the list of the names of the prelude's standard axioms and ExpressionEvaluate, which the search for models and the abduction of axioms leave out."
-statementQ::usage = "statementQ[Unevaluated[expression]] gives True if expression can be a statement: not an Association and free of patterns outside rules."
 $superfunctionDeadline::usage = "$superfunctionDeadline is the absolute time at which the running superfunction's time budget ends, Infinity outside one."
 $superfunctionScale::usage = "$superfunctionScale is the factor by which a step's time limit, given at the default budget of 15 seconds, scales with the budget of the call: 1 at that budget, 4 without a time limit."
 superfunctionScale::usage = "superfunctionScale[timeBudget] gives the scale of a call with the time budget timeBudget: timeBudget / 15, or 4 for Infinity."
@@ -163,68 +137,11 @@ withSuperfunctionProgress::usage = "withSuperfunctionProgress[title, progress, t
 (*Function Definitions*)
 
 
-(* The proof-state helpers ProofStates.wl keeps private, the superfunctions' own copies *)
-statementQ[Unevaluated[_Association]] := False
-statementQ[Unevaluated[statement_]] :=
-	FreeQ[ReplaceAll[HoldComplete[statement], (Rule | RuleDelayed)[_, _] -> Null], _Pattern | _Blank | _BlankSequence | _BlankNullSequence]
-
 termExpressionQ[Unevaluated[_TypeTheoryTerm]] := True
 termExpressionQ[Unevaluated[symbol_Symbol]] := MatchQ[OwnValues[symbol], {Verbatim[RuleDelayed][_, _TypeTheoryTerm]}]
 termExpressionQ[_] := False
 
-proofState[data_Association] := TypeTheoryProof[data]
-
 startProof[environment_, held_HoldComplete, Hold[___]] := Replace[held, HoldComplete[stmt_] :> TypeTheoryProof[stmt, environment]]
-
-newProofState[environment_, statement_, universeParameters_List] := With[{root = freshMetavariableId[]},
-	proofState[<|
-		"Environment" -> environment,
-		"Statement" -> statement,
-		"UniverseParameters" -> universeParameters,
-		"Root" -> root,
-		"Goals" -> {root},
-		"Metavariables" -> <|root -> <|"Context" -> <||>, "Type" -> statement, "Case" -> None|>|>,
-		"Assignments" -> <||>
-	|>]
-]
-
-runTactics[state_, tactics_List] := Fold[Function[{current, tactic}, If[FailureQ[current], current, tactic[current]]], state, tactics]
-
-currentGoal[data_, goal_] := With[{entry = data["Metavariables"][goal]},
-	<|
-		"Context" -> Function[hypothesis, Append[hypothesis, "Type" -> instantiateProofTerm[data, hypothesis["Type"]]]] /@ entry["Context"],
-		"Type" -> instantiateProofTerm[data, entry["Type"]]
-	|>
-]
-
-solveGoal[data_, goal_, term_, newGoals_List] := Join[data, <|
-	"Assignments" -> Append[data["Assignments"], goal -> term],
-	"Metavariables" -> Join[data["Metavariables"], Association[newGoals]],
-	"Goals" -> Join[Keys[newGoals], DeleteCases[data["Goals"], goal]]
-|>]
-
-contextScope[context_Association] := Association @ KeyValueMap[Function[{id, entry}, entry["Name"] -> {freeVariable[id], entry["Type"]}], context]
-
-mentionedFreeVariables[term_] := Union[Cases[term, freeVariable[id_] :> id, {0, Infinity}]]
-
-neededContext[context_Association, term_] := With[
-	{
-		needed = FixedPoint[
-			Function[ids, Union[ids, mentionedFreeVariables[Function[id, {context[id]["Type"], Lookup[context[id], "Value", {}]}] /@ ids]]],
-			Intersection[mentionedFreeVariables[term], Keys[context]]
-		]
-	},
-	KeySelect[context, Function[id, MemberQ[needed, id]]]
-]
-
-naturalNumberTypeQ[environment_, context_, type_] := MatchQ[weakHeadNormalForm[environment, context, type], constantReference[HoldComplete[NonNegativeIntegers], _]]
-
-integerTypeQ[environment_, type_] := type === constantReference[HoldComplete[Integers], {}] && constantDeclaredQ[environment, HoldComplete["integerRelation"]]
-
-rationalTypeQ[environment_, type_] := type === constantReference[HoldComplete[Rationals], {}] && constantDeclaredQ[environment, HoldComplete["rationalRelation"]]
-
-conclusionName[dependentFunctionType[_, _, codomain_, _]] := conclusionName[codomain]
-conclusionName[type_] := Replace[First[applicationSpine[type]], {constantReference[name_, _] :> name, _ -> None}]
 
 (* Introduce all leading universal binders and hypotheses via the exported "Introduce" tactic *)
 introducedHypotheses[data_Association, goal_, _Integer] := Module[{cur = proofState[data], next},
