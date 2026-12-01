@@ -543,8 +543,12 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 	target = naturalNormalized[telescope["Target"]];
 	(* an unknown a goal's term stands for only where the premises may nest the whole prover: elsewhere the hard premise
 	   of each candidate, by the cofactor search, took most of an induction's steps (2026-12-01) *)
+	(* the remainders the hypotheses know, Mod[b, a] == 0, solve a backward unknown too: the quotient of c by a is
+	   Quotient[b, a] Quotient[c, b] where Mod[b, a] == 0 and Mod[c, b] == 0 *)
 	backward = Take[
-		backwardInstances[environment, target, If[TrueQ[$saturationNesting] && $saturationDepth == 0, goalCandidates[environment, telescope["Context"], target, premises], {}]],
+		Block[{$knownRemainders = remainderFacts[premises]},
+			backwardInstances[environment, target, If[TrueQ[$saturationNesting] && $saturationDepth == 0, goalCandidates[environment, telescope["Context"], target, premises], {}]]
+		],
 		UpTo[4]
 	];
 	first = DeleteDuplicatesBy[
