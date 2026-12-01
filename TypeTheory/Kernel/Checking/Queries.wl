@@ -63,6 +63,7 @@ PackageScoped[checkedQueryTerm]
 PackageScoped[typeAndValueConstants]
 PackageScoped[termAnnotation]
 PackageScoped[termImplementation]
+PackageScoped[theoremAsAxiomRecord]
 
 
 (* ::Section:: *)
@@ -105,6 +106,8 @@ termEnvironment::usage = "termEnvironment[term] gives the environment of the Typ
 unnamedEnvironment::usage = "unnamedEnvironment[HoldComplete[term]] gives the environment a term given without one is in, the default environment."
 heldTerm::usage = "heldTerm[term] gives HoldComplete[expr] for the TypeTheoryTerm term holding expr."
 termSyntax::usage = "termSyntax[term] gives the syntax tree of the TypeTheoryTerm term."
+theoremAsAxiomRecord::usage = "theoremAsAxiomRecord[record] gives the record of a theorem or an opaque constant as the record of an axiom of its \
+statement: without its value and the tactics that proved it, its kind \"Axiom\", its other keys in their order."
 declarationOf::usage = "declarationOf[environment, HoldComplete[name], mode] gives the declaration that introduced the constant name, \
 its terms read back for display (mode \"Display\") or exactly (mode \"Exact\")."
 
@@ -678,8 +681,12 @@ environmentSignature[environment_, records_Association] := <|
 |>
 
 (* a theorem's record as the record of an axiom of its statement, its keys in an axiom's order: a record's hash is of
-   its bytes, which follow the order of its keys *)
-theoremAsAxiomRecord[record_Association] := Join[<|"Kind" -> "Axiom"|>, KeyDrop[record, {"Kind", "Value"}]]
+   its bytes, which follow the order of its keys. The tactics that proved it go with its value: they are no part of the
+   statement, and a statement-only file keeps neither, so a theorem with tactics and the same theorem without them have
+   one signature, in an environment and in the statement-only file cut from it. The annotation stays, as an axiom's
+   does. Every reading of a theorem as an axiom (the signature, and LazyEnvironments.wl's statement-only files, written,
+   cut and read) is this one. *)
+theoremAsAxiomRecord[record_Association] := Join[<|"Kind" -> "Axiom"|>, KeyDrop[record, {"Kind", "Value", "Tactics"}]]
 
 theoremStatements[environment_] := Association[Map[
 	Function[name, name -> theoremAsAxiomRecord[constantStatementRecord[environment, name]]],

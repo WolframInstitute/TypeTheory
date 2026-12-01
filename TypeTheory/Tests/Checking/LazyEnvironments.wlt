@@ -268,6 +268,41 @@ VerificationTest[
 	TestID -> "Statement-only-cuts-preserve-signature-and-statement-DepBlocks-and-check"
 ]
 
+(* The tactics that proved a theorem are no part of its statement: the signature reads the theorem as an axiom without
+   them, in the environment, in its full file and in the statement-only files written from it and cut from that file,
+   all four of which once read a theorem as an axiom by a copy of their own, and only the writer dropped the tactics.
+   An annotation and the statement still count. *)
+VerificationTest[
+	Module[
+		{
+			withTactics, withoutTactics, annotated, otherStatement, recordHash,
+			fFull = tteFile["tactics_full"], fOptCut = tteFile["tactics_opt_cut"], fZeroCut = tteFile["tactics_zero_cut"], loadedFull
+		},
+		withTactics = Append[prelude, TypeTheoryTheorem[ZeroRight, TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n + 0 == n], {"Introduce"[n], "Ring"}]]];
+		withoutTactics = With[{term = withTactics[ZeroRight]["Term"]}, Append[prelude, TypeTheoryTheorem[ZeroRight, ForAll[{Typed[n, Naturals]}, n + 0 == n], term]]];
+		annotated = With[{term = withTactics[ZeroRight]["Term"]}, Append[prelude, TypeTheoryTheorem[ZeroRight, ForAll[{Typed[n, Naturals]}, n + 0 == n], term, "Annotation" -> "added"]]];
+		otherStatement = Append[prelude, TypeTheoryTheorem[ZeroRight, TypeTheoryProof[ForAll[{Typed[n, Naturals]}, 0 + n == n], {"Introduce"[n], "Ring"}]]];
+		recordHash = Function[environment, Information[environment, "Signature"]["Records"][HoldComplete[ZeroRight]]];
+		Export[fFull, withTactics, "Standalone" -> True];
+		Export[fOptCut, withTactics, "Standalone" -> True, "IncludeProofs" -> False];
+		sym["cutTTEStatementFile"][fFull, fZeroCut];
+		loadedFull = TypeTheoryEnvironment[File[fFull]];
+		{
+			Length[withTactics[ZeroRight]["Tactics"]],
+			withoutTactics[ZeroRight]["Tactics"],
+			Information[withTactics, "Signature"] === Information[withoutTactics, "Signature"],
+			loadedFull[ZeroRight]["Tactics"] === withTactics[ZeroRight]["Tactics"],
+			Information[loadedFull, "Signature"] === Information[withoutTactics, "Signature"],
+			Information[TypeTheoryEnvironment[File[fOptCut]], "Signature"] === Information[withoutTactics, "Signature"],
+			Information[TypeTheoryEnvironment[File[fZeroCut]], "Signature"] === Information[withoutTactics, "Signature"],
+			recordHash[annotated] === recordHash[withoutTactics],
+			recordHash[otherStatement] === recordHash[withTactics]
+		}
+	],
+	{2, {}, True, True, True, True, True, False, False},
+	TestID -> "Signature-reads-a-theorem-without-its-tactics-in-environments-files-and-cuts"
+]
+
 (* Mutual inductive blocks and Quotients carry complete CSR DepBlocks for CompiledKernel cone extraction *)
 VerificationTest[
 	Module[{base, mutual, file = tteFile["mutual_quot"], loaded, extMutual, extQuot, proofReads},

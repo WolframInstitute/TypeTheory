@@ -901,7 +901,7 @@ lazyConstantRecord[source_Symbol, name_HoldComplete, includeProof_] := Module[
 	];
 	(* Statement-only cut converts stripped Theorem/Opaque records honestly to Axiom *)
 	If[ BitAnd[source["Header"]["Flags"], $tteFlagStatementOnly] =!= 0 && kind === "Axiom" && MemberQ[{"Theorem", "Opaque"}, meta["Kind"]],
-		meta = Join[<|"Kind" -> "Axiom"|>, KeyDrop[meta, {"Kind", "Value"}]]
+		meta = theoremAsAxiomRecord[meta]
 	];
 	If[ meta["Kind"] =!= kind,
 		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
@@ -1269,7 +1269,7 @@ tteEncodeRecordStmt[record_Association, includeProofs_] := If[ record["Kind"] ==
 tteEncodeRecordStmtBody[record_Association, includeProofs_] := Module[
 	{effective = record, kind, typeRoot = 0, meta, flags = 0},
 	If[ ! TrueQ[includeProofs] && MemberQ[{"Theorem", "Opaque"}, effective["Kind"]],
-		effective = Join[<|"Kind" -> "Axiom"|>, KeyDrop[effective, {"Kind", "Value", "Tactics"}]]
+		effective = theoremAsAxiomRecord[effective]
 	];
 	kind = effective["Kind"];
 	If[ KeyExistsQ[effective, "Type"] && effective["Type"] =!= None,
@@ -1693,7 +1693,7 @@ cutTTEStatementFile[sourceFile_String, targetFile_String] := catchKernelFailure 
 				existing = Join[
 					existing,
 					recordFingerprints[AssociationMap[
-						Function[n, Join[<|"Kind" -> "Axiom"|>, KeyDrop[lazyConstantRecord[source, n, False], {"Kind", "Value"}]]],
+						Function[n, theoremAsAxiomRecord[lazyConstantRecord[source, n, False]]],
 						strippedNames
 					]]
 				]
