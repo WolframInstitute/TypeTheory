@@ -67,7 +67,7 @@ Discover the guard `b <= a` needed for natural-number subtraction cancellation:
 TypeTheoryAssumptions[ForAll[{a, b}, Subtract[a, b] + b == a]]
 ```
 
-<!-- => {<|"Assumption" -> b <= a, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ b <= a ⇒ (a - b) + b == a, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"a" -> 0, "b" -> 0|>, "Verified" -> True|>} -->
+<!-- => {<|"Assumption" -> b <= a, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ b <= a ⇒ (a - b) + b == a, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"a" -> 0, "b" -> 0|>, "Verified" -> True|>, ...} -->
 
 ---
 

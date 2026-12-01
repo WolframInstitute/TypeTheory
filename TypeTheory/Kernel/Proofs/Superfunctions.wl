@@ -4571,7 +4571,7 @@ deduplicateRawAssumptionCandidates[candidates_List] := DeleteDuplicatesBy[candid
    Missing["TimedOut"] when its sufficiency proof ran out of time. proofBudget[] is that proof's time, reckoned when
    the proof starts. *)
 verifyAndFilterAssumption[environment_, coreStmt_, varContext_, varIds_List, bodyCore_, uParams_List, cand_Association, allowEquiv_, includeOpen_, proofBudget_] := Module[
-	{scope = cand["Scope"], coreA = cand["CoreAssumption"], method = cand["Method"],
+	{scope = cand["Scope"], coreA = literalArithmeticFolded[cand["CoreAssumption"]], method = cand["Method"],
 	 targetBody, implCore, splitBody, proof, witness = None, isVacuous = False, isTrivial = False, equivCheck},
 
 	(* Reject literal False or syntactically identical to body / whole statement *)
@@ -4661,6 +4661,13 @@ verifyAndFilterAssumption[environment_, coreStmt_, varContext_, varIds_List, bod
 		]
 	]
 ]
+
+(* the term with each sum and product of two numbers the number it computes to, as the 0 + 1 <= c a domain's bound gives
+   read 1 <= c *)
+literalArithmeticFolded[term_] := ReplaceRepeated[term, {
+	application[application[constantReference[HoldComplete[Plus], _], naturalLiteral[a_Integer]], naturalLiteral[b_Integer]] :> With[{sum = Construct[naturalLiteral, a + b]}, sum /; True],
+	application[application[constantReference[HoldComplete[Times], _], naturalLiteral[a_Integer]], naturalLiteral[b_Integer]] :> With[{product = Construct[naturalLiteral, a b]}, product /; True]
+}]
 
 flattenConjunctions[application[application[constantReference[HoldComplete[And], _], a_], b_]] := Join[flattenConjunctions[a], flattenConjunctions[b]]
 flattenConjunctions[other_] := {other}
@@ -7646,7 +7653,7 @@ analyzeIntegerLoopOrRecursion[heldSym : HoldComplete[symbol_Symbol], spec_Associ
 			<|
 				"Status" -> "Terminating",
 				"Target" -> HoldForm[symbol],
-				"Measure" -> ranking["MeasureDisplay"],
+				"Measure" -> loopDisplay[ranking["Measure"], spec],
 				"FuelBound" -> ReplaceAll[Max[ranking["Measure"], 0] + 1, \[FormalI] -> initExpr],
 				"Statement" -> descentProof["Statement"],
 				"Proof" -> descentProof,
@@ -7699,7 +7706,7 @@ analyzeConditionalOrDivergentLoop[intsEnv_, heldSym : HoldComplete[symbol_Symbol
 				"Status" -> If[FailureQ[divProof], "Undetermined", "NonTerminating"],
 				"Target" -> HoldForm[symbol],
 				"Witness" -> <|spec["ParamName"] -> witnessN|>,
-				"DivergenceInvariant" -> divInv,
+				"DivergenceInvariant" -> loopDisplay[divInv, spec],
 				"Statement" -> If[FailureQ[divProof], None, divProof["Statement"]],
 				"Proof" -> If[FailureQ[divProof], None, divProof],
 				"Method" -> "DivergenceInvariant",
@@ -7721,11 +7728,11 @@ analyzeConditionalOrDivergentLoop[intsEnv_, heldSym : HoldComplete[symbol_Symbol
 					"Status" -> "ConditionallyTerminating",
 					"Target" -> HoldForm[symbol],
 					"Precondition" -> precond["Display"],
-					"Measure" -> condRanking["MeasureDisplay"],
+					"Measure" -> loopDisplay[condRanking["Measure"], spec],
 					"TerminationProof" -> condProof,
 					"Proof" -> condProof,
 					"NonTerminationWitness" -> <|spec["ParamName"] -> witnessN|>,
-					"DivergenceInvariant" -> divInv,
+					"DivergenceInvariant" -> loopDisplay[divInv, spec],
 					"NonTerminationProof" -> If[FailureQ[divProof], None, divProof],
 					"Method" -> "ConditionalRankingAndDivergence",
 					"Verified" -> True
@@ -7736,7 +7743,7 @@ analyzeConditionalOrDivergentLoop[intsEnv_, heldSym : HoldComplete[symbol_Symbol
 						"Status" -> "NonTerminating",
 						"Target" -> HoldForm[symbol],
 						"Witness" -> <|spec["ParamName"] -> witnessN|>,
-						"DivergenceInvariant" -> divInv,
+						"DivergenceInvariant" -> loopDisplay[divInv, spec],
 						"Proof" -> divProof,
 						"Method" -> "DivergenceInvariant",
 						"Verified" -> True
@@ -7760,6 +7767,11 @@ simulateIntegerLoop[initExpr_, guardExpr_, stepExpr_, nVal_Integer, maxSteps_Int
 		If[k < maxSteps, "Terminated", "Diverged"]
 	]
 ]
+
+(* an expression of a loop's formal variables with the loop's names, its parameter for \[FormalN] and the variable it
+   steps for \[FormalI]: of a recursion f[n] -> f[n - 1] both are n, so that its measure reads n *)
+loopDisplay[None, _] := None
+loopDisplay[expression_, spec_Association] := ReplaceAll[expression, {\[FormalN] -> spec["ParamName"], \[FormalI] -> spec["StateName"]}]
 
 (* Farkas / quantifier-elimination synthesis of an affine ranking function mu(n, i) = c0 + c1*n + c2*i
    satisfying: inv && guard => mu(n, i) >= 0 && mu(n, step(i)) <= mu(n, i) - 1 *)

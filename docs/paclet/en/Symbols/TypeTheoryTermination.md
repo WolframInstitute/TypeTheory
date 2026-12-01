@@ -91,7 +91,7 @@ factFn[n_Integer] := If[n == 0, 1, n * factFn[n - 1]];
 TypeTheoryTermination[factFn]
 ```
 
-<!-- => <|"Status" -> "ConditionallyTerminating", "Target" -> factFn, "Precondition" -> "0 <= n", "Measure" -> "n", "TerminationProof" -> Proof complete, "NonTerminationWitness" -> <|"n" -> -1|>, "NonTerminationProof" -> Proof complete, "Method" -> "ConditionalFarkasAndDivergence", "Verified" -> True|> -->
+<!-- => <|"Status" -> "ConditionallyTerminating", "Target" -> factFn, "Precondition" -> "0 <= n", "Measure" -> "n", "TerminationProof" -> Proof complete, "Proof" -> Proof complete, "NonTerminationWitness" -> <|"n" -> -1|>, "DivergenceInvariant" -> n <= -1, "NonTerminationProof" -> Proof complete, "Method" -> "ConditionalRankingAndDivergence", "Verified" -> True|> -->
 
 ### Non-Termination Certificates
 

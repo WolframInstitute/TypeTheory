@@ -244,7 +244,7 @@ TypeTheoryAssumptions[ForAll[{n}, n < 2 n]]
 TypeTheoryAssumptions[ForAll[{a, b}, Subtract[a, b] + b == a]]
 ```
 
-<!-- => {<|"Assumption" -> b <= a, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ b <= a ⇒ (a - b) + b == a, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"a" -> 0, "b" -> 0|>, "Verified" -> True|>} -->
+<!-- => {<|"Assumption" -> b <= a, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ b <= a ⇒ (a - b) + b == a, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"a" -> 0, "b" -> 0|>, "Verified" -> True|>, ...} -->
 
 ```wl
 TypeTheoryAssumptions[ForAll[{a, b, c}, Implies[a c == b c, a == b]]]
@@ -537,7 +537,7 @@ TypeTheoryConsequences[
 2. **Global rewrite termination (`"PolynomialWeightInterpretation"`):** assigns positive polynomial head weights via [FindInstance]() (with a bounded grid search fallback for nonlinear constraints), defines `expressionWeight : Expressions -> ℕ` in an extended environment, and proves `expressionWeight[rhs] < expressionWeight[lhs]` for every rule in the kernel.
 3. **Pointwise lasso cycle induction (`"LassoCycleInduction"`):** detects a repeated expression state `(PrefixLength, Period, States)` under `iterateDownValues` and proves by induction on the step count `n` that the iterate remains on the cycle and never equals `"none"`.
 4. **Unbounded self-embedding divergence (`"SelfEmbeddingDivergenceInvariant"`):** detects self-embedding rules such as `growFn[x_] := growFn[x + 1]` and proves by induction that `Exists[x, iterateDownValues[n, growFn[0]] == some[growFn[x]]]`, hence never `"none"`.
-5. **Farkas affine ranking functions and conditional termination (`"FarkasAffineRankingFunction"`, `"ConditionalFarkasAndDivergence"`):** extracts `(Init, Guard, Step)` from integer [While]() loops and recursive [If]() functions, solves Farkas constraints for an affine measure `μ(n, i)`, and proves `guard ⇒ 0 <= μ ∧ μ(step) < μ` in `"Integers"`. When some inputs terminate and others diverge, it synthesizes both the termination precondition with `"TerminationProof"` and a concrete `"NonTerminationWitness"` with an inductive `"NonTerminationProof"`.
+5. **Farkas affine ranking functions and conditional termination (`"FarkasAffineRankingFunction"`, `"ConditionalRankingAndDivergence"`):** extracts `(Init, Guard, Step)` from integer [While]() loops and recursive [If]() functions, solves Farkas constraints for an affine measure `μ(n, i)`, and proves `guard ⇒ 0 <= μ ∧ μ(step) < μ` in `"Integers"`. When some inputs terminate and others diverge, it synthesizes both the termination precondition with `"TerminationProof"` and a concrete `"NonTerminationWitness"` with an inductive `"NonTerminationProof"`.
 6. **Structural recursion totality (`"StructuralRecursor"`):** when [TypeTheoryFormalize]() translates a symbol directly into a kernel-checked [TypeTheoryDefinition]() over an inductive recursor, every input terminates by strong normalization of the type theory.
 
 ### Pointwise and Global Rewrite Termination
@@ -633,7 +633,7 @@ factFn[n_Integer] := If[n == 0, 1, n * factFn[n - 1]];
 factRes = TypeTheoryTermination[factFn]
 ```
 
-<!-- => <|"Status" -> "ConditionallyTerminating", "Target" -> factFn, "Precondition" -> "0 <= n", "Measure" -> "n", "TerminationProof" -> Proof complete, "NonTerminationWitness" -> <|"n" -> -1|>, "NonTerminationProof" -> Proof complete, "Method" -> "ConditionalFarkasAndDivergence", "Verified" -> True|> -->
+<!-- => <|"Status" -> "ConditionallyTerminating", "Target" -> factFn, "Precondition" -> "0 <= n", "Measure" -> "n", "TerminationProof" -> Proof complete, "Proof" -> Proof complete, "NonTerminationWitness" -> <|"n" -> -1|>, "DivergenceInvariant" -> n <= -1, "NonTerminationProof" -> Proof complete, "Method" -> "ConditionalRankingAndDivergence", "Verified" -> True|> -->
 
 Finally, functions formalized directly as definitions over inductive recursors, both simple definitions and structural recursions like `triangular`, are total by construction:
 
