@@ -1,0 +1,401 @@
+(* ::Package:: *)
+
+(*
+Between the kernel's core terms and the Wolfram Language's expressions over the natural numbers, the integers and
+the rationals: a core proposition as a condition Reduce and Resolve can work with, a condition back as a core
+proposition, and the search of instances that evaluates a universal statement at small values, each constant named by a
+function of the language called by that name. Untrusted: the kernel decides each instance the search keeps.
+*)
+
+
+(* ::Section:: *)
+(*PackageScoped*)
+
+
+PackageScoped[coreExprToWolfram]
+PackageScoped[corePropToWolfram]
+PackageScoped[domainLessCore]
+PackageScoped[domainLessEqualCore]
+PackageScoped[domainTypeCore]
+PackageScoped[instanceLiteral]
+PackageScoped[instanceSearch]
+PackageScoped[instanceTruth]
+PackageScoped[instanceTuples]
+PackageScoped[namedCall]
+PackageScoped[$namedCalls]
+PackageScoped[numberDomainExtended]
+PackageScoped[stripDomainGuards]
+PackageScoped[wlCondToCoreIn]
+PackageScoped[wlExprToCoreIn]
+PackageScoped[wolframCondToCore]
+
+
+(* ::Section:: *)
+(*Usage Messages*)
+
+
+coreExprToWolfram::usage = "coreExprToWolfram[environment, context, varMap, term] gives the Wolfram Language expression of the core number term, its free variables named by varMap, or $Failed."
+corePropToWolfram::usage = "corePropToWolfram[environment, context, varMap, proposition] gives the Wolfram Language condition of the core proposition, its free variables named by varMap, id -> symbol, or $Failed. Where $namedCalls is True, a constant named by a function of the language is a namedCall."
+domainLessCore::usage = "domainLessCore[domain, a, b] gives the core proposition a < b over domain."
+domainLessEqualCore::usage = "domainLessEqualCore[domain, a, b] gives the core proposition a <= b over domain."
+domainTypeCore::usage = "domainTypeCore[domain] gives the core type of NonNegativeIntegers, Integers or Rationals."
+instanceLiteral::usage = "instanceLiteral[domain, value] gives the core literal of the integer value in domain."
+instanceSearch::usage = "instanceSearch[environment, coreStatement, count, timeLimit] evaluates the universal statement over natural numbers and integers at about count small values within timeLimit seconds, and gives <|\"Domains\", \"Counterexamples\" -> at most three value tuples, \"Checked\" -> the instances found true, \"Bound\"|>."
+instanceTruth::usage = "instanceTruth[body, variables, values] gives the value of the Wolfram Language condition body with the variables replaced by the values and each namedCall made: True, False, or what it gives otherwise."
+instanceTuples::usage = "instanceTuples[domains, count] gives about count tuples of values of the domains, NonNegativeIntegers or Integers, the smallest first."
+namedCall::usage = "namedCall[HoldComplete[f]][arguments] stands for the call f[arguments], made once instanceTruth puts numbers in."
+$namedCalls::usage = "$namedCalls is True where a search evaluates instances: corePropToWolfram then translates a constant named by a function of the Wolfram Language, as PrimeQ, to a namedCall of it."
+numberDomainExtended::usage = "numberDomainExtended[environment, context, type] gives NonNegativeIntegers, Integers or Rationals for a type of those numbers, None for any other."
+stripDomainGuards::usage = "stripDomainGuards[condition, variables, domains] gives the condition from Reduce without the guards the domains imply, as 0 <= n of a natural number n."
+wlCondToCoreIn::usage = "wlCondToCoreIn[environment, revVarMap, domain, condition] gives the core proposition of the Wolfram Language condition over domain, NonNegativeIntegers, Integers or Rationals, or $Failed."
+wlExprToCoreIn::usage = "wlExprToCoreIn[environment, revVarMap, domain, expression] gives the core term of the Wolfram Language number expression over domain, or $Failed."
+wolframCondToCore::usage = "wolframCondToCore[environment, context, revVarMap, domains, condition] gives the core proposition of the Wolfram Language condition, its symbols mapped back by revVarMap, symbol -> id, in the widest of the domains, or $Failed."
+
+
+(* ::Section:: *)
+(*Function Definitions*)
+
+
+numberDomainExtended[environment_, context_, type_] := Which[
+	naturalNumberTypeQ[environment, context, type], NonNegativeIntegers,
+	integerTypeQ[environment, type], Integers,
+	rationalTypeQ[environment, type], Rationals,
+	True, None
+]
+
+stripDomainGuards[expr_, wlVars_List, domains_List] := stripDomainGuardsStep[expr, Pick[wlVars, domains, NonNegativeIntegers]]
+
+stripDomainGuardsStep[And[parts__], natVars_List] := With[
+	{kept = Select[stripDomainGuardsStep[#, natVars] & /@ {parts}, Function[p, p =!= True && ! redundantNatGuardQ[p, natVars]]]},
+	Replace[kept, {{} -> True, {one_} :> one, many_ :> And @@ many}]
+]
+
+stripDomainGuardsStep[Or[parts__], natVars_List] := Or @@ (stripDomainGuardsStep[#, natVars] & /@ {parts})
+stripDomainGuardsStep[Inequality[0, LessEqual, v_, LessEqual, hi_], natVars_List] /; MemberQ[natVars, v] := (v <= hi)
+stripDomainGuardsStep[Inequality[0, LessEqual, v_, Less, hi_], natVars_List] /; MemberQ[natVars, v] := (v < hi)
+stripDomainGuardsStep[Inequality[lo_, LessEqual, v_, LessEqual, hi_], _] := (lo <= v && v <= hi)
+stripDomainGuardsStep[Inequality[lo_, Less, v_, LessEqual, hi_], _] := (lo < v && v <= hi)
+stripDomainGuardsStep[Inequality[lo_, LessEqual, v_, Less, hi_], _] := (lo <= v && v < hi)
+stripDomainGuardsStep[Inequality[lo_, Less, v_, Less, hi_], _] := (lo < v && v < hi)
+stripDomainGuardsStep[other_, natVars_List] := If[redundantNatGuardQ[other, natVars], True, other]
+
+redundantNatGuardQ[v_ >= 0, natVars_List] := MemberQ[natVars, v]
+redundantNatGuardQ[0 <= v_, natVars_List] := MemberQ[natVars, v]
+redundantNatGuardQ[Element[_, Integers | Reals], _] := True
+redundantNatGuardQ[_, _] := False
+
+(* Core proposition -> Wolfram Language expression (extended over N, Z, Q) *)
+corePropToWolfram[environment_, context_, varMap_Association, term_] := Replace[term, {
+	application[application[application[constantReference[HoldComplete[Equal], _], type_], l_], r_] /; numberDomainExtended[environment, context, type] =!= None :>
+		With[{wlL = coreExprToWolfram[environment, context, varMap, l], wlR = coreExprToWolfram[environment, context, varMap, r]},
+			If[wlL === $Failed || wlR === $Failed, $Failed, wlL == wlR]
+		],
+	application[application[constantReference[HoldComplete[LessEqual], _], l_], r_] :>
+		With[{wlL = coreExprToWolfram[environment, context, varMap, l], wlR = coreExprToWolfram[environment, context, varMap, r]},
+			If[wlL === $Failed || wlR === $Failed, $Failed, wlL <= wlR]
+		],
+	application[application[constantReference[HoldComplete[Less], _], l_], r_] :>
+		With[{wlL = coreExprToWolfram[environment, context, varMap, l], wlR = coreExprToWolfram[environment, context, varMap, r]},
+			If[wlL === $Failed || wlR === $Failed, $Failed, wlL < wlR]
+		],
+	application[application[constantReference[HoldComplete[rel : "integerLessEqual" | "integerLess" | "integerGreaterEqual" | "integerGreater" | "rationalLessEqual" | "rationalLess"], _], l_], r_] :>
+		With[{wlL = coreExprToWolfram[environment, context, varMap, l], wlR = coreExprToWolfram[environment, context, varMap, r]},
+			If[ wlL === $Failed || wlR === $Failed,
+				$Failed,
+				Replace[rel, {
+					"integerLessEqual" | "rationalLessEqual" :> wlL <= wlR,
+					"integerLess" | "rationalLess" :> wlL < wlR,
+					"integerGreaterEqual" :> wlL >= wlR,
+					"integerGreater" :> wlL > wlR
+				}]
+			]
+		],
+	application[application[constantReference[HoldComplete[And], _], l_], r_] :>
+		With[{wlL = corePropToWolfram[environment, context, varMap, l], wlR = corePropToWolfram[environment, context, varMap, r]},
+			If[wlL === $Failed || wlR === $Failed, $Failed, wlL && wlR]
+		],
+	application[application[constantReference[HoldComplete[Or], _], l_], r_] :>
+		With[{wlL = corePropToWolfram[environment, context, varMap, l], wlR = corePropToWolfram[environment, context, varMap, r]},
+			If[wlL === $Failed || wlR === $Failed, $Failed, wlL || wlR]
+		],
+	constantReference[HoldComplete[True], _] :> True,
+	constantReference[HoldComplete[False], _] :> False,
+	dependentFunctionType[_, premise_, constantReference[HoldComplete[False], _], _] :>
+		With[{wlP = corePropToWolfram[environment, context, varMap, premise]},
+			If[wlP === $Failed, $Failed, Not[wlP]]
+		],
+	dependentFunctionType[_, premise_, codomain_, _] /; looseBoundRange[codomain] == 0 :>
+		With[{wlP = corePropToWolfram[environment, context, varMap, premise], wlC = corePropToWolfram[environment, context, varMap, codomain]},
+			If[wlP === $Failed || wlC === $Failed, $Failed, Implies[wlP, wlC]]
+		],
+	(* where a search evaluates instances, a predicate named by a function of the language, as PrimeQ, by its name *)
+	other_ /; TrueQ[$namedCalls] && namedCallQ[other] :> namedCallOf[environment, context, varMap, other],
+	other_ :> With[{reduced = weakHeadNormalForm[environment, context, other]},
+		If[reduced =!= other, corePropToWolfram[environment, context, varMap, reduced], $Failed]
+	]
+}]
+
+coreExprToWolfram[environment_, context_, varMap_Association, term_] := Replace[term, {
+	freeVariable[id_] /; KeyExistsQ[varMap, id] :> varMap[id],
+	constantReference[name_, _] /; KeyExistsQ[varMap, name] :> varMap[name],
+	naturalLiteral[n_Integer] :> n,
+	constantReference[HoldComplete["zero"], _] :> 0,
+	application[constantReference[HoldComplete["successor"], _], a_] :>
+		With[{w = coreExprToWolfram[environment, context, varMap, a]}, If[w === $Failed, $Failed, w + 1]],
+	application[application[constantReference[HoldComplete[op : Plus | Times | Power | Subtract], _], l_], r_] :>
+		With[{wlL = coreExprToWolfram[environment, context, varMap, l], wlR = coreExprToWolfram[environment, context, varMap, r]},
+			If[ wlL === $Failed || wlR === $Failed,
+				$Failed,
+				Replace[op, {Plus :> wlL + wlR, Times :> wlL * wlR, Power :> wlL ^ wlR, Subtract :> Max[wlL - wlR, 0]}]
+			]
+		],
+	application[application[constantReference[HoldComplete[op : "integerAddition" | "integerMultiplication" | "integerSubtraction" | "integerPower" | "rationalAddition" | "rationalMultiplication" | "rationalSubtraction" | "rationalDivision"], _], l_], r_] :>
+		With[{wlL = coreExprToWolfram[environment, context, varMap, l], wlR = coreExprToWolfram[environment, context, varMap, r]},
+			If[ wlL === $Failed || wlR === $Failed,
+				$Failed,
+				Replace[op, {
+					"integerAddition" | "rationalAddition" :> wlL + wlR,
+					"integerMultiplication" | "rationalMultiplication" :> wlL * wlR,
+					"integerSubtraction" | "rationalSubtraction" :> wlL - wlR,
+					"integerPower" :> wlL ^ wlR,
+					"rationalDivision" :> wlL / wlR
+				}]
+			]
+		],
+	application[constantReference[HoldComplete["integerNegation" | "rationalNegation"], _], a_] :>
+		With[{w = coreExprToWolfram[environment, context, varMap, a]}, If[w === $Failed, $Failed, -w]],
+	application[constantReference[HoldComplete["integerOfNatural" | "rationalOfInteger"], _], a_] :>
+		coreExprToWolfram[environment, context, varMap, a],
+	(* the remainder, the quotient and the modular power, of natural numbers or integers, as the libraries define them
+	   at a divisor 0: Mod[n, 0] is n, Quotient[n, 0] is 0 *)
+	application[application[constantReference[HoldComplete[op : Mod | Quotient | "integerMod" | "integerQuotient"], _], l_], r_] :>
+		With[{wlL = coreExprToWolfram[environment, context, varMap, l], wlR = coreExprToWolfram[environment, context, varMap, r]},
+			If[ wlL === $Failed || wlR === $Failed,
+				$Failed,
+				Replace[op, {Mod | "integerMod" :> remainderOf[wlL, wlR], Quotient | "integerQuotient" :> quotientOf[wlL, wlR]}]
+			]
+		],
+	application[application[application[constantReference[HoldComplete[PowerMod | "integerPowerMod"], _], a_], n_], m_] :>
+		With[{wlA = coreExprToWolfram[environment, context, varMap, a], wlN = coreExprToWolfram[environment, context, varMap, n], wlM = coreExprToWolfram[environment, context, varMap, m]},
+			If[MemberQ[{wlA, wlN, wlM}, $Failed], $Failed, powerModOf[wlA, wlN, wlM]]
+		],
+	(* where a search evaluates instances, a function of the language by its name, and a definition by its value *)
+	other_ /; TrueQ[$namedCalls] :> instanceExpression[environment, context, varMap, other],
+	_ :> $Failed
+}]
+
+(* the libraries' remainder, quotient and modular power, which differ from the Wolfram Language's at a divisor 0 only:
+   Mod and the others where the divisor is a number other than 0, and inert where it is a variable, so that an instance
+   search's divisor 0, put in after the translation, still gets the libraries' value *)
+remainderOf[n_, 0] := n
+remainderOf[n_, m_Integer] := Mod[n, m]
+
+quotientOf[_, 0] := 0
+quotientOf[n_, m_Integer] := Quotient[n, m]
+
+powerModOf[a_, n_, 0] := a^n
+powerModOf[a_Integer, n_Integer, m_Integer] := PowerMod[a, n, m]
+
+(* Named calls, made where instanceSearch sets $namedCalls: a constant named by a function of the Wolfram Language that
+   computes on numbers, a built-in of $evaluatedByName or a symbol with definitions of its own, as PureMath's CongruentQ,
+   is namedCall[HoldComplete[f]][arguments], which stays as it is until the search puts numbers in and calls f. So a
+   search tests a constant by the function it is named by, the conformance the plan asks for, and the kernel decides
+   each instance it keeps. The built-ins whose meaning in the libraries differs at an edge, as Mod at a divisor 0, are
+   translated by their meaning above instead. *)
+$namedCalls = False
+
+$evaluatedByName = HoldComplete /@ Unevaluated[{PrimeQ, EvenQ, OddQ, GCD, LCM, Factorial, Binomial, EulerPhi, PrimePi, Fibonacci, CoprimeQ, SquareFreeQ}]
+
+evaluatedByNameQ[HoldComplete[symbol_Symbol]] := MemberQ[$evaluatedByName, HoldComplete[symbol]] ||
+	(Context[Unevaluated[symbol]] =!= "System`" && DownValues[Unevaluated[symbol]] =!= {})
+
+evaluatedByNameQ[_] := False
+
+namedCallQ[term_] := MatchQ[applicationSpine[term], {constantReference[name_HoldComplete, _], {__}} /; evaluatedByNameQ[name]]
+
+namedCallOf[environment_, context_, varMap_, term_] := Replace[applicationSpine[term], {
+	{constantReference[name_HoldComplete, _], arguments_List} :> With[{values = Map[Function[argument, coreExprToWolfram[environment, context, varMap, argument]], arguments]},
+		If[MemberQ[values, $Failed], $Failed, namedCall[name] @@ values]
+	],
+	_ -> $Failed
+}]
+
+(* a term of a search's instance: a named call, or the value of a definition, one step of reduction at a time *)
+instanceExpression[environment_, context_, varMap_, term_] := If[ namedCallQ[term],
+	namedCallOf[environment, context, varMap, term],
+	With[{reduced = weakHeadNormalForm[environment, context, term]},
+		If[reduced =!= term, coreExprToWolfram[environment, context, varMap, reduced], $Failed]
+	]
+]
+
+(* Wolfram Language condition -> core TypeTheory proposition *)
+wolframCondToCore[environment_, context_, revVarMap_Association, domains_Association, cond_] := Module[{primaryDomain},
+	primaryDomain = If[ MemberQ[Values[domains], Rationals],
+		Rationals,
+		If[MemberQ[Values[domains], Integers], Integers, NonNegativeIntegers]
+	];
+	wlCondToCoreIn[environment, revVarMap, primaryDomain, cond]
+]
+
+wlCondToCoreIn[environment_, revVarMap_, domain_, True] := coreTrue[]
+wlCondToCoreIn[environment_, revVarMap_, domain_, False] := coreFalse[]
+wlCondToCoreIn[environment_, revVarMap_, domain_, Not[p_]] := With[{cp = wlCondToCoreIn[environment, revVarMap, domain, p]},
+	If[cp === $Failed, $Failed, coreNegation[environment, cp]]
+]
+
+wlCondToCoreIn[environment_, revVarMap_, domain_, And[a_, b__]] := With[
+	{parts = wlCondToCoreIn[environment, revVarMap, domain, #] & /@ {a, b}},
+	If[MemberQ[parts, $Failed], $Failed, Fold[coreConjunction, parts]]
+]
+
+wlCondToCoreIn[environment_, revVarMap_, domain_, Or[a_, b__]] := With[
+	{parts = wlCondToCoreIn[environment, revVarMap, domain, #] & /@ {a, b}},
+	If[MemberQ[parts, $Failed], $Failed, Fold[coreDisjunction, parts]]
+]
+
+wlCondToCoreIn[environment_, revVarMap_, domain_, Equal[a_, b_]] := With[
+	{ca = wlExprToCoreIn[environment, revVarMap, domain, a], cb = wlExprToCoreIn[environment, revVarMap, domain, b]},
+	If[ca === $Failed || cb === $Failed, $Failed, coreEquality[domainTypeCore[domain], ca, cb, {1}]]
+]
+
+wlCondToCoreIn[environment_, revVarMap_, domain_, Unequal[a_, b_]] := With[
+	{eq = wlCondToCoreIn[environment, revVarMap, domain, Equal[a, b]]},
+	If[eq === $Failed, $Failed, coreNegation[environment, eq]]
+]
+
+wlCondToCoreIn[environment_, revVarMap_, domain_, LessEqual[a_, b_]] := With[
+	{ca = wlExprToCoreIn[environment, revVarMap, domain, a], cb = wlExprToCoreIn[environment, revVarMap, domain, b]},
+	If[ca === $Failed || cb === $Failed, $Failed, domainLessEqualCore[domain, ca, cb]]
+]
+
+wlCondToCoreIn[environment_, revVarMap_, domain_, GreaterEqual[a_, b_]] := wlCondToCoreIn[environment, revVarMap, domain, LessEqual[b, a]]
+wlCondToCoreIn[environment_, revVarMap_, domain_, Less[a_, b_]] := With[
+	{ca = wlExprToCoreIn[environment, revVarMap, domain, a], cb = wlExprToCoreIn[environment, revVarMap, domain, b]},
+	If[ca === $Failed || cb === $Failed, $Failed, domainLessCore[domain, ca, cb]]
+]
+
+wlCondToCoreIn[environment_, revVarMap_, domain_, Greater[a_, b_]] := wlCondToCoreIn[environment, revVarMap, domain, Less[b, a]]
+wlCondToCoreIn[_, _, _, _] := $Failed
+
+domainTypeCore[NonNegativeIntegers] := coreNaturals[]
+domainTypeCore[Integers] := coreIntegers[]
+domainTypeCore[Rationals] := coreRationals[]
+
+domainLessEqualCore[NonNegativeIntegers, a_, b_] := coreNaturalLessEqual[a, b]
+domainLessEqualCore[Integers, a_, b_] := coreIntegerLessEqual[a, b]
+domainLessEqualCore[Rationals, a_, b_] := makeApplication[coreConstant[HoldComplete["rationalLessEqual"]], {a, b}]
+
+domainLessCore[NonNegativeIntegers, a_, b_] := coreNaturalLessEqual[coreNaturalPlus[a, naturalLiteral[1]], b]
+domainLessCore[Integers, a_, b_] := coreIntegerLess[a, b]
+domainLessCore[Rationals, a_, b_] := makeApplication[coreConstant[HoldComplete["rationalLess"]], {a, b}]
+
+wlExprToCoreIn[environment_, revVarMap_Association, domain_, v_] /; KeyExistsQ[revVarMap, v] := Replace[revVarMap[v], {
+	id_Integer :> freeVariable[id],
+	name_HoldComplete :> coreConstant[name]
+}]
+
+wlExprToCoreIn[_, _, NonNegativeIntegers, n_Integer?NonNegative] := naturalLiteral[n]
+wlExprToCoreIn[_, _, Integers, n_Integer] := coreIntegerLiteral[n]
+wlExprToCoreIn[_, _, Rationals, n_Integer] := Construct[application, coreConstant[HoldComplete["rationalOfInteger"]], coreIntegerLiteral[n]]
+wlExprToCoreIn[environment_, revVarMap_, NonNegativeIntegers, Plus[a_, b__]] := Module[{terms, pos, neg},
+	terms = {a, b};
+	If[ AllTrue[terms, ! MatchQ[#, _Integer?Negative | Times[_Integer?Negative, __]] &],
+		With[{parts = wlExprToCoreIn[environment, revVarMap, NonNegativeIntegers, #] & /@ terms},
+			If[MemberQ[parts, $Failed], $Failed, Fold[coreNaturalPlus, parts]]
+		],
+		$Failed
+	]
+]
+
+wlExprToCoreIn[environment_, revVarMap_, Integers, Plus[a_, b__]] := With[
+	{parts = wlExprToCoreIn[environment, revVarMap, Integers, #] & /@ {a, b}},
+	If[MemberQ[parts, $Failed], $Failed, Fold[coreIntegerAddition, parts]]
+]
+
+wlExprToCoreIn[environment_, revVarMap_, NonNegativeIntegers, Times[a_, b__]] := With[
+	{parts = wlExprToCoreIn[environment, revVarMap, NonNegativeIntegers, #] & /@ {a, b}},
+	If[MemberQ[parts, $Failed], $Failed, Fold[coreNaturalTimes, parts]]
+]
+
+wlExprToCoreIn[environment_, revVarMap_, Integers, Times[-1, x_]] := With[
+	{cx = wlExprToCoreIn[environment, revVarMap, Integers, x]},
+	If[cx === $Failed, $Failed, coreIntegerNegation[cx]]
+]
+
+wlExprToCoreIn[environment_, revVarMap_, Integers, Times[a_, b__]] := With[
+	{parts = wlExprToCoreIn[environment, revVarMap, Integers, #] & /@ {a, b}},
+	If[MemberQ[parts, $Failed], $Failed, Fold[coreIntegerMultiplication, parts]]
+]
+
+wlExprToCoreIn[environment_, revVarMap_, NonNegativeIntegers, Power[a_, k_Integer?NonNegative]] := With[
+	{ca = wlExprToCoreIn[environment, revVarMap, NonNegativeIntegers, a]},
+	If[ca === $Failed, $Failed, coreNaturalPower[ca, naturalLiteral[k]]]
+]
+
+(* the remainder by a number, where the environment declares it: Mod of natural numbers, "integerMod" of integers *)
+wlExprToCoreIn[environment_, revVarMap_, domain : NonNegativeIntegers | Integers, Mod[a_, m_Integer?Positive]] := With[
+	{
+		ca = wlExprToCoreIn[environment, revVarMap, domain, a],
+		cm = wlExprToCoreIn[environment, revVarMap, domain, m],
+		name = If[domain === NonNegativeIntegers, HoldComplete[Mod], HoldComplete["integerMod"]]
+	},
+	If[ca === $Failed || cm === $Failed || ! constantDeclaredQ[environment, name], $Failed, makeApplication[coreConstant[name], {ca, cm}]]
+]
+
+wlExprToCoreIn[_, _, _, _] := $Failed
+
+(* Search of instances, as the Wolfram Language computes them: the leading binders of natural numbers and integers of a
+   universal statement take small values, the smallest first, and its body is evaluated, each constant named by a
+   function of the language called by that name (instanceTruth). The instances it finds false are counterexamples to
+   try in the kernel, at most three; the instances it finds true are the evidence. Untrusted: the kernel decides each
+   counterexample again, and evidence proves nothing. *)
+instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := Module[{unpacked, ids, context, domains, variables, body},
+	unpacked = peelLeadingDataBinders[environment, <||>, coreStmt];
+	ids = unpacked["VariableIds"];
+	context = unpacked["Context"];
+	domains = Map[Function[id, numberDomainExtended[environment, context, context[id]["Type"]]], ids];
+	body = If[ ids === {} || Length[ids] > 4 || ! SubsetQ[{NonNegativeIntegers, Integers}, domains],
+		$Failed,
+		Block[{$namedCalls = True}, corePropToWolfram[environment, context, AssociationThread[ids, Table[Subscript[\[FormalX], k], {k, Length[ids]}]], unpacked["Body"]]]
+	];
+	If[ body === $Failed,
+		<|"Domains" -> domains, "Counterexamples" -> {}, "Checked" -> 0, "Bound" -> 0|>,
+		variables = Table[Subscript[\[FormalX], k], {k, Length[ids]}];
+		With[{tuples = instanceTuples[domains, count]},
+			Module[{counterexamples = {}, checked = 0},
+				TimeConstrained[
+					Catch[Scan[
+						Function[values, Replace[instanceTruth[body, variables, values], {
+							False :> (AppendTo[counterexamples, values]; If[Length[counterexamples] >= 3, Throw[Null, instanceSearch]]),
+							True :> checked++,
+							_ :> Null
+						}]],
+						tuples
+					], instanceSearch],
+					timeLimit
+				];
+				<|"Domains" -> domains, "Counterexamples" -> counterexamples, "Checked" -> checked, "Bound" -> Max[Abs[Flatten[tuples]]]|>
+			]
+		]
+	]
+]
+
+(* the body's value at the values: the variables replaced, then each named call made; True, False, or what it gives
+   where it is neither, as an unevaluated call *)
+instanceTruth[body_, variables_List, values_List] := Quiet[TimeConstrained[
+	ReplaceAll[ReplaceAll[body, Thread[variables -> values]], namedCall[HoldComplete[function_]][arguments___] :> function[arguments]],
+	0.5,
+	$Aborted
+]]
+
+(* about count tuples of values, the smallest first: the natural numbers from 0, the integers 0, 1, -1, 2, -2, ... *)
+instanceTuples[domains_List, count_Integer] := With[{size = Max[2, Floor[count^(1 / Length[domains])]]},
+	SortBy[
+		Tuples[Map[Function[domain, Take[If[domain === Integers, Prepend[Riffle[Range[size], -Range[size]], 0], Range[0, size]], UpTo[size]]], domains]],
+		{Max[Abs[#]] &, Total[Abs[#]] &, Count[#, _?Negative] &}
+	]
+]
+
+(* the core literal of a value in its domain *)
+instanceLiteral[NonNegativeIntegers, value_Integer] := naturalLiteral[value]
+instanceLiteral[Integers, value_Integer] := coreIntegerLiteral[value]

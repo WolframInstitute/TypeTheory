@@ -1,0 +1,189 @@
+(* ::Package:: *)
+
+(* Tests for Superfunctions/Saturation.wl: the saturation by the environment's theorems, through TypeTheoryDetermine. *)
+
+PacletDirectoryLoad[Directory[]]
+
+Needs["WolframInstitute`TypeTheory`"]
+
+(* Helper verifying that a returned proof is accepted as a real TypeTheoryTheorem by the trusted kernel *)
+theoremAcceptedQ[env_, proof_TypeTheoryProof] :=
+	! FailureQ[TypeTheoryEnvironment[env, {TypeTheoryTheorem["checkedSuperfunctionTheorem", proof]}]]
+theoremAcceptedQ[___] := False
+
+
+(* a congruence of the number-theory environment, written as PureMath's CongruentQ reads *)
+congruences = TypeTheoryEnvironment["NumberTheory", {
+	TypeTheoryDefinition["congruent", Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, NonNegativeIntegers]}, m > 0 && Divisible[a - b, m]]]
+}]
+
+(* Fermat's little theorem as an outline of statements, each proved by Determine from those before it, which the
+   environment assumes: Pascal's rule for the partial sums of (a + 1)^n, the binomial theorem, the sums below a prime,
+   the freshman's dream and Fermat's little theorem; the library has the Binomial identities and the cancellation of a
+   unit by a prime, by which a prime divides C(p, k + 1). The freshman's dream splits the prime into q + 1, and the
+   binomial theorem rewrites (a + 1)^q (a + 1), the one form of (a + 1)^(q + 1), before the remainder of a product
+   splits it; Binomial[q + 1, q + 1] == 1 reduces before Pascal's rule expands it. *)
+fermatVocabulary = TypeTheoryEnvironment["NumberTheory", {
+	TypeTheoryDefinition["binomialSum", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			Binomial[n, 0] a^0,
+			Function[{Typed[j, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, s + Binomial[n, j + 1] a^(j + 1)],
+			m
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]]
+}]
+
+fermatSteps = TypeTheoryEnvironment[fermatVocabulary, {
+	TypeTheoryTheorem["binomialSumSuccessor", TypeTheoryProof[
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, "binomialSum"[n, a, m + 1] == "binomialSum"[n, a, m] + Binomial[n, m + 1] a^(m + 1)],
+		fermatVocabulary,
+		{"Introduce"[n, a, m], "Reflexivity"}
+	]],
+	TypeTheoryAxiom["binomialSumPascal", ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, "binomialSum"[n + 1, a, m + 1] == "binomialSum"[n, a, m + 1] + a "binomialSum"[n, a, m]]],
+	TypeTheoryAxiom["binomialTheorem", ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, (a + 1)^n == "binomialSum"[n, a, n]]],
+	TypeTheoryAxiom["primeDividesBinomial", ForAll[{Typed[p, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[k + 1 < p, Mod[Binomial[p, k + 1], p] == 0]]]],
+	TypeTheoryAxiom["binomialSumBelowPrime", ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[m < p, Mod["binomialSum"[p, a, m], p] == 1]]]],
+	TypeTheoryAxiom["freshmansDream", ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[(a + 1)^p, p] == Mod[a^p + 1, p]]]]
+}]
+
+(* induction for every value of another variable, with a split in its step: choose[n, k], Pascal's rule by recursion on
+   k first, is 0 above n, by induction on n for every k, at k the cases 0 and j + 1 and the hypothesis at j and j + 1;
+   and choose[n, 1] == n, where Pascal's rule choose[n + 1, k + 1] matches choose[n + 1, 1] with k == 0 *)
+chooseDefined = TypeTheoryEnvironment["Integers", {
+	TypeTheoryDefinition["choose", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[j, NonNegativeIntegers]}, 1],
+			Function[{Typed[i, NonNegativeIntegers], Typed[c, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[j, NonNegativeIntegers]},
+				InductiveRecursor[NonNegativeIntegers][Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers], 0, Function[{Typed[m, NonNegativeIntegers], Typed[r, NonNegativeIntegers]}, c[m] + r], j]
+			]],
+			k
+		][n]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]]
+}]
+
+chooseRules = TypeTheoryEnvironment[chooseDefined, {
+	TypeTheoryTheorem["chooseZero", TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, "choose"[n, 0] == 1], chooseDefined, {"Introduce"[n], "Reflexivity"}]],
+	TypeTheoryTheorem["chooseZeroSuccessor", TypeTheoryProof[ForAll[{Typed[k, NonNegativeIntegers]}, "choose"[0, k + 1] == 0], chooseDefined, {"Introduce"[k], "Reflexivity"}]],
+	TypeTheoryTheorem["choosePascal", TypeTheoryProof[
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, "choose"[n + 1, k + 1] == "choose"[n, k] + "choose"[n, k + 1]],
+		chooseDefined,
+		{"Introduce"[n, k], "Reflexivity"}
+	]]
+}]
+
+
+(* the prover takes instances of the environment's theorems at the statement's subterms as hypotheses: the remainder of
+   a sum, Mod[a + c, s] == Mod[Mod[a, s] + Mod[c, s], s] of "remainderAddition", proves that a congruence respects sums,
+   and the proof is a theorem of the environment; the integers' environment, without those theorems, proves nothing *)
+VerificationTest[
+	{
+		With[
+			{result = TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a + c, s] == Mod[b + c, s]]]], congruences, ProgressReporting -> False]},
+			{result["Status"], theoremAcceptedQ[congruences, result["Proof"]]}
+		],
+		TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a + c, s] == Mod[b + c, s]]]], TypeTheoryEnvironment["Integers"], ProgressReporting -> False]["Status"]
+	},
+	{{"Proved", True}, "Undetermined"},
+	TestID -> "Determine-proves-that-a-congruence-respects-sums-from-the-environment's-theorems"
+]
+
+(* backward: the conclusion Mod[n, s] == r of "remainderUnique" matches the target, and the quotient q, which no subterm
+   shows, is solved from its premise n == s q + r: Quotient[n, s] + 1 for Mod[n + s, s], b + Quotient[a, s] for
+   Mod[a + s b, s]; of "quotientUnique" the remainder Mod[n, s] *)
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[congruences, result["Proof"]]}],
+		{
+			TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[n + s, s] == Mod[n, s]]], congruences, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[a + s b, s] == Mod[a, s]]], congruences, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Quotient[n + s, s] == Quotient[n, s] + 1]], congruences, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 3],
+	TestID -> "Determine-proves-remainders-and-quotients-by-uniqueness-with-the-quotient-solved"
+]
+
+(* induction with the environment's theorems: in the step of the exponent, a^(n + 1) is a^n a, and the remainder of
+   products with the induction hypothesis closes it; the power law also rewrites by "remainderIdempotent" at
+   Mod[Mod[a, s], s], which only an instance's right side shows; TimeConstraint scales the proof's slice *)
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[congruences, result["Proof"]]}],
+		{
+			TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a^n, s] == Mod[b^n, s]]]], congruences, TimeConstraint -> 45, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Mod[a^n, s] == Mod[Mod[a, s]^n, s]]], congruences, TimeConstraint -> 45, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 2],
+	TestID -> "Determine-proves-the-power-laws-of-Mod-by-induction-with-the-environment's-theorems"
+]
+
+(* the congruence as PureMath writes CongruentQ, m > 0 && Divisible[a - b, m], is an equivalence and respects sums,
+   products and powers: its conjunctions split, the casts of x + z folded into one, "equalRemaindersOfDivisible" at the
+   hypothesis and "divisibleOfEqualRemainders" backward at the target, whose premise of remainders the prover proves
+   again, by induction for the power *)
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[congruences, result["Proof"]]}],
+		{
+			TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies["congruent"[x, y, m], "congruent"[y, x, m]]], congruences, TimeConstraint -> 45, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[z, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies["congruent"[x, y, m], Implies["congruent"[y, z, m], "congruent"[x, z, m]]]], congruences, TimeConstraint -> 45, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[z, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies["congruent"[x, y, m], "congruent"[x + z, y + z, m]]], congruences, TimeConstraint -> 45, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[z, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies["congruent"[x, y, m], "congruent"[x z, y z, m]]], congruences, TimeConstraint -> 45, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies["congruent"[x, y, m], "congruent"[x^n, y^n, m]]], congruences, TimeConstraint -> 45, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 5],
+	TestID -> "Determine-proves-that-CongruentQ-is-a-congruence"
+]
+
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[fermatSteps, result["Proof"]]}],
+		{
+			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[k + 1 < p, Mod[Binomial[p, k + 1], p] == 0]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[m < p, Mod["binomialSum"[p, a, m], p] == 1]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[(a + 1)^p, p] == Mod[a^p + 1, p]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[a^p, p] == Mod[a, p]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 4],
+	TestID -> "Determine-proves-each-step-of-Fermat's-little-theorem-from-those-before"
+]
+
+(* by contradiction: a negated target is a hypothesis with False as the target, and an instance's conclusion meets the
+   negation of a hypothesis, or its disjuncts each do, as Euclid's lemma's against Not[Mod[a, p] == 0] and
+   Not[Mod[b, p] == 0]; an order by its totality, the other case refuted so, as k <= n where Binomial[n, k] is not 0, since
+   n < k makes it 0 by "binomialVanishes" *)
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[TypeTheoryEnvironment["NumberTheory"], result["Proof"]]}],
+		{
+			TypeTheoryDetermine[
+				ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[Not[Mod[a, p] == 0], Implies[Not[Mod[b, p] == 0], Not[Mod[a b, p] == 0]]]]],
+				"NumberTheory",
+				TimeConstraint -> 30,
+				ProgressReporting -> False
+			],
+			TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[Not[Binomial[n, k] == 0], k <= n]], "NumberTheory", TimeConstraint -> 30, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 2],
+	TestID -> "Determine-proves-by-contradiction-and-by-the-totality-of-an-order"
+]
+
+VerificationTest[
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[chooseRules, result["Proof"]]}],
+		{
+			TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[n < k, "choose"[n, k] == 0]], chooseRules, TimeConstraint -> 60, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, "choose"[n, 1] == n], chooseRules, TimeConstraint -> 60, ProgressReporting -> False]
+		}
+	],
+	ConstantArray[{"Proved", True}, 2],
+	TestID -> "Determine-proves-by-induction-for-every-k-with-a-split-and-matches-a-number-as-a-successor"
+]

@@ -1,0 +1,117 @@
+(* ::Package:: *)
+
+(* Tests for Superfunctions/Consequences.wl: TypeTheoryConsequences. *)
+
+PacletDirectoryLoad[Directory[]]
+
+Needs["WolframInstitute`TypeTheory`"]
+
+prelude = TypeTheoryEnvironment["Prelude"]
+constructive = TypeTheoryEnvironment["Constructive"]
+
+(* Helper verifying that a returned proof is accepted as a real TypeTheoryTheorem by the trusted kernel *)
+theoremAcceptedQ[env_, proof_TypeTheoryProof] :=
+	! FailureQ[TypeTheoryEnvironment[env, {TypeTheoryTheorem["checkedSuperfunctionTheorem", proof]}]]
+theoremAcceptedQ[___] := False
+
+
+VerificationTest[
+	With[{res = TypeTheoryConsequences[ForAll[{Typed[n, NonNegativeIntegers]}, n^2 <= 2^n], prelude]},
+		{
+			Length[res],
+			First[res]["Consequence"],
+			First[res]["Inconsistent"],
+			theoremAcceptedQ[prelude, First[res]["Proof"]]
+		}
+	],
+	{1, TypeTheoryTerm[False, prelude], True, True},
+	TestID -> "Consequences-short-circuits-to-False-on-inconsistent-proposition"
+]
+
+VerificationTest[
+	With[{envF = TypeTheoryEnvironment[prelude, {TypeTheoryAxiom[involFn, NonNegativeIntegers -> NonNegativeIntegers]}]},
+		With[{res = TypeTheoryConsequences[ForAll[{Typed[x, NonNegativeIntegers]}, involFn[involFn[x]] == x], envF, TimeConstraint -> 30]},
+			{
+				Length[res] >= 3,
+				AllTrue[res, Function[item, TrueQ[item["Verified"]] && theoremAcceptedQ[envF, item["Proof"]]]],
+				AnyTrue[Lookup[res, "Consequence"], Function[c, DefinitionallyEqualQ[c, TypeTheoryTerm[ForAll[{Typed[y, NonNegativeIntegers]}, Exists[{Typed[x, NonNegativeIntegers]}, involFn[x] == y]], envF]]]],
+				AnyTrue[Lookup[res, "Consequence"], Function[c, DefinitionallyEqualQ[c, TypeTheoryTerm[ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers]}, Implies[involFn[x] == involFn[y], x == y]], envF]]]],
+				AnyTrue[Lookup[res, "Consequence"], Function[c, DefinitionallyEqualQ[c, TypeTheoryTerm[ForAll[{Typed[x, NonNegativeIntegers]}, involFn[involFn[involFn[x]]] == involFn[x]], envF]]]]
+			}
+		]
+	],
+	{True, True, True, True, True},
+	TestID -> "Consequences-derives-injectivity-and-surjectivity-from-involution"
+]
+
+VerificationTest[
+	With[
+		{
+			envXY = TypeTheoryEnvironment[prelude, {
+				TypeTheoryAxiom[xCircle, NonNegativeIntegers],
+				TypeTheoryAxiom[yCircle, NonNegativeIntegers]
+			}]
+		},
+		With[{res = TypeTheoryConsequences[xCircle^2 + yCircle^2 == 25, envXY]},
+			{
+				Length[res] >= 2,
+				AllTrue[res, Function[item, TrueQ[item["Verified"]] && theoremAcceptedQ[envXY, item["Proof"]]]],
+				MemberQ[Lookup[res, "Consequence"], TypeTheoryTerm[xCircle <= 5, envXY]],
+				MemberQ[Lookup[res, "Consequence"], TypeTheoryTerm[yCircle <= 5, envXY]]
+			}
+		]
+	],
+	{True, True, True, True},
+	TestID -> "Consequences-projects-tight-bounds-from-circle-equation"
+]
+
+VerificationTest[
+	With[{res = TypeTheoryConsequences[ForAll[{Typed[p, TypeUniverse[0]]}, Or[p, Not[p]]], constructive]},
+		{
+			Length[res] >= 3,
+			AllTrue[res, Function[item, TrueQ[item["Verified"]] && theoremAcceptedQ[constructive, item["Proof"]]]],
+			AnyTrue[Lookup[res, "Consequence"], Function[c, DefinitionallyEqualQ[c, TypeTheoryTerm[ForAll[{Typed[p, TypeUniverse[0]]}, Implies[Not[Not[p]], p]], constructive]]]],
+			AnyTrue[Lookup[res, "Consequence"], Function[c, DefinitionallyEqualQ[c, TypeTheoryTerm[ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Implies[Implies[Implies[p, q], p], p]], constructive]]]],
+			AnyTrue[Lookup[res, "Consequence"], Function[c, DefinitionallyEqualQ[c, TypeTheoryTerm[ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Implies[Implies[Not[q], Not[p]], Implies[p, q]]], constructive]]]]
+		}
+	],
+	{True, True, True, True, True},
+	TestID -> "Consequences-derives-classical-principles-from-excluded-middle-in-Constructive"
+]
+
+VerificationTest[
+	With[
+		{
+			envAB = TypeTheoryEnvironment[prelude, {
+				TypeTheoryAxiom[aOrd, NonNegativeIntegers],
+				TypeTheoryAxiom[bOrd, NonNegativeIntegers]
+			}]
+		},
+		With[{res = TypeTheoryConsequences[And[aOrd <= bOrd, bOrd <= aOrd], envAB]},
+			{
+				MemberQ[Lookup[res, "Consequence"], TypeTheoryTerm[aOrd == bOrd, envAB]],
+				AllTrue[res, Function[item, TrueQ[item["Verified"]] && theoremAcceptedQ[envAB, item["Proof"]]]]
+			}
+		]
+	],
+	{True, True},
+	TestID -> "Consequences-forward-chains-antisymmetry-to-equality"
+]
+
+(* a universal statement with a decidable premise, specialized where the premise holds: of an even period, the period 2,
+   the period 0 dropped as trivial *)
+VerificationTest[
+	With[{consequences = TypeTheoryConsequences[
+		ForAll[{n, x}, Implies[Divisible[n, 2], periodicFunction[n + x] == periodicFunction[x]]],
+		TypeTheoryEnvironment["NumberTheory", {TypeTheoryAxiom[periodicFunction, NonNegativeIntegers -> NonNegativeIntegers]}],
+		TimeConstraint -> 60,
+		ProgressReporting -> False
+	]},
+		Map[
+			Function[item, Replace[item["Consequence"], TypeTheoryTerm[term_, ___] :> HoldForm[term]]],
+			Select[consequences, Function[item, item["Method"] === "PremiseSpecialization"]]
+		]
+	],
+	{HoldForm[ForAll[{Typed[x, NonNegativeIntegers]}, periodicFunction[2 + x] == periodicFunction[x]]]},
+	TestID -> "Consequences-specializes-a-decidable-premise-where-it-holds"
+]

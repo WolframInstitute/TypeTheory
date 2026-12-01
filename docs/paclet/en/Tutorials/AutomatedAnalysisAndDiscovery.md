@@ -16,7 +16,7 @@ This tutorial explains how each superfunction works under the hood, why every re
 
 ## Architecture and the Trust Boundary
 
-TypeTheory keeps its trusted kernel small. Only the core checking files listed in `` WolframInstitute`TypeTheory`PackageScope`$trustedSources `` decide whether a term is well typed and whether a proof term inhabits its statement. All four superfunctions live in untrusted code (`Proofs/Superfunctions.wl`), alongside tactics and elaboration:
+TypeTheory keeps its trusted kernel small. Only the core checking files listed in `` WolframInstitute`TypeTheory`PackageScope`$trustedSources `` decide whether a term is well typed and whether a proof term inhabits its statement. All four superfunctions live in untrusted code (the files of `Superfunctions/`), alongside tactics and elaboration:
 
 ```wl
 FreeQ[WolframInstitute`TypeTheory`PackageScope`$trustedSources, s_String /; StringContainsQ[s, "Superfunctions"]]

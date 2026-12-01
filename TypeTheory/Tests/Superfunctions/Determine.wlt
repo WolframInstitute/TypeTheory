@@ -1,0 +1,153 @@
+(* ::Package:: *)
+
+(* Tests for Superfunctions/Determine.wl: TypeTheoryDetermine. *)
+
+PacletDirectoryLoad[Directory[]]
+
+Needs["WolframInstitute`TypeTheory`"]
+
+prelude = TypeTheoryEnvironment["Prelude"]
+constructive = TypeTheoryEnvironment["Constructive"]
+integers = TypeTheoryEnvironment["Integers"]
+
+(* Helper verifying that a returned proof is accepted as a real TypeTheoryTheorem by the trusted kernel *)
+theoremAcceptedQ[env_, proof_TypeTheoryProof] :=
+	! FailureQ[TypeTheoryEnvironment[env, {TypeTheoryTheorem["checkedSuperfunctionTheorem", proof]}]]
+theoremAcceptedQ[___] := False
+
+
+(* a congruence of the number-theory environment, written as PureMath's CongruentQ reads *)
+congruences = TypeTheoryEnvironment["NumberTheory", {
+	TypeTheoryDefinition["congruent", Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, NonNegativeIntegers]}, m > 0 && Divisible[a - b, m]]]
+}]
+
+
+VerificationTest[
+	With[
+		{
+			rTrue = TypeTheoryDetermine[2 + 2 == 4, prelude],
+			rFalse = TypeTheoryDetermine[2 + 2 == 5, prelude]
+		},
+		{
+			rTrue["Status"], rTrue["ComputationallyDecidable"], rTrue["Method"], theoremAcceptedQ[prelude, rTrue["Proof"]],
+			rFalse["Status"], rFalse["ComputationallyDecidable"], rFalse["Method"], theoremAcceptedQ[prelude, rFalse["Proof"]]
+		}
+	],
+	{"Proved", True, "Decide", True, "Refuted", True, "Decide", True},
+	TestID -> "Determine-decides-closed-decidable-propositions-with-kernel-proofs"
+]
+
+VerificationTest[
+	With[{r = TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, n^2 <= 2^n], prelude]},
+		{r["Status"], r["Counterexample"], r["Method"], theoremAcceptedQ[prelude, r["Proof"]]}
+	],
+	{"Refuted", <|"n" -> 3|>, "Counterexample", True},
+	TestID -> "Determine-refutes-false-universal-conjecture-with-counterexample"
+]
+
+VerificationTest[
+	With[
+		{
+			rInd = TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, 0 + n == n], prelude],
+			rInt = TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x <= y, x <= y + 1]], integers]
+		},
+		{
+			rInd["Status"], theoremAcceptedQ[prelude, rInd["Proof"]],
+			rInt["Status"], theoremAcceptedQ[integers, rInt["Proof"]]
+		}
+	],
+	{"Proved", True, "Proved", True},
+	TestID -> "Determine-proves-inductive-natural-and-integer-linear-theorems"
+]
+
+VerificationTest[
+	With[{r = TypeTheoryDetermine[ForAll[{Typed[p, TypeUniverse[0]]}, Implies[Not[Not[p]], p]], constructive]},
+		{
+			r["Status"],
+			r["Details"]["ClassicallyProvable"],
+			Length[r["Details"]["RequiredAxioms"]] > 0,
+			theoremAcceptedQ[prelude, r["Details"]["ClassicalProof"]]
+		}
+	],
+	{"Undetermined", True, True, True},
+	TestID -> "Determine-reports-Undetermined-and-classical-axiom-gap-in-Constructive"
+]
+
+VerificationTest[
+	With[{envF = TypeTheoryEnvironment[prelude, {TypeTheoryAxiom[opaqueInv, NonNegativeIntegers -> NonNegativeIntegers]}]},
+		With[{r = TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers]}, opaqueInv[opaqueInv[x]] == x], envF]},
+			{
+				r["Status"],
+				r["Method"],
+				theoremAcceptedQ[envF, r["Models"]["TrueModel"]["Proof"]],
+				theoremAcceptedQ[envF, r["Models"]["FalseModel"]["Proof"]]
+			}
+		]
+	],
+	{"Independent", "CertifiedModelIndependence", True, True},
+	TestID -> "Determine-certifies-independence-via-kernel-checked-models-for-opaque-function"
+]
+
+VerificationTest[
+	With[
+		{
+			envMagma = TypeTheoryEnvironment[prelude, {
+				TypeTheoryAxiom[magmaCarrier, TypeUniverse[1]],
+				TypeTheoryAxiom[magmaOp, magmaCarrier -> magmaCarrier -> magmaCarrier]
+			}]
+		},
+		With[{r = TypeTheoryDetermine[ForAll[{Typed[x, magmaCarrier], Typed[y, magmaCarrier]}, magmaOp[x, y] == magmaOp[y, x]], envMagma]},
+			{
+				r["Status"],
+				r["Method"],
+				theoremAcceptedQ[envMagma, r["Models"]["TrueModel"]["Proof"]],
+				theoremAcceptedQ[envMagma, r["Models"]["FalseModel"]["Proof"]]
+			}
+		]
+	],
+	{"Independent", "CertifiedModelIndependence", True, True},
+	TestID -> "Determine-certifies-independence-over-opaque-carrier-via-finite-models"
+]
+
+VerificationTest[
+	With[{term = TypeTheoryTerm[2 + 3 == 5, prelude]},
+		TypeTheoryDetermine[term]["Status"]
+	],
+	"Proved",
+	TestID -> "Determine-accepts-a-TypeTheoryTerm-in-its-own-environment"
+]
+
+(* the naive conjecture that every modulus behaves as a prime is refuted at its smallest counterexample, by an instance
+   the search finds false and the kernel decides, premise by premise; the refutation is a theorem *)
+VerificationTest[
+	With[{result = TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[1 <= n, "congruent"[a^n, a, n]]], congruences, ProgressReporting -> False]},
+		{result["Status"], result["Counterexample"], result["Method"], theoremAcceptedQ[congruences, result["Proof"]]}
+	],
+	{"Refuted", <|"n" -> 4, "a" -> 2|>, "InstanceSearch", True},
+	TestID -> "Determine-refutes-the-naive-Fermat-conjecture-at-4-by-instance-search"
+]
+
+(* a guard too weak is refuted too: the odd moduli fail at 9 *)
+VerificationTest[
+	TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[n >= 3 && OddQ[n], "congruent"[a^n, a, n]]], congruences, ProgressReporting -> False]["Counterexample"],
+	<|"n" -> 9, "a" -> 2|>,
+	TestID -> "Determine-refutes-the-odd-guard-at-9"
+]
+
+(* Fermat's little theorem, out of the heuristics' reach, is undetermined with the evidence of the instances it holds on,
+   PrimeQ evaluated by its name *)
+VerificationTest[
+	With[{result = TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], "congruent"[a^p, a, p]]], congruences, ProgressReporting -> False]},
+		{result["Status"], Lookup[Lookup[result["Details"], "Evidence", <||>], "Checked", 0] > 100}
+	],
+	{"Undetermined", True},
+	TestID -> "Determine-leaves-Fermat's-theorem-undetermined-with-evidence"
+]
+
+(* the libraries' remainder at a divisor 0 is the dividend, also where the search puts the 0 in after translating: the
+   bound on the remainder fails at s == 0 *)
+VerificationTest[
+	KeyTake[TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Mod[n, s] < s], congruences, ProgressReporting -> False], {"Status", "Counterexample"}],
+	<|"Status" -> "Refuted", "Counterexample" -> <|"n" -> 0, "s" -> 0|>|>,
+	TestID -> "Determine-refutes-the-remainder-bound-at-a-divisor-0"
+]

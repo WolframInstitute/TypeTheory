@@ -1,0 +1,456 @@
+(* ::Package:: *)
+
+(*
+The environment's theorems as the saturation uses them: each theorem's shape (its variables, premises, conclusion
+and the patterns that find it), the heads that find lemmas, the natural numbers' terms in one form, first-order
+matching, and the instances at a goal's subterms and at its target.
+*)
+
+
+(* ::Section:: *)
+(*PackageScoped*)
+
+
+PackageScoped[$arithmeticHeads]
+PackageScoped[backwardInstances]
+PackageScoped[coreMatch]
+PackageScoped[environmentLemmas]
+PackageScoped[goalCandidates]
+PackageScoped[instanceOf]
+PackageScoped[lemmaInstances]
+PackageScoped[$localLemmas]
+PackageScoped[localLemmas]
+PackageScoped[naturalNormalized]
+PackageScoped[numericOperationHeadQ]
+PackageScoped[$saturationLocalLemmas]
+PackageScoped[$triggerEnvironment]
+PackageScoped[triggerHeadQ]
+
+
+(* ::Section:: *)
+(*Usage Messages*)
+
+
+$arithmeticHeads::usage = "$arithmeticHeads is the list of the constants that find no lemma: arithmetic, comparisons, connectives and equality."
+backwardInstances::usage = "backwardInstances[environment, target, candidates] gives the instances of the environment's theorems whose conclusion matches target, an unknown the match leaves open solved by algebra or taken from the candidate terms.\n\
+backwardInstances[environment, target] takes no candidates."
+coreMatch::usage = "coreMatch[pattern, term, variables, binding] gives the binding, id -> term, that extends binding and makes pattern, its free variables variables, equal to term, or None."
+environmentLemmas::usage = "environmentLemmas[environment] gives the shapes of the environment's theorems that the saturation uses, <|\"Name\", \"Variables\", \"Slots\", \"Premises\", \"Conclusion\", \"Patterns\", \"Rewrites\", ...|>, and of $localLemmas, computed once for each environment."
+goalCandidates::usage = "goalCandidates[environment, context, target, premises] gives the terms of a goal an unknown of a backward instance may stand for, six at most: the sums of a variable and a number in target, then its natural variables.\n\
+goalCandidates[environment, context, target] takes no premises."
+instanceOf::usage = "instanceOf[lemma, binding] gives the instance of the theorem shape lemma at the binding, <|\"Lemma\", \"Rewrites\", \"SelfFeeding\", \"Slots\", \"Premises\", \"Conclusion\"|>, or None for a binding None."
+lemmaInstances::usage = "lemmaInstances[environment, terms] gives the distinct instances of the environment's theorems at the subterms of the terms, found by the theorems' patterns."
+$localLemmas::usage = "$localLemmas is the list of the shapes of the hypotheses of the statement being saturated that are theorems themselves, an implication or a universal statement."
+localLemmas::usage = "localLemmas[environment, context, hypothesisIds, premises] gives the shapes of the premises that are implications or universal statements, named by their hypotheses' free variables; none where $saturationLocalLemmas is False."
+naturalNormalized::usage = "naturalNormalized[term] gives term with its natural number terms in one form, equal by computation: 0 for \"zero\", x + 1 for a successor, sums of numbers folded and numbers outside, a power by a successor as the product it is defined as."
+numericOperationHeadQ::usage = "numericOperationHeadQ[name] gives True if name is an operation of the integers or the rationals named by a string, as \"rationalSubtraction\"."
+$saturationLocalLemmas::usage = "$saturationLocalLemmas is True where the hypotheses that are implications or universal statements are used as theorems; False in the provers' early saturation."
+$triggerEnvironment::usage = "$triggerEnvironment is the environment the saturation works in, whose definitions named by strings are heads that find lemmas, or None."
+triggerHeadQ::usage = "triggerHeadQ[head] gives True if the core constant head finds lemmas: not one of $arithmeticHeads, and where named by a string, a definition of $triggerEnvironment."
+
+
+(* ::Section:: *)
+(*Function Definitions*)
+
+
+(* The instances of the environment's theorems at the terms' subterms, distinct: each <|"Lemma" -> name, "Slots" ->
+   {{"Data", term} | {"Premise", k}, ...}, "Premises" -> {premise, ...}, "Conclusion" -> conclusion|> *)
+lemmaInstances[environment_, terms_List] := With[
+	{
+		sites = triggerSites[terms],
+		(* the applications of arithmetic, for the theorems that rewrite by a left side of arithmetic *)
+		arithmeticSites = If[ AnyTrue[environmentLemmas[environment], Function[lemma, TrueQ[lemma["Arithmetic"]]]],
+			DeleteDuplicates[Cases[terms, site_application /; arithmeticSiteQ[site] && looseBoundRange[site] == 0, {0, Infinity}]],
+			{}
+		]
+	},
+	DeleteDuplicatesBy[
+		Catenate[Map[
+			Function[lemma, Catenate[Map[
+				Function[pattern, DeleteCases[Map[Function[site, instanceOf[lemma, coreMatch[pattern, site, lemma["Variables"], <||>]]], If[TrueQ[lemma["Arithmetic"]] && arithmeticSiteQ[pattern], arithmeticSites, sites]], None]],
+				lemma["Patterns"]
+			]]],
+			environmentLemmas[environment]
+		]],
+		Function[instance, instance["Conclusion"]]
+	]
+]
+
+instanceOf[_, None] := None
+instanceOf[lemma_Association, binding_Association] := <|
+	"Lemma" -> lemma["Name"],
+	"Rewrites" -> TrueQ[Lookup[lemma, "Rewrites", False]],
+	"SelfFeeding" -> TrueQ[Lookup[lemma, "SelfFeeding", False]],
+	"Slots" -> Map[Replace[{{"Data", id_} :> {"Data", binding[id]}, other_ :> other}], lemma["Slots"]],
+	"Premises" -> Map[Function[premise, naturalNormalized[boundTerm[premise, binding]]], lemma["Premises"]],
+	"Conclusion" -> naturalNormalized[boundTerm[lemma["Conclusion"], binding]]
+|>
+
+(* the term with the binding's values for its free variables: rules with values, since a delayed rule's right side
+   stays unevaluated inside the held application *)
+boundTerm[term_, binding_Association] := ReplaceAll[term, KeyValueMap[Function[{id, value}, freeVariable[id] -> value], binding]]
+
+(* first-order matching of a pattern, its variables free variables of the lemma, against a term: the binding, or None *)
+coreMatch[_, _, _, None] := None
+coreMatch[freeVariable[id_], term_, variables_List, binding_Association] /; MemberQ[variables, id] := Which[
+	! KeyExistsQ[binding, id], Append[binding, id -> term],
+	binding[id] === term, binding,
+	True, None
+]
+
+(* a power by a variable matches the product a power by a successor is, b^e b, the variable bound to e + 1: the
+   binomial theorem's (a + 1)^n at the (a + 1)^q (a + 1) that (a + 1)^(q + 1) is in the natural numbers' one form *)
+coreMatch[
+	application[application[constantReference[HoldComplete[Power], _], base_], freeVariable[exponent_]],
+	application[application[constantReference[HoldComplete[Times], _], application[application[constantReference[HoldComplete[Power], _], termBase_], termExponent_]], repeated_],
+	variables_,
+	binding_Association
+] /; MemberQ[variables, exponent] && termBase === repeated := coreMatch[
+	freeVariable[exponent],
+	coreNaturalPlus[termExponent, Construct[naturalLiteral, 1]],
+	variables,
+	coreMatch[base, termBase, variables, binding]
+]
+
+(* a sum with a number matches a number at least as large, its other summand bound to the difference: Pascal's rule's
+   Binomial[n + 1, k + 1] at Binomial[n + 1, 1], k bound to 0 *)
+coreMatch[
+	application[application[constantReference[HoldComplete[Plus], _], pattern_], naturalLiteral[c_Integer]],
+	naturalLiteral[m_Integer],
+	variables_,
+	binding_Association
+] /; m >= c := coreMatch[pattern, Construct[naturalLiteral, m - c], variables, binding]
+
+(* and a sum with a larger number, its other summand bound to the term plus the difference: k + 1 at x + 2, k bound to
+   x + 1, so that Pascal's rule meets Binomial[n + 2, j + 2] *)
+coreMatch[
+	application[application[constantReference[HoldComplete[Plus], _], pattern_], naturalLiteral[c_Integer]],
+	application[application[constantReference[HoldComplete[Plus], _], term_], naturalLiteral[m_Integer]],
+	variables_,
+	binding_Association
+] /; m > c := coreMatch[pattern, coreNaturalPlus[term, Construct[naturalLiteral, m - c]], variables, binding]
+
+coreMatch[application[f_, a_], application[g_, b_], variables_, binding_] := coreMatch[a, b, variables, coreMatch[f, g, variables, binding]]
+coreMatch[pattern_, term_, _, binding_] := If[pattern === term, binding, None]
+
+(* The heads that find a lemma: constants other than the arithmetic, the comparisons, the connectives and equality. A
+   constant named by a string is one where it is a definition of the environment the saturation works in
+   ($triggerEnvironment) that is no coercion and none of the integers' or rationals' arithmetic, as a definition the
+   user declares; the integers' remainder, quotient, divisibility and modular power are always. *)
+$arithmeticHeads = HoldComplete /@ Unevaluated[{Plus, Times, Power, Subtract, Minus, Equal, Unequal, LessEqual, Less, GreaterEqual, Greater, And, Or, Not, Implies}]
+
+$numericStringHeads = HoldComplete /@ {
+	"successor", "zero", "integerOfNatural", "integerAddition", "integerMultiplication", "integerSubtraction", "integerNegation", "integerPower",
+	"integerLessEqual", "integerLess", "integerGreaterEqual", "integerGreater", "rationalOfInteger", "rationalAddition", "rationalMultiplication",
+	"rationalSubtraction", "rationalDivision", "rationalNegation", "rationalPower"
+}
+
+$triggerEnvironment = None
+
+triggerHeadQ[constantReference[name_HoldComplete, _]] := ! MemberQ[$arithmeticHeads, name] && (! StringQ[First[name]] || stringTriggerQ[name])
+triggerHeadQ[_] := False
+
+stringTriggerQ[name_HoldComplete] := MemberQ[{HoldComplete["integerMod"], HoldComplete["integerQuotient"], HoldComplete["integerDivisible"], HoldComplete["integerPowerMod"]}, name] ||
+	! MemberQ[$numericStringHeads, name] && environmentDefinitionQ[$triggerEnvironment, name]
+
+(* whether the name is a definition of the environment that is no coercion, remembered for each environment and name *)
+$definitionTriggers = <||>
+
+environmentDefinitionQ[None, _] := False
+environmentDefinitionQ[environment_, name_HoldComplete] := Lookup[$definitionTriggers, Key[{environment, name}], With[
+	{answer = MatchQ[Quiet[catchKernelFailure[constantStatementRecord[environment, name]]], record_Association /; record["Kind"] === "Definition" && ! TrueQ[record["Coercion"]]]},
+	$definitionTriggers = Append[If[Length[$definitionTriggers] > 20000, <||>, $definitionTriggers], {environment, name} -> answer];
+	answer
+]]
+
+(* The natural numbers' terms in one form, the same by computation: 0 for "zero", x + 1 for a successor, and a power by a
+   successor as the product it is defined as, a^n a; the provers put targets, hypotheses and the environment's theorems
+   in it, so that a goal of an induction, with zero and successors, matches the theorems, written with 0 and n + 1 *)
+naturalNormalized[term_] := ReplaceRepeated[term, {
+	constantReference[HoldComplete["zero"], _] :> With[{zero = Construct[naturalLiteral, 0]}, zero /; True],
+	application[application[constantReference[HoldComplete[Power], _], base_], application[constantReference[HoldComplete["successor"], _], exponent_]] :>
+		With[{product = coreNaturalTimes[coreNaturalPower[base, exponent], base]}, product /; True],
+	application[application[constantReference[HoldComplete[Power], _], base_], application[application[constantReference[HoldComplete[Plus], _], exponent_], naturalLiteral[1]]] :>
+		With[{product = coreNaturalTimes[coreNaturalPower[base, exponent], base]}, product /; True],
+	application[constantReference[HoldComplete["successor"], _], argument_] :> With[{sum = coreNaturalPlus[argument, Construct[naturalLiteral, 1]]}, sum /; True],
+	(* a sum of a term and numbers is the term and one number, (x + 1) + 1 as x + 2, the one form patterns meet *)
+	application[application[constantReference[HoldComplete[Plus], _], application[application[constantReference[HoldComplete[Plus], _], x : Except[_naturalLiteral]], naturalLiteral[a_Integer]]], naturalLiteral[b_Integer]] :>
+		With[{sum = coreNaturalPlus[x, Construct[naturalLiteral, a + b]]}, sum /; True],
+	(* addition recurses on its second argument, so x + 0 is x and x + (y + c) is (x + y) + c by computation: the
+	   number outside, where a power or a definition by a successor meets it, as x^(a + (k + 1)) the step of an
+	   induction on k gives *)
+	application[application[constantReference[HoldComplete[Plus], _], x_], naturalLiteral[0]] :> x,
+	application[application[constantReference[HoldComplete[Plus], _], x_], application[application[constantReference[HoldComplete[Plus], _], y : Except[_naturalLiteral]], naturalLiteral[c_Integer]]] :>
+		With[{sum = coreNaturalPlus[coreNaturalPlus[x, y], Construct[naturalLiteral, c]]}, sum /; True],
+	(* a sum or a product of numbers is the number it computes to, 0 + 1 as 1 *)
+	application[application[constantReference[HoldComplete[Plus], _], naturalLiteral[a_Integer]], naturalLiteral[b_Integer]] :> With[{sum = Construct[naturalLiteral, a + b]}, sum /; True],
+	application[application[constantReference[HoldComplete[Times], _], naturalLiteral[a_Integer]], naturalLiteral[b_Integer]] :> With[{product = Construct[naturalLiteral, a b]}, product /; True]
+}]
+
+(* The environment's theorems that a goal can find: each <|"Name", "Variables", "Slots", "Premises", "Conclusion",
+   "Patterns"|>, its data binders free variables and its premises the propositions it assumes, its patterns the
+   applications of trigger heads in its conclusion that hold all its variables, which find it forward, and none for
+   a theorem found only backward, as "remainderUnique"; computed once for each environment, whose stores never change,
+   and none for an environment of more than 5000 constants; the cache holds the last 16 *)
+$environmentLemmas = <||>
+
+environmentLemmas[environment_] := Join[
+	Lookup[$environmentLemmas, Key[environment], With[{lemmas = lemmasOf[environment]},
+		$environmentLemmas = Append[Take[$environmentLemmas, -Min[15, Length[$environmentLemmas]]], environment -> lemmas];
+		lemmas
+	]],
+	(* and the hypotheses of the statement being saturated that are theorems themselves, an implication or a universal
+	   statement, as an induction hypothesis Implies[m < p, Mod[s[m], p] == 1] *)
+	$localLemmas
+]
+
+$localLemmas = {}
+
+(* The hypotheses that are implications or universal statements, as theorems named by their free variables; none where
+   $saturationLocalLemmas is False, as in the provers' early saturation, where an assumption's laws, commutativity and
+   associativity of an operation, made instances whose rewriting took longer than the assumption's check has *)
+$saturationLocalLemmas = True
+
+localLemmas[_, _, _, _] /; ! TrueQ[$saturationLocalLemmas] := {}
+localLemmas[environment_, context_, hypothesisIds_List, premises_List] := DeleteCases[
+	MapThread[
+		Function[{id, premise}, If[ MatchQ[weakHeadNormalForm[environment, context, premise], _dependentFunctionType],
+			Quiet[catchKernelFailure[lemmaShape[environment, freeVariable[id], premise, context, True]]],
+			None
+		]],
+		{hypothesisIds, premises}
+	],
+	None | _Failure
+]
+
+lemmasOf[environment_] := If[ environmentCount[environment] > 5000,
+	{},
+	Block[{$triggerEnvironment = environment}, DeleteCases[
+		Map[
+			Function[name, Replace[Quiet[catchKernelFailure[constantStatementRecord[environment, name]]], {
+				record_Association /; record["Kind"] === "Theorem" && record["UniverseParameters"] === {} :> lemmaShape[environment, name, record["Type"]],
+				(* an axiom that is a proposition, a hypothesis the environment assumes *)
+				record_Association /; record["Kind"] === "Axiom" && record["UniverseParameters"] === {} && TrueQ[Quiet[propositionQ[environment, <||>, record["Type"]]]] :>
+					lemmaShape[environment, name, record["Type"]],
+				_ -> None
+			}]],
+			environmentNames[environment]
+		],
+		None
+	]]
+]
+
+(* A theorem's shape, remembered by its name and statement across environments: an environment built on another, as
+   each candidate of an assumption is, has the other's theorems, and their shapes took longer to compute again than an
+   assumption's check has (2026-12-01) *)
+$lemmaShapes = <||>
+
+lemmaShape[environment_, name_, type_] := Lookup[$lemmaShapes, Key[{name, type}], With[{shape = lemmaShape[environment, name, type, <||>, False]},
+	$lemmaShapes = Append[If[Length[$lemmaShapes] > 50000, <||>, $lemmaShapes], {name, type} -> shape];
+	shape
+]]
+
+(* the shape of a theorem in a context, as a hypothesis of the goal, Implies[m < p, Mod[s[m], p] == 1] of an induction,
+   whose name is the hypothesis's free variable; a hypothesis may have no variables of its own *)
+lemmaShape[environment_, name_, type_, context_Association, local_] := Module[{telescope},
+	telescope = Replace[lemmaTelescope[environment, context, type, {}, {}, {}], shape_Association :> Join[shape, <|
+		"Premises" -> Map[naturalNormalized, shape["Premises"]],
+		"Conclusion" -> naturalNormalized[shape["Conclusion"]]
+	|>]];
+	If[ telescope === None,
+		None,
+		With[{variables = Cases[telescope["Slots"], {"Data", id_} :> id]},
+			With[{patterns = Replace[telescope["Conclusion"], {
+				(* an equation whose left side applies a lemma's head and holds every variable is found by its left side
+				   alone, the way it rewrites: Pascal's rule by Binomial[n + 1, k + 1], not by Binomial[n, k + 1], which
+				   would find an instance a level up at each *)
+				application[application[application[constantReference[HoldComplete[Equal], _], _], left_application], _] /;
+					triggerHeadQ[First[applicationSpine[left]]] && SubsetQ[DeleteDuplicates[Cases[left, freeVariable[id_] :> id, {0, Infinity}]], variables] :> {left},
+				(* and an equation of arithmetic of a theorem beyond the integers' library, its left side holding every
+				   variable and a number, as (a + 1)^n == s[n, a] or 0^n == 0: a rewrite of its own, where
+				   the library's laws of arithmetic, a + b == b + a among them, would rewrite everything *)
+				(* and by its applications of a lemma's head that hold every variable, as Binomial[n + 1, k + 1] of
+				   (k + 1) Binomial[n + 1, k + 1] == (n + 1) Binomial[n, k], found at Binomial[n + 1, j + 1] where no
+				   product shows it, an equation for the cofactor search ("PolynomialReduce") to combine *)
+				application[application[application[constantReference[HoldComplete[Equal], _], _], left_application], right_] /;
+					arithmeticRewriteQ[name, left, right, variables] :> Prepend[
+						Select[
+							DeleteDuplicates[Cases[left, site_application /; triggerHeadQ[First[applicationSpine[site]]], {1, Infinity}]],
+							Function[pattern, SubsetQ[DeleteDuplicates[Cases[pattern, freeVariable[id_] :> id, {0, Infinity}]], variables]]
+						],
+						left
+					],
+				conclusion_ :> Select[
+					DeleteDuplicates[Cases[conclusion, site_application /; triggerHeadQ[First[applicationSpine[site]]], {0, Infinity}]],
+					Function[pattern, SubsetQ[DeleteDuplicates[Cases[pattern, freeVariable[id_] :> id, {0, Infinity}]], variables]]
+				]
+			}]},
+				If[ variables === {} && ! TrueQ[local],
+					None,
+					<|
+						"Name" -> name, "Variables" -> variables, "Slots" -> telescope["Slots"], "Premises" -> telescope["Premises"], "Conclusion" -> telescope["Conclusion"], "Patterns" -> patterns,
+						(* an instance rewrites where its theorem's left side as written applies a lemma's head or is one of
+						   arithmetic that rewrites; "divisionIdentity", whose left side is its variable n, never does, though
+						   an instance's left side is Mod[a, s] where n is *)
+						(* a permutation of its variables with no premise, as commutativity op[x, y] == op[y, x], never: its
+						   instances at op[a, b] and op[b, a] would turn a term back and forth; one with a premise, as
+						   Mod[x, m] == Mod[y, m] where m divides x - y, rewrites the one way its premise holds *)
+						"Rewrites" -> MatchQ[telescope["Conclusion"], application[application[application[constantReference[HoldComplete[Equal], _], _], left_application], right_] /;
+							(triggerHeadQ[First[applicationSpine[left]]] || arithmeticRewriteQ[name, left, right, variables]) &&
+								! (telescope["Premises"] === {} && permutativeQ[left, right, variables])],
+						(* found at the applications of arithmetic rather than of lemmas' heads *)
+						"Arithmetic" -> MatchQ[telescope["Conclusion"], application[application[application[constantReference[HoldComplete[Equal], _], _], left_application], right_] /;
+							! triggerHeadQ[First[applicationSpine[left]]] && arithmeticRewriteQ[name, left, right, variables]],
+						(* a rule whose right side holds an instance of its left side, as "remainderAddition"'s
+						   Mod[Mod[a, s] + Mod[b, s], s] of Mod[a + b, s], rewrites without end where its instances are
+						   taken again at what it gives: the rewriting closure leaves it out *)
+						"SelfFeeding" -> Replace[telescope["Conclusion"], {
+							application[application[application[constantReference[HoldComplete[Equal], _], _], left_application], right_] :>
+								! FreeQ[right, site_application /; coreMatch[left, site, variables, <||>] =!= None],
+							_ -> False
+						}]
+					|>
+				]
+			]
+		]
+	]
+]
+
+(* Whether a left side of arithmetic rewrites: an application of arithmetic holding every variable and a number, of a
+   theorem beyond the integers' library, or of one of the library's laws that makes a term smaller, as 0 x == 0 and
+   1 x == x; the library's laws that do not, a + b == b + a and the successor's, never do *)
+(* An equation of the integers' or the rationals' arithmetic, named by strings, rewrites too where it makes the term
+   smaller and permutes nothing, as the rationals' (y + z) - (x + z) == y - x: their operations are no heads that find
+   lemmas, so that their laws of a ring do not rewrite everything, and such a law was found nowhere (2026-12-01). *)
+arithmeticRewriteQ[name_, left_, right_, variables_List] := ! baseTheoremQ[name] && SubsetQ[DeleteDuplicates[Cases[left, freeVariable[id_] :> id, {0, Infinity}]], variables] && Or[
+	MatchQ[First[applicationSpine[left]], constantReference[head_, _] /; MemberQ[$arithmeticHeads, head]] && ! FreeQ[left, _naturalLiteral],
+	MatchQ[First[applicationSpine[left]], constantReference[head_, _] /; numericOperationHeadQ[head]] && ! permutativeQ[left, right, variables] && Or[
+		LeafCount[right] < LeafCount[left],
+		(* or an equation that computes an operation at a natural number it recurses on, as the rationals' x^0 == 1
+		   and x^(n + 1) == x^n x *)
+		MemberQ[Rest[Last[applicationSpine[left]]], naturalLiteral[0] | application[application[constantReference[HoldComplete[Plus], _], _freeVariable], naturalLiteral[1]]]
+	]
+]
+
+(* an operation of the integers or the rationals named by a string, as "rationalSubtraction" *)
+numericOperationHeadQ[head_HoldComplete] := MemberQ[$numericStringHeads, head] && ! StringContainsQ[First[head], "Less" | "Greater"]
+numericOperationHeadQ[_] := False
+
+(* whether the right side is the left side with its variables permuted, as op[y, x] of op[x, y] *)
+permutativeQ[left_, right_, variables_List] := Replace[coreMatch[left, right, variables, <||>], {
+	binding_Association :> AllTrue[Values[binding], MatchQ[freeVariable[id_] /; MemberQ[variables, id]]],
+	_ -> False
+}]
+
+(* The prelude's theorems, whose laws of arithmetic every environment has. The prelude is built already wherever a
+   saturation runs; the integers' library would be built here otherwise, in seconds, inside the short time limits of
+   an assumption's check, which aborted the building each time before it was remembered (2026-12-01). The integers'
+   own laws are about "integerAddition" and the rest, no arithmetic of natural numbers. *)
+baseTheoremQ[name_HoldComplete] := KeyExistsQ[$baseTheoremNames, name]
+baseTheoremQ[_] := False
+
+$baseTheoremNames := $baseTheoremNames = AssociationThread[environmentNames[TypeTheoryEnvironment["Prelude"]], True]
+
+(* a theorem's telescope: its data binders as free variables, its nondependent premises, and its conclusion as written,
+   Divisible[x - y, m] and not the remainder it unfolds to; None where a premise is depended on *)
+lemmaTelescope[environment_, context_, type_, slots_, premises_, _] := Replace[weakHeadNormalForm[environment, context, type], {
+	dependentFunctionType[binderName_, domain_, codomain_, binder_] /; TrueQ[Quiet[propositionQ[environment, context, domain]]] :> If[ looseBoundRange[codomain] == 0,
+		lemmaTelescope[environment, context, codomain, Append[slots, {"Premise", Length[premises] + 1}], Append[premises, domain], {}],
+		None
+	],
+	dependentFunctionType[binderName_, domain_, codomain_, binder_] :> With[{id = freshFreeVariable[]},
+		lemmaTelescope[environment, extendContext[context, id, binderName, domain, binder], betaNormalize[instantiateBoundVariable[codomain, freeVariable[id]]], Append[slots, {"Data", id}], premises, {}]
+	],
+	_ :> <|"Slots" -> slots, "Premises" -> premises, "Conclusion" -> type|>
+}]
+
+(* The instances of the theorems whose conclusion matches the target and applies a head that finds lemmas, as
+   Mod[n, s] == r, a variable the match leaves solved from an equation among the premises, or else, where it stands in
+   the arithmetic of the natural numbers, each of the candidates, terms of the goal (goalCandidates); the solved first *)
+backwardInstances[environment_, target_] := backwardInstances[environment, target, {}]
+backwardInstances[environment_, target_, candidates_List] := With[
+	{instances = Catenate[Map[
+		Function[lemma, backwardInstance[lemma, coreMatch[lemma["Conclusion"], target, lemma["Variables"], <||>], candidates]],
+		Select[environmentLemmas[environment], Function[lemma, ! FreeQ[lemma["Conclusion"], site_application /; triggerHeadQ[First[applicationSpine[site]]]]]]
+	]]},
+	Join[Select[instances, Function[instance, ! TrueQ[instance["Enumerated"]]]], Select[instances, Function[instance, TrueQ[instance["Enumerated"]]]]]
+]
+
+backwardInstance[_, None, _] := {}
+backwardInstance[lemma_Association, binding_Association, candidates_List] := With[{left = Complement[lemma["Variables"], Keys[binding]]},
+	Which[
+		left === {}, {instanceOf[lemma, binding]},
+		Length[left] == 1, With[
+			{value = FirstCase[
+				Map[Function[premise, equationSolution[boundTerm[premise, binding], First[left]]], lemma["Premises"]],
+				Except[None],
+				None,
+				{1}
+			]},
+			Which[
+				value =!= None, {instanceOf[lemma, Append[binding, First[left] -> value]]},
+				naturalArithmeticVariableQ[lemma["Premises"], First[left]], Map[
+					Function[candidate, Append[instanceOf[lemma, Append[binding, First[left] -> candidate]], "Enumerated" -> True]],
+					candidates
+				],
+				True, {}
+			]
+		],
+		True, {}
+	]
+]
+
+(* whether the variable stands in the premises as an operand of the natural numbers' arithmetic or order, as the a of
+   Mod[a b, p] == 0 and 1 <= a, and in no equation as a variable of its polynomial, as the quotient q of n == s q + r,
+   which the equation determines where anything does *)
+naturalArithmeticVariableQ[premises_List, id_Integer] := ! FreeQ[
+	premises,
+	application[application[constantReference[HoldComplete[Plus | Times | LessEqual | Less], _], left_], right_] /; MemberQ[{left, right}, freeVariable[id]]
+] && NoneTrue[premises, Function[premise, MatchQ[premise,
+	application[application[application[constantReference[HoldComplete[Equal], _], _], left_], right_] /;
+		! FreeQ[Variables[Expand[algebraOf[left] - algebraOf[right]]], coreAtom[freeVariable[id]]]
+]]]
+
+(* The terms of a goal an unknown of a backward instance may stand for: the sums of a variable and a number in the
+   target, then the target's variables of the natural numbers, six at most. The cancellation of a unit by a prime,
+   Mod[a b, p] == 0 for Mod[b, p] == 0, takes the k + 1 of Mod[Binomial[q + 1, k + 1], q + 1] for a, which its premises
+   1 <= a and a < p admit and the absorption of k + 1 proves the rest of. *)
+goalCandidates[environment_, context_Association, target_] := goalCandidates[environment, context, target, {}]
+goalCandidates[environment_, context_Association, target_, premises_List] := Take[
+	DeleteDuplicates[Join[
+		Cases[target, sum : application[application[constantReference[HoldComplete[Plus], _], _freeVariable], _naturalLiteral] :> sum, {0, Infinity}],
+		Select[
+			DeleteDuplicates[Cases[target, _freeVariable, {0, Infinity}]],
+			Function[variable, KeyExistsQ[context, First[variable]] && TrueQ[Quiet[naturalNumberTypeQ[environment, context, context[First[variable]]["Type"]]]]]
+		],
+		(* and the natural numbers a lemma's head gives in the target and the hypotheses, as Mod[a, p] of
+		   Not[Mod[a, p] == 0], the unit whose product with b the prime divides *)
+		Select[
+			triggerSites[Join[{target}, premises]],
+			Function[site, TrueQ[Quiet[naturalNumberTypeQ[environment, context, catchKernelFailure[inferType[environment, context, site]]]]]]
+		]
+	]],
+	UpTo[8]
+]
+
+(* The value of the unknown, a free variable, that an equation of natural numbers linear in it determines, as a term
+   with no subtraction: of n == s q + r, q = (n - r) / s, where n - r is divided by s once each variable x of a
+   remainder or a quotient by d is written d Quotient[x, d] + Mod[x, d] and each remainder Mod[X, d] of a compound X is
+   written X - d Quotient[X, d], as the division identity has it: n + s == s q + Mod[n, s] gives Quotient[n, s] + 1. None
+   where no such value comes out. *)
+equationSolution[
+	application[application[application[constantReference[HoldComplete[Equal], _], constantReference[HoldComplete[NonNegativeIntegers], _]], left_], right_],
+	unknown_Integer
+] /; ! FreeQ[{left, right}, freeVariable[unknown]] := With[
+	{difference = Expand[algebraOf[left] - algebraOf[right]], variable = coreAtom[freeVariable[unknown]]},
+	If[ PolynomialQ[difference, variable] && Exponent[difference, variable] == 1,
+		With[{divisor = -Coefficient[difference, variable]},
+			With[{quotient = Together[remaindersExpanded[Expand[difference + divisor variable]] / divisor]},
+				If[ FreeQ[quotient, variable] && naturalPolynomialQ[quotient], coreOfAlgebra[quotient], None]
+			]
+		],
+		None
+	]
+]
+
+equationSolution[_, _] := None

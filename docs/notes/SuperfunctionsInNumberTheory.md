@@ -258,7 +258,7 @@ except a library environment's name in `$environmentNames` if the vocabulary get
   library instance, proved by induction on the bound; no kernel change).
 - **L2. The division identity** as a theorem next to `Mod` and `Quotient`.
 
-### Superfunctions (Proofs/Superfunctions.wl, untrusted; session "Superfunctions")
+### Superfunctions (Superfunctions/*.wl, untrusted; session "Superfunctions")
 
 - **S1. Evaluation by name, typed.** Counterexample, witness and evidence search evaluate a constant named by a symbol
   that has the function's definitions, System's or a paclet's, through that symbol, by the constant's types (subtraction
@@ -363,7 +363,7 @@ next hand lemma bridges them: for natural numbers `x`, `y` and `0 < m`, `Congrue
 `Mod[x, m] == Mod[y, m]`.
 
 **2026-11-28, S4: the environment's theorems in the prover.** After `Automatic`, the prover of every superfunction
-takes instances of the environment's theorems as hypotheses (`lemmaSaturationProof` in Proofs/Superfunctions.wl):
+takes instances of the environment's theorems as hypotheses (`lemmaSaturationProof`, now in Superfunctions/Saturation.wl):
 - forward, at the statement's subterms: a theorem is found by the applications of a head other than arithmetic in its
   conclusion that hold all its variables (`"divisionIdentity"` at each `Mod[n, s]`, `"remainderAddition"` at
   `Mod[a + b, s]`), and its premises are proved from the hypotheses by `"LinearArithmetic"`;
