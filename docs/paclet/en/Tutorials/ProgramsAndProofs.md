@@ -858,7 +858,7 @@ loops = TypeTheoryEnvironment[loops, {
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 463 constants -->
+<!-- => TypeTheoryEnvironment summary box: 557 constants -->
 
 ```wl
 TypeTheoryAxiomClosure[TypeTheoryTerm["whileSumComputes", loops]]

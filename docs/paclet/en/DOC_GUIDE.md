@@ -60,10 +60,13 @@ section gave a value.
   they need to use it right, on an input that means something: a rewrite of a real expression, a match with several
   results, a proof that needs the tactic. No filler: no variations that differ only in a number, no example that only
   shows a constant reducing to itself.
-- **An example that sets the default environment sets the prelude back.** The build evaluates every
-  page in one kernel, and [$TypeTheoryEnvironment]() is the kernel's, so a page that calls
-  [SetTypeTheoryEnvironment]() ends with <code>[SetTypeTheoryEnvironment]()["Prelude"]</code>, or the pages
-  after it run in its environment. For one computation, use <code>[Block]()[{[$TypeTheoryEnvironment]() = *env*}, ...]</code>.
+- **An example that sets the default environment sets the prelude back.** The build evaluates the pages, and the
+  examples of a symbol page, in parallel kernels, and [$TypeTheoryEnvironment]() is the kernel's: a default left set
+  carries into whatever that kernel evaluates next, another page or another example. So every example of a symbol page
+  that calls [SetTypeTheoryEnvironment]() sets what it needs at its start and ends with
+  <code>[SetTypeTheoryEnvironment]()["Prelude"]</code>, and a tutorial, whose cells run in order in one kernel, ends with it
+  wherever it is done with another environment. An example that needs another's declarations is merged into it. For one
+  computation, use <code>[Block]()[{[$TypeTheoryEnvironment]() = *env*}, ...]</code>.
 - **Name the functions, never a nickname.** [TypeTheoryDetermine](), [TypeTheoryAssumptions](), [TypeTheoryConsequences]()
   and [TypeTheoryTermination]() are named as themselves, never "superfunctions", which is only a nickname. TypeTheory's
   documentation does not mention PureMath.
