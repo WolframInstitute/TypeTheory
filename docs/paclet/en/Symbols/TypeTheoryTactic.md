@@ -50,7 +50,7 @@ RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 | `"Witness", v, ...` | does the same with the integers `v, ...` as the values |
 | `"Counterexample"` | proves the negation of <code>[ForAll]()[{[Typed]()[*x*, *domain*], ...}, *p*]</code>, each *domain* [Naturals]() or [Integers](), with values at which *p* fails: the first that Wolfram finds, smallest first, or else those of [FindInstance](). The statement applied to them, and to a proof of each premise of *p*, gives the conclusion of *p* at them, which the proof of its negation refutes; `"Decide"` proves each premise and the negation, or leaves it as a goal |
 | `"Counterexample", v, ...` | does the same with the integers `v, ...` as the values |
-| `"PolynomialReduce"` | proves an equation of natural numbers from the equations among the hypotheses, by a polynomial combination whose cofactors Wolfram finds, with [PolynomialReduce]() or linear algebra, and `"Ring"` checks; in <code>[TypeTheoryEnvironment]()["Integers"]</code>, an equation of integers from the equations of integers |
+| `"PolynomialReduce"` | proves an equation of natural numbers from the equations among the hypotheses, by a polynomial combination whose cofactors Wolfram finds, with [PolynomialReduce]() or linear algebra, and `"Ring"` checks; in <code>[TypeTheoryEnvironment]()["Integers"]</code>, an equation of integers from the equations of integers, and in <code>[TypeTheoryEnvironment]()["Rationals"]</code> an equation of rationals from the equations of rationals, each by a combination with integer cofactors |
 | `"LinearArithmetic"` | proves an inequality, an equation or [False](), of natural numbers, or of rationals with strict inequalities too, from the inequalities and equations among the hypotheses, by a linear combination whose multipliers, the smallest, Wolfram's [Minimize]() finds, each monomial counted as a variable, so that a bound such as $2^{63}$ among the hypotheses gives a certificate the kernel checks at once |
 | `"NonlinearArithmetic"` | proves what `"LinearArithmetic"` proves from the inequalities among the hypotheses and their products: each inequality $a \le b$ times each side $k$ of each, $a k \le b k$, so that $n \le m$ gives $n^2 \le m^2$ |
 | `"FindEquationalProof"` | proves an equation from the hypotheses that are equations of its type for all values of their variables, by replaying the proof that Wolfram's [FindEquationalProof]() finds, step by step |
@@ -763,6 +763,19 @@ In the integers, from the equations of integers among the hypotheses:
 ```wl
 TypeTheoryProof[ForAll[{Typed[x, Integers], Typed[y, Integers]}, x == y + 1 \[Implies] x^2 - y^2 == x + y], "Integers", {
     "Introduce"[x, y, h],
+    "PolynomialReduce"
+}]
+```
+
+<!-- => Proof complete -->
+
+---
+
+And in the rationals, from the equations of rationals among them: $(-q)\,c - (-u)\,v$ is $-1$ times $q c - u v$:
+
+```wl
+TypeTheoryProof[ForAll[{Typed[q, Rationals], Typed[c, Rationals], Typed[u, Rationals], Typed[v, Rationals]}, q c == u v \[Implies] (-q) c == (-u) v], "Rationals", {
+    "Introduce"[q, c, u, v, h],
     "PolynomialReduce"
 }]
 ```

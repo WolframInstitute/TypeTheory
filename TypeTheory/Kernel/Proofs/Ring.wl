@@ -62,6 +62,7 @@ PackageScoped[integerRingAvailableQ]
 PackageScoped[integerCombinationProof]
 PackageScoped[rationalRingEquationProof]
 PackageScoped[rationalRingAvailableQ]
+PackageScoped[rationalCombinationProof]
 PackageScoped[rationalLinearBoundProof]
 PackageScoped[rationalLinearContradictionProof]
 PackageScoped[rationalLinearAvailableQ]
@@ -97,6 +98,8 @@ rationalLessEqualTerm::usage = "rationalLessEqualTerm[a, b] gives the core term 
 typedTransported::usage = "typedTransported[type, a, b, equation, predicate, proof] gives a proof of predicate[b] from a proof of predicate[a] and a proof equation of a == b, for terms of type."
 integerCombinationProof::usage = "integerCombinationProof[left, right, {{a, b, proof}, ...}] gives a proof of left == right for core terms of the integers of \
 TypeTheoryEnvironment[\"Integers\"] from proofs of equations a == b of integers, by a polynomial combination of them with integer cofactors that Wolfram finds, or None."
+rationalCombinationProof::usage = "rationalCombinationProof[left, right, {{a, b, proof}, ...}] gives a proof of left == right for core terms of the rationals of \
+TypeTheoryEnvironment[\"Rationals\"] from proofs of equations a == b of rationals, by a polynomial combination of them with integer cofactors that Wolfram finds, or None."
 ringEquationInequalities::usage = "ringEquationInequalities[a, b, proof] gives {{a, b, proof1}, {b, a, proof2}}, the inequalities a <= b and b <= a, from a proof of a == b."
 
 
@@ -133,6 +136,12 @@ ringEquation[left_, right_] := With[{leftForm = ringNormalForm[left], rightForm 
 ringCombinationProof[left_, right_, hypotheses_List] := Replace[combinationEquation[left, right, hypotheses], equation_List :> Last[equation]]
 
 integerCombinationProof[left_, right_, hypotheses_List] := Block[{$ring = $integerRing},
+	Replace[integerCombinationEquation[left, right, hypotheses], equation_List :> Last[equation]]
+]
+
+(* the same combination in the rationals, whose ring has the negation the integers' identities need: the cofactors are
+   integers there too, as -1 of q c == u v for (-q) c == (-u) v *)
+rationalCombinationProof[left_, right_, hypotheses_List] := Block[{$ring = $rationalRing},
 	Replace[integerCombinationEquation[left, right, hypotheses], equation_List :> Last[equation]]
 ]
 
@@ -275,8 +284,11 @@ integerCombination[left_, right_, hypotheses_List, cofactors_List] := With[
 (* r + c1 (x1 - b1) + ..., the differences written as sums with the negation *)
 combinationTerm[right_, cofactors_List, seconds_List, holes_List] := plus[right, Fold[
 	Function[{accumulated, summand}, plus[summand, accumulated]],
-	Reverse[MapThread[Function[{cofactor, second, hole}, times[cofactor, plus[hole, negation[second]]]], {cofactors, seconds, holes}]]
+	Reverse[MapThread[Function[{cofactor, second, hole}, times[cofactor, plus[hole, ringNegation[second]]]], {cofactors, seconds, holes}]]
 ]]
+
+(* the negation of the ring: the rationals' in theirs, the integers' otherwise *)
+ringNegation[term_] := If[$ring === $rationalRing, rationalNegation[term], negation[term]]
 
 (* a polynomial of Wolfram's in the variables, with integer coefficients, as a term of the atoms *)
 cofactorTerm[cofactor_, variables_List, atoms_List] := polynomialTerm[

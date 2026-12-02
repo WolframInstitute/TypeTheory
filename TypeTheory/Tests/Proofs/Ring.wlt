@@ -105,6 +105,26 @@ VerificationTest[
 	TestID -> "PolynomialReduce-fails-where-no-combination-gives-the-goal"
 ]
 
+(* in the rationals, from the equations of rationals among the hypotheses, with integer cofactors: -1 for the negations,
+   and a product of two hypotheses; a goal no combination gives fails, and the kernel checks each proof *)
+VerificationTest[
+	With[{rationals = TypeTheoryEnvironment["Rationals"]},
+		{
+			TypeTheoryProof[ForAll[{Typed[q, Rationals], Typed[c, Rationals], Typed[u, Rationals], Typed[v, Rationals]}, Implies[q c == u v, (-q) c == (-u) v]], rationals, {
+				"Introduce"[q, c, u, v, h], "PolynomialReduce"
+			}]["Goals"],
+			TypeTheoryProof[ForAll[{Typed[x, Rationals], Typed[y, Rationals], Typed[z, Rationals]}, Implies[x == y + 1, Implies[z == 2 y, x z == z y + 2 y]]], rationals, {
+				"Introduce"[x, y, z, h, k], "PolynomialReduce"
+			}]["Goals"],
+			First @ TypeTheoryProof[ForAll[{Typed[x, Rationals], Typed[y, Rationals]}, Implies[x == y, x == y + 1]], rationals, {
+				"Introduce"[x, y, h], "PolynomialReduce"
+			}]
+		}
+	],
+	{{}, {}, "NoCombination"},
+	TestID -> "PolynomialReduce-in-the-rationals-combines-their-equations"
+]
+
 (* among many atoms the search for cofactors stays small: the monomials of degree 3 in 13 atoms are made degree by
    degree, 560 of them, where the tuples of exponents filtered by their total were 4^13, 67 million, and filled memory *)
 VerificationTest[

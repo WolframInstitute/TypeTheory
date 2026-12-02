@@ -71,7 +71,8 @@ The tactics:
 	"PolynomialReduce"      proves an equation of natural numbers from the equations among the hypotheses by a
 	                        polynomial combination, whose cofactors Wolfram finds and "Ring" checks; and an
 	                        equation of the integers of TypeTheoryEnvironment["Integers"] from the equations of
-	                        integers among them, by a combination with integer cofactors
+	                        integers among them, or of the rationals of TypeTheoryEnvironment["Rationals"] from
+	                        theirs, by a combination with integer cofactors
 	"LinearArithmetic"      proves an inequality, an equation or False, of natural numbers, or of rationals with
 	                        strict inequalities too, that follows linearly from the inequalities and equations
 	                        among the hypotheses, with multipliers Wolfram finds
@@ -1795,7 +1796,8 @@ witnessedProof[environment_, context_, statement_, {witness_, rest___}, newGoal_
 
 (* "PolynomialReduce": an equation of natural numbers that follows from the equations among the
    hypotheses by a polynomial combination, whose cofactors Wolfram's PolynomialReduce, or else linear
-   algebra, finds (Ring.wl); or an equation of integers from the equations of integers among them *)
+   algebra, finds (Ring.wl); or an equation of integers from the equations of integers among them, or of rationals from
+   theirs, each by a combination with integer cofactors *)
 polynomialReduce[data_, goal_] := With[{current = currentGoal[data, goal], environment = data["Environment"]},
 	If[ ! AllTrue[Join[$ringConstants, HoldComplete /@ Unevaluated[{Subtract, "additionSubtractionCancellation"}]], Function[name, constantDeclaredQ[environment, name]]],
 		tacticFailure["RingUnavailable", "The environment of the goal `1` lacks the arithmetic of the prelude and its laws.", data, goal]
@@ -1825,7 +1827,21 @@ polynomialReduce[data_, goal_] := With[{current = currentGoal[data, goal], envir
 				],
 				proof_ :> solvedByCheckedProof[data, goal, current, proof]
 			}],
-		_ :> tacticFailure["EquationExpected", "The goal `1` is not an equation of natural numbers or of integers.", data, goal]
+		application[application[application[constantReference[HoldComplete[Equal], _], type_], left_], right_] /; rationalTypeQ[environment, type] && rationalRingAvailableQ[environment] :>
+			Replace[rationalCombinationProof[
+				rationalArithmeticReduced[environment, current["Context"], left],
+				rationalArithmeticReduced[environment, current["Context"], right],
+				rationalEquationHypotheses[environment, current["Context"]]
+			], {
+				None :> tacticFailure[
+					"NoCombination",
+					"Wolfram finds no polynomial combination with integer cofactors of the equations among the hypotheses that gives the goal `1`.",
+					data,
+					goal
+				],
+				proof_ :> solvedByCheckedProof[data, goal, current, proof]
+			}],
+		_ :> tacticFailure["EquationExpected", "The goal `1` is not an equation of natural numbers, of integers or of rationals.", data, goal]
 	}]
 ]
 
@@ -2018,6 +2034,16 @@ integerEquationHypotheses[environment_, context_] := KeyValueMap[
 	Function[{id, entry}, Replace[weakHeadNormalForm[environment, context, entry["Type"]], {
 		application[application[application[constantReference[HoldComplete[Equal], _], type_], a_], b_] /; integerTypeQ[environment, type] :>
 			{integerArithmeticReduced[environment, context, a], integerArithmeticReduced[environment, context, b], freeVariable[id]},
+		_ :> Nothing
+	}]],
+	context
+]
+
+(* {{a, b, proof}, ...} for the hypotheses that are equations a == b of rationals *)
+rationalEquationHypotheses[environment_, context_] := KeyValueMap[
+	Function[{id, entry}, Replace[weakHeadNormalForm[environment, context, entry["Type"]], {
+		application[application[application[constantReference[HoldComplete[Equal], _], type_], a_], b_] /; rationalTypeQ[environment, type] :>
+			{rationalArithmeticReduced[environment, context, a], rationalArithmeticReduced[environment, context, b], freeVariable[id]},
 		_ :> Nothing
 	}]],
 	context
