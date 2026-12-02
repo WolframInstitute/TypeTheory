@@ -694,3 +694,13 @@ the natural numbers only, so an integer range `l <= d <= m` is first written `d 
 by an instance at the bound's values, which the `"Counterexample"` tactic does not translate where `Mod` is the
 integers'. Probes on the Mac: `trialPrime[7]` proved in 1.4 s, `trialPrime[31]` in 8.1 s, `trialPrime[8]` refuted in
 0.8 s, a square-free test at 30 proved in 12.7 s, where `TypeTheoryDetermine` gave each up before.
+
+E5 in part: recursion on a natural number as it is commonly written. The recursive case may have a pattern test
+`n_Integer?Positive`; one definition with an `If` on whether `n` is 0 is the recursion; a remembering body `f[n] = v` is
+read as `v`; and values at `0, ..., c - 1` with a definition from the `c` values before, as Fibonacci, are a recursion on
+nested pairs of consecutive values, `fib[n + 2]` definitionally `fib[n + 1] + fib[n]`. `WeakHeadNormalForm` of such a
+term is exponential in `n`, each step naming the pair before several times and the reduction sharing nothing, while
+`NormalForm` and the check of a decided instance are fast (`fib[40]` in 0.02 s). Left of E5: other arguments that
+change (Pascal's rule), and in the prover two-step induction, which `fib[n] <= fib[n + 1]` needs. Next, for TypeTheory's
+0.72.0: guards read as subtypes, `m_Integer?Positive` as `{m ∶ ℕ /; m > 0}`, which the prover destructures into a
+natural number and the guard as a hypothesis.

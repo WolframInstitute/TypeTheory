@@ -153,6 +153,78 @@ VerificationTest[
 	TestID -> "Recursion-on-a-natural-number-is-a-definition-by-the-recursor-of-the-natural-numbers"
 ]
 
+(* recursion on a natural number in its other forms: f[n_Integer?Positive] after f[0], one definition whose body is an
+   If on whether n is 0, either way round, and f[n] = value, which remembers the value; each computes as its definitions
+   do. An If on n == 0 where a pattern test Positive leaves out 0 is no recursion the reading translates *)
+VerificationTest[
+	Block[{factorial, power, triangle, remembered, positiveOnly, prelude = TypeTheoryEnvironment["Prelude"]},
+		factorial[0] := 1;
+		factorial[n_Integer?Positive] := n factorial[n - 1];
+		power[x_, n_Integer?NonNegative] := If[n == 0, 1, x power[x, n - 1]];
+		triangle[n_] := If[n > 0, n + triangle[n - 1], 0];
+		remembered[n_Integer?NonNegative] := remembered[n] = If[n == 0, 0, n + remembered[n - 1]];
+		positiveOnly[n_Integer?Positive] := If[n == 0, 1, n positiveOnly[n - 1]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[
+				{
+					factorials = TypeTheoryEnvironment[prelude, TypeTheoryFormalize[factorial, prelude]],
+					powers = TypeTheoryEnvironment[prelude, TypeTheoryFormalize[power, prelude]],
+					triangles = TypeTheoryEnvironment[prelude, TypeTheoryFormalize[triangle, prelude]],
+					rememberedValues = TypeTheoryEnvironment[prelude, TypeTheoryFormalize[remembered, prelude]]
+				},
+				{
+					WeakHeadNormalForm[TypeTheoryTerm[factorial[5], factorials]] === TypeTheoryTerm[120, factorials],
+					WeakHeadNormalForm[TypeTheoryTerm[power[3, 4], powers]] === TypeTheoryTerm[81, powers],
+					WeakHeadNormalForm[TypeTheoryTerm[triangle[10], triangles]] === TypeTheoryTerm[55, triangles],
+					WeakHeadNormalForm[TypeTheoryTerm[remembered[10], rememberedValues]] === TypeTheoryTerm[55, rememberedValues],
+					Replace[Last[TypeTheoryFormalize[positiveOnly, prelude]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation["NotRead"], _ -> None}]
+				}
+			]
+		]
+	],
+	True | {True, True, True, True, "Recursion"},
+	SameTest -> MatchQ,
+	TestID -> "Recursion-on-a-natural-number-reads-from-pattern-tests-an-If-on-zero-and-remembered-values"
+]
+
+(* values at 0, ..., c - 1 and a definition calling f on n - 1, ..., n - c are the recursion of the c values before n
+   as nested pairs: the Fibonacci numbers compute, f[n + 2] is f[n + 1] + f[n] by definition, and a recursion on three
+   values before, whose body has n, computes as Wolfram does *)
+VerificationTest[
+	Block[{fibonacci, tribonacci, prelude = TypeTheoryEnvironment["Prelude"]},
+		fibonacci[0] = 0;
+		fibonacci[1] = 1;
+		fibonacci[n_Integer /; n > 1] := fibonacci[n - 1] + fibonacci[n - 2];
+		tribonacci[0] = 0;
+		tribonacci[1] = 0;
+		tribonacci[2] = 1;
+		tribonacci[n_Integer?Positive] := n + tribonacci[n - 1] + tribonacci[n - 2] + tribonacci[n - 3];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[
+				{
+					fibonaccis = TypeTheoryEnvironment[prelude, TypeTheoryFormalize[fibonacci, prelude]],
+					tribonaccis = TypeTheoryEnvironment[prelude, TypeTheoryFormalize[tribonacci, prelude]],
+					computed = tribonacci[12]
+				},
+				{
+					MatchQ[TypeTheoryType[TypeTheoryTerm[fibonacci, fibonaccis]], TypeTheoryTerm[HoldPattern[NonNegativeIntegers -> NonNegativeIntegers], _]],
+					NormalForm[TypeTheoryTerm[fibonacci[30], fibonaccis]] === TypeTheoryTerm[832040, fibonaccis],
+					DefinitionallyEqualQ[
+						TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, fibonacci[n + 2]], fibonaccis],
+						TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, fibonacci[n + 1] + fibonacci[n]], fibonaccis]
+					],
+					NormalForm[TypeTheoryTerm[tribonacci[12], tribonaccis]] === TypeTheoryTerm[computed, tribonaccis]
+				}
+			]
+		]
+	],
+	True | {True, True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "Values-at-the-first-numbers-and-a-recursion-on-the-values-before-read-as-a-recursion-on-pairs"
+]
+
 (* a built-in that is total on lists has a signature over their elements, Range : NonNegativeIntegers -> {...},
    and one that is partial, as First, a signature over Expressions *)
 VerificationTest[

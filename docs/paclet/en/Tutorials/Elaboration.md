@@ -422,6 +422,15 @@ TypeTheoryFormalize[squared]
 
 <!-- => {definition squared := (n ∶ ℕ) ↦ n^2} -->
 
+A recursion on a natural number is a definition by the recursor of the natural numbers. It may be written as two definitions, `f[0]` and `f[n_]` calling `f` on `n - 1`, or as one whose body is an [If]() on whether $n$ is 0, as here; a body `f[n] = value`, which remembers the value it computes, is read as the value. Values at $0, \ldots, c - 1$ and a definition from the $c$ values before, as the Fibonacci numbers are defined, are the recursion of $c$ consecutive values, kept as pairs. The kernel computes the definition, $\sum_{k=1}^{10} k = 55$:
+
+```wl
+countdownSum[n_Integer?NonNegative] := countdownSum[n] = If[n == 0, 0, n + countdownSum[n - 1]];
+WeakHeadNormalForm[TypeTheoryTerm[countdownSum[10], TypeTheoryEnvironment[TypeTheoryFormalize[countdownSum]]]]
+```
+
+<!-- => 55 -->
+
 A [Sum]() over a range of natural numbers is the recursion on its bound that adds the body at each step, as $\sum_{k=0}^{n} k^2$ is defined, and a [Product]() the one that starts from 1 and multiplies:
 
 ```wl

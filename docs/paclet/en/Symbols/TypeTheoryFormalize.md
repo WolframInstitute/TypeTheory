@@ -30,7 +30,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A pattern test, `n_Integer?Positive`, is a condition, `Positive[n]` read as `n > 0`, and `n_Integer?NonNegative` gives the argument the natural numbers. So does a definition alone, or before a catch-all, whose conditions require an integer argument to be at least 0, as `n > 1` or `?Positive` does: the integers below 0, which it would not take, are outside the type. A definition with conditions is read as its body where they hold. Where they do not, a definition for any arguments after it, `f[___] := False`, gives the value, so that a predicate with its conditions and such a catch-all is their conjunction with its body; with no catch-all, a predicate is false there, and any other function is its body everywhere, the conditions then the domain on which the definition is the function.
 - `&&`, `||` and `!` are the connectives, an [If]() whose branch is [True]() or [False]() one of them, and [SameQ]() and [UnsameQ]() of two values equality and inequality.
 - Two definitions by structural recursion on a list, `f[{}]` and `f[{x_, rest___}]`, whose body calls `f` only on `{rest}`, are a definition by the recursor of [List](). Its result type is the type of the empty case, or the one `"Type"` gives as `{a} -> b`, and its elements are of any type where they can be.
-- Two definitions by recursion on a natural number, `f[0]` and `f[n_]`, whose body calls `f` only on `n - 1`, perhaps with `n_Integer` and the condition `n > 0`, are a definition by the recursor of the natural numbers, of the type its zero case gives the result, or the one `"Type"` gives. Other arguments, passed on unchanged in the recursive call as in `power[x_, 0] = 1; power[x_, n_] := x power[x, n - 1]`, are arguments of the definition outside the recursion.
+- Two definitions by recursion on a natural number, `f[0]` and `f[n_]`, whose body calls `f` only on `n - 1`, perhaps with `n_Integer` and a condition every positive `n` meets, as `n > 0` or the pattern test `n_Integer?Positive`, are a definition by the recursor of the natural numbers, of the type its zero case gives the result, or the one `"Type"` gives. So is one definition whose body is an [If]() on whether `n` is 0, `f[n_] := If[n == 0, a, b]` or `If[n > 0, b, a]`, with `n_Integer?NonNegative` or `n >= 0` where `n` is an integer, and a body `f[n] = value` that remembers the value it gives is read as *value*. Values at 0, ..., *c* - 1 and a definition that calls `f` on `n - 1`, ..., `n - c`, as the Fibonacci numbers are defined, are the recursion of the *c* values before `n`, kept as nested [CartesianProductType]() pairs, so that `f[n + 2]` is `f[n + 1] + f[n]` by definition. Other arguments, passed on unchanged in the recursive call as in `power[x_, 0] = 1; power[x_, n_] := x power[x, n - 1]`, are arguments of the definition outside the recursion.
 - A [Sum]() or a [Product]() over a range of natural numbers, `Sum[body, {k, 0, m}]`, `Sum[body, {k, 1, m}]` or `Sum[body, {k, m}]`, is the recursion on *m* that adds *body* at each *k*, as $\sum_{k=0}^{m}$ is defined, and a [Product]() the recursion that starts from 1 and multiplies. It is a sum of natural numbers where *m* and the variables of *body* are natural numbers and *body* subtracts nothing, and a sum of integers otherwise. A bound that is no natural number leaves an axiom whose annotation says why. The recursion names its binders `sumIndex` and `partialSum`.
 - [AllTrue]() of a predicate over `Range[m]` or `Range[l, m]`, which the compiler would lower to a loop, is the proposition that every *k* with $l \le k \le m$ has it, $l = 1$ for `Range[m]`; [AnyTrue]() is that some *k* has it, and [NoneTrue]() that none has. *k* is a natural number where *l*, *m* and the predicate's other variables are and nothing subtracts, and an integer otherwise. The predicate is a pure function of one variable, which names *k*, a pure function with `#`, whose *k* is `rangeElement`, or the name of a function, as [Positive](). Over a [Range]() with a step, or a list that is no [Range](), the function is an axiom.
 - Definitions each but the last with a condition, `f[x_ /; c] := a`, and [If]() in a body, are [If]() by the decision of the condition, a [Decidable]() instance that elaboration finds. [If]() is a definition of the prelude by the recursor of [Decidable](), and is declared with the definition where the environment has no [If](), as the constructive one.
@@ -318,6 +318,48 @@ WeakHeadNormalForm[TypeTheoryTerm[fact[5]]]
 ```
 
 <!-- => 120 -->
+
+A factorial written with one definition, an [If]() on whether $n$ is 0, that remembers the values it computes, is the same recursion:
+
+```wl
+rememberedFactorial[n_Integer?NonNegative] := rememberedFactorial[n] = If[n == 0, 1, n rememberedFactorial[n - 1]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[rememberedFactorial]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+
+```wl
+WeakHeadNormalForm[TypeTheoryTerm[rememberedFactorial[6]]]
+```
+
+<!-- => 720 -->
+
+The Fibonacci numbers, defined at 0 and 1 and from the two numbers before, are a recursion on the pairs of consecutive values:
+
+```wl
+fibonacciNumber[0] = 0;
+fibonacciNumber[1] = 1;
+fibonacciNumber[n_Integer /; n > 1] := fibonacciNumber[n - 1] + fibonacciNumber[n - 2];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[fibonacciNumber]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+$F_{30}$, computed by the kernel:
+
+```wl
+NormalForm[TypeTheoryTerm[fibonacciNumber[30]]]
+```
+
+<!-- => 832040 -->
+
+$F_{n+2} = F_{n+1} + F_n$ holds by definition:
+
+```wl
+DefinitionallyEqualQ[TypeTheoryTerm[Typed[n, Naturals] |-> fibonacciNumber[n + 2]], TypeTheoryTerm[Typed[n, Naturals] |-> fibonacciNumber[n + 1] + fibonacciNumber[n]]]
+```
+
+<!-- => True -->
 
 Make the prelude the default again:
 
