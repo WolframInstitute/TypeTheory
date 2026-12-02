@@ -347,6 +347,30 @@ TypeTheoryType[Typed[n, "Integer64"] |-> n["proof"], "Machine"]
 
 A field's own name comes first: where a predicate's variable is called as a field is, the name is the field's.
 
+Where its base type is expected, an element of a subtype stands for its element, and elaboration writes the part. With $m$ a positive natural number, `m + 1` is `m〚element〛 + 1`, and where an integer is expected, the natural number of $m$ is cast to one:
+
+```wl
+NormalForm[TypeTheoryTerm[Typed[m, Subtype[Typed[k, Naturals] |-> k > 0]] |-> m + 1]]
+```
+
+<!-- => (m ∶ {k ∶ ℕ /; 1 <= k}) ↦ m〚element〛 + 1 -->
+
+Where a subtype of the natural numbers is expected, a natural-number literal is the element whose proof is the decision of the condition:
+
+```wl
+NormalForm[TypeTheoryTerm[Typed[5, Subtype[Typed[k, Naturals] |-> k > 0]]]]
+```
+
+<!-- => subtype[5, decideSoundness[equalityReflexivity[true]]] ∶ {k ∶ ℕ /; k > 0} -->
+
+Nothing else gets a proof. A literal outside the subtype, or a variable of the natural numbers, fails, and the failure names the subtype:
+
+```wl
+TypeTheoryType[Typed[0, Subtype[Typed[k, Naturals] |-> k > 0]]]
+```
+
+<!-- => Failure["TypeMismatch", ...] -->
+
 ## Holes
 
 A proof can leave a part for later with [TypeTheoryHole](). The kernel checks the rest, and the hole is recorded, never taken for a proof:
@@ -403,7 +427,7 @@ Information[TypeTheoryEnvironment[TypeTheoryFormalize[framed]], "Annotations"]
 
 <!-- => <|framed -> <|"NotRead" -> "Call", "Message" -> "It calls Framed, which has no meaning in the environment."|>|> -->
 
-A predicate is read as a proposition. Its conditions, pattern tests among them, and a definition for any arguments after them are the conjunction of the conditions with its body, as a mathematician would write it; `&&` and `||` are the connectives, and `===` of two values is equality:
+A predicate is read as a proposition. A condition that bounds an integer argument from below, a pattern test among them, is the argument's type, as a mathematician would write $m \in \mathbb{Z}_{>0}$: the subtype of the natural numbers where it holds, whose natural number the body reads as `m〚m〛`. Other conditions, and a definition for any arguments after them, are the conjunction of the conditions with its body; `&&` and `||` are the connectives, and `===` of two values is equality:
 
 ```wl
 congruent[a_Integer, b_Integer, m_Integer?Positive] := Mod[a - b, m] == 0;
@@ -411,7 +435,7 @@ congruent[___] := False;
 TypeTheoryFormalize[congruent]
 ```
 
-<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ ℕ) ↦ m > 0 ∧ Mod[a - b, m] == 0} -->
+<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ {m ∶ ℕ /; m > 0}) ↦ Mod[a - b, ↑m〚m〛] == 0} -->
 
 A pattern test `NonNegative` of an integer says that the argument is a natural number:
 
@@ -542,6 +566,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Overflow | a typed entry leaves for the generic code, which computes the exact value | none in ℤ; in [TypeTheoryEnvironment]()`["Machine"]`, the leave is a value, `Failure["IntegerOverflow", <||>]` |
 | Arrays | `"PackedArray"::["Integer64", 1]`, memory of a rank and an element type, whose parts are checked as they are read; a matrix, `"PackedArray"::["Integer64", 2]`, made inside a function by `Partition`, rows times columns in one block | lists `{A}` of any length; in [TypeTheoryEnvironment]()`["Machine"]`, `"PackedArray"[A, 1]`, the lists a machine holds, and `"PackedArray"[A, 2]`, its columns and its rows, each as long as the columns; a part that is not there is the value `Failure["PartRange", <||>]` |
 | Pattern matching | a match program, compiled to code that tests and binds the parts of the call | a term of the monad of matches, `Match[A]`, whose first result is the rule applied: a function's rules have type `Expressions -> Option[Expressions]` |
+| Conditions on arguments | a pattern test, `m_Integer?Positive`, run by the match program on each call; an argument that fails it is not matched | a type, `m ∶ {m ∶ ℕ /; m > 0}`, whose elements carry a proof of the condition; a literal gets its proof by deciding the condition, and nothing is tested when the function runs |
 
 [TypeHint]()`[e, type]` is how the compiler is told the type of an expression, and it evaluates to *e*, so code with type hints runs as it is. Elaboration reads it as *e* of that type where the type is one of the type theory, and as *e* alone where it is only the compiler's, as `"MachineInteger"`, which says how *e* is stored; [TypeTheoryFormalize]() reads it as *e*:
 

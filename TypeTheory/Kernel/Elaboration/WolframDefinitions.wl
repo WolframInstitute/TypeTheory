@@ -372,8 +372,8 @@ chainOrCatchAllTranslation[definitions_List] := If[ catchAllQ[Last[definitions]]
    false for a predicate, which the first value is, and the body itself for any other function, which the second is:
    the conditions are then the domain it is read on, which the definition does not keep *)
 singleTranslation[definition_, otherwise_] := Catch[
-	With[{clause = withGuardedNaturals[clauseParts[definitionInstructions[definition]]]},
-		With[{binders = chainBinders[{clause}]},
+	With[{clause = withGuardedTypes[clauseParts[definitionInstructions[definition]]]},
+		With[{binders = subtypeBinders[chainBinders[{clause}], clause]},
 			Replace[
 				Reap[
 					Block[{$binderTypes = Association[Map[Function[binder, binder["Symbol"] -> binder["Type"]], binders]]}, With[{locals = clauseLocals[clause, binders]},
@@ -395,34 +395,82 @@ singleTranslation[definition_, otherwise_] := Catch[
 	Function[{value, tag}, value]
 ]
 
-(* The natural numbers of a definition alone, with a catch-all after it or none: an integer argument that its conditions
-   require to be at least 0 is a natural number, by a conjunct Positive[x], x > k for k >= -1 or x >= k for k >= 0, as
-   FermatPseudoprimeQ's n > 1 makes the exponent n - 1 a natural number. The conditions stay; the integers below 0 that
-   they exclude are outside the type. A chain of conditions keeps its integers, whose later definitions take those. *)
-withGuardedNaturals[clause_Association] := With[
+(* The types the conditions of a definition alone give, with a catch-all after it or none. A conjunct that bounds an
+   integer argument from below by 0, NonNegative[x], x >= 0 or x > -1, makes it a natural number and says nothing
+   more. One that bounds it by 1 or more, Positive[x], x > k for k >= 0 or x >= k for k >= 1, makes it an element of
+   the subtype of the natural numbers the conjunct gives: m_Integer?Positive is m ∶ {m ∶ ℕ /; m > 0}, and
+   FermatPseudoprimeQ's n > 1 is n ∶ {n ∶ ℕ /; n > 1}, whose natural number n - 1 is the exponent. Those conjuncts leave
+   the conditions, in "Conditions" by position, and what is left is the guard. A chain of conditions keeps its integers,
+   whose later definitions take those. *)
+withGuardedTypes[clause_Association] := With[
 	{
-		positions = Association[KeyValueMap[Function[{position, local}, local -> position], clause["Locals"]]]
+		positions = Association[KeyValueMap[Function[{position, local}, local -> position], clause["Locals"]]],
+		parts = conjuncts[clause["Guard"]]
 	},
-	Append[clause, "Naturals" -> Union[clause["Naturals"], Select[
-		Lookup[positions, DeleteCases[Map[naturalLocal, conjuncts[clause["Guard"]]], None], Nothing],
-		Function[position, Lookup[clause["Heads"], position, None] === "System`Integer"]
-	]]]
+	With[
+		{
+			bounds = Map[
+				Function[part, Replace[lowerBound[part], {
+					{local_, bound_} /; bound >= 0 && Lookup[clause["Heads"], Lookup[positions, local, None], None] === "System`Integer" :> {positions[local], bound},
+					_ -> None
+				}]],
+				parts
+			]
+		},
+		Join[clause, <|
+			"Naturals" -> Union[clause["Naturals"], Cases[bounds, {position_, _} :> position]],
+			"Conditions" -> GroupBy[
+				Select[Transpose[{parts, bounds}], Function[pair, MatchQ[Last[pair], {_, _?Positive}]]],
+				Function[pair, First[Last[pair]]] -> First
+			],
+			"Guard" -> Replace[Pick[parts, Map[Function[bound, bound === None], bounds]], {{} -> None, {guard_} :> guard, all_ :> coreForm["Call"]["System`And", all]}]
+		|>]
+	]
 ]
 
+(* the conjuncts of a condition: a && b in a condition is lowered to If[a, b, False, residual], as it evaluates, the
+   residual its value where a test is neither True nor False, which leaves the condition unmet as False does *)
 conjuncts[None] := {}
 conjuncts[coreForm["Call"]["System`And", parts_List]] := Catenate[Map[conjuncts, parts]]
+conjuncts[coreForm["If"][first_, second_, coreForm["Global"]["System`False"], ___]] := Join[conjuncts[first], conjuncts[second]]
+conjuncts[coreForm["Level"][_, condition_]] := conjuncts[condition]
 conjuncts[condition_] := {condition}
 
-naturalLocal[coreForm["Call"]["System`Positive" | "System`NonNegative", {coreForm["Local"][local_String]}]] := local
-naturalLocal[coreForm["Call"]["System`Greater", {coreForm["Local"][local_String], coreForm["Constant"][k_Integer /; k >= -1]}]] := local
-naturalLocal[coreForm["Call"]["System`GreaterEqual", {coreForm["Local"][local_String], coreForm["Constant"][k_Integer /; k >= 0]}]] := local
-naturalLocal[_] := None
+(* {local, k} for a condition that requires the local to be at least the integer k, or None *)
+lowerBound[coreForm["Call"]["System`Positive", {coreForm["Local"][local_String]}]] := {local, 1}
+lowerBound[coreForm["Call"]["System`NonNegative", {coreForm["Local"][local_String]}]] := {local, 0}
+lowerBound[coreForm["Call"]["System`Greater", {coreForm["Local"][local_String], coreForm["Constant"][k_Integer]}]] := {local, k + 1}
+lowerBound[coreForm["Call"]["System`GreaterEqual", {coreForm["Local"][local_String], coreForm["Constant"][k_Integer]}]] := {local, k}
+lowerBound[coreForm["Call"]["System`Less", {coreForm["Constant"][k_Integer], coreForm["Local"][local_String]}]] := {local, k + 1}
+lowerBound[coreForm["Call"]["System`LessEqual", {coreForm["Constant"][k_Integer], coreForm["Local"][local_String]}]] := {local, k}
+lowerBound[_] := None
+
+(* the binders with the subtypes their conditions give, each condition read with the binder's own name, as the
+   variable of its predicate *)
+subtypeBinders[binders_List, clause_Association] := MapIndexed[
+	Function[{binder, index}, Replace[Lookup[clause["Conditions"], First[index], None], {
+		None -> binder,
+		conditions_List :> Append[binder, {
+			"Type" -> subtypeOf[binder["Symbol"], Map[Function[condition, translatedCore[condition, <|clause["Locals"][First[index]] -> binder["Symbol"]|>]], conditions]],
+			"Element" -> elementOf[binder["Symbol"]]
+		}]
+	}]],
+	binders
+]
+
+subtypeOf[HoldComplete[symbol_], conditions_List] := Replace[
+	Join @@ conditions,
+	{HoldComplete[condition_] :> HoldComplete[Subtype[Function[{Typed[symbol, NonNegativeIntegers]}, condition]]], HoldComplete[all__] :> HoldComplete[Subtype[Function[{Typed[symbol, NonNegativeIntegers]}, And[all]]]]}
+]
+
+(* the natural number an element of a subtype holds, m["m"], read by the name of its predicate's variable *)
+elementOf[HoldComplete[symbol_]] := With[{name = SymbolName[Unevaluated[symbol]]}, HoldComplete[symbol[name]]]
 
 functionOfBinders[binders_List][HoldComplete[term_]] :=
 	Replace[Join @@ (binderSyntax /@ binders), HoldComplete[parameters___] :> HoldComplete[Function[{parameters}, term]]]
 
-(* the locals of a clause's arguments as the binders name them *)
-clauseLocals[clause_Association, binders_List] := Association[MapThread[Rule, {Values[clause["Locals"]], Map[Function[binder, binder["Symbol"]], binders]}]]
+(* the locals of a clause's arguments as the binders name them, or as the natural number an element of a subtype holds *)
+clauseLocals[clause_Association, binders_List] := Association[MapThread[Rule, {Values[clause["Locals"]], Map[Function[binder, Lookup[binder, "Element", binder["Symbol"]]], binders]}]]
 
 (* If[condition, a, b], as a conjunction where b is false, a disjunction where a is true, and a negation where a is
    false and b true: how && and || lower, and how a predicate's conditions read *)

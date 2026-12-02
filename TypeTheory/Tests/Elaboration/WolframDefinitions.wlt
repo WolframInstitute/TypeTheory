@@ -271,13 +271,19 @@ VerificationTest[
 
 (* a predicate's conditions and pattern tests, with a catch-all f[___] := False after them or none, read as the
    conjunction of the conditions and its body; && and || as the connectives, === on the values as equality, a call of
-   a formalized predicate as a call; an integer that a pattern test or the conditions of a definition alone require to
-   be at least 0 is a natural number; and a closed instance computes *)
+   a formalized predicate as a call. In a definition alone, a condition that bounds an integer from below is its type:
+   by 0 the natural numbers, by 1 or more the subtype of them where it holds, whose natural number the body reads, and
+   the catch-all is outside the types; other conditions stay. A closed instance computes, a literal of the subtype
+   being its element with the decision of the condition *)
 VerificationTest[
-	Block[{tested, conditioned, joined, either, same, divides, congruent, square, integers = TypeTheoryEnvironment["Integers"]},
+	Block[{tested, conditioned, mixed, shifted, predecessor, joined, either, same, divides, congruent, square, integers = TypeTheoryEnvironment["Integers"]},
 		tested[n_Integer?Positive] := Mod[n, 3] == 1;
 		tested[___] := False;
 		conditioned[a_Integer, m_Integer] /; m > 0 := Mod[a, m] == 0;
+		mixed[n_Integer, k_Integer] /; n > 1 && k < n := Mod[k, 2] == 0;
+		mixed[___] := False;
+		shifted[n_Integer] /; n >= 0 := n + 1;
+		predecessor[n_Integer?Positive] := n - 1;
 		joined[n_Integer] := n > 1 && Mod[n, 2] == 1;
 		either[n_Integer] := n > 5 || n < -5;
 		same[a_Integer, b_Integer] := Mod[a - b, 7] === 0;
@@ -288,8 +294,12 @@ VerificationTest[
 			True,
 			With[{formalized = TypeTheoryEnvironment[integers, TypeTheoryFormalize[tested, integers]]},
 				{
-					Last[TypeTheoryFormalize[tested, integers]] === TypeTheoryDefinition[tested, Function[{Typed[n, NonNegativeIntegers]}, n > 0 && Mod[n, 3] == 1]],
-					Last[TypeTheoryFormalize[conditioned, integers]] === TypeTheoryDefinition[conditioned, Function[{Typed[a, Integers], Typed[m, NonNegativeIntegers]}, m > 0 && Mod[a, m] == 0]],
+					Last[TypeTheoryFormalize[tested, integers]] === TypeTheoryDefinition[tested, Function[{Typed[n, Subtype[Function[{Typed[n, NonNegativeIntegers]}, n > 0]]]}, Mod[n["n"], 3] == 1]],
+					Last[TypeTheoryFormalize[conditioned, integers]] === TypeTheoryDefinition[conditioned, Function[{Typed[a, Integers], Typed[m, Subtype[Function[{Typed[m, NonNegativeIntegers]}, m > 0]]]}, Mod[a, m["m"]] == 0]],
+					Last[TypeTheoryFormalize[mixed, integers]] === TypeTheoryDefinition[mixed, Function[{Typed[n, Subtype[Function[{Typed[n, NonNegativeIntegers]}, n > 1]]], Typed[k, Integers]}, k < n["n"] && Mod[k, 2] == 0]],
+					Last[TypeTheoryFormalize[shifted, integers]] === TypeTheoryDefinition[shifted, Function[{Typed[n, NonNegativeIntegers]}, n + 1]],
+					Last[TypeTheoryFormalize[predecessor, integers]] === TypeTheoryDefinition[predecessor, Function[{Typed[n, Subtype[Function[{Typed[n, NonNegativeIntegers]}, n > 0]]]}, n["n"] - 1]],
+					! FailureQ[TypeTheoryEnvironment[integers, TypeTheoryFormalize[mixed, integers]]],
 					Last[TypeTheoryFormalize[joined, integers]] === TypeTheoryDefinition[joined, Function[{Typed[n, Integers]}, n > 1 && Mod[n, 2] == 1]],
 					Last[TypeTheoryFormalize[either, integers]] === TypeTheoryDefinition[either, Function[{Typed[n, Integers]}, n > 5 || n < -5]],
 					Last[TypeTheoryFormalize[same, integers]] === TypeTheoryDefinition[same, Function[{Typed[a, Integers], Typed[b, Integers]}, Mod[a - b, 7] == 0]],
@@ -304,7 +314,7 @@ VerificationTest[
 			]
 		]
 	],
-	True | {True, True, True, True, True, True, True, {}, {}},
+	True | {True, True, True, True, True, True, True, True, True, True, True, {}, {}},
 	SameTest -> MatchQ,
 	TestID -> "Conditions-connectives-and-calls-of-predicates-read-as-propositions"
 ]
