@@ -202,13 +202,13 @@ SetTypeTheoryEnvironment["Prelude"]
 The sum of the squares up to $n$, as Wolfram Language code:
 
 ```wl
-sumOfSquares[n_Integer?NonNegative] := Sum[k^2, {k, 0, n}]
+squareSumTo[n_Integer?NonNegative] := Sum[k^2, {k, 0, n}]
 ```
 
 [TypeTheoryFormalize]() reads the [Sum]() as a recursion on $n$, and the default environment is extended with it:
 
 ```wl
-SetTypeTheoryEnvironment[TypeTheoryFormalize[sumOfSquares]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[squareSumTo]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
@@ -216,10 +216,10 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[sumOfSquares]]
 No theorem is about the new definition, so [TypeTheoryDetermine]() reads its equations off it, $s(0) = 0$ and $s(m + 1) = s(m) + (m + 1)^2$, and proves $6 \sum_{k=0}^{n} k^2 = n (n + 1) (2 n + 1)$ by induction with them, within the 30 seconds of [TimeConstraint]() `-> 30`:
 
 ```wl
-TypeTheoryDetermine[ForAll[{n}, 6 sumOfSquares[n] == n (n + 1) (2 n + 1)], TimeConstraint -> 30]
+TypeTheoryDetermine[ForAll[{n}, 6 squareSumTo[n] == n (n + 1) (2 n + 1)], TimeConstraint -> 30]
 ```
 
-<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 6 sumOfSquares[n] == n (n + 1) (2 n + 1), "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 6 squareSumTo[n] == n (n + 1) (2 n + 1), "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 Set the prelude back as the default:
 

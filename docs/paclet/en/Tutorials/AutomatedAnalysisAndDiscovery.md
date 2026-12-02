@@ -456,6 +456,7 @@ TypeTheoryDetermine[ForAll[{n}, 2 triangular[n] == n (n + 1)]]
 `Method -> "LLM"` asks Wolfram AI's default model alone, with no custom prompt and without the heuristics, and [TimeConstraint]() `-> 45` leaves time for the model's answers. The model proposes induction on $n$ with `"RewriteRepeated"[triangular]` and `"PolynomialReduce"`, and the kernel verifies the proof:
 
 ```wl
+#| eval: false
 gaussLLM = TypeTheoryDetermine[
     ForAll[{n}, 2 triangular[n] == n (n + 1)],
     Method -> "LLM",
@@ -468,6 +469,7 @@ gaussLLM = TypeTheoryDetermine[
 Declare Gauss's formula as a kernel-checked theorem:
 
 ```wl
+#| eval: false
 SetTypeTheoryEnvironment[{TypeTheoryTheorem[GaussFormula, gaussLLM["Proof"]]}][GaussFormula]
 ```
 
@@ -484,6 +486,7 @@ TypeTheoryDetermine[ForAll[{a, b}, total[Join[a, b]] == total[a] + total[b]]]
 `"LLMEvaluator"` passes prompt guidance through an [LLMConfiguration](), which steers Wolfram AI's default model to the exact structural-induction and rewriting proof, which the kernel checks:
 
 ```wl
+#| eval: false
 TypeTheoryDetermine[
     ForAll[{a, b}, total[Join[a, b]] == total[a] + total[b]],
     Method -> {"Heuristic", "LLM"},
@@ -511,6 +514,7 @@ SetTypeTheoryEnvironment[{
 Offline heuristics inspect only single-function laws, as $g(x) = x$ or $g(g(x)) = x$, and never synthesize a cross-function hypothesis relating `leftInverse` and `fnG`. With `Method -> "LLM"` and prompt guidance, [TypeTheoryAssumptions]() discovers that a left inverse implies injectivity and verifies the proof in the kernel:
 
 ```wl
+#| eval: false
 TypeTheoryAssumptions[
     ForAll[{x, y}, fnG[x] == fnG[y] \[Implies] x == y],
     Method -> "LLM",
@@ -524,6 +528,7 @@ TypeTheoryAssumptions[
 Similarly, from the Cauchy additivity law $f(x + y) = f(x) + f(y)$, `Method -> "LLM"` proposes the doubling identity $f(x + x) = f(x) + f(x)$, which passes both kernel verification and exact proof-term relevance checking:
 
 ```wl
+#| eval: false
 TypeTheoryConsequences[
     ForAll[{x, y}, additiveF[x + y] == additiveF[x] + additiveF[y]],
     Method -> "LLM",
