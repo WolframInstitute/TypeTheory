@@ -52,10 +52,10 @@ assumptions = TypeTheoryAssumptions[ForAll[{n}, n^2 <= 2^n]]
 
 <!-- => {<|"Assumption" -> 4 <= n, "Statement" -> ∀_n∶ℕ 4 <= n ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 5|>, "Verified" -> True|>, ..., <|"Assumption" -> ¬(n == 3), "Statement" -> ∀_n∶ℕ ¬(n == 3) ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 0|>, "Verified" -> True|>} -->
 
-Each returned proof is accepted as a theorem by the kernel. Extend the default environment with the first one:
+Each returned proof is accepted as a theorem by the kernel, as the first one is in an extension of the default environment:
 
 ```wl
-SetTypeTheoryEnvironment[{TypeTheoryTheorem[TailBound, First[assumptions]["Proof"]]}][TailBound]
+TypeTheoryEnvironment[{TypeTheoryTheorem[TailBound, First[assumptions]["Proof"]]}][TailBound]
 ```
 
 <!-- => theorem TailBound : ∀_n∶ℕ 4 <= n ⇒ n^2 <= 2^n -->
@@ -84,7 +84,7 @@ TypeTheoryAssumptions[ForAll[{a, b, c}, a c == b c \[Implies] a == b]]
 
 ### Congruences
 
-Make the number-theory environment the default, so that the examples below need not name it:
+Make the number-theory environment the default, so that the calls below need not name it:
 
 ```wl
 SetTypeTheoryEnvironment["NumberTheory"]
@@ -100,8 +100,6 @@ TypeTheoryAssumptions[ForAll[{n}, 2 Quotient[n, 2] == n]]
 
 <!-- => {<|"Assumption" -> Mod[n, 2] == 0, "Statement" -> ∀_n∶ℕ Mod[n, 2] == 0 ⇒ 2 Quotient[n, 2] == n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", ...|>} -->
 
----
-
 Where [Reduce]() solves nothing, a comparison of the statement's own terms can repair it: the remainders of $a$ and $b$ add up to the remainder of $a + b$ while their sum stays below the divisor. Each comparison is tried on instances before its proof is searched, and [TimeConstraint]() `-> 60` gives the search a minute, four times the default:
 
 ```wl
@@ -110,8 +108,6 @@ TypeTheoryAssumptions[ForAll[{a, b, s}, Mod[a + b, s] == Mod[a, s] + Mod[b, s]],
 
 <!-- => {<|"Assumption" -> (Mod[a, s] + Mod[b, s]) + 1 <= s, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_s∶ℕ (Mod[a, s] + Mod[b, s]) + 1 <= s ⇒ Mod[a + b, s] == Mod[a, s] + Mod[b, s], "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "ComparisonGuard", ...|>} -->
 
----
-
 The integers have no zero divisors, the library's `"integerProductZero"`, so the guard of $x y = 0 \Rightarrow x = 0$ is a nonzero factor. Its proof splits on the factors, and [TimeConstraint]() `-> 60` again gives the search a minute:
 
 ```wl
@@ -119,6 +115,14 @@ TypeTheoryAssumptions[ForAll[{Typed[x, Integers], Typed[y, Integers]}, x y == 0 
 ```
 
 <!-- => {<|"Assumption" -> ¬(y == 0), "Statement" -> ∀_x∶ℤ ∀_y∶ℤ ¬(y == 0) ⇒ x y == 0 ⇒ x == 0, "Proof" -> Proof complete, "Scope" -> "Local", ...|>} -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ### Missing Axioms
 
@@ -132,10 +136,9 @@ TypeTheoryAssumptions[ForAll[{Typed[p, TypeUniverse[0]]}, !!p \[Implies] p], "Co
 
 ### Algebraic Properties
 
-Set the prelude back as the default and extend it with an opaque carrier and binary operation:
+Extend the default environment with an opaque carrier and binary operation:
 
 ```wl
-SetTypeTheoryEnvironment["Prelude"];
 SetTypeTheoryEnvironment[{
     TypeTheoryAxiom[algCarrier, TypeUniverse[1]],
     TypeTheoryAxiom[algOp, algCarrier -> algCarrier -> algCarrier]
@@ -151,6 +154,14 @@ TypeTheoryAssumptions[ForAll[{Typed[x, algCarrier], Typed[y, algCarrier], Typed[
 ```
 
 <!-- => {<|"Assumption" -> (∀_x∶algCarrier ∀_y∶algCarrier algOp[x, y] == algOp[y, x]) ∧ (∀_x∶algCarrier ∀_y∶algCarrier ∀_z∶algCarrier algOp[algOp[x, y], z] == algOp[x, algOp[y, z]]), ..., "Method" -> "AlgebraicCatalog", "Verified" -> True|>} -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ### Open Proofs
 
@@ -188,6 +199,7 @@ SetTypeTheoryEnvironment[{
 The offline heuristics know properties of a single function, as $g(x) = x$ or $g(g(x)) = x$, but do not relate two of them. `Method -> "LLM"` asks [LLMFunction]() for candidates instead, `"LLMEvaluator"` passes it a prompt with guidance in an [LLMConfiguration](), and [TimeConstraint]() `-> 45` leaves time for the model's answers. The model proposes that `leftInverse` is a left inverse of `fnG`, and the kernel verifies that this makes `fnG` injective:
 
 ```wl
+#| eval: false
 TypeTheoryAssumptions[
     ForAll[{x, y}, fnG[x] == fnG[y] \[Implies] x == y],
     Method -> "LLM",
@@ -197,6 +209,14 @@ TypeTheoryAssumptions[
 ```
 
 <!-- => {<|"Assumption" -> ∀_n∶ℕ leftInverse[fnG[n]] == n, "Statement" -> (∀_n∶ℕ leftInverse[fnG[n]] == n) ⇒ ∀_x∶ℕ ∀_y∶ℕ fnG[x] == fnG[y] ⇒ x == y, "Proof" -> Proof complete, "Scope" -> "Global", "Method" -> "LLM", "Witness" -> None, "Verified" -> True|>} -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ## Properties and Relations
 
@@ -217,13 +237,3 @@ TypeTheoryAssumptions[_Association]
 ```
 
 <!-- => TypeTheoryAssumptions[_Association] -->
-
----
-
-The default environment set by [SetTypeTheoryEnvironment]() above stays the default until it is set back:
-
-```wl
-SetTypeTheoryEnvironment["Prelude"]
-```
-
-<!-- => TypeTheoryEnvironment summary box -->

@@ -54,10 +54,10 @@ result = TypeTheoryDetermine[2 + 2 == 4]
 
 <!-- => <|"Status" -> "Proved", "Statement" -> 2 + 2 == 4, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> True, "Method" -> "Decide", "Details" -> <||>|> -->
 
-The proof it returns is accepted as a theorem by [TypeTheoryTheorem](). Extend the default environment with it:
+The proof it returns is accepted as a theorem by [TypeTheoryTheorem](), in an extension of the default environment:
 
 ```wl
-SetTypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, result["Proof"]]}][TwoPlusTwo]
+TypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, result["Proof"]]}][TwoPlusTwo]
 ```
 
 <!-- => theorem TwoPlusTwo : 2 + 2 == 4 -->
@@ -114,7 +114,7 @@ TypeTheoryDetermine[term]
 
 ### The Environment's Theorems
 
-Make the number-theory environment the default, so that the examples below need not name it:
+Make the number-theory environment the default, so that the calls below need not name it:
 
 ```wl
 SetTypeTheoryEnvironment["NumberTheory"]
@@ -130,8 +130,6 @@ TypeTheoryDetermine[ForAll[{a, b, c, s}, 1 <= s \[Implies] Mod[a, s] == Mod[b, s
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ ∀_s∶ℕ 1 <= s ⇒ Mod[a, s] == Mod[b, s] ⇒ Mod[a + c, s] == Mod[b + c, s], "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
 
----
-
 The uniqueness of the quotient proves an equation of quotients, with the remainder it needs, <code>[Mod]()[*n*, *s*]</code>, solved from $n + s = s (q + 1) + r$, $q$ the quotient of $n$:
 
 ```wl
@@ -139,8 +137,6 @@ TypeTheoryDetermine[ForAll[{n, s}, 1 <= s \[Implies] Quotient[n + s, s] == Quoti
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ ∀_s∶ℕ 1 <= s ⇒ Quotient[n + s, s] == Quotient[n, s] + 1, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
-
----
 
 The integers' order is an ordered ring's: $x z \le y z$ follows from $0 \le y z - x z$, the product $(y - x) z$ of two nonnegative integers, the library's `"integerNonnegativeMultiplication"`. [TimeConstraint]() `-> 30` gives the search 30 seconds, twice the default:
 
@@ -150,7 +146,23 @@ TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers], Typed[z, Int
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℤ ∀_y∶ℤ ∀_z∶ℤ x <= y ∧ 0 <= z ⇒ x z <= y z, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
 ### Contradiction and Cases
+
+Make the number-theory environment the default:
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 A negated statement is proved by contradiction. With $a b$ divisible by the prime $p$, Euclid's lemma gives that $p$ divides $a$ or $b$, and each disjunct meets a hypothesis that says it does not. Here too, and in the examples below, [TimeConstraint]() `-> 30` gives the search 30 seconds:
 
@@ -160,8 +172,6 @@ TypeTheoryDetermine[ForAll[{p, a, b}, PrimeQ[p] \[Implies] Mod[a, p] != 0 \[Impl
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_p∶ℕ ∀_a∶ℕ ∀_b∶ℕ PrimeQ[p] ⇒ ¬(Mod[a, p] == 0) ⇒ ¬(Mod[b, p] == 0) ⇒ ¬(Mod[a b, p] == 0), "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
----
-
 An order is proved by its two cases. Where $\binom{n}{k} \ne 0$, the case $n < k$ is refuted: the library's `"binomialVanishes"` makes the binomial $0$ there:
 
 ```wl
@@ -169,8 +179,6 @@ TypeTheoryDetermine[ForAll[{n, k}, Binomial[n, k] != 0 \[Implies] k <= n], TimeC
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ ∀_k∶ℕ ¬(Binomial[n, k] == 0) ⇒ k <= n, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
-
----
 
 A divisor is split into $0$ and a successor, and divisibility is unfolded to the remainder it is. Divisibility passes to multiples, by the library's `"remainderZero"` at the divisor $0$ and its remainder of a product above it:
 
@@ -180,12 +188,19 @@ TypeTheoryDetermine[ForAll[{a, b, d}, Divisible[a, d] \[Implies] Divisible[a b, 
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_d∶ℕ Divisible[a, d] ⇒ Divisible[a b, d], "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
-### Certified Independence
-
-Set the prelude back as the default and extend it with an opaque unary function on the natural numbers:
+Set the prelude back as the default:
 
 ```wl
-SetTypeTheoryEnvironment["Prelude"];
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+### Certified Independence
+
+Extend the default environment with an opaque unary function on the natural numbers:
+
+```wl
 SetTypeTheoryEnvironment[{TypeTheoryAxiom[opaqueInv, Naturals -> Naturals]}]
 ```
 
@@ -199,6 +214,14 @@ TypeTheoryDetermine[ForAll[{x}, opaqueInv[opaqueInv[x]] == x]]
 
 <!-- => <|"Status" -> "Independent", "Statement" -> ∀_x∶ℕ opaqueInv[opaqueInv[x]] == x, "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> <|"TrueModel" -> <|"Assignment" -> ..., "Proof" -> Proof complete|>, "FalseModel" -> <|"Assignment" -> ..., "Proof" -> Proof complete|>|>, "ComputationallyDecidable" -> False, "Method" -> "CertifiedModelIndependence", "Details" -> <||>|> -->
 
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
 ---
 
 Extend the default with an opaque carrier and binary operation:
@@ -210,7 +233,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Commutativity is certified independent by a 1-element commutative model and a 2-element non-commutative model:
 
@@ -219,6 +242,14 @@ TypeTheoryDetermine[ForAll[{Typed[x, magmaCarrier], Typed[y, magmaCarrier]}, mag
 ```
 
 <!-- => <|"Status" -> "Independent", "Statement" -> ∀_x∶magmaCarrier ∀_y∶magmaCarrier magmaOp[x, y] == magmaOp[y, x], ..., "Method" -> "CertifiedModelIndependence", "Details" -> <||>|> -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ### Constructive vs. Classical Gaps
 
@@ -255,6 +286,7 @@ TypeTheoryDetermine[ForAll[{n}, 2 triangular[n] == n (n + 1)]]
 Enabling `"LLM"` queries [LLMFunction]() with Wolfram AI's default model to propose candidate tactic scripts, runs them in [TypeTheoryProof](), and checks the resulting proof term in the trusted kernel. `Method -> {"Heuristic", "LLM"}` tries the offline heuristics first and the model only where they fail, and [TimeConstraint]() `-> 45` leaves time for the model's answers:
 
 ```wl
+#| eval: false
 gauss = TypeTheoryDetermine[
     ForAll[{n}, 2 triangular[n] == n (n + 1)],
     Method -> {"Heuristic", "LLM"},
@@ -267,10 +299,19 @@ gauss = TypeTheoryDetermine[
 The kernel accepts the LLM-assisted proof as a theorem:
 
 ```wl
-SetTypeTheoryEnvironment[{TypeTheoryTheorem[GaussFormula, gauss["Proof"]]}][GaussFormula]
+#| eval: false
+TypeTheoryEnvironment[{TypeTheoryTheorem[GaussFormula, gauss["Proof"]]}][GaussFormula]
 ```
 
 <!-- => theorem GaussFormula : ∀_n∶ℕ 2 triangular[n] == n (n + 1) -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ### LLMEvaluator
 
@@ -295,6 +336,7 @@ TypeTheoryDetermine[ForAll[{a, b}, total[Join[a, b]] == total[a] + total[b]]]
 Passing prompt guidance in [LLMConfiguration]() while still using Wolfram AI's default model lets [LLMFunction]() propose the exact structural-induction and rewriting script, which the kernel verifies:
 
 ```wl
+#| eval: false
 TypeTheoryDetermine[
     ForAll[{a, b}, total[Join[a, b]] == total[a] + total[b]],
     Method -> {"Heuristic", "LLM"},
@@ -304,6 +346,14 @@ TypeTheoryDetermine[
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶{ℕ} ∀_b∶{ℕ} total[Join[a, b]] == total[a] + total[b], "Proof" -> Proof complete, ..., "Method" -> "LLMVerified", "Details" -> <|"Tactics" -> ...|>|> -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ## Properties and Relations
 
@@ -342,13 +392,3 @@ TypeTheoryDetermine[_Association]
 ```
 
 <!-- => TypeTheoryDetermine[_Association] -->
-
----
-
-The default environment set by [SetTypeTheoryEnvironment]() above stays the default until it is set back:
-
-```wl
-SetTypeTheoryEnvironment["Prelude"]
-```
-
-<!-- => TypeTheoryEnvironment summary box -->

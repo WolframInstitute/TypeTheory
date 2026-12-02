@@ -72,11 +72,10 @@ loopRes = TypeTheoryTermination[sumLoop]
 
 <!-- => <|"Status" -> "Terminating", "Target" -> sumLoop, "Measure" -> "i", "FuelBound" -> 1 + Max[0, n], "Statement" -> ..., "Proof" -> Proof complete, "Method" -> "FarkasAffineRankingFunction", "Verified" -> True|> -->
 
-The descent proof is accepted as a theorem in `"Integers"`. Make that environment the default and extend it with the theorem:
+The descent proof is accepted as a theorem in an extension of `"Integers"`, which the call names:
 
 ```wl
-SetTypeTheoryEnvironment["Integers"];
-SetTypeTheoryEnvironment[{TypeTheoryTheorem[SumLoopTerminates, loopRes["Proof"]]}][SumLoopTerminates]
+TypeTheoryEnvironment["Integers", {TypeTheoryTheorem[SumLoopTerminates, loopRes["Proof"]]}][SumLoopTerminates]
 ```
 
 <!-- => theorem SumLoopTerminates : ℤ → ∀_i∶ℤ 0 < i ⇒ 0 <= i ∧ i - 1 < i -->
@@ -191,13 +190,3 @@ TypeTheoryTermination[rebuildLoop]
 ```
 
 <!-- => <|"Status" -> "Undetermined", "Target" -> rebuildLoop, "Proof" -> None, "Method" -> "SearchExhausted", "Verified" -> False|> -->
-
----
-
-The default environment set by [SetTypeTheoryEnvironment]() above stays the default until it is set back:
-
-```wl
-SetTypeTheoryEnvironment["Prelude"]
-```
-
-<!-- => TypeTheoryEnvironment summary box -->

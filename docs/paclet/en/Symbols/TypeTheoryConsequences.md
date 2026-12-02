@@ -60,13 +60,21 @@ consequences = TypeTheoryConsequences[ForAll[{x}, involFn[involFn[x]] == x]]
 
 <!-- => {<|"Consequence" -> involFn[involFn[0]] == 0, "Statement" -> (∀_x∶ℕ involFn[involFn[x]] == x) ⇒ involFn[involFn[0]] == 0, "Proof" -> Proof complete, "Method" -> "CanonicalSpecialization", "Inconsistent" -> False, "Verified" -> True|>, ...} -->
 
-Every returned proof can be declared as a theorem in the environment:
+Every returned proof can be declared as a theorem, here in an extension of the default environment:
 
 ```wl
-SetTypeTheoryEnvironment[{TypeTheoryTheorem[InvolutionConsequence, First[consequences]["Proof"]]}][InvolutionConsequence]
+TypeTheoryEnvironment[{TypeTheoryTheorem[InvolutionConsequence, First[consequences]["Proof"]]}][InvolutionConsequence]
 ```
 
 <!-- => theorem InvolutionConsequence : (∀_x∶ℕ involFn[involFn[x]] == x) ⇒ involFn[involFn[0]] == 0 -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ---
 
@@ -86,9 +94,17 @@ TypeTheoryConsequences[xCircle^2 + yCircle^2 == 25]
 
 <!-- => {<|"Consequence" -> xCircle <= 5, "Statement" -> xCircle^2 + yCircle^2 == 25 ⇒ xCircle <= 5, "Proof" -> Proof complete, "Method" -> "SymbolicProjection", "Inconsistent" -> False, "Verified" -> True|>, <|"Consequence" -> yCircle <= 5, "Statement" -> xCircle^2 + yCircle^2 == 25 ⇒ yCircle <= 5, "Proof" -> Proof complete, "Method" -> "SymbolicProjection", "Inconsistent" -> False, "Verified" -> True|>} -->
 
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
 ---
 
-Extend the default with two more natural-number constants:
+Extend the default environment with two natural-number constants:
 
 ```wl
 SetTypeTheoryEnvironment[{TypeTheoryAxiom[aOrd, Naturals], TypeTheoryAxiom[bOrd, Naturals]}]
@@ -103,6 +119,14 @@ TypeTheoryConsequences[aOrd <= bOrd && bOrd <= aOrd]
 ```
 
 <!-- => {<|"Consequence" -> aOrd == bOrd, "Statement" -> aOrd <= bOrd ∧ bOrd <= aOrd ⇒ aOrd == bOrd, "Proof" -> Proof complete, "Method" -> "ForwardChaining", "Inconsistent" -> False, "Verified" -> True|>} -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ## Scope
 
@@ -135,6 +159,14 @@ TypeTheoryConsequences[ForAll[{n, x}, Divisible[n, 2] \[Implies] periodicFunctio
 
 <!-- => {<|"Consequence" -> ∀_x∶ℕ periodicFunction[2 + x] == periodicFunction[x], ..., "Method" -> "PremiseSpecialization", "Inconsistent" -> False, "Verified" -> True|>, <|"Consequence" -> ∀_x∶ℕ Divisible[x, 2] ⇒ periodicFunction[x + x] == periodicFunction[x], ..., "Method" -> "DiagonalSpecialization", "Inconsistent" -> False, "Verified" -> True|>} -->
 
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
 ### Inconsistency Short-Circuit
 
 If the assumed proposition is refutable, [TypeTheoryConsequences]() short-circuits to [False]() rather than emitting arbitrary ex-falso consequences:
@@ -160,6 +192,7 @@ SetTypeTheoryEnvironment[{TypeTheoryAxiom[additiveF, Naturals -> Naturals]}]
 For an additive function, $f(x + y) = f(x) + f(y)$, `Method -> "LLM"` uses [LLMFunction]() with Wolfram AI's default model to propose candidate consequences such as $f(x + x) = f(x) + f(x)$, which are then kernel-checked and verified to genuinely depend on the hypothesis. [TimeConstraint]() `-> 45` leaves time for the model's answers:
 
 ```wl
+#| eval: false
 TypeTheoryConsequences[
     ForAll[{x, y}, additiveF[x + y] == additiveF[x] + additiveF[y]],
     Method -> "LLM",
@@ -169,12 +202,19 @@ TypeTheoryConsequences[
 
 <!-- => {<|"Consequence" -> ∀_x∶ℕ additiveF[x + x] == additiveF[x] + additiveF[x], "Statement" -> (∀_x∶ℕ ∀_y∶ℕ additiveF[x + y] == additiveF[x] + additiveF[y]) ⇒ ∀_x∶ℕ additiveF[x + x] == additiveF[x] + additiveF[x], "Proof" -> Proof complete, "Method" -> "LLM", "Inconsistent" -> False, "Verified" -> True|>} -->
 
-## Properties and Relations
-
-Set the prelude back as the default, extend it with two natural-number constants and derive their consequences:
+Set the prelude back as the default:
 
 ```wl
-SetTypeTheoryEnvironment["Prelude"];
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+## Properties and Relations
+
+Extend the default environment with two natural-number constants and derive their consequences:
+
+```wl
 SetTypeTheoryEnvironment[{TypeTheoryAxiom[aOrd, Naturals], TypeTheoryAxiom[bOrd, Naturals]}]
 ```
 
@@ -194,6 +234,14 @@ TypeTheoryCheck[First[consequences]["Proof"]["Term"], First[consequences]["State
 
 <!-- => Success["TypeChecked", ...] -->
 
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
 ## Possible Issues
 
 A pattern stays unevaluated:
@@ -203,13 +251,3 @@ TypeTheoryConsequences[_Association]
 ```
 
 <!-- => TypeTheoryConsequences[_Association] -->
-
----
-
-The default environment set by [SetTypeTheoryEnvironment]() above stays the default until it is set back:
-
-```wl
-SetTypeTheoryEnvironment["Prelude"]
-```
-
-<!-- => TypeTheoryEnvironment summary box -->
