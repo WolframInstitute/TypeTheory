@@ -91,7 +91,7 @@ determineProposition[HoldComplete[proposition_], environmentSpec_, Hold[opts___]
 
 (* Clean Return-free determination pipeline *)
 determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_, compDecidable_, methodOpt_, timeBudget_, maxModelSize_Integer, llmEval_] := Module[
-	{result, positive = None},
+	{result, positive = None, positiveSlice = Infinity, positiveElapsed = 0},
 	(* 1. Closed decision fast-path *)
 	result = If[ compDecidable && ! MatchQ[weakHeadNormalForm[environment, <||>, coreStmt], _dependentFunctionType],
 		reportProgress["Deciding closed proposition...", 0.15];
@@ -114,7 +114,8 @@ determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_,
 			result = If[ useHeuristicQ[methodOpt] && ! deadlineExceededQ[],
 				reportProgress["Running proof portfolio...", 0.45];
 				(* the slice scales with TimeConstraint, 6 s at its default *)
-				positive = enhancedProveCore[environment, coreStmt, uParams, remainingBudget[Min[budgetScaled[6], timeBudget / 2]]];
+				positiveSlice = remainingBudget[Min[budgetScaled[6], timeBudget / 2]];
+				positiveElapsed = First[AbsoluteTiming[positive = enhancedProveCore[environment, coreStmt, uParams, positiveSlice]]];
 				positiveResult[environment, coreStmt, surfaceTerm, compDecidable, positive],
 				None
 			];
@@ -157,8 +158,12 @@ determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_,
 							   pass answers in its share what it can, and what is left of TimeConstraint proves the slow
 							   ones, as the retry of TypeTheoryAssumptions does. That a prime divides Binomial[p, k + 1]
 							   took 35 s of its 48 s slice at TimeConstraint -> 120 in one kernel and 49 s in the next,
-							   and was then given up with 70 s left. *)
-							result = If[ useHeuristicQ[methodOpt] && MatchQ[positive, Failure["TimedOut", _]] && remainingBudget[Infinity] > budgetScaled[1],
+							   and was then given up with 70 s left. A pass that used most of its slice ran out too,
+							   where the time of a case or a split inside it ran out, which fails other than TimedOut:
+							   absoluteValue[-x] == absoluteValue[x] two splits deep was undetermined after 10.8 s of
+							   TimeConstraint -> 30 on a slow machine. *)
+							result = If[ useHeuristicQ[methodOpt] && FailureQ[positive] && (MatchQ[positive, Failure["TimedOut", _]] || positiveElapsed >= 0.7 * positiveSlice) &&
+									remainingBudget[Infinity] > budgetScaled[1],
 								reportProgress["Running proof portfolio with the time left...", 0.9];
 								positive = enhancedProveCore[environment, coreStmt, uParams, remainingBudget[Infinity] - budgetScaled[0.5]];
 								positiveResult[environment, coreStmt, surfaceTerm, compDecidable, positive],
