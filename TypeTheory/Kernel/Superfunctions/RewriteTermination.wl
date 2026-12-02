@@ -996,7 +996,7 @@ proveRuleWeightDecrease[measureEnv_, rule_Association] := Module[
 	];
 	stmtCore = makeDependentFunctionType[ctx, varIds, ineqCore];
 	(* Introduce variables, compute expressionWeight symbolically by Change/NormalForm, close with LinearArithmetic. *)
-	proof = enhancedProveCore[measureEnv, stmtCore, {}, 3.0];
+	proof = enhancedProveCore[measureEnv, stmtCore, {}, budgetScaled[3]];
 	If[ ! FailureQ[proof],
 		proof,
 

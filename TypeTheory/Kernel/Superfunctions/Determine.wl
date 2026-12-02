@@ -405,7 +405,7 @@ tryModelIndependence[environment_, coreStmt_, negStmt_, uParams_List, surfaceTer
 						If[ modelSatisfiesAxiomsQ[environment, model["Substitution"], propAxioms, uParams],
 							With[{instP = betaNormalize[substituteConstantsCore[coreStmt, model["Substitution"]]]},
 								If[ trueModel === None,
-									With[{pTrue = enhancedProveCore[environment, instP, uParams, 1.5]},
+									With[{pTrue = enhancedProveCore[environment, instP, uParams, budgetScaled[1.5]]},
 										If[ ! FailureQ[pTrue],
 											trueModel = Append[model, "Proof" -> pTrue]
 										]
@@ -454,7 +454,7 @@ modelSatisfiesAxiomsQ[environment_, sub_Association, propAxioms_List, uParams_Li
 	propAxioms,
 	Function[axName,
 		With[{axType = betaNormalize[substituteConstantsCore[constantRecord[environment, axName]["Type"], sub]]},
-			! FailureQ[enhancedProveCore[environment, axType, uParams, 1.0]]
+			! FailureQ[enhancedProveCore[environment, axType, uParams, budgetScaled[1]]]
 		]
 	]
 ]
@@ -610,7 +610,7 @@ buildUndeterminedResult[environment_, coreStmt_, uParams_List, surfaceTerm_, com
 	If[ ! constantDeclaredQ[environment, HoldComplete["excludedMiddle"]],
 		prelude = TypeTheoryEnvironment["Prelude"];
 		If[ AllTrue[DeleteDuplicates[Cases[coreStmt, constantReference[n_, _] :> n, {0, Infinity}]], Function[n, constantDeclaredQ[prelude, n]]],
-			classicalProof = enhancedProveCore[prelude, coreStmt, uParams, 2.0];
+			classicalProof = enhancedProveCore[prelude, coreStmt, uParams, budgetScaled[2]];
 			If[ ! FailureQ[classicalProof],
 				axSummary = proofAxiomSummary[classicalProof];
 				details = <|

@@ -70,11 +70,11 @@ findConsequences[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] :=
 		llmEval = OptionValue[TypeTheoryConsequences, {opts}, "LLMEvaluator"];
 		progressOpt = OptionValue[TypeTheoryConsequences, {opts}, ProgressReporting];
 
-		withSuperfunctionProgress["TypeTheoryConsequences", progressOpt, timeBudget,
+		Block[{$superfunctionScale = superfunctionScale[timeBudget]}, withSuperfunctionProgress["TypeTheoryConsequences", progressOpt, timeBudget,
 			(* Special case: Inconsistency short-circuit *)
 			reportProgress["Checking proposition consistency...", 0.08];
 			negStmt = coreNegation[environment, coreStmt];
-			refProof = enhancedProveCore[environment, negStmt, uParams, remainingBudget[Min[2.0, timeBudget / 5]]];
+			refProof = enhancedProveCore[environment, negStmt, uParams, remainingBudget[Min[budgetScaled[2], timeBudget / 5]]];
 			If[ ! FailureQ[refProof],
 				{<|
 					"Consequence" -> coreToTypeTheoryTerm[environment, <||>, coreFalse[]],
@@ -134,7 +134,7 @@ findConsequences[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] :=
 				pruned = pruneSubsumedConsequences[environment, uParams, verified];
 				Take[pruned, UpTo[maxItems]]
 			]
-		]
+		]]
 	]
 ]
 
@@ -157,13 +157,13 @@ verifyAndFilterConsequence[environment_, coreP_, uParams_List, cand_Association,
 			None,
 
 			(* Gate 3: Non-background novelty (reject if provable without P) *)
-			bgProved = ! FailureQ[enhancedProveCore[environment, coreC, uParams, 0.35]];
+			bgProved = ! FailureQ[enhancedProveCore[environment, coreC, uParams, budgetScaled[0.35]]];
 			If[ bgProved,
 				None,
 
 				(* Gate 1: Kernel-checked derivation P => C *)
 				implCore = coreImplication[coreP, coreC];
-				proof = enhancedProveCore[environment, implCore, uParams, remainingBudget[5.0]];
+				proof = enhancedProveCore[environment, implCore, uParams, remainingBudget[budgetScaled[5]]];
 				If[ FailureQ[proof],
 					None,
 

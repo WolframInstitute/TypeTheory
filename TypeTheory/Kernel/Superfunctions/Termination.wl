@@ -89,7 +89,7 @@ withTerminationProgress[Hold[opts___], body_] := With[
 		progressOpt = OptionValue[TypeTheoryTermination, {opts}, ProgressReporting],
 		timeBudget = Replace[OptionValue[TypeTheoryTermination, {opts}, TimeConstraint], Except[_?Positive] -> 15]
 	},
-	withSuperfunctionProgress["TypeTheoryTermination", progressOpt, timeBudget, body]
+	Block[{$superfunctionScale = superfunctionScale[timeBudget]}, withSuperfunctionProgress["TypeTheoryTermination", progressOpt, timeBudget, body]]
 ]
 
 (* ::Subsection:: *)

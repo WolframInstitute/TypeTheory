@@ -570,7 +570,7 @@ proveDivergenceInvariantInKernel[intsEnv_, initExpr_, guardExpr_, stepExpr_, wit
 				stepStmt = makeDependentFunctionType[ctx, {iId}, coreImplication[invCore, invStepCore]],
 				guardStmt = makeDependentFunctionType[ctx, {iId}, coreImplication[invCore, guardCore]]
 			},
-			pInit = enhancedProveCore[intsEnv, initInvCore, {}, 1.5];
+			pInit = enhancedProveCore[intsEnv, initInvCore, {}, budgetScaled[1.5]];
 			pStep = proveIntegerImplicationGuard[intsEnv, stepStmt];
 			pGuard = proveIntegerImplicationGuard[intsEnv, guardStmt];
 			(* Even if guard is i != 0 (not an order inequality), prove i <= -1 => i != 0. *)
@@ -579,7 +579,7 @@ proveDivergenceInvariantInKernel[intsEnv_, initExpr_, guardExpr_, stepExpr_, wit
 			];
 			(* A recursion with no base test has the guard True *)
 			If[ FailureQ[pGuard] && guardInst === True,
-				pGuard = enhancedProveCore[intsEnv, guardStmt, {}, 1.5]
+				pGuard = enhancedProveCore[intsEnv, guardStmt, {}, budgetScaled[1.5]]
 			];
 			If[ FailureQ[pInit] || FailureQ[pStep] || FailureQ[pGuard],
 				Failure["DivergenceProofFailed", <||>],
