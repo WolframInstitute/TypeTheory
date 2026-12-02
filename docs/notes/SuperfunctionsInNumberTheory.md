@@ -655,6 +655,18 @@ their names: the sum of squares, Gauss's formula and Pascal's rule for the binom
 `"Integers"` the definition of `Mod` alone proves that a congruence respects sums. Library benchmark at
 `TimeConstraint -> 30`: the integers 40 of 51, the rationals 80 of 135, the number theory 20 of 30.
 
+Then three more, all for 0.71.0. Where the search with a definition's equations fails with time left, the prover
+conjectures the lemma a statement about a sum may need from the values of its Wolfram Language function: the polynomial
+of degree at most 4 through them, or a lower bound, proved and then a theorem of the search, so that
+`4 cubes[n] == (2 triangle[n])^2` is proved with `2 triangle[n] == n^2 + n`, which no one stated. A Wolfram Language
+function keeps its equations where theorems are about it, but for those a theorem states already, so that the binomial
+theorem follows from Pascal's rule for the sums alone. And no proof search of the four functions keeps a fixed time
+limit: `TypeTheoryConsequences` and `TypeTheoryTermination` scale theirs with `TimeConstraint` as the other two do. A probe
+of twelve textbook statements about sums read from `Sum` proves ten; left are the geometric series, whose natural
+subtraction truncates, and `n <= factorial[n]`, whose step needs the conjectured `1 <= factorial[n]` at a subterm that
+only rewriting makes, which the saturation's second round does not take (an attempt at it did not reach the step).
+
 Next: the parity of an integer sum, `EvenQ[a] && EvenQ[b] => EvenQ[a + b]`, which the natural numbers' `Divisible` form
-proves and the integers' `"integerMod"` does not; a definition's equations where its theorems are not its recursion
-rules, as after a theorem about a sum is proved; and `AllTrue` and `AnyTrue` over a `Range` (E7).
+proves and the integers' `"integerMod"` does not, for want of the integers' quotient's uniqueness in the library; the
+order lemmas at the subterms of a rewritten target; and `AllTrue` and `AnyTrue` over a `Range` (E7), which the compiler
+lowers to loops, not to an expression it leaves to the evaluator as it does `Sum`.
