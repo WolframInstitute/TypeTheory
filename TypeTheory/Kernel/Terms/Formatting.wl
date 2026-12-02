@@ -1372,11 +1372,12 @@ displayApplication[
 	{_, syntaxApplication[syntaxSymbol[HoldComplete[RightTeeArrow]], {binder : syntaxApplication[syntaxSymbol[HoldComplete[Colon]], _], body_}]}
 ] := syntaxHead[NotExists, {binder, body}]
 
-(* a subtype of a predicate of one variable shows as {x ∶ A // p} *)
+(* a subtype of a predicate of one variable shows as {x ∶ A /; p}, the condition as a pattern writes it: // is
+   postfix application in the Wolfram Language *)
 displayApplication[
 	syntaxSymbol[HoldComplete[Subtype]],
 	{syntaxApplication[syntaxSymbol[HoldComplete[RightTeeArrow]], {binder : syntaxApplication[syntaxSymbol[HoldComplete[Colon]], _], body_}]}
-] := delimited["{", syntaxHead[Row, {syntaxHead[List, {binder, syntaxString[" // "], body}]}], "}"]
+] := delimited["{", syntaxHead[Row, {syntaxHead[List, {binder, syntaxString[" /; "], body}]}], "}"]
 
 (* several binders are each parenthesized, unless their brackets already delimit them *)
 binderRow[{binder_}] := binder

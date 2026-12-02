@@ -503,7 +503,7 @@ VerificationTest[
 VerificationTest[
 	Cases[
 		ToBoxes[TypeTheoryTerm[Subtype[Function[{Typed[n, NonNegativeIntegers]}, 2 <= n]]]] //. (StyleBox | TooltipBox)[name_, ___] :> name,
-		TemplateBox[{"\"{\"", TemplateBox[{RowBox[{"n", "\[Colon]", _}], "\" // \"", _}, "RowDefault"], "\"}\""}, "RowDefault"],
+		TemplateBox[{"\"{\"", TemplateBox[{RowBox[{"n", "\[Colon]", _}], "\" /; \"", _}, "RowDefault"], "\"}\""}, "RowDefault"],
 		Infinity
 	] =!= {},
 	True,

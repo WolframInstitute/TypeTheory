@@ -189,7 +189,7 @@ In the prelude, [Subtype]() is the dependent sum of a number and a proof of a pr
 TypeTheoryType[Typed["subtype"[3, "equalityReflexivity"[6]], Subtype[n |-> n + n == 6]]]
 ```
 
-<!-- => {n ∶ ℕ // n + n == 6} -->
+<!-- => {n ∶ ℕ /; n + n == 6} -->
 
 ## Possible Issues
 

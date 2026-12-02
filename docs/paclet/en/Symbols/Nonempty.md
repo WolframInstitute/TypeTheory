@@ -89,7 +89,7 @@ An element of a [Subtype]() shows that some number has the property, here that i
 TypeTheoryType[Typed["nonempty"["subtype"[3, "equalityReflexivity"[6]]], Nonempty[Subtype[n |-> n + n == 6]]]]
 ```
 
-<!-- => Nonempty[{n ∶ ℕ // n + n == 6}] -->
+<!-- => Nonempty[{n ∶ ℕ /; n + n == 6}] -->
 
 ## Applications
 

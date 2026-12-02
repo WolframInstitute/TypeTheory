@@ -173,7 +173,7 @@ Computation stops at `"choice"`, an axiom:
 WeakHeadNormalForm[TypeTheoryTerm[ChosenWitness[Typed["existsIntroduction"[3, "equalityReflexivity"[6]], Exists[n |-> n + n == 6]]]]]
 ```
 
-<!-- => choice[Exists_rec[(t ∶ ∃_n∶ℕ n + n == 6) ↦ Nonempty[{n ∶ ℕ // n + n == 6}], (w ∶ ℕ) (k ∶ ((n ∶ ℕ) ↦ n + n == 6)[w]) ↦ nonempty[subtype[w, k]], existsIntroduction[3, equalityReflexivity[6]]]]〚"element"〛 -->
+<!-- => choice[Exists_rec[(t ∶ ∃_n∶ℕ n + n == 6) ↦ Nonempty[{n ∶ ℕ /; n + n == 6}], (w ∶ ℕ) (k ∶ ((n ∶ ℕ) ↦ n + n == 6)[w]) ↦ nonempty[subtype[w, k]], existsIntroduction[3, equalityReflexivity[6]]]]〚"element"〛 -->
 
 ---
 

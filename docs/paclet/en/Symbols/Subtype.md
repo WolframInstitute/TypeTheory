@@ -25,7 +25,7 @@ RelatedTutorials: [ThePrelude]
 - A value of a [Subtype]() is data, and its element computes. An element of the proposition <code>[Exists]()[*P*]</code> is a proof, which cannot be taken apart to compute its witness; [ChosenWitness]() chooses one, through a [Subtype]().
 - For elements in `Sort u`, <code>[Subtype]()[*P*]</code> is in `Sort (max 1 u)`: it is a type of data even when its elements are proofs.
 - [Subtype]() is declared with the prelude's classical declarations, with [ChosenWitness](), so <code>[TypeTheoryEnvironment]()["Constructive"]</code> does not have it.
-- <code>[Subtype]()[[Function]()[{[Typed]()[*x*, *A*]}, *p*]]</code> displays as `{x ∶ A // p}`.
+- <code>[Subtype]()[[Function]()[{[Typed]()[*x*, *A*]}, *p*]]</code> displays as `{x ∶ A /; p}`.
 
 ## Basic Examples
 
@@ -45,7 +45,7 @@ The number 4 with a proof that it is at least 2, by computing the decision of $2
 TypeTheoryType[Typed["subtype"[4, "decideSoundness"["equalityReflexivity"["true"]]], Subtype[n |-> 2 <= n]]]
 ```
 
-<!-- => {n ∶ ℕ // 2 <= n} -->
+<!-- => {n ∶ ℕ /; 2 <= n} -->
 
 ---
 
@@ -55,7 +55,7 @@ The proof of a value is of the property of its element:
 TypeTheoryType[Typed[s, Subtype[n |-> 2 <= n]] |-> s["proof"]]
 ```
 
-<!-- => ∀_s∶{n∶ℕ // 2 <= n} 2 <= s〚"element"〛 -->
+<!-- => ∀_s∶{n∶ℕ /; 2 <= n} 2 <= s〚"element"〛 -->
 
 ## Scope
 
@@ -75,7 +75,7 @@ The element is a number, so arithmetic applies to it:
 TypeTheoryType[Typed[s, Subtype[n |-> 2 <= n]] |-> s["element"] + 1]
 ```
 
-<!-- => {n ∶ ℕ // 2 <= n} → ℕ -->
+<!-- => {n ∶ ℕ /; 2 <= n} → ℕ -->
 
 ---
 
@@ -130,7 +130,7 @@ An option of an element of a subtype, here the number 3 with the proof that its 
 TypeTheoryType[Typed["some"["subtype"[3, "equalityReflexivity"[6]]], Option[Subtype[n |-> n + n == 6]]]]
 ```
 
-<!-- => Option[{n ∶ ℕ // n + n == 6}] -->
+<!-- => Option[{n ∶ ℕ /; n + n == 6}] -->
 
 ## Applications
 
