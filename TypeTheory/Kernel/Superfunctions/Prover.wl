@@ -334,15 +334,33 @@ predicatesUnfolded[environment_, term_] := Replace[term, {
 		Construct[dependentFunctionType, name, predicatesUnfolded[environment, domain], predicatesUnfolded[environment, codomain], binder],
 	application[application[connective : constantReference[HoldComplete[And | Or], _], left_], right_] :>
 		makeApplication[connective, {predicatesUnfolded[environment, left], predicatesUnfolded[environment, right]}],
-	atom_application /; MatchQ[First[applicationSpine[atom]], constantReference[name_, _] /; ! MemberQ[$arithmeticHeads, name]] :> Replace[
-		Quiet[catchKernelFailure[weakHeadNormalForm[environment, <||>, atom]]],
-		{
-			body : application[application[application[constantReference[HoldComplete[Equal], _], constantReference[HoldComplete[NonNegativeIntegers | Integers], _]], _], _] :> body,
-			body : application[application[constantReference[HoldComplete[LessEqual | Less | "integerLessEqual" | "integerLess"], _], _], _] :> body,
-			_ :> atom
-		}
+	atom_application /; MatchQ[First[applicationSpine[atom]], constantReference[name_, _] /; ! MemberQ[$arithmeticHeads, name]] :> With[
+		{once = Quiet[catchKernelFailure[unfoldedOnce[environment, atom]]]},
+		If[ otherPredicateQ[environment, once, First[applicationSpine[atom]]],
+			(* a predicate defined by another, as EvenQ[x] by "integerDivisible"[x, 2], is that one, whose theorems are
+			   about it *)
+			once,
+			Replace[
+				Quiet[catchKernelFailure[weakHeadNormalForm[environment, <||>, atom]]],
+				{
+					body : application[application[application[constantReference[HoldComplete[Equal], _], constantReference[HoldComplete[NonNegativeIntegers | Integers], _]], _], _] :> body,
+					body : application[application[constantReference[HoldComplete[LessEqual | Less | "integerLessEqual" | "integerLess"], _], _], _] :> body,
+					_ :> atom
+				}
+			]
+		]
 	]
 }]
+
+(* the application with its head's definition unfolded and applied, one definition deep *)
+unfoldedOnce[environment_, atom_] := With[{head = First[applicationSpine[atom]]},
+	FixedPoint[Function[term, If[ MatchQ[First[applicationSpine[term]], head | _lambdaAbstraction], reduceHead[environment, <||>, term], term]], atom, 8]
+]
+
+(* whether a term applies a definition other than head, one that is no arithmetic *)
+otherPredicateQ[environment_, term_, head_] := MatchQ[term, _application] && With[{other = First[applicationSpine[term]]},
+	other =!= head && MatchQ[other, constantReference[name_, _] /; ! MemberQ[$arithmeticHeads, name] && MatchQ[Quiet[catchKernelFailure[constantStatementRecord[environment, name]]], record_Association /; record["Kind"] === "Definition"]]
+]
 
 (* the proof of the statement whose term proves another statement equal to it by computation *)
 convertedProof[environment_, coreStatement_, universeParameters_List, proof_TypeTheoryProof] := With[{state = First[newProofState[environment, coreStatement, universeParameters]]},
