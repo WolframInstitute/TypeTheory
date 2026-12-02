@@ -266,6 +266,40 @@ VerificationTest[
 	TestID -> "Recursion-on-a-natural-number-whose-calls-change-the-other-arguments-is-a-recursion-on-functions"
 ]
 
+(* a recursion on n written with literal arguments: Pascal's rule as it is commonly written, b[n_, 0] := 1 before
+   b[0, k_] := 0 and the rule, is at 0 If[k == 0, 1, 0] and above If[k == 0, 1, ...], k of no head an integer, and a
+   literal 1 is the condition k == 1; each computes as Wolfram does *)
+VerificationTest[
+	Block[{textbookBinomial, withOne, integers = TypeTheoryEnvironment["Integers"]},
+		textbookBinomial[n_, 0] := 1;
+		textbookBinomial[0, k_] := 0;
+		textbookBinomial[n_, k_] := textbookBinomial[n - 1, k - 1] + textbookBinomial[n - 1, k];
+		withOne[0, k_Integer] := k;
+		withOne[n_Integer, 1] := 10;
+		withOne[n_Integer?Positive, k_Integer] := withOne[n - 1, k + 1];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[
+				{
+					binomials = TypeTheoryEnvironment[integers, TypeTheoryFormalize[textbookBinomial, integers]],
+					withOnes = TypeTheoryEnvironment[integers, TypeTheoryFormalize[withOne, integers]]
+				},
+				{
+					MatchQ[TypeTheoryType[TypeTheoryTerm[textbookBinomial, binomials]], TypeTheoryTerm[HoldPattern[NonNegativeIntegers -> Integers -> NonNegativeIntegers], _]],
+					Table[textbookBinomial[n, k], {n, 0, 5}, {k, -1, 6}] === Table[With[{n = n, k = k}, Replace[NormalForm[TypeTheoryTerm[textbookBinomial[n, k], binomials]], TypeTheoryTerm[value_, _] :> value]], {n, 0, 5}, {k, -1, 6}],
+					AllTrue[
+						Flatten[Table[With[{n = n, k = k, expected = withOne[n, k]}, NormalForm[TypeTheoryTerm[If[withOne[n, k] == expected, 1, 0], withOnes]]], {n, 0, 4}, {k, -2, 3}]],
+						Function[value, value === TypeTheoryTerm[1, withOnes]]
+					]
+				}
+			]
+		]
+	],
+	True | {True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "Literal-arguments-of-a-recursion-on-a-natural-number-are-conditions-of-its-cases"
+]
+
 (* a built-in that is total on lists has a signature over their elements, Range : NonNegativeIntegers -> {...},
    and one that is partial, as First, a signature over Expressions *)
 VerificationTest[

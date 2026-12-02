@@ -753,3 +753,15 @@ such a call was not read even with the other arguments as they are. The formaliz
 its first call loads the compiler and builds the environment, 48.7 s on the pod, which ran into the first definition's
 60 s, so the script now does it before it times anything. Left: `binomialByPascal`, whose case `b[n_, 0]` has a literal
 in the other argument, and E6.
+
+Literal arguments, the textbook Pascal's rule. `b[n_, 0] := 1; b[0, k_] := 0; b[n_, k_] := ...` has three definitions
+and a literal in each argument, and no reading took it. A definition with 0 at the recursion's position `p` is now a
+case at 0, one with a pattern there a case of every `n` (or of `n >= 1` where a condition `successorGuardQ` accepts
+says so), and an integer literal `c` at another position `q` the condition that the argument is `c`, its local
+renamed to the last definition's (`literalCasesTranslation`). The cases at 0 and the cases of `n >= 1` are each an
+`If` chain in their order, `b[0, k] = If[k == 0, 1, 0]` and `b[n + 1, k] = If[k == 0, 1, b[n, k - 1] + b[n, k]]`, read
+as the recursion of the item before. `k_` has no head, and an argument the calls change with none is now an integer
+where the environment has them, on which Wolfram's arithmetic is the integers': `binomialByPascal` is `ℕ → ℤ → ℕ` and
+computes as Wolfram does for `n <= 5` and `-1 <= k <= 6`. The ledger reads 18 of 21; the three left are E6's two and
+`sumOfSquares`, whose bound is an integer. Not read yet: a definition with a literal and no recursion, `f[x_, 0] := x;
+f[x_, y_] := x + y`, whose case at 0 mentions `x` and so has no type of its own.

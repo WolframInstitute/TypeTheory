@@ -324,8 +324,9 @@ systemSymbolQ[symbol_Symbol] := Context[Unevaluated[symbol]] === "System`"
    and notRead with the reason where one applies and fails. One definition: its arguments bound by plain, head-typed or
    tested patterns, its body with a counterpart, or an If on whether a natural number argument is 0 that recurs on it *)
 translatedDefinitions[held_, {definition_}] := Replace[conditionalRecursionTranslation[held, definition], None :> singleTranslation[definition, None]]
-(* several: a recursion on a list, then on a natural number, then on the values before a natural number, then a chain of
-   conditions; the reason of the first that applies where none reads *)
+(* several: a recursion on a list, then on a natural number, then on the values before a natural number, then on a
+   natural number with literal arguments, then a chain of conditions; the reason of the first that applies where none
+   reads *)
 translatedDefinitions[held_, definitions : {_, __}] := With[{list = listRecursionTranslation[held, definitions]},
 	If[ readingQ[list],
 		list,
@@ -335,10 +336,15 @@ translatedDefinitions[held_, definitions : {_, __}] := With[{list = listRecursio
 				With[{previous = previousValuesTranslation[held, definitions]},
 					If[ readingQ[previous],
 						previous,
-						With[{chain = chainOrCatchAllTranslation[definitions]},
-							If[ readingQ[chain],
-								chain,
-								FirstCase[{list, natural, previous, chain}, _notRead, notRead["Definitions", "Its definitions are no recursion on a list or a natural number, and no chain of conditions."]]
+						With[{literal = literalCasesTranslation[held, definitions]},
+							If[ readingQ[literal],
+								literal,
+								With[{chain = chainOrCatchAllTranslation[definitions]},
+									If[ readingQ[chain],
+										chain,
+										FirstCase[{list, natural, previous, literal, chain}, _notRead, notRead["Definitions", "Its definitions are no recursion on a list or a natural number, and no chain of conditions."]]
+									]
+								]
 							]
 						]
 					]
@@ -735,6 +741,103 @@ previousValuesValue[parts_, resultTypeHeld_HoldComplete] := Replace[
 	]
 ]
 
+(* Definitions by recursion on a natural number at a position p with literal arguments, as Pascal's rule is commonly
+   written, b[n_, 0] := 1; b[0, k_] := 0; b[n_, k_] := b[n - 1, k - 1] + b[n - 1, k]. Each definition is a case at 0, with
+   0 at p, or a case of every n, with a pattern at p, or of every n >= 1 where a condition successorGuardQ accepts says
+   so; an integer literal c at another position q is the condition that the argument is c. At 0 the cases at 0 and of
+   every n apply in order, each where its conditions hold, and at n >= 1 the cases of every n and of n >= 1: b[0, k] is
+   If[k == 0, 1, 0] and b[n, k] is If[k == 0, 1, b[n - 1, k - 1] + b[n - 1, k]], read as the recursion that
+   naturalRecursionReading reads, by the names of the last definition, which has a pattern at each position. None where
+   no definition has a literal at a position but p, which the readings before take *)
+literalCasesTranslation[held_, definitions : {_, __}] := With[
+	{
+		literals = Cases[Map[definitionInstructions, definitions], coreForm["Same"][{position_Integer}, HoldComplete[value_]] :> {position, value}, {2}]
+	},
+	With[{positions = Union[Cases[literals, {position_, 0} :> position]]},
+		If[ positions === {} || ! AllTrue[literals, Function[literal, IntegerQ[Last[literal]]]] || ! AnyTrue[positions, Function[position, AnyTrue[literals, Function[literal, First[literal] =!= position]]]],
+			None,
+			With[{readings = Map[Function[position, Catch[literalCasesReading[held, position, definitions], untranslatable, Function[{value, tag}, value]]], positions]},
+				SelectFirst[readings, readingQ, First[readings]]
+			]
+		]
+	]
+]
+literalCasesTranslation[_, _] := None
+
+literalCasesReading[held_, position_Integer, definitions_List] := With[
+	{general = definitionInstructions[Last[definitions]]},
+	If[ ! FreeQ[general, coreForm["Same"]] || ! AllTrue[Cases[general, coreForm["Guard"][test_] :> test], Function[test, successorGuardQ[test, positionLocals[general, position], 1]]],
+		Throw[literalCasesReason, untranslatable]
+	];
+	With[{parts = clauseParts[DeleteCases[general, coreForm["Guard"][_]]]},
+		With[{cases = Map[Function[definition, literalCase[definition, position, parts]], definitions]},
+			naturalRecursionReading[
+				held, position, parts,
+				casesChain[Select[cases, Function[case, MemberQ[{"Zero", "Every"}, case["Kind"]]]]],
+				parts["Locals"],
+				casesChain[Select[cases, Function[case, MemberQ[{"Every", "Successor"}, case["Kind"]]]]]
+			]
+		]
+	]
+]
+
+literalCasesReason = notRead[
+	"Recursion",
+	"Its definitions recur on a natural number with literal arguments, but other than cases at 0 and cases of every n, the last with a pattern at each argument, calling f only on n - 1."
+]
+
+(* a definition as a case of the recursion on the natural number at a position: "Kind", "Zero" with 0 there, "Every"
+   or "Successor" with a pattern, "Successor" where a condition of it holds only from 1; its "Condition", its other
+   conditions and that each other literal argument is its value, or None; and its "Body"; each local renamed to the
+   local of the general definition's parts at its position, a literal argument's at its position too *)
+literalCase[definition_, position_Integer, parts_Association] := With[
+	{
+		zeroQ = MemberQ[definitionInstructions[definition], coreForm["Same"][{position}, HoldComplete[0]]],
+		instructions = Replace[
+			DeleteCases[definitionInstructions[definition], coreForm["Same"][{position}, HoldComplete[0]]],
+			coreForm["Same"][{q_Integer}, HoldComplete[value_Integer]] /; q =!= position :> Sequence[
+				coreForm["Bind"]["literal", "literal" <> IntegerString[q], {q}],
+				coreForm["Guard"][coreForm["Call"]["System`Equal", {coreForm["Local"]["literal" <> IntegerString[q]], coreForm["Constant"][value]}]]
+			],
+			{1}
+		]
+	},
+	With[{clause = clauseParts[instructions]},
+		If[ clause["Arity"] =!= parts["Arity"] || Keys[clause["Locals"]] =!= If[zeroQ, DeleteCases[Range[parts["Arity"]], position], Range[parts["Arity"]]],
+			Throw[literalCasesReason, untranslatable]
+		];
+		With[
+			{
+				renaming = Association[KeyValueMap[Function[{q, local}, local -> parts["Locals"][q]], clause["Locals"]]],
+				tests = conjuncts[clause["Guard"]],
+				recursionLocals = If[ zeroQ, {}, {clause["Locals"][position]} ]
+			},
+			With[
+				{
+					renamed = Function[core, ReplaceAll[core, coreForm["Local"][local_String] /; KeyExistsQ[renaming, local] :> coreForm["Local"][renaming[local]]]],
+					successorTests = Select[tests, Function[test, successorGuardQ[test, recursionLocals, 1]]],
+					naturalTests = Select[tests, Function[test, naturalGuardQ[test, recursionLocals]]]
+				},
+				<|
+					"Kind" -> Which[zeroQ, "Zero", Complement[successorTests, naturalTests] =!= {}, "Successor", True, "Every"],
+					"Condition" -> Replace[Map[renamed, Complement[tests, successorTests]], {{} -> None, {test_} :> test, all_ :> coreForm["Call"]["System`And", all]}],
+					"Body" -> renamed[definitionBody[definition]]
+				|>
+			]
+		]
+	]
+]
+
+(* the cases that apply, in order, as one body: If[condition, body, ...] up to the first case with no condition *)
+casesChain[cases_List] := Replace[FirstPosition[Map[Function[case, case["Condition"] === None], cases], True, None], {
+	None :> Throw[literalCasesReason, untranslatable],
+	{last_Integer} :> Fold[
+		Function[{rest, case}, coreForm["If"][case["Condition"], case["Body"], rest]],
+		Extract[cases, last]["Body"],
+		Reverse[Take[cases, last - 1]]
+	]
+}]
+
 (* the locals bound to the argument at a position: its name's, and a pattern test's *)
 positionLocals[instructions_List, position_Integer] := Cases[instructions, coreForm["Bind"][_, local_String, {position}] :> local]
 
@@ -772,7 +875,8 @@ $naturalRecursion = <||>
    recursion's position NonNegativeIntegers, or of the type of its zero case, where that has no other argument. Where the
    recursion's result is a function of the other arguments, its type is K1 -> ... -> B of the type given, the other
    arguments of the types it gives them, or else the type of the zero case as a function of the other arguments, each
-   of which has a type *)
+   of which has a type: its head's, or the integers where the environment has them, on which Wolfram's arithmetic is
+   the integers' *)
 naturalRecursionCandidates[_, type_HoldComplete, parts_] /; TrueQ[parts["Varying"]] := Replace[curriedParts[type, Length[parts["Binders"]]], {
 	{domains_List, resultType_HoldComplete} /; Extract[domains, parts["Position"]] === HoldComplete[NonNegativeIntegers] :> With[
 		{otherDomains = Delete[domains, parts["Position"]]},
@@ -784,15 +888,23 @@ naturalRecursionCandidates[_, type_HoldComplete, parts_] /; TrueQ[parts["Varying
 	],
 	_ :> {}
 }]
-naturalRecursionCandidates[environment_, None, parts_] /; TrueQ[parts["Varying"]] := With[{others = Delete[parts["Binders"], parts["Position"]]},
-	If[ AnyTrue[others, Function[binder, binder["Type"] === None]],
-		{},
-		With[{inner = Join @@ (binderSyntax /@ others)},
-			(* held, as TypeTheoryType elaborates the function it is given; a TypeTheoryTerm evaluated first is read as elaborated *)
-			Replace[{inner, parts["Zero"]}, {HoldComplete[binders___], HoldComplete[zero_]} :> Replace[Quiet[TypeTheoryType[TypeTheoryTerm[Function[{binders}, zero], environment]]], {
-				TypeTheoryTerm[motiveType_, ___] :> {varyingRecursionValue[parts, inner, HoldComplete[motiveType]]},
-				_ :> {}
-			}]]
+naturalRecursionCandidates[environment_, None, parts_] /; TrueQ[parts["Varying"]] := With[
+	{
+		typed = Append[parts, "Binders" -> MapIndexed[
+			Function[{binder, index}, If[ First[index] =!= parts["Position"] && binder["Type"] === None && constantDeclaredQ[environment, HoldComplete[Integers]], Append[binder, "Type" -> HoldComplete[Integers]], binder ]],
+			parts["Binders"]
+		]]
+	},
+	With[{others = Delete[typed["Binders"], typed["Position"]]},
+		If[ AnyTrue[others, Function[binder, binder["Type"] === None]],
+			{},
+			With[{inner = Join @@ (binderSyntax /@ others)},
+				(* held, as TypeTheoryType elaborates the function it is given; a TypeTheoryTerm evaluated first is read as elaborated *)
+				Replace[{inner, typed["Zero"]}, {HoldComplete[binders___], HoldComplete[zero_]} :> Replace[Quiet[TypeTheoryType[TypeTheoryTerm[Function[{binders}, zero], environment]]], {
+					TypeTheoryTerm[motiveType_, ___] :> {varyingRecursionValue[typed, inner, HoldComplete[motiveType]]},
+					_ :> {}
+				}]]
+			]
 		]
 	]
 ]
