@@ -339,6 +339,61 @@ VerificationTest[
 	TestID -> "Which-Max-Min-and-Abs-are-definitions-by-cases"
 ]
 
+(* definitions that call none of them are a chain of conditions, a literal c at an argument the condition that the
+   argument is c, and an argument of no name, as _Integer, gets one; a predicate's values True and False are its
+   condition, a proposition. Literals with no definition for the other arguments define no function. An integer's
+   value is compared by the If on the equation, since equal integers are different pairs, and a string's as a typed
+   literal *)
+VerificationTest[
+	Block[{addOrKeep, zeroQ, smallName, signName, partialOf, integers = TypeTheoryEnvironment["Integers"]},
+		addOrKeep[x_Integer, 0] := x;
+		addOrKeep[x_Integer, y_Integer] := x + y;
+		zeroQ[0] := True;
+		zeroQ[_Integer] := False;
+		smallName[1] := "one";
+		smallName[2] := "two";
+		smallName[_Integer] := "many";
+		signName[_Integer?Positive] := "positive";
+		signName[0] := "neutral";
+		signName[_Integer] := "negative";
+		partialOf[0] := 1;
+		partialOf[1] := 2;
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[
+				{
+					read = TypeTheoryEnvironment[integers, Join[
+						TypeTheoryFormalize[addOrKeep, integers], TypeTheoryFormalize[zeroQ, integers],
+						TypeTheoryFormalize[smallName, integers], TypeTheoryFormalize[signName, integers]
+					]]
+				},
+				{
+					MatchQ[TypeTheoryFormalize[addOrKeep, integers], {TypeTheoryDefinition[addOrKeep, HoldPattern[Function[{Typed[x_, Integers], Typed[y_, Integers]}, If[y_ == 0, x_, x_ + y_]]]]}],
+					MatchQ[TypeTheoryFormalize[zeroQ, integers], {TypeTheoryDefinition[zeroQ, HoldPattern[Function[{Typed[argument_, Integers]}, argument_ == 0]]]}],
+					AllTrue[
+						Flatten[Table[With[{x = x, y = y, value = addOrKeep[x, y]}, NormalForm[TypeTheoryTerm[If[addOrKeep[x, y] == value, 1, 0], read]]], {x, -2, 2}, {y, -2, 2}]],
+						Function[value, value === TypeTheoryTerm[1, read]]
+					],
+					AllTrue[
+						Flatten[Table[
+							With[{x = x, small = smallName[x], sign = signName[x]}, {
+								NormalForm[TypeTheoryTerm[smallName[x], read]] === NormalForm[TypeTheoryTerm[Typed[small, Strings], read]],
+								NormalForm[TypeTheoryTerm[signName[x], read]] === NormalForm[TypeTheoryTerm[Typed[sign, Strings], read]]
+							}],
+							{x, -3, 3}
+						]],
+						TrueQ
+					],
+					Replace[Last[TypeTheoryFormalize[partialOf, integers]], TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> Lookup[annotation, "NotRead"]]
+				}
+			]
+		]
+	],
+	True | {True, True, True, True, "Definitions"},
+	SameTest -> MatchQ,
+	TestID -> "Definitions-calling-none-of-them-with-literal-arguments-are-a-chain-of-conditions"
+]
+
 (* a built-in that is total on lists has a signature over their elements, Range : NonNegativeIntegers -> {...},
    and one that is partial, as First, a signature over Expressions *)
 VerificationTest[

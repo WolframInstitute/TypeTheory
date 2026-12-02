@@ -340,12 +340,21 @@ systemSymbolQ[symbol_Symbol] := Context[Unevaluated[symbol]] === "System`"
    and notRead with the reason where one applies and fails. One definition: its arguments bound by plain, head-typed or
    tested patterns, its body with a counterpart, or an If on whether a natural number argument is 0 that recurs on it *)
 translatedDefinitions[held_, {definition_}] := Replace[conditionalRecursionTranslation[held, definition], None :> singleTranslation[definition, None]]
-(* several: a recursion on a list, then on a natural number, then on the values before a natural number, then on a
-   natural number with literal arguments, then a chain of conditions; the reason of the first that applies where none
-   reads *)
-translatedDefinitions[held_, definitions : {_, __}] := With[{list = listRecursionTranslation[held, definitions]},
-	If[ readingQ[list],
+(* several: definitions that call none of them, as a chain of conditions, each literal argument the condition that the
+   argument is that value; then a recursion on a list, then on a natural number, then on the values before a natural
+   number, then on a natural number with literal arguments, then a chain of conditions; the reason of the first that
+   applies where none reads *)
+translatedDefinitions[held_, definitions : {_, __}] := With[
+	{
+		cases = If[ recurringDefinitionsQ[definitions], None, chainOrCatchAllTranslation[literalArgumentsAsConditions[definitions]] ],
+		list = listRecursionTranslation[held, definitions]
+	},
+	Which[
+		readingQ[cases],
+		cases,
+		readingQ[list],
 		list,
+		True,
 		With[{natural = naturalRecursionTranslation[held, definitions]},
 			If[ readingQ[natural],
 				natural,
@@ -355,10 +364,10 @@ translatedDefinitions[held_, definitions : {_, __}] := With[{list = listRecursio
 						With[{literal = literalCasesTranslation[held, definitions]},
 							If[ readingQ[literal],
 								literal,
-								With[{chain = chainOrCatchAllTranslation[definitions]},
+								With[{chain = If[cases === None, chainOrCatchAllTranslation[definitions], None]},
 									If[ readingQ[chain],
 										chain,
-										FirstCase[{list, natural, previous, literal, chain}, _notRead, notRead["Definitions", "Its definitions are no recursion on a list or a natural number, and no chain of conditions."]]
+										FirstCase[{cases, list, natural, previous, literal, chain}, _notRead, notRead["Definitions", "Its definitions are no recursion on a list or a natural number, and no chain of conditions."]]
 									]
 								]
 							]
@@ -388,6 +397,58 @@ chainOrCatchAllTranslation[definitions_List] := If[ catchAllQ[Last[definitions]]
 	}],
 	chainTranslation[definitions, None]
 ]
+
+(* whether a value of the definitions calls or names the symbol they define *)
+recurringDefinitionsQ[definitions_List] := AnyTrue[definitions, Function[definition,
+	! FreeQ[definitionBody[definition], coreForm["Call"][First[definition], _] | coreForm["Global"][First[definition]]]
+]]
+
+(* The definitions as a chain of conditions reads them: each integer or string literal c at the position q of an
+   argument the argument bound there, of the head the last definition but a catch-all gives it, under the condition
+   that it is c, and each argument of no name bound to the name argumentq. smallName[1] := "one"; smallName[_Integer] :=
+   "many" is If[argument1 == 1, "one", "many"] *)
+literalArgumentsAsConditions[definitions_List] := With[
+	{
+		heads = Association[Cases[
+			definitionInstructions[SelectFirst[Reverse[definitions], Function[definition, ! catchAllQ[definition]], Last[definitions]]],
+			coreForm["HeadIs"][{position_Integer}, head_String] :> position -> head
+		]]
+	},
+	Map[Function[definition, literalsAsConditionsIn[definition, heads]], definitions]
+]
+
+literalsAsConditionsIn[definition : coreForm["Definition"][name_, coreForm["Program"][instructions_List], rest___], heads_Association] := With[
+	{
+		arity = FirstCase[instructions, coreForm["Length"][{}, n_Integer] :> n, None],
+		conditioned = Replace[
+			instructions,
+			coreForm["Same"][{q_Integer}, HoldComplete[value_]] /; IntegerQ[value] || StringQ[value] :> Sequence[
+				coreForm["Bind"][unnamedArgumentSource[q], "literal" <> IntegerString[q], {q}],
+				If[KeyExistsQ[heads, q], coreForm["HeadIs"][{q}, heads[q]], Nothing],
+				coreForm["Guard"][coreForm["Call"]["System`Equal", {coreForm["Local"]["literal" <> IntegerString[q]], coreForm["Constant"][value]}]]
+			],
+			{1}
+		]
+	},
+	If[ arity === None,
+		definition,
+		coreForm["Definition"][
+			name,
+			coreForm["Program"][Join[
+				conditioned,
+				Map[
+					Function[q, coreForm["Bind"][unnamedArgumentSource[q], "argument" <> IntegerString[q], {q}]],
+					Complement[Range[arity], Cases[conditioned, coreForm["Bind"][_String, _, {q_Integer}] :> q]]
+				]
+			]],
+			rest
+		]
+	]
+]
+literalsAsConditionsIn[definition_, _] := definition
+
+(* the name of an argument with no name, a symbol of this context that no value names *)
+unnamedArgumentSource[q_Integer] := Context[naturalArgument] <> "argument" <> IntegerString[q]
 
 (* One definition, with the value otherwise of a catch-all after it or None. Where it has conditions, a pattern test
    among them, its value where they hold is its body; where they do not, the catch-all's value, or, with no catch-all,
@@ -495,8 +556,10 @@ functionOfBinders[binders_List][HoldComplete[term_]] :=
 (* the locals of a clause's arguments as the binders name them, or as the natural number an element of a subtype holds *)
 clauseLocals[clause_Association, binders_List] := Association[MapThread[Rule, {Values[clause["Locals"]], Map[Function[binder, Lookup[binder, "Element", binder["Symbol"]]], binders]}]]
 
-(* If[condition, a, b], as a conjunction where b is false, a disjunction where a is true, and a negation where a is
-   false and b true: how && and || lower, and how a predicate's conditions read *)
+(* If[condition, a, b], as the condition where a is true and b false, a conjunction where b is false, a disjunction
+   where a is true, and a negation where a is false and b true: how && and || lower, and how a predicate's conditions
+   read *)
+conditional[HoldComplete[condition_], HoldComplete[True], HoldComplete[False]] := HoldComplete[condition]
 conditional[HoldComplete[condition_], HoldComplete[then_], HoldComplete[False]] := HoldComplete[condition && then]
 conditional[HoldComplete[condition_], HoldComplete[True], HoldComplete[otherwise_]] := HoldComplete[condition || otherwise]
 conditional[HoldComplete[condition_], HoldComplete[False], HoldComplete[True]] := HoldComplete[! condition]

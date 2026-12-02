@@ -400,7 +400,7 @@ Information[TypeTheoryTerm[Later, later], "Holes"]
 
 ## Formalizing Wolfram Language Definitions
 
-[TypeTheoryFormalize]() applies elaboration to the definitions of a Wolfram Language function. The compiler of the WolframKernel project reads the definitions, their left sides as match programs and their right sides as Core, and each definition that fits a shape the type theory has becomes a term: a single definition, structural recursion on a list or on a natural number, conditions and [If](), and the branching that is an [If]() in the type theory, [Which](), [Max](), [Min]() and [Abs](). Elaboration then types the term. The examples here are on the integers, so make them the default environment, the one [TypeTheoryFormalize]() reads a function in when it is given none:
+[TypeTheoryFormalize]() applies elaboration to the definitions of a Wolfram Language function. The compiler of the WolframKernel project reads the definitions, their left sides as match programs and their right sides as Core, and each definition that fits a shape the type theory has becomes a term: a single definition, structural recursion on a list or on a natural number, conditions and [If](), literal arguments as the conditions that the arguments are those values, and the branching that is an [If]() in the type theory, [Which](), [Max](), [Min]() and [Abs](). Elaboration then types the term. The examples here are on the integers, so make them the default environment, the one [TypeTheoryFormalize]() reads a function in when it is given none:
 
 ```wl
 SetTypeTheoryEnvironment["Integers"]
