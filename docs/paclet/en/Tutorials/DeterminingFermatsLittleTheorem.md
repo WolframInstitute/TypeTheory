@@ -5,7 +5,7 @@ Title: 12. Determining Fermat's Little Theorem
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/DeterminingFermatsLittleTheorem
-Keywords: [Fermat's little theorem, number theory, TypeTheoryDetermine, TypeTheoryAssumptions, TypeTheoryFormalize, CongruentQ, PrimeQ, Binomial, binomial theorem, freshman's dream, Euclid's lemma, counterexample, abduction, automated theorem proving]
+Keywords: [Fermat's little theorem, number theory, TypeTheoryDetermine, TypeTheoryAssumptions, TypeTheoryFormalize, CongruentQ, PrimeQ, Binomial, Sum, binomial theorem, freshman's dream, Euclid's lemma, counterexample, abduction, automated theorem proving]
 RelatedGuides: [TypeTheory, Proofs]
 RelatedTutorials: [AutomatedAnalysisAndDiscovery, Elaboration, TheIntegers]
 ---
@@ -73,9 +73,9 @@ $2^4 - 2 = 14$, which $4$ does not divide. The kernel decides the instance found
 TypeTheoryAssumptions[ForAll[{n, Typed[a, Naturals]}, 1 <= n \[Implies] congruentQ[a^n, a, n]], "IncludeOpen" -> True]
 ```
 
-<!-- => {<|"Assumption" -> PrimeQ[n], "Statement" -> ∀_n∶ℕ ∀_a∶ℕ PrimeQ[n] ⇒ 1 <= n ⇒ congruentQ[a^n, a, n], "Proof" -> None, "Witness" -> None, "Scope" -> "Local", "Method" -> "PredicateGuard", "Verified" -> False, "Evidence" -> <|"Checked" -> 576, "Bound" -> 23|>|>, ...} -->
+<!-- => {<|"Assumption" -> PrimeQ[n], "Statement" -> ∀_n∶ℕ ∀_a∶ℕ PrimeQ[n] ⇒ 1 <= n ⇒ congruentQ[a^n, a, n], "Proof" -> None, "Witness" -> None, "Scope" -> "Local", "Method" -> "PredicateGuard", "Verified" -> False, "Evidence" -> <|"Checked" -> 576, "Bound" -> 23|>|>, <|"Assumption" -> a == 0, ...|>} -->
 
-The guard is [PrimeQ](), open: no proof yet, but 576 instances checked.
+The first guard is [PrimeQ](), open: no proof yet, but 576 instances checked. The second, $a = 0$, makes the statement true but says nothing about the modulus.
 
 ## The Theorem, Undetermined
 
@@ -96,18 +96,27 @@ The usual proof goes through the binomial theorem:
 2. So $(a + 1)^p$ and $a^p + 1$ leave the same remainder, the freshman's dream.
 3. Induction on $a$ gives the theorem.
 
-With $b = 1$, the binomial theorem $(a + b)^n = \sum_{k=0}^{n} \binom{n}{k} a^k b^{n-k}$ needs only the partial sums $\sum_{k=0}^{m} \binom{n}{k} a^k$. Elaboration does not read [Sum]() yet, so the sums are defined here, by recursion on $m$. <code>[InductiveRecursor]()[[Naturals]()]</code> takes the type of its result, the sum at $0$, the step from $j$ and the sum up to $j$ to the sum up to $j + 1$, and the number it recurses on:
+With $b = 1$, the binomial theorem $(a + b)^n = \sum_{k=0}^{n} \binom{n}{k} a^k b^{n-k}$ needs only the partial sums $\sum_{k=0}^{m} \binom{n}{k} a^k$. They are Wolfram Language code too, a [Sum]() of natural numbers:
 
 ```wl
-SetTypeTheoryEnvironment[{
-	TypeTheoryDefinition["binomialSum", Typed[
-		{n, a, m} |-> InductiveRecursor[Naturals][Naturals &, Binomial[n, 0] a^0, {j, s} |-> s + Binomial[n, j + 1] a^(j + 1), m],
-		Naturals -> Naturals -> Naturals -> Naturals
-	]]
-}]
+binomialSum[n_Integer?NonNegative, a_Integer?NonNegative, m_Integer?NonNegative] := Sum[Binomial[n, k] a^k, {k, 0, m}]
+```
+
+[TypeTheoryFormalize]() reads the sum as the recursion on $m$ that adds a term at each $k$, as [Sum]() is defined, and the default environment is extended with it:
+
+```wl
+SetTypeTheoryEnvironment[TypeTheoryFormalize[binomialSum]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
+
+Its value at $0$ is the term at $k = 0$, and at $j + 1$ the sum up to $j$ plus the term at $k = j + 1$; the pattern tests made each argument a natural number:
+
+```wl
+$TypeTheoryEnvironment[binomialSum]
+```
+
+<!-- => definition binomialSum := (n ∶ ℕ) (a ∶ ℕ) (m ∶ ℕ) ↦ ℕ_rec[(sumNumber ∶ ℕ) ↦ ℕ, Binomial[n, 0] a^0, (sumIndex ∶ ℕ) (partialSum ∶ ℕ) ↦ partialSum + Binomial[n, sumIndex + 1] a^(sumIndex + 1), m] -->
 
 ## Each Step, Determined
 
@@ -137,7 +146,7 @@ Every further step takes the same two moves in one input: [TypeTheoryDetermine](
 
 ```wl
 SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem["binomialSumZero", TypeTheoryDetermine[ForAll[{n, a}, "binomialSum"[n, a, 0] == 1], TimeConstraint -> 120]["Proof"]]
+	TypeTheoryTheorem["binomialSumZero", TypeTheoryDetermine[ForAll[{n, a}, binomialSum[n, a, 0] == 1], TimeConstraint -> 120]["Proof"]]
 }]["binomialSumZero"]
 ```
 
@@ -145,7 +154,7 @@ SetTypeTheoryEnvironment[{
 
 ```wl
 SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem["binomialSumSuccessor", TypeTheoryDetermine[ForAll[{n, a, m}, "binomialSum"[n, a, m + 1] == "binomialSum"[n, a, m] + Binomial[n, m + 1] a^(m + 1)], TimeConstraint -> 120]["Proof"]]
+	TypeTheoryTheorem["binomialSumSuccessor", TypeTheoryDetermine[ForAll[{n, a, m}, binomialSum[n, a, m + 1] == binomialSum[n, a, m] + Binomial[n, m + 1] a^(m + 1)], TimeConstraint -> 120]["Proof"]]
 }]["binomialSumSuccessor"]
 ```
 
@@ -155,7 +164,7 @@ Pascal's rule for the sums follows by induction on $m$, with Pascal's rule for [
 
 ```wl
 SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem["binomialSumPascal", TypeTheoryDetermine[ForAll[{n, a, m}, "binomialSum"[n + 1, a, m + 1] == "binomialSum"[n, a, m + 1] + a "binomialSum"[n, a, m]], TimeConstraint -> 120]["Proof"]]
+	TypeTheoryTheorem["binomialSumPascal", TypeTheoryDetermine[ForAll[{n, a, m}, binomialSum[n + 1, a, m + 1] == binomialSum[n, a, m + 1] + a binomialSum[n, a, m]], TimeConstraint -> 120]["Proof"]]
 }]["binomialSumPascal"]
 ```
 
@@ -165,7 +174,7 @@ The binomial theorem follows by induction on $n$, with the rule just proved:
 
 ```wl
 SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem["binomialTheorem", TypeTheoryDetermine[ForAll[{n, a}, (a + 1)^n == "binomialSum"[n, a, n]], TimeConstraint -> 120]["Proof"]]
+	TypeTheoryTheorem["binomialTheorem", TypeTheoryDetermine[ForAll[{n, a}, (a + 1)^n == binomialSum[n, a, n]], TimeConstraint -> 120]["Proof"]]
 }]["binomialTheorem"]
 ```
 
@@ -175,7 +184,7 @@ Below a prime $p$, the partial sums of $(a + 1)^p$ leave the remainder $1$. The 
 
 ```wl
 SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem["binomialSumBelowPrime", TypeTheoryDetermine[ForAll[{p, a, m}, PrimeQ[p] \[Implies] m < p \[Implies] Mod["binomialSum"[p, a, m], p] == 1], TimeConstraint -> 120]["Proof"]]
+	TypeTheoryTheorem["binomialSumBelowPrime", TypeTheoryDetermine[ForAll[{p, a, m}, PrimeQ[p] \[Implies] m < p \[Implies] Mod[binomialSum[p, a, m], p] == 1], TimeConstraint -> 120]["Proof"]]
 }]["binomialSumBelowPrime"]
 ```
 
@@ -236,9 +245,8 @@ TypeTheoryCheck[$TypeTheoryEnvironment]
 
 ## What Was Supplied by Hand
 
-The measure of the automation is what a person still writes. Here that is three things:
-- **The outline.** The choice of the eight statements.
-- **The partial sums.** A definition by recursion, until elaboration reads [Sum]().
+The measure of the automation is what a person still writes. Here that is two things:
+- **The outline.** The choice of the eight statements, among them the partial sums, which are Wolfram Language code like the congruence.
 - **The library's theorems about System symbols.** Each is proved by a tactic script in <code>[TypeTheoryEnvironment]()["NumberTheory"]</code>:
   - division with remainder: `"divisionIdentity"`, `"remainderLess"`, `"quotientUnique"`, `"remainderUnique"`;
   - the laws of [Mod](): `"remainderAddition"`, `"remainderMultiplication"`, `"remainderIdempotent"`, `"remainderBelow"`, `"remainderAddMultiple"`;
