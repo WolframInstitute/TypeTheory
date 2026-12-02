@@ -28,7 +28,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the *k* instances with values up to *b* that hold, which proves nothing.
 - Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient $q$ of $n = s q + r$, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
 - A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, $x \le y$ or $x < y$, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at $k + 1$.
-- A definition that recurses on a natural number and that no theorem of the environment is about, as a sum that [TypeTheoryFormalize]() reads from [Sum](), gives its equations, <code>*c*[*x*, 0] == *z*</code> and <code>*c*[*x*, *m* + 1] == *s*[*m*, *c*[*x*, *m*]]</code>, read off by unfolding the definition and proved by computation: the search has them as theorems, and the proof it finds has their proofs in their place, checked again in the environment.
+- A definition that recurses on a natural number and that no theorem of the environment is about, as a sum that [TypeTheoryFormalize]() reads from [Sum](), gives its equations, <code>*c*[*x*, 0] == *z*</code> and <code>*c*[*x*, *m* + 1] == *s*[*m*, *c*[*x*, *m*]]</code>, read off by unfolding the definition and proved by computation: the search has them as theorems, and the proof it finds has their proofs in their place, checked again in the environment. Where the search fails with time left and the definition is of one natural number and computed by a Wolfram Language function, the closed form a polynomial of degree at most 4 fits to its values, or else <code>1 <= *c*[*n*]</code>, is conjectured, proved, and a theorem of the search again.
 - A natural number is split into its cases $0$ and $q + 1$ where a definition or a power recurses on it, where it is the divisor of [Mod](), [Quotient]() or [Divisible](), whose theorems assume $1 \le s$, or where the target compares it with $0$. A predicate whose definition is an equation or an inequality, as <code>[Divisible]()[*n*, *m*]</code>, which is <code>[Mod]()[*n*, *m*] == 0</code>, is unfolded where the theorems do not meet it as written.
 - The integers' order, whose laws are not found forward, so that they do not fire at every inequality, is still a relation of facts: a theorem concluding it is found backward at the target, as $x \le y$ from $0 \le y - x$; a hypothesis $x \le y$ takes the theorems it is a premise of, as $0 \le y - x$; and a target $0 \le t$ meets a theorem $0 \le a b$ where $0 \le t_1$ and $0 \le t_2$ are known and $t_1 t_2$ is $t$ as a polynomial.
 - A target that follows from the equations of the hypotheses and the theorems' instances as polynomials, after rewriting or before, is proved by the cofactor search, `"PolynomialReduce"`, as the step of $(k + 1) \binom{n + 1}{k + 1} = (n + 1) \binom{n}{k}$ by Pascal's rule and the induction hypothesis. An equation of the integers' or the rationals' arithmetic that makes a term smaller rewrites, as $(y + z) - (x + z) = y - x$, and a theorem's conclusion is met modulo the ring: $0 \le a + b$ meets $0 \le z - x$ where $0 \le y - x$ and $0 \le z - y$ are known.
@@ -220,6 +220,34 @@ TypeTheoryDetermine[ForAll[{n}, 6 squareSumTo[n] == n (n + 1) (2 n + 1)], TimeCo
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 6 squareSumTo[n] == n (n + 1) (2 n + 1), "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+The sums of the cubes and of the numbers up to $n$:
+
+```wl
+cubeSumTo[n_Integer?NonNegative] := Sum[k^3, {k, 0, n}];
+triangleSumTo[n_Integer?NonNegative] := Sum[k, {k, 1, n}];
+SetTypeTheoryEnvironment[Join[TypeTheoryFormalize[cubeSumTo], TypeTheoryFormalize[triangleSumTo]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The step of the induction of $4 \sum_{k=0}^{n} k^3 = (2 \sum_{k=1}^{n} k)^2$ needs the closed form of the second sum, which no one stated. [TypeTheoryDetermine]() conjectures it from the values of the Wolfram Language function, $2 t(n) = n^2 + n$, proves it, and proves the statement with it, in the 60 seconds of [TimeConstraint]() `-> 60`:
+
+```wl
+TypeTheoryDetermine[ForAll[{n}, 4 cubeSumTo[n] == (2 triangleSumTo[n])^2], TimeConstraint -> 60]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 4 cubeSumTo[n] == (2 triangleSumTo[n])^2, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 Set the prelude back as the default:
 

@@ -15,6 +15,7 @@ PackageScoped[$arithmeticHeads]
 PackageScoped[backwardInstances]
 PackageScoped[coreMatch]
 PackageScoped[definitionEquationTheorems]
+PackageScoped[conjecturedTheorems]
 PackageScoped[environmentLemmas]
 PackageScoped[goalCandidates]
 PackageScoped[instanceOf]
@@ -37,6 +38,7 @@ $arithmeticHeads::usage = "$arithmeticHeads is the list of the constants that fi
 backwardInstances::usage = "backwardInstances[environment, target, candidates] gives the instances of the environment's theorems whose conclusion matches target, an unknown the match leaves open solved by algebra or taken from the candidate terms.\n\
 backwardInstances[environment, target] takes no candidates."
 coreMatch::usage = "coreMatch[pattern, term, variables, binding] gives the binding, id -> term, that extends binding and makes pattern, its free variables variables, equal to term, or None."
+conjecturedTheorems::usage = "conjecturedTheorems[environment, statement, prove, inline] gives, for each definition of one natural number that statement applies, that recurses and that a Wolfram Language function computes, the closed form a polynomial fits to its values, d c[n] == P[n], or else 1 <= c[n] where every value is at least 1, each proved by prove[statement] and given as <|\"Name\" -> HoldComplete[name], \"Declaration\" -> TypeTheoryTheorem[name, proof], \"Term\" -> inline[term]|>."
 definitionEquationTheorems::usage = "definitionEquationTheorems[environment, statement] gives, for each definition c that statement applies and that recurses on a natural number argument, its equations c[..., 0, ...] == z and c[..., m + 1, ...] == s[m, c[..., m, ...]] as <|\"Name\" -> HoldComplete[name], \"Declaration\" -> TypeTheoryTheorem[name, proof], \"Term\" -> term|>, each proved by computation and checked by the kernel, under a name the environment does not declare."
 environmentLemmas::usage = "environmentLemmas[environment] gives the shapes of the environment's theorems that the saturation uses, <|\"Name\", \"Variables\", \"Slots\", \"Premises\", \"Conclusion\", \"Patterns\", \"Rewrites\", ...|>, and of $localLemmas, computed once for each environment."
 goalCandidates::usage = "goalCandidates[environment, context, target, premises] gives the terms of a goal an unknown of a backward instance may stand for, six at most: the sums of a variable and a number in target, then its natural variables.\n\
@@ -228,6 +230,81 @@ definitionEquationTheorems[environment_, statement_] := Catenate[Map[
 		Function[name, ! MemberQ[$arithmeticHeads, name] && environmentDefinitionQ[environment, name] && ! theoremMentionedQ[environment, name]]
 	]
 ]]
+
+(* The lemmas a statement about definitions may need that no one stated: for a definition of one natural number that the
+   statement applies, that recurses and that a Wolfram Language function computes, its values at 0, ..., 9, and the
+   polynomial of degree at most 4 through them, d c[n] == P[n] with natural coefficients on each side, as
+   2 triangle[n] == n (n + 1), or, where no polynomial fits, 1 <= c[n] where every value is at least 1, as for a factorial.
+   Each is proved by prove, which gives a proof or a Failure, and its term by inline, in the environment the statement is
+   in: 4 cubes[n] == (2 triangle[n])^2 by induction with triangle's closed form, n <= factorial[n] with 1 <= factorial[n]. *)
+conjecturedTheorems[environment_, statement_, prove_, inline_] := DeleteCases[
+	Map[
+		Function[name, conjecturedTheorem[environment, name, conjecture[environment, name], prove, inline]],
+		Select[
+			DeleteDuplicates[Cases[statement, constantReference[name_HoldComplete, {}] :> name, {0, Infinity}]],
+			Function[name, environmentDefinitionQ[environment, name] && definitionEquations[environment, name] =!= {}]
+		]
+	],
+	None
+]
+
+(* the conjecture about the definition, {statement, case}, or None *)
+conjecture[environment_, name_HoldComplete] := With[{values = computedValues[environment, name]},
+	If[ values === None,
+		None,
+		With[{id = freshFreeVariable[]},
+			With[
+				{
+					context = extendContext[<||>, id, HoldComplete["n"], coreNaturals[], "Explicit"],
+					value = makeApplication[constantReference[name, {}], {freeVariable[id]}],
+					polynomial = Expand[InterpolatingPolynomial[MapIndexed[Function[{number, index}, {First[index] - 1, number}], values], coreAtom[freeVariable[id]]]]
+				},
+				Which[
+					Exponent[polynomial, coreAtom[freeVariable[id]]] <= 4 && ! FreeQ[polynomial, coreAtom[freeVariable[id]]],
+						With[{scale = Apply[LCM, Denominator[CoefficientList[polynomial, coreAtom[freeVariable[id]]]]]},
+							With[{scaled = Expand[scale polynomial]},
+								With[
+									{
+										positive = Total[Select[MonomialList[scaled], Function[monomial, ! TrueQ[Negative[monomial /. coreAtom[_] -> 1]]]]],
+										negative = Total[Select[MonomialList[scaled], Function[monomial, TrueQ[Negative[monomial /. coreAtom[_] -> 1]]]]]
+									},
+									{
+										makeDependentFunctionType[context, {id}, coreEquality[coreNaturals[], coreOfAlgebra[scale coreAtom[value] - negative], coreOfAlgebra[positive]]],
+										"ClosedForm"
+									}
+								]
+							]
+						],
+					Min[values] >= 1,
+						{makeDependentFunctionType[context, {id}, coreNaturalLessEqual[naturalLiteral[1], value]], "Positive"},
+					True,
+						None
+				]
+			]
+		]
+	]
+]
+
+(* the values of a definition of one natural number at 0, ..., 9, natural numbers that the Wolfram Language function of
+   its name computes; None for any other *)
+computedValues[environment_, HoldComplete[symbol_Symbol]] /; unaryNaturalQ[environment, HoldComplete[symbol]] && DownValues[symbol] =!= {} := Replace[
+	Quiet[TimeConstrained[Table[symbol[k], {k, 0, 9}], 1, None]],
+	{values : {__Integer} /; Min[values] >= 0 :> values, _ -> None}
+]
+computedValues[_, _] := None
+
+unaryNaturalQ[environment_, name_HoldComplete] := MatchQ[
+	Quiet[catchKernelFailure[constantStatementRecord[environment, name]["Type"]]],
+	dependentFunctionType[_, constantReference[HoldComplete[NonNegativeIntegers], _], constantReference[HoldComplete[NonNegativeIntegers], _], _]
+]
+
+conjecturedTheorem[_, _, None, _, _] := None
+conjecturedTheorem[environment_, name_HoldComplete, {statement_, case_String}, prove_, inline_] := Replace[prove[statement], {
+	proof_TypeTheoryProof :> With[{label = equationName[environment, name, case, 1]},
+		<|"Name" -> HoldComplete[label], "Declaration" -> TypeTheoryTheorem[label, proof], "Term" -> inline[completedProofTerm[proof]]|>
+	],
+	_ -> None
+}]
 
 (* whether a theorem of the environment is about the constant, as the library's laws of Binomial are, whose equations
    would only add to the instances that its laws already give *)

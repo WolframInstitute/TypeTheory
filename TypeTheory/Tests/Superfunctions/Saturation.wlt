@@ -274,3 +274,24 @@ VerificationTest[
 	TestID -> "Determine-proves-a-sum-by-induction-with-its-definition's-equations"
 ]
 
+VerificationTest[
+	(* the step of 4 cubes[n] == (2 triangle[n])^2 needs triangle's closed form, which no one stated: the polynomial through
+	   triangle's values, 2 triangle[n] == n^2 + n, is conjectured, proved with its equations, and a theorem of the search
+	   again; the proof is checked in the environment, which declares neither *)
+	Block[{cubesTo, triangleTo},
+		cubesTo[n_Integer?NonNegative] := Sum[k^3, {k, 0, n}];
+		triangleTo[n_Integer?NonNegative] := Sum[k, {k, 1, n}];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{sums = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[cubesTo, "NumberTheory"], TypeTheoryFormalize[triangleTo, "NumberTheory"]]]},
+				With[{result = TypeTheoryDetermine[ForAll[{n}, 4 cubesTo[n] == (2 triangleTo[n])^2], sums, TimeConstraint -> 60, ProgressReporting -> False]},
+					{result["Status"], theoremAcceptedQ[sums, result["Proof"]]}
+				]
+			]
+		]
+	],
+	True | {"Proved", True},
+	SameTest -> MatchQ,
+	TestID -> "Determine-proves-a-statement-of-two-sums-with-a-conjectured-closed-form"
+]
+

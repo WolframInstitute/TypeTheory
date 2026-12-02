@@ -363,9 +363,41 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 		With[{extended = If[ equations === {}, None, Quiet[TypeTheoryEnvironment[environment, Map[Function[equation, equation["Declaration"]], equations]]]]},
 			If[ ! environmentQ[extended],
 				enhancedProveCore[environment, coreStatement, universeParameters, timeLimit],
-				Replace[enhancedProveCore[extended, coreStatement, universeParameters, timeLimit], {
-					proof_TypeTheoryProof :> equationsInlinedProof[environment, coreStatement, universeParameters, proof, equations],
-					other_ :> other
+				With[{started = AbsoluteTime[]},
+					Replace[enhancedProveCore[extended, coreStatement, universeParameters, timeLimit], {
+						proof_TypeTheoryProof :> equationsInlinedProof[environment, coreStatement, universeParameters, proof, equations],
+						failure_ :> conjecturedLemmasProof[environment, extended, coreStatement, universeParameters, equations, timeLimit - (AbsoluteTime[] - started), failure]
+					}]
+				]
+			]
+		]
+	]
+]
+
+(* Where the search with a definition's equations fails with time left, the lemmas conjectured from its values,
+   d c[n] == P[n] or 1 <= c[n], each proved in a share of that time with the equations, and the search again with the
+   proved ones as theorems; the proof found has their proofs, with the equations' proofs in them, in place of their
+   names. The failure where no lemma is proved or no time is left. *)
+conjecturedLemmasProof[environment_, extended_, coreStatement_, universeParameters_List, equations_List, timeLeft_, failure_] := If[ timeLeft < 1,
+	failure,
+	With[{deadline = AbsoluteTime[] + timeLeft},
+		With[{strengthened = Replace[
+			conjecturedTheorems[
+				extended,
+				coreStatement,
+				Function[conjectured, enhancedProveCore[extended, conjectured, {}, Min[timeLeft / 4, budgetScaled[2]]]],
+				Function[term, ReplaceAll[term, Map[Function[equation, constantReference[equation["Name"], _] -> equation["Term"]], equations]]]
+			],
+			{
+				{} -> None,
+				lemmas_List :> {Quiet[TypeTheoryEnvironment[extended, Map[Function[lemma, lemma["Declaration"]], lemmas]]], lemmas}
+			}
+		]},
+			If[ ! MatchQ[strengthened, {_?environmentQ, _List}] || deadline - AbsoluteTime[] < 1,
+				failure,
+				Replace[enhancedProveCore[First[strengthened], coreStatement, universeParameters, deadline - AbsoluteTime[]], {
+					proof_TypeTheoryProof :> equationsInlinedProof[environment, coreStatement, universeParameters, proof, Join[equations, Last[strengthened]]],
+					_ :> failure
 				}]
 			]
 		]
