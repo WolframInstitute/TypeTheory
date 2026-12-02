@@ -266,6 +266,35 @@ VerificationTest[
 	TestID -> "Sum-and-Product-over-a-natural-range-read-as-recursions"
 ]
 
+(* AllTrue, AnyTrue and NoneTrue of a predicate over a Range, which the compiler lowers to a loop, read as the
+   propositions that every, some or no number of the range has it: a pure function's variable names the quantifier's,
+   a function's name is called, the numbers are natural where the range and the predicate are, and a Range with a step
+   or a list that is no Range is not read *)
+VerificationTest[
+	Block[{trialPrimeQ, squareQ, noSmallFactorQ, positivesQ, steppedQ, listedQ, integers = TypeTheoryEnvironment["Integers"]},
+		trialPrimeQ[n_Integer] := n > 1 && AllTrue[Range[2, n - 1], Function[d, Mod[n, d] != 0]];
+		squareQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], #^2 == n &];
+		noSmallFactorQ[n_Integer] := NoneTrue[Range[2, 5], Function[{d}, Mod[n, d] == 0]];
+		positivesQ[l_Integer] := AllTrue[Range[l], Positive];
+		steppedQ[n_Integer] := AllTrue[Range[0, n, 2], EvenQ];
+		listedQ[n_Integer] := AllTrue[{1, 2, n}, Function[d, d > 0]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			{
+				TypeTheoryFormalize[trialPrimeQ, integers] === {TypeTheoryDefinition[trialPrimeQ, Function[{Typed[n, Integers]}, n > 1 && ForAll[{Typed[d, Integers]}, Implies[2 <= d && d <= n - 1, Mod[n, d] != 0]]]]},
+				MatchQ[TypeTheoryFormalize[squareQ, integers], {TypeTheoryDefinition[squareQ, Function[{Typed[n, NonNegativeIntegers]}, Exists[{Typed[k_, NonNegativeIntegers]}, 0 <= k_ && k_ <= n && k_^2 == n]]]}],
+				TypeTheoryFormalize[noSmallFactorQ, integers] === {TypeTheoryDefinition[noSmallFactorQ, Function[{Typed[n, Integers]}, ForAll[{Typed[d, Integers]}, Implies[2 <= d && d <= 5, ! Mod[n, d] == 0]]]]},
+				MatchQ[TypeTheoryFormalize[positivesQ, integers], {TypeTheoryDefinition[positivesQ, Function[{Typed[l, Integers]}, ForAll[{Typed[k_, Integers]}, Implies[1 <= k_ && k_ <= l, k_ > 0]]]]}],
+				MatchQ[TypeTheoryFormalize[steppedQ, integers], {___, TypeTheoryAxiom[steppedQ, __, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}],
+				MatchQ[TypeTheoryFormalize[listedQ, integers], {___, TypeTheoryAxiom[listedQ, __, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}]
+			}
+		]
+	],
+	True | {True, True, True, True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "AllTrue-AnyTrue-and-NoneTrue-over-a-Range-read-as-quantified-propositions"
+]
+
 (* Naturals, the exported name of NonNegativeIntegers, gives the same reading in a type given to TypeTheoryFormalize: a
    recursion on a natural number, where the type naming Naturals once made it an axiom *)
 VerificationTest[

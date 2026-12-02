@@ -431,6 +431,15 @@ TypeTheoryFormalize[sumOfSquares]
 
 <!-- => {definition sumOfSquares := (n ∶ ℕ) ↦ ...} -->
 
+[AllTrue]() of a predicate over a [Range](), which the compiler runs as a loop, is the proposition that every number of the range has it, and [AnyTrue]() that some number has:
+
+```wl
+trialDivisionPrimeQ[n_Integer] := n > 1 && AllTrue[Range[2, n - 1], Function[d, Mod[n, d] != 0]];
+TypeTheoryFormalize[trialDivisionPrimeQ]
+```
+
+<!-- => {definition trialDivisionPrimeQ := (n ∶ ℤ) ↦ (n > 1 ∧ ∀_{d∶ℤ} (2 ≤ d ∧ d ≤ n - 1) ⇒ Mod[n, d] ≠ 0)} -->
+
 That ends the examples on the integers. Make the prelude the default again:
 
 ```wl

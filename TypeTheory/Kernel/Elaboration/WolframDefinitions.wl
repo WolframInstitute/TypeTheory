@@ -109,9 +109,16 @@ SetAttributes[definitionStatements, HoldAllComplete]
 definitionStatements[symbol_Symbol] := Cases[DownValues[symbol], RuleDelayed[HoldPattern[lhs_], rhs_] :> HoldComplete[SetDelayed[lhs, rhs]]]
 
 lowerDefinitions[HoldComplete[symbol_Symbol]] := Replace[loadKernelCompiler[], {
-	True :> coreNormal[kernelCompilerSymbol["ToCore"][definitionStatements[symbol]]],
+	True :> coreNormal[kernelCompilerSymbol["ToCore"][rangeQuantifiersInactive[definitionStatements[symbol]]]],
 	failure_Failure :> failure
 }]
+
+(* the statements with AllTrue, AnyTrue and NoneTrue over a Range inactive: the compiler lowers each to a loop, and leaves
+   the inactive one to the evaluator as it leaves Sum, so that the reading sees the quantifier *)
+rangeQuantifiersInactive[statements_List] := ReplaceAll[
+	statements,
+	(quantifier : AllTrue | AnyTrue | NoneTrue)[range_Range, predicate_] :> Inactive[quantifier][range, predicate]
+]
 
 (* the Core and Match forms by their names, coreForm["Call"], coreForm["Bind"], ..., whichever context they are in *)
 coreNormal[program_] := ReplaceAll[program, form_Symbol /; coreContextQ[form] :> coreForm[SymbolName[Unevaluated[form]]]]
@@ -800,6 +807,11 @@ translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[bo
 		iteratedRecursion[operation, iterator, start, summand, upper, If[naturalTermQ[summand, iterator], HoldComplete[NonNegativeIntegers], HoldComplete[Integers]]]
 	]
 ]
+(* AllTrue[Range[l, m], predicate], which the reading gives the compiler inactive, is the proposition that every k with
+   l <= k <= m has the predicate, AnyTrue that some k has it and NoneTrue that none has, with l = 1 for Range[m]; k is a
+   natural number where l, m and the predicate's other variables are and nothing subtracts, and an integer otherwise *)
+translatedCore[coreForm["CallDynamic"][head_, arguments : {_, _}], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[AllTrue | AnyTrue | NoneTrue]], ___]] :=
+	rangeQuantifier[levelStripped[head], Map[levelStripped, arguments], locals]
 translatedCore[form_, _] := Throw[notRead["Form", "Its body has " <> formDescription[form] <> ", which the reading does not translate."], untranslatable]
 
 (* the rules that write each pattern variable of an interpreted expression as its local translates, n as the binder n
@@ -850,6 +862,48 @@ iteratedRecursion[operation_, HoldComplete[iterator_], start_Integer, summand_Ho
 		]]
 	]
 ]
+
+(* a quantifier's proposition from its inactive head and its range and predicate; a Range with a step is not read *)
+rangeQuantifier[coreForm["Interpret"][HoldComplete[Inactive[quantifier_]], ___], {coreForm["Call"]["System`Range", bounds : {_} | {_, _}], predicate_}, locals_] := Replace[
+	{
+		Map[Function[bound, translatedCore[bound, locals]], If[Length[bounds] === 1, Prepend[bounds, coreForm["Constant"][1]], bounds]],
+		appliedPredicate[predicate, locals, SymbolName[quantifier]]
+	},
+	{{lower_HoldComplete, upper_HoldComplete}, {variable_HoldComplete, body_HoldComplete}} :> (
+		Scan[Function[call, Sow[call, untranslatedCall]], calledHeads[body]];
+		rangeProposition[
+			quantifier,
+			variable,
+			If[AllTrue[{lower, upper, body}, Function[part, naturalTermQ[part, variable]]], HoldComplete[NonNegativeIntegers], HoldComplete[Integers]],
+			lower,
+			upper,
+			body
+		]
+	)
+]
+rangeQuantifier[coreForm["Interpret"][HoldComplete[Inactive[quantifier_]], ___], _, _] :=
+	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " over a Range with a step."], untranslatable]
+
+(* a part of Core without the levels the compiler gives it, which the reading has no use for *)
+levelStripped[coreForm["Level"][_, core_]] := levelStripped[core]
+levelStripped[core_] := core
+
+(* {HoldComplete[k], HoldComplete[body]}, a predicate applied to its variable k: Function[d, body] or Function[{d}, body]
+   at d, which names k, a pure function with # at rangeElement, and a function's name f at rangeElement, as the call
+   f[rangeElement] reads *)
+appliedPredicate[coreForm["Interpret"][HoldComplete[Function[variable_Symbol | {variable_Symbol}, body_]], bindings_List, ___], locals_, _] :=
+	{HoldComplete[variable], ReplaceAll[HoldComplete[body], Select[interpretedSubstitutions[bindings, locals], Function[rule, First[rule] =!= HoldPattern[variable]]]]}
+appliedPredicate[coreForm["Interpret"][HoldComplete[Function[body_]], bindings_List, ___], locals_, _] /; FreeQ[HoldComplete[body], Function] :=
+	{HoldComplete[rangeElement], ReplaceAll[ReplaceAll[HoldComplete[body], interpretedSubstitutions[bindings, locals]], Slot[1] -> rangeElement]}
+appliedPredicate[coreForm["Global"][name_String], locals_, _] :=
+	{HoldComplete[rangeElement], translatedCore[coreForm["Call"][name, {coreForm["Local"]["rangeElement"]}], Append[locals, "rangeElement" -> HoldComplete[rangeElement]]]}
+appliedPredicate[_, _, quantifier_String] := Throw[notRead["Form", "Its body has " <> quantifier <> " of a predicate that is no function of one variable."], untranslatable]
+
+rangeProposition[quantifier_, HoldComplete[k_], HoldComplete[type_], HoldComplete[l_], HoldComplete[m_], HoldComplete[body_]] := Replace[quantifier, {
+	AllTrue :> HoldComplete[ForAll[{Typed[k, type]}, Implies[l <= k && k <= m, body]]],
+	AnyTrue :> HoldComplete[Exists[{Typed[k, type]}, l <= k && k <= m && body]],
+	NoneTrue :> HoldComplete[ForAll[{Typed[k, type]}, Implies[l <= k && k <= m, ! body]]]
+}]
 
 formDescription[coreForm["Global"][name_String]] := "the symbol " <> Last[StringSplit[name, "`"]]
 formDescription[coreForm["Interpret"][___]] := "code that the compiler leaves to the evaluator"

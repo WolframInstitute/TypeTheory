@@ -32,6 +32,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - Two definitions by structural recursion on a list, `f[{}]` and `f[{x_, rest___}]`, whose body calls `f` only on `{rest}`, are a definition by the recursor of [List](). Its result type is the type of the empty case, or the one `"Type"` gives as `{a} -> b`, and its elements are of any type where they can be.
 - Two definitions by recursion on a natural number, `f[0]` and `f[n_]`, whose body calls `f` only on `n - 1`, perhaps with `n_Integer` and the condition `n > 0`, are a definition by the recursor of the natural numbers, of the type its zero case gives the result, or the one `"Type"` gives. Other arguments, passed on unchanged in the recursive call as in `power[x_, 0] = 1; power[x_, n_] := x power[x, n - 1]`, are arguments of the definition outside the recursion.
 - A [Sum]() or a [Product]() over a range of natural numbers, `Sum[body, {k, 0, m}]`, `Sum[body, {k, 1, m}]` or `Sum[body, {k, m}]`, is the recursion on *m* that adds *body* at each *k*, as $\sum_{k=0}^{m}$ is defined, and a [Product]() the recursion that starts from 1 and multiplies. It is a sum of natural numbers where *m* and the variables of *body* are natural numbers and *body* subtracts nothing, and a sum of integers otherwise. A bound that is no natural number leaves an axiom whose annotation says why. The recursion names its binders `sumIndex` and `partialSum`.
+- [AllTrue]() of a predicate over `Range[m]` or `Range[l, m]`, which the compiler would lower to a loop, is the proposition that every *k* with $l \le k \le m$ has it, $l = 1$ for `Range[m]`; [AnyTrue]() is that some *k* has it, and [NoneTrue]() that none has. *k* is a natural number where *l*, *m* and the predicate's other variables are and nothing subtracts, and an integer otherwise. The predicate is a pure function of one variable, which names *k*, a pure function with `#`, whose *k* is `rangeElement`, or the name of a function, as [Positive](). Over a [Range]() with a step, or a list that is no [Range](), the function is an axiom.
 - Definitions each but the last with a condition, `f[x_ /; c] := a`, and [If]() in a body, are [If]() by the decision of the condition, a [Decidable]() instance that elaboration finds. [If]() is a definition of the prelude by the recursor of [Decidable](), and is declared with the definition where the environment has no [If](), as the constructive one.
 - A type that `"Type"` gives decides the arguments, also where the heads of the patterns, as `_Integer`, would give them another.
 - Otherwise it is a [TypeTheoryAxiom]() with `"Implementation" -> symbol`: the Wolfram Language computes it, and the kernel never does. A function that calls itself through another function is an axiom, and so is a function whose definitions take different numbers of arguments, which needs `"Type"`.
@@ -401,6 +402,40 @@ TypeTheoryType[alternatingSum]
 ```
 
 <!-- => ℕ → ℤ -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+---
+
+[AllTrue]() of a predicate over a [Range]() is the proposition that every number of the range has it, here that no $d$ with $2 \le d \le n - 1$ divides $n$, read in the integers:
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
+```wl
+trialPrimeQ[n_Integer] := n > 1 && AllTrue[Range[2, n - 1], Function[d, Mod[n, d] != 0]];
+TypeTheoryFormalize[trialPrimeQ]
+```
+
+<!-- => {definition trialPrimeQ := (n ∶ ℤ) ↦ (n > 1 ∧ ∀_{d∶ℤ} (2 ≤ d ∧ d ≤ n - 1) ⇒ Mod[n, d] ≠ 0)} -->
+
+[AnyTrue]() is the proposition that some number of the range has it, and here a natural number, since the range and the predicate's other variable are. The variable of a pure function written with `#` is `rangeElement`:
+
+```wl
+perfectSquareQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], #^2 == n &];
+TypeTheoryFormalize[perfectSquareQ]
+```
+
+<!-- => {definition perfectSquareQ := (n ∶ ℕ) ↦ ∃_{rangeElement∶ℕ} (0 ≤ rangeElement ∧ rangeElement ≤ n ∧ rangeElement^2 == n)} -->
+
+Make the prelude the default again:
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
