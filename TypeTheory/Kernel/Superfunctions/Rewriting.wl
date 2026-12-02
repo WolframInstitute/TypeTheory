@@ -29,6 +29,7 @@ PackageScoped[remaindersExpanded]
 PackageScoped[rewritePriority]
 PackageScoped[rewritesQ]
 PackageScoped[rewritingClosure]
+PackageScoped[rewrittenBy]
 PackageScoped[saturatedFinish]
 PackageScoped[simulatedClosableQ]
 PackageScoped[simulatedRewrite]
@@ -58,6 +59,7 @@ remaindersExpanded::usage = "remaindersExpanded[polynomial] gives polynomial wit
 rewritePriority::usage = "rewritePriority[instance] gives when instance rewrites: 0 never, 1 first, the outermost first, 3 after those, 2 eagerly after every rewrite."
 rewritesQ::usage = "rewritesQ[instance] gives True if instance rewrites, by its theorem's left side as written."
 rewritingClosure::usage = "rewritingClosure[environment, instances, prove, rounds] gives instances with, round by round up to rounds, the proved instances of equations to rewrite with at the subterms of the last round's conclusions."
+rewrittenBy::usage = "rewrittenBy[state, names] gives state with its first goal rewritten by each equation named, a hypothesis or a theorem, in order, where its left side is in the goal and the rewrite succeeds."
 saturatedFinish::usage = "saturatedFinish[environment, statement, universeParameters, dataCount, premiseCount, conclusions, priorities, finishers] closes the statement strengthened by the instances' conclusions, after its binders are introduced, by the first of the finishers that closes it, or gives a Failure."
 simulatedClosableQ::usage = "simulatedClosableQ[target, premises, instances] gives True if rewriting by the instances leaves target an equation with sides equal as written or as polynomials, or target is an instance's conclusion."
 simulatedRewrite::usage = "simulatedRewrite[term, premises, instances] gives term with the equations of the premises and the instances applied as rules, in the order the tactics rewrite, until nothing changes."

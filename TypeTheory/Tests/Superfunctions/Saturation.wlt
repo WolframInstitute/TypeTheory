@@ -320,3 +320,24 @@ VerificationTest[
 	TestID -> "Determine-proves-the-binomial-theorem-with-the-equations-of-a-sum-that-a-theorem-is-about"
 ]
 
+VerificationTest[
+	(* the step of n <= factorialOf[n] is k + 1 <= factorialOf[k + 1], which the rule at the successor rewrites to
+	   k + 1 <= (k + 1) factorialOf[k], and then the conjectured bound 1 <= factorialOf[k] at its subterm and arithmetic
+	   close; no rule or bound is stated *)
+	Block[{factorialOf},
+		factorialOf[0] = 1;
+		factorialOf[n_Integer] := n factorialOf[n - 1];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[factorialOf, "NumberTheory"]]},
+				With[{result = TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, n <= factorialOf[n]], read, TimeConstraint -> 30, ProgressReporting -> False]},
+					{result["Status"], theoremAcceptedQ[read, result["Proof"]]}
+				]
+			]
+		]
+	],
+	True | {"Proved", True},
+	SameTest -> MatchQ,
+	TestID -> "Determine-proves-an-order-by-induction-whose-step-the-rule-at-the-successor-rewrites"
+]
+

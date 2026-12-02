@@ -615,10 +615,45 @@ runInductionOnVar[proof_TypeTheoryProof, varId_Integer, generalized_] := Module[
 
 		closeAllGoalsWith[indState, Function[cur,
 			With[{sub = introduceAll[cur]},
-				closeGoalBasic[sub]
+				Replace[closeGoalBasic[sub], failure_Failure :> Replace[lemmaRewrittenState[sub], {
+					(* a case whose goal the environment's theorems rewrite, as the step of n <= fact[n] by the rule
+					   fact[k + 1] == (k + 1) fact[k], after which the order theorems at its subterms, as 1 <= fact[k],
+					   and arithmetic close it *)
+					rewritten_TypeTheoryProof :> Replace[Quiet[catchKernelFailure[closeGoalBasic[rewritten]]], _Failure -> failure],
+					_ -> failure
+				}]]
 			]
 		]]
 	]
+]
+
+(* the first goal, an order, rewritten once by each theorem that rewrites at its subterms, in the order the saturation
+   rewrites; a Failure where none rewrites it or the goal is no order. An equation is left to the saturation, which
+   rewrites with its closure; an order, whose closers need the order theorems at the rewritten subterms, is not, and
+   rewriting the equations' cases took the time of a proof found late, as of (k + 1) C(n + 1, k + 1) == (n + 1) C(n, k) *)
+lemmaRewrittenState[state_TypeTheoryProof] := With[{data = First[state]},
+	With[{environment = data["Environment"], current = currentGoal[data, First[data["Goals"]]]},
+		If[ ! MatchQ[weakHeadNormalForm[environment, current["Context"], current["Type"]], application[application[constantReference[HoldComplete[LessEqual | Less], _], _], _]],
+			Failure["NoOrder", <||>],
+			lemmaRewrittenOrder[state, environment, current]
+		]
+	]
+]
+
+lemmaRewrittenOrder[state_TypeTheoryProof, environment_, current_Association] := With[
+	(* the theorems' names; an instance of a hypothesis has none *)
+	{names = DeleteDuplicates[Cases[
+		Map[Function[instance, instance["Lemma"]], SortBy[
+			Select[
+				(* with a successor written k + 1, as the theorems' patterns write it *)
+				Block[{$triggerEnvironment = environment}, lemmaInstances[environment, {naturalNormalized[current["Type"]]}]],
+				Function[instance, rewritesQ[instance] && rewritePriority[instance] > 0]
+			],
+			rewritePriority
+		]],
+		HoldComplete[name_] :> name
+	]]},
+	Replace[rewrittenBy[state, names], unchanged_ /; unchanged === state :> Failure["NotRewritten", <||>]]
 ]
 
 (* Detect if context has a bound like k <= n or n != k suggesting k or k+1 case splits before induction *)

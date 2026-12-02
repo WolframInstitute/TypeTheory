@@ -666,7 +666,26 @@ of twelve textbook statements about sums read from `Sum` proves ten; left are th
 subtraction truncates, and `n <= factorial[n]`, whose step needs the conjectured `1 <= factorial[n]` at a subterm that
 only rewriting makes, which the saturation's second round does not take (an attempt at it did not reach the step).
 
-Next: the parity of an integer sum, `EvenQ[a] && EvenQ[b] => EvenQ[a + b]`, which the natural numbers' `Divisible` form
-proves and the integers' `"integerMod"` does not, for want of the integers' quotient's uniqueness in the library; the
-order lemmas at the subterms of a rewritten target; and `AllTrue` and `AnyTrue` over a `Range` (E7), which the compiler
-lowers to loops, not to an expression it leaves to the evaluator as it does `Sum`.
+The parity of an integer sum is proved: `"integerDivisibleAddition"` joined the library, a sum of two multiples of
+`k + 1` a multiple, and `"evenAddition"` follows from it. Without its script too: the prover's last strategy unfolded a
+predicate to the equation its head normal form is, so `EvenQ[x]` became the equation of `"integerMod"` and lost
+`"integerDivisible"[x, 2]`, the form the theorems about divisibility are in; a predicate defined by another now unfolds
+one definition deep, to it, and only one defined by an equation or an inequality to that.
+
+E7 is done: the compiler lowers `AllTrue` over a `Range` to a loop, and the reading now gives it the definitions with the
+quantifier inactive, which it leaves to the evaluator as it leaves `Sum`; `AllTrue[Range[l, m], p]` is the proposition
+that every `k` with `l <= k <= m` has `p`, `AnyTrue` that some `k` has it and `NoneTrue` that none has, so trial
+division is a definition. And `n <= factorial[n]` is proved, for `factorial` by recursion and as a `Product`: its step
+was left by the closers of an induction, whose case writes `factorial[successor[k]]`, which no lemma's pattern `k + 1`
+found; a case the closers leave, where it is an order, is now rewritten by the theorems that rewrite at its subterms,
+normalized, and closed again, the conjectured `1 <= factorial[k]` and arithmetic doing the rest. Not an equation's: the
+saturation rewrites those with its closure, and rewriting them in each failed induction took the seconds in which
+absorption's proof is found at `TimeConstraint -> 30`. Eleven of the twelve textbook statements about
+sums are proved, in a run at that commit. The one left is the geometric series as written in the natural numbers,
+`(x - 1) g[x, n] == x^(n + 1) - 1`, whose subtraction truncates; it is proved without subtraction,
+`x g[x, n] + 1 == g[x, n] + x^(n + 1)`, in 3.6 s, and in the integers, `g` read as a sum of integers for `x_Integer`, in
+6.9 s.
+
+Next: deciding a closed bounded quantifier, as `trialPrime[7]` from the reading of trial division, which needs its cases
+enumerated: `"LinearArithmetic"` works on the natural numbers only, so the integers' range needs the library's order
+lemmas.
