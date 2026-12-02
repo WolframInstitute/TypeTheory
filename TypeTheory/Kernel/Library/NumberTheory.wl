@@ -34,6 +34,8 @@ The theorems the provers use, by tactic scripts:
 	                "integerDifferenceOfLessEqual", 0 <= y - x where x <= y, of the integers
 	no zero divisors "productZero" of natural numbers and "integerProductZero" of integers: x y == 0 only where
 	                x == 0 or y == 0
+	divisibility    "integerDivisibleAddition", a positive m divides the sum of two integers it divides, and
+	                "evenAddition", the sum of two even integers is even
 
 Nothing here is an axiom: each declaration is a definition or a theorem, checked by the kernel.
 *)
@@ -553,6 +555,29 @@ $numberTheoryDeclarations = {
 			"Change"["integerSubtraction"["integerOfNatural"[k + 1] "integerNegation"["integerOfNatural"[j + 1]], "integerMultiplication"["integerOfNatural"[k + 1], "integerQuotient"["integerOfNatural"[k + 1] "integerNegation"["integerOfNatural"[j + 1]], "integerOfNatural"[k + 1]]]] == "integerOfNatural"[0]],
 			"Rewrite"[qi], "Ring"
 		}
+	],
+	(* a positive m divides a sum of two of its multiples: the remainders 0 make x and y m times their quotients, so x + y
+	   is m times the sum of the quotients, a multiple of m ("integerDivisibleMultiple") *)
+	numberTheoryTheorem["integerDivisibleAddition",
+		ForAll[{Typed[k, NonNegativeIntegers], Typed[x, Integers], Typed[y, Integers]},
+			Implies[Divisible[x, "integerOfNatural"[k + 1]], Implies[Divisible[y, "integerOfNatural"[k + 1]], Divisible[x + y, "integerOfNatural"[k + 1]]]]
+		],
+		{
+			"Introduce"[k, x, y, hx, hy],
+			"Have"[mx, "integerSubtraction"[x, "integerMultiplication"["integerOfNatural"[k + 1], "integerQuotient"[x, "integerOfNatural"[k + 1]]]] == "integerOfNatural"[0]],
+			"Exact"[hx],
+			"Have"[my, "integerSubtraction"[y, "integerMultiplication"["integerOfNatural"[k + 1], "integerQuotient"[y, "integerOfNatural"[k + 1]]]] == "integerOfNatural"[0]],
+			"Exact"[hy],
+			"Have"[sum, x + y == "integerOfNatural"[k + 1] ("integerQuotient"[x, "integerOfNatural"[k + 1]] + "integerQuotient"[y, "integerOfNatural"[k + 1]])],
+			"PolynomialReduce",
+			"Rewrite"[sum],
+			"Exact"["integerDivisibleMultiple"[k, "integerQuotient"[x, "integerOfNatural"[k + 1]] + "integerQuotient"[y, "integerOfNatural"[k + 1]]]]
+		}
+	],
+	(* the sum of two even integers is even: divisibility by 2 *)
+	numberTheoryTheorem["evenAddition",
+		ForAll[{Typed[a, Integers], Typed[b, Integers]}, Implies[EvenQ[a], Implies[EvenQ[b], EvenQ[a + b]]]],
+		{"Introduce"[a, b, ha, hb], "Exact"["integerDivisibleAddition"[1, a, b, ha, hb]]}
 	],
 	(* equal remainders: x - y is m times the difference of the quotients, by the division identities cast to the
 	   integers *)

@@ -241,3 +241,24 @@ VerificationTest[
 	{ConstantArray[{}, 6], {True}},
 	TestID -> "The-Binomial-identities-and-Euclid's-lemma-are-theorems"
 ]
+
+(* a positive m divides the sum of two integers it divides, and the sum of two even integers is even; the prover then
+   proves the parity of a sum *)
+VerificationTest[
+	{
+		Map[
+			Function[proof, proof["Goals"]],
+			{
+				TypeTheoryProof[
+					ForAll[{Typed[k, NonNegativeIntegers], Typed[x, Integers], Typed[y, Integers]}, Implies[Divisible[x, "integerOfNatural"[k + 1]], Implies[Divisible[y, "integerOfNatural"[k + 1]], Divisible[x + y, "integerOfNatural"[k + 1]]]]],
+					numbers,
+					{"Exact"["integerDivisibleAddition"]}
+				],
+				TypeTheoryProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, Implies[EvenQ[a], Implies[EvenQ[b], EvenQ[a + b]]]], numbers, {"Exact"["evenAddition"]}]
+			}
+		],
+		TypeTheoryDetermine[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, Implies[EvenQ[a] && EvenQ[b] && EvenQ[c], EvenQ[a + b + c]]], numbers, TimeConstraint -> 30, ProgressReporting -> False]["Status"]
+	},
+	{{{}, {}}, "Proved"},
+	TestID -> "The-sum-of-two-integers-a-positive-number-divides-is-divisible-by-it"
+]
