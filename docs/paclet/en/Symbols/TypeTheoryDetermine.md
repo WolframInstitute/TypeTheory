@@ -30,6 +30,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, $x \le y$ or $x < y$, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at $k + 1$.
 - A definition that recurses on a natural number and that no theorem of the environment is about, as a sum that [TypeTheoryFormalize]() reads from [Sum](), gives its equations, <code>*c*[*x*, 0] == *z*</code> and <code>*c*[*x*, *m* + 1] == *s*[*m*, *c*[*x*, *m*]]</code>, read off by unfolding the definition and proved by computation: the search has them as theorems, and the proof it finds has their proofs in their place, checked again in the environment. Where the search fails with time left and the definition is of one natural number and computed by a Wolfram Language function, the closed form a polynomial of degree at most 4 fits to its values, or else <code>1 <= *c*[*n*]</code>, is conjectured, proved, and a theorem of the search again.
 - A natural number is split into its cases $0$ and $q + 1$ where a definition or a power recurses on it, where it is the divisor of [Mod](), [Quotient]() or [Divisible](), whose theorems assume $1 \le s$, or where the target compares it with $0$. A predicate whose definition is an equation or an inequality, as <code>[Divisible]()[*n*, *m*]</code>, which is <code>[Mod]()[*n*, *m*] == 0</code>, is unfolded where the theorems do not meet it as written.
+- A variable bounded by a closed term, a natural number $k$ with $k \le m$ or $k < m$, or an integer $d$ with $l \le d \le m$, as [AllTrue]() and [AnyTrue]() over a [Range]() are read, is split into its values, at most 100: each case is decided by computation and the case past the bound refuted by it. A negated universal statement is proved by a value of the bound at which the statement is false, and an existential premise gives its witness first.
 - The integers' order, whose laws are not found forward, so that they do not fire at every inequality, is still a relation of facts: a theorem concluding it is found backward at the target, as $x \le y$ from $0 \le y - x$; a hypothesis $x \le y$ takes the theorems it is a premise of, as $0 \le y - x$; and a target $0 \le t$ meets a theorem $0 \le a b$ where $0 \le t_1$ and $0 \le t_2$ are known and $t_1 t_2$ is $t$ as a polynomial.
 - A target that follows from the equations of the hypotheses and the theorems' instances as polynomials, after rewriting or before, is proved by the cofactor search, `"PolynomialReduce"`, as the step of $(k + 1) \binom{n + 1}{k + 1} = (n + 1) \binom{n}{k}$ by Pascal's rule and the induction hypothesis. An equation of the integers' or the rationals' arithmetic that makes a term smaller rewrites, as $(y + z) - (x + z) = y - x$, and a theorem's conclusion is met modulo the ring: $0 \le a + b$ meets $0 \le z - x$ where $0 \le y - x$ and $0 \le z - y$ are known.
 - The following options can be given:
@@ -248,6 +249,50 @@ TypeTheoryDetermine[ForAll[{n}, 4 cubeSumTo[n] == (2 triangleSumTo[n])^2], TimeC
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 4 cubeSumTo[n] == (2 triangleSumTo[n])^2, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+### Bounded Quantifiers
+
+Primality by trial division, as Wolfram Language code, in the integers:
+
+```wl
+primeByTrialQ[n_Integer] := n > 1 && AllTrue[Range[2, n - 1], Function[d, Mod[n, d] != 0]];
+SetTypeTheoryEnvironment["Integers"];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[primeByTrialQ]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+[TypeTheoryFormalize]() reads [AllTrue]() as a quantifier over the integers $d$ with $2 \le d \le n - 1$. At $n = 7$ the bound is a closed term, and [TypeTheoryDetermine]() proves the statement by the five cases $d = 2, \ldots, 6$, each decided by computing [Mod]():
+
+```wl
+TypeTheoryDetermine[primeByTrialQ[7], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> primeByTrialQ[7], "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+At $n = 8$ the case $d = 2$ is a counterexample, and the statement is refuted:
+
+```wl
+TypeTheoryDetermine[primeByTrialQ[8], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Refuted", "Statement" -> primeByTrialQ[8], "Proof" -> Proof complete, ..., "Method" -> "NegationPortfolio", ...|> -->
+
+A variable bounded on both sides by closed terms, here $-3 \le d \le 3$, is split the same way:
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[d, Integers]}, -3 <= d && d <= 3 \[Implies] d^2 <= 9], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_{d∶ℤ} (-3 ≤ d ∧ d ≤ 3) ⇒ d^2 ≤ 9, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 Set the prelude back as the default:
 

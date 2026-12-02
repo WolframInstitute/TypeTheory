@@ -18,6 +18,8 @@ PackageExported[TypeTheoryDetermine]
 
 
 PackageScoped[determineResult]
+PackageScoped[instantiateUniversalCore]
+PackageScoped[negatedInstanceTerm]
 PackageScoped[tryBooleanCounterexample]
 
 
@@ -30,7 +32,9 @@ TypeTheoryDetermine[proposition, environment] determines proposition in environm
 Options: Method -> Automatic (strictly offline heuristic; \"LLM\" or {\"Heuristic\", \"LLM\"} enables optional LLMFunction assistance), TimeConstraint -> 15, \"MaxModelSize\" -> 3, \"LLMEvaluator\" -> Automatic, ProgressReporting -> Automatic."
 
 determineResult::usage = "determineResult[status, surfaceTerm, proof, counterexample, witness, models, decidable, method, details] gives the Association TypeTheoryDetermine returns."
-tryBooleanCounterexample::usage = "tryBooleanCounterexample[environment, universalCore, negatedStatement, universeParameters] refutes the universal statement over Booleans at a combination of their values that falsifies it, or gives a Failure."
+instantiateUniversalCore::usage = "instantiateUniversalCore[environment, statement, values] gives the closed core statement with its leading universal binders instantiated at the core terms values."
+negatedInstanceTerm::usage = "negatedInstanceTerm[environment, instance, universeParameters] gives the core proof term of the negation of the closed instance, decided by computation, or for an implication its premises decided true and its conclusion false; or a Failure."
+tryBooleanCounterexample::usage ="tryBooleanCounterexample[environment, universalCore, negatedStatement, universeParameters] refutes the universal statement over Booleans at a combination of their values that falsifies it, or gives a Failure."
 
 
 (* ::Section:: *)

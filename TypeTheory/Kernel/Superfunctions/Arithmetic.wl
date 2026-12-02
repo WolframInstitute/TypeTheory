@@ -59,10 +59,17 @@ unpackConjunctionHypotheses[proof_TypeTheoryProof] := Module[{data, goal, curren
 		goal = First[data["Goals"]];
 		current = currentGoal[data, goal];
 		env = data["Environment"];
-		andEntry = SelectFirst[
-			Keys[current["Context"]],
-			Function[k, MatchQ[weakHeadNormalForm[env, current["Context"], current["Context"][k]["Type"]], application[application[constantReference[HoldComplete[And], _], _], _]]],
-			None
+		(* the first conjunction not split yet: one whose sides are both hypotheses already is passed over, so that a
+		   conjunction inside another, as b of a && (b && c), is split too *)
+		andEntry = With[{existing = Lookup[Values[current["Context"]], "Type"]},
+			SelectFirst[
+				Keys[current["Context"]],
+				Function[k, Replace[weakHeadNormalForm[env, current["Context"], current["Context"][k]["Type"]], {
+					application[application[constantReference[HoldComplete[And], _], left_], right_] :> ! (MemberQ[existing, left] && MemberQ[existing, right]),
+					_ -> False
+				}]],
+				None
+			]
 		];
 		If[ andEntry === None || ! constantDeclaredQ[env, HoldComplete["andEliminationLeft"]],
 			proof,

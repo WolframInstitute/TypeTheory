@@ -10,6 +10,7 @@ its parts, and classical reasoning where excluded middle is a hypothesis.
 (*PackageScoped*)
 
 
+PackageScoped[decideByParts]
 PackageScoped[excludedMiddleTypeQ]
 PackageScoped[proveFromExcludedMiddleInState]
 PackageScoped[tryBooleanProof]
@@ -20,7 +21,8 @@ PackageScoped[tryNegatedBooleanUniversalProof]
 (*Usage Messages*)
 
 
-excludedMiddleTypeQ::usage = "excludedMiddleTypeQ[environment, context, type] gives True if type is the law of excluded middle, ForAll p, p || Not[p]."
+decideByParts::usage = "decideByParts[proof] closes the first goal of proof by computation where it has no decision as a whole: its premises introduced, a closed one that \"Decide\" refutes, or else the conclusion decided; or gives a Failure."
+excludedMiddleTypeQ::usage ="excludedMiddleTypeQ[environment, context, type] gives True if type is the law of excluded middle, ForAll p, p || Not[p]."
 proveFromExcludedMiddleInState::usage = "proveFromExcludedMiddleInState[proof] proves a classical propositional goal where excluded middle is a hypothesis, splitting on each atom, or gives a Failure."
 tryBooleanProof::usage = "tryBooleanProof[proof] splits each goal of proof on its Boolean variables, depth first, and closes the cases by Reflexivity, Decide or Automatic, or gives a Failure."
 tryNegatedBooleanUniversalProof::usage = "tryNegatedBooleanUniversalProof[environment, coreStatement, universeParameters] proves a negated universal statement over Booleans by a counterexample among their values, or gives a Failure."
@@ -85,7 +87,9 @@ splitAndCloseBooleansDF[proof_TypeTheoryProof, fuel_Integer] := If[ goalsClosedQ
 
 (* The first goal decided by its parts, where an implication has no Decidable instance: its premises introduced, a
    closed one that "Decide" refutes closes the goal by "falseElimination", as the not[true] == true of a Boolean case;
-   else the conclusion decided. A proof state, or a Failure. *)
+   else the conclusion decided. The latest premise is tried first: in a case of a bounded variable it is what the case
+   decides, as Mod[30, 4] == 0 of Not[Mod[30, k^2] == 0] at 2, where the bounds before it hold. A proof state, or a
+   Failure. *)
 decideByParts[proof_TypeTheoryProof] := With[{introduced = introduceAll[proof]},
 	With[{data = First[introduced]},
 		If[ data["Goals"] === {},
@@ -93,7 +97,7 @@ decideByParts[proof_TypeTheoryProof] := With[{introduced = introduceAll[proof]},
 			With[{current = currentGoal[data, First[data["Goals"]]]},
 				Replace[
 					FirstCase[
-						Normal[current["Context"]],
+						Reverse[Normal[current["Context"]]],
 						(id_ -> entry_) /; FreeQ[entry["Type"], _freeVariable] && TrueQ[Quiet[propositionQ[data["Environment"], current["Context"], entry["Type"]]]] :>
 							With[{refutation = proveFromCore[data["Environment"], coreNegation[data["Environment"], entry["Type"]], data["UniverseParameters"], {TypeTheoryTactic["Decide"]}]},
 								{id, refutation} /; ! FailureQ[refutation]

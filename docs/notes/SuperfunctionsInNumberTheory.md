@@ -686,6 +686,11 @@ sums are proved, in a run at that commit. The one left is the geometric series a
 `x g[x, n] + 1 == g[x, n] + x^(n + 1)`, in 3.6 s, and in the integers, `g` read as a sum of integers for `x_Integer`, in
 6.9 s.
 
-Next: deciding a closed bounded quantifier, as `trialPrime[7]` from the reading of trial division, which needs its cases
-enumerated: `"LinearArithmetic"` works on the natural numbers only, so the integers' range needs the library's order
-lemmas.
+A closed bounded quantifier is decided, as `trialPrime[7]` from the reading of trial division: a natural number bounded
+by a closed term is split into its values, each case decided by its parts (the newest premise first, the decided
+instance of the quantifier) and the case past the bound refuted by `"LinearArithmetic"`. `"LinearArithmetic"` works on
+the natural numbers only, so an integer range `l <= d <= m` is first written `d == l + k` with the library's
+`"integerOfNaturalLessEqual"` bounding `k` by `m - l`. A negated conjunction is refuted by one side, a negated universal
+by an instance at the bound's values, which the `"Counterexample"` tactic does not translate where `Mod` is the
+integers'. Probes on the Mac: `trialPrime[7]` proved in 1.4 s, `trialPrime[31]` in 8.1 s, `trialPrime[8]` refuted in
+0.8 s, a square-free test at 30 proved in 12.7 s, where `TypeTheoryDetermine` gave each up before.

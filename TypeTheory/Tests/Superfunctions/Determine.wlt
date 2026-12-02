@@ -199,3 +199,30 @@ VerificationTest[
 	TestID -> "Determine-factors-a-hypothesis-to-cancel-a-factor-of-the-integers"
 ]
 
+VerificationTest[
+	(* AllTrue and AnyTrue over a Range read as quantifiers bounded by closed terms, decided by the cases of the variable:
+	   trial division at 7 by the values 2, ..., 6 of an integer, at 8 refuted by the counterexample 2, a square root of 8
+	   refuted by the values of the witness; an integer range from a negative bound *)
+	Block[{trialPrime, perfectSquare},
+		trialPrime[n_Integer] := n > 1 && AllTrue[Range[2, n - 1], Function[d, Mod[n, d] != 0]];
+		perfectSquare[n_Integer?NonNegative] := AnyTrue[Range[0, n], #^2 == n &];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryEnvironment["Integers", Join[TypeTheoryFormalize[trialPrime, "Integers"], TypeTheoryFormalize[perfectSquare, "Integers"]]]},
+				Map[
+					Function[result, {result["Status"], theoremAcceptedQ[read, result["Proof"]]}],
+					{
+						TypeTheoryDetermine[trialPrime[7], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[trialPrime[8], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[perfectSquare[8], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{Typed[d, Integers]}, Implies[-3 <= d && d <= 3, d^2 <= 9]], read, TimeConstraint -> 30, ProgressReporting -> False]
+					}
+				]
+			]
+		]
+	],
+	True | {{"Proved", True}, {"Refuted", True}, {"Refuted", True}, {"Proved", True}},
+	SameTest -> MatchQ,
+	TestID -> "Determine-decides-a-quantifier-bounded-by-closed-terms-by-its-cases"
+]
+

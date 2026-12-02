@@ -459,6 +459,10 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 			result = verifyProofInKernel[environment, coreStatement, universeParameters, Quiet @ catchKernelFailure[tryAlgebraicWitnessProof[state]]];
 			If[! FailureQ[result], result,
 
+			(* 4b. Variables bounded by closed terms split into their values, as AllTrue over a Range reads *)
+			result = verifyProofInKernel[environment, coreStatement, universeParameters, Quiet @ catchKernelFailure[boundedCasesProof[state]]];
+			If[! FailureQ[result], result,
+
 			(* 5. Induction and shifted-induction / finite-case unrolling on NonNegativeIntegers *)
 			result = verifyProofInKernel[environment, coreStatement, universeParameters, Quiet @ catchKernelFailure[tryNaturalInductionProof[state]]];
 			If[! FailureQ[result], result,
@@ -498,7 +502,7 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 				"MessageTemplate" -> "No kernel-verified proof was found for `1`.",
 				"MessageParameters" -> {coreToTypeTheoryTerm[environment, <||>, coreStatement]}
 			|>]
-			]]]]]]]]]]]
+			]]]]]]]]]]]]
 		],
 		timeLimit,
 		proofTimedOut[timeLimit]
@@ -671,7 +675,13 @@ detectNaturalCaseShift[env_, context_, varId_Integer] := Module[{shifts},
 ]
 
 (* Unroll 'shift' Cases steps on varId, closing finite branches 0..shift-1, then run Induction on the remainder *)
-runUnrolledNaturalInduction[proof_TypeTheoryProof, varId_Integer, shift_Integer] := Module[{currentState, currentVarId},
+runUnrolledNaturalInduction[proof_TypeTheoryProof, varId_Integer, shift_Integer] := naturalCasesUnrolled[proof, varId, shift, basicCase, runInductionOnVar]
+
+basicCase[state_TypeTheoryProof] := closeGoalBasic[introduceAll[state]]
+
+(* the cases 0, ..., shift - 1 of the variable varId, each closed by closer, and then finish[state, variable] on the case
+   left, the variable there being varId less shift; a Failure where a case is not closed *)
+naturalCasesUnrolled[proof_TypeTheoryProof, varId_Integer, shift_Integer, closer_, finish_] := Module[{currentState, currentVarId},
 	currentState = proof;
 	currentVarId = varId;
 	Do[
@@ -691,7 +701,7 @@ runUnrolledNaturalInduction[proof_TypeTheoryProof, varId_Integer, shift_Integer]
 					Break[]
 				];
 				(* First subgoal is the 0 case — close it immediately *)
-				currentState = Quiet @ catchKernelFailure[closeGoalBasic[introduceAll[currentState]]];
+				currentState = Quiet @ catchKernelFailure[closer[currentState]];
 				If[ FailureQ[currentState] || goalsClosedQ[currentState],
 					Break[]
 				];
@@ -713,8 +723,313 @@ runUnrolledNaturalInduction[proof_TypeTheoryProof, varId_Integer, shift_Integer]
 		currentState,
 		If[ goalsClosedQ[currentState],
 			currentState,
-			(* Now run induction on the shifted variable. *)
-			runInductionOnVar[currentState, currentVarId]
+			finish[currentState, currentVarId]
 		]
 	]
+]
+
+(* Strategy 4b: variables bounded by closed terms, as AllTrue over a Range reads, split into their values. A natural
+   variable k with k <= m takes the cases 0, ..., m, each closed by computation, and k = m + 1 + j contradicts the
+   bound; an integer variable d with l <= d and d <= m is l + k first, k a natural number, and k <= m - l by the order
+   of the integers. The conjunctions of the goal are split first, and a side with no variable, as 7 > 1, is closed by
+   the basic closers. It fails at once where no variable is bounded so: where the statement, the definition its head
+   unfolds to, as trialPrime[7] to 7 > 1 && ..., and that of the proposition a negation denies have no order. *)
+boundedCasesProof[state_TypeTheoryProof] := If[ boundCandidateQ[First[state]["Environment"], First[state]["Statement"]],
+	closeAllGoalsWith[state, boundedCasesStep],
+	Failure["NoBoundedVariable", <||>]
+]
+
+boundCandidateQ[environment_, statement_] := With[{reduced = weakHeadNormalForm[environment, <||>, statement]},
+	! FreeQ[
+		{statement, reduced, Replace[reduced, {dependentFunctionType[_, premise_, _, _] :> weakHeadNormalForm[environment, <||>, premise], _ -> None}]},
+		constantReference[HoldComplete[LessEqual | Less | "integerLessEqual" | "integerLess"], _]
+	]
+]
+
+(* the first goal: a conjunction split; the negation of a conjunction by a side refuted, of a universal statement by a
+   counterexample; a goal with a bounded variable by its cases; a goal with no variable and no quantifier, as 7 > 1, by
+   the basic closers; a Failure otherwise *)
+boundedCasesStep[state_TypeTheoryProof] := With[{data = First[state]},
+	{current = currentGoal[data, First[data["Goals"]]], environment = data["Environment"]},
+	{reduced = weakHeadNormalForm[environment, current["Context"], current["Type"]]},
+	{denied = Replace[reduced, {dependentFunctionType[_, premise_, constantReference[HoldComplete[False], _], _] :> weakHeadNormalForm[environment, current["Context"], premise], _ -> None}]},
+	Which[
+		conjunctionQ[reduced],
+			Quiet[catchKernelFailure[TypeTheoryTactic["Constructor"][state]]],
+		conjunctionQ[denied],
+			refutedConjunction[state],
+		MatchQ[denied, _dependentFunctionType],
+			Replace[boundedCounterexample[state, denied], _Failure :> Quiet[catchKernelFailure[TypeTheoryTactic["Counterexample"][state]]]],
+		True,
+			Replace[boundedVariableCases[boundIntroduced[state]], _Failure /; closedGoalQ[current] :> closeGoalBasic[state]]
+	]
+]
+
+conjunctionQ[term_] := MatchQ[term, application[application[constantReference[HoldComplete[And], _], _], _]]
+
+(* the negation of a closed universal statement whose variable is bounded, as Not[ForAll[{d}, Implies[2 <= d && d <= 7,
+   Mod[8, d] != 0]]]: refuted at the first value of the variable, from the bound on, whose instance computation refutes,
+   its premise decided true and its conclusion false *)
+boundedCounterexample[state_TypeTheoryProof, universal_dependentFunctionType] := With[{data = First[state]},
+	{current = currentGoal[data, First[data["Goals"]]], environment = data["Environment"], parameters = data["UniverseParameters"]},
+	Replace[
+		If[FreeQ[universal, _freeVariable | _metavariable], FirstCase[boundValues[environment, universal, parameters], value_ :> With[
+			{refutation = negatedInstanceTerm[environment, instantiateUniversalCore[environment, universal, {value}], parameters]},
+			{value, refutation} /; ! FailureQ[refutation]
+		], None], None],
+		{
+			{value_, refutation_} :> With[{id = freshFreeVariable[]},
+				proofState @ solveGoal[data, First[data["Goals"]], makeLambda[
+					extendContext[<||>, id, HoldComplete["h"], universal, "Explicit"],
+					{id},
+					Construct[application, refutation, makeApplication[freeVariable[id], {value}]]
+				], {}]
+			],
+			None -> Failure["NoBoundedCounterexample", <||>]
+		}
+	]
+]
+
+(* the core values of the variable of a closed universal statement that its bound allows, from 0 for a natural number
+   and from the lower bound for an integer; {} where it has no bound *)
+boundValues[environment_, universal_, parameters_List] := With[{probe = boundIntroduced[newProofState[environment, universal, parameters]]},
+	With[{context = currentGoal[First[probe], First[First[probe]["Goals"]]]["Context"]},
+		Replace[firstBound[probe], {
+			bound_Association /; bound["Variable"] =!= First[Keys[context]] -> {},
+			bound_Association /; KeyExistsQ[bound, "Order"] :> Map[naturalLiteral, Range[0, bound["Count"] - 1]],
+			bound_Association :> Map[coreIntegerLiteral, Range[bound["Lower"], bound["Lower"] + bound["Count"] - 1]],
+			None -> {}
+		}]
+	]
+]
+
+(* whether the goal has no variable and no quantifier as written, as 7 > 1, though the order unfolds to one *)
+closedGoalQ[current_Association] := current["Context"] === <||> && FreeQ[current["Type"], _dependentFunctionType | _lambdaAbstraction]
+
+(* the negation of p && q: the goal False from a refutation of q applied to the side, or else of p *)
+refutedConjunction[state_TypeTheoryProof] := Replace[Quiet[catchKernelFailure[TypeTheoryTactic["Introduce"][state]]], {
+	introduced_TypeTheoryProof :> With[{data = First[introduced]},
+		{context = currentGoal[data, First[data["Goals"]]]["Context"]},
+		{hypothesis = Last[Keys[context]]},
+		{conjunction = weakHeadNormalForm[data["Environment"], context, context[hypothesis]["Type"]]},
+		Replace[
+			sideRefuted[introduced, hypothesis, Last[First[conjunction]], Last[conjunction], "andEliminationRight"],
+			_Failure :> sideRefuted[introduced, hypothesis, Last[First[conjunction]], Last[conjunction], "andEliminationLeft"]
+		]
+	],
+	failure_ :> failure
+}]
+
+sideRefuted[state_TypeTheoryProof, hypothesis_Integer, left_, right_, eliminator_String] := With[{data = First[state], refutation = freshMetavariableId[]},
+	{current = currentGoal[data, First[data["Goals"]]]},
+	firstGoalAlone[
+		proofState @ solveGoal[
+			data,
+			First[data["Goals"]],
+			Construct[application, metavariable[refutation], makeApplication[coreConstant[HoldComplete[eliminator]], {left, right, freeVariable[hypothesis]}]],
+			{refutation -> <|
+				"Context" -> current["Context"],
+				"Type" -> coreNegation[data["Environment"], If[eliminator === "andEliminationRight", right, left]],
+				"Case" -> None
+			|>}
+		],
+		Function[focused, closeAllGoalsWith[focused, boundedCasesStep]]
+	]
+]
+
+(* the first goal with its leading binders introduced one at a time, the conjunctions among the hypotheses split and the
+   witness of an existential premise taken, until a variable is bounded: what the bound is about stays in the goal, as
+   Mod[7, d] != 0, for computation to decide *)
+boundIntroduced[state_TypeTheoryProof] := Last[Cases[
+	NestWhileList[
+		Function[current, Replace[
+			Quiet[catchKernelFailure[If[existentialPremiseQ[current], witnessTaken[current], TypeTheoryTactic["Introduce"][current]]]],
+			introduced_TypeTheoryProof :> unpackConjunctionHypotheses[introduced]
+		]],
+		state,
+		Function[current, MatchQ[current, _TypeTheoryProof] && firstBound[current] === None],
+		1,
+		8
+	],
+	_TypeTheoryProof
+]]
+
+(* whether the first goal is an implication from an existential statement, as the negation of perfectSquare[8] is, and
+   not from an order of integers, which unfolds to one *)
+existentialPremiseQ[state_TypeTheoryProof] := With[{data = First[state]},
+	{current = currentGoal[data, First[data["Goals"]]]},
+	Replace[weakHeadNormalForm[data["Environment"], current["Context"], current["Type"]], {
+		dependentFunctionType[_, premise_, _, _] :> And[
+			! MatchQ[First[applicationSpine[premise]], constantReference[HoldComplete["integerLessEqual" | "integerLess" | "integerGreaterEqual" | "integerGreater"], _]],
+			MatchQ[weakHeadNormalForm[data["Environment"], current["Context"], premise], application[application[constantReference[HoldComplete[Exists], _], _], _]]
+		],
+		_ -> False
+	}]
+]
+
+(* the existential premise introduced and split into its witness and the proposition about it, both in the goal *)
+witnessTaken[state_TypeTheoryProof] := Replace[makeHeldName["hWitness", freshFreeVariable[]], HoldComplete[name_] :> TypeTheoryTactic["Cases", name][TypeTheoryTactic["Introduce", name][state]]]
+
+(* the bound of a variable of the first goal, natural or integer, as naturalBound and integerBound give it, or None *)
+firstBound[state_TypeTheoryProof] := With[{data = First[state]},
+	{context = currentGoal[data, First[data["Goals"]]]["Context"]},
+	Replace[naturalBound[data["Environment"], context], None :> integerBound[data["Environment"], context]]
+]
+
+boundedVariableCases[state_TypeTheoryProof] := Replace[firstBound[state], {
+	bound_Association /; KeyExistsQ[bound, "Order"] :> naturalCasesUnrolled[literalBoundState[state, bound], bound["Variable"], bound["Count"], decidedCase, boundContradiction],
+	bound_Association :> integerBoundedCases[state, bound],
+	None -> Failure["NoBoundedVariable", <||>]
+}]
+
+(* a case of a bounded variable, closed: decided by computation, a closed premise refuted or the conclusion decided, else
+   by the basic closers *)
+decidedCase[state_TypeTheoryProof] := Replace[Quiet[catchKernelFailure[decideByParts[state]]], _Failure :> basicCase[state]]
+
+(* the case past the bound: its goal from False, whose proof the basic closers find from the hypothesis k + m + 1 <= m *)
+boundContradiction[state_TypeTheoryProof, _] := With[{data = First[state], falseGoal = freshMetavariableId[]},
+	{current = currentGoal[data, First[data["Goals"]]]},
+	closeGoalBasic[proofState @ solveGoal[
+		data,
+		First[data["Goals"]],
+		makeApplication[coreConstant[HoldComplete["falseElimination"]], {current["Type"], metavariable[falseGoal]}],
+		{falseGoal -> <|"Context" -> current["Context"], "Type" -> coreFalse[], "Case" -> None|>}
+	]]
+]
+
+$boundedCasesLimit = 100
+
+(* <|"Variable", "Hypothesis", "Order", "Bound", "Value", "Count"|> of the first hypothesis k <= m or k < m of a natural
+   variable k, m closed with Value its value: k takes Count values, from 0, at most $boundedCasesLimit; "Order" is the
+   hypothesis applied to all but m. None where there is none. *)
+naturalBound[environment_, context_] := SelectFirst[
+	KeyValueMap[Function[{id, entry}, naturalBoundOf[environment, context, id, weakHeadNormalForm[environment, context, entry["Type"]]]], context],
+	AssociationQ,
+	None
+]
+
+naturalBoundOf[environment_, context_, id_, order : application[application[constantReference[HoldComplete[LessEqual], _], left_], bound_]] := With[
+	{
+		value = closedNumberValue[environment, context, bound],
+		variable = Replace[left, {
+			freeVariable[v_] :> {v, 1},
+			application[constantReference[HoldComplete["successor"], _], freeVariable[v_]] :> {v, 0},
+			application[application[constantReference[HoldComplete[Plus], _], freeVariable[v_]], naturalLiteral[1]] :> {v, 0},
+			_ -> None
+		}]
+	},
+	If[ IntegerQ[value] && ListQ[variable] && KeyExistsQ[context, First[variable]] && naturalNumberTypeQ[environment, context, context[First[variable]]["Type"]] &&
+		1 <= value + Last[variable] <= $boundedCasesLimit,
+		<|"Variable" -> First[variable], "Hypothesis" -> id, "Order" -> First[order], "Bound" -> bound, "Value" -> value, "Count" -> value + Last[variable]|>,
+		None
+	]
+]
+naturalBoundOf[_, _, _, _] := None
+
+(* the value of a closed term of natural numbers or integers, by the Wolfram Language; None where it has a variable or
+   no integer value *)
+closedNumberValue[environment_, context_, term_] := If[ FreeQ[term, _freeVariable | _metavariable],
+	Replace[Quiet[coreExprToWolfram[environment, context, <||>, term]], {value_Integer :> value, _ -> None}],
+	None
+]
+
+(* the state with the bound's hypothesis also as an inequality with the literal of its value, as k <= 6 of k <= 7 - 1,
+   the same by computation, which the contradiction after the cases reads *)
+literalBoundState[state_TypeTheoryProof, bound_Association] := If[ MatchQ[bound["Bound"], naturalLiteral[_]],
+	state,
+	With[{data = First[state], id = freshFreeVariable[], goal = freshMetavariableId[]},
+		{current = currentGoal[data, First[data["Goals"]]]},
+		{context = extendContext[current["Context"], id, makeHeldName["hBound", id], Construct[application, bound["Order"], naturalLiteral[bound["Value"]]], "Explicit"]},
+		proofState @ solveGoal[
+			data,
+			First[data["Goals"]],
+			makeApplication[pendingAbstraction[context, {id}, metavariable[goal]], {freeVariable[bound["Hypothesis"]]}],
+			{goal -> <|"Context" -> context, "Type" -> current["Type"], "Case" -> None|>}
+		]
+	]
+]
+
+(* <|"Variable", "Hypothesis", "Lower", "Count"|> of the first integer variable d with hypotheses l <= d or l < d, the
+   "Hypothesis", and d <= m or d < m, l and m closed, d taking Count values from Lower, the value of l, on, at most
+   $boundedCasesLimit; None where there is none *)
+integerBound[environment_, context_] := With[
+	{
+		lowers = Catenate[KeyValueMap[Function[{id, entry}, Replace[entry["Type"], {
+			application[application[constantReference[HoldComplete["integerLessEqual"], _], lower_], freeVariable[v_]] :> {{v, id, closedNumberValue[environment, context, lower]}},
+			application[application[constantReference[HoldComplete["integerLess"], _], lower_], freeVariable[v_]] :> {{v, id, shiftedValue[closedNumberValue[environment, context, lower], 1]}},
+			_ -> {}
+		}]], context]],
+		uppers = Catenate[Map[Function[entry, Replace[entry["Type"], {
+			application[application[constantReference[HoldComplete["integerLessEqual"], _], freeVariable[v_]], upper_] :> {{v, closedNumberValue[environment, context, upper]}},
+			application[application[constantReference[HoldComplete["integerLess"], _], freeVariable[v_]], upper_] :> {{v, shiftedValue[closedNumberValue[environment, context, upper], -1]}},
+			_ -> {}
+		}]], Values[context]]]
+	},
+	SelectFirst[
+		Catenate[Map[
+			Function[lower, Map[
+				Function[upper, <|"Variable" -> First[lower], "Hypothesis" -> First[Rest[lower]], "Lower" -> Last[lower], "Count" -> Last[upper] - Last[lower] + 1|>],
+				Select[uppers, Function[upper, First[upper] === First[lower] && IntegerQ[Last[upper]] && IntegerQ[Last[lower]]]]
+			]],
+			Select[lowers, Function[lower, KeyExistsQ[context, First[lower]] && integerTypeQ[environment, context[First[lower]]["Type"]]]]
+		]],
+		Function[bound, 1 <= bound["Count"] <= $boundedCasesLimit],
+		None
+	]
+]
+
+shiftedValue[value_Integer, shift_Integer] := value + shift
+shiftedValue[_, _] := None
+
+(* d with l <= d is l + k, k a natural number: the goal rewritten so, k <= Count - 1 proved by the order of the
+   integers from d <= m, and the cases of k *)
+integerBoundedCases[state_TypeTheoryProof, bound_Association] := Replace[unpackOneIntegerIneq[state, bound["Hypothesis"], {}], {
+	{unpacked_TypeTheoryProof, {{natural_Integer, equation_Integer, _, _}}} :> With[
+		{rewritten = Replace[
+			Quiet[catchKernelFailure[Replace[contextName[unpacked, equation], HoldComplete[name_] :> TypeTheoryTactic["Rewrite", name][unpacked]]]],
+			_Failure -> unpacked
+		]},
+		Replace[firstGoalAlone[naturalBoundState[rewritten, natural, bound["Count"] - 1], proveIntegerLinearInState], {
+			bounded_TypeTheoryProof :> naturalCasesUnrolled[bounded, natural, bound["Count"], decidedCase, boundContradiction],
+			failure_ :> failure
+		}]
+	],
+	_ -> Failure["NotUnpacked", <||>]
+}]
+
+(* HoldComplete[name] of the hypothesis id of the first goal; a tactic, which holds its arguments, takes the name injected *)
+contextName[state_TypeTheoryProof, id_Integer] := currentGoal[First[state], First[First[state]["Goals"]]]["Context"][id]["Name"]
+
+(* the state with a first goal ofNatural[k] <= ofNatural[c] of the integers, and then the goal with the hypothesis
+   k <= c of natural numbers that "integerOfNaturalLessEqual" gives from it *)
+naturalBoundState[state_TypeTheoryProof, natural_Integer, bound_Integer] := With[
+	{data = First[state], id = freshFreeVariable[], goal = freshMetavariableId[], integerGoal = freshMetavariableId[]},
+	{current = currentGoal[data, First[data["Goals"]]]},
+	{context = extendContext[current["Context"], id, makeHeldName["hBound", id], coreNaturalLessEqual[freeVariable[natural], naturalLiteral[bound]], "Explicit"]},
+	proofState @ solveGoal[
+		data,
+		First[data["Goals"]],
+		makeApplication[
+			pendingAbstraction[context, {id}, metavariable[goal]],
+			{makeApplication[coreConstant[HoldComplete["integerOfNaturalLessEqual"]], {freeVariable[natural], naturalLiteral[bound], metavariable[integerGoal]}]}
+		],
+		{
+			integerGoal -> <|
+				"Context" -> current["Context"],
+				"Type" -> coreIntegerLessEqual[coreIntegerOfNatural[freeVariable[natural]], coreIntegerOfNatural[naturalLiteral[bound]]],
+				"Case" -> None
+			|>,
+			goal -> <|"Context" -> context, "Type" -> current["Type"], "Case" -> None|>
+		}
+	]
+]
+
+(* closer applied to the state with its first goal alone, the other goals put back after it is closed; for a closer
+   that closes every goal or fails *)
+firstGoalAlone[state_TypeTheoryProof, closer_] := With[{data = First[state]},
+	Replace[Quiet[catchKernelFailure[closer[proofState[Append[data, "Goals" -> Take[data["Goals"], 1]]]]]], {
+		closed_TypeTheoryProof /; goalsClosedQ[closed] :> proofState[Append[First[closed], "Goals" -> Rest[data["Goals"]]]],
+		failure_Failure :> failure,
+		_ -> Failure["NotClosed", <||>]
+	}]
 ]
