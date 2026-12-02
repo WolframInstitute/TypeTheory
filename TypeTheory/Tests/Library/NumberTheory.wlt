@@ -71,8 +71,9 @@ VerificationTest[
 	TestID -> "A-forged-proof-of-a-divisibility-is-still-refused"
 ]
 
-(* PureMath's CongruentQ and FermatPseudoprimeQ, as PureMath writes them, read as definitions in this environment,
-   and their closed instances are decided: 341 is a pseudoprime to the base 2 *)
+(* PureMath's CongruentQ and FermatPseudoprimeQ, as PureMath writes them, read as definitions in this environment, the
+   modulus m_Integer?Positive and the number n > 1 elements of subtypes of the natural numbers, and their closed instances
+   are decided, each literal given the proof of its condition: 341 is a pseudoprime to the base 2 *)
 VerificationTest[
 	Block[{CongruentQ, FermatPseudoprimeQ},
 		CongruentQ[a_Integer, b_Integer, m_Integer?Positive] := Divisible[a - b, m];
@@ -83,8 +84,8 @@ VerificationTest[
 			True,
 			With[{formalized = TypeTheoryEnvironment[numbers, Join[TypeTheoryFormalize[CongruentQ, numbers], TypeTheoryFormalize[FermatPseudoprimeQ, numbers]]]},
 				{
-					TypeTheoryFormalize[CongruentQ, numbers] === {TypeTheoryDefinition[CongruentQ, Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, NonNegativeIntegers]}, m > 0 && Divisible[a - b, m]]]},
-					TypeTheoryFormalize[FermatPseudoprimeQ, numbers] === {TypeTheoryDefinition[FermatPseudoprimeQ, Function[{Typed[n, NonNegativeIntegers], Typed[a, Integers]}, n > 1 && PowerMod[a, n - 1, n] == 1]]},
+					TypeTheoryFormalize[CongruentQ, numbers] === {TypeTheoryDefinition[CongruentQ, Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, Subtype[Function[{Typed[m, NonNegativeIntegers]}, m > 0]]]}, Divisible[a - b, m["m"]]]]},
+					TypeTheoryFormalize[FermatPseudoprimeQ, numbers] === {TypeTheoryDefinition[FermatPseudoprimeQ, Function[{Typed[n, Subtype[Function[{Typed[n, NonNegativeIntegers]}, n > 1]]], Typed[a, Integers]}, PowerMod[a, n["n"] - 1, n["n"]] == 1]]},
 					TypeTheoryProof[CongruentQ[2^7, 2, 7], formalized, {"Decide"}]["Goals"],
 					TypeTheoryProof[Not[CongruentQ[2^4, 2, 4]], formalized, {"Decide"}]["Goals"],
 					TypeTheoryProof[FermatPseudoprimeQ[341, 2], formalized, {"Decide"}]["Goals"]
