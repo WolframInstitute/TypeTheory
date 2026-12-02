@@ -827,6 +827,25 @@ $constructiveDeclarations = {
 		],
 		"Instance" -> True
 	],
+	(* an implication holds where its premise fails, by ex falso, and otherwise exactly where its conclusion holds *)
+	TypeTheoryDefinition[
+		"impliesDecidable",
+		Function[
+			{TypedImplicit[p, TypeUniverse[0]], TypedImplicit[q, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"], Annotation[Typed[e, Decidable[q]], "InstanceImplicit"]},
+			InductiveRecursor[Decidable][
+				Function[{Typed[t, Decidable[p]]}, Decidable[Implies[p, q]]],
+				Function[{Typed[h, Not[p]]}, "decidableTrue"[Function[{Typed[k, p]}, "falseElimination"[h[k]]]]],
+				Function[{Typed[h, p]}, InductiveRecursor[Decidable][
+					Function[{Typed[t, Decidable[q]]}, Decidable[Implies[p, q]]],
+					Function[{Typed[g, Not[q]]}, "decidableFalse"[Function[{Typed[k, Implies[p, q]]}, g[k[h]]]]],
+					Function[{Typed[g, q]}, "decidableTrue"[Function[{Typed[k, p]}, g]]],
+					e
+				]],
+				d
+			]
+		],
+		"Instance" -> True
+	],
 	(* two Booleans that differ, by the predicate true of one and false of the other *)
 	TypeTheoryTheorem[
 		"falseNotTrue",

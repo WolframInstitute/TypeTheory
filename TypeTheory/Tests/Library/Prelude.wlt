@@ -205,6 +205,19 @@ VerificationTest[
 	TestID -> "A-decision-that-computes-to-True-proves-its-proposition"
 ]
 
+(* an implication is decided from the decisions of its premise and its conclusion, so one with a false premise is proved
+   by a decision *)
+VerificationTest[
+	{
+		WeakHeadNormalForm[TypeTheoryTerm[Decide[Implies[1 <= 2, 2 <= 3]], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[Decide[Implies[1 <= 2, 3 <= 2]], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[Decide[Implies[3 <= 2, 0 == 1]], prelude]],
+		MatchQ[TypeTheoryCheck[TypeTheoryTerm["decideSoundness"["equalityReflexivity"[True]], prelude], TypeTheoryTerm[Implies[3 <= 2, 0 == 1], prelude]], _Success]
+	},
+	{TypeTheoryTerm["true", prelude], TypeTheoryTerm["false", prelude], TypeTheoryTerm["true", prelude], True},
+	TestID -> "An-implication-is-decided-from-its-premise-and-its-conclusion"
+]
+
 (* a Boolean where a proposition is expected is the proposition that it is true, so If takes the Boolean that SameQ or
    MatchQ gives, as the Wolfram Language writes it, and a proposition is decided as before *)
 VerificationTest[

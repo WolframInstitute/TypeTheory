@@ -58,7 +58,7 @@ The default environment: logic and equality, quotients, classical logic, the nat
 - [Decidable]() — the class of decisions of a proposition, made with `"decidableTrue"` and `"decidableFalse"`
 - [Decide]() — the Boolean of a proposition's decision, found among the instances, and `"decideSoundness"` the proof from a decision that computes to `"true"`
 - `"naturalNumberEqualityDecidable"`, `"lessEqualDecidable"` — the instances deciding `==` and `<=` of natural numbers
-- `"notDecidable"`, `"andDecidable"`, `"orDecidable"` — the instances deciding [Not](), [And]() and [Or]() from the decisions of their parts
+- `"notDecidable"`, `"andDecidable"`, `"orDecidable"`, `"impliesDecidable"` — the instances deciding [Not](), [And](), [Or]() and [Implies]() from the decisions of their parts
 - `"trueDecidable"`, `"falseDecidable"`, `"booleanEqualityDecidable"` — the instances deciding [True](), [False]() and `==` of Booleans
 
 ### Pairs, sums, options and lists

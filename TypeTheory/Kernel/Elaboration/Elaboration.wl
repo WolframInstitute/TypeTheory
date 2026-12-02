@@ -1608,6 +1608,7 @@ elaborateFunction[binders_List, body_, expected_] := With[{start = Length[$pendi
 			   so is an instance of a class with a default, as FromString's *)
 			resolvePendingOverloads[start, True];
 			defaultPendingInstances[instancesStart];
+			resolveScopedInstances[instancesStart, opened["Ids"]];
 			liftMetavariables[opened["Ids"], {result, boundVariableTypes[opened["Ids"]]}];
 			lambdaWithType[instantiateContext[$elaborationContext], opened["Ids"], instantiateMetavariables[First[result]], instantiateMetavariables[Last[result]]]
 		]
@@ -1664,12 +1665,13 @@ lambdaWithType[context_, ids_List, term_, type_] := If[ ! cubicalElaborationQ[] 
 	]
 ]
 
-elaborateForAll[binders_List, body_] := With[{start = Length[$pendingOverloads], opened = openBinders[binders, None], outerContext = $elaborationContext},
+elaborateForAll[binders_List, body_] := With[{start = Length[$pendingOverloads], instancesStart = Length[$pendingInstances], opened = openBinders[binders, None], outerContext = $elaborationContext},
 	With[
 		{
 			term = Block[{$elaborationContext = opened["Context"], $elaborationScope = opened["Scope"]},
 				With[{bodyType = elaborateTypeSyntax[body]},
 					resolvePendingOverloads[start, True];
+					resolveScopedInstances[instancesStart, opened["Ids"]];
 					liftMetavariables[opened["Ids"], {bodyType, boundVariableTypes[opened["Ids"]]}];
 					makeDependentFunctionType[instantiateContext[$elaborationContext], opened["Ids"], instantiateMetavariables[bodyType]]
 				]
@@ -2003,6 +2005,21 @@ defaultPendingInstances[start_Integer] := Scan[
 	Function[id, With[{type = instantiateMetavariables[$metavariableTypes[id]]},
 		If[ unassignedMetavariableQ[metavariable[id]] && MemberQ[$defaultedClasses, instanceClass[type]],
 			Replace[synthesizedInstance[type, 0], found : Except[None] :> unify[metavariable[id], found]]
+		]
+	]],
+	Drop[$pendingInstances, start]
+]
+
+(* the instances waiting from position start + 1 on whose types are known and name one of the variables ids, found while
+   the variables are in scope: once they are abstracted, an instance waits as a new metavariable applied to them, which no
+   pass searches for, and a missing one would fail as an implicit argument unsolved and not as the instance missing *)
+resolveScopedInstances[start_Integer, ids_List] := Scan[
+	Function[id, With[{type = instantiateMetavariables[$metavariableTypes[id]]},
+		If[ unassignedMetavariableQ[metavariable[id]] && instanceTypeKnownQ[id] && IntersectingQ[freeVariableIds[type], ids],
+			Replace[synthesizedInstance[type, 0], {
+				None :> kernelFailure["NoInstance", "No instance of `1` is found.", {displayCoreTerm[$elaborationEnvironment, $elaborationContext, type]}],
+				found_ :> unify[metavariable[id], found]
+			}]
 		]
 	]],
 	Drop[$pendingInstances, start]

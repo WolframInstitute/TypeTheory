@@ -70,6 +70,19 @@ VerificationTest[
 	TestID -> "No-instance-is-a-failure"
 ]
 
+(* an instance whose type names a bound variable is searched for before the variable goes out of scope, so one missing
+   is reported as missing, and not as an implicit argument left unsolved *)
+VerificationTest[
+	{
+		First @ TypeTheoryType[TypeTheoryTerm[Function[{Typed[p, TypeUniverse[0]]}, Decide[p]], prelude]],
+		First @ TypeTheoryType[TypeTheoryTerm[ForAll[{Typed[p, TypeUniverse[0]]}, Decide[p] == True], prelude]],
+		TypeTheoryType[TypeTheoryTerm[ForAll[{TypedImplicit[p, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]}, Decide[p] == True], prelude]],
+		TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, Decide[n <= 3 \[Implies] n < 5]], prelude]]
+	},
+	{"NoInstance", "NoInstance", TypeTheoryTerm[TypeUniverse[0], prelude], TypeTheoryTerm[NonNegativeIntegers -> Booleans, prelude]},
+	TestID -> "An-instance-missing-under-a-binder-is-reported-missing"
+]
+
 (* inside a function, its instance-implicit variable is the instance of its type *)
 VerificationTest[
 	With[
