@@ -405,12 +405,83 @@ lemmasFirstProof[environment_, extended_, coreStatement_, universeParameters_Lis
 			]
 		]
 	]},
-	With[{strengthened = If[ lemmas === {}, extended, Quiet[TypeTheoryEnvironment[extended, Map[Function[lemma, lemma["Declaration"]], lemmas]]] ]},
-		Replace[enhancedProveCore[If[ environmentQ[strengthened], strengthened, extended ], coreStatement, universeParameters, Max[deadline - AbsoluteTime[], 0.5]], {
-			proof_TypeTheoryProof :> equationsInlinedProof[environment, coreStatement, universeParameters, proof, If[ environmentQ[strengthened], Join[equations, lemmas], equations ]],
-			failure_ :> failure
-		}]
+	With[
+		{
+			strengthened = If[ lemmas === {}, extended, Quiet[TypeTheoryEnvironment[extended, Map[Function[lemma, lemma["Declaration"]], lemmas]]] ],
+			(* the most values before that a definition of the statement recurses on, 1 for none *)
+			order = Max[1, Lookup[equations, "Order", 1]]
+		},
+		With[{searched = If[ environmentQ[strengthened], strengthened, extended ]},
+			Replace[
+				(* the search in half of the time where a definition recurses on several values before, the statement's
+				   consecutive instances in the rest *)
+				Replace[enhancedProveCore[searched, coreStatement, universeParameters, Max[If[ order > 1, (deadline - AbsoluteTime[]) / 2, deadline - AbsoluteTime[] ], 0.5]], {
+					failure : Except[_TypeTheoryProof] /; order > 1 && universeParameters === {} :>
+						Replace[consecutiveInstancesProof[searched, coreStatement, universeParameters, order, deadline], _Failure :> failure]
+				}],
+				{
+					proof_TypeTheoryProof :> equationsInlinedProof[environment, coreStatement, universeParameters, proof, If[ environmentQ[strengthened], Join[equations, lemmas], equations ]],
+					failure_ :> failure
+				}
+			]
+		]
 	]
+]
+
+(* Where a definition the statement applies recurses on the k values before, as the Fibonacci numbers on two: the
+   statement of its first natural number n strengthened to its instances at n, ..., n + w - 1, for w = 2, ..., k in turn,
+   each in an equal part of the time left, and proved so by induction on n; the statement is the first of the instances.
+   The step of tribonacci[n] <= tribonacci[n + 1] needs tribonacci[m + 3], which the instance at m + 2 has and the one at
+   m + 1 has not. A Failure where no width proves it. *)
+consecutiveInstancesProof[environment_, coreStatement_, universeParameters_List, order_Integer, deadline_] := With[
+	{opened = naturalOpened[environment, coreStatement]},
+	If[ opened === None || ! constantDeclaredQ[environment, HoldComplete["andEliminationLeft"]],
+		Failure["NoConsecutiveInstances", <||>],
+		firstClosedState[Map[
+			Function[width, Function[consecutiveInstancesOfWidth[environment, coreStatement, universeParameters, opened, width, Max[(deadline - AbsoluteTime[]) / (order + 1 - width), 0.5]]]],
+			Range[2, order]
+		]]
+	]
+]
+
+(* the statement as its instances at n, ..., n + width - 1, proved in the time, and the statement by the first of them,
+   λ x ... n. "andEliminationLeft"[R[n], R[n + 1] ∧ ..., s[x, ..., n]], checked by the kernel *)
+consecutiveInstancesOfWidth[environment_, coreStatement_, universeParameters_List, opened_Association, width_Integer, timeLimit_] := With[
+	{
+		instances = Table[
+			ReplaceAll[opened["Remainder"], freeVariable[opened["Variable"]] -> If[ offset === 0, freeVariable[opened["Variable"]], coreNaturalPlus[freeVariable[opened["Variable"]], naturalLiteral[offset]] ]],
+			{offset, 0, width - 1}
+		],
+		conjunctionOf = Function[parts, Fold[Function[{right, left}, coreConjunction[left, right]], Reverse[parts]]]
+	},
+	Replace[
+		enhancedProveCore[environment, makeDependentFunctionType[opened["Context"], opened["Variables"], conjunctionOf[instances]], universeParameters, timeLimit],
+		{
+			proof_TypeTheoryProof :> Quiet[catchKernelFailure[restatedProof[
+				environment,
+				coreStatement,
+				makeLambda[opened["Context"], opened["Variables"], makeApplication[
+					coreConstant[HoldComplete["andEliminationLeft"]],
+					{First[instances], conjunctionOf[Rest[instances]], makeApplication[completedProofTerm[proof], Map[freeVariable, opened["Variables"]]]}
+				]]
+			]]],
+			failure_ :> failure
+		}
+	]
+]
+
+(* the statement opened up to its first variable of the natural numbers, n: <|"Context", "Variables" -> the variables
+   up to n, "Variable" -> n, "Remainder" -> the statement after n|>, or None where it has none *)
+naturalOpened[environment_, statement_] := Module[{context = <||>, ids = {}, type = statement, found = None},
+	While[found === None && MatchQ[type, _dependentFunctionType],
+		Replace[type, dependentFunctionType[name_, domain_, codomain_, binder_] :> With[{id = freshFreeVariable[]},
+			context = extendContext[context, id, name, domain, binder];
+			ids = Append[ids, id];
+			If[ naturalNumberTypeQ[environment, context, domain], found = id ];
+			type = instantiateBoundVariable[codomain, freeVariable[id]]
+		]]
+	];
+	If[ found === None, None, <|"Context" -> context, "Variables" -> ids, "Variable" -> found, "Remainder" -> type|> ]
 ]
 
 (* A conjecture about a definition by recursion, of every natural number n, by induction on n with the definition's

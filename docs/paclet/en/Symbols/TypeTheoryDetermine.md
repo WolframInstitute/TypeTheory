@@ -28,7 +28,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the *k* instances with values up to *b* that hold, which proves nothing.
 - Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient $q$ of $n = s q + r$, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
 - A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, $x \le y$ or $x < y$, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at $k + 1$.
-- A definition that recurses on a natural number and that no theorem of the environment is about, as a sum that [TypeTheoryFormalize]() reads from [Sum](), gives its equations, <code>*c*[*x*, 0] == *z*</code> and <code>*c*[*x*, *m* + 1] == *s*[*m*, *c*[*x*, *m*]]</code>, read off by unfolding the definition and proved by computation: the search has them as theorems, and the proof it finds has their proofs in their place, checked again in the environment. Where the search fails with time left and the definition is of one natural number and computed by a Wolfram Language function, the closed form a polynomial of degree at most 4 fits to its values, or else <code>1 <= *c*[*n*]</code>, is conjectured, proved, and a theorem of the search again.
+- A definition that recurses on a natural number and that no theorem of the environment is about, as a sum that [TypeTheoryFormalize]() reads from [Sum](), gives its equations, <code>*c*[*x*, 0] == *z*</code> and <code>*c*[*x*, *m* + 1] == *s*[*m*, *c*[*x*, *m*]]</code>, read off by unfolding the definition and proved by computation: the search has them as theorems, and the proof it finds has their proofs in their place, checked again in the environment. A definition from the *k* values before, as the Fibonacci numbers, gives its values at $0, \ldots, k - 1$ and its recurrence, <code>*c*[*m* + 2] == *c*[*m* + 1] + *c*[*m*]</code>; where the search with them fails in half of the time, the statement of *n* is proved together with its instances at $n + 1, \ldots, n + k - 1$ by induction, whose step then has the recurrence at hand. Where the definition is of one natural number and computed by a Wolfram Language function, the closed form a polynomial of degree at most 4 fits to its values, or else <code>1 <= *c*[*n*]</code>, is conjectured and proved first, by induction, and the search has it as a theorem too.
 - A natural number is split into its cases $0$ and $q + 1$ where a definition or a power recurses on it, where it is the divisor of [Mod](), [Quotient]() or [Divisible](), whose theorems assume $1 \le s$, or where the target compares it with $0$. A predicate whose definition is an equation or an inequality, as <code>[Divisible]()[*n*, *m*]</code>, which is <code>[Mod]()[*n*, *m*] == 0</code>, is unfolded where the theorems do not meet it as written.
 - A variable of a subtype, as `m` of <code>[Typed]()[m, [Subtype]()[k |-> k > 0]]</code>, which [TypeTheoryFormalize]() reads from `m_Integer?Positive`, is a natural number with its condition as a hypothesis: the proof takes the variable apart into its element and the proof of the condition, and the search of instances tries the elements that meet the condition, a counterexample giving the element.
 - A variable bounded by a closed term, a natural number $k$ with $k \le m$ or $k < m$, or an integer $d$ with $l \le d \le m$, as [AllTrue]() and [AnyTrue]() over a [Range]() are read, is split into its values, at most 100: each case is decided by computation and the case past the bound refuted by it. A negated universal statement is proved by a value of the bound at which the statement is false, and an existential premise gives its witness first.
@@ -250,6 +250,35 @@ TypeTheoryDetermine[ForAll[{n}, 4 cubeSumTo[n] == (2 triangleSumTo[n])^2], TimeC
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 4 cubeSumTo[n] == (2 triangleSumTo[n])^2, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+The Fibonacci numbers, each the sum of the two before:
+
+```wl
+fibonacciTerm[0] = 0;
+fibonacciTerm[1] = 1;
+fibonacciTerm[n_Integer /; n > 1] := fibonacciTerm[n - 1] + fibonacciTerm[n - 2];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[fibonacciTerm]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+[TypeTheoryFormalize]() reads them as a recursion on the pairs of consecutive numbers. [TypeTheoryDetermine]() reads the values $F(0) = 0$ and $F(1) = 1$ and the recurrence $F(m + 2) = F(m + 1) + F(m)$ off the definition, and proves with them that the numbers grow no faster than the powers of 2, $F(n + 1) \le 2^n$:
+
+```wl
+TypeTheoryDetermine[ForAll[{n}, fibonacciTerm[n + 1] <= 2^n], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ fibonacciTerm[n + 1] ≤ 2^n, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 Set the prelude back as the default:
 

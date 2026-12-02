@@ -17,6 +17,7 @@ PackageScoped[coreMatch]
 PackageScoped[definitionEquationTheorems]
 PackageScoped[conjecturedTheorems]
 PackageScoped[statementConjectures]
+PackageScoped[restatedProof]
 PackageScoped[environmentLemmas]
 PackageScoped[goalCandidates]
 PackageScoped[instanceOf]
@@ -41,7 +42,8 @@ backwardInstances[environment, target] takes no candidates."
 coreMatch::usage = "coreMatch[pattern, term, variables, binding] gives the binding, id -> term, that extends binding and makes pattern, its free variables variables, equal to term, or None."
 conjecturedTheorems::usage = "conjecturedTheorems[environment, conjectures, prove, inline] gives, for each conjecture {name, {statement, case}} of statementConjectures, the theorem prove[statement] proves, as <|\"Name\" -> HoldComplete[name], \"Declaration\" -> TypeTheoryTheorem[name, proof], \"Term\" -> inline[term]|>, and none where prove gives a Failure."
 statementConjectures::usage = "statementConjectures[environment, statement] gives {name, {conjecture, case}} for each definition of one natural number that statement applies, that recurses and that a Wolfram Language function computes: the closed form a polynomial fits to its values, d c[n] == P[n], case \"ClosedForm\", or else 1 <= c[n] where every value is at least 1, case \"Positive\"."
-definitionEquationTheorems::usage = "definitionEquationTheorems[environment, statement] gives, for each definition c that statement applies and that recurses on a natural number argument, its equations c[..., 0, ...] == z and c[..., m + 1, ...] == s[m, c[..., m, ...]] as <|\"Name\" -> HoldComplete[name], \"Declaration\" -> TypeTheoryTheorem[name, proof], \"Term\" -> term|>, each proved by computation and checked by the kernel, under a name the environment does not declare."
+definitionEquationTheorems::usage = "definitionEquationTheorems[environment, statement] gives, for each definition c that statement applies and that recurses on a natural number argument, its equations c[..., 0, ...] == z and c[..., m + 1, ...] == s[m, c[..., m, ...]] as <|\"Name\" -> HoldComplete[name], \"Declaration\" -> TypeTheoryTheorem[name, proof], \"Term\" -> term|>, each proved by computation and checked by the kernel, under a name the environment does not declare; for a recursion on the k values before, as the Fibonacci numbers, the values at 0, ..., k - 1 and c[..., m + k, ...] == s[c[..., m, ...], ..., c[..., m + k - 1, ...]], whose record has \"Order\" -> k."
+restatedProof::usage = "restatedProof[environment, statement, term] gives the TypeTheoryProof of statement by the proof term term, checked by the kernel, or a Failure."
 environmentLemmas::usage = "environmentLemmas[environment] gives the shapes of the environment's theorems that the saturation uses, <|\"Name\", \"Variables\", \"Slots\", \"Premises\", \"Conclusion\", \"Patterns\", \"Rewrites\", ...|>, and of $localLemmas, computed once for each environment."
 goalCandidates::usage = "goalCandidates[environment, context, target, premises] gives the terms of a goal an unknown of a backward instance may stand for, six at most: the sums of a variable and a number in target, then its natural variables.\n\
 goalCandidates[environment, context, target] takes no premises."
@@ -387,7 +389,7 @@ positionEquations[environment_, name_HoldComplete, context_Association, variable
 		},
 		With[{stuck = stepped[makeApplication[constant, arguments]]},
 			If[ ! MatchQ[First[applicationSpine[stuck]], constantReference[HoldComplete[InductiveRecursor[NonNegativeIntegers]], _]],
-				{},
+				If[ MatchQ[stuck, _projection], tupleEquations[environment, name, context, variables, position, atValue], {} ],
 				With[{successorValue = ReplaceAll[stepped[atValue[successor]], stuck -> makeApplication[constant, arguments]]},
 					If[ FreeQ[successorValue, constant],
 						{},
@@ -406,6 +408,73 @@ positionEquations[environment_, name_HoldComplete, context_Association, variable
 		]
 	]
 ]
+
+(* Where the definition's value is a part of a recursion on tuples of consecutive values, as TypeTheoryFormalize reads the
+   Fibonacci numbers, the first of the pair the recursor gives at m: c[x, m], ..., c[x, m + k - 1] are parts of the
+   recursion's value at m, and c[x, m + k] computes from them. Reduced at the heads the definition, functions, the
+   recursor and projections give, each value at m + j is a term in the parts at m; for the least k <= 4 at which the
+   value at m + k has the values before for its parts and no recursion left, the equation c[x, m + k] == s[c[x, m], ...,
+   c[x, m + k - 1]], as fib[m + 2] == fib[m + 1] + fib[m], and the values at 0, ..., k - 1, each proved by computation
+   and checked by the kernel *)
+tupleEquations[environment_, name_HoldComplete, context_Association, variables_List, position_Integer, atValue_] := With[
+	{variable = freeVariable[Extract[variables, position]], others = DeleteCases[variables, Extract[variables, position]]},
+	With[{reduced = Table[tupleReduced[environment, context, name, atValue[successors[variable, offset]], 8], {offset, 0, 4}]},
+		Replace[SelectFirst[Range[2, 4], Function[count, tupleRecurrenceQ[reduced, count]], None], {
+			None -> {},
+			count_Integer :> DeleteCases[
+				Append[
+					Table[
+						equationTheorem[
+							environment, equationName[environment, name, Extract[{"AtZero", "AtOne", "AtTwo", "AtThree"}, offset + 1], position], context, others,
+							atValue[naturalLiteral[offset]], atValue[naturalLiteral[offset]], computedValue[environment, context, atValue[naturalLiteral[offset]]]
+						],
+						{offset, 0, count - 1}
+					],
+					(* stated at m + k, checked at the k-th successor of m *)
+					Replace[
+						equationTheorem[
+							environment, equationName[environment, name, "Recurrence", position], context, variables,
+							atValue[withOffset[variable, count]], atValue[successors[variable, count]],
+							ReplaceAll[Extract[reduced, count + 1], Thread[Take[reduced, count] -> Table[atValue[withOffset[variable, offset]], {offset, 0, count - 1}]]]
+						],
+						equation_Association :> Append[equation, "Order" -> count]
+					]
+				],
+				None
+			]
+		}]
+	]
+]
+
+(* the term reduced at its head while the head is the definition, a function, the recursor of the natural numbers or a
+   projection, then in the arguments of the head it stops at, depth levels deep; a projection or a recursion that is
+   stuck is a part, kept whole *)
+tupleReduced[environment_, context_, name_HoldComplete, term_, depth_Integer] := With[
+	{reduced = FixedPoint[Function[current, If[ tupleHeadQ[name, current], reduceHead[environment, context, current], current ]], term, 40]},
+	With[{spine = applicationSpine[reduced]},
+		If[ depth <= 0 || tupleHeadQ[name, reduced] || Last[spine] === {},
+			reduced,
+			makeApplication[First[spine], Map[Function[argument, tupleReduced[environment, context, name, argument, depth - 1]], Last[spine]]]
+		]
+	]
+]
+
+tupleHeadQ[name_HoldComplete, term_] := MatchQ[First[applicationSpine[term]],
+	constantReference[name, _] | _lambdaAbstraction | constantReference[HoldComplete[InductiveRecursor[NonNegativeIntegers]], _] | _projection
+]
+
+(* whether the values at m, ..., m + count - 1 are distinct parts of the recursion at m and the value at m + count is a
+   term in them with no recursion left *)
+tupleRecurrenceQ[reduced_List, count_Integer] := With[{parts = Take[reduced, count]},
+	DuplicateFreeQ[parts] &&
+		AllTrue[parts, Function[part, MatchQ[part, _projection] && ! FreeQ[part, constantReference[HoldComplete[InductiveRecursor[NonNegativeIntegers]], _]]]] &&
+		FreeQ[ReplaceAll[Extract[reduced, count + 1], Thread[parts -> Range[count]]], constantReference[HoldComplete[InductiveRecursor[NonNegativeIntegers]], _]]
+]
+
+successors[term_, count_Integer] := Nest[Function[inner, makeApplication[coreConstant[HoldComplete["successor"]], {inner}]], term, count]
+
+withOffset[term_, 0] := term
+withOffset[term_, offset_Integer] := coreNaturalPlus[term, naturalLiteral[offset]]
 
 (* the natural number a term computes to by its head normal forms, whatever its variables, as Binomial[n, 0] a^0 to 1;
    the term itself where it computes to none *)

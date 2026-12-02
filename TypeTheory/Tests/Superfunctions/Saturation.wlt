@@ -295,6 +295,39 @@ VerificationTest[
 	TestID -> "Determine-proves-a-statement-of-two-sums-with-a-conjectured-closed-form"
 ]
 
+(* a recursion on the values before, which TypeTheoryFormalize reads as a recursion on tuples of consecutive values,
+   gives the prover its values at the first numbers and its recurrence, fib[m + 2] == fib[m + 1] + fib[m]: the order of
+   the Fibonacci numbers and a bound by a power are proved with it, and tribonacci[n] <= tribonacci[n + 1], whose step
+   needs the recurrence at m + 3, with the statement at n + 1 too; the proofs are checked in the environment, which
+   declares no equation *)
+VerificationTest[
+	Block[{fibonacciNumber, tribonacciNumber},
+		fibonacciNumber[0] = 0;
+		fibonacciNumber[1] = 1;
+		fibonacciNumber[n_Integer /; n > 1] := fibonacciNumber[n - 1] + fibonacciNumber[n - 2];
+		tribonacciNumber[0] = 0;
+		tribonacciNumber[1] = 0;
+		tribonacciNumber[2] = 1;
+		tribonacciNumber[n_Integer?Positive] := n + tribonacciNumber[n - 1] + tribonacciNumber[n - 2] + tribonacciNumber[n - 3];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[fibonacciNumber, "NumberTheory"], TypeTheoryFormalize[tribonacciNumber, "NumberTheory"]]]},
+				Map[
+					Function[result, {result["Status"], theoremAcceptedQ[read, result["Proof"]]}],
+					{
+						TypeTheoryDetermine[ForAll[{n}, fibonacciNumber[n] <= fibonacciNumber[n + 1]], read, TimeConstraint -> 60, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{n}, fibonacciNumber[n + 1] <= 2^n], read, TimeConstraint -> 60, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{n}, tribonacciNumber[n] <= tribonacciNumber[n + 1]], read, TimeConstraint -> 60, ProgressReporting -> False]
+					}
+				]
+			]
+		]
+	],
+	True | {{"Proved", True}, {"Proved", True}, {"Proved", True}},
+	SameTest -> MatchQ,
+	TestID -> "Determine-proves-statements-of-a-recursion-on-the-values-before-with-its-recurrence"
+]
+
 VerificationTest[
 	(* a Wolfram Language function keeps its equations where a theorem is about it: Pascal's rule for the partial binomial
 	   sums is no rule of their recursion, and the binomial theorem needs the sums at 0 and at m + 1 *)

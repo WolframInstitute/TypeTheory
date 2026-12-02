@@ -724,3 +724,19 @@ the retry repeated both. Measured throttled: triangle's closed form by induction
 by another stage in 6.5 s at full speed; the statement with triangle's lemma by induction 11.2 s, by the search 16.2 s.
 The wrapper now proves the lemmas first, each by induction in an equal part of half of the time, and searches once with
 the equations and the lemmas: Saturation.wlt 14/14 at 0.4 CPU, the Fermat steps included.
+
+Recursion on the values before, the rest of E5. `fib[m]` is `R(m)〚0〛`, a part of the recursor's pair, so
+`positionEquations`, which wants the recursor at the head, read no equations, and `fib[n] <= fib[n + 1]`, `fib[n + 1]
+<= 2^n` and `fib[n] <= fib[n + 2]` were undetermined. Reduced only at the heads the definition, functions, the recursor
+and projections give, `fib[m]`, `fib[m + 1]` and `fib[m + 2]` are `R(m)〚0〛`, `R(m)〚1〛` and `R(m)〚1〛 + R(m)〚0〛`;
+the parts mapped back give `fib[m + 2] == fib[m + 1] + fib[m]`, which the kernel checks by computation, with the values
+at 0 and 1 (`tupleEquations`, 0.04 s). With them the three statements are proved and the two-step induction the plan
+expected is not needed: the step of `fib[n] <= fib[n + 1]` is `fib[m + 1] <= fib[m + 2]`, which the recurrence rewrites.
+A recursion on three values before is not so lucky: the step of `trib[n] <= trib[n + 1]` has no `trib[m + 3]`. Where a
+definition recurses on `k >= 2` values and the search fails in half of the time, the statement is proved as its
+instances at `n, ..., n + w - 1` for `w = 2, ..., k` and taken as the first, by `"andEliminationLeft"`
+(`consecutiveInstancesProof`); the tribonacci order is proved in 5.4 s. Each of these statements took 12 s before the
+prover began: the search of instances computes `fib` by its Wolfram definitions, exponential in `n`, and went on past
+every instance that ran out of its half second for its whole slice. It now stops at the third such instance in a row,
+and its `"Bound"` is the largest value it evaluated, as `TypeTheoryDetermine`'s page says, where it was the largest it
+would have tried.
