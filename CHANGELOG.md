@@ -7,7 +7,7 @@ commits and releases that build one feature are one line.
 
 ## 2026-W49 (November 30 to December 6), in progress
 
-Versions 0.65.1 to 0.69.0.
+Versions 0.65.1 to 0.70.0.
 
 ### Added
 
@@ -37,6 +37,7 @@ Versions 0.65.1 to 0.69.0.
 
 ### Documentation
 
+- **Every page follows the documentation rules (0.70.0).** The rules for TypeTheory's pages are in `DOC_GUIDE.md`: the analysis functions named as themselves, mathematics in the prose as inline LaTeX, another environment made the default with `SetTypeTheoryEnvironment` and extended with `SetTypeTheoryEnvironment[{...}]` instead of passed to each call, the options and constructions a reader would not guess explained, `Naturals` for the natural numbers, operators infix (`a \[Implies] b`, `a && b`, `!a`) and no helper definitions. The 101 pages beside the analysis functions' follow them: their code writes 204 blocks infix and with `Naturals`, each checked to parse to the same expression, their prose about 600 formulas in LaTeX, and every tutorial and example that sets the default sets the prelude back at its end. The Programs and Proofs tutorial keeps its named environments for the machine, which later cells build on. `TypeTheoryFormalize`'s page and the Elaboration tutorial show `Sum` and `Product`.
 - **The pages of the four analysis functions and their two tutorials extend the default environment.** The pages of `TypeTheoryDetermine`, `TypeTheoryAssumptions`, `TypeTheoryConsequences` and `TypeTheoryTermination`, Automated Analysis and Discovery and Determining Fermat's Little Theorem set and extend `$TypeTheoryEnvironment` with `SetTypeTheoryEnvironment` where they passed an environment to each call, and set the prelude back at their end. They write implications infix, `a \[Implies] b`, the mathematics of the prose in LaTeX, the natural numbers as `Naturals`, and explain the options they use; the Fermat tutorial takes each step by `TypeTheoryDetermine` and `SetTypeTheoryEnvironment` directly, without a helper of its own.
 - **The Riemann Hypothesis tutorial compares the public proofs.** A section from the RH session sets the original release (1,484,705 constants, 1,246,092 theorems) beside the readable and compact editions of lsernau/grh-lean: code lines, constants, theorems checked, CPU-hours and peak memory, with the same `riemannHypothesis` fingerprint in all three; the readable edition is verified in full (177,369 theorems) and the compact one but for three theorems.
 - **The tutorial Determining Fermat's Little Theorem.** The congruence is read from a Wolfram Language definition by `TypeTheoryFormalize`. `TypeTheoryDetermine` refutes the conjecture without a prime at `n == 4, a == 2`, `TypeTheoryAssumptions` proposes `PrimeQ`, and the theorem alone stays undetermined. Then an outline is determined step by step, each proof kept as a theorem, to Fermat's little theorem in `Mod`'s form and in the congruence's. The tutorial ends with what was supplied by hand and how the prover finds the proofs; the guide, `TypeTheoryDetermine`, `TypeTheoryAssumptions` and Automated Analysis and Discovery link it.
