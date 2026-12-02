@@ -21,6 +21,9 @@ RelatedTutorials: [ThePrelude]
 - The element also goes by the name of the predicate's variable: for `s` of the type `Subtype[n |-> 2 <= n]`, `s["n"]` is `s["element"]`. Where the subtype is a definition whose predicate is one too, the element shows by that name, as `n["integer"]` for a machine integer `n` of <code>[TypeTheoryEnvironment]()["Machine"]</code>.
 - The parts' own names come first: where the predicate's variable is itself called `proof`, `s["proof"]` is the proof, and the element is `s["element"]`.
 - A name is how a part is written and shown, and no part of the term: the term is the part by its index. An output shows a named part in the brackets of a part, `s〚element〛`.
+- Where the type of the elements is expected, a value `s` of a subtype stands for `s["element"]`, which elaboration writes. Where another type is expected, `s` stands for that element coerced, so a positive natural number `m` gives `Mod[a, m]` of an integer `a`.
+- Where a subtype of the natural numbers is expected, a natural-number literal $n$ is `"subtype"[n, "decideSoundness"["equalityReflexivity"["true"]]]`, its proof the decision of $P(n)$. A literal outside the subtype, or any other term of the natural numbers, gets no proof and fails as a type mismatch that names the subtype.
+- [TypeTheoryFormalize]() reads a condition that bounds an integer argument from below by 1 or more, as `m_Integer?Positive`, as a subtype of the natural numbers, `m ∶ {m ∶ ℕ /; m > 0}`.
 - Any two proofs of a proposition are equal, so two values with the same element are equal by computation, whatever proofs they hold.
 - A value of a [Subtype]() is data, and its element computes. An element of the proposition <code>[Exists]()[*P*]</code> is a proof, which cannot be taken apart to compute its witness; [ChosenWitness]() chooses one, through a [Subtype]().
 - For elements in `Sort u`, <code>[Subtype]()[*P*]</code> is in `Sort (max 1 u)`: it is a type of data even when its elements are proofs.
@@ -132,6 +135,26 @@ TypeTheoryType[Typed["some"["subtype"[3, "equalityReflexivity"[6]]], Option[Subt
 
 <!-- => Option[{n ∶ ℕ /; n + n == 6}] -->
 
+---
+
+Where a natural number is expected, a value of a subtype of the natural numbers stands for its element:
+
+```wl
+NormalForm[TypeTheoryTerm[Typed[s, Subtype[n |-> 2 <= n]] |-> s + 1]]
+```
+
+<!-- => (s ∶ {n ∶ ℕ /; 2 <= n}) ↦ s〚element〛 + 1 -->
+
+---
+
+Where the subtype is expected, a natural-number literal is its element, with the proof that deciding the property gives:
+
+```wl
+TypeTheoryType[Typed[5, Subtype[n |-> 2 <= n]]]
+```
+
+<!-- => {n ∶ ℕ /; 2 <= n} -->
+
 ## Applications
 
 The even numbers, each made with its half as the witness of its property, added to the default environment:
@@ -222,10 +245,10 @@ TypeTheoryEnvironment["Prelude"][ChosenWitness]
 
 ## Possible Issues
 
-A value of a subtype is not its element: [Plus]() takes `s["element"]`, not `s`:
+Only a literal gets a proof: a variable of the natural numbers where the subtype is expected is a type mismatch, and no proof of its property is searched for:
 
 ```wl
-TypeTheoryType[Typed[s, Subtype[n |-> 2 <= n]] |-> s + 1]
+TypeTheoryType[Typed[Typed[n, Naturals] |-> n, Naturals -> Subtype[k |-> 2 <= k]]]
 ```
 
 <!-- => Failure["TypeMismatch", ...] -->

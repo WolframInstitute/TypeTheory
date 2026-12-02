@@ -776,3 +776,28 @@ VerificationTest[
 	TestID -> "A-named-argument-is-checked-and-a-rule-that-is-an-argument-stays-one"
 ]
 
+
+(* an element of a subtype where its base type is expected is its element, and that element coerced on where another
+   type is, as an integer; a function's body is coerced to the type expected as an argument is. A natural-number literal
+   where a subtype of the natural numbers is expected is its element, with the decision of the condition as its proof; a
+   literal outside the subtype and a variable get no proof and fail, naming the subtype. The kernel still refuses a
+   subtype whose proof is of another number. *)
+VerificationTest[
+	With[{integers = TypeTheoryEnvironment["Integers"]},
+		{
+			TypeTheoryType[TypeTheoryTerm[Function[{Typed[m, Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]]]}, m + 1], prelude]] ===
+				TypeTheoryTerm[Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]] -> NonNegativeIntegers, prelude],
+			TypeTheoryType[TypeTheoryTerm[Function[{Typed[a, Integers], Typed[m, Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]]]}, Mod[a, m]], integers]] ===
+				TypeTheoryTerm[Integers -> Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]] -> Integers, integers],
+			TypeTheoryType[TypeTheoryTerm[Typed[Function[{Typed[m, Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]]]}, m], Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]] -> NonNegativeIntegers], prelude]] ===
+				TypeTheoryTerm[Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]] -> NonNegativeIntegers, prelude],
+			NormalForm[TypeTheoryTerm[Typed[5, Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]]], prelude]] ===
+				NormalForm[TypeTheoryTerm[Typed["subtype"[5, "decideSoundness"["equalityReflexivity"["true"]]], Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]]], prelude]],
+			Replace[TypeTheoryType[Typed[0, Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]]], prelude], failure_Failure :> {failure["Tag"], StringContainsQ[ToString[failure["Message"]], "k > 0"]}],
+			Replace[TypeTheoryType[Typed[Function[{Typed[n, NonNegativeIntegers]}, n], NonNegativeIntegers -> Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]]], prelude], failure_Failure :> failure["Tag"]],
+			Replace[TypeTheoryType[Typed["subtype"[0, "decideSoundness"["equalityReflexivity"["true"]]], Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]]], prelude], failure_Failure :> failure["Tag"]]
+		}
+	],
+	{True, True, True, True, {"TypeMismatch", True}, "TypeMismatch", "TypeMismatch"},
+	TestID -> "A-subtype-stands-for-its-element-and-a-literal-is-an-element-of-a-subtype"
+]

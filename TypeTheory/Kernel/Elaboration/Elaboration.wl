@@ -1409,10 +1409,24 @@ retraced[syntax : (_syntaxInteger | _syntaxString | _syntaxOther | _syntaxSymbol
 	($elaborationTrace[syntax] = Append[Most[$elaborationTrace[syntax]], result])
 retraced[_, _] := Null
 
-coercedOrFail[{term_, type_}, expected_, syntax_] := Replace[If[$coercions, Replace[injected[term, type, expected], None :> coercedTerm[term, type, expected]], None], None :> (
+coercedOrFail[{term_, type_}, expected_, syntax_] := Replace[coercedOrNone[{term, type}, expected, syntax], None :> (
 	unifyOrFail[type, expected, syntax];
 	term
 )]
+
+(* the term coerced to the type expected, or None *)
+coercedOrNone[{term_, type_}, expected_, syntax_] := If[$coercions,
+	Replace[subtypeCoerced[term, type, expected, syntax], None :> coercedFromBase[term, type, expected]],
+	None
+]
+coercedFromBase[term_, type_, expected_] := Replace[injected[term, type, expected], None :> coercedTerm[term, type, expected]]
+
+(* a function's body whose type does not unify with the one expected is coerced to it, as an argument is *)
+coercedBody[result_, None, _] := result
+coercedBody[result : {_, type_}, expected_, syntax_] := If[attemptOrRestore[unify[type, expected]],
+	result,
+	Replace[coercedOrNone[result, expected, syntax], {None -> result, coerced_ :> {coerced, expected}}]
+]
 
 (* Construct[f, a, ...]: each argument fills the next binder, implicit or not, and nothing is filled in *)
 applyExplicitly[{function_, functionType_}, {}, _] := {function, functionType}
@@ -1557,8 +1571,7 @@ expectedBody[expected_, id_] := Replace[
    variables, and abstracted with them, instead of naming a variable outside its binder. *)
 elaborateFunction[binders_List, body_, expected_] := With[{start = Length[$pendingOverloads], instancesStart = Length[$pendingInstances], opened = openBinders[binders, expected]},
 	Block[{$elaborationContext = opened["Context"], $elaborationScope = opened["Scope"]},
-		With[{result = elaborateSyntax[body, opened["Expected"]]},
-			If[opened["Expected"] =!= None, attemptOrRestore[unify[Last[result], opened["Expected"]]]];
+		With[{result = coercedBody[elaborateSyntax[body, opened["Expected"]], opened["Expected"], body]},
 			(* an overloaded name inside may mention the bound variables, so it is decided before they go out of scope, and
 			   so is an instance of a class with a default, as FromString's *)
 			resolvePendingOverloads[start, True];
@@ -2033,6 +2046,34 @@ injected[term_, actual_, expected_] /; knownTypeQ[actual] && knownTypeQ[expected
 	}
 ]
 injected[_, _, _] := None
+
+(* an element of {x ∶ A /; p} where A is expected is its "element", and where another type is expected that element
+   coerced from A, as an integer where a subtype of ℕ is the type; a natural-number literal n where {x ∶ A /; p} is
+   expected is subtype[n, decideSoundness[equalityReflexivity[true]]], the proof that deciding p at n computes, so
+   that 5 is an element of {m ∶ ℕ /; m > 0}. A variable gets no proof: it fails as any other type mismatch, naming the
+   subtype, and nothing is searched for. *)
+subtypeCoerced[term_, actual_, expected_, syntax_] /; knownTypeQ[actual] && knownTypeQ[expected] := Replace[
+	{subtypeParts[actual], subtypeParts[expected]},
+	{
+		{{base_, _}, _} :> With[{element = Construct[projection, HoldComplete[Subtype], 0, term]},
+			If[attemptOrRestore[unify[base, expected]], element, coercedFromBase[element, base, expected]]
+		],
+		{_, {base_, _}} /; MatchQ[syntax, syntaxInteger[_Integer?NonNegative]] && attemptOrRestore[unify[actual, base]] :> Replace[
+			tried[checkAgainst[syntaxApplication[syntaxString["subtype"], {syntax, $decidedProofSyntax}], expected]],
+			_Failure -> None
+		],
+		_ -> None
+	}
+]
+subtypeCoerced[_, _, _, _] := None
+
+(* the base type and the predicate of a subtype, or None for any other type *)
+subtypeParts[type_] := Replace[
+	weakHeadNormalForm[$elaborationEnvironment, $elaborationContext, instantiateMetavariables[type]],
+	{application[application[constantReference[HoldComplete[Subtype], _], base_], predicate_] :> {base, predicate}, _ -> None}
+]
+
+$decidedProofSyntax := toSyntax["decideSoundness"["equalityReflexivity"["true"]]]
 
 (* the first side of the sum expected, A | (B | ...), for which the test holds, or None where none does or no sum is
    expected *)
