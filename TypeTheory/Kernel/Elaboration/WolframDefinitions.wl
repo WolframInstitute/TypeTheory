@@ -408,16 +408,26 @@ recurringDefinitionsQ[definitions_List] := AnyTrue[definitions, Function[definit
    that it is c, and each argument of no name bound to the name argumentq. smallName[1] := "one"; smallName[_Integer] :=
    "many" is If[argument1 == 1, "one", "many"] *)
 literalArgumentsAsConditions[definitions_List] := With[
-	{
-		heads = Association[Cases[
-			definitionInstructions[SelectFirst[Reverse[definitions], Function[definition, ! catchAllQ[definition]], Last[definitions]]],
-			coreForm["HeadIs"][{position_Integer}, head_String] :> position -> head
-		]]
-	},
-	Map[Function[definition, literalsAsConditionsIn[definition, heads]], definitions]
+	{reference = definitionInstructions[SelectFirst[Reverse[definitions], Function[definition, ! catchAllQ[definition]], Last[definitions]]]},
+	With[
+		{
+			heads = Association[Cases[reference, coreForm["HeadIs"][{position_Integer}, head_String] :> position -> head]],
+			tested = Association[Cases[reference, coreForm["Bind"][None, local_String, {position_Integer}] :> local -> position]]
+		},
+		Map[
+			Function[definition, literalsAsConditionsIn[
+				definition,
+				heads,
+				Cases[reference, coreForm["Guard"][coreForm["Call"]["System`NonNegative", {coreForm["Local"][local_String /; KeyExistsQ[tested, local]]}]] :> tested[local]]
+			]],
+			definitions
+		]
+	]
 ]
 
-literalsAsConditionsIn[definition : coreForm["Definition"][name_, coreForm["Program"][instructions_List], rest___], heads_Association] := With[
+(* a literal at a position where the last definition tests NonNegative is tested so too, so that both give the argument
+   the natural numbers *)
+literalsAsConditionsIn[definition : coreForm["Definition"][name_, coreForm["Program"][instructions_List], rest___], heads_Association, naturals_List] := With[
 	{
 		arity = FirstCase[instructions, coreForm["Length"][{}, n_Integer] :> n, None],
 		conditioned = Replace[
@@ -425,6 +435,13 @@ literalsAsConditionsIn[definition : coreForm["Definition"][name_, coreForm["Prog
 			coreForm["Same"][{q_Integer}, HoldComplete[value_]] /; IntegerQ[value] || StringQ[value] :> Sequence[
 				coreForm["Bind"][unnamedArgumentSource[q], "literal" <> IntegerString[q], {q}],
 				If[KeyExistsQ[heads, q], coreForm["HeadIs"][{q}, heads[q]], Nothing],
+				Sequence @@ If[ MemberQ[naturals, q],
+					{
+						coreForm["Bind"][None, "literalTested" <> IntegerString[q], {q}],
+						coreForm["Guard"][coreForm["Call"]["System`NonNegative", {coreForm["Local"]["literalTested" <> IntegerString[q]]}]]
+					},
+					{}
+				],
 				coreForm["Guard"][coreForm["Call"]["System`Equal", {coreForm["Local"]["literal" <> IntegerString[q]], coreForm["Constant"][value]}]]
 			],
 			{1}
@@ -445,7 +462,7 @@ literalsAsConditionsIn[definition : coreForm["Definition"][name_, coreForm["Prog
 		]
 	]
 ]
-literalsAsConditionsIn[definition_, _] := definition
+literalsAsConditionsIn[definition_, _, _] := definition
 
 (* the name of an argument with no name, a symbol of this context that no value names *)
 unnamedArgumentSource[q_Integer] := Context[naturalArgument] <> "argument" <> IntegerString[q]
@@ -1338,8 +1355,10 @@ translatedCore[coreForm["Call"][callee_String, arguments_List], locals_] := With
 (* Sum[body, {k, 0, m}], Sum[body, {k, 1, m}] or Sum[body, {k, m}], which the compiler leaves to the evaluator, is the
    recursion on m that adds body at each k, as the sum is defined: its value at 0 is body at k = 0, or 0 where k starts
    at 1, and at j + 1 the value at j plus body at k = j + 1; Product likewise, with 1 and times. The sum is one of
-   natural numbers where m and every variable of body is one and body subtracts nothing, and else one of the integers;
-   a bound that is no natural number is not read *)
+   natural numbers where m and every variable of body is one and body subtracts nothing, and else one of the integers.
+   A bound m of the integers, each of its variables an integer, is the recursion at max(m, 0), the natural number
+   "integerNormalPair"[m][[1]], where m >= 0, and the empty sum or product, 0 or 1, below 0, as Wolfram's are; any other
+   bound is not read *)
 translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, bound_}]], rest___], locals_] :=
 	translatedCore[coreForm["Interpret"][HoldComplete[operation[body, {index, 1, bound}]], rest], locals]
 translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, start : 0 | 1, bound_}]], bindings_List, ___], locals_] := With[
@@ -1350,11 +1369,16 @@ translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[bo
 			upper = ReplaceAll[HoldComplete[bound], substitutions],
 			iterator = HoldComplete[index]
 		},
-		If[ ! naturalTermQ[upper, iterator],
+		If[ ! naturalTermQ[upper, iterator] && ! integerBoundQ[upper],
 			Throw[notRead["Form", "Its body has a " <> SymbolName[operation] <> " whose bound is no natural number."], untranslatable]
 		];
 		Scan[Function[call, Sow[call, untranslatedCall]], calledHeads[summand]];
-		iteratedRecursion[operation, iterator, start, summand, upper, If[naturalTermQ[summand, iterator], HoldComplete[NonNegativeIntegers], HoldComplete[Integers]]]
+		With[{type = If[naturalTermQ[summand, iterator], HoldComplete[NonNegativeIntegers], HoldComplete[Integers]]},
+			If[ naturalTermQ[upper, iterator],
+				iteratedRecursion[operation, iterator, start, summand, upper, type],
+				integerBoundedRecursion[operation, iterator, start, summand, upper, type]
+			]
+		]
 	]
 ]
 (* AllTrue[Range[l, m], predicate], which the reading gives the compiler inactive, is the proposition that every k with
@@ -1381,6 +1405,24 @@ naturalTermQ[held_HoldComplete, HoldComplete[iterator_]] := And[
 	AllTrue[
 		Cases[held, symbol_Symbol /; ! systemSymbolQ[symbol] :> HoldComplete[symbol], {1, Infinity}, Heads -> False],
 		Function[variable, variable === HoldComplete[iterator] || variable === HoldComplete[predecessor] || Lookup[$binderTypes, Key[variable], None] === HoldComplete[NonNegativeIntegers]]
+	]
+]
+
+(* whether a held bound is an integer: it has variables, each a binder of the integers, and no division or number but
+   an integer, so that its arithmetic is the integers', where a subtraction of natural numbers would stop at 0 *)
+integerBoundQ[held_HoldComplete] := With[
+	{variables = Cases[held, symbol_Symbol /; ! systemSymbolQ[symbol] :> HoldComplete[symbol], {1, Infinity}, Heads -> False]},
+	FreeQ[held, Divide | _Rational | _Real] && variables =!= {} &&
+		AllTrue[variables, Function[variable, Lookup[$binderTypes, Key[variable], None] === HoldComplete[Integers]]]
+]
+
+(* the recursion of a sum or product at the natural number max(m, 0) of an integer bound m, under If[0 <= m, ...,
+   empty] where it starts at 0; from 1 its value at 0 is the empty one already *)
+integerBoundedRecursion[operation_, iterator_HoldComplete, start_Integer, summand_HoldComplete, HoldComplete[bound_], type_HoldComplete] := With[
+	{recursion = iteratedRecursion[operation, iterator, start, summand, HoldComplete["integerNormalPair"[bound][[1]]], type]},
+	If[ start === 1,
+		recursion,
+		Replace[{recursion, If[operation === Sum, HoldComplete[0], HoldComplete[1]]}, {HoldComplete[value_], HoldComplete[empty_]} :> HoldComplete[If[0 <= bound, value, empty]]]
 	]
 ]
 

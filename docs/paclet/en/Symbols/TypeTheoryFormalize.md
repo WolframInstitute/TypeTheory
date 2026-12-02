@@ -31,7 +31,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - `&&`, `||` and `!` are the connectives, an [If]() whose branch is [True]() or [False]() one of them, and [SameQ]() and [UnsameQ]() of two values equality and inequality.
 - Two definitions by structural recursion on a list, `f[{}]` and `f[{x_, rest___}]`, whose body calls `f` only on `{rest}`, are a definition by the recursor of [List](). Its result type is the type of the empty case, or the one `"Type"` gives as `{a} -> b`, and its elements are of any type where they can be.
 - Two definitions by recursion on a natural number, `f[0]` and `f[n_]`, whose body calls `f` only on `n - 1`, perhaps with `n_Integer` and a condition every positive `n` meets, as `n > 0` or the pattern test `n_Integer?Positive`, are a definition by the recursor of the natural numbers, of the type its zero case gives the result, or the one `"Type"` gives. So is one definition whose body is an [If]() on whether `n` is 0, `f[n_] := If[n == 0, a, b]` or `If[n > 0, b, a]`, with `n_Integer?NonNegative` or `n >= 0` where `n` is an integer, and a body `f[n] = value` that remembers the value it gives is read as *value*. Values at 0, ..., *c* - 1 and a definition that calls `f` on `n - 1`, ..., `n - c`, as the Fibonacci numbers are defined, are the recursion of the *c* values before `n`, kept as nested [CartesianProductType]() pairs, so that `f[n + 2]` is `f[n + 1] + f[n]` by definition. Other arguments, passed on unchanged in the recursive call as in `power[x_, 0] = 1; power[x_, n_] := x power[x, n - 1]`, are arguments of the definition outside the recursion. Where the recursive call changes them, as Pascal's rule `b[n - 1, k - 1] + b[n - 1, k]` or an accumulator `f[n - 1, 2 a]`, the recursion's value at each `n` is a function of the other arguments, and the call `f[n - 1, e]` is that function at `e`; its type is the one `"Type"` gives, or that of the case at 0 as a function of the other arguments, each of which then has a type, as `k_Integer` gives, or with no head the integers, where the environment has them. The recursion may be written with literal arguments, as Pascal's rule commonly is, `b[n_, 0] := 1; b[0, k_] := 0; b[n_, k_] := b[n - 1, k - 1] + b[n - 1, k]`: a definition with 0 at `n` is a case at 0, one with a pattern there a case of every `n`, and an integer literal at another argument the condition that the argument is that integer, so that `b[0, k]` is `If[k == 0, 1, 0]` and `b[n + 1, k]` is `If[k == 0, 1, b[n, k - 1] + b[n, k]]`.
-- A [Sum]() or a [Product]() over a range of natural numbers, `Sum[body, {k, 0, m}]`, `Sum[body, {k, 1, m}]` or `Sum[body, {k, m}]`, is the recursion on *m* that adds *body* at each *k*, as $\sum_{k=0}^{m}$ is defined, and a [Product]() the recursion that starts from 1 and multiplies. It is a sum of natural numbers where *m* and the variables of *body* are natural numbers and *body* subtracts nothing, and a sum of integers otherwise. A bound that is no natural number leaves an axiom whose annotation says why. The recursion names its binders `sumIndex` and `partialSum`.
+- A [Sum]() or a [Product]() over a range of natural numbers, `Sum[body, {k, 0, m}]`, `Sum[body, {k, 1, m}]` or `Sum[body, {k, m}]`, is the recursion on *m* that adds *body* at each *k*, as $\sum_{k=0}^{m}$ is defined, and a [Product]() the recursion that starts from 1 and multiplies. It is a sum of natural numbers where *m* and the variables of *body* are natural numbers and *body* subtracts nothing, and a sum of integers otherwise. A bound of the integers, each of its variables an integer, as `Sum[body, {k, 0, n}]` with `n_Integer`, is the recursion at $\max(n, 0)$, and the sum below 0 is the empty one, 0, and the product 1, as Wolfram's are. Any other bound, as one of natural numbers that subtracts, whose subtraction stops at 0, leaves an axiom whose annotation says why. The recursion names its binders `sumIndex` and `partialSum`.
 - [AllTrue]() of a predicate over `Range[m]` or `Range[l, m]`, which the compiler would lower to a loop, is the proposition that every *k* with $l \le k \le m$ has it, $l = 1$ for `Range[m]`; [AnyTrue]() is that some *k* has it, and [NoneTrue]() that none has. *k* is a natural number where *l*, *m* and the predicate's other variables are and nothing subtracts, and an integer otherwise. The predicate is a pure function of one variable, which names *k*, a pure function with `#`, whose *k* is `rangeElement`, or the name of a function, as [Positive](). Over a [Range]() with a step, or a list that is no [Range](), the function is an axiom.
 - Definitions each but the last with a condition, `f[x_ /; c] := a`, and [If]() in a body, are [If]() by the decision of the condition, a [Decidable]() instance that elaboration finds. So are definitions that call none of them with literal arguments: an integer or a string literal at an argument is the condition that the argument is that value, so that `f[x_, 0] := x; f[x_, y_] := x + y` is `If[y == 0, x, x + y]`, and an argument with no name, as `f[_Integer]`, is given one. A predicate's values [True]() and [False]() are its condition, `f[0] := True; f[_Integer] := False` the proposition that its argument is 0. [If]() is a definition of the prelude by the recursor of [Decidable](), and is declared with the definition where the environment has no [If](), as the constructive one. [Which]() whose last condition is [True]() is the [If]()s it chooses by, the last its value; [Max]() and [Min]() of two values are the [If]() on whether the first is at most the second, of more the pairs from the left, and [Abs]() the [If]() on whether its argument is at least 0, so that each computes as Wolfram does and the prover splits a statement about it into the cases.
 - A type that `"Type"` gives decides the arguments, also where the heads of the patterns, as `_Integer`, would give them another.
@@ -403,14 +403,14 @@ WeakHeadNormalForm[TypeTheoryTerm[productUpTo[5]]]
 
 <!-- => 120 -->
 
-A sum whose bound is an integer that may be negative is not read: the axiom's annotation says why:
+A bound of natural numbers that subtracts is not read, since the subtraction of natural numbers stops at 0 and Wolfram's does not: the axiom's annotation says why:
 
 ```wl
-unboundedSum[n_Integer] := Sum[k, {k, 0, n}];
-Information[TypeTheoryEnvironment[TypeTheoryFormalize[unboundedSum]], "Annotations"]
+sumBelowBound[n_Integer?NonNegative] := Sum[k, {k, 0, n - 1}];
+Information[TypeTheoryEnvironment[TypeTheoryFormalize[sumBelowBound]], "Annotations"]
 ```
 
-<!-- => <|unboundedSum -> <|"NotRead" -> "Form", "Message" -> "Its body has a Sum whose bound is no natural number."|>|> -->
+<!-- => <|sumBelowBound -> <|"NotRead" -> "Form", "Message" -> "Its body has a Sum whose bound is no natural number."|>|> -->
 
 Make the prelude the default again:
 
@@ -444,6 +444,21 @@ TypeTheoryType[alternatingSum]
 ```
 
 <!-- => ℕ → ℤ -->
+
+A bound of the integers, which may be negative, is the recursion at $\max(n, 0)$, and below 0 the sum is empty, as Wolfram's is:
+
+```wl
+sumToInteger[n_Integer] := Sum[k, {k, 0, n}];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[sumToInteger]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 376 constants -->
+
+```wl
+{WeakHeadNormalForm[TypeTheoryTerm[sumToInteger[-3]]], WeakHeadNormalForm[TypeTheoryTerm[sumToInteger[4]]]}
+```
+
+<!-- => {0, 10} -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

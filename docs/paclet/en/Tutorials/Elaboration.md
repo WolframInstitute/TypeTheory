@@ -471,7 +471,7 @@ WeakHeadNormalForm[TypeTheoryTerm[countdownSum[10], TypeTheoryEnvironment[TypeTh
 
 <!-- => 55 -->
 
-A [Sum]() over a range of natural numbers is the recursion on its bound that adds the body at each step, as $\sum_{k=0}^{n} k^2$ is defined, and a [Product]() the one that starts from 1 and multiplies:
+A [Sum]() over a range of natural numbers is the recursion on its bound that adds the body at each step, as $\sum_{k=0}^{n} k^2$ is defined, and a [Product]() the one that starts from 1 and multiplies; a bound of the integers is the recursion at $\max(n, 0)$, the sum below 0 being empty, as in Wolfram:
 
 ```wl
 sumOfSquares[n_Integer?NonNegative] := Sum[k^2, {k, 0, n}];

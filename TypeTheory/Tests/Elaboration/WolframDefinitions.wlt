@@ -341,11 +341,12 @@ VerificationTest[
 
 (* definitions that call none of them are a chain of conditions, a literal c at an argument the condition that the
    argument is c, and an argument of no name, as _Integer, gets one; a predicate's values True and False are its
-   condition, a proposition. Literals with no definition for the other arguments define no function. An integer's
+   condition, a proposition, and a literal where the last definition has the pattern test NonNegative an argument of
+   the natural numbers too. Literals with no definition for the other arguments define no function. An integer's
    value is compared by the If on the equation, since equal integers are different pairs, and a string's as a typed
    literal *)
 VerificationTest[
-	Block[{addOrKeep, zeroQ, smallName, signName, partialOf, integers = TypeTheoryEnvironment["Integers"]},
+	Block[{addOrKeep, zeroQ, smallName, signName, partialOf, addOrKeepNatural, integers = TypeTheoryEnvironment["Integers"]},
 		addOrKeep[x_Integer, 0] := x;
 		addOrKeep[x_Integer, y_Integer] := x + y;
 		zeroQ[0] := True;
@@ -358,6 +359,8 @@ VerificationTest[
 		signName[_Integer] := "negative";
 		partialOf[0] := 1;
 		partialOf[1] := 2;
+		addOrKeepNatural[x_Integer?NonNegative, 0] := x;
+		addOrKeepNatural[x_Integer?NonNegative, y_Integer?NonNegative] := x + y;
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
 			With[
@@ -384,12 +387,13 @@ VerificationTest[
 						]],
 						TrueQ
 					],
-					Replace[Last[TypeTheoryFormalize[partialOf, integers]], TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> Lookup[annotation, "NotRead"]]
+					Replace[Last[TypeTheoryFormalize[partialOf, integers]], TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> Lookup[annotation, "NotRead"]],
+					MatchQ[TypeTheoryFormalize[addOrKeepNatural, integers], {TypeTheoryDefinition[addOrKeepNatural, HoldPattern[Function[{Typed[_, NonNegativeIntegers], Typed[_, NonNegativeIntegers]}, _If]]]}]
 				}
 			]
 		]
 	],
-	True | {True, True, True, True, "Definitions"},
+	True | {True, True, True, True, "Definitions", True},
 	SameTest -> MatchQ,
 	TestID -> "Definitions-calling-none-of-them-with-literal-arguments-are-a-chain-of-conditions"
 ]
@@ -420,7 +424,7 @@ VerificationTest[
 		stringSize[s_String] := StringLength[s];
 		euclid[a_, 0] := a;
 		euclid[a_, b_] := euclid[b, Mod[a, b]];
-		summed[n_Integer] := Sum[k, {k, 0, n}];
+		summed[n_Integer?NonNegative] := Sum[k, {k, 0, n - 1}];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
 			With[{reasons = Map[Function[symbol, Last[TypeTheoryFormalize[symbol, integers]], HoldFirst], Unevaluated[{framed, stringSize, euclid, summed}]]},
@@ -490,29 +494,42 @@ VerificationTest[
 
 (* Sum and Product over k from 0 or 1 to a natural number, which the compiler leaves to the evaluator, read as the
    recursion on the bound that adds or multiplies the body at each k, as they are defined, and compute; a sum is one of
-   natural numbers where its variables are and it subtracts nothing, and else one of the integers; a bound that is no
-   natural number is not read *)
+   natural numbers where its variables are and it subtracts nothing, and else one of the integers. A bound of the
+   integers is the recursion at max(m, 0), and the empty sum below 0, as Wolfram's; a bound of natural numbers that
+   subtracts, whose subtraction would stop at 0, is not read *)
 VerificationTest[
-	Block[{squares, partialBinomials, factorial, alternating, unbounded, numbers = TypeTheoryEnvironment["NumberTheory"]},
+	Block[{squares, partialBinomials, factorial, alternating, naturalBelow, integerSquares, integerBelow, numbers = TypeTheoryEnvironment["NumberTheory"]},
 		squares[n_Integer?NonNegative] := Sum[k^2, {k, 0, n}];
 		partialBinomials[n_Integer?NonNegative, a_Integer?NonNegative, m_Integer?NonNegative] := Sum[Binomial[n, k] a^k, {k, 0, m}];
 		factorial[n_Integer?NonNegative] := Product[k, {k, n}];
 		alternating[n_Integer?NonNegative] := Sum[(-1)^k, {k, 0, n}];
-		unbounded[n_Integer] := Sum[k, {k, 0, n}];
+		naturalBelow[n_Integer?NonNegative] := Sum[k, {k, 0, n - 1}];
+		integerSquares[n_Integer] := Sum[k^2, {k, 0, n}];
+		integerBelow[n_Integer] := Product[k + 1, {k, 1, n - 1}];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
-			With[{read = TypeTheoryEnvironment[numbers, Join @@ Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {squares, partialBinomials, factorial, alternating}]]},
+			With[{read = TypeTheoryEnvironment[numbers, Join @@ Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {squares, partialBinomials, factorial, alternating, integerSquares, integerBelow}]]},
 				{
 					WeakHeadNormalForm[TypeTheoryTerm[squares[3], read]] === TypeTheoryTerm[14, read],
 					WeakHeadNormalForm[TypeTheoryTerm[partialBinomials[3, 2, 3], read]] === TypeTheoryTerm[27, read],
 					WeakHeadNormalForm[TypeTheoryTerm[factorial[5], read]] === TypeTheoryTerm[120, read],
 					MatchQ[TypeTheoryType[TypeTheoryTerm[alternating, read]], TypeTheoryTerm[HoldPattern[NonNegativeIntegers -> Integers], _]],
-					MatchQ[TypeTheoryFormalize[unbounded, numbers], {TypeTheoryAxiom[unbounded, __, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}]
+					MatchQ[TypeTheoryFormalize[naturalBelow, numbers], {TypeTheoryAxiom[naturalBelow, __, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}],
+					AllTrue[
+						Flatten[Table[
+							With[{n = n, square = integerSquares[n], below = integerBelow[n]}, {
+								NormalForm[TypeTheoryTerm[If[integerSquares[n] == square, 1, 0], read]],
+								NormalForm[TypeTheoryTerm[If[integerBelow[n] == below, 1, 0], read]]
+							}],
+							{n, -2, 4}
+						]],
+						Function[value, value === TypeTheoryTerm[1, read]]
+					]
 				}
 			]
 		]
 	],
-	True | {True, True, True, True, True},
+	True | {True, True, True, True, True, True},
 	SameTest -> MatchQ,
 	TestID -> "Sum-and-Product-over-a-natural-range-read-as-recursions"
 ]
