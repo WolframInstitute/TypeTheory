@@ -637,3 +637,24 @@ facts: found backward, bridged modulo the ring, with `"integerNonnegativeMultipl
 two left are the transitivity of `Divisible`, which needs a quotient multiplied out, and `Mod[n^2 + n, 2] == 0`, which
 needs a sum rewritten as `x + 2 k`. Library benchmark at `TimeConstraint -> 30`: the integers 40 of 51, the rationals 80 of
 135, the number theory 17 of 28 (the 14 of 24 before, and three of the four theorems added).
+
+**2026-12-02, later: the remaining textbook statements, sums, and the time a proof is given.** The two textbook
+statements left are proved: the remainders the hypotheses know solve a backward theorem's unknown at the target, so
+`Divisible` is transitive, and a known remainder of a compound, the induction hypothesis `Mod[k^2 + k, 2] == 0`, reduces
+the polynomials the unknown is solved from, so `Mod[n^2 + n, 2] == 0` and `Mod[n^3 + 2 n, 3] == 0` are proved by induction.
+No zero divisors joined the library, with the prover cancelling a nonzero factor by cases. A regression found by the
+tutorial's own cells: from 0.67.0 the first Fermat step took 35-48 s of the proof portfolio's 48 s share and was then given
+up with 70 s left; `TypeTheoryDetermine` now runs the portfolio again with the time left (the old test of the steps had
+each step among its environment's axioms, and now proves each from the steps before it only).
+
+E7 is done for sums: `TypeTheoryFormalize` reads `Sum` and `Product` over `{k, 0, m}`, `{k, 1, m}` or `{k, m}` as the
+recursion on `m`, and the tutorial's `binomialSum` is now a Wolfram Language `Sum`. `AllTrue` and `AnyTrue` over a `Range`
+are still left. A definition by recursion that no theorem is about now gives the prover its equations
+`c[x, 0] == z` and `c[x, m + 1] == s[m, c[x, m]]`, as theorems of an extended environment whose proofs are put in place of
+their names: the sum of squares, Gauss's formula and Pascal's rule for the binomial sums need no rule stated first, and in
+`"Integers"` the definition of `Mod` alone proves that a congruence respects sums. Library benchmark at
+`TimeConstraint -> 30`: the integers 40 of 51, the rationals 80 of 135, the number theory 20 of 30.
+
+Next: the parity of an integer sum, `EvenQ[a] && EvenQ[b] => EvenQ[a + b]`, which the natural numbers' `Divisible` form
+proves and the integers' `"integerMod"` does not; a definition's equations where its theorems are not its recursion
+rules, as after a theorem about a sum is proved; and `AllTrue` and `AnyTrue` over a `Range` (E7).
