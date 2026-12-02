@@ -16,6 +16,7 @@ PackageScoped[backwardInstances]
 PackageScoped[coreMatch]
 PackageScoped[definitionEquationTheorems]
 PackageScoped[conjecturedTheorems]
+PackageScoped[statementConjectures]
 PackageScoped[environmentLemmas]
 PackageScoped[goalCandidates]
 PackageScoped[instanceOf]
@@ -38,7 +39,8 @@ $arithmeticHeads::usage = "$arithmeticHeads is the list of the constants that fi
 backwardInstances::usage = "backwardInstances[environment, target, candidates] gives the instances of the environment's theorems whose conclusion matches target, an unknown the match leaves open solved by algebra or taken from the candidate terms.\n\
 backwardInstances[environment, target] takes no candidates."
 coreMatch::usage = "coreMatch[pattern, term, variables, binding] gives the binding, id -> term, that extends binding and makes pattern, its free variables variables, equal to term, or None."
-conjecturedTheorems::usage = "conjecturedTheorems[environment, statement, prove, inline] gives, for each definition of one natural number that statement applies, that recurses and that a Wolfram Language function computes, the closed form a polynomial fits to its values, d c[n] == P[n], or else 1 <= c[n] where every value is at least 1, each proved by prove[statement] and given as <|\"Name\" -> HoldComplete[name], \"Declaration\" -> TypeTheoryTheorem[name, proof], \"Term\" -> inline[term]|>."
+conjecturedTheorems::usage = "conjecturedTheorems[environment, conjectures, prove, inline] gives, for each conjecture {name, {statement, case}} of statementConjectures, the theorem prove[statement] proves, as <|\"Name\" -> HoldComplete[name], \"Declaration\" -> TypeTheoryTheorem[name, proof], \"Term\" -> inline[term]|>, and none where prove gives a Failure."
+statementConjectures::usage = "statementConjectures[environment, statement] gives {name, {conjecture, case}} for each definition of one natural number that statement applies, that recurses and that a Wolfram Language function computes: the closed form a polynomial fits to its values, d c[n] == P[n], case \"ClosedForm\", or else 1 <= c[n] where every value is at least 1, case \"Positive\"."
 definitionEquationTheorems::usage = "definitionEquationTheorems[environment, statement] gives, for each definition c that statement applies and that recurses on a natural number argument, its equations c[..., 0, ...] == z and c[..., m + 1, ...] == s[m, c[..., m, ...]] as <|\"Name\" -> HoldComplete[name], \"Declaration\" -> TypeTheoryTheorem[name, proof], \"Term\" -> term|>, each proved by computation and checked by the kernel, under a name the environment does not declare."
 environmentLemmas::usage = "environmentLemmas[environment] gives the shapes of the environment's theorems that the saturation uses, <|\"Name\", \"Variables\", \"Slots\", \"Premises\", \"Conclusion\", \"Patterns\", \"Rewrites\", ...|>, and of $localLemmas, computed once for each environment."
 goalCandidates::usage = "goalCandidates[environment, context, target, premises] gives the terms of a goal an unknown of a backward instance may stand for, six at most: the sums of a variable and a number in target, then its natural variables.\n\
@@ -258,15 +260,22 @@ unnamedBinders[type_] := Replace[type, dependentFunctionType[_, domain_, codomai
    2 triangle[n] == n (n + 1), or, where no polynomial fits, 1 <= c[n] where every value is at least 1, as for a factorial.
    Each is proved by prove, which gives a proof or a Failure, and its term by inline, in the environment the statement is
    in: 4 cubes[n] == (2 triangle[n])^2 by induction with triangle's closed form, n <= factorial[n] with 1 <= factorial[n]. *)
-conjecturedTheorems[environment_, statement_, prove_, inline_] := DeleteCases[
+conjecturedTheorems[environment_, conjectures_List, prove_, inline_] := DeleteCases[
+	Map[Apply[Function[{name, conjectured}, conjecturedTheorem[environment, name, conjectured, prove, inline]]], conjectures],
+	None
+]
+
+(* the conjectures about the definitions the statement applies, {name, {statement, case}} for each that has one, found
+   before any search: the values of a Wolfram Language function at 0, ..., 9 *)
+statementConjectures[environment_, statement_] := Select[
 	Map[
-		Function[name, conjecturedTheorem[environment, name, conjecture[environment, name], prove, inline]],
+		Function[name, {name, conjecture[environment, name]}],
 		Select[
 			DeleteDuplicates[Cases[statement, constantReference[name_HoldComplete, {}] :> name, {0, Infinity}]],
 			Function[name, environmentDefinitionQ[environment, name] && definitionEquations[environment, name] =!= {}]
 		]
 	],
-	None
+	Function[pair, Last[pair] =!= None]
 ]
 
 (* the conjecture about the definition, {statement, case}, or None *)

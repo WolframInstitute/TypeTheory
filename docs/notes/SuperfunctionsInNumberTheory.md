@@ -716,3 +716,11 @@ turns the candidates back into statements about the element: `PrimeQ[n〚element
 Fermat tutorial quantifies its congruences over the subtype; Fermat's theorem in the congruent form is proved from
 `Mod[a^p, p] == Mod[a, p]` in 18 s on the pod.
 
+The conjectured lemmas before the search. TypeTheory's 0.71.0 suite failed Saturation's `4 cubes[n] == (2 triangle[n])^2` on
+the 4 CPUs of wl-build34 slot 1 every time; wl-build4 throttled to 0.4 CPU reproduces it. The search with the equations
+ran first and took the whole share (9.8 to over 24 s throttled), the conjectures came after it in what was left, and
+the retry repeated both. Measured throttled: triangle's closed form by induction alone 3.1 s, by the whole search 5.2 s
+(it tries the environment's theorems first); cubes' closed form fails by induction, which `TypeTheoryDetermine` proves
+by another stage in 6.5 s at full speed; the statement with triangle's lemma by induction 11.2 s, by the search 16.2 s.
+The wrapper now proves the lemmas first, each by induction in an equal part of half of the time, and searches once with
+the equations and the lemmas: Saturation.wlt 14/14 at 0.4 CPU, the Fermat steps included.
