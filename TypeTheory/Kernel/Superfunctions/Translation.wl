@@ -353,8 +353,10 @@ wlExprToCoreIn[_, _, _, _] := $Failed
    function of the language called by that name (instanceTruth). The instances it finds false are counterexamples to
    try in the kernel, at most three; the instances it finds true are the evidence. A binder of a subtype {x ∶ A /; p} of
    the natural numbers or the integers takes the numbers of A where p holds, its element in the body being the number;
-   "Literals" gives the core values of a tuple, a subtype's element with the proof of its guard by computation.
-   Untrusted: the kernel decides each counterexample again, and evidence proves nothing. *)
+   "Literals" gives the core values of a tuple, a subtype's element with the proof of its guard by computation. The
+   search ends at the time limit, at the third counterexample, or at the third instance in a row that takes longer than
+   an instance may, and "Bound" is the largest value of the instances it evaluated. Untrusted: the kernel decides each
+   counterexample again, and evidence proves nothing. *)
 instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := Module[{unpacked, ids, subtypes, context, domains, variables, body, guards},
 	unpacked = peelLeadingDataBinders[environment, <||>, coreStmt];
 	ids = unpacked["VariableIds"];
@@ -374,12 +376,21 @@ instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := Module[{un
 	If[ body === $Failed || MemberQ[guards, $Failed],
 		<|"Domains" -> domains, "Counterexamples" -> {}, "Checked" -> 0, "Bound" -> 0, "Literals" -> instanceLiterals[environment, ids, domains, subtypes]|>,
 		With[{tuples = Select[instanceTuples[domains, count], Function[values, AllTrue[guards, Function[guard, instanceTruth[guard, variables, values] === True]]]]},
-			Module[{counterexamples = {}, checked = 0},
+			Module[{counterexamples = {}, checked = 0, bound = 0, abortedInARow = 0},
 				TimeConstrained[
 					Catch[Scan[
 						Function[values, Replace[instanceTruth[body, variables, values], {
-							False :> (AppendTo[counterexamples, values]; If[Length[counterexamples] >= 3, Throw[Null, instanceSearch]]),
-							True :> checked++,
+							False :> (
+								abortedInARow = 0;
+								bound = Max[bound, Abs[values]];
+								AppendTo[counterexamples, values];
+								If[Length[counterexamples] >= 3, Throw[Null, instanceSearch]]
+							),
+							True :> (abortedInARow = 0; bound = Max[bound, Abs[values]]; checked++),
+							(* the values come smallest first, so three instances in a row that take longer than an instance
+							   may end the search: the ones after them compute more, as a definition by recursion on the two
+							   values before, which the Wolfram Language computes in time exponential in n *)
+							$Aborted :> (abortedInARow++; If[abortedInARow >= 3, Throw[Null, instanceSearch]]),
 							_ :> Null
 						}]],
 						tuples
@@ -390,7 +401,7 @@ instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := Module[{un
 					"Domains" -> domains,
 					"Counterexamples" -> counterexamples,
 					"Checked" -> checked,
-					"Bound" -> Max[0, Abs[Flatten[tuples]]],
+					"Bound" -> bound,
 					"Literals" -> instanceLiterals[environment, ids, domains, subtypes]
 				|>
 			]
