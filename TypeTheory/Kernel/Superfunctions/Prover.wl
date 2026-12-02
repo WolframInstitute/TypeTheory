@@ -410,7 +410,12 @@ $ifSplitDepth = 0
 openCondition[environment_, statement_] := With[{opened = bindersOpened[statement, Function[{context, domain}, dataTypeQ[environment, context, domain]]]},
 	With[{body = ifsExposed[environment, opened["Remainder"]]},
 		Replace[
-			FirstCase[body, term_application /; openIfQ[environment, opened["Context"], term] :> Take[ifParts[term], 2], None, {0, Infinity}],
+			(* the outermost such If, so that a branch without another If, as -1 of Which[x < 0, -1, x == 0, 0, True, 1],
+			   is a case split no further *)
+			Replace[
+				SortBy[Position[body, term_application /; openIfQ[environment, opened["Context"], term], {0, Infinity}, Heads -> False], Length],
+				{{position_, ___} :> Take[ifParts[Extract[body, position]], 2], {} -> None}
+			],
 			{condition_, decision_} :> <|"Context" -> opened["Context"], "Variables" -> opened["Variables"], "Body" -> body, "Condition" -> condition, "Decision" -> decision|>
 		]
 	]
@@ -438,9 +443,11 @@ dataTypeQ[environment_, context_, type_] := MatchQ[Quiet[catchKernelFailure[sort
 ifsExposed[environment_, term_] := ReplaceAll[term, atom_application :> With[{exposed = exposedIf[environment, atom]}, exposed /; exposed =!= None]]
 
 (* what an application of a definition unfolds to, one definition deep, where that has an If outside its binders, as
-   1 + If[x <= 3, x, 3], or None; an If under a binder, in a recursion's step, is not the statement's to split *)
+   1 + If[x <= 3, x, 3], or None; an If under a binder, in a recursion's step, is not the statement's to split. An
+   application that holds an If already, as 0 <= If[x < 0, -1, 1] x, is left as it is: its unfolding has that If too,
+   and would turn the integers' order and product into the pairs they are defined by, which the arithmetic does not read. *)
 exposedIf[environment_, atom_] := If[
-	looseBoundRange[atom] == 0 && MatchQ[First[applicationSpine[atom]], constantReference[name_, _] /; name =!= HoldComplete[If] && ! MemberQ[$arithmeticHeads, name]],
+	looseBoundRange[atom] == 0 && FreeQ[atom, term_application /; ifParts[term] =!= None] && MatchQ[First[applicationSpine[atom]], constantReference[name_, _] /; name =!= HoldComplete[If] && ! MemberQ[$arithmeticHeads, name]],
 	With[{once = Quiet[catchKernelFailure[unfoldedOnce[environment, atom]]]},
 		If[ MemberQ[{once}, term_application /; ifParts[term] =!= None && looseBoundRange[term] == 0, {1, Infinity}], once, None ]
 	],

@@ -332,3 +332,28 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Determine-proves-an-equation-under-orders-by-antisymmetry-and-a-case-by-contradicting-hypotheses"
 ]
+
+VerificationTest[
+	(* the outermost open If is split first, so that x < 0 of Which[x < 0, -1, x == 0, 0, True, 1] leaves the case -1 with
+	   no If, and an application that holds an If already, as the integers' order and product of If[...] x, stays folded,
+	   which the arithmetic reads *)
+	Block[{signOfWhich, absoluteOfIf},
+		signOfWhich[x_Integer] := Which[x < 0, -1, x == 0, 0, True, 1];
+		absoluteOfIf[x_Integer] := If[x >= 0, x, -x];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[signOfWhich, "NumberTheory"], TypeTheoryFormalize[absoluteOfIf, "NumberTheory"]]]},
+				Map[
+					Function[{result}, {result["Status"], theoremAcceptedQ[First[result["Proof"]]["Environment"], result["Proof"]]}],
+					{
+						TypeTheoryDetermine[ForAll[{Typed[x, Integers]}, 0 <= signOfWhich[x] x], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{Typed[x, Integers]}, signOfWhich[x] absoluteOfIf[x] == x], read, TimeConstraint -> 30, ProgressReporting -> False]
+					}
+				]
+			]
+		]
+	],
+	True | {{"Proved", True}, {"Proved", True}},
+	SameTest -> MatchQ,
+	TestID -> "Determine-splits-the-outermost-If-first-and-keeps-an-application-that-holds-an-If-folded"
+]
