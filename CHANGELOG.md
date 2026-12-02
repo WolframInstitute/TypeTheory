@@ -7,7 +7,7 @@ commits and releases that build one feature are one line.
 
 ## 2026-W49 (November 30 to December 6), in progress
 
-Versions 0.65.1 to 0.70.0.
+Versions 0.65.1 to 0.71.0.
 
 ### Added
 
@@ -29,6 +29,7 @@ Versions 0.65.1 to 0.70.0.
 
 - **The code of `TypeTheoryDetermine`, `TypeTheoryAssumptions`, `TypeTheoryConsequences` and `TypeTheoryTermination` is split by component.** `Proofs/Superfunctions.wl`, 8,900 lines, is the area `Superfunctions/`: `Common` (proof states, core terms, the time budget, the trust gate), `Translation` (core terms and Wolfram Language expressions, the search of instances), the prover in `Prover`, `Booleans`, `Arithmetic`, `Saturation`, `Lemmas` and `Rewriting`, one file for each of `TypeTheoryDetermine`, `TypeTheoryAssumptions` and `TypeTheoryConsequences`, `Termination`, `RewriteTermination` and `LoopTermination` for `TypeTheoryTermination`, and `LLM`; the helpers that cross files are scoped, each with its usage message, and the tests are split the same way. Unused definitions are gone and the lasso proofs share their induction; the behavior is unchanged, and all of it stays outside `$trustedSources`.
 - **A finished proof is no longer shown in bold green (0.71.0).** Its header reads as one with goals does, Proof in bold and complete in gray, behind the muted check mark of Wolfram's `Success`, lighter on a dark background; a proof with holes keeps its count of holes in orange and no check mark (`Terms/Formatting.wl`, untrusted).
+- **`TextString` writes a term as a failure's message does (0.71.0).** `TextString[TypeTheoryTerm[...]]`, which a string template inserts each parameter with, gave the term's full form, `TypeTheoryTerm[equalityReflexivity[4]]`; it now gives the text of its display, `equalityReflexivity[4]`. This is the half outside the kernel of showing a `Success`'s message: Wolfram's `Success` applies only a string template, which the kernel's successes give from its next kernel-hash release (`Terms/Formatting.wl`, untrusted).
 
 ### Fixed
 
