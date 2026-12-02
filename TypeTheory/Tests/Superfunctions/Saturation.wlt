@@ -295,3 +295,28 @@ VerificationTest[
 	TestID -> "Determine-proves-a-statement-of-two-sums-with-a-conjectured-closed-form"
 ]
 
+VerificationTest[
+	(* a Wolfram Language function keeps its equations where a theorem is about it: Pascal's rule for the partial binomial
+	   sums is no rule of their recursion, and the binomial theorem needs the sums at 0 and at m + 1 *)
+	Block[{binomialPartial},
+		binomialPartial[n_Integer?NonNegative, a_Integer?NonNegative, m_Integer?NonNegative] := Sum[Binomial[n, k] a^k, {k, 0, m}];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[binomialPartial, "NumberTheory"]]},
+				With[{pascal = TypeTheoryEnvironment[read, {
+					TypeTheoryAxiom["binomialPartialPascal", ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]},
+						binomialPartial[n + 1, a, m + 1] == binomialPartial[n, a, m + 1] + a binomialPartial[n, a, m]
+					]]
+				}]},
+					With[{result = TypeTheoryDetermine[ForAll[{n, a}, (a + 1)^n == binomialPartial[n, a, n]], pascal, TimeConstraint -> 60, ProgressReporting -> False]},
+						{result["Status"], theoremAcceptedQ[pascal, result["Proof"]]}
+					]
+				]
+			]
+		]
+	],
+	True | {"Proved", True},
+	SameTest -> MatchQ,
+	TestID -> "Determine-proves-the-binomial-theorem-with-the-equations-of-a-sum-that-a-theorem-is-about"
+]
+

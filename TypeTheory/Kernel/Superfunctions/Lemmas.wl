@@ -224,12 +224,33 @@ environmentLemmas[environment_] := Join[
    one else, and puts their proofs in place of their names: 6 squares[n] == n (n + 1) (2 n + 1) by induction with
    squares[n + 1] == squares[n] + (n + 1)^2. Kept for each environment and definition. *)
 definitionEquationTheorems[environment_, statement_] := Catenate[Map[
-	Function[name, definitionEquations[environment, name]],
+	Function[name, With[{stated = statedTheorems[environment, name]},
+		Select[definitionEquations[environment, name], Function[equation, ! MemberQ[stated, unnamedBinders[equation["Statement"]]]]]
+	]],
 	Select[
 		DeleteDuplicates[Cases[statement, constantReference[name_HoldComplete, {}] :> name, {0, Infinity}]],
-		Function[name, ! MemberQ[$arithmeticHeads, name] && environmentDefinitionQ[environment, name] && ! theoremMentionedQ[environment, name]]
+		Function[name, ! MemberQ[$arithmeticHeads, name] && environmentDefinitionQ[environment, name] && (userSymbolQ[name] || ! theoremMentionedQ[environment, name])]
 	]
 ]]
+
+(* whether a constant is named by a symbol outside System`, as a Wolfram Language function TypeTheoryFormalize read is,
+   whose equations the prover has whatever theorems are about it: a theorem about a sum, as Pascal's rule for it, is no
+   rule of its recursion. A System symbol's meaning, as Binomial's, or a string's, has them only where no theorem is about
+   it, since a library's laws already give its instances. *)
+userSymbolQ[HoldComplete[symbol_Symbol]] := Context[Unevaluated[symbol]] =!= "System`"
+userSymbolQ[_] := False
+
+(* the statements of the environment's theorems about the constant, their binders unnamed, which an equation that says
+   the same does not repeat: a rule stated already rewrites as it was stated, in its place among the theorems *)
+statedTheorems[environment_, name_HoldComplete] := Map[
+	Function[lemma, unnamedBinders[Quiet[catchKernelFailure[constantStatementRecord[environment, lemma["Name"]]["Type"]]]]],
+	Select[
+		Block[{$triggerEnvironment = environment}, environmentLemmas[environment]],
+		Function[lemma, MatchQ[lemma["Name"], _HoldComplete] && ! FreeQ[lemma["Conclusion"], constantReference[name, _]]]
+	]
+]
+
+unnamedBinders[type_] := Replace[type, dependentFunctionType[_, domain_, codomain_, binder_] :> dependentFunctionType[None, domain, codomain, binder], {0, Infinity}]
 
 (* The lemmas a statement about definitions may need that no one stated: for a definition of one natural number that the
    statement applies, that recurses and that a Wolfram Language function computes, its values at 0, ..., 9, and the
@@ -415,7 +436,7 @@ equationTheorem[environment_, name_String, context_Association, variables_List, 
 					With[{proof = If[ stated === computed, verified, Quiet[catchKernelFailure[restatedProof[environment, statementOf[stated], completedProofTerm[verified]]]]]},
 						If[ FailureQ[proof] || ! MatchQ[proof, _TypeTheoryProof],
 							None,
-							<|"Name" -> HoldComplete[name], "Declaration" -> TypeTheoryTheorem[name, proof], "Term" -> completedProofTerm[proof]|>
+							<|"Name" -> HoldComplete[name], "Declaration" -> TypeTheoryTheorem[name, proof], "Term" -> completedProofTerm[proof], "Statement" -> statementOf[stated]|>
 						]
 					]
 				]
