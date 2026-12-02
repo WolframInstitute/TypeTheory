@@ -236,3 +236,32 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Conditions-connectives-and-calls-of-predicates-read-as-propositions"
 ]
+
+(* Sum and Product over k from 0 or 1 to a natural number, which the compiler leaves to the evaluator, read as the
+   recursion on the bound that adds or multiplies the body at each k, as they are defined, and compute; a sum is one of
+   natural numbers where its variables are and it subtracts nothing, and else one of the integers; a bound that is no
+   natural number is not read *)
+VerificationTest[
+	Block[{squares, partialBinomials, factorial, alternating, unbounded, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		squares[n_Integer?NonNegative] := Sum[k^2, {k, 0, n}];
+		partialBinomials[n_Integer?NonNegative, a_Integer?NonNegative, m_Integer?NonNegative] := Sum[Binomial[n, k] a^k, {k, 0, m}];
+		factorial[n_Integer?NonNegative] := Product[k, {k, n}];
+		alternating[n_Integer?NonNegative] := Sum[(-1)^k, {k, 0, n}];
+		unbounded[n_Integer] := Sum[k, {k, 0, n}];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryEnvironment[numbers, Join @@ Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {squares, partialBinomials, factorial, alternating}]]},
+				{
+					WeakHeadNormalForm[TypeTheoryTerm[squares[3], read]] === TypeTheoryTerm[14, read],
+					WeakHeadNormalForm[TypeTheoryTerm[partialBinomials[3, 2, 3], read]] === TypeTheoryTerm[27, read],
+					WeakHeadNormalForm[TypeTheoryTerm[factorial[5], read]] === TypeTheoryTerm[120, read],
+					MatchQ[TypeTheoryType[TypeTheoryTerm[alternating, read]], TypeTheoryTerm[HoldPattern[NonNegativeIntegers -> Integers], _]],
+					MatchQ[TypeTheoryFormalize[unbounded, numbers], {TypeTheoryAxiom[unbounded, __, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}]
+				}
+			]
+		]
+	],
+	True | {True, True, True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "Sum-and-Product-over-a-natural-range-read-as-recursions"
+]

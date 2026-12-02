@@ -356,7 +356,7 @@ singleTranslation[definition_, otherwise_] := Catch[
 		With[{binders = chainBinders[{clause}]},
 			Replace[
 				Reap[
-					With[{locals = clauseLocals[clause, binders]},
+					Block[{$binderTypes = Association[Map[Function[binder, binder["Symbol"] -> binder["Type"]], binders]]}, With[{locals = clauseLocals[clause, binders]},
 						With[{body = translatedCore[definitionBody[definition], locals]},
 							Which[
 								clause["Guard"] === None, {body},
@@ -364,7 +364,7 @@ singleTranslation[definition_, otherwise_] := Catch[
 								True, {conditional[translatedCore[clause["Guard"], locals], body, HoldComplete[False]], body}
 							]
 						]
-					],
+					]],
 					untranslatedCall
 				],
 				{values_List, calls_} :> {"Values", functionOfBinders[binders] /@ values, Catenate[calls]}
@@ -772,7 +772,78 @@ translatedCore[coreForm["Call"][callee_String, arguments_List], locals_] := With
 	If[! MemberQ[$surfaceHeads, callee], Sow[head, untranslatedCall]];
 	Replace[Join[head, Join @@ (Function[argument, translatedCore[argument, locals]] /@ arguments)], HoldComplete[function_, parts___] :> HoldComplete[function[parts]]]
 ]
+(* Sum[body, {k, 0, m}], Sum[body, {k, 1, m}] or Sum[body, {k, m}], which the compiler leaves to the evaluator, is the
+   recursion on m that adds body at each k, as the sum is defined: its value at 0 is body at k = 0, or 0 where k starts
+   at 1, and at j + 1 the value at j plus body at k = j + 1; Product likewise, with 1 and times. The sum is one of
+   natural numbers where m and every variable of body is one and body subtracts nothing, and else one of the integers;
+   a bound that is no natural number is not read *)
+translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, bound_}]], rest___], locals_] :=
+	translatedCore[coreForm["Interpret"][HoldComplete[operation[body, {index, 1, bound}]], rest], locals]
+translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, start : 0 | 1, bound_}]], bindings_List, ___], locals_] := With[
+	{substitutions = interpretedSubstitutions[bindings, locals]},
+	With[
+		{
+			summand = ReplaceAll[HoldComplete[body], substitutions],
+			upper = ReplaceAll[HoldComplete[bound], substitutions],
+			iterator = HoldComplete[index]
+		},
+		If[ ! naturalTermQ[upper, iterator],
+			Throw[notRead["Form", "Its body has a " <> SymbolName[operation] <> " whose bound is no natural number."], untranslatable]
+		];
+		Scan[Function[call, Sow[call, untranslatedCall]], calledHeads[summand]];
+		iteratedRecursion[operation, iterator, start, summand, upper, If[naturalTermQ[summand, iterator], HoldComplete[NonNegativeIntegers], HoldComplete[Integers]]]
+	]
+]
 translatedCore[form_, _] := Throw[notRead["Form", "Its body has " <> formDescription[form] <> ", which the reading does not translate."], untranslatable]
+
+(* the rules that write each pattern variable of an interpreted expression as its local translates, n as the binder n
+   or, under a recursion on n, predecessor + 1 *)
+interpretedSubstitutions[bindings_List, locals_] := Map[
+	Function[binding, Replace[
+		{ToExpression[First[binding], InputForm, HoldComplete], translatedCore[Last[binding], locals]},
+		{HoldComplete[symbol_], HoldComplete[term_]} :> (HoldPattern[symbol] :> term)
+	]],
+	bindings
+]
+
+(* whether a held term is a natural number: its variables, the iterator aside, binders of natural numbers or a
+   recursion's predecessor, and no subtraction, division or negative number in it *)
+naturalTermQ[held_HoldComplete, HoldComplete[iterator_]] := And[
+	FreeQ[held, Subtract | Minus | Divide | _Rational | _Real | _Integer?Negative],
+	AllTrue[
+		Cases[held, symbol_Symbol /; ! systemSymbolQ[symbol] :> HoldComplete[symbol], {1, Infinity}, Heads -> False],
+		Function[variable, variable === HoldComplete[iterator] || variable === HoldComplete[predecessor] || Lookup[$binderTypes, Key[variable], None] === HoldComplete[NonNegativeIntegers]]
+	]
+]
+
+(* the binders' types of the clause being translated, <|HoldComplete[symbol] -> HoldComplete[type]|> *)
+$binderTypes = <||>
+
+(* the functions a held term calls that the surface does not read itself, as Binomial in Binomial[n, k] a^k *)
+calledHeads[held_HoldComplete] := DeleteDuplicates[Cases[held, (head_Symbol)[___] /; ! MemberQ[$surfaceHeads, fullName[head]] :> HoldComplete[head], {1, Infinity}]]
+
+iteratedRecursion[operation_, HoldComplete[iterator_], start_Integer, summand_HoldComplete, upper_HoldComplete, type_HoldComplete] := Replace[
+	{
+		If[ start === 0, ReplaceAll[summand, HoldPattern[iterator] -> 0], If[operation === Sum, HoldComplete[0], HoldComplete[1]]],
+		ReplaceAll[summand, HoldPattern[iterator] :> sumIndex + 1],
+		upper,
+		type
+	},
+	{HoldComplete[first_], HoldComplete[next_], HoldComplete[bound_], HoldComplete[result_]} :> If[ operation === Sum,
+		HoldComplete[InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[sumNumber, NonNegativeIntegers]}, result],
+			first,
+			Function[{Typed[sumIndex, NonNegativeIntegers], Typed[partialSum, result]}, partialSum + next],
+			bound
+		]],
+		HoldComplete[InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[sumNumber, NonNegativeIntegers]}, result],
+			first,
+			Function[{Typed[sumIndex, NonNegativeIntegers], Typed[partialSum, result]}, partialSum next],
+			bound
+		]]
+	]
+]
 
 formDescription[coreForm["Global"][name_String]] := "the symbol " <> Last[StringSplit[name, "`"]]
 formDescription[coreForm["Interpret"][___]] := "code that the compiler leaves to the evaluator"
