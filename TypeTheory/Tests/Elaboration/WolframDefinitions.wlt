@@ -265,3 +265,20 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Sum-and-Product-over-a-natural-range-read-as-recursions"
 ]
+
+(* Naturals, the exported name of NonNegativeIntegers, gives the same reading in a type given to TypeTheoryFormalize: a
+   recursion on a natural number, where the type naming Naturals once made it an axiom *)
+VerificationTest[
+	Module[{naturalsTyped},
+		naturalsTyped[0] = 0;
+		naturalsTyped[n_Integer] := n + naturalsTyped[n - 1];
+		{
+			Head /@ TypeTheoryFormalize[naturalsTyped, "Machine", "Meaning" -> "Function", "Type" -> (Naturals -> Naturals)],
+			Head /@ TypeTheoryFormalize[Typed[naturalsTyped, Naturals -> Naturals], "Machine", "Meaning" -> "Function"],
+			TypeTheoryFormalize[naturalsTyped, "Machine", "Meaning" -> "Function", "Type" -> (Naturals -> Naturals)] ===
+				TypeTheoryFormalize[naturalsTyped, "Machine", "Meaning" -> "Function", "Type" -> (NonNegativeIntegers -> NonNegativeIntegers)]
+		}
+	],
+	{{TypeTheoryDefinition}, {TypeTheoryDefinition}, True},
+	TestID -> "A-type-given-with-Naturals-reads-as-with-NonNegativeIntegers"
+]

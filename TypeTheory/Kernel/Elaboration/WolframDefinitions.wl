@@ -157,8 +157,14 @@ formalizeMeaningIn[environment_, held_, options_Hold] := Replace[Cases[options, 
 	{other_, ___} :> kernelFailure["InvalidOption", "The value of the option \"Meaning\" must be \"Function\", \"Compiled\" or \"Rules\", not `1`.", {other}]
 }]
 
-(* the type the option "Type" gives, held, or None *)
-formalizeType[Hold[options___]] := Replace[Cases[Hold[options], HoldPattern["Type" -> type_] :> HoldComplete[type], {1}], {{} -> None, {type_, ___} :> type}]
+(* the type the option "Type" gives, held, or None. Naturals, the name the prelude exports for NonNegativeIntegers, is
+   read as the constant it names: the reading compares the held domains with NonNegativeIntegers, to find a recursion
+   on a natural number, and Typed[f, Naturals -> Naturals] was an axiom where Typed[f, NonNegativeIntegers ->
+   NonNegativeIntegers] was a definition *)
+formalizeType[Hold[options___]] := Replace[
+	Cases[Hold[options], HoldPattern["Type" -> type_] :> HoldComplete[type], {1}],
+	{{} -> None, {type_, ___} :> ReplaceAll[type, HoldPattern[Naturals] :> NonNegativeIntegers]}
+]
 
 (* the symbols formalized now, so that two that call each other end as axioms, not in a loop *)
 $formalizing = {}
