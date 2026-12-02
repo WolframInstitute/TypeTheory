@@ -28,6 +28,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the *k* instances with values up to *b* that hold, which proves nothing.
 - Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient $q$ of $n = s q + r$, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
 - A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, $x \le y$ or $x < y$, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at $k + 1$.
+- A definition that recurses on a natural number and that no theorem of the environment is about, as a sum that [TypeTheoryFormalize]() reads from [Sum](), gives its equations, <code>*c*[*x*, 0] == *z*</code> and <code>*c*[*x*, *m* + 1] == *s*[*m*, *c*[*x*, *m*]]</code>, read off by unfolding the definition and proved by computation: the search has them as theorems, and the proof it finds has their proofs in their place, checked again in the environment.
 - A natural number is split into its cases $0$ and $q + 1$ where a definition or a power recurses on it, where it is the divisor of [Mod](), [Quotient]() or [Divisible](), whose theorems assume $1 \le s$, or where the target compares it with $0$. A predicate whose definition is an equation or an inequality, as <code>[Divisible]()[*n*, *m*]</code>, which is <code>[Mod]()[*n*, *m*] == 0</code>, is unfolded where the theorems do not meet it as written.
 - The integers' order, whose laws are not found forward, so that they do not fire at every inequality, is still a relation of facts: a theorem concluding it is found backward at the target, as $x \le y$ from $0 \le y - x$; a hypothesis $x \le y$ takes the theorems it is a premise of, as $0 \le y - x$; and a target $0 \le t$ meets a theorem $0 \le a b$ where $0 \le t_1$ and $0 \le t_2$ are known and $t_1 t_2$ is $t$ as a polynomial.
 - A target that follows from the equations of the hypotheses and the theorems' instances as polynomials, after rewriting or before, is proved by the cofactor search, `"PolynomialReduce"`, as the step of $(k + 1) \binom{n + 1}{k + 1} = (n + 1) \binom{n}{k}$ by Pascal's rule and the induction hypothesis. An equation of the integers' or the rationals' arithmetic that makes a term smaller rewrites, as $(y + z) - (x + z) = y - x$, and a theorem's conclusion is met modulo the ring: $0 \le a + b$ meets $0 \le z - x$ where $0 \le y - x$ and $0 \le z - y$ are known.
@@ -196,6 +197,38 @@ SetTypeTheoryEnvironment["Prelude"]
 
 <!-- => TypeTheoryEnvironment summary box -->
 
+### Definitions by Recursion
+
+The sum of the squares up to $n$, as Wolfram Language code:
+
+```wl
+sumOfSquares[n_Integer?NonNegative] := Sum[k^2, {k, 0, n}]
+```
+
+[TypeTheoryFormalize]() reads the [Sum]() as a recursion on $n$, and the default environment is extended with it:
+
+```wl
+SetTypeTheoryEnvironment[TypeTheoryFormalize[sumOfSquares]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+No theorem is about the new definition, so [TypeTheoryDetermine]() reads its equations off it, $s(0) = 0$ and $s(m + 1) = s(m) + (m + 1)^2$, and proves $6 \sum_{k=0}^{n} k^2 = n (n + 1) (2 n + 1)$ by induction with them, within the 30 seconds of [TimeConstraint]() `-> 30`:
+
+```wl
+TypeTheoryDetermine[ForAll[{n}, 6 sumOfSquares[n] == n (n + 1) (2 n + 1)], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 6 sumOfSquares[n] == n (n + 1) (2 n + 1), "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
 ### Certified Independence
 
 Extend the default environment with an opaque unary function on the natural numbers:
@@ -275,21 +308,21 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[triangular]]
 
 <!-- => TypeTheoryEnvironment summary box -->
 
-The offline `"Heuristic"` method does not unfold the user definition and returns `"Undetermined"`:
+The offline `"Heuristic"` method, the default, reads the equations of the definition off it, $t(0) = 0$ and $t(m + 1) = t(m) + m + 1$, and proves Gauss's formula by induction with them:
 
 ```wl
 TypeTheoryDetermine[ForAll[{n}, 2 triangular[n] == n (n + 1)]]
 ```
 
-<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_n∶ℕ 2 triangular[n] == n (n + 1), "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "SearchExhausted", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 2 triangular[n] == n (n + 1), "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
-Enabling `"LLM"` queries [LLMFunction]() with Wolfram AI's default model to propose candidate tactic scripts, runs them in [TypeTheoryProof](), and checks the resulting proof term in the trusted kernel. `Method -> {"Heuristic", "LLM"}` tries the offline heuristics first and the model only where they fail, and [TimeConstraint]() `-> 45` leaves time for the model's answers:
+`Method -> "LLM"` asks the model alone, without the heuristics: it queries [LLMFunction]() with Wolfram AI's default model to propose candidate tactic scripts, runs them in [TypeTheoryProof](), and checks the resulting proof term in the trusted kernel. `Method -> {"Heuristic", "LLM"}` would try the heuristics first and the model only where they fail. [TimeConstraint]() `-> 45` leaves time for the model's answers:
 
 ```wl
 #| eval: false
 gauss = TypeTheoryDetermine[
     ForAll[{n}, 2 triangular[n] == n (n + 1)],
-    Method -> {"Heuristic", "LLM"},
+    Method -> "LLM",
     TimeConstraint -> 45
 ]
 ```

@@ -352,6 +352,34 @@ convertedProof[environment_, coreStatement_, universeParameters_List, proof_Type
 (* True inside the prover's run on a statement with its predicates unfolded, which unfolds nothing again *)
 $predicatesUnfolded = False
 
+(* The search runs where the equations by which the statement's definitions recurse are theorems, so that the tactics
+   and the saturation alike rewrite with them, as with squares[n + 1] == squares[n] + (n + 1)^2 of a definition by Sum;
+   the proof found has their proofs in place of their names and is checked again in the environment, which does not
+   declare them. Read once for the whole search, its nested searches included. *)
+$definitionEquationsRead = False
+
+enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLimit_ : 5] /; ! $definitionEquationsRead := Block[{$definitionEquationsRead = True},
+	With[{equations = definitionEquationTheorems[environment, coreStatement]},
+		With[{extended = If[ equations === {}, None, Quiet[TypeTheoryEnvironment[environment, Map[Function[equation, equation["Declaration"]], equations]]]]},
+			If[ ! environmentQ[extended],
+				enhancedProveCore[environment, coreStatement, universeParameters, timeLimit],
+				Replace[enhancedProveCore[extended, coreStatement, universeParameters, timeLimit], {
+					proof_TypeTheoryProof :> equationsInlinedProof[environment, coreStatement, universeParameters, proof, equations],
+					other_ :> other
+				}]
+			]
+		]
+	]
+]
+
+(* the proof with each equation's proof term in place of its name, checked in the environment *)
+equationsInlinedProof[environment_, coreStatement_, universeParameters_List, proof_TypeTheoryProof, equations_List] := With[
+	{
+		term = ReplaceAll[completedProofTerm[proof], Map[Function[equation, constantReference[equation["Name"], _] -> equation["Term"]], equations]],
+		state = First[newProofState[environment, coreStatement, universeParameters]]
+	},
+	verifyProofInKernel[environment, coreStatement, universeParameters, proofState @ solveGoal[state, First[state["Goals"]], term, {}]]
+]
 enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLimit_ : 5] := With[{started = AbsoluteTime[]}, CheckAbort[
 	TimeConstrained[
 		Module[{state, result},

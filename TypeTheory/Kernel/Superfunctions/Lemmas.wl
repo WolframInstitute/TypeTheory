@@ -14,6 +14,7 @@ matching, and the instances at a goal's subterms and at its target.
 PackageScoped[$arithmeticHeads]
 PackageScoped[backwardInstances]
 PackageScoped[coreMatch]
+PackageScoped[definitionEquationTheorems]
 PackageScoped[environmentLemmas]
 PackageScoped[goalCandidates]
 PackageScoped[instanceOf]
@@ -36,6 +37,7 @@ $arithmeticHeads::usage = "$arithmeticHeads is the list of the constants that fi
 backwardInstances::usage = "backwardInstances[environment, target, candidates] gives the instances of the environment's theorems whose conclusion matches target, an unknown the match leaves open solved by algebra or taken from the candidate terms.\n\
 backwardInstances[environment, target] takes no candidates."
 coreMatch::usage = "coreMatch[pattern, term, variables, binding] gives the binding, id -> term, that extends binding and makes pattern, its free variables variables, equal to term, or None."
+definitionEquationTheorems::usage = "definitionEquationTheorems[environment, statement] gives, for each definition c that statement applies and that recurses on a natural number argument, its equations c[..., 0, ...] == z and c[..., m + 1, ...] == s[m, c[..., m, ...]] as <|\"Name\" -> HoldComplete[name], \"Declaration\" -> TypeTheoryTheorem[name, proof], \"Term\" -> term|>, each proved by computation and checked by the kernel, under a name the environment does not declare."
 environmentLemmas::usage = "environmentLemmas[environment] gives the shapes of the environment's theorems that the saturation uses, <|\"Name\", \"Variables\", \"Slots\", \"Premises\", \"Conclusion\", \"Patterns\", \"Rewrites\", ...|>, and of $localLemmas, computed once for each environment."
 goalCandidates::usage = "goalCandidates[environment, context, target, premises] gives the terms of a goal an unknown of a backward instance may stand for, six at most: the sums of a variable and a number in target, then its natural variables.\n\
 goalCandidates[environment, context, target] takes no premises."
@@ -210,6 +212,154 @@ environmentLemmas[environment_] := Join[
 	(* and the hypotheses of the statement being saturated that are theorems themselves, an implication or a universal
 	   statement, as an induction hypothesis Implies[m < p, Mod[s[m], p] == 1] *)
 	$localLemmas
+]
+
+(* The equations of the definitions that a statement applies and that recurse on a natural number argument, as a sum
+   that TypeTheoryFormalize reads from Sum: c[x, 0] == z and c[x, m + 1] == s[m, c[x, m]], read off by unfolding c at
+   0 and at m + 1 one step at a time, through the constant, the function, the recursor and its step, and folding the
+   recursion's value at m back into c[x, m], the value at 0 computed where it is a number; each holds by computation, its
+   proof checked by the kernel. The prover proves a statement with them as theorems, which a definition by Sum has from no
+   one else, and puts their proofs in place of their names: 6 squares[n] == n (n + 1) (2 n + 1) by induction with
+   squares[n + 1] == squares[n] + (n + 1)^2. Kept for each environment and definition. *)
+definitionEquationTheorems[environment_, statement_] := Catenate[Map[
+	Function[name, definitionEquations[environment, name]],
+	Select[
+		DeleteDuplicates[Cases[statement, constantReference[name_HoldComplete, {}] :> name, {0, Infinity}]],
+		Function[name, ! MemberQ[$arithmeticHeads, name] && environmentDefinitionQ[environment, name] && ! theoremMentionedQ[environment, name]]
+	]
+]]
+
+(* whether a theorem of the environment is about the constant, as the library's laws of Binomial are, whose equations
+   would only add to the instances that its laws already give *)
+theoremMentionedQ[environment_, name_HoldComplete] := AnyTrue[
+	Block[{$triggerEnvironment = environment}, environmentLemmas[environment]],
+	Function[lemma, ! FreeQ[{lemma["Conclusion"], lemma["Premises"]}, constantReference[name, _]]]
+]
+
+$definitionEquations = <||>
+
+definitionEquations[environment_, name_HoldComplete] := Lookup[$definitionEquations, Key[{environment, name}], With[
+	{equations = Quiet[catchKernelFailure[recursionEquations[environment, name]]]},
+	With[{kept = If[ ListQ[equations], equations, {}]},
+		$definitionEquations = Append[If[Length[$definitionEquations] > 2000, <||>, $definitionEquations], {environment, name} -> kept];
+		kept
+	]
+]]
+
+(* the arguments of the definition as free variables in a context, and for each one of the natural numbers on which
+   its value recurses, the shapes of its two equations *)
+recursionEquations[environment_, name_HoldComplete] := Module[{context = <||>, type, variables = {}, domains = {}},
+	type = constantStatementRecord[environment, name]["Type"];
+	While[MatchQ[type, _dependentFunctionType],
+		Replace[type, dependentFunctionType[binderName_, domain_, codomain_, _] :> With[{id = freshFreeVariable[]},
+			context = extendContext[context, id, binderName, domain, "Explicit"];
+			variables = Append[variables, id];
+			domains = Append[domains, domain];
+			type = instantiateBoundVariable[codomain, freeVariable[id]]
+		]]
+	];
+	Catenate[MapIndexed[
+		Function[{domain, position}, If[ MatchQ[domain, constantReference[HoldComplete[NonNegativeIntegers], _]],
+			positionEquations[environment, name, context, variables, First[position]],
+			{}
+		]],
+		domains
+	]]
+]
+
+positionEquations[environment_, name_HoldComplete, context_Association, variables_List, position_Integer] := With[
+	{
+		constant = constantReference[name, {}],
+		arguments = Map[freeVariable, variables],
+		successor = makeApplication[coreConstant[HoldComplete["successor"]], {freeVariable[Extract[variables, position]]}]
+	},
+	With[
+		{
+			atValue = Function[value, makeApplication[constant, MapIndexed[Function[{argument, index}, If[ First[index] === position, value, argument]], arguments]]],
+			stepped = Function[term, FixedPoint[Function[current, If[ unfoldingHeadQ[name, current], reduceHead[environment, context, current], current]], term, 12]]
+		},
+		With[{stuck = stepped[makeApplication[constant, arguments]]},
+			If[ ! MatchQ[First[applicationSpine[stuck]], constantReference[HoldComplete[InductiveRecursor[NonNegativeIntegers]], _]],
+				{},
+				With[{successorValue = ReplaceAll[stepped[atValue[successor]], stuck -> makeApplication[constant, arguments]]},
+					If[ FreeQ[successorValue, constant],
+						{},
+						DeleteCases[
+							{
+								equationTheorem[environment, equationName[environment, name, "AtZero", position], context, DeleteCases[variables, Extract[variables, position]], atValue[naturalLiteral[0]], atValue[naturalLiteral[0]], computedValue[environment, context, stepped[atValue[naturalLiteral[0]]]]],
+								(* stated at m + 1, as statements write it, where the tactics rewrite as written; the kernel
+								   checks it at the successor of m by computation *)
+								equationTheorem[environment, equationName[environment, name, "AtSuccessor", position], context, variables, atValue[coreNaturalPlus[freeVariable[Extract[variables, position]], naturalLiteral[1]]], atValue[successor], successorValue]
+							},
+							None
+						]
+					]
+				]
+			]
+		]
+	]
+]
+
+(* the natural number a term computes to by its head normal forms, whatever its variables, as Binomial[n, 0] a^0 to 1;
+   the term itself where it computes to none *)
+computedValue[environment_, context_Association, term_] := Replace[Quiet[catchKernelFailure[headNumber[environment, context, term, 64]]], {
+	value_Integer :> naturalLiteral[value],
+	_ :> term
+}]
+
+headNumber[_, _, _, 0] := None
+headNumber[environment_, context_, term_, depth_Integer] := Replace[weakHeadNormalForm[environment, context, term], {
+	naturalLiteral[value_Integer] :> value,
+	constantReference[HoldComplete["zero"], _] :> 0,
+	application[constantReference[HoldComplete["successor"], _], inner_] :> Replace[headNumber[environment, context, inner, depth - 1], value_Integer :> value + 1],
+	_ -> None
+}]
+
+(* whether a term's head is one the unfolding steps through: the definition, a function, or the recursor of the
+   natural numbers *)
+unfoldingHeadQ[name_HoldComplete, term_] := MatchQ[First[applicationSpine[term]],
+	constantReference[name, _] | _lambdaAbstraction | constantReference[HoldComplete[InductiveRecursor[NonNegativeIntegers]], _]
+]
+
+(* the equation stated == right over the variables as a theorem named name, proved by computation at computed, the left
+   side as the kernel computes it, and its proof checked again against the statement: c[x, successor[m]] computes where
+   c[x, m + 1] does not, the kernel keeping m + 1 as m with an offset, and the two agree as terms. None where either check
+   fails. *)
+equationTheorem[environment_, name_String, context_Association, variables_List, stated_, computed_, right_] := With[
+	{
+		statementOf = Function[left, makeDependentFunctionType[context, variables, coreEquality[inferType[environment, context, left], left, right]]]
+	},
+	Replace[
+		firstClosedState[{Function[Quiet[catchKernelFailure[TypeTheoryTactic["Reflexivity"][introduceAll[newProofState[environment, statementOf[computed], {}]]]]]]}],
+		{
+			state_TypeTheoryProof /; goalsClosedQ[state] :> With[{verified = verifyProofInKernel[environment, statementOf[computed], {}, state]},
+				If[ FailureQ[verified],
+					None,
+					With[{proof = If[ stated === computed, verified, Quiet[catchKernelFailure[restatedProof[environment, statementOf[stated], completedProofTerm[verified]]]]]},
+						If[ FailureQ[proof] || ! MatchQ[proof, _TypeTheoryProof],
+							None,
+							<|"Name" -> HoldComplete[name], "Declaration" -> TypeTheoryTheorem[name, proof], "Term" -> completedProofTerm[proof]|>
+						]
+					]
+				]
+			],
+			_ -> None
+		}
+	]
+]
+
+(* the proof term as a proof of the statement, checked by the kernel *)
+restatedProof[environment_, statement_, term_] := With[{state = First[newProofState[environment, statement, {}]]},
+	verifyProofInKernel[environment, statement, {}, proofState @ solveGoal[state, First[state["Goals"]], term, {}]]
+]
+
+(* the name of an equation of the definition name at an argument: the definition's name, the case and, for an argument
+   past the first, its position, as "sumAtSuccessor" or "powerAtZero2", and primes after it where the environment
+   declares that name already *)
+equationName[environment_, HoldComplete[name_], case_String, position_Integer] := NestWhile[
+	Function[candidate, candidate <> "'"],
+	StringJoin[If[ StringQ[Unevaluated[name]], name, SymbolName[Unevaluated[name]]], case, If[ position === 1, "", IntegerString[position]]],
+	Function[candidate, constantDeclaredQ[environment, HoldComplete[candidate]]]
 ]
 
 $localLemmas = {}

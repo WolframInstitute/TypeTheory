@@ -89,16 +89,22 @@ chooseRules = TypeTheoryEnvironment[chooseDefined, {
 
 (* the prover takes instances of the environment's theorems at the statement's subterms as hypotheses: the remainder of
    a sum, Mod[a + c, s] == Mod[Mod[a, s] + Mod[c, s], s] of "remainderAddition", proves that a congruence respects sums,
-   and the proof is a theorem of the environment; the integers' environment, without those theorems, proves nothing *)
+   and the proof is a theorem of the environment; the integers' environment, which has no theorem about Mod, proves it
+   from the equations by which the definition of Mod recurses, which the prover reads off itself *)
 VerificationTest[
-	{
-		With[
-			{result = TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a + c, s] == Mod[b + c, s]]]], congruences, ProgressReporting -> False]},
-			{result["Status"], theoremAcceptedQ[congruences, result["Proof"]]}
-		],
-		TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a + c, s] == Mod[b + c, s]]]], TypeTheoryEnvironment["Integers"], ProgressReporting -> False]["Status"]
-	},
-	{{"Proved", True}, "Undetermined"},
+	With[{integers = TypeTheoryEnvironment["Integers"]},
+		{
+			With[
+				{result = TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a + c, s] == Mod[b + c, s]]]], congruences, ProgressReporting -> False]},
+				{result["Status"], theoremAcceptedQ[congruences, result["Proof"]]}
+			],
+			With[
+				{result = TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a + c, s] == Mod[b + c, s]]]], integers, ProgressReporting -> False]},
+				{result["Status"], theoremAcceptedQ[integers, result["Proof"]]}
+			]
+		}
+	],
+	{{"Proved", True}, {"Proved", True}},
 	TestID -> "Determine-proves-that-a-congruence-respects-sums-from-the-environment's-theorems"
 ]
 
@@ -243,5 +249,28 @@ VerificationTest[
 	],
 	{{"Proved", True}, {"Proved", True}},
 	TestID -> "Determine-proves-divisibility-of-a-polynomial-by-induction-with-a-compound-remainder"
+]
+
+VerificationTest[
+	(* a definition by recursion gives the prover its equations, squares[0] == 0 and squares[m + 1] == squares[m] +
+	   (m + 1)^2, as theorems no one stated: the sum of the squares by induction, its proof checked in the environment,
+	   which does not declare them *)
+	With[{squared = TypeTheoryEnvironment["Integers", {
+		TypeTheoryDefinition["squares", Typed[
+			Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+				Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+				0,
+				Function[{Typed[j, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, s + (j + 1)^2],
+				n
+			]],
+			NonNegativeIntegers -> NonNegativeIntegers
+		]]
+	}]},
+		With[{result = TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, 6 "squares"[n] == n (n + 1) (2 n + 1)], squared, TimeConstraint -> 60, ProgressReporting -> False]},
+			{result["Status"], theoremAcceptedQ[squared, result["Proof"]], WolframInstitute`TypeTheory`PackageScope`constantDeclaredQ[squared, HoldComplete["squaresAtSuccessor"]]}
+		]
+	],
+	{"Proved", True, False},
+	TestID -> "Determine-proves-a-sum-by-induction-with-its-definition's-equations"
 ]
 

@@ -445,20 +445,20 @@ SetTypeTheoryEnvironment[Join[TypeTheoryFormalize[triangular], TypeTheoryFormali
 
 <!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
-The offline heuristic portfolio does not unfold user-defined recursive definitions during induction, so [TypeTheoryDetermine]() honestly reports `"Undetermined"` on Gauss's formula:
+The offline heuristic portfolio reads the equations of a recursive definition off it, $t(0) = 0$ and $t(m + 1) = t(m) + m + 1$, and proves Gauss's formula by induction with them:
 
 ```wl
 TypeTheoryDetermine[ForAll[{n}, 2 triangular[n] == n (n + 1)]]
 ```
 
-<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_n∶ℕ 2 triangular[n] == n (n + 1), "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "SearchExhausted", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 2 triangular[n] == n (n + 1), "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
-`Method -> {"Heuristic", "LLM"}` tries the offline heuristics first and then queries Wolfram AI's default model with no custom prompt, and [TimeConstraint]() `-> 45` leaves time for the model's answers. The model proposes induction on $n$ with `"RewriteRepeated"[triangular]` and `"PolynomialReduce"`, and the kernel verifies the proof:
+`Method -> "LLM"` asks Wolfram AI's default model alone, with no custom prompt and without the heuristics, and [TimeConstraint]() `-> 45` leaves time for the model's answers. The model proposes induction on $n$ with `"RewriteRepeated"[triangular]` and `"PolynomialReduce"`, and the kernel verifies the proof:
 
 ```wl
 gaussLLM = TypeTheoryDetermine[
     ForAll[{n}, 2 triangular[n] == n (n + 1)],
-    Method -> {"Heuristic", "LLM"},
+    Method -> "LLM",
     TimeConstraint -> 45
 ]
 ```
@@ -473,7 +473,7 @@ SetTypeTheoryEnvironment[{TypeTheoryTheorem[GaussFormula, gaussLLM["Proof"]]}][G
 
 <!-- => theorem GaussFormula : ∀_n∶ℕ 2 triangular[n] == n (n + 1) -->
 
-List summation over [Join]() also stops offline heuristics at `"Undetermined"`:
+List summation over [Join](), a recursion on a list, still stops the offline heuristics at `"Undetermined"`:
 
 ```wl
 TypeTheoryDetermine[ForAll[{a, b}, total[Join[a, b]] == total[a] + total[b]]]
