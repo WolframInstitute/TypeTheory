@@ -12,12 +12,12 @@ RelatedTutorials: [ThePrelude]
 
 ## Usage
 
-<code>[Subtype]()[*P*]</code> is the type of the elements *x* of a type that come with a proof of <code>*P*[*x*]</code>.
+<code>[Subtype]()[*P*]</code> is the type of the elements $x$ of a type that come with a proof of $P(x)$.
 
 ## Details & Options
 
 - [Subtype]() is an inductive type of the prelude, with the one constructor `"subtype"`. The type of the elements is an implicit argument, found from the type of *P*.
-- A value `s` of <code>[Subtype]()[*P*]</code> is a structure of two parts: `s["element"]` is the element and `s["proof"]` the proof of its property. `s[[1]]` and `s[[2]]` are the same parts by their indices. The kernel checks the proof against the element: `"subtype"[x, h]` is in <code>[Subtype]()[*P*]</code> only if `h` proves <code>*P*[*x*]</code>.
+- A value `s` of <code>[Subtype]()[*P*]</code> is a structure of two parts: `s["element"]` is the element and `s["proof"]` the proof of its property. `s[[1]]` and `s[[2]]` are the same parts by their indices. The kernel checks the proof against the element: `"subtype"[x, h]` is in <code>[Subtype]()[*P*]</code> only if `h` proves $P(x)$.
 - The element also goes by the name of the predicate's variable: for `s` of the type `Subtype[n |-> 2 <= n]`, `s["n"]` is `s["element"]`. Where the subtype is a definition whose predicate is one too, the element shows by that name, as `n["integer"]` for a machine integer `n` of <code>[TypeTheoryEnvironment]()["Machine"]</code>.
 - The parts' own names come first: where the predicate's variable is itself called `proof`, `s["proof"]` is the proof, and the element is `s["element"]`.
 - A name is how a part is written and shown, and no part of the term: the term is the part by its index. An output shows a named part in the brackets of a part, `s〚element〛`.
@@ -39,7 +39,7 @@ TypeTheoryType[Subtype]
 
 ---
 
-The number 4 with a proof that it is at least 2, by computing the decision of `2 <= 4`:
+The number 4 with a proof that it is at least 2, by computing the decision of $2 \le 4$:
 
 ```wl
 TypeTheoryType[Typed["subtype"[4, "decideSoundness"["equalityReflexivity"["true"]]], Subtype[n |-> 2 <= n]]]
@@ -134,10 +134,10 @@ TypeTheoryType[Typed["some"["subtype"[3, "equalityReflexivity"[6]]], Option[Subt
 
 ## Applications
 
-The even numbers, each made with its half as the witness of its property:
+The even numbers, each made with its half as the witness of its property, added to the default environment:
 
 ```wl
-evens = TypeTheoryEnvironment[{TypeTheoryDefinition[EvenNumber, Typed[
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[EvenNumber, Typed[
     j |-> "subtype"[j + j, "existsIntroduction"[j, "equalityReflexivity"[j + j]]],
     TypeSpecifier[{Naturals} -> Subtype[n |-> Exists[{k}, k + k == n]]]
 ]]}]
@@ -148,7 +148,7 @@ evens = TypeTheoryEnvironment[{TypeTheoryDefinition[EvenNumber, Typed[
 The even number of 3 is 6:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[EvenNumber[3]["element"], evens]]
+WeakHeadNormalForm[TypeTheoryTerm[EvenNumber[3]["element"]]]
 ```
 
 <!-- => 6 -->
@@ -156,10 +156,18 @@ WeakHeadNormalForm[TypeTheoryTerm[EvenNumber[3]["element"], evens]]
 It comes with the proof that it is even:
 
 ```wl
-TypeTheoryType[EvenNumber[3]["proof"], evens]
+TypeTheoryType[EvenNumber[3]["proof"]]
 ```
 
 <!-- => ∃_k∶ℕ k + k == EvenNumber[3]〚"element"〛 -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 
@@ -224,7 +232,7 @@ TypeTheoryType[Typed[s, Subtype[n |-> 2 <= n]] |-> s + 1]
 
 ---
 
-A proof of the property of another number is rejected: the decision of `2 <= 1` computes to `"false"`:
+A proof of the property of another number is rejected: the decision of $2 \le 1$ computes to `"false"`:
 
 ```wl
 TypeTheoryType[Typed["subtype"[1, "decideSoundness"["equalityReflexivity"["true"]]], Subtype[n |-> 2 <= n]]]

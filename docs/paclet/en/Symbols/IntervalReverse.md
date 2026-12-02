@@ -16,8 +16,8 @@ RelatedTutorials: [CubicalTypeTheory]
 
 ## Details & Options
 
-- A path at `1 - i` is the path reversed: `"pathSymmetry"` takes a path `p` from `x` to `y` to the function of `i` that is `p[1 - i]`, a path from `y` to `x`.
-- Reversal is an involution, takes 0 to 1 and 1 to 0, and turns meets into joins and joins into meets, as in a De Morgan algebra; but `Min[r, 1 - r]` is not 0 and `Max[r, 1 - r]` is not 1.
+- A path at $1 - i$ is the path reversed: `"pathSymmetry"` takes a path $p$ from $x$ to $y$ to the function of $i$ that is $p(1 - i)$, a path from $y$ to $x$.
+- Reversal is an involution, takes 0 to 1 and 1 to 0, and turns meets into joins and joins into meets, as in a De Morgan algebra; but $r \land (1 - r)$ is not 0 and $r \lor (1 - r)$ is not 1.
 - `1 - r` stands for <code>[IntervalReverse]()[*r*]</code> where *r* is written as an element of the interval: a variable of the interval, or [Min](), [Max]() or a reversal of them. `1 - 0` is a subtraction of numbers; <code>[IntervalReverse]()[0]</code> is the reversal of 0.
 - Read as a face, <code>[IntervalReverse]()[*i*]</code> holds where *i* is 0, which a system may write `i == 0`.
 - It shows as `~r`.
@@ -34,7 +34,7 @@ TypeTheoryType[IntervalReverse, "Cubical"]
 
 ---
 
-A path reversed, the function of `i` that is `p[1 - i]`, goes from `y` to `x`:
+A path reversed, the function of $i$ that is $p(1 - i)$, goes from $y$ to $x$:
 
 ```wl
 TypeTheoryType[{x, y, Typed[p, Path[Booleans, x, y]]} |-> (Typed[i, Interval] |-> p[1 - i]), "Cubical"]
@@ -84,7 +84,7 @@ WeakHeadNormalForm[TypeTheoryTerm[CubicalTransport["pathSymmetry"["equivalenceTo
 
 ---
 
-Read as a face, `1 - i` holds where `i` is 0. There the line `k ↦ P[Min[i, k]]` is constant, so transport over `1 - i` is allowed, and is a path over the path of types `P` from `"true"` to its transport:
+Read as a face, $1 - i$ holds where $i$ is 0. There the line $k \mapsto P(i \land k)$ is constant, so transport over $1 - i$ is allowed, and is a path over the path of types $P$ from `"true"` to its transport:
 
 ```wl
 TypeTheoryType[Typed[P, Path[TypeUniverse[1], Booleans, Booleans]] |-> Function[{Typed[i, Interval]}, CubicalTransport[k |-> P[Min[i, k]], 1 - i, "true"]], "Cubical"]
@@ -107,7 +107,7 @@ DefinitionallyEqualQ[
 
 ## Properties and Relations
 
-Reversal is an involution, so a path at `1 - (1 - i)` is the path at `i`:
+Reversal is an involution, so a path at $1 - (1 - i)$ is the path at $i$:
 
 ```wl
 DefinitionallyEqualQ[
@@ -153,7 +153,7 @@ WeakHeadNormalForm[TypeTheoryTerm[IntervalReverse[0], "Cubical"]]
 
 ## Possible Issues
 
-An element and its reversal meet in no endpoint, but the interval is no Boolean algebra: a path at `Min[i, 1 - i]` is not the path at 0:
+An element and its reversal meet in no endpoint, but the interval is no Boolean algebra: a path at $i \land (1 - i)$ is not the path at 0:
 
 ```wl
 DefinitionallyEqualQ[
@@ -176,7 +176,7 @@ TypeTheoryType[{x, y, Typed[p, Path[Booleans, x, y]]} |-> p[1 - 0], "Cubical"]
 
 ---
 
-Read as a face, `i` holds where `i` is 1, and there the line `k ↦ P[Min[i, k]]` is `P` itself, not constant:
+Read as a face, $i$ holds where $i$ is 1, and there the line $k \mapsto P(i \land k)$ is $P$ itself, not constant:
 
 ```wl
 TypeTheoryType[Typed[P, Path[TypeUniverse[1], Booleans, Booleans]] |-> Function[{Typed[i, Interval]}, CubicalTransport[k |-> P[Min[i, k]], i, "true"]], "Cubical"]

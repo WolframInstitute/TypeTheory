@@ -87,10 +87,10 @@ TypeTheoryProof[ForAll[{Typed[h, Exists[n |-> n + n == 6]]}, ChosenWitness[h] + 
 
 ## Applications
 
-A function defined by choice: half of a number, given a proof that it has a half:
+A function defined by choice, added to the default environment: half of a number, given a proof that it has a half:
 
 ```wl
-halves = TypeTheoryEnvironment[{TypeTheoryDefinition[Half, {n, Typed[h, Exists[k |-> k + k == n]]} |-> ChosenWitness[h]]}]
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[Half, {n, Typed[h, Exists[k |-> k + k == n]]} |-> ChosenWitness[h]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -98,7 +98,7 @@ halves = TypeTheoryEnvironment[{TypeTheoryDefinition[Half, {n, Typed[h, Exists[k
 Its declaration:
 
 ```wl
-halves[Half]
+$TypeTheoryEnvironment[Half]
 ```
 
 <!-- => definition Half : ∀_n∶ℕ (∃_k∶ℕ k + k == n) → ℕ := (n ∶ ℕ) (h ∶ ∃_k∶ℕ k + k == n) ↦ ChosenWitness[h] -->
@@ -106,13 +106,21 @@ halves[Half]
 Twice the half is the number, by the property of the witness, since `Half` unfolds to it:
 
 ```wl
-TypeTheoryProof[ForAll[{n, Typed[h, Exists[k |-> k + k == n]]}, Half[n, h] + Half[n, h] == n], halves, {
+TypeTheoryProof[ForAll[{n, Typed[h, Exists[k |-> k + k == n]]}, Half[n, h] + Half[n, h] == n], {
     "Introduce"[n, h],
     "Exact"["chosenWitnessProperty"[h]]
 }]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 

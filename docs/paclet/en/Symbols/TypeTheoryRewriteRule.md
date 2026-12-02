@@ -71,10 +71,18 @@ WeakHeadNormalForm[TypeTheoryTerm[Flip[BitZero], TypeTheoryEnvironment["Homotopy
 
 ## Scope
 
-A rule with variables, for an axiom that applies a function twice:
+A rule with variables, for an axiom that applies a function twice. Make the HoTT environment, whose rules allow rewrite rules, the default:
 
 ```wl
-twice = TypeTheoryEnvironment["HomotopyTypeTheory", {
+SetTypeTheoryEnvironment["HomotopyTypeTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 41 constants -->
+
+Extend it with bits, an axiom that flips them by two rules, and an axiom that applies a function twice by a rule with the variables `h` and `x`:
+
+```wl
+SetTypeTheoryEnvironment[{
     TypeTheoryInductiveType[Bit, TypeUniverse[1], {BitZero -> Bit, BitOne -> Bit}],
     TypeTheoryAxiom[Flip, TypeSpecifier[{Bit} -> Bit]],
     TypeTheoryRewriteRule[FlipZero, Flip[BitZero] -> BitOne],
@@ -89,7 +97,7 @@ twice = TypeTheoryEnvironment["HomotopyTypeTheory", {
 The rule matches any function and bit:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Twice[Flip, BitOne], twice]]
+WeakHeadNormalForm[TypeTheoryTerm[Twice[Flip, BitOne]]]
 ```
 
 <!-- => BitOne -->
@@ -97,7 +105,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Twice[Flip, BitOne], twice]]
 Even a variable, so the two functions are equal by computation:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[b |-> Twice[Flip, b], twice], TypeTheoryTerm[b |-> Flip[Flip[b]], twice]]
+DefinitionallyEqualQ[TypeTheoryTerm[b |-> Twice[Flip, b]], TypeTheoryTerm[b |-> Flip[Flip[b]]]]
 ```
 
 <!-- => True -->
@@ -105,10 +113,18 @@ DefinitionallyEqualQ[TypeTheoryTerm[b |-> Twice[Flip, b], twice], TypeTheoryTerm
 The declaration of the rule, with its variables:
 
 ```wl
-twice[TwiceRule]
+$TypeTheoryEnvironment[TwiceRule]
 ```
 
 <!-- => rewrite TwiceRule : ∀_h∶Bit → Bit ∀_x∶Bit Twice[h, x] ⟶ h[h[x]] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -195,10 +211,18 @@ WeakHeadNormalForm[TypeTheoryTerm[Mystery + 1, TypeTheoryEnvironment[rewriting, 
 
 ## Applications
 
-Addition as an axiom that computes by rewrite rules, on the second argument, as a recursor does:
+Make the HoTT environment the default:
 
 ```wl
-adding = TypeTheoryEnvironment["HomotopyTypeTheory", {
+SetTypeTheoryEnvironment["HomotopyTypeTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 41 constants -->
+
+Extend it with addition as an axiom that computes by rewrite rules, on the second argument, as a recursor does:
+
+```wl
+SetTypeTheoryEnvironment[{
     TypeTheoryInductiveType[Unary, TypeUniverse[1], {UnaryZero -> Unary, UnarySuccessor -> ForAll[{Typed[n, Unary]}, Unary]}],
     TypeTheoryAxiom[UnaryAddition, TypeSpecifier[{Unary, Unary} -> Unary]],
     TypeTheoryRewriteRule[AdditionZero, ForAll[{m}, UnaryAddition[m, UnaryZero] -> m]],
@@ -211,15 +235,15 @@ adding = TypeTheoryEnvironment["HomotopyTypeTheory", {
 One and two make three:
 
 ```wl
-NormalForm[TypeTheoryTerm[UnaryAddition[UnarySuccessor[UnaryZero], UnarySuccessor[UnarySuccessor[UnaryZero]]], adding]]
+NormalForm[TypeTheoryTerm[UnaryAddition[UnarySuccessor[UnaryZero], UnarySuccessor[UnarySuccessor[UnaryZero]]]]]
 ```
 
 <!-- => UnarySuccessor[UnarySuccessor[UnarySuccessor[UnaryZero]]] -->
 
-On a variable second argument nothing matches, so `0 + n == n` does not hold by computation:
+On a variable second argument nothing matches, so $0 + n = n$ does not hold by computation:
 
 ```wl
-TypeTheoryProof[ForAll[{n}, UnaryAddition[UnaryZero, n] == n], adding, {"Introduce"[n], "Reflexivity"}]
+TypeTheoryProof[ForAll[{n}, UnaryAddition[UnaryZero, n] == n], {"Introduce"[n], "Reflexivity"}]
 ```
 
 <!-- => Failure["NotReflexive", ...] -->
@@ -227,7 +251,7 @@ TypeTheoryProof[ForAll[{n}, UnaryAddition[UnaryZero, n] == n], adding, {"Introdu
 A third rule, which a recursor cannot give, makes it compute:
 
 ```wl
-zeroLeft = Append[adding, TypeTheoryRewriteRule[ZeroAddition, ForAll[{n}, UnaryAddition[UnaryZero, n] -> n]]]
+SetTypeTheoryEnvironment[{TypeTheoryRewriteRule[ZeroAddition, ForAll[{n}, UnaryAddition[UnaryZero, n] -> n]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 49 constants -->
@@ -235,10 +259,18 @@ zeroLeft = Append[adding, TypeTheoryRewriteRule[ZeroAddition, ForAll[{n}, UnaryA
 Now reflexivity proves it:
 
 ```wl
-TypeTheoryProof[ForAll[{n}, UnaryAddition[UnaryZero, n] == n], zeroLeft, {"Introduce"[n], "Reflexivity"}]
+TypeTheoryProof[ForAll[{n}, UnaryAddition[UnaryZero, n] == n], {"Introduce"[n], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 

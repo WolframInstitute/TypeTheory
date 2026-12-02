@@ -113,7 +113,7 @@ TypeTheoryType[Replace[f[1, 2, 3], f[x__, y__] :> {{x}, {y}}]]
 A match can have results of any type, here natural numbers:
 
 ```wl
-TypeTheoryType[Typed[{1, 2}, Match[NonNegativeIntegers]]]
+TypeTheoryType[Typed[{1, 2}, Match[Naturals]]]
 ```
 
 <!-- => Match[ℕ] -->
@@ -187,7 +187,7 @@ TypeTheoryProof[Length[ReplaceList[f[1, 2, 3, 4, 5], f[x__, y__] :> 0]] == 4, {"
 
 ---
 
-The rules of a symbol are a function from an expression to the option of the expression it rewrites to:
+The rules of a symbol, which [TypeTheoryFormalize]() with `"Meaning" -> "Rules"` gives as the definition `"DownValues[area]"`, are a function from an expression to the option of the expression it rewrites to:
 
 ```wl
 area[w_, h_] := w h;

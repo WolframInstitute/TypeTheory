@@ -79,7 +79,7 @@ NormalForm[TypeTheoryTerm[ReplaceList[f[a, a], {f[x_, _] :> x, f[_, y_] :> y}]]]
 
 ---
 
-The rules of a function with two definitions:
+The rules of a function with two definitions, which [TypeTheoryFormalize]() reads with `"Meaning" -> "Rules"` as a rewriting of expressions:
 
 ```wl
 swapped[x_, y_] := {y, x};
@@ -112,7 +112,7 @@ TypeTheoryEnvironment["Prelude"][MatchSum]
 The match with no result is a unit on the left for every match, by computation:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[m, Match[NonNegativeIntegers]]}, MatchSum[{}, m] == m], {"Introduce"[m], "Reflexivity"}]
+TypeTheoryProof[ForAll[{Typed[m, Match[Naturals]]}, MatchSum[{}, m] == m], {"Introduce"[m], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
@@ -120,7 +120,7 @@ TypeTheoryProof[ForAll[{Typed[m, Match[NonNegativeIntegers]]}, MatchSum[{}, m] =
 On the right it is one by induction on the list of results:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[m, Match[NonNegativeIntegers]]}, MatchSum[m, {}] == m], {
+TypeTheoryProof[ForAll[{Typed[m, Match[Naturals]]}, MatchSum[m, {}] == m], {
     "Introduce"[m],
     "Induction"[m],
     "Reflexivity",
@@ -137,7 +137,7 @@ TypeTheoryProof[ForAll[{Typed[m, Match[NonNegativeIntegers]]}, MatchSum[m, {}] =
 The first result of a sum is the left alternative's where it has one, whatever the right one:
 
 ```wl
-TypeTheoryProof[ForAll[{a, Typed[m, Match[NonNegativeIntegers]]}, MatchFirst[MatchSum[MatchValue[a], m]] == "some"[a]], {"Introduce"[a, m], "Reflexivity"}]
+TypeTheoryProof[ForAll[{a, Typed[m, Match[Naturals]]}, MatchFirst[MatchSum[MatchValue[a], m]] == "some"[a]], {"Introduce"[a, m], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->

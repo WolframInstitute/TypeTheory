@@ -178,7 +178,7 @@ DefinitionallyEqualQ[TypeTheoryTerm["choice"["nonempty"[0]]], TypeTheoryTerm["ch
 A proposition with no proof is empty: from a proof that [False]() has a proof, [False]() follows:
 
 ```wl
-TypeTheoryProof[Implies[Nonempty[False], False], {
+TypeTheoryProof[Nonempty[False] \[Implies] False, {
     "Introduce"[h],
     "Cases"[h],
     "Introduce"[x],

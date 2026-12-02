@@ -35,7 +35,7 @@ Information[TypeTheoryEnvironment["Prelude"], "Axioms"]
 [True]() has one proof, `"trueIntroduction"`, and [False]() none. [Not]() is a definition, which unfolds to an implication into [False]():
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Not[1 == 2]]]
+WeakHeadNormalForm[TypeTheoryTerm[!(1 == 2)]]
 ```
 
 <!-- => 1 == 2 ⇒ False -->
@@ -90,7 +90,7 @@ TypeTheoryCheck[TypeTheoryTerm["existsIntroduction"[3, "equalityReflexivity"[6]]
 
 ## Equality
 
-[Equal]() is proved by `"equalityReflexivity"`, and computation counts: `2 + 2 == 4` holds because both sides compute to `4`. `"equalitySymmetry"`, `"equalityTransitivity"`, `"equalityCongruence"` and `"equalitySubstitution"` are its laws; congruence applies a function to both sides:
+[Equal]() is proved by `"equalityReflexivity"`, and computation counts: $2 + 2 = 4$ holds because both sides compute to $4$. `"equalitySymmetry"`, `"equalityTransitivity"`, `"equalityCongruence"` and `"equalitySubstitution"` are its laws; congruence applies a function to both sides:
 
 ```wl
 TypeTheoryType["equalityCongruence"]
@@ -126,7 +126,7 @@ DefinitionallyEqualQ[TypeTheoryTerm[Composition["successor", Identity][3]], Type
 
 ## Quotients
 
-The prelude has the quotient types, which [TypeTheoryQuotients]() declares: <code>[QuotientType]()[r]</code> is the type of the classes of a relation `r`, <code>[QuotientIntroduction]()[r, a]</code> is the class of `a`, [QuotientLift]() applies a function that respects `r` to a class, and [QuotientInduction]() proves a property of every class. Here is equality of natural numbers, as a relation:
+The prelude has the quotient types, which [TypeTheoryQuotients]() declares: <code>[QuotientType]()[*r*]</code> is the type of the classes of a relation *r*, <code>[QuotientIntroduction]()[*r*, *a*]</code> is the class of *a*, [QuotientLift]() applies a function that respects *r* to a class, and [QuotientInduction]() proves a property of every class. Here is equality of natural numbers, as a relation:
 
 ```wl
 equalNaturals = TypeTheoryTerm[Typed[{m, n} |-> m == n, Naturals -> Naturals -> TypeUniverse[0]]]
@@ -150,7 +150,7 @@ That the classes of related elements are equal is an axiom, `"quotientSoundness"
 
 ## The Natural Numbers
 
-[NonNegativeIntegers](), shown as ℕ and written [Naturals]() for short, is an inductive type with the constructors `"zero"` and `"successor"`. It is registered as the natural numbers, so the literals `0`, `1`, `2`, ... are its elements, and the constructors show as `0` and `n + 1`:
+[Naturals](), [NonNegativeIntegers]() by a shorter name and shown as ℕ, is an inductive type with the constructors `"zero"` and `"successor"`. It is registered as the natural numbers, so the literals `0`, `1`, `2`, ... are its elements, and the constructors show as `0` and `n + 1`:
 
 ```wl
 TypeTheoryTerm["successor"["successor"["zero"]]]
@@ -158,7 +158,7 @@ TypeTheoryTerm["successor"["successor"["zero"]]]
 
 <!-- => (0 + 1) + 1 -->
 
-[NaturalNumberPredecessor]() is the number before, shown as `n - 1`; the number before `0` is `0`:
+[NaturalNumberPredecessor]() is the number before, shown as `n - 1`; the number before 0 is 0:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[NaturalNumberPredecessor[0]]]
@@ -174,7 +174,7 @@ WeakHeadNormalForm[TypeTheoryTerm[3 * 4 + 2^3 - 5]]
 
 <!-- => 15 -->
 
-Subtraction stops at `0`:
+Subtraction stops at 0:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[3 - 5]]
@@ -212,7 +212,7 @@ TypeTheoryType["powerAddition"]
 
 The others are `"additionZeroRight"`, `"additionZeroLeft"`, `"additionSuccessorRight"`, `"additionSuccessorLeft"`, `"additionAssociativity"`, `"multiplicationZeroRight"`, `"multiplicationZeroLeft"`, `"multiplicationSuccessorRight"`, `"multiplicationSuccessorLeft"`, `"multiplicationOneRight"`, `"multiplicationOneLeft"`, `"multiplicationCommutativity"`, `"multiplicationDistributivityRight"`, `"multiplicationAssociativity"`, `"subtractionZeroRight"`, `"subtractionZeroLeft"`, `"subtractionSuccessor"`, `"subtractionSelf"`, `"additionSubtractionCancellation"`, `"multiplicationCancellation"`, `"powerZero"`, `"powerSuccessor"` and `"powerOne"`, with `"successorInjectivity"` and `"successorNotZero"`.
 
-A theorem applies like a function. Here `n * 2` computes to `0 + n + n`, and `"additionZeroLeft"` under `"equalityCongruence"` finishes a proof that doubling is adding:
+A theorem applies like a function. Here $n \cdot 2$ computes to $0 + n + n$, and `"additionZeroLeft"` under `"equalityCongruence"` finishes a proof that doubling is adding:
 
 ```wl
 doubling = TypeTheoryProof[ForAll[{n}, n * 2 == n + n], {
@@ -225,7 +225,7 @@ doubling = TypeTheoryProof[ForAll[{n}, n * 2 == n + n], {
 
 ## Order
 
-[LessEqual](), written `m <= n`, is inductive: `"lessEqualReflexivity"` proves `n <= n`, and `"lessEqualStep"` goes from `n <= m` to `n <= m + 1`:
+[LessEqual](), written `m <= n`, is inductive: `"lessEqualReflexivity"` proves $n \le n$, and `"lessEqualStep"` goes from $n \le m$ to $n \le m + 1$:
 
 ```wl
 TypeTheoryCheck[TypeTheoryTerm["lessEqualStep"["lessEqualStep"["lessEqualReflexivity"]]], TypeTheoryTerm[2 <= 4]]
@@ -233,7 +233,7 @@ TypeTheoryCheck[TypeTheoryTerm["lessEqualStep"["lessEqualStep"["lessEqualReflexi
 
 <!-- => Success["TypeChecked", ...] -->
 
-[Less](), [GreaterEqual]() and [Greater]() are defined from it: `m < n` is `m + 1 <= n`. So `"lessEqualAddition"` proves strict inequalities too:
+[Less](), [GreaterEqual]() and [Greater]() are defined from it: $m < n$ is $m + 1 \le n$. So `"lessEqualAddition"` proves strict inequalities too:
 
 ```wl
 TypeTheoryCheck[TypeTheoryTerm["lessEqualAddition"[4, 2]], TypeTheoryTerm[3 < 6]]
@@ -241,7 +241,7 @@ TypeTheoryCheck[TypeTheoryTerm["lessEqualAddition"[4, 2]], TypeTheoryTerm[3 < 6]
 
 <!-- => Success["TypeChecked", ...] -->
 
-The order is reflexive, transitive and antisymmetric, and `n < n` never holds:
+The order is reflexive, transitive and antisymmetric, and $n < n$ never holds:
 
 ```wl
 TypeTheoryType["lessEqualAntisymmetry"]
@@ -256,7 +256,7 @@ The other theorems are `"lessEqualZero"`, `"lessEqualSuccessor"`, `"lessEqualPre
 [Booleans]() has two values, `"false"` and `"true"`, and `"not"`, `"and"` and `"or"` compute with them by cases on their first argument. These constants are named by strings, and you rarely write them: where a Boolean is expected, [True](), [False](), [Not](), [And]() and [Or]() stand for them, and so do `!`, `&&` and `||`:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Typed[True && Not[False], Booleans]]]
+WeakHeadNormalForm[TypeTheoryTerm[Typed[True && !False, Booleans]]]
 ```
 
 <!-- => true -->
@@ -295,7 +295,7 @@ TypeTheoryType[b |-> InductiveRecursor[Booleans][t |-> Not[Not[t]] == t, "equali
 
 ## Decisions
 
-A decision of a proposition `p`, an element of <code>[Decidable]()[p]</code>, is a proof of `p` or a proof of its negation, made with `"decidableTrue"` or `"decidableFalse"`. It is data, so it computes, and <code>[Decide]()[p]</code> turns the decision of `p` into a Boolean. [Decidable]() is a class: <code>[Decide]()[p]</code> finds the decision among its instances. The prelude's instances decide equations and inequalities of natural numbers with `"naturalNumberEqualityDecidable"` and `"lessEqualDecidable"`, combine decisions with `"notDecidable"`, `"andDecidable"` and `"orDecidable"`, and decide [True](), [False]() and equations of Booleans. The first two are what the Boolean comparisons `"equal"` and `"lessEqual"` give; the kernel computes the comparisons on literals with integers, so deciding literals of any size is one step:
+A decision of a proposition *p*, an element of <code>[Decidable]()[*p*]</code>, is a proof of *p* or a proof of its negation, made with `"decidableTrue"` or `"decidableFalse"`. It is data, so it computes, and <code>[Decide]()[*p*]</code> turns the decision of *p* into a Boolean. [Decidable]() is a class: <code>[Decide]()[*p*]</code> finds the decision among its instances. The prelude's instances decide equations and inequalities of natural numbers with `"naturalNumberEqualityDecidable"` and `"lessEqualDecidable"`, combine decisions with `"notDecidable"`, `"andDecidable"` and `"orDecidable"`, and decide [True](), [False]() and equations of Booleans. The first two are what the Boolean comparisons `"equal"` and `"lessEqual"` give; the kernel computes the comparisons on literals with integers, so deciding literals of any size is one step:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[Decide[1 <= 2 && 2 == 2]]]
@@ -314,7 +314,7 @@ TypeTheoryType[Typed["decideSoundness"["equalityReflexivity"["true"]], 1 <= 2 &&
 The tactic `"Decide"` finds the decision of a closed statement and proves it so:
 
 ```wl
-TypeTheoryProof[And[3 + 4 == 7, Or[5 <= 2, Not[2 == 3]]], {"Decide"}]
+TypeTheoryProof[3 + 4 == 7 && (5 <= 2 || !(2 == 3)), {"Decide"}]
 ```
 
 <!-- => Proof complete -->
@@ -323,7 +323,7 @@ The tutorial *Instances and Coercions* shows how an environment adds instances o
 
 ## Pairs, Sums and Options
 
-<code>[CartesianProductType]()[α, β]</code> is the type of pairs, made with `"pair"`, whose fields are `p[[1]]` and `p[[2]]`; <code>[DisjointUnionType]()[α, β]</code> has the elements of `α` on the left, with `"left"`, and those of `β` on the right, with `"right"`; and <code>[Option]()[α]</code> has `"none"` and the values <code>"some"[x]</code>. Each is an inductive type:
+<code>[CartesianProductType]()[α, β]</code> is the type of pairs, made with `"pair"`, whose fields are `p[[1]]` and `p[[2]]`; <code>[DisjointUnionType]()[α, β]</code> has the elements of *α* on the left, with `"left"`, and those of *β* on the right, with `"right"`; and <code>[Option]()[α]</code> has `"none"` and the values <code>"some"[x]</code>. Each is an inductive type:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm["pair"[2, 3][[1]]]]
@@ -414,10 +414,10 @@ TypeTheoryType[Typed[p, TypeUniverse[0]] |-> InductiveRecursor[Or][
 
 ## The Constructive Environment
 
-<code>[TypeTheoryEnvironment]()["Constructive"]</code> is the prelude without its axioms and the declarations that need them:
+<code>[TypeTheoryEnvironment]()["Constructive"]</code> is the prelude without its axioms and the declarations that need them. Make it the default environment, so that the examples of this section are in it:
 
 ```wl
-constructive = TypeTheoryEnvironment["Constructive"]
+SetTypeTheoryEnvironment["Constructive"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 157 constants -->
@@ -425,7 +425,7 @@ constructive = TypeTheoryEnvironment["Constructive"]
 It has no axioms:
 
 ```wl
-Information[constructive, "Axioms"]
+Information[$TypeTheoryEnvironment, "Axioms"]
 ```
 
 <!-- => {} -->
@@ -433,15 +433,15 @@ Information[constructive, "Axioms"]
 And no excluded middle:
 
 ```wl
-KeyExistsQ[constructive, "excludedMiddle"]
+KeyExistsQ[$TypeTheoryEnvironment, "excludedMiddle"]
 ```
 
 <!-- => False -->
 
-Whatever is proved in it uses no axiom. Other axioms can be assumed there with [TypeTheoryAxiom](), such as the excluded middle without choice:
+Whatever is proved in it uses no axiom. Other axioms can be assumed there with [TypeTheoryAxiom](), such as the excluded middle without choice, here added to the default:
 
 ```wl
-excludedMiddle = TypeTheoryEnvironment[constructive, {TypeTheoryAxiom["excludedMiddle", ForAll[{p}, Or[p, Not[p]]]]}]
+SetTypeTheoryEnvironment[{TypeTheoryAxiom["excludedMiddle", ForAll[{p}, p || !p]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 158 constants -->
@@ -449,10 +449,18 @@ excludedMiddle = TypeTheoryEnvironment[constructive, {TypeTheoryAxiom["excludedM
 Its one axiom:
 
 ```wl
-Information[excludedMiddle, "Axioms"]
+Information[$TypeTheoryEnvironment, "Axioms"]
 ```
 
 <!-- => {excludedMiddle} -->
+
+The rest of this tutorial is in the prelude, so make it the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## What the Prelude Does Not Have Yet
 
@@ -460,7 +468,7 @@ The prelude is small. The integers and the rationals are in environments of thei
 
 ## Theorems
 
-Every theorem of the prelude is a constant named by a string, as its constructors are, so no symbol of the paclet stands for it outside a term: `"equalityReflexivity"[2]` proves `2 == 2`, and `TypeTheoryTactic["Rewrite", "additionCommutativity"]` rewrites with a law. These are all of them, each with its statement, in the order the prelude declares them:
+Every theorem of the prelude is a constant named by a string, as its constructors are, so no symbol of the paclet stands for it outside a term: `"equalityReflexivity"[2]` proves $2 = 2$, and `TypeTheoryTactic["Rewrite", "additionCommutativity"]` rewrites with a law. These are all of them, each with its statement, in the order the prelude declares them:
 
 ```wl
 Information[TypeTheoryEnvironment["Prelude"], "Theorems"]

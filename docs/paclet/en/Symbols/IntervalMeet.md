@@ -17,10 +17,10 @@ RelatedTutorials: [CubicalTypeTheory]
 ## Details & Options
 
 - The interval is a De Morgan algebra with [IntervalMeet](), [IntervalJoin]() and [IntervalReverse](). Two of its elements are equal when their normal forms are: irredundant joins of meets of variables and reversed variables, as [NormalForm]() writes them.
-- The meet is commutative, associative and idempotent, absorbs a join, as `Min[i, Max[i, j]]` is `i`, and distributes over joins. 0 is its zero and 1 its unit.
-- It is not the meet of a Boolean algebra: `Min[i, 1 - i]` is not 0.
-- For a path `p` from `x` to `y`, the function of `i` and `j` that is `p[Min[i, j]]` is a connection: a square whose side at `i = 0` is the constant path at `x` and whose side at `i = 1` is `p`. `"pathInduction"` transports along it.
-- Read as a face, <code>[IntervalMeet]()[*r*, *s*]</code> holds where both *r* and *s* hold; a system may write it with [And](), as `i == 1 && j == 1`. A meet that asks a variable to be both 0 and 1, such as `Min[i, 1 - i]`, holds nowhere.
+- The meet is commutative, associative and idempotent, absorbs a join, as $i \land (i \lor j) = i$, and distributes over joins. 0 is its zero and 1 its unit.
+- It is not the meet of a Boolean algebra: $i \land (1 - i)$ is not 0.
+- For a path $p$ from $x$ to $y$, the function of $i$ and $j$ that is $p(i \land j)$ is a connection: a square whose side at $i = 0$ is the constant path at $x$ and whose side at $i = 1$ is $p$. `"pathInduction"` transports along it.
+- Read as a face, <code>[IntervalMeet]()[*r*, *s*]</code> holds where both *r* and *s* hold; a system may write it with [And](), as `i == 1 && j == 1`. A meet that asks a variable to be both 0 and 1, such as $i \land (1 - i)$, holds nowhere.
 - It shows as `r ∧ s`.
 
 ## Basic Examples
@@ -45,7 +45,7 @@ NormalForm[TypeTheoryTerm[{Typed[i, Interval], Typed[j, Interval]} |-> Min[i, j]
 
 ---
 
-The meet gives a connection: the function of `i` and `j` that is `p[Min[i, j]]` is a path, as `i` goes from 0 to 1, from the constant path at `x` to `p`, through the paths from `x` to `p[i]`:
+The meet gives a connection: the function of $i$ and $j$ that is $p(i \land j)$ is a path, as $i$ goes from 0 to 1, from the constant path at $x$ to $p$, through the paths from $x$ to $p(i)$:
 
 ```wl
 TypeTheoryType[{TypedImplicit[A, TypeUniverse[1]], x, y, Typed[p, Path[A, x, y]], Typed[i, Interval]} |-> Function[{Typed[j, Interval]}, p[Min[i, j]]], "Cubical"]
@@ -55,7 +55,7 @@ TypeTheoryType[{TypedImplicit[A, TypeUniverse[1]], x, y, Typed[p, Path[A, x, y]]
 
 ## Scope
 
-The meet absorbs a join, `Min[i, Max[i, j]]` is `i`, so a path at one is the path at the other:
+The meet absorbs a join, $i \land (i \lor j) = i$, so a path at one is the path at the other:
 
 ```wl
 DefinitionallyEqualQ[
@@ -78,7 +78,7 @@ NormalForm[TypeTheoryTerm[Typed[i, Interval] |-> Min[i, i], "Cubical"]]
 
 ---
 
-The meet is commutative: `Min[j, i]` has the normal form `i ∧ j`:
+The meet is commutative: $j \land i$ has the normal form $i \land j$:
 
 ```wl
 NormalForm[TypeTheoryTerm[{Typed[i, Interval], Typed[j, Interval]} |-> Min[j, i], "Cubical"]]
@@ -121,7 +121,7 @@ DefinitionallyEqualQ[
 
 ## Applications
 
-Path induction transports along the connection of a path, `p[i ∧ j]`:
+Path induction transports along the connection of a path, $p(i \land j)$:
 
 ```wl
 TypeTheoryEnvironment["Cubical"]["pathInduction"]
@@ -131,7 +131,7 @@ TypeTheoryEnvironment["Cubical"]["pathInduction"]
 
 ---
 
-The transport filler: the line `k ↦ P[Min[i, k]]` runs along a path of types `P` from its start to `P[i]`, and is constant where `i` is 0, so transport along it over that face is a path over `P` from `a` to its transport:
+The transport filler: the line $k \mapsto P(i \land k)$ runs along a path of types $P$ from its start to $P(i)$, and is constant where $i$ is 0, so transport along it over that face is a path over $P$ from $a$ to its transport:
 
 ```wl
 TypeTheoryType[
@@ -145,7 +145,7 @@ TypeTheoryType[
 
 ## Properties and Relations
 
-Reversal turns a meet into a join, [IntervalJoin](): `1 - Min[i, j]` is `Max[1 - i, 1 - j]`, a De Morgan law, so a path at one is the path at the other:
+Reversal turns a meet into a join, [IntervalJoin](): $1 - (i \land j) = (1 - i) \lor (1 - j)$, a De Morgan law, so a path at one is the path at the other:
 
 ```wl
 DefinitionallyEqualQ[
@@ -158,7 +158,7 @@ DefinitionallyEqualQ[
 
 ## Possible Issues
 
-The interval is a De Morgan algebra, not a Boolean algebra: the meet of an element and its reversal is not 0, so a path at `Min[i, 1 - i]` is not the path at 0:
+The interval is a De Morgan algebra, not a Boolean algebra: the meet of an element and its reversal is not 0, so a path at $i \land (1 - i)$ is not the path at 0:
 
 ```wl
 DefinitionallyEqualQ[
@@ -171,7 +171,7 @@ DefinitionallyEqualQ[
 
 ---
 
-As a face, though, `Min[i, 1 - i]` holds nowhere, as 0 does: a transport over it asks nothing of its line, here a path of types `P`, and the function of `i` is a path between the transports over 0 at its ends:
+As a face, though, $i \land (1 - i)$ holds nowhere, as 0 does: a transport over it asks nothing of its line, here a path of types $P$, and the function of $i$ is a path between the transports over 0 at its ends:
 
 ```wl
 TypeTheoryType[{Typed[P, Path[TypeUniverse[1], Booleans, Booleans]], Typed[i, Interval]} |-> CubicalTransport[P, Min[i, 1 - i], "true"], "Cubical"]
@@ -181,7 +181,7 @@ TypeTheoryType[{Typed[P, Path[TypeUniverse[1], Booleans, Booleans]], Typed[i, In
 
 ---
 
-The face `Min[i, j]` holds where `i` and `j` are 1, and there the line `k ↦ P[Min[i, k]]` is `P` itself, not constant:
+The face $i \land j$ holds where $i$ and $j$ are 1, and there the line $k \mapsto P(i \land k)$ is $P$ itself, not constant:
 
 ```wl
 TypeTheoryType[{Typed[P, Path[TypeUniverse[1], Booleans, Booleans]], Typed[i, Interval], Typed[j, Interval]} |-> CubicalTransport[k |-> P[Min[i, k]], Min[i, j], "true"], "Cubical"]

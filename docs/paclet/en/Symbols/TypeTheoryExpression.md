@@ -31,7 +31,7 @@ RelatedTutorials: [TheWolframLanguage, Elaboration]
 
 ## Basic Examples
 
-A term is the expression it is written as, here a map of a pure function over a list:
+A term is the expression it is written as, here a map of a pure function over a list, which the wrapper [HoldForm]() shows unevaluated:
 
 ```wl
 TypeTheoryExpression[TypeTheoryTerm[Map[n |-> n^2, {1, 2, 3}]], HoldForm]

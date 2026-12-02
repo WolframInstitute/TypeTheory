@@ -100,7 +100,7 @@ TypeTheoryEnvironment[{TypeTheoryDefinition[Loop, Typed[n, Naturals] |-> Loop[n]
 No natural number is its own successor:
 
 ```wl
-noFixedSuccessor = TypeTheoryProof[ForAll[{x}, Implies[x == x + 1, False]], {"Introduce"[x, h], "LinearArithmetic"}]
+noFixedSuccessor = TypeTheoryProof[ForAll[{x}, x == x + 1 \[Implies] False], {"Introduce"[x, h], "LinearArithmetic"}]
 ```
 
 <!-- => Proof complete -->
@@ -111,7 +111,7 @@ So the equation, assumed instead, is a proof of `False`:
 loops = TypeTheoryEnvironment[{
     TypeTheoryAxiom[Loop, Naturals -> Naturals],
     TypeTheoryAxiom["loopEquation", ForAll[{n}, Loop[n] == Loop[n] + 1]],
-    TypeTheoryTheorem[NoFixedSuccessor, ForAll[{x}, Implies[x == x + 1, False]], noFixedSuccessor],
+    TypeTheoryTheorem[NoFixedSuccessor, ForAll[{x}, x == x + 1 \[Implies] False], noFixedSuccessor],
     TypeTheoryTheorem[LoopParadox, False, NoFixedSuccessor[Loop[0], "loopEquation"[0]]]
 }]
 ```
@@ -136,10 +136,10 @@ TypeTheoryType[Typed[TypeUniverse[1], TypeUniverse[1]]]
 
 <!-- => Failure["TypeMismatch", ...] -->
 
-Girard showed that a universe containing itself is inconsistent, and Hurkens ("A simplification of Girard's paradox", 1995) gave a short proof, which this section follows, as Mathlib's `Counterexamples.girard` does after Watkins. A universe that contains itself is assumed as a product over Type that lands in Type again: a type `"pi"[A]` of the functions that take each type `x` to an element of `A[x]`, with its abstraction `"lam"`, its application `"app"` and its computation `"beta"`:
+Girard showed that a universe containing itself is inconsistent, and Hurkens ("A simplification of Girard's paradox", 1995) gave a short proof, which this section follows, as Mathlib's `Counterexamples.girard` does after Watkins. A universe that contains itself is assumed as a product over Type that lands in Type again: a type `"pi"[A]` of the functions that take each type `x` to an element of `A[x]`, with its abstraction `"lam"`, its application `"app"` and its computation `"beta"`. [SetTypeTheoryEnvironment]() makes the prelude with these axioms the default, and each step below extends it:
 
 ```wl
-selfContained = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryAxiom["pi", (TypeUniverse[1] -> TypeUniverse[1]) -> TypeUniverse[1]],
     TypeTheoryAxiom["lam", ForAll[{TypedImplicit[A, TypeUniverse[1] -> TypeUniverse[1]]}, ForAll[{Typed[x, TypeUniverse[1]]}, A[x]] -> "pi"[A]]],
     TypeTheoryAxiom["app", ForAll[{TypedImplicit[A, TypeUniverse[1] -> TypeUniverse[1]]}, "pi"[A] -> ForAll[{Typed[x, TypeUniverse[1]]}, A[x]]]],
@@ -149,10 +149,10 @@ selfContained = TypeTheoryEnvironment[{
 
 <!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
-The paradox needs a type `U` into which every set of sets of `U` packs and out of which it unpacks again: `"girardTau"` packs and `"girardSigma"` unpacks. In a universe that does not contain itself no such type exists, as the sets of sets of `U` are in a larger universe than `U`:
+The paradox needs a type $U$ into which every set of sets of $U$ packs and out of which it unpacks again: `"girardTau"` packs and `"girardSigma"` unpacks. In a universe that does not contain itself no such type exists, as the sets of sets of $U$ are in a larger universe than $U$:
 
 ```wl
-packing = TypeTheoryEnvironment[selfContained, {
+SetTypeTheoryEnvironment[{
     TypeTheoryDefinition["girardF", Typed[X, TypeUniverse[1]] |-> ((((X -> TypeUniverse[0]) -> TypeUniverse[0]) -> X) -> ((X -> TypeUniverse[0]) -> TypeUniverse[0]))],
     TypeTheoryDefinition["girardU", Typed["pi"["girardF"], TypeUniverse[1]]],
     TypeTheoryDefinition["girardG", Typed[
@@ -171,7 +171,7 @@ packing = TypeTheoryEnvironment[selfContained, {
 By `"beta"`, unpacking what packed `S` holds of a set `s` exactly when `S` holds of the set of the `x` whose unpacking repacks into `s`, in both directions:
 
 ```wl
-unpacking = TypeTheoryEnvironment[packing, {
+SetTypeTheoryEnvironment[{
     TypeTheoryTheorem["girardSigmaTau",
         ForAll[{Typed[s, "girardU" -> TypeUniverse[0]], Typed[S, ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]]}, "girardSigma"["girardTau"[S]][s] == S[Typed[x, "girardU"] |-> s["girardTau"["girardSigma"[x]]]]],
         Function[{Typed[s, "girardU" -> TypeUniverse[0]], Typed[S, ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]]},
@@ -179,13 +179,13 @@ unpacking = TypeTheoryEnvironment[packing, {
         ]
     ],
     TypeTheoryTheorem["girardSigmaTauForward",
-        ForAll[{Typed[s, "girardU" -> TypeUniverse[0]], Typed[S, ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]]}, Implies["girardSigma"["girardTau"[S]][s], S[Typed[x, "girardU"] |-> s["girardTau"["girardSigma"[x]]]]]],
+        ForAll[{Typed[s, "girardU" -> TypeUniverse[0]], Typed[S, ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]]}, "girardSigma"["girardTau"[S]][s] \[Implies] S[Typed[x, "girardU"] |-> s["girardTau"["girardSigma"[x]]]]],
         Function[{Typed[s, "girardU" -> TypeUniverse[0]], Typed[S, ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]], Typed[h, "girardSigma"["girardTau"[S]][s]]},
             Construct["equalitySubstitution", TypeUniverse[0], Typed[r, TypeUniverse[0]] |-> r, "girardSigma"["girardTau"[S]][s], S[Typed[x, "girardU"] |-> s["girardTau"["girardSigma"[x]]]], "girardSigmaTau"[s, S], h]
         ]
     ],
     TypeTheoryTheorem["girardSigmaTauBackward",
-        ForAll[{Typed[s, "girardU" -> TypeUniverse[0]], Typed[S, ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]]}, Implies[S[Typed[x, "girardU"] |-> s["girardTau"["girardSigma"[x]]]], "girardSigma"["girardTau"[S]][s]]],
+        ForAll[{Typed[s, "girardU" -> TypeUniverse[0]], Typed[S, ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]]}, S[Typed[x, "girardU"] |-> s["girardTau"["girardSigma"[x]]]] \[Implies] "girardSigma"["girardTau"[S]][s]],
         Function[{Typed[s, "girardU" -> TypeUniverse[0]], Typed[S, ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]], Typed[h, S[Typed[x, "girardU"] |-> s["girardTau"["girardSigma"[x]]]]]},
             Construct["equalitySubstitution", TypeUniverse[0], Typed[r, TypeUniverse[0]] |-> r, S[Typed[x, "girardU"] |-> s["girardTau"["girardSigma"[x]]]], "girardSigma"["girardTau"[S]][s], "equalitySymmetry"["girardSigmaTau"[s, S]], h]
         ]
@@ -198,9 +198,9 @@ unpacking = TypeTheoryEnvironment[packing, {
 `"girardOmega"` is the set of the sets `q` that hold of every `x` whose unpacking contains `q`, and `"girardDelta"` says of a set of sets that every set it contains holds of its packing. `"girardOmega"` has that property, and the set of the `y` whose unpacking lacks it then gives the contradiction, as the collection of all well-founded sets would be one and not one:
 
 ```wl
-hurkens = TypeTheoryEnvironment[unpacking, {
-    TypeTheoryDefinition["girardOmega", Typed[Typed[q, "girardU" -> TypeUniverse[0]] |-> ForAll[{Typed[x, "girardU"]}, Implies["girardSigma"[x][q], q[x]]], ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]]],
-    TypeTheoryDefinition["girardDelta", Typed[Typed[S, ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]] |-> ForAll[{Typed[q, "girardU" -> TypeUniverse[0]]}, Implies[S[q], q["girardTau"[S]]]], (("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]) -> TypeUniverse[0]]],
+SetTypeTheoryEnvironment[{
+    TypeTheoryDefinition["girardOmega", Typed[Typed[q, "girardU" -> TypeUniverse[0]] |-> ForAll[{Typed[x, "girardU"]}, "girardSigma"[x][q] \[Implies] q[x]], ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]]],
+    TypeTheoryDefinition["girardDelta", Typed[Typed[S, ("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]] |-> ForAll[{Typed[q, "girardU" -> TypeUniverse[0]]}, S[q] \[Implies] q["girardTau"[S]]], (("girardU" -> TypeUniverse[0]) -> TypeUniverse[0]) -> TypeUniverse[0]]],
     TypeTheoryTheorem["girardDeltaOmega", "girardDelta"["girardOmega"],
         Function[{Typed[q, "girardU" -> TypeUniverse[0]], Typed[d, "girardOmega"[q]]},
             d["girardTau"["girardOmega"], "girardSigmaTauBackward"[q, "girardOmega",
@@ -212,9 +212,9 @@ hurkens = TypeTheoryEnvironment[unpacking, {
     ],
     TypeTheoryTheorem[GirardParadox, False,
         "girardDeltaOmega"[
-            Typed[y, "girardU"] |-> Not["girardDelta"["girardSigma"[y]]],
-            Function[{Typed[x, "girardU"], Typed[e, "girardSigma"[x][Typed[y, "girardU"] |-> Not["girardDelta"["girardSigma"[y]]]]], Typed[f, "girardDelta"["girardSigma"[x]]]},
-                f[Typed[y, "girardU"] |-> Not["girardDelta"["girardSigma"[y]]], e,
+            Typed[y, "girardU"] |-> !("girardDelta"["girardSigma"[y]]),
+            Function[{Typed[x, "girardU"], Typed[e, "girardSigma"[x][Typed[y, "girardU"] |-> !("girardDelta"["girardSigma"[y]])]], Typed[f, "girardDelta"["girardSigma"[x]]]},
+                f[Typed[y, "girardU"] |-> !("girardDelta"["girardSigma"[y]]), e,
                     Function[{Typed[r, "girardU" -> TypeUniverse[0]], Typed[h, "girardSigma"["girardTau"["girardSigma"[x]]][r]]},
                         f[Typed[y, "girardU"] |-> r["girardTau"["girardSigma"[y]]], "girardSigmaTauForward"[r, "girardSigma"[x], h]]
                     ]
@@ -233,19 +233,27 @@ hurkens = TypeTheoryEnvironment[unpacking, {
 The proof of `False` rests on nothing but the four axioms that put a product over Type into Type:
 
 ```wl
-TypeTheoryAxiomClosure[TypeTheoryTerm[GirardParadox, hurkens]]
+TypeTheoryAxiomClosure[TypeTheoryTerm[GirardParadox]]
 ```
 
 <!-- => <|"app" -> "Signature", "pi" -> "Signature", "lam" -> "Signature", "beta" -> "Proposition"|> -->
 
 Prop may quantify over itself, as the Church booleans on the page of [TypeUniverse]() do, because its proofs are all equal: a set of sets of propositions packed into a proposition cannot be unpacked again, which is what the paradox needs. That is also why a proposition may not eliminate into data, as the section *Choosing Between Two Proofs* shows.
 
-## A Registration That Lies
-
-A registration of an operation on natural numbers is trusted, as an axiom is: the kernel computes the operation on literals by the Wolfram Language and trusts that its definition computes the same. Here a definition that gives its first argument is registered as the greatest common divisor:
+[SetTypeTheoryEnvironment]() makes the prelude, which is consistent, the default again:
 
 ```wl
-lying = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+## A Registration That Lies
+
+A registration of an operation on natural numbers is trusted, as an axiom is: the kernel computes the operation on literals by the Wolfram Language and trusts that its definition computes the same. Here [TypeTheoryNaturalNumbers](), given the type, zero and successor of the natural numbers and an association of operations, registers a definition that gives its first argument as the greatest common divisor, `"GCD"`, and [SetTypeTheoryEnvironment]() makes the result the default:
+
+```wl
+SetTypeTheoryEnvironment[{
     TypeTheoryDefinition[FirstNumber, {Typed[m, Naturals], Typed[n, Naturals]} |-> m],
     TypeTheoryNaturalNumbers[Naturals, "zero", "successor", <|"GCD" -> FirstNumber|>]
 }]
@@ -256,15 +264,15 @@ lying = TypeTheoryEnvironment[{
 On literals the kernel computes the greatest common divisor, 1, and on a variable it unfolds the definition, which gives the variable:
 
 ```wl
-{WeakHeadNormalForm[TypeTheoryTerm[FirstNumber[2, 3], lying]], NormalForm[TypeTheoryTerm[Typed[x, Naturals] |-> FirstNumber[x, 3], lying]]}
+{WeakHeadNormalForm[TypeTheoryTerm[FirstNumber[2, 3]]], NormalForm[TypeTheoryTerm[Typed[x, Naturals] |-> FirstNumber[x, 3]]]}
 ```
 
 <!-- => {1, (x ∶ ℕ) ↦ x} -->
 
-So `FirstNumber[2, 3]` is 1 by computation and 2 by the definition, and `1 == 2` is a proof of `False`:
+So `FirstNumber[2, 3]` is 1 by computation and 2 by the definition, and $1 = 2$ is a proof of `False`:
 
 ```wl
-lied = TypeTheoryEnvironment[lying, {
+SetTypeTheoryEnvironment[{
     TypeTheoryTheorem[FirstIsIdentity, ForAll[{Typed[x, Naturals]}, FirstNumber[x, 3] == x], Typed[x, Naturals] |-> "equalityReflexivity"[x]],
     TypeTheoryTheorem[FirstIsOne, FirstNumber[2, 3] == 1, "equalityReflexivity"[1]],
     TypeTheoryTheorem[RegistrationParadox, False, "successorNotZero"[0]["equalitySymmetry"["successorInjectivity"["equalityTransitivity"["equalitySymmetry"[FirstIsOne], FirstIsIdentity[2]]]]]]
@@ -276,12 +284,20 @@ lied = TypeTheoryEnvironment[lying, {
 The proof rests on no axiom, but on the registration, which [TypeTheoryAxiomClosure]() names as one:
 
 ```wl
-TypeTheoryAxiomClosure[TypeTheoryTerm[RegistrationParadox, lied]]
+TypeTheoryAxiomClosure[TypeTheoryTerm[RegistrationParadox]]
 ```
 
 <!-- => <|FirstNumber -> "Registration"|> -->
 
 The kernel checks an addition, and the other operations with defining equations, against those equations when they are registered, and refuses one that fails them. An operation without them, as the greatest common divisor, it trusts, and the closure names its registration wherever a proof rests on it, unless it is the prelude's own.
+
+[SetTypeTheoryEnvironment]() makes the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Rewrite Rules and Univalence
 

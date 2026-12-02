@@ -26,28 +26,28 @@ RelatedTutorials: [ThePrelude, RulesAndComputation]
 
 | role | computes |
 | --- | --- |
-| `"Addition"` | *m* + *n* |
-| `"Subtraction"` | *m* - *n*, or 0 when *n* is larger |
-| `"Multiplication"` | *m* *n* |
-| `"Power"` | *m*^*n*, with 0^0 = 1 |
+| `"Addition"` | $m + n$ |
+| `"Subtraction"` | $m - n$, or 0 when *n* is larger |
+| `"Multiplication"` | $m \cdot n$ |
+| `"Power"` | $m^n$, with $0^0 = 1$ |
 | `"Quotient"` | <code>[Quotient]()[*m*, *n*]</code>, or 0 when *n* is 0 |
 | `"Remainder"` | <code>[Mod]()[*m*, *n*]</code>, or *m* when *n* is 0 |
 | `"GCD"` | <code>[GCD]()[*m*, *n*]</code> |
-| `"Log2"` | the largest *k* with 2^*k* ≤ *n*, or 0 when *n* is 0 |
+| `"Log2"` | the largest *k* with $2^k \le n$, or 0 when *n* is 0 |
 | `"BitAnd"`, `"BitOr"`, `"BitXor"` | <code>[BitAnd]()[*m*, *n*]</code>, <code>[BitOr]()[*m*, *n*]</code>, <code>[BitXor]()[*m*, *n*]</code> |
-| `"ShiftLeft"`, `"ShiftRight"` | *m* 2^*n*, and <code>[Quotient]()[*m*, 2^*n*]</code> |
-| `"Equal"`, `"LessEqual"` | whether *m* = *n*, and whether *m* ≤ *n*, as a Boolean |
+| `"ShiftLeft"`, `"ShiftRight"` | $m \cdot 2^n$, and <code>[Quotient]()[*m*, 2^*n*]</code> |
+| `"Equal"`, `"LessEqual"` | whether $m = n$, and whether $m \le n$, as a Boolean |
 
 - The operations are total: a subtraction and a predecessor stop at 0, a quotient by 0 is 0, and a remainder by 0 is the dividend. An operation of a role must be a definition or an axiom without universe parameters, of type <code>*type* → *type* → *type*</code>, <code>*type* → *type*</code> for `"Log2"`, and <code>*type* → *type* → *B*</code> for `"Equal"` and `"LessEqual"`, where *B* is an inductive type with two constructors without fields, false and then true, as [Booleans]() is.
-- An operation whose role has defining equations, addition, multiplication, power, subtraction, equality, order, quotient and remainder, is checked against them by computation for variables when it is registered: an addition must satisfy `t + zero == t` and `t + successor[s] == successor[t + s]`, and a quotient and a remainder their recursion on the dividend. An operation that fails them is refused, but a quotient or a remainder is accepted and trusted, as one defined by well-founded recursion, which does not meet them by computation, has to be. The kernel trusts that an operation it does not check computes what its role says, and [TypeTheoryAxiomClosure]() names such a registration, `"Registration"`, wherever a term rests on it: an operation that computes something else makes the environment inconsistent. An axiom registered for a role computes on literals though it has no value.
-- An operation computes on arguments that compute to literals, and unfolds otherwise. Powers and left shifts by 2^24 or more unfold.
-- An environment registers its natural numbers once. A later registration of the same *type*, *zero* and *successor* adds operations. The prelude registers [NonNegativeIntegers]() with [Plus](), [Subtract](), [Times]() and [Power](), and with the Boolean comparisons `"equal"` and `"lessEqual"`, through which `"naturalNumberEqualityDecidable"` and `"lessEqualDecidable"` decide literals in one step; <code>[Information]()[*env*, "NaturalNumbers"]</code> lists the operations of an environment.
+- An operation whose role has defining equations, addition, multiplication, power, subtraction, equality, order, quotient and remainder, is checked against them by computation for variables when it is registered: an addition must satisfy $t + \mathit{zero} = t$ and $t + \mathit{successor}(s) = \mathit{successor}(t + s)$, and a quotient and a remainder their recursion on the dividend. An operation that fails them is refused, but a quotient or a remainder is accepted and trusted, as one defined by well-founded recursion, which does not meet them by computation, has to be. The kernel trusts that an operation it does not check computes what its role says, and [TypeTheoryAxiomClosure]() names such a registration, `"Registration"`, wherever a term rests on it: an operation that computes something else makes the environment inconsistent. An axiom registered for a role computes on literals though it has no value.
+- An operation computes on arguments that compute to literals, and unfolds otherwise. Powers and left shifts by $2^{24}$ or more unfold.
+- An environment registers its natural numbers once. A later registration of the same *type*, *zero* and *successor* adds operations. The prelude registers [Naturals]() with [Plus](), [Subtract](), [Times]() and [Power](), and with the Boolean comparisons `"equal"` and `"lessEqual"`, through which `"naturalNumberEqualityDecidable"` and `"lessEqualDecidable"` decide literals in one step; <code>[Information]()[*env*, "NaturalNumbers"]</code> lists the operations of an environment.
 - Natural numbers of your own go in an environment built on the empty one, <code>[TypeTheoryEnvironment]()[]</code>.
 - In a notebook, the zero of the registered natural numbers shows as `0`, and the successor of *n* as <code>*n* + 1</code>.
 
 ## Basic Examples
 
-The prelude registers [NonNegativeIntegers]() as its natural numbers, so literals are natural numbers:
+The prelude registers [Naturals]() as its natural numbers, so literals are natural numbers:
 
 ```wl
 TypeTheoryType[3]
@@ -67,7 +67,7 @@ WeakHeadNormalForm[TypeTheoryTerm[2^64 - 1]]
 
 ---
 
-Natural numbers of your own:
+Natural numbers of your own, in an environment built on the empty one, <code>[TypeTheoryEnvironment]()[]</code>, since the prelude has its own:
 
 ```wl
 unary = TypeTheoryEnvironment[TypeTheoryEnvironment[], {
@@ -165,7 +165,7 @@ WeakHeadNormalForm[TypeTheoryTerm[UnaryMultiplication[123456789, 987654321], ari
 
 ---
 
-An operation added to the prelude's: the left shift, *m* 2^*n*, registered by the alias [Naturals]():
+An operation added to the prelude's: the left shift, $m \cdot 2^n$, registered by the alias [Naturals]():
 
 ```wl
 shifted = TypeTheoryEnvironment[{
@@ -263,7 +263,7 @@ TypeTheoryProof[3 - 5 == 0, {"Reflexivity"}]
 
 ---
 
-And 0^0 is 1:
+And $0^0$ is 1:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[0^0]]
@@ -344,7 +344,7 @@ TypeTheoryAxiomClosure[TypeTheoryTerm[FirstNumber[2, 3], trusted]]
 An operation must have the type of its role:
 
 ```wl
-TypeTheoryEnvironment[{TypeTheoryNaturalNumbers[NonNegativeIntegers, "zero", "successor", <|"Quotient" -> NaturalNumberPredecessor|>]}]
+TypeTheoryEnvironment[{TypeTheoryNaturalNumbers[Naturals, "zero", "successor", <|"Quotient" -> NaturalNumberPredecessor|>]}]
 ```
 
 <!-- => Failure["InvalidNaturalNumberOperation", ...] -->

@@ -53,7 +53,7 @@ NormalForm[TypeTheoryTerm[ExpressionEvaluate[Sin[0]]]]
 
 ---
 
-A condition in a rule tests the value of its test:
+[TypeTheoryFormalize]() with `"Meaning" -> "Rules"` gives the rules of a symbol, its [DownValues](), as a definition that rewrites expressions, and [Last]() takes it from the list of declarations. A condition in a rule tests the value of its test:
 
 ```wl
 positive[x_ /; x > 0] := x;
@@ -67,7 +67,7 @@ Last[TypeTheoryFormalize[positive, "Meaning" -> "Rules"]]
 The test of a condition is a Boolean, whether the value is [True]():
 
 ```wl
-TypeTheoryType[SameQ[ExpressionEvaluate[1 > 0], True]]
+TypeTheoryType[ExpressionEvaluate[1 > 0] === True]
 ```
 
 <!-- => 𝔹 -->
@@ -85,11 +85,11 @@ Last[TypeTheoryFormalize[halved, "Meaning" -> "Rules"]]
 
 ---
 
-The rules of `positive` in an environment:
+The rules of `positive` added to the default environment:
 
 ```wl
 positive[x_ /; x > 0] := x;
-positives = TypeTheoryEnvironment[TypeTheoryFormalize[positive, "Meaning" -> "Rules"]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[positive, "Meaning" -> "Rules"]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -97,7 +97,7 @@ positives = TypeTheoryEnvironment[TypeTheoryFormalize[positive, "Meaning" -> "Ru
 They take an expression to the option of the expression it rewrites to:
 
 ```wl
-TypeTheoryType["DownValues[positive]", positives]
+TypeTheoryType["DownValues[positive]"]
 ```
 
 <!-- => Expressions → Option[Expressions] -->
@@ -105,10 +105,18 @@ TypeTheoryType["DownValues[positive]", positives]
 An expression with two arguments does not match the pattern, so the kernel computes that no rule applies without the test:
 
 ```wl
-NormalForm[TypeTheoryTerm["DownValues[positive]"[positive[1, 2]], positives]]
+NormalForm[TypeTheoryTerm["DownValues[positive]"[positive[1, 2]]]]
 ```
 
 <!-- => none ∶ Option[Expressions] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -189,7 +197,7 @@ NormalForm[TypeTheoryTerm[ExpressionEvaluate[1 + 2]]]
 The value is an expression, not a natural number:
 
 ```wl
-TypeTheoryType[Typed[ExpressionEvaluate[3], NonNegativeIntegers]]
+TypeTheoryType[Typed[ExpressionEvaluate[3], Naturals]]
 ```
 
 <!-- => Failure["TypeMismatch", ...] -->

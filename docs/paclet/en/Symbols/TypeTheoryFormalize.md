@@ -37,25 +37,25 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - The axiom's `"Annotation"` says why its definitions are not read, as `<|"NotRead" -> tag, "Message" -> sentence|>`, and <code>[Information]()[*environment*, "Annotations"]</code> lists it. The tag is `"Call"` for a call of a function with no meaning in the environment, `"Pattern"` for a pattern with no counterpart, `"Form"` for a part of the body with none, `"Recursion"` for a recursion that is not read, `"Definitions"` for several definitions that are no recursion and no chain of conditions, `"Type"` for a value read that does not type, and `"Lowering"` where the compiler does not lower the definitions.
 - The option `"Type" -> type` gives the type the constant must have, and <code>[TypeTheoryFormalize]()[[Typed]()[*symbol*, *type*], ...]</code> is the same: a definition is checked against it, and where none checks, the axiom takes it. Without it, an axiom's type is `Expressions -> ... -> Expressions`, one [Expressions]() for each argument, [Expressions]() being the type of any Wolfram Language expression: the inductive type of expressions of the prelude, and an axiom, declared with the coercions of the environment's numbers into it, where the environment lacks it, as the constructive environment does.
 - The strings are [Strings](): [StringReverse]() has the signature `Strings -> Strings`, [StringLength]() `Strings -> ℕ` and [StringJoin]() `Strings -> Strings -> Strings`. In the prelude, which has [Strings](), a string literal is the string it is. Where the environment has no [Strings](), as the constructive one, [Strings]() is declared as an axiom where a definition needs it, and a string literal `"abc"` is a constant of it, named by its [InputForm]() and declared with the definition that uses it.
-- A built-in that a body calls is declared by its signature, where the environment does not declare it already: precise where the built-in allows, as [Simplify]() with the type ∀ A, A → A, and over [Expressions]() otherwise, as [D]() with `Expressions -> Expressions -> Expressions` and [Sqrt]() with `Expressions -> Expressions`. The numbers of the environment go into [Expressions]() by coercions. No equation about a built-in is assumed.
-- In an environment of the machine integers, [TypeTheoryEnvironment]()`["Machine"]` or one that extends it, the meaning is `"Compiled"`: the function that the compiler's typed entry of *symbol* computes. The compiler's `TypedSignatures` gives the types of the parameters and the result, `"Int64"` read as `"Integer64"` and `"Bool"` as `"Boolean"`, and the typed body, one statement for each step the C takes. A sum or a product is `"machinePlus"` or `"machineTimes"` of the integers of its arguments, `n["integer"]` for a machine integer `n`: the machine result of the exact one, `"machineResult"[x + y]`. A machine result computes the exact integer first, so that a machine value holds one number, not the expression it came from, and a step of the meaning is computed once however long the code ran before it. A call of three numbers or more is the pairwise steps in order, so that `a + b + c` leaves where `a + b` overflows, as the C does. [Quotient]() and [Mod]() are `"machineQuotient"` and `"machineMod"`, rounded down as the integers' and leaving with `Failure["DivideByZero", <||>]` by 0, and the quotient also at -2^63 / -1, as the C does. A comparison is a Boolean of the integers' order or equality, [If]() is `"machineIf"` of the test, [And]() and [Or]() of tests are the `If`s the compiler writes for them, so that the second test is computed only where the first leaves the value open, and a call of another function with a typed entry is that function, formalized and declared first.
+- A built-in that a body calls is declared by its signature, where the environment does not declare it already: precise where the built-in allows, as [Simplify]() with the type $\forall A, A \to A$, and over [Expressions]() otherwise, as [D]() with `Expressions -> Expressions -> Expressions` and [Sqrt]() with `Expressions -> Expressions`. The numbers of the environment go into [Expressions]() by coercions. No equation about a built-in is assumed.
+- In an environment of the machine integers, [TypeTheoryEnvironment]()`["Machine"]` or one that extends it, the meaning is `"Compiled"`: the function that the compiler's typed entry of *symbol* computes. The compiler's `TypedSignatures` gives the types of the parameters and the result, `"Int64"` read as `"Integer64"` and `"Bool"` as `"Boolean"`, and the typed body, one statement for each step the C takes. A sum or a product is `"machinePlus"` or `"machineTimes"` of the integers of its arguments, `n["integer"]` for a machine integer `n`: the machine result of the exact one, `"machineResult"[x + y]`. A machine result computes the exact integer first, so that a machine value holds one number, not the expression it came from, and a step of the meaning is computed once however long the code ran before it. A call of three numbers or more is the pairwise steps in order, so that `a + b + c` leaves where `a + b` overflows, as the C does. [Quotient]() and [Mod]() are `"machineQuotient"` and `"machineMod"`, rounded down as the integers' and leaving with `Failure["DivideByZero", <||>]` by 0, and the quotient also at $-2^{63} / -1$, as the C does. A comparison is a Boolean of the integers' order or equality, [If]() is `"machineIf"` of the test, [And]() and [Or]() of tests are the `If`s the compiler writes for them, so that the second test is computed only where the first leaves the value open, and a call of another function with a typed entry is that function, formalized and declared first.
 - A step that may leave continues by `"confirmBind"`, so the value is of `"Integer64" | Failure`: the result, or `Failure["IntegerOverflow", <||>]` where the typed code leaves, and the Wolfram Language's generic code computes the call exactly instead. The checks of the recursion level are not part of the meaning, but a function that calls itself takes first the levels its recursion may use, a natural number: each call of itself is one, and where none is left it leaves with `Failure["RecursionLimit", <||>]`, as a typed entry leaves where its recursion passes its bound. A function that calls such a function takes the levels too, and passes them on.
 - An [If]() whose branch sets a local gives the locals back: its value is the locals its branches set, each branch as it leaves them and a local a branch does not set as it was, and the function goes on with them. The compiler keeps such a local lazily, its value in the C local, and the meaning reads it as a local.
 - A [While]() of typed code is a constant of its own, `"While[symbol]"`, and `"While[symbol, k]"` for the *k*-th of a function, so that a proof can state what the loop keeps. Typed code puts no bound on a loop, and a definition must end, so the loop is a recursion on fuel, a natural number, the iterations it may take: its arguments are the fuel, the locals it reads and the locals its test or its body set, and its value is the pair of the locals it sets. A function with a loop takes the fuel after the levels and passes it to each of its loops and to the functions it calls. Out of fuel, the value is `Failure["OutOfFuel", <||>]`, which is no leave of the typed code: it says the meaning was given too few iterations, so a theorem about a loop holds of all fuel from some on, and of a run that nothing aborts. A local set outside a loop is its new value from there on.
 - Functions that call each other are one recursion on the levels: the constant `"Recursion[f, g]"`, named by the functions in the order of their names, is the tuple of them, and each function is its part of it. With no level each leaves with `Failure["RecursionLimit", <||>]`, and with one more each is its body, whose call of a function of the group is that function's part of the tuple at the level below. So every call of one of them is a level, as compiled code counts them: recursion of one function and of two that call each other decline at the same depth, past 4096 levels. A call of the function itself as its last step is the exception in compiled code, where it uses no level and never declines, while such calls between two functions do; the meaning counts a level for every call, and the levels are a variable of a theorem, which holds of both.
 - A loop that calls its function, in its test or its body, takes one more argument after the fuel: the function at the level below, of the function's own type, or the tuple at the level below where functions call each other, which the function passes to it from its recursion on the levels. A call of the function in the loop is a call of that argument, so a theorem about the loop says what it takes the argument to compute, and the induction on the levels gives it.
-- A [Do]() with an iterator is the [While]() the compiler writes for it: the end and the step of its range are locals it reads, and its counter is the last local it sets. The compiler keeps the iterator's symbol, which the `Do` localizes, in step with the counter, and the meaning reads the symbol as a local that each round sets from the counter. The counter's step is the machine's sum, so a `Do` whose range ends at the largest machine integer leaves after its last round, where the Wolfram Language's finishes: a theorem about a `Do` carries that the end and the step add up below 2^63. A range over the elements of a list is not read, and a body that sets its iterator gives `"UnmodeledOperation"`.
-- A vector of typed code, `"PackedArray"::["Integer64", 1]` or `"PackedArray"::["Real64", 1]`, is a `"PackedArray"[A, 1]`: a list whose length a machine integer holds, a subtype of the lists `{A}`, `a["list"]` its list. Its type is given with the function, <code>[Typed]()[*f*, {*types*} -> *result*]</code>, in the compiler's names or the environment's, since an argument `x_List` says none. [Length]() is `"arrayLength"`, which never leaves; a[[i]] is `"arrayPart"`, from 1, or below 0 from the end, and a part that is not there leaves with `Failure["PartRange", <||>]`; [Take]() is `"arrayTake"`, with the same leave for more than there is; [ConstantArray]() is `"arrayConstant"`, leaving with `Failure["Range", <||>]` for a negative length; [Total]() of machine integers is `"arrayTotal"`, the machine's sums from 0, left to right, leaving where one does. a[[i]] = v sets the local `a` to the array with the part set, `"arraySetPart"`, so a loop that sets parts carries the array in its state. A loop over the parts, `While[i <= Length[v], ...; i = i + 1]`, computes for every vector whose length and one more are machine integers: its counter passes the last part as `Length[v] + 1`, which leaves where the length is 2^63 - 1, so a theorem about such a loop has the condition `Length[v["list"]] + 1 < 2^63`. Whether an allocation fails depends on the machine, not on the values, and is not part of the meaning: the library proves that these operations leave by a part that is not there alone (`"arraySetPartLeave"`, `"arrayTakeLeave"`), that a part set keeps the length and Take gives the length asked for (`"arraySetPartLength"`, `"arrayTakeLength"`).
+- A [Do]() with an iterator is the [While]() the compiler writes for it: the end and the step of its range are locals it reads, and its counter is the last local it sets. The compiler keeps the iterator's symbol, which the `Do` localizes, in step with the counter, and the meaning reads the symbol as a local that each round sets from the counter. The counter's step is the machine's sum, so a `Do` whose range ends at the largest machine integer leaves after its last round, where the Wolfram Language's finishes: a theorem about a `Do` carries that the end and the step add up below $2^{63}$. A range over the elements of a list is not read, and a body that sets its iterator gives `"UnmodeledOperation"`.
+- A vector of typed code, `"PackedArray"::["Integer64", 1]` or `"PackedArray"::["Real64", 1]`, is a `"PackedArray"[A, 1]`: a list whose length a machine integer holds, a subtype of the lists `{A}`, `a["list"]` its list. Its type is given with the function, <code>[Typed]()[*f*, {*types*} -> *result*]</code>, in the compiler's names or the environment's, since an argument `x_List` says none. [Length]() is `"arrayLength"`, which never leaves; a[[i]] is `"arrayPart"`, from 1, or below 0 from the end, and a part that is not there leaves with `Failure["PartRange", <||>]`; [Take]() is `"arrayTake"`, with the same leave for more than there is; [ConstantArray]() is `"arrayConstant"`, leaving with `Failure["Range", <||>]` for a negative length; [Total]() of machine integers is `"arrayTotal"`, the machine's sums from 0, left to right, leaving where one does. a[[i]] = v sets the local `a` to the array with the part set, `"arraySetPart"`, so a loop that sets parts carries the array in its state. A loop over the parts, `While[i <= Length[v], ...; i = i + 1]`, computes for every vector whose length and one more are machine integers: its counter passes the last part as `Length[v] + 1`, which leaves where the length is $2^{63} - 1$, so a theorem about such a loop has the condition `Length[v["list"]] + 1 < 2^63`. Whether an allocation fails depends on the machine, not on the values, and is not part of the meaning: the library proves that these operations leave by a part that is not there alone (`"arraySetPartLeave"`, `"arrayTakeLeave"`), that a part set keeps the length and Take gives the length asked for (`"arraySetPartLength"`, `"arrayTakeLength"`).
 - A matrix of typed code, `"PackedArray"::["Integer64", 2]`, is made inside a function by [Partition]() of a vector and is never an argument or a result; it is a `"PackedArray"[A, 2]`, which keeps its columns, `m["columns"]`, and its rows, `m["rows"]`, each as long as the columns. Partition is `"matrixOfPartition"`, leaving with `Failure["Range", <||>]` for a count below 1; [Length]() is `"matrixLength"`, the rows, which never leaves; m[[i]] is `"matrixRow"`, a vector, and m[[i, j]] is `"matrixPart"`, each index counted as for a vector. Typed code has no arrays of a rank above 2, and a type of one is refused with a [Failure]() tagged `"UnmodeledType"` naming it.
-- Typed code on machine reals is read in [TypeTheoryEnvironment]()`["MachineReals"]`, the rationals with the machine integers and the reals. <code>[TypeTheoryFormalize]()[*f*, "Machine"]</code> reads such code there by itself; an environment given as a value is taken as it is, and one without the reals gives a [Failure]() tagged `"NoMachineReals"`. An argument `x_Real` is a `"Real64"`, a rational that binary64 represents, and `x["rational"]` is its value. A sum, a difference and a product are `"real64Plus"`, `"real64Subtract"` and `"real64Times"` of the values: the result of the exact one, the machine real nearest it, ties to even. A quotient is the two steps the compiler writes for it, `"real64Reciprocal"` of the divisor and a product, as the Wolfram Language divides machine reals. A machine integer in an operation with a real is first made a real, `"real64OfInteger"`, which rounds past 2^53. An order of reals is the rationals', a Boolean, and [Equal]() is `"real64EqualQ"`, within 2^-46 of the larger; an order of a machine integer with a real leaves with `Failure["Range", <||>]` past 2^53. [Round](), [Floor](), [Ceiling]() and [IntegerPart]() give a machine integer, `Round` half to even; [Abs](), [Minus](), [N]() and [Sqrt]() are read too. A real to an integer power, `x^n` of a constant or a machine integer *n*, is `"real64IntegerPower"`: the products Wolfram 15 rounds one by one, in the order of the exponent's bits from the top, and 1 / x^-n for a negative *n*.
-- A real operation leaves where compiled code declines: `Failure["NotFinite", <||>]` for a result past the largest real or a division by 0., `Failure["Underflow", <||>]` for a product or a reciprocal whose result is not 0 and below 2^-1022, `Failure["Domain", <||>]` for the square root of a negative number or 0.^0, `Failure["Range", <||>]` for an exponent from 2^31 in size, and `Failure["IntegerOverflow", <||>]` for a whole number from 9*10^18 on. A power is checked once, on its final value, as typed code checks it, so 10.^-400 leaves with `"Underflow"`, the reciprocal of a power past the largest real. These edges were run as compiled code against the evaluator on arm64 and on x86-64 (`scripts/machine_real_checks.wl`), with the same results.
-- The rounding `"real64Result"`, the whole number below a rational and the square root are axioms with an `"Implementation"`: the Wolfram Language computes them, with <code>[NormalForm]()[*term*, "Implementations" -> True]</code>, and the kernel never does, so [TypeTheoryAxiomClosure]() of a theorem about real code names them. The specification of the rounding is a fourth axiom, the proposition `"real64ResultNearest"`: from 2^1024 - 2^970 on the leave, and below it a machine real that none is nearer than, the even one of two as near. `"real64PlusCommutativity"` and `"real64TimesCommutativity"` are theorems. `"real64NearestQ"` is the Boolean the kernel computes for a rational and a machine real *m* 2^*a* / 2^*b*, whether the real is the rounding of the rational, so that a value the Wolfram Language computed is one the kernel can check; `scripts/real64_nearest_grid.wl` holds it to the machine's own arithmetic. The model has no NaN and no infinity, since typed code leaves before it holds one, and it takes -0. for 0: a theorem states the equality of numbers.
+- Typed code on machine reals is read in [TypeTheoryEnvironment]()`["MachineReals"]`, the rationals with the machine integers and the reals. <code>[TypeTheoryFormalize]()[*f*, "Machine"]</code> reads such code there by itself; an environment given as a value is taken as it is, and one without the reals gives a [Failure]() tagged `"NoMachineReals"`. An argument `x_Real` is a `"Real64"`, a rational that binary64 represents, and `x["rational"]` is its value. A sum, a difference and a product are `"real64Plus"`, `"real64Subtract"` and `"real64Times"` of the values: the result of the exact one, the machine real nearest it, ties to even. A quotient is the two steps the compiler writes for it, `"real64Reciprocal"` of the divisor and a product, as the Wolfram Language divides machine reals. A machine integer in an operation with a real is first made a real, `"real64OfInteger"`, which rounds past $2^{53}$. An order of reals is the rationals', a Boolean, and [Equal]() is `"real64EqualQ"`, within $2^{-46}$ of the larger; an order of a machine integer with a real leaves with `Failure["Range", <||>]` past $2^{53}$. [Round](), [Floor](), [Ceiling]() and [IntegerPart]() give a machine integer, `Round` half to even; [Abs](), [Minus](), [N]() and [Sqrt]() are read too. A real to an integer power, `x^n` of a constant or a machine integer *n*, is `"real64IntegerPower"`: the products Wolfram 15 rounds one by one, in the order of the exponent's bits from the top, and $1 / x^{-n}$ for a negative $n$.
+- A real operation leaves where compiled code declines: `Failure["NotFinite", <||>]` for a result past the largest real or a division by 0., `Failure["Underflow", <||>]` for a product or a reciprocal whose result is not 0 and below $2^{-1022}$, `Failure["Domain", <||>]` for the square root of a negative number or `0.^0`, `Failure["Range", <||>]` for an exponent from $2^{31}$ in size, and `Failure["IntegerOverflow", <||>]` for a whole number from $9 \cdot 10^{18}$ on. A power is checked once, on its final value, as typed code checks it, so `10.^-400` leaves with `"Underflow"`, the reciprocal of a power past the largest real. These edges were run as compiled code against the evaluator on arm64 and on x86-64 (`scripts/machine_real_checks.wl`), with the same results.
+- The rounding `"real64Result"`, the whole number below a rational and the square root are axioms with an `"Implementation"`: the Wolfram Language computes them, with <code>[NormalForm]()[*term*, "Implementations" -> True]</code>, and the kernel never does, so [TypeTheoryAxiomClosure]() of a theorem about real code names them. The specification of the rounding is a fourth axiom, the proposition `"real64ResultNearest"`: from $2^{1024} - 2^{970}$ on the leave, and below it a machine real that none is nearer than, the even one of two as near. `"real64PlusCommutativity"` and `"real64TimesCommutativity"` are theorems. `"real64NearestQ"` is the Boolean the kernel computes for a rational and a machine real $m \cdot 2^a / 2^b$, whether the real is the rounding of the rational, so that a value the Wolfram Language computed is one the kernel can check; `scripts/real64_nearest_grid.wl` holds it to the machine's own arithmetic. The model has no NaN and no infinity, since typed code leaves before it holds one, and it takes -0. for 0: a theorem states the equality of numbers.
 - The compiled meaning needs one definition and the types of its arguments: `x_Integer` and `x_Real` say their own, and others are given with the function. It gives a [Failure]() tagged `"NoTypedEntry"` otherwise, saying to give the types, or where the compiler gives no typed entry, as for [Total]() of machine reals; `"TypedResult"` for a result given that is not the one the compiler finds, `"TypedArguments"` for a number of types other than the arguments', and `"TypedSignature"` for types not written {*types*} -> *result*. Typed code with a machine real in an environment without the reals gives `"NoMachineReals"`, a type other than the machine integers, the machine reals, the Booleans and their vectors `"UnmodeledType"`, a step the model does not have yet, as a loop in a branch of an [If](), `"UnmodeledOperation"`, and `"Meaning" -> "Compiled"` in an environment without the machine integers `"NoMachineIntegers"`.
 - The option `"Meaning"` is `"Function"`, the default outside the machine environment, for a constant that is the function *symbol* computes, `"Compiled"` for what its compiled code computes, or `"Rules"` for its rules, its [DownValues](), as a rewriting of expressions: the definition named `"DownValues[symbol]"` gives the expression that an expression rewrites to by the first rule that matches it, and `"none"` where none does and the expression stays as it is. The rules are terms of an environment with the Wolfram Language's expressions and matches, the prelude or one that extends it, as the integers do; another, such as the constructive environment, gives a [Failure]() tagged `"RulesEnvironment"`.
 - The rules are [MatchFirst]() of the [MatchSum]() of the matches of the rules, in the order the Wolfram Language tries them. The left side of each rule is translated from its pattern: the lengths and parts of the expression by [Length](), [Arguments]() and [MatchPart](), its heads and literals by [SameQ](), sequences by every split, an [Orderless]() head by every order, alternatives by [MatchSum](), exceptions by [MatchQ](), and conditions by [SameQ]() of their [ExpressionEvaluate]() and `True`. The right side is quoted as it is, its pattern variables the parts they match, whatever it calls: the rules give one step of evaluation. The tutorial *Patterns and Rewriting* goes through every pattern.
 - The atoms of the rules are data of the type [Atoms](), which nothing declares, so the kernel computes every test but a condition or a pattern test, which only the Wolfram Language evaluates.
 - [KeyValuePattern]() does not translate, as an [Association]() is an atom, and gives a [Failure]() tagged `"Untranslatable"`.
-- The result is a list of declarations, to extend an environment with: <code>[TypeTheoryEnvironment]()[*environment*, [TypeTheoryFormalize]()[*symbol*, *environment*]]</code>.
+- The result is a list of declarations, to extend an environment with: <code>[TypeTheoryEnvironment]()[*environment*, [TypeTheoryFormalize]()[*symbol*, *environment*]]</code>, or the default environment, and make the result the default, with <code>[SetTypeTheoryEnvironment]()[[TypeTheoryFormalize]()[*symbol*]]</code>.
 
 ## Basic Examples
 
@@ -100,11 +100,11 @@ Information[TypeTheoryEnvironment[TypeTheoryFormalize[framed]], "Annotations"]
 
 ## Scope
 
-A function formalized:
+A function formalized and added to the default environment:
 
 ```wl
 twice[x_] := 2 x;
-doubling = TypeTheoryEnvironment[TypeTheoryFormalize[twice]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[twice]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -112,7 +112,7 @@ doubling = TypeTheoryEnvironment[TypeTheoryFormalize[twice]]
 Its type:
 
 ```wl
-TypeTheoryType[twice, doubling]
+TypeTheoryType[twice]
 ```
 
 <!-- => ℕ → ℕ -->
@@ -120,51 +120,105 @@ TypeTheoryType[twice, doubling]
 The kernel computes it:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[twice[21], doubling]]
+WeakHeadNormalForm[TypeTheoryTerm[twice[21]]]
 ```
 
 <!-- => 42 -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ---
+
+Make the integers the default:
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
 
 A function that calls another is formalized after it:
 
 ```wl
 square[x_Integer] := x^2 + 1;
 next[x_Integer] := square[x] + 1;
-TypeTheoryFormalize[next, "Integers"]
+TypeTheoryFormalize[next]
 ```
 
 <!-- => {definition square := (x ∶ ℤ) ↦ x^2 + 1, definition next := (x ∶ ℤ) ↦ square[x] + 1} -->
 
+Extend the default with the declarations:
+
 ```wl
-formalized = TypeTheoryEnvironment["Integers", TypeTheoryFormalize[next, "Integers"]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[next]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 376 constants -->
 
+The function's type:
+
 ```wl
-TypeTheoryType[next, formalized]
+TypeTheoryType[next]
 ```
 
 <!-- => ℤ → ℤ -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ---
 
-A function of strings is a definition over [Strings](). The constructive environment has no strings, so [Strings]() is declared with it, and a string literal is a constant of it:
+A function of strings is a definition over [Strings](). Make the constructive environment, which has no strings, the default:
+
+```wl
+SetTypeTheoryEnvironment["Constructive"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 157 constants -->
+
+[Strings]() is declared with the function, and a string literal is a constant of it:
 
 ```wl
 greeting[s_] := StringJoin["Hello, ", s];
-TypeTheoryFormalize[greeting, "Constructive"]
+TypeTheoryFormalize[greeting]
 ```
 
 <!-- => {axiom Strings : Type, axiom StringJoin : Strings → Strings → Strings, axiom "Hello, " : Strings, definition greeting := s ↦ "Hello, " <> s} -->
 
+Extend the default with the declarations:
+
 ```wl
-TypeTheoryType[greeting, TypeTheoryEnvironment["Constructive", TypeTheoryFormalize[greeting, "Constructive"]]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[greeting]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 161 constants -->
+
+The function's type:
+
+```wl
+TypeTheoryType[greeting]
 ```
 
 <!-- => Strings → Strings -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -201,12 +255,12 @@ TypeTheoryFormalize[derivative]
 
 ---
 
-Structural recursion on a list is a definition by the recursor of lists:
+Structural recursion on a list is a definition by the recursor of lists, added here to the default environment:
 
 ```wl
 size[{}] = 0;
 size[{x_, rest___}] := 1 + size[{rest}];
-sized = TypeTheoryEnvironment[TypeTheoryFormalize[size]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[size]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -214,7 +268,7 @@ sized = TypeTheoryEnvironment[TypeTheoryFormalize[size]]
 Its elements are of any type:
 
 ```wl
-TypeTheoryType[size, sized]
+TypeTheoryType[size]
 ```
 
 <!-- => ∀_{elementType∶Type u} {elementType} → ℕ -->
@@ -222,66 +276,98 @@ TypeTheoryType[size, sized]
 It computes:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[size[{4, 5, 6}], sized]]
+WeakHeadNormalForm[TypeTheoryTerm[size[{4, 5, 6}]]]
 ```
 
 <!-- => 3 -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ---
 
-A factorial is a definition by the recursor of the natural numbers:
+A factorial is a definition by the recursor of the natural numbers, added here to the default environment:
 
 ```wl
 fact[0] = 1;
 fact[n_] := n fact[n - 1];
-facts = TypeTheoryEnvironment[TypeTheoryFormalize[fact]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[fact]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
+Its type:
+
 ```wl
-TypeTheoryType[fact, facts]
+TypeTheoryType[fact]
 ```
 
 <!-- => ℕ → ℕ -->
 
+The kernel computes it:
+
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[fact[5], facts]]
+WeakHeadNormalForm[TypeTheoryTerm[fact[5]]]
 ```
 
 <!-- => 120 -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ---
 
-An argument passed on unchanged in the recursive call is an argument outside the recursion:
+An argument passed on unchanged in the recursive call is an argument outside the recursion. The function, added to the default environment:
 
 ```wl
 power[x_, 0] = 1;
 power[x_, n_] := x power[x, n - 1];
-powers = TypeTheoryEnvironment[TypeTheoryFormalize[power]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[power]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
+Its type:
+
 ```wl
-TypeTheoryType[power, powers]
+TypeTheoryType[power]
 ```
 
 <!-- => ℕ → ℕ → ℕ -->
 
+The kernel computes it:
+
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[power[2, 10], powers]]
+WeakHeadNormalForm[TypeTheoryTerm[power[2, 10]]]
 ```
 
 <!-- => 1024 -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ---
 
-[If]() is the decision of its condition, a definition of the prelude:
+[If]() is the decision of its condition, a definition of the prelude. The option `"Type"` gives the function a type on the natural numbers, which the prelude has, in place of the integers its pattern `_Integer` names:
 
 ```wl
 clamp[x_Integer] := If[x <= 3, x, 3];
-TypeTheoryFormalize[clamp, "Type" -> NonNegativeIntegers -> NonNegativeIntegers]
+TypeTheoryFormalize[clamp, "Type" -> Naturals -> Naturals]
 ```
 
 <!-- => {definition clamp : ℕ → ℕ := x ↦ If[x <= 3, x, 3]} -->
@@ -290,47 +376,73 @@ The constructive environment has no [If](), so it is declared with the definitio
 
 ```wl
 clamp[x_Integer] := If[x <= 3, x, 3];
-TypeTheoryFormalize[clamp, "Constructive", "Type" -> NonNegativeIntegers -> NonNegativeIntegers]
+TypeTheoryFormalize[clamp, "Constructive", "Type" -> Naturals -> Naturals]
 ```
 
 <!-- => {definition If := {A∶Type u} (condition∶Prop) [decision∶Decidable[condition]] (a∶A) (b∶A) ↦ (Decidable_rec)[(d∶Decidable[condition]) ↦ A, (h∶¬condition) ↦ b, (h∶condition) ↦ a, decision], definition clamp : ℕ → ℕ := x ↦ If[x <= 3, x, 3]} -->
 
-The kernel computes the decision:
+The definition, added to the default environment:
 
 ```wl
-clamped = TypeTheoryEnvironment[TypeTheoryFormalize[clamp, "Type" -> NonNegativeIntegers -> NonNegativeIntegers]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[clamp, "Type" -> Naturals -> Naturals]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
+The kernel computes the decision:
+
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[clamp[5], clamped]]
+WeakHeadNormalForm[TypeTheoryTerm[clamp[5]]]
 ```
 
 <!-- => 3 -->
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[clamp[2], clamped]]
+WeakHeadNormalForm[TypeTheoryTerm[clamp[2]]]
 ```
 
 <!-- => 2 -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ---
+
+Make the integers the default:
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
 
 A predicate with a pattern test and a catch-all after it is their conjunction:
 
 ```wl
 congruent[a_Integer, b_Integer, m_Integer?Positive] := Mod[a - b, m] == 0;
 congruent[___] := False;
-TypeTheoryFormalize[congruent, "Integers"]
+TypeTheoryFormalize[congruent]
 ```
 
 <!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ ℕ) ↦ m > 0 ∧ Mod[a - b, m] == 0} -->
 
+Extend the default with the definition:
+
+```wl
+SetTypeTheoryEnvironment[TypeTheoryFormalize[congruent]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+
 A closed instance is decided by computation:
 
 ```wl
-TypeTheoryProof[congruent[17, 2, 5], TypeTheoryEnvironment["Integers", TypeTheoryFormalize[congruent, "Integers"]], {"Decide"}]
+TypeTheoryProof[congruent[17, 2, 5], {"Decide"}]
 ```
 
 <!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
@@ -339,10 +451,18 @@ A pattern test `NonNegative` of an integer gives the natural numbers:
 
 ```wl
 squared[n_Integer?NonNegative] := n^2;
-TypeTheoryFormalize[squared, "Integers"]
+TypeTheoryFormalize[squared]
 ```
 
 <!-- => {definition squared := (n ∶ ℕ) ↦ n^2} -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Options
 
@@ -363,7 +483,7 @@ A definition is checked against the type given, which decides its arguments over
 
 ```wl
 square[x_Integer] := x^2 + 1;
-TypeTheoryFormalize[square, "Type" -> NonNegativeIntegers -> NonNegativeIntegers]
+TypeTheoryFormalize[square, "Type" -> Naturals -> Naturals]
 ```
 
 <!-- => {definition square : ℕ → ℕ := x ↦ x^2 + 1} -->
@@ -371,7 +491,7 @@ TypeTheoryFormalize[square, "Type" -> NonNegativeIntegers -> NonNegativeIntegers
 The function with its type is the same, the form [FunctionCompile]() takes:
 
 ```wl
-TypeTheoryFormalize[Typed[square, NonNegativeIntegers -> NonNegativeIntegers]]
+TypeTheoryFormalize[Typed[square, Naturals -> Naturals]]
 ```
 
 <!-- => {definition square : ℕ → ℕ := x ↦ x^2 + 1} -->
@@ -383,7 +503,7 @@ A type of the list recursion's elements and result:
 ```wl
 size[{}] = 0;
 size[{x_, rest___}] := 1 + size[{rest}];
-TypeTheoryFormalize[size, "Type" -> {NonNegativeIntegers} -> NonNegativeIntegers]
+TypeTheoryFormalize[size, "Type" -> {Naturals} -> Naturals]
 ```
 
 <!-- => {definition size : {ℕ} → ℕ := (listArgument∶{ℕ}) ↦ List_rec[(list∶{ℕ}) ↦ ℕ, 0, (x∶ℕ) (rest∶{ℕ}) (recursionResult∶ℕ) ↦ 1 + recursionResult, listArgument]} -->
@@ -411,11 +531,18 @@ rules = TypeTheoryFormalize[listed, "Meaning" -> "Rules"]
 
 <!-- => {definition DownValues[listed] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[...]} -->
 
+Extend the default environment with them:
+
+```wl
+SetTypeTheoryEnvironment[rules]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+
 The kernel computes them: an expression with two arguments or more rewrites to the list of them:
 
 ```wl
-listing = TypeTheoryEnvironment[rules];
-NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1, 2]], listing]]
+NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1, 2]]]]
 ```
 
 <!-- => some[{1, 2}] -->
@@ -423,7 +550,7 @@ NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1, 2]], listing]]
 And one with fewer stays as it is:
 
 ```wl
-NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1]], listing]]
+NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1]]]]
 ```
 
 <!-- => none ∶ Option[Expressions] -->
@@ -431,10 +558,18 @@ NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1]], listing]]
 The same, by [DefinitionallyEqualQ]():
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1, 2]], listing], TypeTheoryTerm[Typed["some"[{1, 2}], Option[Expressions]], listing]]
+DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1, 2]]], TypeTheoryTerm[Typed["some"[{1, 2}], Option[Expressions]]]]
 ```
 
 <!-- => True -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -449,21 +584,35 @@ TypeTheoryFormalize[slope, "Meaning" -> "Rules"]
 
 ---
 
-In the environment of the machine integers, a function means what its compiled code computes. The pronic numbers n (n + 1):
+In the environment of the machine integers, a function means what its compiled code computes. Make it the default:
 
 ```wl
-machine = TypeTheoryEnvironment["Machine"];
+SetTypeTheoryEnvironment["Machine"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 528 constants -->
+
+The pronic numbers $n (n + 1)$:
+
+```wl
 pronic[n_Integer] := n (n + 1);
-compiledPronic = TypeTheoryFormalize[pronic, machine]
+compiledPronic = TypeTheoryFormalize[pronic]
 ```
 
 <!-- => {definition pronic : Integer64 → (Integer64 | Failure) := (n∶Integer64) ↦ confirmBind[machinePlus[n〚"integer"〛, 1], (t3∶Integer64) ↦ machineTimes[n〚"integer"〛, t3〚"integer"〛]]} -->
 
-Each step is the machine result of the exact one, as the compiler's typed code computes it. At the largest argument whose product is a machine integer, the value is the product:
+Each step is the machine result of the exact one, as the compiler's typed code computes it. Extend the default with the definition:
 
 ```wl
-pronics = TypeTheoryEnvironment[machine, compiledPronic];
-TypeTheoryExpression[NormalForm[TypeTheoryTerm["confirmBind"["machineResult"[3037000499], pronic], pronics]]]
+SetTypeTheoryEnvironment[compiledPronic]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 529 constants -->
+
+`"machineResult"` makes a number a machine integer, of the type `"Integer64" | Failure`, and `"confirmBind"` applies the function to it. At the largest argument whose product is a machine integer, the value is the product:
+
+```wl
+TypeTheoryExpression[NormalForm[TypeTheoryTerm["confirmBind"["machineResult"[3037000499], pronic]]]]
 ```
 
 <!-- => 9223372033963249500 -->
@@ -471,32 +620,54 @@ TypeTheoryExpression[NormalForm[TypeTheoryTerm["confirmBind"["machineResult"[303
 At the next, the typed code leaves, and the Wolfram Language computes the call exactly instead:
 
 ```wl
-TypeTheoryExpression[NormalForm[TypeTheoryTerm["confirmBind"["machineResult"[3037000500], pronic], pronics]]]
+TypeTheoryExpression[NormalForm[TypeTheoryTerm["confirmBind"["machineResult"[3037000500], pronic]]]]
 ```
 
 <!-- => Failure["IntegerOverflow", <||>] -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ---
+
+Make the machine integers the default:
+
+```wl
+SetTypeTheoryEnvironment["Machine"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 528 constants -->
 
 A function of a vector takes its types with it, as [FunctionCompile]() does: the argument `v_List` says none. Its [While]() is a constant of its own, whose fuel the function takes first:
 
 ```wl
-machine = TypeTheoryEnvironment["Machine"];
 vectorSum[v_List] := Module[{s = 0, i = 1}, While[i <= Length[v], s = s + v[[i]]; i = i + 1]; s];
-compiledSum = TypeTheoryFormalize[Typed[vectorSum, {"PackedArray"::["Integer64", 1]} -> "Integer64"], machine];
+compiledSum = TypeTheoryFormalize[Typed[vectorSum, {"PackedArray"::["Integer64", 1]} -> "Integer64"]];
 Map[Function[declaration, declaration["Type"]], compiledSum]
 ```
 
 <!-- => {ℕ → PackedArray[Integer64, 1] → Integer64 → Integer64 → (Integer64 × Integer64 | Failure), ℕ → PackedArray[Integer64, 1] → (Integer64 | Failure)} -->
 
-With fuel past the vector's length, the sum of three 7s is 21, and the total of two halves of 2^63 leaves:
+Extend the default with the declarations:
 
 ```wl
-sums = TypeTheoryEnvironment[machine, compiledSum];
+SetTypeTheoryEnvironment[compiledSum]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 530 constants -->
+
+`"arrayConstant"[y, 3]` is the vector of three copies of *y*, and `vectorSum[4]` gives the loop the fuel 4, past the vector's length. The sum of three 7s is 21, and the total of two halves of $2^{63}$ leaves:
+
+```wl
 Map[
     Function[x, TypeTheoryExpression[NormalForm[TypeTheoryTerm[
-        "confirmBind"["machineResult"[Typed[x, Integers]], Typed[y, "Integer64"] |-> "confirmBind"["arrayConstant"[y, 3], vectorSum[4]]],
-        sums]]]],
+        "confirmBind"["machineResult"[Typed[x, Integers]], Typed[y, "Integer64"] |-> "confirmBind"["arrayConstant"[y, 3], vectorSum[4]]]
+    ]]]],
     {7, 2^62}
 ]
 ```
@@ -507,47 +678,73 @@ A matrix is made inside the function, by [Partition]() of a vector. Partition an
 
 ```wl
 partitionedEntry[data_List, k_Integer, i_Integer, j_Integer] := Partition[data, k][[i, j]];
-TypeTheoryFormalize[Typed[partitionedEntry, {"PackedArray"::["Integer64", 1], "Integer64", "Integer64", "Integer64"} -> "Integer64"], machine]
+TypeTheoryFormalize[Typed[partitionedEntry, {"PackedArray"::["Integer64", 1], "Integer64", "Integer64", "Integer64"} -> "Integer64"]]
 ```
 
 <!-- => {definition partitionedEntry : PackedArray[Integer64, 1] → Integer64 → Integer64 → Integer64 → (Integer64 | Failure) := (data∶PackedArray[Integer64, 1]) (k∶Integer64) (i∶Integer64) (j∶Integer64) ↦ confirmBind[matrixOfPartition[data, k], (t5∶PackedArray[Integer64, 2]) ↦ matrixPart[t5, i, j]]} -->
 
----
-
-Typed code on machine reals is read in the environment of the machine reals. A quotient is the two steps the compiler writes, the reciprocal of the divisor and a product:
+Make the prelude the default again:
 
 ```wl
-reals = TypeTheoryEnvironment["MachineReals"];
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+---
+
+Typed code on machine reals is read in the environment of the machine reals. Make it the default:
+
+```wl
+SetTypeTheoryEnvironment["MachineReals"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 868 constants -->
+
+A quotient is the two steps the compiler writes, the reciprocal of the divisor and a product:
+
+```wl
 mean[a_Real, b_Real] := (a + b) / 2.;
-compiledMean = TypeTheoryFormalize[mean, reals]
+compiledMean = TypeTheoryFormalize[mean]
 ```
 
 <!-- => {definition mean : Real64 → Real64 → (Real64 | Failure) := (a∶Real64) (b∶Real64) ↦ confirmBind[real64Plus[a〚"rational"〛, b〚"rational"〛], (t3∶Real64) ↦ confirmBind[real64Reciprocal[2 ∶ ℚ], (t4∶Real64) ↦ real64Times[t3〚"rational"〛, t4〚"rational"〛]]]} -->
 
-The rounding is an axiom that the Wolfram Language computes, so the value needs `"Implementations" -> True`. A machine real is the rational it is exactly: 0.1 is not 1/10, and the mean of 0.1 and 0.2 is the machine real 0.15000000000000002:
+Extend the default with the definition:
 
 ```wl
-means = TypeTheoryEnvironment[reals, compiledMean];
+SetTypeTheoryEnvironment[compiledMean]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 869 constants -->
+
+The rounding is an axiom that the Wolfram Language computes, so the value needs `"Implementations" -> True`. A machine real is the rational it is exactly: 0.1 is not $1/10$, and the mean of 0.1 and 0.2 is the machine real 0.15000000000000002:
+
+```wl
 value = TypeTheoryExpression[NormalForm[TypeTheoryTerm[
-    "confirmBind"["real64Result"[1/10], Typed[x, "Real64"] |-> "confirmBind"["real64Result"[2/10], mean[x]]],
-    means], "Implementations" -> True]]
+    "confirmBind"["real64Result"[1/10], Typed[x, "Real64"] |-> "confirmBind"["real64Result"[2/10], mean[x]]]
+], "Implementations" -> True]]
 ```
 
 <!-- => 1351079888211149/9007199254740992 -->
 
-The kernel computes whether a machine real is the rounding of a rational. The machine real 0.1 is 7205759403792794 / 2^56, the nearest to 1/10, and the machine real next to it is not:
+The kernel computes whether a machine real is the rounding of a rational: `"real64NearestQ"` takes the rational and the machine real $m \cdot 2^a / 2^b$ as $m$, $a$ and $b$. The machine real 0.1 is $7205759403792794 / 2^{56}$, the nearest to $1/10$:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm["real64NearestQ"[Typed[1/10, Rationals], 7205759403792794, 0, 56], reals]]
+WeakHeadNormalForm[TypeTheoryTerm["real64NearestQ"[Typed[1/10, Rationals], 7205759403792794, 0, 56]]]
 ```
 
 <!-- => true -->
 
+The machine real next to it is not:
+
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm["real64NearestQ"[Typed[1/10, Rationals], 7205759403792795, 0, 56], reals]]
+WeakHeadNormalForm[TypeTheoryTerm["real64NearestQ"[Typed[1/10, Rationals], 7205759403792795, 0, 56]]]
 ```
 
 <!-- => false -->
+
+The value is the mean the Wolfram Language computes on machine reals:
 
 ```wl
 {N[value], value == SetPrecision[mean[0.1, 0.2], Infinity]}
@@ -555,30 +752,56 @@ WeakHeadNormalForm[TypeTheoryTerm["real64NearestQ"[Typed[1/10, Rationals], 72057
 
 <!-- => {0.15, True} -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ## Properties and Relations
 
-The declarations extend an environment:
+The declarations extend an environment. Make the integers the default:
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
+Extend the default with the declarations of a function, and make the result the default:
 
 ```wl
 square[x_Integer] := x^2 + 1;
-TypeTheoryEnvironment["Integers", TypeTheoryFormalize[square, "Integers"]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[square]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ---
 
-An axiom names the function that computes it:
+A function that does not translate, added to the default environment as an axiom:
 
 ```wl
 styled[x_] := Style[x, Bold];
-styling = TypeTheoryEnvironment[TypeTheoryFormalize[styled, "Type" -> NonNegativeIntegers -> NonNegativeIntegers]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[styled, "Type" -> Naturals -> Naturals]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
+The axiom names the function that computes it:
+
 ```wl
-Information[TypeTheoryTerm[styled, styling], "Implementation"]
+Information[TypeTheoryTerm[styled], "Implementation"]
 ```
 
 <!-- => styled -->
@@ -586,10 +809,18 @@ Information[TypeTheoryTerm[styled, styling], "Implementation"]
 It is an axiom the terms that use it rest on:
 
 ```wl
-TypeTheoryAxiomClosure[TypeTheoryTerm[styled[2], styling]]
+TypeTheoryAxiomClosure[TypeTheoryTerm[styled[2]]]
 ```
 
 <!-- => <|styled -> "Signature"|> -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 

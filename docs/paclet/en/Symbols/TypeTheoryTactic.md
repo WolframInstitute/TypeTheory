@@ -27,7 +27,7 @@ RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 | `"Introduce", x, ...` | moves the variables or hypotheses of a universal statement, implication or [Not]() into the context, named `x, ...`; `"Introduce"` alone moves one, with the name of its binder |
 | `"Exact", term` | solves the goal with a term |
 | `"Apply", term` | solves the goal with a term applied to new goals, as many as its conclusion needs |
-| `"Reflexivity"` | solves `a == b` when the two sides are equal by computation |
+| `"Reflexivity"` | solves an equation $a = b$ when the two sides are equal by computation |
 | `"Induction", x` | one goal per constructor of the type of `x`, with induction hypotheses; the indices of an inductive family must be variables, and the hypotheses that depend on `x` are generalized. On a class of a quotient, one goal for the class of an element |
 | `"Cases", x` | one goal per constructor of the type of `x`, without induction hypotheses |
 | `"Induction", term` or `"Cases", term` | for a term that is no hypothesis, splits on a new variable in the place of every copy of the term in the goal; each goal states its case with the recursors that meet a constructor computed; a proof, such as a fact that an order is total, is split though the goal has no copy of it |
@@ -42,17 +42,17 @@ RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 | `"Have", h, statement` | makes the statement a goal of its own, to prove first, and the goal goes on with it as the hypothesis `h` |
 | `"RewriteRepeated", h, ...` | rewrites with the equations `h, ...` until none applies, as [ReplaceRepeated]() does where `"Rewrite"` is [Replace](); unfolds each definition among them where it computes, then closes an equation whose sides are equal by computation; the equations may also be one list |
 | `"Decide"` | proves a statement by computing its decision, the instance of [Decidable]() that elaboration finds: the prelude's instances decide `==` and `<=` of natural numbers, `==` of Booleans, [And](), [Or](), [Not](), [True]() and [False](). A closed statement always computes; one with variables computes only where its decision does not depend on them |
-| `"Ring"` | proves an equation of natural numbers that holds in every commutative semiring, normalizing each side to a polynomial in its atoms with a proof from the prelude's laws; in <code>[TypeTheoryEnvironment]()["Integers"]</code>, an equation of integers that holds in every commutative ring, by normal forms with proofs from the integers' laws, and in <code>[TypeTheoryEnvironment]()["Rationals"]</code> an equation of rationals likewise, from the rationals' laws, with numbers for coefficients; an equation that holds by the arithmetic of fractions, as *x*/2 + *x*/2 == *x*, is proved through the pairs the rationals are classes of |
+| `"Ring"` | proves an equation of natural numbers that holds in every commutative semiring, normalizing each side to a polynomial in its atoms with a proof from the prelude's laws; in <code>[TypeTheoryEnvironment]()["Integers"]</code>, an equation of integers that holds in every commutative ring, by normal forms with proofs from the integers' laws, and in <code>[TypeTheoryEnvironment]()["Rationals"]</code> an equation of rationals likewise, from the rationals' laws, with numbers for coefficients; an equation that holds by the arithmetic of fractions, as $x/2 + x/2 = x$, is proved through the pairs the rationals are classes of |
 | `"Intuitionistic"` | proves a statement of intuitionistic propositional logic from the hypotheses that are propositions, by a search in a sequent calculus without contraction, which always ends: the proof uses the hypotheses and the rules of the connectives alone, never `"excludedMiddle"`, so its axiom closure is empty; a statement that needs the excluded middle is refused with `"NotIntuitionistic"` |
 | `"Classical"` | proves a statement of classical propositional logic from the hypotheses that are propositions, by a truth table: each atom, a proposition that no connective builds, is split by `"excludedMiddle"`, and the goal is built from the cases under every assignment that makes the hypotheses true |
 | `"FindInstance"` | proves <code>[Exists]()[{[Typed]()[*x*, [Naturals]()], ...}, *p*]</code> with witnesses that Wolfram's [FindInstance]() finds, proving *p* of them by `"Decide"` |
 | `"Witness"` | proves <code>[Exists]()[{[Typed]()[*x*, *domain*], ...}, *p*]</code>, each *domain* [Naturals]() or, in <code>[TypeTheoryEnvironment]()["Integers"]</code>, [Integers](), with values that Wolfram finds: [FindInstance]() over the integers, or else the first values, smallest first, at which *p* is [True](); `"Decide"` proves *p* of them, or *p* of them is left as the goal where its decision does not compute |
 | `"Witness", v, ...` | does the same with the integers `v, ...` as the values |
-| `"Counterexample"` | proves <code>[Not]()[[ForAll]()[{[Typed]()[*x*, *domain*], ...}, *p*]]</code>, each *domain* [Naturals]() or [Integers](), with values at which *p* fails: the first that Wolfram finds, smallest first, or else those of [FindInstance](). The statement applied to them, and to a proof of each premise of *p*, gives the conclusion of *p* at them, which the proof of its negation refutes; `"Decide"` proves each premise and the negation, or leaves it as a goal |
+| `"Counterexample"` | proves the negation of <code>[ForAll]()[{[Typed]()[*x*, *domain*], ...}, *p*]</code>, each *domain* [Naturals]() or [Integers](), with values at which *p* fails: the first that Wolfram finds, smallest first, or else those of [FindInstance](). The statement applied to them, and to a proof of each premise of *p*, gives the conclusion of *p* at them, which the proof of its negation refutes; `"Decide"` proves each premise and the negation, or leaves it as a goal |
 | `"Counterexample", v, ...` | does the same with the integers `v, ...` as the values |
 | `"PolynomialReduce"` | proves an equation of natural numbers from the equations among the hypotheses, by a polynomial combination whose cofactors Wolfram finds, with [PolynomialReduce]() or linear algebra, and `"Ring"` checks; in <code>[TypeTheoryEnvironment]()["Integers"]</code>, an equation of integers from the equations of integers |
-| `"LinearArithmetic"` | proves an inequality, an equation or [False](), of natural numbers, or of rationals with strict inequalities too, from the inequalities and equations among the hypotheses, by a linear combination whose multipliers, the smallest, Wolfram's [Minimize]() finds, each monomial counted as a variable, so that a bound such as 2^63 among the hypotheses gives a certificate the kernel checks at once |
-| `"NonlinearArithmetic"` | proves what `"LinearArithmetic"` proves from the inequalities among the hypotheses and their products: each inequality a <= b times each side k of each, a k <= b k, so that n <= m gives n n <= m m |
+| `"LinearArithmetic"` | proves an inequality, an equation or [False](), of natural numbers, or of rationals with strict inequalities too, from the inequalities and equations among the hypotheses, by a linear combination whose multipliers, the smallest, Wolfram's [Minimize]() finds, each monomial counted as a variable, so that a bound such as $2^{63}$ among the hypotheses gives a certificate the kernel checks at once |
+| `"NonlinearArithmetic"` | proves what `"LinearArithmetic"` proves from the inequalities among the hypotheses and their products: each inequality $a \le b$ times each side $k$ of each, $a k \le b k$, so that $n \le m$ gives $n^2 \le m^2$ |
 | `"FindEquationalProof"` | proves an equation from the hypotheses that are equations of its type for all values of their variables, by replaying the proof that Wolfram's [FindEquationalProof]() finds, step by step |
 | `"SumOfSquares"` | in <code>[TypeTheoryEnvironment]()["Integers"]</code>, proves an inequality of integers or of natural numbers whose larger side less the smaller, times a positive integer, is a sum of squares of polynomials that Wolfram finds with exact linear algebra, linear inequalities and [SemidefiniteOptimization](); `"integerLessEqualOfMultiple"` takes the equation, which `"Ring"` proves, and the proof that the sum is at least 0 |
 | [Automatic]() | tries the tactics of a portfolio in turn until one closes the goal: `"Assumption"`, `"Decide"`, `"Counterexample"`, `"Intuitionistic"` and `"Classical"` on the goal as stated, then, with its variables and hypotheses introduced, `"Reflexivity"`, `"Assumption"`, `"Decide"`, `"Ring"`, `"LinearArithmetic"`, `"NonlinearArithmetic"`, `"PolynomialReduce"`, `"SumOfSquares"`, `"FindEquationalProof"`, `"Witness"`, `"Intuitionistic"` and `"Classical"` |
@@ -63,7 +63,7 @@ RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 - A definition by recursion on one of its arguments, such as [Join]() on its first, computes where that argument is a constructor applied; `"RewriteRepeated"` then folds each recursive call back into the definition, so `Join[Prepend[x][l], m]` becomes `Prepend[x][Join[l, m]]`. A definition applied to another unfolds after the inner one, so for a sum `total` defined by recursion on lists, `total[Join[Prepend[x][l], m]]` becomes `x + total[Join[l, m]]`, where an induction hypothesis about `total[Join[l, m]]` applies. An argument `k + 1` is the successor of `k`, which it shows as, so `f[k + 1]` unfolds as `f` of a successor does, and a rewrite finds `f[k + 1]` where the goal has the successor. A recursion that gives a function, applied in the definition to its last variables, as a loop is to the locals it sets, unfolds the same way.
 - `"FindInstance"`, `"Witness"`, `"Counterexample"`, `"PolynomialReduce"`, `"LinearArithmetic"`, `"NonlinearArithmetic"`, `"FindEquationalProof"` and `"SumOfSquares"` ask Wolfram for what the proof needs, and the kernel checks the proof built from the answer: a wrong answer can make the tactic fail, never prove a false statement.
 - `"Witness"` and `"Counterexample"` read a statement built from `==`, `<=`, `<`, `>=`, `>`, [And](), [Or]() and [Not]() of arithmetic on the variables and number literals. Each of their searches takes at most 10 seconds: [FindInstance]() over the integers, and about 10,000 tuples of values, by their largest absolute value first. `"Witness"` asks [FindInstance]() first, and `"Counterexample"` tries the smallest values first. A counterexample not found is no evidence that the statement holds.
-- `"Counterexample"` reads the premises of the statement, as in <code>[ForAll]()[{*x*}, *q*, *r*]</code> or <code>[Implies]()[*q*, *r*]</code>: the values make each premise true and the conclusion false, and each premise becomes a goal that `"Decide"` proves.
+- `"Counterexample"` reads the premises of the statement, as in <code>[ForAll]()[{*x*}, *q*, *r*]</code> or <code>*q* \[Implies] *r*</code>: the values make each premise true and the conclusion false, and each premise becomes a goal that `"Decide"` proves.
 - [Automatic]() tries the tactics of its portfolio on the first goal, and a tactic that does not close the goal leaves nothing behind. A hypothesis whose binder has no name, as in [Implies]() or [Not](), is introduced as `h1`, `h2`, …. When no tactic closes the goal, the result is a [Failure]() tagged `"NoProofFound"`, whose `"Tried"` gives, for each goal tried, the tag of each tactic's failure, or `"GoalsLeft"` for a tactic that left goals of its own. In a list of tactics, [Automatic]() stands for <code>[TypeTheoryTactic]()[[Automatic]()]</code>.
 - `"NonlinearArithmetic"` multiplies once: it adds products of two factors, not of three.
 - A tactic that does not apply gives a [Failure]() that says why, with the goal.
@@ -129,7 +129,7 @@ TypeTheoryTactic["Reflexivity"][proof]
 `"Introduce"` moves a variable and a hypothesis into the context:
 
 ```wl
-TypeTheoryProof[ForAll[{n}, Implies[n == 0, n + n == 0]], {"Introduce"[n, h]}]
+TypeTheoryProof[ForAll[{n}, n == 0 \[Implies] n + n == 0], {"Introduce"[n, h]}]
 ```
 
 <!-- => Proof, 1 goal: n ∶ ℕ, h ∶ n == 0 ⊢ n + n == 0 -->
@@ -146,17 +146,17 @@ TypeTheoryProof[ForAll[{n, m}, n + m == m + n], {"Introduce"}]
 
 ---
 
-`"Introduce"` unfolds [Not](), so the hypothesis of `¬¬p` is `¬p`, and its goal [False]():
+`"Introduce"` unfolds [Not](), so the hypothesis of $\lnot\lnot p$ is $\lnot p$, and its goal [False]():
 
 ```wl
-proof = TypeTheoryProof[ForAll[{p}, Implies[p, Not[Not[p]]]], {
+proof = TypeTheoryProof[ForAll[{p}, p \[Implies] !(!p)], {
     "Introduce"[p, hp, hnp]
 }]
 ```
 
 <!-- => Proof, 1 goal: p ∶ Prop, hp ∶ p, hnp ∶ ¬p ⊢ False -->
 
-The two hypotheses contradict each other:
+The two hypotheses contradict each other: `hnp` applied to `hp` proves [False]():
 
 ```wl
 TypeTheoryTactic["Exact", hnp[hp]][proof]
@@ -189,7 +189,7 @@ TypeTheoryProof[ForAll[{n, m}, n + m == m + n], {"Introduce"[n, m], "additionCom
 `"Apply"` leaves a goal for each argument of `"andIntroduction"`:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{a, b}, Implies[a, Implies[b, And[a, b]]]], {
+proof = TypeTheoryProof[ForAll[{a, b}, a \[Implies] b \[Implies] a && b], {
     "Introduce"[a, b, ha, hb],
     "Apply"["andIntroduction"]
 }]
@@ -226,7 +226,7 @@ proof["Term"]
 Applying `"equalityTransitivity"` leaves a goal for each equation, and one for the term between them, an unknown shown as `?` and a number, which both mention:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{Typed[x, Naturals], Typed[y, Naturals], Typed[z, Naturals]}, Implies[x == y, Implies[y == z, x == z]]], {
+proof = TypeTheoryProof[ForAll[{Typed[x, Naturals], Typed[y, Naturals], Typed[z, Naturals]}, x == y \[Implies] y == z \[Implies] x == z], {
     "Introduce"[x, y, z, h1, h2],
     "Apply"["equalityTransitivity"]
 }]
@@ -252,7 +252,7 @@ TypeTheoryTactic["Exact", h2][proof]
 
 ---
 
-`"Apply"` with a witness of an existential statement leaves its property to prove:
+`"Apply"` with `"existsIntroduction"` and a witness of an existential statement, here 7, leaves its property to prove:
 
 ```wl
 proof = TypeTheoryProof[Exists[{n}, n n == 49], {"Apply"["existsIntroduction"[7]]}]
@@ -273,7 +273,7 @@ TypeTheoryTactic["Reflexivity"][proof]
 `"Constructor"` applies `"andIntroduction"`, the constructor of [And]():
 
 ```wl
-proof = TypeTheoryProof[And[True, 2 == 2], {"Constructor"}]
+proof = TypeTheoryProof[True && 2 == 2, {"Constructor"}]
 ```
 
 <!-- => Proof, 2 goals: ⊢ True; ⊢ 2 == 2 -->
@@ -288,7 +288,7 @@ TypeTheoryTactic["Constructor"][proof]
 
 ---
 
-`"Change"` shows what a definition means: `n < n + 1` is `n + 1 <= n + 1` by computation:
+`"Change"` shows what a definition means: $n < n + 1$ is $n + 1 \le n + 1$ by computation:
 
 ```wl
 proof = TypeTheoryProof[ForAll[{n}, n < n + 1], {"Introduce"[n], "Change"[n + 1 <= n + 1]}]
@@ -306,7 +306,7 @@ TypeTheoryTactic["Exact", "lessEqualReflexivity"][proof]
 
 ---
 
-`"Have"` states a step on the way: the statement is the first goal, and the goal that was open goes on with it as a hypothesis:
+`"Have"` states a step on the way: the statement is the first goal, and the goal that was open goes on with it as a hypothesis, named by the first argument, here `e`:
 
 ```wl
 proof = TypeTheoryProof[ForAll[{m, n}, (m + n) + 0 == n + m], {"Introduce"[m, n], "Have"[e, (m + n) + 0 == m + n]}]
@@ -331,7 +331,7 @@ TypeTheoryProof[ForAll[{m, n}, (m + n) + 0 == n + m], {
 `"Generalize"` moves `m` back into the goal, with `h`, which depends on it:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{Typed[n, Naturals], Typed[m, Naturals]}, Implies[n == m, m == n]], {
+proof = TypeTheoryProof[ForAll[{Typed[n, Naturals], Typed[m, Naturals]}, n == m \[Implies] m == n], {
     "Introduce"[n, m, h],
     "Generalize"[m]
 }]
@@ -399,10 +399,10 @@ TypeTheoryProof[ForAll[{Typed[x, Integers]}, x + 0 == x], "Integers", {
 
 ---
 
-`"Induction"` on a proof of `a <= b`, an inductive family whose index `b` is a variable, leaves a goal for each of its constructors:
+`"Induction"` on a proof of $a \le b$, an inductive family whose index $b$ is a variable, leaves a goal for each of its constructors:
 
 ```wl
-TypeTheoryProof[ForAll[{a, b}, Implies[a <= b, a + 1 <= b + 1]], {
+TypeTheoryProof[ForAll[{a, b}, a <= b \[Implies] a + 1 <= b + 1], {
     "Introduce"[a, b, h],
     "Induction"[h]
 }]
@@ -410,10 +410,10 @@ TypeTheoryProof[ForAll[{a, b}, Implies[a <= b, a + 1 <= b + 1]], {
 
 <!-- => Proof, 2 goals: case lessEqualReflexivity a ∶ ℕ ⊢ a + 1 <= a + 1; case lessEqualStep a ∶ ℕ ⊢ ∀_{m∶ℕ} a <= m ⇒ a + 1 <= m + 1 ⇒ a + 1 <= (m + 1) + 1 -->
 
-Each is a constructor of [LessEqual]() applied:
+Each is a constructor of [LessEqual]() applied, `"lessEqualStep"` to the induction hypothesis `ih`:
 
 ```wl
-TypeTheoryProof[ForAll[{a, b}, Implies[a <= b, a + 1 <= b + 1]], {
+TypeTheoryProof[ForAll[{a, b}, a <= b \[Implies] a + 1 <= b + 1], {
     "Introduce"[a, b, h],
     "Induction"[h],
     "Exact"["lessEqualReflexivity"],
@@ -429,7 +429,7 @@ TypeTheoryProof[ForAll[{a, b}, Implies[a <= b, a + 1 <= b + 1]], {
 `"Induction"` takes along the hypotheses that depend on the variable, here `h`, so that each case has its own:
 
 ```wl
-TypeTheoryProof[ForAll[{n, m}, Implies[n == m, n + 0 == m]], {
+TypeTheoryProof[ForAll[{n, m}, n == m \[Implies] n + 0 == m], {
     "Introduce"[n, m, h],
     "Induction"[n]
 }]
@@ -442,7 +442,7 @@ TypeTheoryProof[ForAll[{n, m}, Implies[n == m, n + 0 == m]], {
 `"Cases"` splits a natural number into zero and a successor, with no induction hypothesis:
 
 ```wl
-TypeTheoryProof[ForAll[{n}, Or[n == 0, Exists[{k}, n == k + 1]]], {
+TypeTheoryProof[ForAll[{n}, n == 0 || Exists[{k}, n == k + 1]], {
     "Introduce"[n],
     "Cases"[n]
 }]
@@ -450,10 +450,10 @@ TypeTheoryProof[ForAll[{n}, Or[n == 0, Exists[{k}, n == k + 1]]], {
 
 <!-- => Proof, 2 goals: case zero ⊢ 0 == 0 ∨ ∃_k∶ℕ 0 == k + 1; case successor ⊢ ∀_n∶ℕ (n + 1 == 0 ∨ ∃_k∶ℕ n + 1 == k + 1) -->
 
-Zero is the left case, and `k + 1` the right one with the witness `k`:
+Zero is the left case, and $k + 1$ the right one with the witness $k$:
 
 ```wl
-TypeTheoryProof[ForAll[{n}, Or[n == 0, Exists[{k}, n == k + 1]]], {
+TypeTheoryProof[ForAll[{n}, n == 0 || Exists[{k}, n == k + 1]], {
     "Introduce"[n],
     "Cases"[n],
     "Exact"["orIntroductionLeft"["equalityReflexivity"[0]]],
@@ -469,7 +469,7 @@ TypeTheoryProof[ForAll[{n}, Or[n == 0, Exists[{k}, n == k + 1]]], {
 `"Cases"` takes a conjunction apart into its two proofs:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{p, q}, Implies[p && q, q && p]], {
+proof = TypeTheoryProof[ForAll[{p, q}, p && q \[Implies] q && p], {
     "Introduce"[p, q, h],
     "Cases"[h],
     "Introduce"[hp, hq]
@@ -491,7 +491,7 @@ TypeTheoryTactic["Exact", "andIntroduction"[hq, hp]][proof]
 On a disjunction, `"Cases"` leaves a goal for each side:
 
 ```wl
-TypeTheoryProof[ForAll[{p, q}, Implies[p || q, q || p]], {
+TypeTheoryProof[ForAll[{p, q}, p || q \[Implies] q || p], {
     "Introduce"[p, q, h],
     "Cases"[h]
 }]
@@ -501,10 +501,10 @@ TypeTheoryProof[ForAll[{p, q}, Implies[p || q, q || p]], {
 
 ---
 
-On an existential statement, `"Cases"` gives the witness and its property. If `n` is `k + k`, then `n + 2` is even too:
+On an existential statement, `"Cases"` gives the witness and its property. If $n$ is $k + k$, then $n + 2$ is even too:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{n}, Implies[Exists[{k}, n == k + k], Exists[{j}, n + 2 == j + j]]], {
+proof = TypeTheoryProof[ForAll[{n}, Exists[{k}, n == k + k] \[Implies] Exists[{j}, n + 2 == j + j]], {
     "Introduce"[n, h],
     "Cases"[h],
     "Introduce"[k, hk]
@@ -513,7 +513,7 @@ proof = TypeTheoryProof[ForAll[{n}, Implies[Exists[{k}, n == k + k], Exists[{j},
 
 <!-- => Proof, 1 goal: n ∶ ℕ, k ∶ ℕ, hk ∶ n == k + k ⊢ ∃_j∶ℕ n + 2 == j + j -->
 
-The witness is `k + 1`:
+The witness is $k + 1$:
 
 ```wl
 proof = TypeTheoryTactic["Apply", "existsIntroduction"[k + 1]][proof]
@@ -539,7 +539,7 @@ TypeTheoryTactic["Ring"][proof]
 
 ---
 
-A term that is no hypothesis is split where it stands in the goal. Either `n <= m` is decided true or it is decided false:
+A term that is no hypothesis is split where it stands in the goal. The Boolean negation `"not"` applied twice to the decision of $n \le m$ gives it back, as either $n \le m$ is decided true or it is decided false:
 
 ```wl
 proof = TypeTheoryProof[
@@ -569,7 +569,7 @@ TypeTheoryTactic["Cases", Decide[m <= n]][TypeTheoryProof[ForAll[{n, m}, n + m =
 
 <!-- => Failure["NoInstance", ...] -->
 
-A proof is split though no goal mentions it: a fact is used for its cases. `"lessEqualTotality"[m, n]` proves that `m <= n` or `n < m`, and each case becomes a goal that assumes it:
+A proof is split though no goal mentions it: a fact is used for its cases. `"lessEqualTotality"[m, n]` proves that $m \le n$ or $n < m$, and each case becomes a goal that assumes it:
 
 ```wl
 TypeTheoryProof[ForAll[{m, n}, m <= n || n <= m], {
@@ -585,14 +585,14 @@ TypeTheoryProof[ForAll[{m, n}, m <= n || n <= m], {
 `"Rewrite"` replaces the left side of an equation by its right side, every copy of it:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{a, b, c}, Implies[a == b + c, a a == (b + c) a]], {
+proof = TypeTheoryProof[ForAll[{a, b, c}, a == b + c \[Implies] a a == (b + c) a], {
     "Introduce"[a, b, c, h]
 }]
 ```
 
 <!-- => Proof, 1 goal: a ∶ ℕ, b ∶ ℕ, c ∶ ℕ, h ∶ a == b + c ⊢ a a == (b + c) a -->
 
-Both sides become `(b + c) (b + c)`, and the goal closes:
+Both sides become $(b + c) (b + c)$, and the goal closes:
 
 ```wl
 TypeTheoryTactic["Rewrite", h][proof]
@@ -605,7 +605,7 @@ TypeTheoryTactic["Rewrite", h][proof]
 With `"RightToLeft"`, the right side is replaced by the left:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{a, b}, Implies[a == b, b + b == 2 a]], {
+proof = TypeTheoryProof[ForAll[{a, b}, a == b \[Implies] b + b == 2 a], {
     "Introduce"[a, b, h],
     "Rewrite"[h, "RightToLeft"]
 }]
@@ -626,7 +626,7 @@ TypeTheoryTactic["Ring"][proof]
 With `"At" -> k`, the hypothesis `k` is rewritten instead:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{a, b}, Implies[a == b, Implies[a + 1 == 3, b + 1 == 3]]], {
+proof = TypeTheoryProof[ForAll[{a, b}, a == b \[Implies] a + 1 == 3 \[Implies] b + 1 == 3], {
     "Introduce"[a, b, h, k],
     "Rewrite"[h, "At" -> k]
 }]
@@ -738,10 +738,10 @@ TypeTheoryProof[ForAll[{Typed[x, Rationals], Typed[y, Rationals]}, (x - y) (x + 
 
 ---
 
-`"PolynomialReduce"` proves an equation from the equations among the hypotheses. Here `x` and `y` are 7 and 3:
+`"PolynomialReduce"` proves an equation from the equations among the hypotheses. Here $x$ and $y$ are 7 and 3:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{x, y}, Implies[x + y == 10, Implies[x == 2 y + 1, x y == 21]]], {
+proof = TypeTheoryProof[ForAll[{x, y}, x + y == 10 \[Implies] x == 2 y + 1 \[Implies] x y == 21], {
     "Introduce"[x, y, h, k]
 }]
 ```
@@ -761,7 +761,7 @@ TypeTheoryTactic["PolynomialReduce"][proof]
 In the integers, from the equations of integers among the hypotheses:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x == y + 1, x^2 - y^2 == x + y]], "Integers", {
+TypeTheoryProof[ForAll[{Typed[x, Integers], Typed[y, Integers]}, x == y + 1 \[Implies] x^2 - y^2 == x + y], "Integers", {
     "Introduce"[x, y, h],
     "PolynomialReduce"
 }]
@@ -771,10 +771,10 @@ TypeTheoryProof[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x == y 
 
 ---
 
-`"LinearArithmetic"` multiplies and adds inequalities: with `x` at least 4, `2 x + 3 y <= 12` leaves room for `y` to be at most 1:
+`"LinearArithmetic"` multiplies and adds inequalities: with $x$ at least 4, $2 x + 3 y \le 12$ leaves room for $y$ to be at most 1:
 
 ```wl
-TypeTheoryProof[ForAll[{x, y}, Implies[2 x + 3 y <= 12, Implies[4 <= x, y <= 1]]], {
+TypeTheoryProof[ForAll[{x, y}, 2 x + 3 y <= 12 \[Implies] 4 <= x \[Implies] y <= 1], {
     "Introduce"[x, y, h, k],
     "LinearArithmetic"
 }]
@@ -787,7 +787,7 @@ TypeTheoryProof[ForAll[{x, y}, Implies[2 x + 3 y <= 12, Implies[4 <= x, y <= 1]]
 `"LinearArithmetic"` proves [False]() from hypotheses that contradict each other:
 
 ```wl
-TypeTheoryProof[ForAll[{x, y}, Implies[x + 1 <= y, Implies[y <= x, False]]], {
+TypeTheoryProof[ForAll[{x, y}, x + 1 <= y \[Implies] y <= x \[Implies] False], {
     "Introduce"[x, y, h, k],
     "LinearArithmetic"
 }]
@@ -800,7 +800,7 @@ TypeTheoryProof[ForAll[{x, y}, Implies[x + 1 <= y, Implies[y <= x, False]]], {
 Over the rationals `"LinearArithmetic"` takes strict inequalities too, and proves a strict one where a strict hypothesis makes the combination positive:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[x, Rationals], Typed[y, Rationals], Typed[z, Rationals]}, Implies[x < y, Implies[y <= z, x < z]]], TypeTheoryEnvironment["Rationals"], {
+TypeTheoryProof[ForAll[{Typed[x, Rationals], Typed[y, Rationals], Typed[z, Rationals]}, x < y \[Implies] y <= z \[Implies] x < z], "Rationals", {
     "Introduce"[x, y, z, h, k],
     "LinearArithmetic"
 }]
@@ -810,10 +810,10 @@ TypeTheoryProof[ForAll[{Typed[x, Rationals], Typed[y, Rationals], Typed[z, Ratio
 
 ---
 
-`"NonlinearArithmetic"` multiplies the inequalities among the hypotheses by their sides, so `n <= m` gives `n n <= m m`:
+`"NonlinearArithmetic"` multiplies the inequalities among the hypotheses by their sides, so $n \le m$ gives $n^2 \le m^2$:
 
 ```wl
-TypeTheoryProof[ForAll[{n, m}, Implies[n <= m, n n <= m m]], {
+TypeTheoryProof[ForAll[{n, m}, n <= m \[Implies] n n <= m m], {
     "Introduce"[n, m, h],
     "NonlinearArithmetic"
 }]
@@ -826,14 +826,14 @@ TypeTheoryProof[ForAll[{n, m}, Implies[n <= m, n n <= m m]], {
 Two inequalities multiply:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{a, b, c, d}, Implies[a <= b, Implies[c <= d, a c <= b d]]], {
+proof = TypeTheoryProof[ForAll[{a, b, c, d}, a <= b \[Implies] c <= d \[Implies] a c <= b d], {
     "Introduce"[a, b, c, d, h1, h2]
 }]
 ```
 
 <!-- => Proof, 1 goal: a ∶ ℕ, b ∶ ℕ, c ∶ ℕ, d ∶ ℕ, h1 ∶ a <= b, h2 ∶ c <= d ⊢ a c <= b d -->
 
-The products `a c <= b c` and `b c <= b d` add up to the goal:
+The products $a c \le b c$ and $b c \le b d$ add up to the goal:
 
 ```wl
 TypeTheoryTactic["NonlinearArithmetic"][proof]
@@ -843,7 +843,7 @@ TypeTheoryTactic["NonlinearArithmetic"][proof]
 
 ---
 
-`"SumOfSquares"` proves an inequality of integers whose larger side less the smaller is a sum of squares, here half the sum of the squares of `x - y`, `y - z` and `z - x`:
+`"SumOfSquares"` proves an inequality of integers whose larger side less the smaller is a sum of squares, here half the sum of the squares of $x - y$, $y - z$ and $z - x$:
 
 ```wl
 TypeTheoryProof[ForAll[{Typed[x, Integers], Typed[y, Integers], Typed[z, Integers]}, x y + y z + z x <= x^2 + y^2 + z^2], "Integers", {
@@ -856,7 +856,7 @@ TypeTheoryProof[ForAll[{Typed[x, Integers], Typed[y, Integers], Typed[z, Integer
 
 ---
 
-In the integers' environment, `"SumOfSquares"` proves inequalities of natural numbers too, here that `(a - b)^2` is at least 0:
+In the integers' environment, `"SumOfSquares"` proves inequalities of natural numbers too, here that $(a - b)^2$ is at least 0:
 
 ```wl
 TypeTheoryProof[ForAll[{Typed[a, Naturals], Typed[b, Naturals]}, 2 a b <= a^2 + b^2], "Integers", {
@@ -872,7 +872,7 @@ TypeTheoryProof[ForAll[{Typed[a, Naturals], Typed[b, Naturals]}, 2 a b <= a^2 + 
 `"Decide"` proves a statement by computing its decision, which it finds among the instances of [Decidable](); a closed statement always computes:
 
 ```wl
-TypeTheoryProof[And[3 + 4 == 7, Not[2 == 3]], {"Decide"}]
+TypeTheoryProof[3 + 4 == 7 && !(2 == 3), {"Decide"}]
 ```
 
 <!-- => Proof complete -->
@@ -892,14 +892,14 @@ TypeTheoryProof[ForAll[{n}, n + 1 != 0], {"Introduce"[n], "Decide"}]
 `"Classical"` proves Peirce's law, which needs the excluded middle:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniverse[0]]}, Implies[Implies[Implies[a, b], a], a]], {
+proof = TypeTheoryProof[ForAll[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniverse[0]]}, ((a \[Implies] b) \[Implies] a) \[Implies] a], {
     "Introduce"[a, b, h]
 }]
 ```
 
 <!-- => Proof, 1 goal: a ∶ Prop, b ∶ Prop, h ∶ (a ⇒ b) ⇒ a ⊢ a -->
 
-A truth table of `a` and `b` under the hypothesis `h`:
+A truth table of $a$ and $b$ under the hypothesis `h`:
 
 ```wl
 TypeTheoryTactic["Classical"][proof]
@@ -909,11 +909,11 @@ TypeTheoryTactic["Classical"][proof]
 
 ---
 
-`"Intuitionistic"` proves the combinator S, `(a ⇒ b ⇒ c) ⇒ (a ⇒ b) ⇒ a ⇒ c`, by building the term that applies `x` to `z` and to `y z`, with no axiom, where a truth table would rest on the excluded middle:
+`"Intuitionistic"` proves the combinator S, $(a \Rightarrow b \Rightarrow c) \Rightarrow (a \Rightarrow b) \Rightarrow a \Rightarrow c$, by building the term that applies $x$ to $z$ and to $y z$, with no axiom, where a truth table would rest on the excluded middle:
 
 ```wl
 intuitionisticS = TypeTheoryProof[ForAll[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniverse[0]], Typed[c, TypeUniverse[0]]},
-    Implies[Implies[a, Implies[b, c]], Implies[Implies[a, b], Implies[a, c]]]], {"Introduce"[a, b, c], "Intuitionistic"}]
+    (a \[Implies] b \[Implies] c) \[Implies] (a \[Implies] b) \[Implies] a \[Implies] c], {"Introduce"[a, b, c], "Intuitionistic"}]
 ```
 
 <!-- => Proof complete -->
@@ -928,10 +928,10 @@ TypeTheoryAxiomClosure[intuitionisticS]
 
 ---
 
-`"Classical"` uses the hypotheses: from `a ∨ b` and `¬a` follows `b`:
+`"Classical"` uses the hypotheses: from $a \lor b$ and $\lnot a$ follows $b$:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniverse[0]]}, Implies[Or[a, b], Implies[Not[a], b]]], {
+TypeTheoryProof[ForAll[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniverse[0]]}, a || b \[Implies] !a \[Implies] b], {
     "Introduce"[a, b, h, na],
     "Classical"
 }]
@@ -944,7 +944,7 @@ TypeTheoryProof[ForAll[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniverse[0]]}, I
 `"FindInstance"` asks Wolfram for natural numbers with a property:
 
 ```wl
-proof = TypeTheoryProof[Exists[{x, y}, And[x^2 + y^2 == 25, 0 < x, x < y]], {"FindInstance"}]
+proof = TypeTheoryProof[Exists[{x, y}, x^2 + y^2 == 25 && 0 < x && x < y], {"FindInstance"}]
 ```
 
 <!-- => Proof complete -->
@@ -964,9 +964,7 @@ proof["Term"]
 ```wl
 TypeTheoryProof[ForAll[
     {Typed[G, TypeUniverse[1]], Typed[op, TypeSpecifier[{G, G} -> G]], Typed[e, G], Typed[inv, TypeSpecifier[{G} -> G]]},
-    Implies[ForAll[{a, b, c}, op[op[a, b], c] == op[a, op[b, c]]],
-        Implies[ForAll[{a}, op[e, a] == a],
-            Implies[ForAll[{a}, op[inv[a], a] == e], ForAll[{x}, op[x, e] == x]]]]
+    ForAll[{a, b, c}, op[op[a, b], c] == op[a, op[b, c]]] \[Implies] ForAll[{a}, op[e, a] == a] \[Implies] ForAll[{a}, op[inv[a], a] == e] \[Implies] ForAll[{x}, op[x, e] == x]
 ], {
     "Introduce"[G, op, e, inv, associativity, identity, inverse, x],
     "FindEquationalProof"
@@ -981,7 +979,7 @@ An idempotent function applied three times is applied once:
 
 ```wl
 proof = TypeTheoryProof[ForAll[{Typed[S, TypeUniverse[1]], Typed[f, TypeSpecifier[{S} -> S]]},
-    Implies[ForAll[{a}, f[f[a]] == f[a]], ForAll[{x}, f[f[f[x]]] == f[x]]]
+    ForAll[{a}, f[f[a]] == f[a]] \[Implies] ForAll[{x}, f[f[f[x]]] == f[x]]
 ], {"Introduce"[S, f, idempotent, x]}]
 ```
 
@@ -1015,7 +1013,7 @@ proof["Term"]
 
 ---
 
-`"Witness"` with values checks them the same way; 17 and 12 solve `x^2 == 2 y^2 + 1`:
+`"Witness"` with values checks them the same way; 17 and 12 solve $x^2 = 2 y^2 + 1$:
 
 ```wl
 TypeTheoryProof[Exists[{x, y}, x^2 == 2 y^2 + 1 && 1 < y], {"Witness"[17, 12]}]
@@ -1025,15 +1023,15 @@ TypeTheoryProof[Exists[{x, y}, x^2 == 2 y^2 + 1 && 1 < y], {"Witness"[17, 12]}]
 
 ---
 
-`"Counterexample"` proves that a universal statement is false from a value where it fails. `n^2 <= 2^n` fails at 3:
+`"Counterexample"` proves that a universal statement is false from a value where it fails. $n^2 \le 2^n$ fails at 3:
 
 ```wl
-proof = TypeTheoryProof[Not[ForAll[{n}, n^2 <= 2^n]], {"Counterexample"}]
+proof = TypeTheoryProof[!ForAll[{n}, n^2 <= 2^n], {"Counterexample"}]
 ```
 
 <!-- => Proof complete -->
 
-The statement `h` applied to 3, and refuted by the decision of `¬(3^2 <= 2^3)`. Here `"decideSoundness"` is applied past its conclusion, to `h[3]`, so the term shows the proposition and the instance it decides, which reading the term back needs:
+The statement `h` applied to 3, and refuted by the decision of $\lnot(3^2 \le 2^3)$. Here `"decideSoundness"` is applied past its conclusion, to `h[3]`, so the term shows the proposition and the instance it decides, which reading the term back needs:
 
 ```wl
 proof["Term"]
@@ -1043,10 +1041,10 @@ proof["Term"]
 
 ---
 
-A condition on the variables is a premise, which the values make true. Without the condition, 0 would be the counterexample; with it, 1 is:
+A condition on the variables, the second argument of [ForAll](), is a premise, which the values make true. Without the condition, 0 would be the counterexample; with it, 1 is:
 
 ```wl
-TypeTheoryProof[Not[ForAll[{n}, 1 <= n, n + 1 <= n^2]], {"Counterexample"}]
+TypeTheoryProof[!ForAll[{n}, 1 <= n, n + 1 <= n^2], {"Counterexample"}]
 ```
 
 <!-- => Proof complete -->
@@ -1056,7 +1054,7 @@ TypeTheoryProof[Not[ForAll[{n}, 1 <= n, n + 1 <= n^2]], {"Counterexample"}]
 [Automatic]() tries the tactics of a portfolio until one closes the goal. It introduces the variables and the hypothesis, and `"LinearArithmetic"` proves what is left:
 
 ```wl
-TypeTheoryProof[ForAll[{n, m}, Implies[n <= m, n <= m + 1]], {Automatic}]
+TypeTheoryProof[ForAll[{n, m}, n <= m \[Implies] n <= m + 1], {Automatic}]
 ```
 
 <!-- => Proof complete -->
@@ -1066,7 +1064,7 @@ TypeTheoryProof[ForAll[{n, m}, Implies[n <= m, n <= m + 1]], {Automatic}]
 [Automatic]() works on the first goal, so after `"Constructor"` it proves each side of a conjunction in turn, the first by `"Reflexivity"` and the second by `"Witness"`:
 
 ```wl
-TypeTheoryProof[And[ForAll[{n}, n + 0 == n], Exists[{x}, x^2 == 49]], {"Constructor", Automatic, Automatic}]
+TypeTheoryProof[ForAll[{n}, n + 0 == n] && Exists[{x}, x^2 == 49], {"Constructor", Automatic, Automatic}]
 ```
 
 <!-- => Proof complete -->
@@ -1126,7 +1124,7 @@ TypeTheoryTactic["Introduce"[n, k]]
 `"Ring"` uses no hypothesis, so it does not prove what `"PolynomialReduce"` proves from them:
 
 ```wl
-TypeTheoryProof[ForAll[{x, y}, Implies[x + y == 10, Implies[x == 2 y + 1, x y == 21]]], {
+TypeTheoryProof[ForAll[{x, y}, x + y == 10 \[Implies] x == 2 y + 1 \[Implies] x y == 21], {
     "Introduce"[x, y, h, k],
     "Ring"
 }]
@@ -1136,10 +1134,10 @@ TypeTheoryProof[ForAll[{x, y}, Implies[x + y == 10, Implies[x == 2 y + 1, x y ==
 
 ---
 
-`"LinearArithmetic"` finds no combination for `n n <= m m`, which `"NonlinearArithmetic"` proves:
+`"LinearArithmetic"` finds no combination for $n^2 \le m^2$, which `"NonlinearArithmetic"` proves:
 
 ```wl
-TypeTheoryProof[ForAll[{n, m}, Implies[n <= m, n n <= m m]], {
+TypeTheoryProof[ForAll[{n, m}, n <= m \[Implies] n n <= m m], {
     "Introduce"[n, m, h],
     "LinearArithmetic"
 }]
@@ -1152,7 +1150,7 @@ TypeTheoryProof[ForAll[{n, m}, Implies[n <= m, n n <= m m]], {
 `"Classical"` proves De Morgan's law, which holds for propositions with no decision:
 
 ```wl
-TypeTheoryProof[ForAll[{a, b}, Implies[Not[And[a, b]], Or[Not[a], Not[b]]]], {
+TypeTheoryProof[ForAll[{a, b}, !(a && b) \[Implies] !a || !b], {
     "Introduce"[a, b, h],
     "Classical"
 }]
@@ -1163,7 +1161,7 @@ TypeTheoryProof[ForAll[{a, b}, Implies[Not[And[a, b]], Or[Not[a], Not[b]]]], {
 `"Decide"` needs a decision, and the prelude has none for a proposition variable:
 
 ```wl
-TypeTheoryProof[ForAll[{a, b}, Implies[Not[And[a, b]], Or[Not[a], Not[b]]]], {
+TypeTheoryProof[ForAll[{a, b}, !(a && b) \[Implies] !a || !b], {
     "Introduce"[a, b, h],
     "Decide"
 }]
@@ -1201,7 +1199,7 @@ TypeTheoryProof[Exists[{x, y}, x^2 == 2 y^2 + 1 && 1 < y], {"Witness"[17, 11]}]
 
 ## Possible Issues
 
-`"Reflexivity"` needs the sides to be equal by computation; `0 + n` is not `n` until induction:
+`"Reflexivity"` needs the sides to be equal by computation; $0 + n$ is not $n$ until induction:
 
 ```wl
 TypeTheoryProof[ForAll[{n}, 0 + n == n], {
@@ -1214,7 +1212,7 @@ TypeTheoryProof[ForAll[{n}, 0 + n == n], {
 
 ---
 
-`"Decide"` needs a decision that computes. With a variable it computes only where the decision does not depend on the variable, and the decision of `n <= n + 1` depends on `n`:
+`"Decide"` needs a decision that computes. With a variable it computes only where the decision does not depend on the variable, and the decision of $n \le n + 1$ depends on $n$:
 
 ```wl
 TypeTheoryProof[ForAll[{n}, n <= n + 1], {"Introduce"[n], "Decide"}]
@@ -1237,7 +1235,7 @@ TypeTheoryProof[ForAll[{Typed[l, {Naturals}]}, Join[l, {}] == l], {"Introduce"[l
 `"Induction"` on a proof of an inductive family needs its indices to be variables:
 
 ```wl
-TypeTheoryProof[ForAll[{a, b}, Implies[a <= b + 1, a <= b + 2]], {
+TypeTheoryProof[ForAll[{a, b}, a <= b + 1 \[Implies] a <= b + 2], {
     "Introduce"[a, b, h],
     "Induction"[h]
 }]
@@ -1250,7 +1248,7 @@ TypeTheoryProof[ForAll[{a, b}, Implies[a <= b + 1, a <= b + 2]], {
 `"Constructor"` applies the first constructor that fits the goal's type, so on a disjunction it takes the left side, even when the left side is false:
 
 ```wl
-TypeTheoryProof[Or[1 == 2, 2 == 2], {"Constructor"}]
+TypeTheoryProof[1 == 2 || 2 == 2, {"Constructor"}]
 ```
 
 <!-- => Proof, 1 goal: ⊢ 1 == 2 -->
@@ -1258,7 +1256,7 @@ TypeTheoryProof[Or[1 == 2, 2 == 2], {"Constructor"}]
 `"Apply"` chooses the side:
 
 ```wl
-TypeTheoryProof[Or[1 == 2, 2 == 2], {"Apply"["orIntroductionRight"], "Reflexivity"}]
+TypeTheoryProof[1 == 2 || 2 == 2, {"Apply"["orIntroductionRight"], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
@@ -1275,7 +1273,7 @@ TypeTheoryProof[ForAll[{a, b}, (a + b)^2 == a^2 + b^2], {"Introduce"[a, b], "Rin
 
 ---
 
-The subtraction of natural numbers stops at 0, so it is no operation of a semiring, and `"Ring"` does not prove `(a + 1) - 1 == a`:
+The subtraction of natural numbers stops at 0, so it is no operation of a semiring, and `"Ring"` does not prove $(a + 1) - 1 = a$:
 
 ```wl
 TypeTheoryProof[ForAll[{a}, (a + 1) - 1 == a], {"Introduce"[a], "Ring"}]
@@ -1298,24 +1296,24 @@ TypeTheoryProof[ForAll[{m}, Exists[{n}, n == m + 1]], {"Introduce"[m], "FindInst
 `"LinearArithmetic"` proves only what follows from the hypotheses:
 
 ```wl
-TypeTheoryProof[ForAll[{x, y}, Implies[x <= y, y <= x]], {"Introduce"[x, y, h], "LinearArithmetic"}]
+TypeTheoryProof[ForAll[{x, y}, x <= y \[Implies] y <= x], {"Introduce"[x, y, h], "LinearArithmetic"}]
 ```
 
 <!-- => Failure["NoLinearCombination", ...] -->
 
 ---
 
-`"NonlinearArithmetic"` multiplies once, so it proves `n n <= m m` but not `n n n <= m m m`:
+`"NonlinearArithmetic"` multiplies once, so it proves $n^2 \le m^2$ but not $n^3 \le m^3$:
 
 ```wl
-TypeTheoryProof[ForAll[{n, m}, Implies[n <= m, n n n <= m m m]], {"Introduce"[n, m, h], "NonlinearArithmetic"}]
+TypeTheoryProof[ForAll[{n, m}, n <= m \[Implies] n n n <= m m m], {"Introduce"[n, m, h], "NonlinearArithmetic"}]
 ```
 
 <!-- => Failure["NoLinearCombination", ...] -->
 
 ---
 
-`"SumOfSquares"` proves only what a sum of squares shows; `x^2 <= 2` is false for `x = 2`:
+`"SumOfSquares"` proves only what a sum of squares shows; $x^2 \le 2$ is false for $x = 2$:
 
 ```wl
 TypeTheoryProof[ForAll[{Typed[x, Integers]}, x^2 <= 2], "Integers", {"Introduce"[x], "SumOfSquares"}]
@@ -1348,7 +1346,7 @@ TypeTheoryProof[ForAll[{n}, n + 0 == n], {"Introduce"[n], "Reflexivity"[n]}]
 `"Counterexample"` searches the smallest values and asks [FindInstance](), so finding none is no evidence that the statement holds. Here it holds:
 
 ```wl
-TypeTheoryProof[Not[ForAll[{n}, n <= n^2]], {"Counterexample"}]
+TypeTheoryProof[!ForAll[{n}, n <= n^2], {"Counterexample"}]
 ```
 
 <!-- => Failure["NoCounterexample", ...] -->
@@ -1358,7 +1356,7 @@ TypeTheoryProof[Not[ForAll[{n}, n <= n^2]], {"Counterexample"}]
 Ramanujan's taxicab number 1729 is a sum of two cubes:
 
 ```wl
-proof = TypeTheoryProof[Exists[{a, b}, And[a^3 + b^3 == 1729, a < b]], {"FindInstance"}]
+proof = TypeTheoryProof[Exists[{a, b}, a^3 + b^3 == 1729 && a < b], {"FindInstance"}]
 ```
 
 <!-- => Proof complete -->
@@ -1376,7 +1374,7 @@ proof["Term"]
 It is a sum of two cubes in a second way, with both numbers larger than 1:
 
 ```wl
-proof = TypeTheoryProof[Exists[{a, b}, And[a^3 + b^3 == 1729, 1 < a, a < b]], {"FindInstance"}]
+proof = TypeTheoryProof[Exists[{a, b}, a^3 + b^3 == 1729 && 1 < a && a < b], {"FindInstance"}]
 ```
 
 <!-- => Proof complete -->
@@ -1391,7 +1389,7 @@ proof["Term"]
 
 ---
 
-The equation `x^2 == 61 y^2 + 1`, which Fermat posed as a challenge in 1657, has a solution in natural numbers with `y` positive:
+The equation $x^2 = 61 y^2 + 1$, which Fermat posed as a challenge in 1657, has a solution in natural numbers with $y$ positive:
 
 ```wl
 proof = TypeTheoryProof[Exists[{x, y}, x^2 == 61 y^2 + 1 && 0 < y], {"Witness"}]

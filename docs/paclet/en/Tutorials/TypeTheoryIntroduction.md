@@ -55,7 +55,7 @@ WeakHeadNormalForm[TypeTheoryTerm[(n |-> n + n)[21]]]
 
 <!-- => 42 -->
 
-Addition is defined by recursion on its second argument, so `n + 0` computes to `n` even for a variable `n`, and [DefinitionallyEqualQ]() sees it:
+Addition is defined by recursion on its second argument, so $n + 0$ computes to $n$ even for a variable $n$, and [DefinitionallyEqualQ]() sees it:
 
 ```wl
 DefinitionallyEqualQ[
@@ -66,7 +66,7 @@ DefinitionallyEqualQ[
 
 <!-- => True -->
 
-But `0 + n` is stuck: the recursion has nothing to work on until `n` is known. Equations like this need a proof by induction, which comes below:
+But $0 + n$ is stuck: the recursion has nothing to work on until $n$ is known. Equations like this need a proof by induction, which comes below:
 
 ```wl
 DefinitionallyEqualQ[
@@ -79,7 +79,7 @@ DefinitionallyEqualQ[
 
 ## Declaring Theorems and Definitions
 
-Declarations, such as [TypeTheoryTheorem](), are inert until [TypeTheoryEnvironment]() checks them, which gives a new environment: the prelude extended with them. Here `2 + 2 == 4` is proved by computation, with `"equalityReflexivity"`:
+Declarations, such as [TypeTheoryTheorem](), are inert until [TypeTheoryEnvironment]() checks them, which gives a new environment: the prelude extended with them. Here $2 + 2 = 4$ is proved by computation, with `"equalityReflexivity"`:
 
 ```wl
 arithmetic = TypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]}]
@@ -135,15 +135,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Doubled[21]]]
 
 <!-- => 42 -->
 
-<code>[SetTypeTheoryEnvironment]()["Prelude"]</code> makes the prelude the default again:
-
-```wl
-SetTypeTheoryEnvironment["Prelude"]
-```
-
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
-
-Environments never change, so `arithmetic` is as it was:
+Environments never change: [Append]() made a new one, and making it the default changed none, so `arithmetic` is as it was:
 
 ```wl
 KeyExistsQ[arithmetic, Doubled]
@@ -156,7 +148,7 @@ KeyExistsQ[arithmetic, Doubled]
 A constant shows as its name, applied to its arguments that are not implicit:
 
 ```wl
-TypeTheoryTerm[Doubled[Doubled[5]], doubled]
+TypeTheoryTerm[Doubled[Doubled[5]]]
 ```
 
 <!-- => Doubled[Doubled[5]] -->
@@ -165,26 +157,34 @@ To show a term, TypeTheory builds that expression, with its parts already shown,
 
 ```wl
 MakeBoxes[Doubled[n_], form_] := MakeBoxes[CenterDot[2, n], form];
-TypeTheoryTerm[n |-> Doubled[n + 1] == n + n + 2, doubled]
+TypeTheoryTerm[n |-> Doubled[n + 1] == n + n + 2]
 ```
 
 <!-- => n ↦ 2·(n + 1) == n + n + 2 -->
 
-[Format]() gives the constant on its own a display, as here in its declaration:
+[Format]() gives the constant on its own a display, as here in its declaration, which the default environment, [$TypeTheoryEnvironment](), holds:
 
 ```wl
 Format[Doubled] := "\[Delta]";
-doubled[Doubled]
+$TypeTheoryEnvironment[Doubled]
 ```
 
 <!-- => definition δ : ℕ → ℕ := (n ∶ ℕ) ↦ n + n -->
 
-## Inductive Types
-
-[TypeTheoryInductiveType]() declares a type by its constructors. Binary trees are either a leaf or a node with two subtrees:
+<code>[SetTypeTheoryEnvironment]()["Prelude"]</code> makes the prelude the default again:
 
 ```wl
-trees = TypeTheoryEnvironment[{TypeTheoryInductiveType[BinaryTree, TypeUniverse[1], {
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+## Inductive Types
+
+[TypeTheoryInductiveType]() declares a type by its constructors. Binary trees are either a leaf or a node with two subtrees. Given a list of declarations, [SetTypeTheoryEnvironment]() adds them to the default environment and makes the result the default:
+
+```wl
+SetTypeTheoryEnvironment[{TypeTheoryInductiveType[BinaryTree, TypeUniverse[1], {
     BinaryLeaf -> BinaryTree,
     BinaryNode -> ForAll[{Typed[left, BinaryTree], Typed[right, BinaryTree]}, BinaryTree]
 }]}]
@@ -195,7 +195,7 @@ trees = TypeTheoryEnvironment[{TypeTheoryInductiveType[BinaryTree, TypeUniverse[
 The environment's last four constants are the new ones:
 
 ```wl
-Keys[trees][[-4 ;;]]
+Keys[$TypeTheoryEnvironment][[-4 ;;]]
 ```
 
 <!-- => {BinaryTree, BinaryLeaf, BinaryNode, InductiveRecursor[BinaryTree]} -->
@@ -203,7 +203,7 @@ Keys[trees][[-4 ;;]]
 Declaring the type also generated its recursor, [InductiveRecursor](), which is how functions on trees recurse and how proofs about them go by induction. Its type has a case for each constructor:
 
 ```wl
-TypeTheoryType[InductiveRecursor[BinaryTree], trees]
+TypeTheoryType[InductiveRecursor[BinaryTree]]
 ```
 
 <!-- => ∀_m∶BinaryTree → Sort u m[BinaryLeaf] → (∀_left∶BinaryTree ∀_right∶BinaryTree m[left] → m[right] → m[BinaryNode[left, right]]) → ∀_t∶BinaryTree m[t] -->
@@ -211,7 +211,7 @@ TypeTheoryType[InductiveRecursor[BinaryTree], trees]
 Counting the nodes of a tree: a leaf has one, and a node one more than its two subtrees together. The recursor gives every type: the motive `Naturals &` says the count is a natural number, and the cases take their variables, the subtrees `left` and `right` and their counts `l` and `r`, from it:
 
 ```wl
-trees = Append[trees, TypeTheoryDefinition[NodeCount, tree |-> InductiveRecursor[BinaryTree][Naturals &, 1, {left, right, l, r} |-> l + r + 1, tree]]]
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[NodeCount, tree |-> InductiveRecursor[BinaryTree][Naturals &, 1, {left, right, l, r} |-> l + r + 1, tree]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 280 constants -->
@@ -219,14 +219,22 @@ trees = Append[trees, TypeTheoryDefinition[NodeCount, tree |-> InductiveRecursor
 A node over a leaf and a node of two leaves has five nodes in all:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[NodeCount[BinaryNode[BinaryLeaf, BinaryNode[BinaryLeaf, BinaryLeaf]]], trees]]
+WeakHeadNormalForm[TypeTheoryTerm[NodeCount[BinaryNode[BinaryLeaf, BinaryNode[BinaryLeaf, BinaryLeaf]]]]]
 ```
 
 <!-- => 5 -->
 
+The proofs below are in the prelude, so make it the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ## Proofs with Tactics
 
-Now for `0 + n == n`. [TypeTheoryProof]() starts a proof with the statement as its one goal:
+Now for $0 + n = n$. [TypeTheoryProof]() starts a proof with the statement as its one goal:
 
 ```wl
 proof = TypeTheoryProof[ForAll[{n}, 0 + n == n]]
@@ -242,7 +250,7 @@ proof = TypeTheoryTactic["Induction", n][TypeTheoryTactic["Introduce", n][proof]
 
 <!-- => Proof, 2 goals: case zero ⊢ 0 + 0 == 0; case successor ⊢ ∀_n∶ℕ 0 + n == n ⇒ 0 + (n + 1) == n + 1 -->
 
-The first goal, `0 + 0 == 0`, holds by computation:
+The first goal, $0 + 0 = 0$, holds by computation:
 
 ```wl
 proof = TypeTheoryTactic["Reflexivity"][proof]
@@ -250,7 +258,7 @@ proof = TypeTheoryTactic["Reflexivity"][proof]
 
 <!-- => Proof, 1 goal: case successor ⊢ ∀_n∶ℕ 0 + n == n ⇒ 0 + (n + 1) == n + 1 -->
 
-In the second, `"Introduce"` names the number `k` and the induction hypothesis `ih`, which says `0 + k == k`. The goal reads `0 + (k + 1) == k + 1`, where `k + 1` is how <code>"successor"[k]</code> shows. Addition recurses on its second argument, so the goal computes to `(0 + k) + 1 == k + 1`, which `"equalityCongruence"` proves from `ih`:
+In the second, `"Introduce"` names the number `k` and the induction hypothesis `ih`, which says $0 + k = k$. The goal reads $0 + (k + 1) = k + 1$, where $k + 1$ is how <code>"successor"[k]</code> shows. Addition recurses on its second argument, so the goal computes to $(0 + k) + 1 = k + 1$, which `"equalityCongruence"` proves from `ih`:
 
 ```wl
 proof = TypeTheoryTactic["Exact", "equalityCongruence"["successor", ih]][TypeTheoryTactic["Introduce", k, ih][proof]]
@@ -266,10 +274,10 @@ proof["Term"]
 
 <!-- => (n ∶ ℕ) ↦ ℕ_rec[(n1 ∶ ℕ) ↦ 0 + n1 == n1, equalityReflexivity[0 + 0], (k ∶ ℕ) (ih ∶ 0 + k == k) ↦ equalityCongruence[successor, ih], n] -->
 
-Nothing a tactic did is trusted. Declaring the theorem has the kernel check the finished term. The prelude has this theorem already, as `"additionZeroLeft"`, so it is declared here under a name of its own:
+Nothing a tactic did is trusted. Declaring the theorem has the kernel check the finished term. The prelude has this theorem already, as `"additionZeroLeft"`, so it is declared here under a name of its own, in the default environment:
 
 ```wl
-proved = TypeTheoryEnvironment[{TypeTheoryTheorem[ZeroLeftIdentity, proof]}]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[ZeroLeftIdentity, proof]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -277,25 +285,25 @@ proved = TypeTheoryEnvironment[{TypeTheoryTheorem[ZeroLeftIdentity, proof]}]
 The theorem, as declared:
 
 ```wl
-proved[ZeroLeftIdentity]
+$TypeTheoryEnvironment[ZeroLeftIdentity]
 ```
 
 <!-- => theorem ZeroLeftIdentity : ∀_n∶ℕ 0 + n == n -->
 
-A theorem applies like a function, here to `7`:
+A theorem applies like a function, here to 7:
 
 ```wl
-TypeTheoryType[ZeroLeftIdentity[7], proved]
+TypeTheoryType[ZeroLeftIdentity[7]]
 ```
 
 <!-- => 0 + 7 == 7 -->
 
 ## Checking an Environment Again
 
-An environment is a handle to a store of definitions, which could in principle be changed by hand. [TypeTheoryCheck]() replays every declaration of an environment from scratch and compares the results with what is stored:
+An environment is a handle to a store of definitions, which could in principle be changed by hand. [TypeTheoryCheck]() replays every declaration of an environment from scratch and compares the results with what is stored, here for the default environment:
 
 ```wl
-TypeTheoryCheck[proved]
+TypeTheoryCheck[$TypeTheoryEnvironment]
 ```
 
 <!-- => Success["EnvironmentChecked", ...] -->
@@ -303,7 +311,7 @@ TypeTheoryCheck[proved]
 [Normal]() gives the declarations themselves, the prelude's included, written out exactly, so an environment can be saved and rebuilt from them on the empty environment, checking every declaration again:
 
 ```wl
-rebuilt = TypeTheoryEnvironment[TypeTheoryEnvironment[], Normal[proved]]
+rebuilt = TypeTheoryEnvironment[TypeTheoryEnvironment[], Normal[$TypeTheoryEnvironment]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -315,6 +323,14 @@ rebuilt[ZeroLeftIdentity]
 ```
 
 <!-- => theorem ZeroLeftIdentity : ∀_n∶ℕ 0 + n == n -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Other Rules
 

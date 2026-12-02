@@ -44,7 +44,7 @@ TypeTheoryType[MatchValue[3]]
 
 ---
 
-The right side of a rule is the one result of a match:
+The right side of a rule is the one result of a match. With `"Meaning" -> "Rules"`, [TypeTheoryFormalize]() reads the rules of a function as a rewriting of expressions, the last of its declarations:
 
 ```wl
 square[x_] := x^2;
@@ -131,7 +131,7 @@ NormalForm[TypeTheoryTerm[MatchBind[MatchValue[2], x |-> {x, x + 1}]]]
 [MatchValue]() is a unit on the right of [MatchBind]() for every match, by induction on the list of its results:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[m, Match[NonNegativeIntegers]]}, MatchBind[m, MatchValue] == m], {
+TypeTheoryProof[ForAll[{Typed[m, Match[Naturals]]}, MatchBind[m, MatchValue] == m], {
     "Introduce"[m],
     "Induction"[m],
     "Reflexivity",
@@ -147,7 +147,7 @@ TypeTheoryProof[ForAll[{Typed[m, Match[NonNegativeIntegers]]}, MatchBind[m, Matc
 One result is a match, whatever the value:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[a, NonNegativeIntegers]}, MatchQ[MatchValue[a]] == "true"], {"Introduce"[a], "Reflexivity"}]
+TypeTheoryProof[ForAll[{Typed[a, Naturals]}, MatchQ[MatchValue[a]] == "true"], {"Introduce"[a], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
@@ -183,7 +183,7 @@ TypeTheoryType[MatchValue[{1, 2}]]
 The list is itself the match of its two elements:
 
 ```wl
-TypeTheoryType[Typed[{1, 2}, Match[NonNegativeIntegers]]]
+TypeTheoryType[Typed[{1, 2}, Match[Naturals]]]
 ```
 
 <!-- => Match[ℕ] -->

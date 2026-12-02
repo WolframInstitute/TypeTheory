@@ -29,7 +29,7 @@ RelatedGuides: [TypeTheory]
 
 ## Basic Examples
 
-A proof of `2 + 2 == 4` by computation:
+A proof of $2 + 2 = 4$ by computation:
 
 ```wl
 TypeTheoryCheck[TypeTheoryTerm["equalityReflexivity"[4]], TypeTheoryTerm[2 + 2 == 4]]

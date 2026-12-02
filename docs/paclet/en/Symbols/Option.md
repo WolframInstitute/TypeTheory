@@ -111,10 +111,10 @@ TypeTheoryType[Option[TypeUniverse[1]]]
 
 ## Applications
 
-The first element of a list, if it has one, defined with the recursor of [List]():
+The first element of a list, if it has one, defined with the recursor of [List]() and added to the default environment:
 
 ```wl
-heads = TypeTheoryEnvironment[{TypeTheoryDefinition[FirstOfList, l |-> InductiveRecursor[List][Option[Naturals] &, "none", {x, rest, r} |-> "some"[x], l]]}]
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[FirstOfList, l |-> InductiveRecursor[List][Option[Naturals] &, "none", {x, rest, r} |-> "some"[x], l]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -122,7 +122,7 @@ heads = TypeTheoryEnvironment[{TypeTheoryDefinition[FirstOfList, l |-> Inductive
 The list of 5 and 7 has the first element 5:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[FirstOfList[{5, 7}], heads]]
+WeakHeadNormalForm[TypeTheoryTerm[FirstOfList[{5, 7}]]]
 ```
 
 <!-- => some[5] -->
@@ -130,17 +130,25 @@ WeakHeadNormalForm[TypeTheoryTerm[FirstOfList[{5, 7}], heads]]
 The empty list has none:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[FirstOfList[{}], heads]]
+WeakHeadNormalForm[TypeTheoryTerm[FirstOfList[{}]]]
 ```
 
 <!-- => none ∶ Option[ℕ] -->
 
----
-
-Subtraction that gives none instead of stopping at 0, by cases on the Boolean that decides `n <= m`:
+Make the prelude the default again:
 
 ```wl
-checked = TypeTheoryEnvironment[{TypeTheoryDefinition[CheckedSubtract, {m, n} |-> InductiveRecursor[Booleans][Option[Naturals] &, "none", "some"[m - n], Decide[n <= m]]]}]
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+---
+
+Subtraction that gives none instead of stopping at 0, by cases on the Boolean that decides $n \le m$, added to the default environment:
+
+```wl
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[CheckedSubtract, {m, n} |-> InductiveRecursor[Booleans][Option[Naturals] &, "none", "some"[m - n], Decide[n <= m]]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -148,7 +156,7 @@ checked = TypeTheoryEnvironment[{TypeTheoryDefinition[CheckedSubtract, {m, n} |-
 7 less 3:
 
 ```wl
-NormalForm[TypeTheoryTerm[CheckedSubtract[7, 3], checked]]
+NormalForm[TypeTheoryTerm[CheckedSubtract[7, 3]]]
 ```
 
 <!-- => some[4] -->
@@ -156,17 +164,25 @@ NormalForm[TypeTheoryTerm[CheckedSubtract[7, 3], checked]]
 3 less 7 has no answer:
 
 ```wl
-NormalForm[TypeTheoryTerm[CheckedSubtract[3, 7], checked]]
+NormalForm[TypeTheoryTerm[CheckedSubtract[3, 7]]]
 ```
 
 <!-- => none ∶ Option[ℕ] -->
 
----
-
-The value of a key in a list of pairs, if the key is there:
+Make the prelude the default again:
 
 ```wl
-lookups = TypeTheoryEnvironment[{TypeTheoryDefinition[LookupNumber, {key, l} |-> InductiveRecursor[List][
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+---
+
+The value of a key in a list of pairs, if the key is there, added to the default environment:
+
+```wl
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[LookupNumber, {key, l} |-> InductiveRecursor[List][
     Option[Naturals] &,
     "none",
     {Typed[x, CartesianProductType[Naturals, Naturals]], rest, r} |-> InductiveRecursor[Booleans][Option[Naturals] &, r, "some"[x[[2]]], Decide[x[[1]] == key]],
@@ -179,7 +195,7 @@ lookups = TypeTheoryEnvironment[{TypeTheoryDefinition[LookupNumber, {key, l} |->
 The key 2 has the value 20:
 
 ```wl
-NormalForm[TypeTheoryTerm[LookupNumber[2, {"pair"[1, 10], "pair"[2, 20]}], lookups]]
+NormalForm[TypeTheoryTerm[LookupNumber[2, {"pair"[1, 10], "pair"[2, 20]}]]]
 ```
 
 <!-- => some[20] -->
@@ -187,17 +203,25 @@ NormalForm[TypeTheoryTerm[LookupNumber[2, {"pair"[1, 10], "pair"[2, 20]}], looku
 The key 3 is not there:
 
 ```wl
-NormalForm[TypeTheoryTerm[LookupNumber[3, {"pair"[1, 10], "pair"[2, 20]}], lookups]]
+NormalForm[TypeTheoryTerm[LookupNumber[3, {"pair"[1, 10], "pair"[2, 20]}]]]
 ```
 
 <!-- => none ∶ Option[ℕ] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 
 Every option is `"none"` or a value: `"Cases"` gives a goal for each constructor:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[o, Option[Naturals]]}, Or[o == "none", Exists[{x}, o == "some"[x]]]], {
+TypeTheoryProof[ForAll[{Typed[o, Option[Naturals]]}, o == "none" || Exists[{x}, o == "some"[x]]], {
     "Introduce"[o],
     "Cases"[o],
     "Exact"["orIntroductionLeft"["equalityReflexivity"["none"]]],
@@ -226,7 +250,7 @@ TypeTheoryProof[ForAll[{Typed[x, Naturals], Typed[y, Naturals], Typed[h, "some"[
 `"none"` is no value: the recursor of [Equal]() carries a proof of [True]() along the equation to the proposition that is [True]() at `"none"` and [False]() at a value:
 
 ```wl
-TypeTheoryProof[ForAll[{x}, Not[Typed["none", Option[Naturals]] == "some"[x]]], {
+TypeTheoryProof[ForAll[{x}, !(Typed["none", Option[Naturals]] == "some"[x])], {
     "Introduce"[x, h],
     "Exact"[InductiveRecursor[Equal][
         {y, Typed[t, "none" == y]} |-> InductiveRecursor[Option][TypeUniverse[0] &, True, False &, y],
@@ -281,7 +305,7 @@ WeakHeadNormalForm[TypeTheoryTerm[CheckedSubtract[7, 3], checked]]
 `"Decide"` does not decide an equation of options, which the prelude has no decision for; the recursor of [Equal]() proves it, as above:
 
 ```wl
-TypeTheoryProof[Not["none" == "some"[3]], {"Decide"}]
+TypeTheoryProof[!("none" == "some"[3]), {"Decide"}]
 ```
 
 <!-- => Failure["NotDecidable", ...] -->

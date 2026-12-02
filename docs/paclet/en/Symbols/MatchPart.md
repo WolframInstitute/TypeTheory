@@ -111,7 +111,7 @@ DefinitionallyEqualQ[TypeTheoryTerm[e |-> MatchPart[e, 0, MatchValue]], TypeTheo
 
 ---
 
-A nested pattern is a [MatchPart]() inside another, with a test of the inner head:
+[TypeTheoryFormalize]() with `"Meaning" -> "Rules"` gives the rules of a symbol, its [DownValues](), as a definition that rewrites expressions, and [Last]() takes it from the list of declarations. A nested pattern is a [MatchPart]() inside another, with a test of the inner head:
 
 ```wl
 innerOf[g[x_]] := x;

@@ -14,10 +14,10 @@ A term leaves out more than implicit arguments. An argument in square brackets, 
 
 ## A Class and Its Instances
 
-A class is a type like any other. `Inhabited[α]` holds one element of α, and `Default` takes that element from an instance-implicit argument, a binder written <code>[Annotation]()[[Typed]()[*h*, *class*], "InstanceImplicit"]</code>:
+A class is a type like any other. `Inhabited[α]` holds one element of α, and `Default` takes that element from an instance-implicit argument, a binder written <code>[Annotation]()[[Typed]()[*h*, *class*], "InstanceImplicit"]</code>. [SetTypeTheoryEnvironment]() makes the prelude with the class and two instances the default environment, and gives it, kept here as `inhabited` for the last example of this tutorial:
 
 ```wl
-inhabited = TypeTheoryEnvironment[{
+inhabited = SetTypeTheoryEnvironment[{
     TypeTheoryInductiveType[Inhabited, ForAll[{Typed[\[Alpha], TypeUniverse[u + 1]]}, TypeUniverse[u + 1]], {
         InhabitedIntroduction -> ForAll[{TypedImplicit[\[Alpha], TypeUniverse[u + 1]], Typed[x, \[Alpha]]}, Inhabited[\[Alpha]]]
     }],
@@ -32,7 +32,7 @@ inhabited = TypeTheoryEnvironment[{
 `Default` where a natural number is expected finds the instance for the naturals, and computes to its element:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Typed[Default, Naturals], inhabited]]
+WeakHeadNormalForm[TypeTheoryTerm[Typed[Default, Naturals]]]
 ```
 
 <!-- => 0 -->
@@ -40,7 +40,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Typed[Default, Naturals], inhabited]]
 Where a Boolean is expected, it finds the other:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Typed[Default, Booleans], inhabited]]
+WeakHeadNormalForm[TypeTheoryTerm[Typed[Default, Booleans]]]
 ```
 
 <!-- => false -->
@@ -48,17 +48,17 @@ WeakHeadNormalForm[TypeTheoryTerm[Typed[Default, Booleans], inhabited]]
 An instance shows as one:
 
 ```wl
-inhabited[NaturalsInhabited]
+$TypeTheoryEnvironment[NaturalsInhabited]
 ```
 
 <!-- => instance NaturalsInhabited : Inhabited[ℕ] := InhabitedIntroduction[0] -->
 
 ## Instances from Instances
 
-An instance may take instance-implicit arguments of its own, found in turn: a pair is inhabited when both its components' types are, and a list always is:
+An instance may take instance-implicit arguments of its own, found in turn: a pair is inhabited when both its components' types are, and a list always is. Add the two instances to the default:
 
 ```wl
-pairs = TypeTheoryEnvironment[inhabited, {
+SetTypeTheoryEnvironment[{
     TypeTheoryDefinition[ListsInhabited, Typed[
         Function[{TypedImplicit[\[Alpha], TypeUniverse[u + 1]]}, InhabitedIntroduction[{}]],
         ForAll[{TypedImplicit[\[Alpha], TypeUniverse[u + 1]]}, Inhabited[{\[Alpha]}]]
@@ -81,7 +81,7 @@ pairs = TypeTheoryEnvironment[inhabited, {
 A default pair of a number and a list of Booleans comes from three instances:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Typed[Default, CartesianProductType[Naturals, {Booleans}]], pairs]]
+WeakHeadNormalForm[TypeTheoryTerm[Typed[Default, CartesianProductType[Naturals, {Booleans}]]]]
 ```
 
 <!-- => (NaturalsInhabited〚"x"〛, ListsInhabited〚"x"〛) ∶ ℕ × {𝔹} -->
@@ -89,7 +89,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Typed[Default, CartesianProductType[Naturals, 
 The instances are tried the latest declared first, at most 32 deep. Where none applies, elaboration fails:
 
 ```wl
-TypeTheoryType[Typed[Default, Option[Naturals]], pairs]
+TypeTheoryType[Typed[Default, Option[Naturals]]]
 ```
 
 <!-- => Failure["NoInstance", ...] -->
@@ -99,7 +99,7 @@ TypeTheoryType[Typed[Default, Option[Naturals]], pairs]
 Inside a function, a variable bound by an instance-implicit binder is an instance itself, found before any of the environment's. `DefaultPair` gets both its components from its argument `h`:
 
 ```wl
-defaultPairs = TypeTheoryEnvironment[pairs, {
+SetTypeTheoryEnvironment[{
     TypeTheoryDefinition[DefaultPair, Function[
         {TypedImplicit[\[Alpha], TypeUniverse[u + 1]], Annotation[Typed[h, Inhabited[\[Alpha]]], "InstanceImplicit"]},
         "pair"[Typed[Default, \[Alpha]], Typed[Default, \[Alpha]]]
@@ -112,10 +112,18 @@ defaultPairs = TypeTheoryEnvironment[pairs, {
 At the naturals it is a pair of zeros:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[Typed[DefaultPair, CartesianProductType[Naturals, Naturals]], defaultPairs], TypeTheoryTerm["pair"[0, 0], defaultPairs]]
+DefinitionallyEqualQ[TypeTheoryTerm[Typed[DefaultPair, CartesianProductType[Naturals, Naturals]]], TypeTheoryTerm["pair"[0, 0]]]
 ```
 
 <!-- => True -->
+
+The sections below start from the prelude, so make it the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Decisions
 
@@ -135,7 +143,7 @@ TypeTheoryProof[Nonempty[Naturals], {"Decide"}]
 
 <!-- => Failure["NotDecidable", ...] -->
 
-An instance deciding that the naturals are nonempty is enough:
+An instance deciding that the naturals are nonempty is enough, in an environment that adds it to the prelude for this one proof:
 
 ```wl
 TypeTheoryProof[Nonempty[Naturals], TypeTheoryEnvironment[{
@@ -147,10 +155,10 @@ TypeTheoryProof[Nonempty[Naturals], TypeTheoryEnvironment[{
 
 ## Coercions
 
-A coercion is a function of one explicit argument declared with `"Coercion" -> True`. Here the Booleans become natural numbers, true as 1, and any element becomes its option:
+A coercion is a function of one explicit argument declared with `"Coercion" -> True`. Here the Booleans become natural numbers, true as 1, and any element becomes its option, in the default environment from now on:
 
 ```wl
-coercions = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryDefinition[NaturalOfBoolean, b |-> InductiveRecursor[Booleans][Naturals &, 0, 1, b], "Coercion" -> True],
     TypeTheoryDefinition[OptionOf, {TypedImplicit[\[Alpha], TypeUniverse[u + 1]], Typed[x, \[Alpha]]} |-> "some"[x], "Coercion" -> True]
 }]
@@ -161,7 +169,7 @@ coercions = TypeTheoryEnvironment[{
 `"true"` where a natural number is expected becomes `NaturalOfBoolean["true"]`, which computes to 1:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Typed["true", Naturals], coercions]]
+WeakHeadNormalForm[TypeTheoryTerm[Typed["true", Naturals]]]
 ```
 
 <!-- => 1 -->
@@ -169,7 +177,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Typed["true", Naturals], coercions]]
 An argument is coerced the same way:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm["successor"["true"], coercions]]
+WeakHeadNormalForm[TypeTheoryTerm["successor"["true"]]]
 ```
 
 <!-- => ↑true + 1 -->
@@ -177,7 +185,7 @@ WeakHeadNormalForm[TypeTheoryTerm["successor"["true"], coercions]]
 Coercions chain, at most three of them: a Boolean where an optional natural number is expected becomes a number, then its option:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Typed["true", Option[Naturals]], coercions]]
+WeakHeadNormalForm[TypeTheoryTerm[Typed["true", Option[Naturals]]]]
 ```
 
 <!-- => some[↑true] -->
@@ -185,25 +193,33 @@ WeakHeadNormalForm[TypeTheoryTerm[Typed["true", Option[Naturals]], coercions]]
 Both types must be known: a coercion is inserted only where no metavariable is left in either. With no coercion that applies, the term's type is a mismatch:
 
 ```wl
-TypeTheoryType[Typed[{}, Naturals], coercions]
+TypeTheoryType[Typed[{}, Naturals]]
 ```
 
 <!-- => Failure["TypeMismatch", ...] -->
 
 ## The Kernel Checks Them
 
-Instances and coercions are definitions. The kernel checks them as it checks any definition, and every term that elaboration builds with them, so a mistake in finding one can make elaboration fail, never let an ill-typed term through:
+Instances and coercions are definitions. The kernel checks them as it checks any definition, and every term that elaboration builds with them, so a mistake in finding one can make elaboration fail, never let an ill-typed term through. [TypeTheoryCheck]() checks the default environment, with its coercions, again:
 
 ```wl
-TypeTheoryCheck[coercions]
+TypeTheoryCheck[$TypeTheoryEnvironment]
 ```
 
 <!-- => Success["EnvironmentChecked", ...] -->
 
-An instance whose value does not have its type is refused when it is declared:
+An instance whose value does not have its type is refused when it is declared, here in the environment `inhabited` of the first section, which has the class:
 
 ```wl
 TypeTheoryEnvironment[inhabited, {TypeTheoryDefinition[WrongInstance, Typed[InhabitedIntroduction["true"], Inhabited[Naturals]], "Instance" -> True]}]
 ```
 
 <!-- => Failure["TypeMismatch", ...] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->

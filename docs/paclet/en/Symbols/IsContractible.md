@@ -33,7 +33,7 @@ TypeTheoryEnvironment["Cubical"][IsContractible]
 
 ---
 
-The Booleans with a path from `"true"` are contractible: the center is `"true"` with its constant path, and the path to a pair of `x` and `p` follows `p`, with the path from `"true"` along `p` to the point it has reached:
+The Booleans with a path from `"true"` are contractible: the center is `"true"` with its constant path, and the path to a pair of $x$ and $p$ follows $p$, with the path from `"true"` along $p$ to the point it has reached:
 
 ```wl
 TypeTheoryProof[IsContractible[DependentSum[Booleans, x |-> Path[Booleans, "true", x]]], "Cubical", {
@@ -58,7 +58,7 @@ TypeTheoryProof[IsContractible[Fiber[x |-> x, "true"]], "Cubical", {"Exact"["ide
 
 ## Scope
 
-What [IsContractible]() says of the Booleans, unfolded: an element `c` with a path from `c` to every Boolean. The Booleans are not contractible, as Possible Issues shows:
+What [IsContractible]() says of the Booleans, unfolded: an element $c$ with a path from $c$ to every Boolean. The Booleans are not contractible, as Possible Issues shows:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[IsContractible[Booleans], "Cubical"]]

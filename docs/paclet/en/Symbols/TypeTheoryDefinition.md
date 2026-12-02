@@ -33,10 +33,10 @@ RelatedTutorials: [InstancesAndCoercions, TypeTheoryIntroduction]
 
 ## Basic Examples
 
-Define doubling:
+Define doubling, and add it to the default environment:
 
 ```wl
-doubled = TypeTheoryEnvironment[TypeTheoryDefinition[Double, n |-> n + n]]
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[Double, n |-> n + n]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -44,7 +44,7 @@ doubled = TypeTheoryEnvironment[TypeTheoryDefinition[Double, n |-> n + n]]
 Compute with it:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Double[21], doubled]]
+WeakHeadNormalForm[TypeTheoryTerm[Double[21]]]
 ```
 
 <!-- => 42 -->
@@ -52,7 +52,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Double[21], doubled]]
 Its type, which the kernel gave it from its value:
 
 ```wl
-TypeTheoryType[Double, doubled]
+TypeTheoryType[Double]
 ```
 
 <!-- => ℕ → ℕ -->
@@ -60,14 +60,22 @@ TypeTheoryType[Double, doubled]
 Its declaration:
 
 ```wl
-doubled[Double]
+$TypeTheoryEnvironment[Double]
 ```
 
 <!-- => definition Double : ℕ → ℕ := (n ∶ ℕ) ↦ n + n -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ---
 
-A definition by recursion, through the recursor of the natural numbers: the factorial is 1 at 0, and `(k + 1) r` at `k + 1` where `r` is its value at `k`:
+A definition by recursion, through the recursor of the natural numbers: the factorial is 1 at 0, and $(k + 1) r$ at $k + 1$ where $r$ is its value at $k$:
 
 ```wl
 factorial = TypeTheoryEnvironment[{TypeTheoryDefinition[NaturalFactorial, n |-> InductiveRecursor[Naturals][Naturals &, 1, {k, r} |-> (k + 1) r, n]]}]
@@ -85,20 +93,19 @@ WeakHeadNormalForm[TypeTheoryTerm[NaturalFactorial[20], factorial]]
 
 ## Scope
 
-A recursive definition and a theorem about it. The factorial:
+A recursive definition and a theorem about it, each added to the default environment in turn. The factorial:
 
 ```wl
-factorial = TypeTheoryEnvironment[{TypeTheoryDefinition[NaturalFactorial, n |-> InductiveRecursor[Naturals][Naturals &, 1, {k, r} |-> (k + 1) r, n]]}]
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[NaturalFactorial, n |-> InductiveRecursor[Naturals][Naturals &, 1, {k, r} |-> (k + 1) r, n]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
-Its recursion equation holds by computation, so reflexivity proves it for every `n`, and the kernel checks the theorem:
+Its recursion equation holds by computation, so reflexivity proves it for every $n$, in the environment the theorem goes into, and the kernel checks the theorem:
 
 ```wl
-recursion = TypeTheoryEnvironment[factorial, {TypeTheoryTheorem[FactorialSuccessor, TypeTheoryProof[
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[FactorialSuccessor, TypeTheoryProof[
     ForAll[{n}, NaturalFactorial[n + 1] == (n + 1) NaturalFactorial[n]],
-    factorial,
     {"Introduce"[n], "Reflexivity"}
 ]]}]
 ```
@@ -108,17 +115,25 @@ recursion = TypeTheoryEnvironment[factorial, {TypeTheoryTheorem[FactorialSuccess
 The theorem:
 
 ```wl
-recursion[FactorialSuccessor]
+$TypeTheoryEnvironment[FactorialSuccessor]
 ```
 
 <!-- => theorem FactorialSuccessor : ∀_n∶ℕ NaturalFactorial[n + 1] == (n + 1) NaturalFactorial[n] -->
 
----
-
-A predicate, the even numbers, defined by an existential statement:
+Make the prelude the default again:
 
 ```wl
-even = TypeTheoryEnvironment[{TypeTheoryDefinition[EvenNumber, n |-> Exists[{k}, n == k + k]]}]
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+---
+
+A predicate, the even numbers, defined by an existential statement and added to the default environment:
+
+```wl
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[EvenNumber, n |-> Exists[{k}, n == k + k]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -126,7 +141,7 @@ even = TypeTheoryEnvironment[{TypeTheoryDefinition[EvenNumber, n |-> Exists[{k},
 Its type is that of a predicate on the natural numbers:
 
 ```wl
-TypeTheoryType[EvenNumber, even]
+TypeTheoryType[EvenNumber]
 ```
 
 <!-- => ℕ → Prop -->
@@ -134,10 +149,18 @@ TypeTheoryType[EvenNumber, even]
 10 is even, with the witness 5:
 
 ```wl
-TypeTheoryProof[EvenNumber[10], even, {"Exact"["existsIntroduction"[5, "equalityReflexivity"[10]]]}]
+TypeTheoryProof[EvenNumber[10], {"Exact"["existsIntroduction"[5, "equalityReflexivity"[10]]]}]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -180,12 +203,12 @@ TypeTheoryType[SquaredDistance, distances]
 
 ---
 
-The identity function on a type in any universe:
+The identity function on a type in any universe, added to the default environment:
 
 ```wl
-identity = TypeTheoryEnvironment[
+SetTypeTheoryEnvironment[{
     TypeTheoryDefinition[PolymorphicIdentity, {TypedImplicit[A, TypeUniverse[u]], Typed[x, A]} |-> x]
-]
+}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -193,7 +216,7 @@ identity = TypeTheoryEnvironment[
 Its universe parameter `u` and implicit argument `A` show in its declaration:
 
 ```wl
-identity[PolymorphicIdentity]
+$TypeTheoryEnvironment[PolymorphicIdentity]
 ```
 
 <!-- => definition PolymorphicIdentity : ∀_{A∶Sort u} A → A := {A ∶ Sort u} (x ∶ A) ↦ x -->
@@ -201,7 +224,7 @@ identity[PolymorphicIdentity]
 Applied to a number, `A` is the natural numbers:
 
 ```wl
-TypeTheoryType[PolymorphicIdentity[3], identity]
+TypeTheoryType[PolymorphicIdentity[3]]
 ```
 
 <!-- => ℕ -->
@@ -209,19 +232,27 @@ TypeTheoryType[PolymorphicIdentity[3], identity]
 Applied to a type, it is used one universe up:
 
 ```wl
-TypeTheoryType[PolymorphicIdentity[Naturals], identity]
+TypeTheoryType[PolymorphicIdentity[Naturals]]
 ```
 
 <!-- => Type -->
 
----
-
-The composition of two functions, applied to an argument:
+Make the prelude the default again:
 
 ```wl
-composite = TypeTheoryEnvironment[TypeTheoryDefinition[Composite,
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+---
+
+The composition of two functions, applied to an argument, added to the default environment:
+
+```wl
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[Composite,
     Function[{TypedImplicit[A, TypeUniverse[u]], TypedImplicit[B, TypeUniverse[v]], TypedImplicit[C, TypeUniverse[w]], Typed[g, TypeSpecifier[{B} -> C]], Typed[f, TypeSpecifier[{A} -> B]], Typed[x, A]}, g[f[x]]]
-]]
+]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -229,7 +260,7 @@ composite = TypeTheoryEnvironment[TypeTheoryDefinition[Composite,
 Doubling after adding one, at 4:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Composite[# + # &, # + 1 &, 4], composite]]
+WeakHeadNormalForm[TypeTheoryTerm[Composite[# + # &, # + 1 &, 4]]]
 ```
 
 <!-- => 10 -->
@@ -238,19 +269,27 @@ WeakHeadNormalForm[TypeTheoryTerm[Composite[# + # &, # + 1 &, 4], composite]]
 
 ```wl
 MakeBoxes[Composite[g_, f_, x_], form_] := MakeBoxes[SmallCircle[g, f][x], form];
-TypeTheoryTerm[{Typed[f, TypeSpecifier[{Naturals} -> Naturals]], n} |-> Composite[f, f, n], composite]
+TypeTheoryTerm[{Typed[f, TypeSpecifier[{Naturals} -> Naturals]], n} |-> Composite[f, f, n]]
 ```
 
 <!-- => (f ∶ ℕ → ℕ) n ↦ (f∘f)[n] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Options
 
 ### Instance
 
-A class of monoids, a unit and an operation on a type, the operation of a monoid found from its instance, and the natural numbers under addition as an instance:
+A class of monoids, a unit and an operation on a type, with the natural numbers under addition as an instance, added to the default environment. The operation of a monoid takes the monoid as an instance-implicit argument, which elaboration fills with an instance:
 
 ```wl
-monoids = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryInductiveType[Monoid, ForAll[{Typed[A, TypeUniverse[1]]}, TypeUniverse[1]], {
         MonoidIntroduction -> ForAll[{TypedImplicit[A, TypeUniverse[1]], Typed[unit, A], Typed[op, TypeSpecifier[{A, A} -> A]]}, Monoid[A]]
     }],
@@ -264,7 +303,7 @@ monoids = TypeTheoryEnvironment[{
 The operation on two natural numbers finds the instance, and adds:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[MonoidOperation[3, 4], monoids]]
+WeakHeadNormalForm[TypeTheoryTerm[MonoidOperation[3, 4]]]
 ```
 
 <!-- => 7 -->
@@ -272,19 +311,27 @@ WeakHeadNormalForm[TypeTheoryTerm[MonoidOperation[3, 4], monoids]]
 The declaration shows as an instance:
 
 ```wl
-monoids[AdditiveNaturals]
+$TypeTheoryEnvironment[AdditiveNaturals]
 ```
 
 <!-- => instance AdditiveNaturals : Monoid[ℕ] := MonoidIntroduction[0, Plus] -->
 
-### Coercion
-
-A coercion from the Booleans to the natural numbers, true as 1:
+Make the prelude the default again:
 
 ```wl
-coerced = TypeTheoryEnvironment[
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+### Coercion
+
+A coercion from the Booleans to the natural numbers, true as 1, added to the default environment:
+
+```wl
+SetTypeTheoryEnvironment[{
     TypeTheoryDefinition[NaturalOfBoolean, b |-> InductiveRecursor[Booleans][Naturals &, 0, 1, b], "Coercion" -> True]
-]
+}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -292,7 +339,7 @@ coerced = TypeTheoryEnvironment[
 A Boolean added to a natural number is coerced:
 
 ```wl
-TypeTheoryType[{Typed[b, Booleans], Typed[n, Naturals]} |-> n + b, coerced]
+TypeTheoryType[{Typed[b, Booleans], Typed[n, Naturals]} |-> n + b]
 ```
 
 <!-- => 𝔹 → ℕ → ℕ -->
@@ -300,7 +347,7 @@ TypeTheoryType[{Typed[b, Booleans], Typed[n, Naturals]} |-> n + b, coerced]
 And computes as 1 or 0:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[3 + Typed["true", Booleans], coerced]]
+WeakHeadNormalForm[TypeTheoryTerm[3 + Typed["true", Booleans]]]
 ```
 
 <!-- => 4 -->
@@ -308,17 +355,25 @@ WeakHeadNormalForm[TypeTheoryTerm[3 + Typed["true", Booleans], coerced]]
 The declaration shows as a coercion:
 
 ```wl
-coerced[NaturalOfBoolean]
+$TypeTheoryEnvironment[NaturalOfBoolean]
 ```
 
 <!-- => coercion NaturalOfBoolean : 𝔹 → ℕ := (b ∶ 𝔹) ↦ 𝔹_rec[ℕ &, 0, 1, b] -->
 
-### Opaque
-
-An opaque definition, whose value the kernel checks:
+Make the prelude the default again:
 
 ```wl
-secret = TypeTheoryEnvironment[TypeTheoryDefinition[Secret, 42, "Opaque" -> True]]
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+### Opaque
+
+An opaque definition, whose value the kernel checks, added to the default environment:
+
+```wl
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[Secret, 42, "Opaque" -> True]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -326,7 +381,7 @@ secret = TypeTheoryEnvironment[TypeTheoryDefinition[Secret, 42, "Opaque" -> True
 It never unfolds, so it is not equal to its value:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[Secret, secret], TypeTheoryTerm[42, secret]]
+DefinitionallyEqualQ[TypeTheoryTerm[Secret], TypeTheoryTerm[42]]
 ```
 
 <!-- => False -->
@@ -334,17 +389,25 @@ DefinitionallyEqualQ[TypeTheoryTerm[Secret, secret], TypeTheoryTerm[42, secret]]
 The declaration shows as opaque:
 
 ```wl
-secret[Secret]
+$TypeTheoryEnvironment[Secret]
 ```
 
 <!-- => opaque Secret : ℕ := 42 -->
 
-### Overloads
-
-Vectors of two natural numbers, whose addition `+` stands for:
+Make the prelude the default again:
 
 ```wl
-vectors = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+### Overloads
+
+Vectors of two natural numbers, whose addition `+` stands for, added to the default environment:
+
+```wl
+SetTypeTheoryEnvironment[{
     TypeTheoryInductiveType[Vector2, TypeUniverse[1], {Vector2Introduction -> ForAll[{Typed[x, Naturals], Typed[y, Naturals]}, Vector2]}],
     TypeTheoryDefinition[Vector2Addition, {Typed[v, Vector2], Typed[w, Vector2]} |-> Vector2Introduction[v[[1]] + w[[1]], v[[2]] + w[[2]]], "Overloads" -> Plus]
 }]
@@ -355,7 +418,7 @@ vectors = TypeTheoryEnvironment[{
 A sum of two vectors is their addition, which shows as `+`:
 
 ```wl
-TypeTheoryTerm[{Typed[v, Vector2], Typed[w, Vector2]} |-> v + w, vectors]
+TypeTheoryTerm[{Typed[v, Vector2], Typed[w, Vector2]} |-> v + w]
 ```
 
 <!-- => (v ∶ Vector2) (w ∶ Vector2) ↦ v + w -->
@@ -363,10 +426,18 @@ TypeTheoryTerm[{Typed[v, Vector2], Typed[w, Vector2]} |-> v + w, vectors]
 It computes:
 
 ```wl
-NormalForm[TypeTheoryTerm[Vector2Introduction[1, 2] + Vector2Introduction[10, 20], vectors]]
+NormalForm[TypeTheoryTerm[Vector2Introduction[1, 2] + Vector2Introduction[10, 20]]]
 ```
 
 <!-- => Vector2Introduction[11, 22] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ### UniverseParameters
 
@@ -382,10 +453,10 @@ TypeTheoryEnvironment[
 
 ## Properties and Relations
 
-Define doubling:
+Define doubling, and add it to the default environment:
 
 ```wl
-doubled = TypeTheoryEnvironment[TypeTheoryDefinition[Double, n |-> n + n]]
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[Double, n |-> n + n]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -393,10 +464,20 @@ doubled = TypeTheoryEnvironment[TypeTheoryDefinition[Double, n |-> n + n]]
 A definition unfolds, so it is equal by computation to its value:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[n |-> Double[n], doubled], TypeTheoryTerm[n |-> n + n, doubled]]
+DefinitionallyEqualQ[TypeTheoryTerm[n |-> Double[n]], TypeTheoryTerm[n |-> n + n]]
 ```
 
 <!-- => True -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+---
 
 A definition read from an environment gives its parts as terms of it:
 
@@ -411,6 +492,8 @@ decidable = TypeTheoryEnvironment["Prelude"]["naturalNumberEqualityDecidable"]
 ```
 
 <!-- => {"naturalNumberEqualityDecidable", ∀ m n : ℕ, Decidable (m = n)} -->
+
+[TypeTheoryType]() holds its argument, so [Evaluate]() hands it the term the expression gives, whose type is the definition's:
 
 ```wl
 TypeTheoryType[Evaluate[decidable["Term"]]]

@@ -139,7 +139,7 @@ TypeTheoryProof[ForAll[{Typed[h, Expressions], Typed[s, Expressions...]}, Constr
 
 ---
 
-The rules of a symbol count the arguments of an expression with [Arguments]():
+[TypeTheoryFormalize]() with `"Meaning" -> "Rules"` gives the rules of a symbol, its [DownValues](), as a definition that rewrites expressions, and [Last]() takes it from the list of declarations. The rules count the arguments of an expression with [Arguments]():
 
 ```wl
 area[w_, h_] := w h;

@@ -172,7 +172,7 @@ TypeTheoryType[BitOne, bits]
 
 ---
 
-A difference of integers, in the library environment of the integers, given by its name:
+A difference of integers, in the library environment of the integers, given by its name; [Typed]() makes the literal 2 an integer, as a literal on its own is a natural number:
 
 ```wl
 TypeTheoryType[Typed[2, Integers] - 3, "Integers"]

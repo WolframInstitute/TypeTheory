@@ -12,16 +12,16 @@ RelatedTutorials: [HomotopyTypeTheory, CubicalTypeTheory]
 
 ## Usage
 
-<code>[Transport]()[*P*, *p*, *b*]</code> carries *b*, an element of <code>*P*[*x*]</code>, along the path *p* : <code>*x* == *y*</code> to an element of <code>*P*[*y*]</code>.
+<code>[Transport]()[*P*, *p*, *b*]</code> carries *b*, an element of $P(x)$, along the path $p : x = y$ to an element of $P(y)$.
 
 ## Details & Options
 
 - [Transport]() is a definition by path induction, the recursor of [Equal](), so it computes when *p* is reflexivity, and not along a path in a variable, an axiom such as `"circleLoop"`, or a path that univalence gives.
 - The family *P*, a function into a universe, is explicit; *x*, *y* and their type are implicit.
-- For a family of statements it is substitution: it carries a proof of <code>*P*[*x*]</code> to one of <code>*P*[*y*]</code>, as `"equalitySubstitution"` does for propositions in the prelude.
-- For the identity of the universe, it takes a path of types <code>*A* == *B*</code> to a function from *A* to *B*. Along the path an equivalence gives by univalence, that function is the equivalence's, up to a path, by `"univalenceComputation"`.
+- For a family of statements it is substitution: it carries a proof of $P(x)$ to one of $P(y)$, as `"equalitySubstitution"` does for propositions in the prelude.
+- For the identity of the universe, it takes a path of types $A = B$ to a function from $A$ to $B$. Along the path an equivalence gives by univalence, that function is the equivalence's, up to a path, by `"univalenceComputation"`.
 - Other statements of the HoTT environment use it: `"transportConstant"`, that in a constant family transport leaves an element where it is up to a path; `"dependentCongruence"`, that a dependent function takes a path to a path over it; and `"circleInduction"`, which asks for a path over the loop of the circle.
-- It is a constant of <code>[TypeTheoryEnvironment]()["HomotopyTypeTheory"]</code>; terms that use it name that environment. In the cubical environment, [CubicalTransport]() carries elements along a line of types and computes by the type.
+- It is a constant of <code>[TypeTheoryEnvironment]()["HomotopyTypeTheory"]</code>; terms that use it name that environment, or are written where [SetTypeTheoryEnvironment]() made it the default. In the cubical environment, [CubicalTransport]() carries elements along a line of types and computes by the type.
 
 ## Basic Examples
 
@@ -45,7 +45,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Transport[Typed[b, Booleans] |-> Booleans, "eq
 
 ---
 
-Transport in a family of statements is substitution: a path from `x` to `y` carries a proof that `"not"[x]` is `"true"` to a proof that `"not"[y]` is:
+Transport in a family of statements is substitution: a path from $x$ to $y$ carries a proof that `"not"[x]` is `"true"` to a proof that `"not"[y]` is:
 
 ```wl
 TypeTheoryType[
@@ -104,7 +104,7 @@ TypeTheoryType["dependentCongruence", "HomotopyTypeTheory"]
 There is no path from `"true"` to `"false"`: carrying `"trueIntroduction"` along one, in the family that is [True]() at `"true"` and [False]() at `"false"`, would give an element of the empty type:
 
 ```wl
-TypeTheoryProof[Not["true" == "false"], "HomotopyTypeTheory", {
+TypeTheoryProof[!("true" == "false"), "HomotopyTypeTheory", {
     "Introduce"[p],
     "Exact"[Transport[b |-> InductiveRecursor[Booleans][TypeUniverse[1] &, False, True, b], p, "trueIntroduction"]]
 }]
@@ -114,10 +114,18 @@ TypeTheoryProof[Not["true" == "false"], "HomotopyTypeTheory", {
 
 ---
 
+Make the HoTT environment the default:
+
+```wl
+SetTypeTheoryEnvironment["HomotopyTypeTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 41 constants -->
+
 Induction on the circle asks for an element at the base point and a path over the loop, stated with [Transport]():
 
 ```wl
-TypeTheoryType["circleInduction", "HomotopyTypeTheory"]
+TypeTheoryType["circleInduction"]
 ```
 
 <!-- => ∀_P∶𝕊¹ → Type u ∀_b∶P[circleBase] Transport[P, circleLoop, b] == b → ∀_x∶𝕊¹ P[x] -->
@@ -125,10 +133,18 @@ TypeTheoryType["circleInduction", "HomotopyTypeTheory"]
 In a constant family, `"transportConstant"` gives the path over the loop, and induction computes on the base point:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm["circleInduction"[Booleans &, "true", "transportConstant"["circleLoop", "true"], "circleBase"], "HomotopyTypeTheory"]]
+WeakHeadNormalForm[TypeTheoryTerm["circleInduction"[Booleans &, "true", "transportConstant"["circleLoop", "true"], "circleBase"]]]
 ```
 
 <!-- => true -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 

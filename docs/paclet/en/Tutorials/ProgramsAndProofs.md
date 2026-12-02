@@ -14,7 +14,7 @@ A Wolfram Language function has three readings. The Wolfram Language evaluates i
 
 ## The Program
 
-The triangular numbers, 1 + 2 + ... + n, by recursion, as a Wolfram Language program would define them, with a base case for 0 and one rule for every other integer:
+The triangular numbers, $1 + 2 + \dots + n$, by recursion, as a Wolfram Language program would define them, with a base case for 0 and one rule for every other integer:
 
 ```wl
 triangular[0] = 0;
@@ -24,7 +24,7 @@ triangular[100]
 
 <!-- => 5050 -->
 
-The sums of the cubes, 1 + 8 + ... + n^3, the same way:
+The sums of the cubes, $1 + 8 + \dots + n^3$, the same way:
 
 ```wl
 cubes[0] = 0;
@@ -51,7 +51,7 @@ total[{3, 1, 4, 1, 5}]
 ```wl
 compiledTriangular = FunctionCompile[
     FunctionDeclaration[machineTriangular, Typed[{"MachineInteger"} -> "MachineInteger"] @ Function[n, If[n == 0, 0, n + machineTriangular[n - 1]]]],
-    Function[Typed[n, "MachineInteger"], machineTriangular[n]]
+    Typed[n, "MachineInteger"] |-> machineTriangular[n]
 ]
 ```
 
@@ -65,10 +65,10 @@ compiledTriangular[10000]
 
 <!-- => 50005000 -->
 
-Gauss's closed form, n (n + 1)/2, computes the same number without the recursion, in one multiplication; compiled, it is the fast version of the program:
+Gauss's closed form, $n(n + 1)/2$, computes the same number without the recursion, in one multiplication; compiled, it is the fast version of the program:
 
 ```wl
-compiledClosedForm = FunctionCompile[Function[Typed[n, "MachineInteger"], Quotient[n (n + 1), 2]]]
+compiledClosedForm = FunctionCompile[Typed[n, "MachineInteger"] |-> Quotient[n (n + 1), 2]]
 ```
 
 <!-- => CompiledCodeFunction[...] -->
@@ -82,7 +82,7 @@ compiledClosedForm[10000]
 The sum of a list compiles over a packed array of machine integers, with a loop:
 
 ```wl
-compiledTotal = FunctionCompile[Function[Typed[data, "PackedArray"::["MachineInteger", 1]], Module[{s = 0}, Do[s += x, {x, data}]; s]]]
+compiledTotal = FunctionCompile[Typed[data, "PackedArray"::["MachineInteger", 1]] |-> Module[{s = 0}, Do[s += x, {x, data}]; s]]
 ```
 
 <!-- => CompiledCodeFunction[...] -->
@@ -97,7 +97,7 @@ That the closed form and the recursion agree at a few numbers is evidence, not p
 
 ## The Program as Mathematics
 
-[TypeTheoryFormalize]() reads the definitions of `triangular` as a definition of the type theory: the base case for 0 and the rule for `n - 1` are a recursion on the natural numbers, by [InductiveRecursor]():
+[TypeTheoryFormalize]() reads the definitions of `triangular` as a definition of the type theory: the base case for 0 and the rule for $n - 1$ are a recursion on the natural numbers, by [InductiveRecursor]():
 
 ```wl
 TypeTheoryFormalize[triangular]
@@ -105,10 +105,10 @@ TypeTheoryFormalize[triangular]
 
 <!-- => {definition triangular := ...} -->
 
-An environment with the three programs, each a definition the kernel has checked:
+The prelude with the three programs, each a definition the kernel has checked, made the default environment of the terms and proofs that follow:
 
 ```wl
-programs = TypeTheoryEnvironment[Join[TypeTheoryFormalize[triangular], TypeTheoryFormalize[cubes], TypeTheoryFormalize[total]]]
+SetTypeTheoryEnvironment[Join[TypeTheoryFormalize[triangular], TypeTheoryFormalize[cubes], TypeTheoryFormalize[total]]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 278 constants -->
@@ -116,13 +116,13 @@ programs = TypeTheoryEnvironment[Join[TypeTheoryFormalize[triangular], TypeTheor
 Each is a function on the natural numbers, or on lists of them:
 
 ```wl
-TypeTheoryType[triangular, programs]
+TypeTheoryType[triangular]
 ```
 
 <!-- => ℕ → ℕ -->
 
 ```wl
-TypeTheoryType[total, programs]
+TypeTheoryType[total]
 ```
 
 <!-- => {ℕ} → ℕ -->
@@ -130,22 +130,22 @@ TypeTheoryType[total, programs]
 The kernel computes them, as the Wolfram Language does:
 
 ```wl
-NormalForm[TypeTheoryTerm[triangular[100], programs]]
+NormalForm[TypeTheoryTerm[triangular[100]]]
 ```
 
 <!-- => 5050 -->
 
 ## Gauss's Formula
 
-The statement that the closed form is right, for every natural number n:
+The statement that the closed form is right, for every natural number $n$:
 
 ```wl
-gaussStatement = TypeTheoryTerm[ForAll[{Typed[n, NonNegativeIntegers]}, 2 triangular[n] == n (n + 1)], programs]
+gaussStatement = TypeTheoryTerm[ForAll[{Typed[n, Naturals]}, 2 triangular[n] == n (n + 1)]]
 ```
 
 <!-- => ∀_n∶ℕ 2 triangular[n] == n (n + 1) -->
 
-The proof is by induction on n, so the proof introduces n and splits it into its two cases, 0 and k + 1:
+The proof is by induction on $n$, so the proof introduces $n$ and splits it into its two cases, $0$ and $k + 1$:
 
 ```wl
 proof = TypeTheoryProof[gaussStatement, {"Introduce"[n], "Induction"[n]}]
@@ -153,7 +153,7 @@ proof = TypeTheoryProof[gaussStatement, {"Introduce"[n], "Induction"[n]}]
 
 <!-- => Proof, 2 goals: case zero ⊢ 2 triangular[0] == 0 (0 + 1); case successor ⊢ ∀_n∶ℕ 2 triangular[n] == n (n + 1) ⇒ 2 triangular[n + 1] == (n + 1) ((n + 1) + 1) -->
 
-The tactics build one term, the proof, and each goal still open is a hole in it. So far the term is a function of n that applies the recursor of the natural numbers, with the statement as its motive and a hole for each case:
+The tactics build one term, the proof, and each goal still open is a hole in it. So far the term is a function of $n$ that applies the recursor of the natural numbers, with the statement as its motive and a hole for each case:
 
 ```wl
 proof["Term"]
@@ -177,7 +177,7 @@ proof["Term"]
 
 <!-- => (n ∶ ℕ) ↦ ℕ_rec[(n1 ∶ ℕ) ↦ 2 triangular[n1] == n1 (n1 + 1), equalityReflexivity[2 0], ?1, n] -->
 
-At k + 1, the definition unfolds once, triangular[k + 1] is (k + 1) + triangular[k], and the induction hypothesis `ih` gives 2 triangular[k]:
+At $k + 1$, the definition unfolds once, $\mathrm{triangular}(k + 1)$ is $(k + 1) + \mathrm{triangular}(k)$, and the induction hypothesis `ih` gives $2\,\mathrm{triangular}(k)$:
 
 ```wl
 proof = TypeTheoryTactic["RewriteRepeated", triangular][TypeTheoryTactic["Introduce", k, ih][proof]]
@@ -185,7 +185,7 @@ proof = TypeTheoryTactic["RewriteRepeated", triangular][TypeTheoryTactic["Introd
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 2 triangular[k] == k (k + 1) ⊢ 2 ((k + 1) + triangular[k]) == (k + 1) ((k + 1) + 1) -->
 
-The second case is now a function of k and of the hypothesis, with the hole inside:
+The second case is now a function of $k$ and of the hypothesis, with the hole inside:
 
 ```wl
 proof["Term"]
@@ -193,7 +193,7 @@ proof["Term"]
 
 <!-- => (n ∶ ℕ) ↦ ℕ_rec[(n1 ∶ ℕ) ↦ 2 triangular[n1] == n1 (n1 + 1), equalityReflexivity[2 0], (k ∶ ℕ) (ih ∶ 2 triangular[k] == k (k + 1)) ↦ ?1, n] -->
 
-What is left is algebra with the hypothesis: twice the left side is 2 (k + 1) + k (k + 1), which is (k + 1) (k + 2). `"PolynomialReduce"` finds the combination of the hypothesis that proves it:
+What is left is algebra with the hypothesis: twice the left side is $2(k + 1) + k(k + 1)$, which is $(k + 1)(k + 2)$. `"PolynomialReduce"` finds the combination of the hypothesis that proves it:
 
 ```wl
 proof = TypeTheoryTactic["PolynomialReduce"][proof]
@@ -218,16 +218,23 @@ Counts[Cases[tree, TypeTheoryProofTree[rule_, __] :> rule, {0, Infinity}]]
 
 <!-- => <|"equalityReflexivity" -> 1, "additionSubtractionCancellation" -> 2, "equalitySymmetry" -> 34, "additionCommutativity" -> 9, "equalityCongruence" -> 48, "additionAssociativity" -> 10, "equalityTransitivity" -> 61, ..., "Assumption" -> 1, "ImpliesIntro" -> 1, "ForAllIntro" -> 2, "Induction" -> 1|> -->
 
-The kernel checks the proof again when the theorem is declared:
+The kernel checks the proof again when the theorem is declared, here in the default environment:
 
 ```wl
-proved = TypeTheoryEnvironment[programs, TypeTheoryTheorem[GaussFormula, proof]];
-proved[GaussFormula]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[GaussFormula, proof]}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+
+The theorem, as declared:
+
+```wl
+$TypeTheoryEnvironment[GaussFormula]
 ```
 
 <!-- => theorem GaussFormula : ∀_n∶ℕ 2 triangular[n] == n (n + 1) -->
 
-So `compiledClosedForm`, which computes `Quotient[n (n + 1), 2]`, gives `triangular[n]` for every n: n (n + 1) is even, twice `triangular[n]`, and its quotient by 2 is exact.
+So `compiledClosedForm`, which computes $\lfloor n(n + 1)/2 \rfloor$, gives $\mathrm{triangular}(n)$ for every $n$: $n(n + 1)$ is even, twice $\mathrm{triangular}(n)$, and its quotient by 2 is exact.
 
 ## The Algebra by Hand
 
@@ -242,12 +249,12 @@ byHand = TypeTheoryProof[gaussStatement, {"Introduce"[n], "Induction"[n], "Rewri
 First, 2 distributes over the sum. The law is a theorem of the prelude:
 
 ```wl
-programs["multiplicationDistributivityLeft"]
+$TypeTheoryEnvironment["multiplicationDistributivityLeft"]
 ```
 
 <!-- => theorem multiplicationDistributivityLeft : ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ a (b + c) == a b + a c -->
 
-Applied to 2, k + 1 and `triangular[k]`, it is an equation with the left side of the goal on its left. `"Rewrite"` replaces the left side of an equation by its right side, wherever it is in the goal:
+Applied to $2$, $k + 1$ and $\mathrm{triangular}(k)$, it is an equation with the left side of the goal on its left. `"Rewrite"` replaces the left side of an equation by its right side, wherever it is in the goal:
 
 ```wl
 byHand = TypeTheoryTactic["Rewrite", "multiplicationDistributivityLeft"[2, k + 1, triangular[k]]][byHand]
@@ -255,7 +262,7 @@ byHand = TypeTheoryTactic["Rewrite", "multiplicationDistributivityLeft"[2, k + 1
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 2 triangular[k] == k (k + 1) ⊢ 2 (k + 1) + 2 triangular[k] == (k + 1) ((k + 1) + 1) -->
 
-In the term, a rewrite is the recursor of equality, which carries a statement along an equation. Its motive, a function of y, says that the goal with y in place of the left side implies the goal as it was. Where y is the left side itself, that is the identity p ↦ p, and the equation takes y to its right side. So the recursor turns a proof of the new goal, the hole, into a proof of the old one:
+In the term, a rewrite is the recursor of equality, which carries a statement along an equation. Its motive, a function of $y$, says that the goal with $y$ in place of the left side implies the goal as it was. Where $y$ is the left side itself, that is the identity $p \mapsto p$, and the equation takes $y$ to its right side. So the recursor turns a proof of the new goal, the hole, into a proof of the old one:
 
 ```wl
 byHand["Term"]
@@ -263,7 +270,7 @@ byHand["Term"]
 
 <!-- => (n ∶ ℕ) ↦ ℕ_rec[(n1 ∶ ℕ) ↦ 2 triangular[n1] == n1 (n1 + 1), equalityReflexivity[2 0], (k ∶ ℕ) (ih ∶ 2 triangular[k] == k (k + 1)) ↦ Equal_rec[ℕ, 2 ((k + 1) + triangular[k]), (y ∶ ℕ) (t ∶ 2 ((k + 1) + triangular[k]) == y) ↦ (y == (k + 1) ((k + 1) + 1) ⇒ 2 ((k + 1) + triangular[k]) == (k + 1) ((k + 1) + 1)), (p ∶ 2 ((k + 1) + triangular[k]) == (k + 1) ((k + 1) + 1)) ↦ p, 2 (k + 1) + 2 triangular[k], multiplicationDistributivityLeft[2, k + 1, triangular[k]], ?1], n] -->
 
-Second, the hypothesis is an equation too, with 2 triangular[k] on its left, and it rewrites the same way. After it `triangular` is gone, and what is left is arithmetic:
+Second, the hypothesis is an equation too, with $2\,\mathrm{triangular}(k)$ on its left, and it rewrites the same way. After it `triangular` is gone, and what is left is arithmetic:
 
 ```wl
 byHand = TypeTheoryTactic["Rewrite", ih][byHand]
@@ -271,7 +278,7 @@ byHand = TypeTheoryTactic["Rewrite", ih][byHand]
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 2 triangular[k] == k (k + 1) ⊢ 2 (k + 1) + k (k + 1) == (k + 1) ((k + 1) + 1) -->
 
-Third, the common factor k + 1 comes out. Distributivity on the other side, `"multiplicationDistributivityRight"[2, k, k + 1]`, is the equation (2 + k) (k + 1) == 2 (k + 1) + k (k + 1). The left side of the goal is on its right, so `"equalitySymmetry"` turns the equation round first:
+Third, the common factor $k + 1$ comes out. Distributivity on the other side, `"multiplicationDistributivityRight"[2, k, k + 1]`, is the equation $(2 + k)(k + 1) = 2(k + 1) + k(k + 1)$. The left side of the goal is on its right, so `"equalitySymmetry"` turns the equation round first:
 
 ```wl
 byHand = TypeTheoryTactic["Rewrite", "equalitySymmetry"["multiplicationDistributivityRight"[2, k, k + 1]]][byHand]
@@ -287,7 +294,7 @@ byHand = TypeTheoryTactic["Rewrite", "multiplicationCommutativity"[2 + k, k + 1]
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 2 triangular[k] == k (k + 1) ⊢ (k + 1) (2 + k) == (k + 1) ((k + 1) + 1) -->
 
-Fifth, the terms of 2 + k swap:
+Fifth, the terms of $2 + k$ swap:
 
 ```wl
 byHand = TypeTheoryTactic["Rewrite", "additionCommutativity"[2, k]][byHand]
@@ -295,7 +302,7 @@ byHand = TypeTheoryTactic["Rewrite", "additionCommutativity"[2, k]][byHand]
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 2 triangular[k] == k (k + 1) ⊢ (k + 1) (k + 2) == (k + 1) ((k + 1) + 1) -->
 
-The two sides are now one number written in two ways: k + 2 and (k + 1) + 1 are both the second successor of k, since addition is defined by recursion on its second argument. No law is needed for that. `"Reflexivity"` proves an equation whose sides compute to the same term:
+The two sides are now one number written in two ways: $k + 2$ and $(k + 1) + 1$ are both the second successor of $k$, since addition is defined by recursion on its second argument. No law is needed for that. `"Reflexivity"` proves an equation whose sides compute to the same term:
 
 ```wl
 byHand = TypeTheoryTactic["Reflexivity"][byHand]
@@ -311,37 +318,35 @@ Counts[Cases[TypeTheoryProofTree[byHand], TypeTheoryProofTree[rule_, __] :> rule
 
 <!-- => <|"equalityReflexivity" -> 2, "Assumption" -> 6, "ImpliesIntro" -> 6, "multiplicationDistributivityLeft" -> 1, "multiplicationDistributivityRight" -> 1, "equalitySymmetry" -> 1, "multiplicationCommutativity" -> 1, "additionCommutativity" -> 1, InductiveRecursor[Equal] -> 5, "ForAllIntro" -> 2, "Induction" -> 1|> -->
 
-The five equations can also be joined directly, in a term with no tactic. `"equalityTransitivity"` joins two equations end to end, and `"equalityCongruence"` applies a function to both sides of one: that is how the hypothesis reaches the second term of 2 (k + 1) + x, and the last equation the second factor of (k + 1) x. Each of the five steps is one line of the chain:
+The five equations can also be joined directly, in a term with no tactic. `"equalityTransitivity"` joins two equations end to end, and `"equalityCongruence"` applies a function to both sides of one: that is how the hypothesis reaches the second term of $2(k + 1) + x$, and the last equation the second factor of $(k + 1)x$. Each of the five steps is one line of the chain:
 
 ```wl
 chain = TypeTheoryTerm[
-    Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
-        Function[{Typed[m, NonNegativeIntegers]}, 2 triangular[m] == m (m + 1)],
+    {Typed[n, Naturals]} |-> InductiveRecursor[Naturals][
+        {Typed[m, Naturals]} |-> 2 triangular[m] == m (m + 1),
         "equalityReflexivity"[0],
-        Function[{Typed[k, NonNegativeIntegers], Typed[ih, 2 triangular[k] == k (k + 1)]},
+        {Typed[k, Naturals], Typed[ih, 2 triangular[k] == k (k + 1)]} |->
             "equalityTransitivity"[
                 "multiplicationDistributivityLeft"[2, k + 1, triangular[k]],
                 "equalityTransitivity"[
-                    "equalityCongruence"[Function[{Typed[x, NonNegativeIntegers]}, 2 (k + 1) + x], ih],
+                    "equalityCongruence"[{Typed[x, Naturals]} |-> 2 (k + 1) + x, ih],
                     "equalityTransitivity"[
                         "equalitySymmetry"["multiplicationDistributivityRight"[2, k, k + 1]],
                         "equalityTransitivity"[
                             "multiplicationCommutativity"[2 + k, k + 1],
-                            "equalityCongruence"[Function[{Typed[x, NonNegativeIntegers]}, (k + 1) x], "additionCommutativity"[2, k]]
+                            "equalityCongruence"[{Typed[x, Naturals]} |-> (k + 1) x, "additionCommutativity"[2, k]]
                         ]
                     ]
                 ]
-            ]
-        ],
+            ],
         n
-    ]],
-    programs
+    ]
 ]
 ```
 
 <!-- => (n ∶ ℕ) ↦ ℕ_rec[(m ∶ ℕ) ↦ 2 triangular[m] == m (m + 1), equalityReflexivity[0], (k ∶ ℕ) (ih ∶ 2 triangular[k] == k (k + 1)) ↦ equalityTransitivity[multiplicationDistributivityLeft[2, k + 1, triangular[k]], equalityTransitivity[equalityCongruence[(x ∶ ℕ) ↦ 2 (k + 1) + x, ih], equalityTransitivity[equalitySymmetry[multiplicationDistributivityRight[2, k, k + 1]], equalityTransitivity[multiplicationCommutativity[2 + k, k + 1], equalityCongruence[(x ∶ ℕ) ↦ (k + 1) x, additionCommutativity[2, k]]]]]], n] -->
 
-The kernel computes what the chain leaves out: that `triangular[k + 1]` is (k + 1) + triangular[k], and that k + 2 is (k + 1) + 1. It accepts the chain as a proof of the statement:
+The kernel computes what the chain leaves out: that $\mathrm{triangular}(k + 1)$ is $(k + 1) + \mathrm{triangular}(k)$, and that $k + 2$ is $(k + 1) + 1$. It accepts the chain as a proof of the statement:
 
 ```wl
 TypeTheoryCheck[chain, gaussStatement]
@@ -361,19 +366,18 @@ The three terms differ in length and in nothing else: each has the statement as 
 
 ## Nicomachus's Theorem
 
-The sum of the first n cubes is the square of the n-th triangular number. Multiplied by 4, so that no division is needed, it is a statement about `cubes` alone, proved the same way:
+The sum of the first $n$ cubes is the square of the $n$-th triangular number. Multiplied by 4, so that no division is needed, it is a statement about `cubes` alone, proved the same way:
 
 ```wl
 nicomachus = TypeTheoryProof[
     ForAll[{n}, 4 cubes[n] == (n (n + 1))^2],
-    programs,
     {"Introduce"[n], "Induction"[n], "RewriteRepeated"[cubes], "Introduce"[k, ih], "RewriteRepeated"[cubes], "PolynomialReduce"}
 ]
 ```
 
 <!-- => Proof complete -->
 
-With Gauss's formula, (n (n + 1))^2 is (2 triangular[n])^2, so `cubes[n]` is `triangular[n]^2`:
+With Gauss's formula, $(n(n + 1))^2$ is $(2\,\mathrm{triangular}(n))^2$, so $\mathrm{cubes}(n)$ is $\mathrm{triangular}(n)^2$:
 
 ```wl
 cubes[10] == triangular[10]^2
@@ -386,12 +390,12 @@ cubes[10] == triangular[10]^2
 A sum computed in parts, each part summed on its own and the results added, is the sum of the whole: the total of a joined list is the sum of the totals. This is what lets a sum be split across chunks of an array, or across processors:
 
 ```wl
-joinStatement = TypeTheoryTerm[ForAll[{Typed[a, {NonNegativeIntegers}], Typed[b, {NonNegativeIntegers}]}, total[Join[a, b]] == total[a] + total[b]], programs]
+joinStatement = TypeTheoryTerm[ForAll[{Typed[a, {Naturals}], Typed[b, {Naturals}]}, total[Join[a, b]] == total[a] + total[b]]]
 ```
 
 <!-- => ∀_a∶{ℕ} ∀_b∶{ℕ} total[Join[a, b]] == total[a] + total[b] -->
 
-The proof is by induction on the first list. On the empty list, `"RewriteRepeated"` unfolds [Join]() and `total`, and `"Ring"` closes 0 + total[b] == total[b]. On a list with a first element x, [Join]() unfolds to put x in front of Join[rest, b], and `total` to x plus the total of that; the induction hypothesis `ih` rewrites total[Join[rest, b]], and what is left is the associativity of addition:
+The proof is by induction on the first list. On the empty list, `"RewriteRepeated"` unfolds [Join]() and `total`, and `"Ring"` closes $0 + \mathrm{total}(b) = \mathrm{total}(b)$. On a list with a first element $x$, [Join]() unfolds to put $x$ in front of `Join[rest, b]`, and `total` to $x$ plus the total of that; the induction hypothesis `ih` rewrites `total[Join[rest, b]]`, and what is left is the associativity of addition:
 
 ```wl
 TypeTheoryProof[joinStatement, {
@@ -414,7 +418,7 @@ Total[compiledTotal /@ Partition[data, 10^5]] == compiledTotal[data]
 
 ## Where the Machine Stops
 
-The theorems are about the natural numbers, which have no largest element; `"MachineInteger"` is a 64-bit integer, whose largest value is 2^63 - 1. The closed form multiplies before it divides, so n (n + 1) passes that bound when n is about 3 * 10^9, long before the triangular number itself does. Up to there, the compiled code is exact:
+The theorems are about the natural numbers, which have no largest element; `"MachineInteger"` is a 64-bit integer, whose largest value is $2^{63} - 1$. The closed form multiplies before it divides, so $n(n + 1)$ passes that bound when $n$ is about $3 \cdot 10^9$, long before the triangular number itself does. Up to there, the compiled code is exact:
 
 ```wl
 compiledClosedForm[3037000499]
@@ -459,13 +463,13 @@ That it never leaves below is the theorem. Its bounds are the program's own: the
 
 ```wl
 bounds = TypeTheoryEnvironment[closedForms, {
-    TypeTheoryTheorem["argumentBound", TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, Implies[n <= 3037000499, n < 9223372036854775808]], closedForms, {"Introduce"[n, h], "LinearArithmetic"}]],
-    TypeTheoryTheorem["successorBound", TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, Implies[n <= 3037000499, n + 1 < 9223372036854775808]], closedForms, {"Introduce"[n, h], "LinearArithmetic"}]],
-    TypeTheoryTheorem["pronicBound", TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, Implies[n <= 3037000499, n (n + 1) < 9223372036854775808]], closedForms, {"Introduce"[n, h], "NonlinearArithmetic"}]]
+    TypeTheoryTheorem["argumentBound", TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n <= 3037000499 \[Implies] n < 9223372036854775808], closedForms, {"Introduce"[n, h], "LinearArithmetic"}]],
+    TypeTheoryTheorem["successorBound", TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n <= 3037000499 \[Implies] n + 1 < 9223372036854775808], closedForms, {"Introduce"[n, h], "LinearArithmetic"}]],
+    TypeTheoryTheorem["pronicBound", TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n <= 3037000499 \[Implies] n (n + 1) < 9223372036854775808], closedForms, {"Introduce"[n, h], "NonlinearArithmetic"}]]
 }];
 bounds = TypeTheoryEnvironment[bounds, {TypeTheoryTheorem["quotientBound",
-    ForAll[{Typed[n, NonNegativeIntegers], Typed[h, n <= 3037000499]}, Quotient[n (n + 1), 2] < 9223372036854775808],
-    Function[{Typed[n, NonNegativeIntegers], Typed[h, n <= 3037000499]}, "lessEqualTransitivity"["lessEqualSuccessor"["quotientLessEqual"[n (n + 1), 2]], "pronicBound"[n, h]]]
+    ForAll[{Typed[n, Naturals], Typed[h, n <= 3037000499]}, Quotient[n (n + 1), 2] < 9223372036854775808],
+    Function[{Typed[n, Naturals], Typed[h, n <= 3037000499]}, "lessEqualTransitivity"["lessEqualSuccessor"["quotientLessEqual"[n (n + 1), 2]], "pronicBound"[n, h]]]
 ]}]
 ```
 
@@ -480,7 +484,7 @@ The theorem: for every n <= 3037000499, the typed code at the machine integer n 
 
 ```wl
 neverDeclines = TypeTheoryProof[
-    ForAll[{Typed[n, NonNegativeIntegers], Typed[h, n <= 3037000499]},
+    ForAll[{Typed[n, Naturals], Typed[h, n <= 3037000499]},
         "confirmBind"["machineResult"["integerOfNatural"[n]], closedForm] ==
             Typed["left"["subtype"["integerOfNatural"[Quotient[n (n + 1), 2]], "naturalInteger64Range"[Quotient[n (n + 1), 2], "quotientBound"[n, h]]]], "Integer64" | Failure]
     ],
@@ -536,7 +540,7 @@ The recursion has typed code too. A typed entry leaves where its recursion passe
 ```wl
 machineTriangular[n_Integer] := If[n == 0, 0, n + machineTriangular[n - 1]];
 recursions = TypeTheoryEnvironment[bounds, Join[
-    TypeTheoryFormalize[triangular, bounds, "Meaning" -> "Function", "Type" -> (NonNegativeIntegers -> NonNegativeIntegers)],
+    TypeTheoryFormalize[triangular, bounds, "Meaning" -> "Function", "Type" -> (Naturals -> Naturals)],
     TypeTheoryFormalize[machineTriangular, bounds]
 ]]
 ```
@@ -559,26 +563,25 @@ TypeTheoryExpression[NormalForm[TypeTheoryTerm[{"confirmBind"["machineResult"[20
 
 <!-- => {210, Failure["RecursionLimit", <||>]} -->
 
-The theorem: with more levels than n, and wherever `triangular[n]` fits a machine integer, the compiled recursion at a machine integer whose value is n is the machine integer of `triangular[n]`: it never leaves, and it computes the program. Four facts of arithmetic first:
+The theorem: with more levels than $n$, and wherever $\mathrm{triangular}(n)$ fits a machine integer, the compiled recursion at a machine integer whose value is $n$ is the machine integer of $\mathrm{triangular}(n)$: it never leaves, and it computes the program. Four facts of arithmetic first:
 
 ```wl
 recursions = TypeTheoryEnvironment[recursions, {
-    TypeTheoryTheorem["notLessZero", TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, Implies[n < 0, False]], recursions, {"Introduce"[n, h], "LinearArithmetic"}]],
-    TypeTheoryTheorem["lessOfSuccessors", TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers], Typed[l, NonNegativeIntegers]}, Implies[n + 1 < l + 1, n < l]], recursions, {"Introduce"[n, l, h], "LinearArithmetic"}]],
-    TypeTheoryTheorem["sumBoundsRest", TypeTheoryProof[ForAll[{Typed[a, NonNegativeIntegers], Typed[t, NonNegativeIntegers], Typed[u, NonNegativeIntegers]}, Implies[(a + 1) + t < u, t < u]], recursions, {"Introduce"[a, t, u, h], "LinearArithmetic"}]],
-    TypeTheoryTheorem["sumBoundsIndex", TypeTheoryProof[ForAll[{Typed[a, NonNegativeIntegers], Typed[t, NonNegativeIntegers], Typed[u, NonNegativeIntegers]}, Implies[(a + 1) + t < u, a < u]], recursions, {"Introduce"[a, t, u, h], "LinearArithmetic"}]]
+    TypeTheoryTheorem["notLessZero", TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n < 0 \[Implies] False], recursions, {"Introduce"[n, h], "LinearArithmetic"}]],
+    TypeTheoryTheorem["lessOfSuccessors", TypeTheoryProof[ForAll[{Typed[n, Naturals], Typed[l, Naturals]}, n + 1 < l + 1 \[Implies] n < l], recursions, {"Introduce"[n, l, h], "LinearArithmetic"}]],
+    TypeTheoryTheorem["sumBoundsRest", TypeTheoryProof[ForAll[{Typed[a, Naturals], Typed[t, Naturals], Typed[u, Naturals]}, (a + 1) + t < u \[Implies] t < u], recursions, {"Introduce"[a, t, u, h], "LinearArithmetic"}]],
+    TypeTheoryTheorem["sumBoundsIndex", TypeTheoryProof[ForAll[{Typed[a, Naturals], Typed[t, Naturals], Typed[u, Naturals]}, (a + 1) + t < u \[Implies] a < u], recursions, {"Introduce"[a, t, u, h], "LinearArithmetic"}]]
 }]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 539 constants -->
 
-The proof is by induction on n, and in each case by cases on the levels. With no level, n < 0 is absurd. At 0 with a level, the test is true and the value is the machine integer 0. At k + 1 with a level, the test is false; k is a machine integer, since it is below `triangular[k + 1]`; the call of itself is the induction hypothesis at that machine integer, with a level less; and the sum is `triangular[k + 1]`, which fits. The argument is any machine integer whose value equals n as an integer, because the recursion's own argument, (k + 1) - 1, is the class of (k + 1, 1): it is the integer k by `"integerOfNaturalPredecessor"`, not by computation.
+The proof is by induction on n, and in each case by cases on the levels. With no level, n < 0 is absurd. At 0 with a level, the test is true and the value is the machine integer 0. At k + 1 with a level, the test is false; k is a machine integer, since it is below $\mathrm{triangular}(k + 1)$; the call of itself is the induction hypothesis at that machine integer, with a level less; and the sum is $\mathrm{triangular}(k + 1)$, which fits. The argument is any machine integer whose value equals n as an integer, because the recursion's own argument, (k + 1) - 1, is the class of (k + 1, 1): it is the integer k by `"integerOfNaturalPredecessor"`, not by computation.
 
 ```wl
 recursionComputes = TypeTheoryProof[
-    ForAll[{Typed[n, NonNegativeIntegers], Typed[levels, NonNegativeIntegers], Typed[m, "Integer64"]},
-        Implies[n < levels, Implies[triangular[n] < 9223372036854775808, Implies[m["integer"] == "integerOfNatural"[n],
-            Exists[{Typed[v, "Integer64"]}, machineTriangular[levels, m] == Typed["left"[v], "Integer64" | Failure] && v["integer"] == "integerOfNatural"[triangular[n]]]]]]],
+    ForAll[{Typed[n, Naturals], Typed[levels, Naturals], Typed[m, "Integer64"]},
+        n < levels \[Implies] triangular[n] < 9223372036854775808 \[Implies] m["integer"] == "integerOfNatural"[n] \[Implies] Exists[{Typed[v, "Integer64"]}, machineTriangular[levels, m] == Typed["left"[v], "Integer64" | Failure] && v["integer"] == "integerOfNatural"[triangular[n]]]],
     recursions,
     {
         "Introduce"[n], "Induction"[n], "Introduce"[levels], "Induction"[levels],
@@ -665,7 +668,7 @@ TypeTheoryAxiomClosure[recursionComputes]
 
 <!-- => <|"quotientSoundness" -> "Proposition"|> -->
 
-The levels are a variable of the theorem, so it holds of a compiled definition's 4096 levels and of the deeper recursion of a program [FunctionCompile]() compiles alike: the compiled recursion computes `triangular[n]` for every n it has levels for, as long as the sum fits.
+The levels are a variable of the theorem, so it holds of a compiled definition's 4096 levels and of the deeper recursion of a program [FunctionCompile]() compiles alike: the compiled recursion computes $\mathrm{triangular}(n)$ for every n it has levels for, as long as the sum fits.
 
 ## The Loop on the Machine
 
@@ -698,8 +701,8 @@ A theorem about a loop is therefore about all fuel from some on. `"RewriteRepeat
 
 ```wl
 TypeTheoryProof[
-    ForAll[{Typed[f, NonNegativeIntegers], Typed[n1, "Integer64"], Typed[s, "Integer64"], Typed[i, "Integer64"], Typed[b, NonNegativeIntegers], Typed[top, NonNegativeIntegers],
-            Typed[hn, n1[["integer"]] == "integerOfNatural"[top]], Typed[hi, i[["integer"]] == "integerOfNatural"[b]], Typed[hle, Not[b <= top]]},
+    ForAll[{Typed[f, Naturals], Typed[n1, "Integer64"], Typed[s, "Integer64"], Typed[i, "Integer64"], Typed[b, Naturals], Typed[top, Naturals],
+            Typed[hn, n1[["integer"]] == "integerOfNatural"[top]], Typed[hi, i[["integer"]] == "integerOfNatural"[b]], Typed[hle, !(b <= top)]},
         "While[whileSum]"[f + 1, n1, s, i] == Typed["left"["pair"[s, i]], CartesianProductType["Integer64", "Integer64"] | Failure]],
     loops,
     {"Introduce"[f, n1, s, i, b, top, hn, hi, hle], "RewriteRepeated"["While[whileSum]"]}
@@ -720,15 +723,15 @@ And facts of arithmetic about the rounds and the bounds, each by a tactic:
 
 ```wl
 loops = TypeTheoryEnvironment[loops, {
-    TypeTheoryTheorem["roundContinues", TypeTheoryProof[ForAll[{Typed[j, NonNegativeIntegers], Typed[d, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[k == j + (d + 1), j + 1 <= k]], loops, {"Introduce"[j, d, k, e], "LinearArithmetic"}]],
-    TypeTheoryTheorem["roundStops", TypeTheoryProof[ForAll[{Typed[j, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[k == j, Not[j + 1 <= k]]], loops, {"Introduce"[j, k, e, h], "LinearArithmetic"}]],
-    TypeTheoryTheorem["roundsLeft", TypeTheoryProof[ForAll[{Typed[j, NonNegativeIntegers], Typed[d, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[k == j + (d + 1), k == (j + 1) + d]], loops, {"Introduce"[j, d, k, e], "LinearArithmetic"}]],
-    TypeTheoryTheorem["counterBound", TypeTheoryProof[ForAll[{Typed[j, NonNegativeIntegers], Typed[d, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[k == j + (d + 1), Implies[k + 1 < 9223372036854775808, (j + 1) + 1 < 9223372036854775808]]], loops, {"Introduce"[j, d, k, e, b], "LinearArithmetic"}]],
-    TypeTheoryTheorem["commutedBound", TypeTheoryProof[ForAll[{Typed[a, NonNegativeIntegers], Typed[t, NonNegativeIntegers], Typed[u, NonNegativeIntegers]}, Implies[(a + 1) + t < u, t + (a + 1) < u]], loops, {"Introduce"[a, t, u, h], "LinearArithmetic"}]],
-    TypeTheoryTheorem["zeroPlus", TypeTheoryProof[ForAll[{Typed[t, NonNegativeIntegers]}, t == 0 + t], loops, {"Introduce"[t], "LinearArithmetic"}]],
+    TypeTheoryTheorem["roundContinues", TypeTheoryProof[ForAll[{Typed[j, Naturals], Typed[d, Naturals], Typed[k, Naturals]}, k == j + (d + 1) \[Implies] j + 1 <= k], loops, {"Introduce"[j, d, k, e], "LinearArithmetic"}]],
+    TypeTheoryTheorem["roundStops", TypeTheoryProof[ForAll[{Typed[j, Naturals], Typed[k, Naturals]}, k == j \[Implies] !(j + 1 <= k)], loops, {"Introduce"[j, k, e, h], "LinearArithmetic"}]],
+    TypeTheoryTheorem["roundsLeft", TypeTheoryProof[ForAll[{Typed[j, Naturals], Typed[d, Naturals], Typed[k, Naturals]}, k == j + (d + 1) \[Implies] k == (j + 1) + d], loops, {"Introduce"[j, d, k, e], "LinearArithmetic"}]],
+    TypeTheoryTheorem["counterBound", TypeTheoryProof[ForAll[{Typed[j, Naturals], Typed[d, Naturals], Typed[k, Naturals]}, k == j + (d + 1) \[Implies] k + 1 < 9223372036854775808 \[Implies] (j + 1) + 1 < 9223372036854775808], loops, {"Introduce"[j, d, k, e, b], "LinearArithmetic"}]],
+    TypeTheoryTheorem["commutedBound", TypeTheoryProof[ForAll[{Typed[a, Naturals], Typed[t, Naturals], Typed[u, Naturals]}, (a + 1) + t < u \[Implies] t + (a + 1) < u], loops, {"Introduce"[a, t, u, h], "LinearArithmetic"}]],
+    TypeTheoryTheorem["zeroPlus", TypeTheoryProof[ForAll[{Typed[t, Naturals]}, t == 0 + t], loops, {"Introduce"[t], "LinearArithmetic"}]],
     TypeTheoryTheorem["zeroBound", TypeTheoryProof[0 < 9223372036854775808, loops, {"Decide"}]],
     TypeTheoryTheorem["oneBound", TypeTheoryProof[1 < 9223372036854775808, loops, {"Decide"}]],
-    TypeTheoryTheorem["triangularStep", TypeTheoryProof[ForAll[{Typed[a, NonNegativeIntegers]}, triangular[a] <= triangular[a + 1]], loops, {"Introduce"[a], "RewriteRepeated"[triangular], "LinearArithmetic"}]]
+    TypeTheoryTheorem["triangularStep", TypeTheoryProof[ForAll[{Typed[a, Naturals]}, triangular[a] <= triangular[a + 1]], loops, {"Introduce"[a], "RewriteRepeated"[triangular], "LinearArithmetic"}]]
 }]
 ```
 
@@ -738,10 +741,10 @@ The triangular numbers grow, so each one on the way is below the last, which fit
 
 ```wl
 loops = TypeTheoryEnvironment[loops, {
-    TypeTheoryTheorem["triangularMonotone", TypeTheoryProof[ForAll[{Typed[b, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, triangular[a] <= triangular[a + b]], loops, {"Introduce"[b], "Induction"[b], "Introduce"[a], "Exact"["lessEqualReflexivity"], "Introduce"[c, ih, a], "Exact"["lessEqualTransitivity"[ih[a], "triangularStep"[a + c]]]}]]
+    TypeTheoryTheorem["triangularMonotone", TypeTheoryProof[ForAll[{Typed[b, Naturals], Typed[a, Naturals]}, triangular[a] <= triangular[a + b]], loops, {"Introduce"[b], "Induction"[b], "Introduce"[a], "Exact"["lessEqualReflexivity"], "Introduce"[c, ih, a], "Exact"["lessEqualTransitivity"[ih[a], "triangularStep"[a + c]]]}]]
 }];
 loops = TypeTheoryEnvironment[loops, {
-    TypeTheoryTheorem["triangularBoundAt", TypeTheoryProof[ForAll[{Typed[a, NonNegativeIntegers], Typed[d, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[k == a + d, Implies[triangular[k] < 9223372036854775808, triangular[a] < 9223372036854775808]]], loops, {"Introduce"[a, d, k, e, b], "Rewrite"[e, "At" -> b], "Exact"["lessEqualTransitivity"["lessEqualSuccessor"["triangularMonotone"[d, a]], b]]}]]
+    TypeTheoryTheorem["triangularBoundAt", TypeTheoryProof[ForAll[{Typed[a, Naturals], Typed[d, Naturals], Typed[k, Naturals]}, k == a + d \[Implies] triangular[k] < 9223372036854775808 \[Implies] triangular[a] < 9223372036854775808], loops, {"Introduce"[a, d, k, e, b], "Rewrite"[e, "At" -> b], "Exact"["lessEqualTransitivity"["lessEqualSuccessor"["triangularMonotone"[d, a]], b]]}]]
 }]
 ```
 
@@ -751,15 +754,15 @@ One round. Where the counter b is at most n, the loop with a unit of fuel more i
 
 ```wl
 loops = TypeTheoryEnvironment[loops, {
-    TypeTheoryTheorem["whileRound", TypeTheoryProof[ForAll[{Typed[f, NonNegativeIntegers], Typed[n1, "Integer64"], Typed[s, "Integer64"], Typed[i, "Integer64"], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[top, NonNegativeIntegers],
+    TypeTheoryTheorem["whileRound", TypeTheoryProof[ForAll[{Typed[f, Naturals], Typed[n1, "Integer64"], Typed[s, "Integer64"], Typed[i, "Integer64"], Typed[a, Naturals], Typed[b, Naturals], Typed[top, Naturals],
             Typed[hn, n1[["integer"]] == "integerOfNatural"[top]], Typed[hs, s[["integer"]] == "integerOfNatural"[a]], Typed[hi, i[["integer"]] == "integerOfNatural"[b]],
             Typed[hle, b <= top], Typed[h1, a + b < 9223372036854775808], Typed[h2, b + 1 < 9223372036854775808]},
         "While[whileSum]"[f + 1, n1, s, i] == "While[whileSum]"[f, n1,
             "subtype"["integerOfNatural"[a + b], "naturalInteger64Range"[a + b, h1]],
             "subtype"["integerOfNatural"[b + 1], "naturalInteger64Range"[b + 1, h2]]]], loops, {"Introduce"[f, n1, s, i, a, b, top, hn, hs, hi, hle, h1, h2], "RewriteRepeated"["While[whileSum]"], "Rewrite"[hi], "Rewrite"[hn], "Rewrite"[hs],
         "Rewrite"["integerLessEqualQOfNatural"[b, top, hle]], "Rewrite"["machinePlusOfNatural"[a, b, h1]], "Rewrite"["machinePlusOfNatural"[b, 1, h2]], "Reflexivity"}]],
-    TypeTheoryTheorem["whileStop", TypeTheoryProof[ForAll[{Typed[f, NonNegativeIntegers], Typed[n1, "Integer64"], Typed[s, "Integer64"], Typed[i, "Integer64"], Typed[b, NonNegativeIntegers], Typed[top, NonNegativeIntegers],
-            Typed[hn, n1[["integer"]] == "integerOfNatural"[top]], Typed[hi, i[["integer"]] == "integerOfNatural"[b]], Typed[hle, Not[b <= top]]},
+    TypeTheoryTheorem["whileStop", TypeTheoryProof[ForAll[{Typed[f, Naturals], Typed[n1, "Integer64"], Typed[s, "Integer64"], Typed[i, "Integer64"], Typed[b, Naturals], Typed[top, Naturals],
+            Typed[hn, n1[["integer"]] == "integerOfNatural"[top]], Typed[hi, i[["integer"]] == "integerOfNatural"[b]], Typed[hle, !(b <= top)]},
         "While[whileSum]"[f + 1, n1, s, i] == Typed["left"["pair"[s, i]], CartesianProductType["Integer64", "Integer64"] | Failure]], loops, {"Introduce"[f, n1, s, i, b, top, hn, hi, hle], "RewriteRepeated"["While[whileSum]"], "Rewrite"[hi], "Rewrite"[hn],
         "Rewrite"["integerLessEqualQNotOfNatural"[b, top, hle]], "Reflexivity"}]]
 }]
@@ -767,16 +770,14 @@ loops = TypeTheoryEnvironment[loops, {
 
 <!-- => TypeTheoryEnvironment summary box: 554 constants -->
 
-The invariant: after j rounds the sum is `triangular[j]` and the counter j + 1. With d rounds left, n == j + d, and fuel above d, the loop ends with the sum `triangular[n]`. The proof is by induction on the rounds left, and in each case by cases on the fuel: without fuel its bound is absurd; with none left to do, the loop stops; with a round left, `"whileRound"` rewrites the loop to the next round, where the hypothesis of the induction applies at the counter j + 1 with a unit of fuel less:
+The invariant: after j rounds the sum is `triangular[j]` and the counter j + 1. With d rounds left, n == j + d, and fuel above d, the loop ends with the sum $\mathrm{triangular}(n)$. The proof is by induction on the rounds left, and in each case by cases on the fuel: without fuel its bound is absurd; with none left to do, the loop stops; with a round left, `"whileRound"` rewrites the loop to the next round, where the hypothesis of the induction applies at the counter j + 1 with a unit of fuel less:
 
 ```wl
 invariant = TypeTheoryProof[
-    ForAll[{Typed[top, NonNegativeIntegers], Typed[n1, "Integer64"]},
-        Implies[n1[["integer"]] == "integerOfNatural"[top], Implies[triangular[top] < 9223372036854775808, Implies[top + 1 < 9223372036854775808,
-            ForAll[{Typed[d, NonNegativeIntegers], Typed[j, NonNegativeIntegers], Typed[fuel, NonNegativeIntegers], Typed[s, "Integer64"], Typed[i, "Integer64"]},
-                Implies[top == j + d, Implies[d < fuel, Implies[s[["integer"]] == "integerOfNatural"[triangular[j]], Implies[i[["integer"]] == "integerOfNatural"[j + 1],
-                    Exists[{Typed[v, "Integer64"], Typed[w, "Integer64"]},
-                        "While[whileSum]"[fuel, n1, s, i] == Typed["left"["pair"[v, w]], CartesianProductType["Integer64", "Integer64"] | Failure] && v[["integer"]] == "integerOfNatural"[triangular[top]]]]]]]]]]]],
+    ForAll[{Typed[top, Naturals], Typed[n1, "Integer64"]},
+        n1[["integer"]] == "integerOfNatural"[top] \[Implies] triangular[top] < 9223372036854775808 \[Implies] top + 1 < 9223372036854775808 \[Implies] ForAll[{Typed[d, Naturals], Typed[j, Naturals], Typed[fuel, Naturals], Typed[s, "Integer64"], Typed[i, "Integer64"]},
+                top == j + d \[Implies] d < fuel \[Implies] s[["integer"]] == "integerOfNatural"[triangular[j]] \[Implies] i[["integer"]] == "integerOfNatural"[j + 1] \[Implies] Exists[{Typed[v, "Integer64"], Typed[w, "Integer64"]},
+                        "While[whileSum]"[fuel, n1, s, i] == Typed["left"["pair"[v, w]], CartesianProductType["Integer64", "Integer64"] | Failure] && v[["integer"]] == "integerOfNatural"[triangular[top]]]]],
     loops,
     {
         "Introduce"[top, n1, hn, bT, bN, d], "Induction"[d],
@@ -786,7 +787,7 @@ invariant = TypeTheoryProof[
         "Introduce"[f, ihf, s, i, e, h, hs, hi],
         "Exact"["existsIntroduction"[s, "existsIntroduction"[i, "andIntroduction"[
             "whileStop"[f, n1, s, i, j + 1, top, hn, hi, "roundStops"[j, top, e]],
-            "equalitySubstitution"["equalitySymmetry"[e], hs, P -> Function[{Typed[x, NonNegativeIntegers]}, s[["integer"]] == "integerOfNatural"[triangular[x]]]]
+            "equalitySubstitution"["equalitySymmetry"[e], hs, P -> Function[{Typed[x, Naturals]}, s[["integer"]] == "integerOfNatural"[triangular[x]]]]
         ]]]],
         (* a round left: one round, then the hypothesis of the induction at the next counter and a unit of fuel less *)
         "Introduce"[d1, ihd, j, fuel], "Induction"[fuel],
@@ -798,7 +799,7 @@ invariant = TypeTheoryProof[
         "Apply"[ihd[j + 1]],
         "Exact"["roundsLeft"[j, d1, top, e]],
         "Exact"["lessOfSuccessors"[d1, f, h]],
-        "Exact"["equalityCongruence"[Function[{Typed[x, NonNegativeIntegers]}, "integerOfNatural"[x]], "additionCommutativity"[triangular[j], j + 1]]],
+        "Exact"["equalityCongruence"[Function[{Typed[x, Naturals]}, "integerOfNatural"[x]], "additionCommutativity"[triangular[j], j + 1]]],
         "Reflexivity"
     }
 ]
@@ -812,25 +813,22 @@ loops = TypeTheoryEnvironment[loops, {TypeTheoryTheorem["whileInvariant", invari
 
 <!-- => TypeTheoryEnvironment summary box: 555 constants -->
 
-The function starts the loop at 0 and 1 and gives the first of the pair. So for every fuel above n, wherever `triangular[n]` and n + 1 fit a machine integer, the compiled loop at a machine integer whose integer is n gives a machine integer whose integer is `triangular[n]`:
+The function starts the loop at 0 and 1 and gives the first of the pair. So for every fuel above n, wherever $\mathrm{triangular}(n)$ and n + 1 fit a machine integer, the compiled loop at a machine integer whose integer is n gives a machine integer whose integer is $\mathrm{triangular}(n)$:
 
 ```wl
 loops = TypeTheoryEnvironment[loops, {
-    TypeTheoryTheorem["whileSumOfLoop", TypeTheoryProof[ForAll[{Typed[fuel, NonNegativeIntegers], Typed[n, "Integer64"], Typed[v, "Integer64"], Typed[w, "Integer64"]},
-        Implies[
-            "While[whileSum]"[fuel, n, "subtype"["integerOfNatural"[0], "naturalInteger64Range"[0, "zeroBound"]], "subtype"["integerOfNatural"[1], "naturalInteger64Range"[1, "oneBound"]]] ==
-                Typed["left"["pair"[v, w]], CartesianProductType["Integer64", "Integer64"] | Failure],
-            whileSum[fuel, n] == Typed["left"[v], "Integer64" | Failure]]], loops, {"Introduce"[fuel, n, v, w, h], "Exact"["equalityCongruence"[
+    TypeTheoryTheorem["whileSumOfLoop", TypeTheoryProof[ForAll[{Typed[fuel, Naturals], Typed[n, "Integer64"], Typed[v, "Integer64"], Typed[w, "Integer64"]},
+        "While[whileSum]"[fuel, n, "subtype"["integerOfNatural"[0], "naturalInteger64Range"[0, "zeroBound"]], "subtype"["integerOfNatural"[1], "naturalInteger64Range"[1, "oneBound"]]] ==
+                Typed["left"["pair"[v, w]], CartesianProductType["Integer64", "Integer64"] | Failure] \[Implies] whileSum[fuel, n] == Typed["left"[v], "Integer64" | Failure]], loops, {"Introduce"[fuel, n, v, w, h], "Exact"["equalityCongruence"[
         Function[{Typed[r, CartesianProductType["Integer64", "Integer64"] | Failure]},
             "confirmBind"[r, Function[{Typed[state, CartesianProductType["Integer64", "Integer64"]]}, Typed["left"[state[["first"]]], "Integer64" | Failure]]]],
         h]]}]]
 }];
 loops = TypeTheoryEnvironment[loops, {
     TypeTheoryTheorem["whileSumComputes",
-    ForAll[{Typed[top, NonNegativeIntegers], Typed[fuel, NonNegativeIntegers], Typed[n, "Integer64"]},
-        Implies[n[["integer"]] == "integerOfNatural"[top], Implies[triangular[top] < 9223372036854775808, Implies[top + 1 < 9223372036854775808, Implies[top < fuel,
-            Exists[{Typed[v, "Integer64"]}, whileSum[fuel, n] == Typed["left"[v], "Integer64" | Failure] && v[["integer"]] == "integerOfNatural"[triangular[top]]]]]]]],
-    Function[{Typed[top, NonNegativeIntegers], Typed[fuel, NonNegativeIntegers], Typed[n, "Integer64"], Typed[hn, n[["integer"]] == "integerOfNatural"[top]],
+    ForAll[{Typed[top, Naturals], Typed[fuel, Naturals], Typed[n, "Integer64"]},
+        n[["integer"]] == "integerOfNatural"[top] \[Implies] triangular[top] < 9223372036854775808 \[Implies] top + 1 < 9223372036854775808 \[Implies] top < fuel \[Implies] Exists[{Typed[v, "Integer64"]}, whileSum[fuel, n] == Typed["left"[v], "Integer64" | Failure] && v[["integer"]] == "integerOfNatural"[triangular[top]]]],
+    Function[{Typed[top, Naturals], Typed[fuel, Naturals], Typed[n, "Integer64"], Typed[hn, n[["integer"]] == "integerOfNatural"[top]],
             Typed[bT, triangular[top] < 9223372036854775808], Typed[bN, top + 1 < 9223372036854775808], Typed[hf, top < fuel]},
         InductiveRecursor[Exists][
             Function[{Typed[t, Exists[{Typed[v, "Integer64"]}, Exists[{Typed[w, "Integer64"]},
@@ -894,3 +892,11 @@ TypeTheoryExpression[NormalForm[TypeTheoryTerm["confirmBind"["machineResult"[10]
 <!-- => 55 -->
 
 The counter's step is a sum of the machine like any other. A `Do` whose range ends at 2^63 - 1 leaves after its last round, where the Wolfram Language's `Do` finishes, so a theorem about a `Do` carries, as `"whileSumComputes"` does for the loop above, that the end and the step add up below 2^63.
+
+The tutorial ends here, so make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->

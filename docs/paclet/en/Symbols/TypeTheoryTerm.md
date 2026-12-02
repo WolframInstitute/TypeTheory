@@ -28,11 +28,11 @@ RelatedTutorials: [Elaboration, TypeTheoryIntroduction]
 | <code>[Function]()[{[Typed]()[x, A], ...}, b]</code> | a function |
 | <code>[Function]()[b]</code>, `b &` | a function of its slots `#1`, `#2`, ..., taking as many arguments as the type expected takes, and at least the highest slot |
 | <code>[ForAll]()[{[Typed]()[x, A], ...}, B]</code> | a dependent function type, or a universal statement |
-| <code>[Implies]()[A, B]</code>, <code>[TypeSpecifier]()[{A, ...} -> B]</code>, `A -> B` | a function type whose result does not depend on the argument |
+| <code>A \[Implies] B</code>, <code>[TypeSpecifier]()[{A, ...} -> B]</code>, `A -> B` | a function type whose result does not depend on the argument |
 | <code>[TypedImplicit]()[x, A]</code> | an implicit binder, filled in by elaboration; <code>[Annotation]()[[Typed]()[x, A], *kind*]</code> with `"StrictImplicit"` or `"InstanceImplicit"` gives the other kinds |
 | <code>[Exists]()[{[Typed]()[x, A]}, p]</code> | an existential statement |
-| <code>[ForAll]()[x, *condition*, B]</code>, <code>[Exists]()[x, *condition*, p]</code> | <code>[ForAll]()[x, [Implies]()[*condition*, B]]</code> and <code>[Exists]()[x, *condition* && p]</code>, as the Wolfram Language reads them |
-| <code>[ForAll]()[x, [Element]()[x, A], B]</code>, also <code>[Element]()[x \| y, A]</code> and <code>[Element]()[{x, y}, A]</code> | <code>[ForAll]()[[Typed]()[x, A], B]</code>: an [Element]() in the condition is the type of its variables, as the Wolfram Language writes a domain, and the rest of the condition stays one; [Exists]() alike |
+| <code>[ForAll]()[x, *condition*, B]</code>, <code>[Exists]()[x, *condition*, p]</code> | <code>[ForAll]()[x, *condition* \[Implies] B]</code> and <code>[Exists]()[x, *condition* && p]</code>, as the Wolfram Language reads them |
+| <code>[ForAll]()[x, x \[Element] A, B]</code>, also <code>(x \| y) \[Element] A</code> and <code>{x, y} \[Element] A</code> | <code>[ForAll]()[[Typed]()[x, A], B]</code>: an [Element]() in the condition is the type of its variables, as the Wolfram Language writes a domain, and the rest of the condition stays one; [Exists]() alike |
 | <code>[Typed]()[e, A]</code> | `e`, checked against `A` |
 | <code>[With]()[{x = v}, b]</code> | `b` with `x` standing for `v` |
 | <code>[TypeUniverse]()[*level*]</code> | a universe |
@@ -49,7 +49,7 @@ RelatedTutorials: [Elaboration, TypeTheoryIntroduction]
 - [True](), [False](), [Not](), [And]() and [Or](), and so `!`, `&&` and `||`, stand for the propositions or, in an environment that declares the Booleans, for its constants `"true"`, `"false"`, `"not"`, `"and"` and `"or"`, as the type allows: a proposition where a type or Prop is expected, a Boolean where [Booleans]() is. Elsewhere the arguments decide, or how the term is used. A term that nothing decides is ambiguous, and <code>[Typed]()[*e*, [TypeUniverse]()[0]]</code> or <code>[Typed]()[*e*, [Booleans]()]</code> says which it is, as the string `"true"` or `"not"` does for a Boolean.
 - A term copied from a documentation page writes each symbol of the paclet as `PacletSymbol[paclet, name]`; the term stores the symbol it names.
 - In a notebook a term shows in mathematical notation, with the term itself behind the display.
-- [TraditionalForm]() shows a term for reading: an application as *f*(*x*), an equation as *a* = *b*, and a recursor applied to all its arguments as its cases, a row for its motive and a row for each constructor, as [InductiveRecursor]() describes. A sum or a product keeps the order the term has, which the Wolfram Language's own [TraditionalForm]() would change. The types on mouseover are [StandardForm]()'s alone. A constant shows in [TraditionalForm]() by the notation that form has for it: the Wolfram Language's own for one of its symbols, as *a* mod *b* for [Mod](), a rule of [MakeBoxes]() given for [TraditionalForm](), and otherwise *f*(*x*); its arguments show as the term shows them, in parentheses where the notation sets a sum beside an operator.
+- [TraditionalForm]() shows a term for reading: an application as $f(x)$, an equation as $a = b$, and a recursor applied to all its arguments as its cases, a row for its motive and a row for each constructor, as [InductiveRecursor]() describes. A sum or a product keeps the order the term has, which the Wolfram Language's own [TraditionalForm]() would change. The types on mouseover are [StandardForm]()'s alone. A constant shows in [TraditionalForm]() by the notation that form has for it: the Wolfram Language's own for one of its symbols, as $a \bmod b$ for [Mod](), a rule of [MakeBoxes]() given for [TraditionalForm](), and otherwise $f(x)$; its arguments show as the term shows them, in parentheses where the notation sets a sum beside an operator.
 - In a notebook every part of a term that has a type shows it on mouseover: a variable the type its binder gives, a constant its declared type, a number, a string or a symbol of an expression its own, and an operator the type of the constant it stands for, ℕ → ℕ → ℕ for `+` of natural numbers, and `Expressions` for `-` in `n x^(n - 1)` with *n* an expression. A function of System, as [Replace]() or [AtomQ](), shows its type on its name and brackets, and `↦` the type of its function. In a term written by hand elaboration decides what an operator stands for, so such a term that does not elaborate on its own shows the types of its variables and constants only; a term the engine gives back, as a type or a normal form, takes the types of its parts from the term it was read from. The display is the same with the types or without them.
 - A constant shows as its symbol or string, applied to its arguments that are not implicit. TypeTheory builds that expression, with its parts already shown, and gives it to [MakeBoxes](), so [MakeBoxes]() definitions give a constant a notation and [Format]() definitions give its symbol a display, in terms, declarations and proofs alike.
 - <code>[Information]()[*term*, "AxiomClosure"]</code> gives the axioms *term* rests on, as [TypeTheoryAxiomClosure]() does, <code>[Information]()[*term*, "Holes"]</code> the holes it rests on, <code>[Information]()[*term*, "Constants"]</code> the constants its type and value mention, <code>[Information]()[*term*, "Annotation"]</code> the annotation of a hole, <code>[Information]()[*term*, "ProofTree"]</code> its derivation, as [TypeTheoryProofTree]() gives it, <code>[Information]()[*term*, "Implementation"]</code> the function that computes an axiom, and <code>[Information]()[*term*, "Expression"]</code> the expression of the Wolfram Language it is written as, as [TypeTheoryExpression]() gives it. <code>*term*[*property*]</code> gives each property as [Information]() does, and <code>*term*["Properties"]</code> lists them.
@@ -125,7 +125,7 @@ TypeTheoryTerm[ForAll[{Typed[A, TypeUniverse[1]]}, A -> A]]
 An implication, here in the symmetry of equality:
 
 ```wl
-TypeTheoryTerm[ForAll[{Typed[m, Naturals], Typed[n, Naturals]}, Implies[m == n, n == m]]]
+TypeTheoryTerm[ForAll[{Typed[m, Naturals], Typed[n, Naturals]}, m == n \[Implies] n == m]]
 ```
 
 <!-- => ∀_m∶ℕ ∀_n∶ℕ m == n ⇒ n == m -->
@@ -195,13 +195,13 @@ TypeTheoryTerm[ForAll[n, n > 0, n >= 1]]
 A domain, as the Wolfram Language writes one, is the type of the variable: [Element]() makes `n` an integer, so `<` and `2 n` are the integers':
 
 ```wl
-TypeTheoryType[ForAll[n, Element[n, Integers], n < 2 n], "Integers"]
+TypeTheoryType[ForAll[n, n \[Element] Integers, n < 2 n], "Integers"]
 ```
 
 <!-- => Prop -->
 
 ```wl
-Information[TypeTheoryTerm[ForAll[n, Element[n, Integers], n < 2 n], "Integers"], "Constants"]
+Information[TypeTheoryTerm[ForAll[n, n \[Element] Integers, n < 2 n], "Integers"], "Constants"]
 ```
 
 <!-- => {Integers, "integerLess", "integerMultiplication", "integerOfNatural"} -->
@@ -325,7 +325,7 @@ equation = TypeTheoryTerm[1 + 1 == 2]
 A term that holds another, spliced in:
 
 ```wl
-TypeTheoryType[Implies[equation, equation]]
+TypeTheoryType[equation \[Implies] equation]
 ```
 
 <!-- => Prop -->
@@ -350,7 +350,7 @@ TypeTheoryType["equalitySymmetry"[proved]]
 
 ---
 
-A term in a library environment, given by its name:
+A term in a library environment, given by its name, where [Typed]() makes the literal 2 an integer:
 
 ```wl
 difference = TypeTheoryTerm[Typed[2, Integers] - 3, "Integers"]
@@ -379,10 +379,10 @@ TypeTheoryTerm[Typed[n, PacletSymbol["WolframInstitute/TypeTheory", "Naturals"]]
 [TraditionalForm]() shows a recursor as its cases, where [StandardForm]() shows it applied to its arguments in order:
 
 ```wl
-double = TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
-    Function[{Typed[m, NonNegativeIntegers]}, NonNegativeIntegers],
+double = TypeTheoryTerm[Function[{Typed[n, Naturals]}, InductiveRecursor[Naturals][
+    Function[{Typed[m, Naturals]}, Naturals],
     0,
-    Function[{Typed[k, NonNegativeIntegers], Typed[r, NonNegativeIntegers]}, (r + 1) + 1],
+    Function[{Typed[k, Naturals], Typed[r, Naturals]}, (r + 1) + 1],
     n
 ]]]
 ```
@@ -415,8 +415,7 @@ A rule of [MakeBoxes]() for [TraditionalForm]() gives a constant its notation th
 
 ```wl
 MakeBoxes["halfOf"[a_], TraditionalForm] := FractionBox[MakeBoxes[a, TraditionalForm], "2"];
-halves = TypeTheoryEnvironment["Integers", {TypeTheoryDefinition["halfOf", n |-> Quotient[n, 2]]}];
-half = TypeTheoryTerm[ForAll[{n}, "halfOf"[n + n] == n], halves]
+half = TypeTheoryTerm[ForAll[{n}, "halfOf"[n + n] == n], TypeTheoryEnvironment["Integers", {TypeTheoryDefinition["halfOf", n |-> Quotient[n, 2]]}]]
 ```
 
 <!-- => ∀_n halfOf[n + n] == n -->

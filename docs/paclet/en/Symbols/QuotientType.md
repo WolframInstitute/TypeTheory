@@ -35,10 +35,10 @@ TypeTheoryType[QuotientType]
 
 ---
 
-The natural numbers up to parity: a number's parity, true for an odd number, and the relation of having the same parity:
+The natural numbers up to parity: a number's parity, true for an odd number, and the relation of having the same parity, added to the default environment:
 
 ```wl
-parity = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryDefinition[Parity, n |-> InductiveRecursor[Naturals][Booleans &, "false", {k, r} |-> "not"[r], n]],
     TypeTheoryDefinition[SameParity, {m, n} |-> Parity[m] == Parity[n]]
 }]
@@ -49,7 +49,7 @@ parity = TypeTheoryEnvironment[{
 Their quotient, the two classes of even and odd numbers, is a type:
 
 ```wl
-TypeTheoryType[QuotientType[SameParity], parity]
+TypeTheoryType[QuotientType[SameParity]]
 ```
 
 <!-- => Type -->
@@ -57,10 +57,18 @@ TypeTheoryType[QuotientType[SameParity], parity]
 The class of 7 is one of its elements:
 
 ```wl
-TypeTheoryType[QuotientIntroduction[SameParity, 7], parity]
+TypeTheoryType[QuotientIntroduction[SameParity, 7]]
 ```
 
 <!-- => QuotientType[SameParity] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -72,7 +80,7 @@ TypeTheoryEnvironment["Integers"][Integers]
 
 <!-- => definition ℤ : Type := QuotientType[integerRelation] -->
 
-The relation: (a, b) and (c, d), standing for a - b and c - d, are related when a + d == c + b:
+The relation: $(a, b)$ and $(c, d)$, standing for $a - b$ and $c - d$, are related when $a + d = c + b$:
 
 ```wl
 TypeTheoryEnvironment["Integers"]["integerRelation"]
@@ -102,7 +110,7 @@ TypeTheoryType[QuotientType[{Typed[f, TypeSpecifier[{Naturals} -> Naturals]], Ty
 
 ---
 
-Any relation will do. Relating each number to the next makes 2 and 3 one class, by `"quotientSoundness"` and the computation of 2 + 1:
+Any relation will do. Relating each number to the next makes 2 and 3 one class, by `"quotientSoundness"` and the computation of $2 + 1$:
 
 ```wl
 TypeTheoryProof[
@@ -135,7 +143,7 @@ TypeTheoryType["functionExtensionality"]
 
 ---
 
-Two pairs with the same difference, (2, 5) and (0, 3), are one integer: `"quotientSoundness"` leaves the relation of the pairs, 2 + 3 == 0 + 5, which holds by computation:
+Two pairs with the same difference, $(2, 5)$ and $(0, 3)$, are one integer: `"quotientSoundness"` leaves the relation of the pairs, $2 + 3 = 0 + 5$, which holds by computation:
 
 ```wl
 TypeTheoryProof[QuotientIntroduction["integerRelation", "pair"[2, 5]] == QuotientIntroduction["integerRelation", "pair"[0, 3]], "Integers", {"Apply"["quotientSoundness"], "Reflexivity"}]
@@ -155,13 +163,29 @@ TypeTheoryEnvironment["Prelude"][QuotientType]
 
 ---
 
+Make the integers the default:
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
 The integers are their quotient by computation:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[Integers, "Integers"], TypeTheoryTerm[QuotientType["integerRelation"], "Integers"]]
+DefinitionallyEqualQ[TypeTheoryTerm[Integers], TypeTheoryTerm[QuotientType["integerRelation"]]]
 ```
 
 <!-- => True -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 

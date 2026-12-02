@@ -10,14 +10,14 @@ RelatedGuides: [TypeTheory]
 RelatedTutorials: [TypeTheoryIntroduction, InstancesAndCoercions, ThePrelude, RulesAndComputation, ProgramsAndProofs]
 ---
 
-A term is written as a Wolfram Language expression: `Function[{Typed[n, NonNegativeIntegers]}, n + 1]` uses the built-in heads [Function](), [Typed]() and [Plus](), held so that none of them evaluates. Elaboration turns that surface term into a core term of the type theory: it resolves each name, fills in the arguments left out, decides the types and universe levels nobody wrote, and chooses between the meanings of overloaded names. The elaborator is not trusted. Everything it produces is checked again by the kernel, so a mistake in elaboration gives a [Failure](), never a false theorem.
+A term is written as a Wolfram Language expression: `Function[{Typed[n, Naturals]}, n + 1]` uses the built-in heads [Function](), [Typed]() and [Plus](), held so that none of them evaluates. Elaboration turns that surface term into a core term of the type theory: it resolves each name, fills in the arguments left out, decides the types and universe levels nobody wrote, and chooses between the meanings of overloaded names. The elaborator is not trusted. Everything it produces is checked again by the kernel, so a mistake in elaboration gives a [Failure](), never a false theorem.
 
 ## From Surface Term to Core Term
 
 [TypeTheoryType]() elaborates a term and gives its type:
 
 ```wl
-TypeTheoryType[Typed[n, NonNegativeIntegers] |-> n + 1]
+TypeTheoryType[Typed[n, Naturals] |-> n + 1]
 ```
 
 <!-- => ℕ → ℕ -->
@@ -26,7 +26,7 @@ The type is read back into surface syntax and shown in mathematical notation, so
 
 ## Names
 
-A name is a variable that a binder in scope introduces, or a constant that the environment declares. `"equalityReflexivity"` is a constant of the prelude, and its argument 2 gives the type `2 == 2`:
+A name is a variable that a binder in scope introduces, or a constant that the environment declares. `"equalityReflexivity"` is a constant of the prelude, and its argument 2 gives the type $2 = 2$:
 
 ```wl
 TypeTheoryType["equalityReflexivity"[2]]
@@ -95,10 +95,10 @@ WeakHeadNormalForm[TypeTheoryTerm[Length[{1, 2, 3}]]]
 
 <!-- => 3 -->
 
-An implicit argument can be given all the same, by its name or in its place. Vectors are lists indexed by their length, and `"push"` takes the type of the elements and the length of the rest implicitly:
+An implicit argument can be given all the same, by its name or in its place. Vectors are lists indexed by their length, and `"push"` takes the type of the elements and the length of the rest implicitly. The examples below use them, so add them to the default environment:
 
 ```wl
-vectors = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryInductiveType[Vector, ForAll[{Typed[A, TypeUniverse[1]], Typed[n, Naturals]}, TypeUniverse[1]], {
         "empty" -> ForAll[{TypedImplicit[A, TypeUniverse[1]]}, Vector[A, 0]],
         "push" -> ForAll[{TypedImplicit[A, TypeUniverse[1]], TypedImplicit[n, Naturals], Typed[x, A], Typed[rest, Vector[A, n]]}, Vector[A, n + 1]]
@@ -111,7 +111,7 @@ vectors = TypeTheoryEnvironment[{
 A rule gives the argument of that name, as an option is given: after the arguments in order, which fill the explicit binders:
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["push"[7, "empty", n -> 0], vectors]]
+TypeTheoryType[TypeTheoryTerm["push"[7, "empty", n -> 0]]]
 ```
 
 <!-- => Vector[ℕ, 0 + 1] -->
@@ -119,7 +119,7 @@ TypeTheoryType[TypeTheoryTerm["push"[7, "empty", n -> 0], vectors]]
 Where the arguments are more than the explicit binders take, they fill every binder in order, the implicit ones too:
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["push"[Naturals, 0, 7, "empty"], vectors]]
+TypeTheoryType[TypeTheoryTerm["push"[Naturals, 0, 7, "empty"]]]
 ```
 
 <!-- => Vector[ℕ, 0 + 1] -->
@@ -127,10 +127,18 @@ TypeTheoryType[TypeTheoryTerm["push"[Naturals, 0, 7, "empty"], vectors]]
 What is given is checked like any argument: the empty vector has length 0, not 5:
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["push"[7, "empty", n -> 5], vectors]]
+TypeTheoryType[TypeTheoryTerm["push"[7, "empty", n -> 5]]]
 ```
 
 <!-- => Failure["TypeMismatch", ...] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 A rule before an argument in order is an argument in order itself, not a name. The usual reading comes first, so nothing that elaborates without these changes its meaning. A rule that is an argument of its own stays one: for a type constructor whose binder is called `a`, `Boxed[a -> b]` is still the boxes of functions from `a` to `b`. `name :> value` is no type, so it names the argument there, and is the form to write where the two could be confused. A rule where an expression is expected, as in the details of a [Failure](), stays a rule. `Construct[f, a, ...]` gives every argument in order and nothing else, the exact form that `Normal` writes an environment's declarations in.
 
@@ -139,16 +147,17 @@ A rule before an argument in order is an argument in order itself, not a name. T
 `List` and `Sequence` are each a type and its elements, as the Wolfram Language writes both with one head. Where a type is expected, as the type of a binder, `{A}` is the type of the lists of `A`, and `Sequence[A, B]` the type of the sequences of an `A` and a `B`; elsewhere `{a, b}` is a list and `Sequence[a, b]` a sequence. In a term on its own, where nothing decides, the elements do, elaborated once: types make the type, so a type that [TypeTheoryType]() gives reads back as itself:
 
 ```wl
-{TypeTheoryType[{1, 2}], TypeTheoryType[{NonNegativeIntegers}]}
+{TypeTheoryType[{1, 2}], TypeTheoryType[{Naturals}]}
 ```
 
 <!-- => {{ℕ}, Type} -->
 
-A function of the type theory is curried: `f[a, b]` is `f[a][b]`, each argument filling the next binder. A Wolfram Language function is applied to a sequence instead, `f[a, b]` giving `f` the sequence of `a` and `b`, so a binder of a type `Sequence[...]` takes the arguments that are left as one `Sequence`. One argument that is a sequence already, as the tail of `"sequencePrepend"`, is the sequence itself; it is elaborated once, and its type tells which:
+A function of the type theory is curried: `f[a, b]` is `f[a][b]`, each argument filling the next binder. A Wolfram Language function is applied to a sequence instead, `f[a, b]` giving `f` the sequence of `a` and `b`, so a binder of a type `Sequence[...]` takes the arguments that are left as one `Sequence`. One argument that is a sequence already, as the tail of `"sequencePrepend"`, is the sequence itself; it is elaborated once, and its type tells which. Here [Block]() makes the prelude with a function `sum` of a sequence the default for one comparison:
 
 ```wl
-pairs = TypeTheoryEnvironment[{TypeTheoryAxiom[sum, Sequence[NonNegativeIntegers, NonNegativeIntegers] -> NonNegativeIntegers]}];
-DefinitionallyEqualQ[TypeTheoryTerm[sum[1, 2], pairs], TypeTheoryTerm[sum[Sequence[1, 2]], pairs]]
+Block[{$TypeTheoryEnvironment = TypeTheoryEnvironment[{TypeTheoryAxiom[sum, Sequence[Naturals, Naturals] -> Naturals]}]},
+    DefinitionallyEqualQ[TypeTheoryTerm[sum[1, 2]], TypeTheoryTerm[sum[Sequence[1, 2]]]]
+]
 ```
 
 <!-- => True -->
@@ -175,7 +184,7 @@ A bare arrow has one domain, so `{A} -> B` is a function of lists of `A`; a func
 
 ## Binders Without Types
 
-A variable written without a type gets a metavariable for its type, solved by the uses of the variable. Here `x + 0` makes `x` a natural number, and the statement is a proposition:
+A variable written without a type gets a metavariable for its type, solved by the uses of the variable. Here $x + 0$ makes $x$ a natural number, and the statement is a proposition:
 
 ```wl
 TypeTheoryType[ForAll[{x}, x + 0 == x]]
@@ -194,7 +203,7 @@ TypeTheoryType[ForAll[{a}, a == a]]
 A condition [Element]()`[x, A]` of a quantifier gives the type as the Wolfram Language writes a domain, here the integers', whose `<` the statement then uses; `Element[x | y, A]` and `Element[{x, y}, A]` type several variables, and the rest of a condition stays one:
 
 ```wl
-TypeTheoryType[ForAll[n, Element[n, Integers], n < 2 n], "Integers"]
+TypeTheoryType[ForAll[n, n \[Element] Integers, n < 2 n], "Integers"]
 ```
 
 <!-- => Prop -->
@@ -222,7 +231,7 @@ WeakHeadNormalForm[TypeTheoryTerm[InductiveRecursor[Naturals][Naturals &, 0, #2 
 A variable whose type is a sort, but whose level nothing decides, gets the level that the declaration allows. A theorem's statement is a proposition where it can be, so `p` here is a proposition:
 
 ```wl
-TypeTheoryEnvironment[{TypeTheoryTheorem[SelfImplication, ForAll[{p}, Implies[p, p]], {p, h} |-> h]}][SelfImplication]
+TypeTheoryEnvironment[{TypeTheoryTheorem[SelfImplication, ForAll[{p}, p \[Implies] p], {p, h} |-> h]}][SelfImplication]
 ```
 
 <!-- => theorem SelfImplication : ∀_p∶Prop p ⇒ p -->
@@ -264,7 +273,7 @@ TypeTheoryType[True && False]
 [Length](), [Lookup](), [Keys](), [Values]() and [KeyExistsQ]() have a meaning for associations beside their own, and the types of the arguments decide; where nothing decides, a name takes its own meaning, of lists or of expressions, as an arithmetic operation takes that of the natural numbers:
 
 ```wl
-TypeTheoryType[Typed[stock, Association[Strings, NonNegativeIntegers]] |-> Length[stock] + Length[Keys[stock]]]
+TypeTheoryType[Typed[stock, Association[Strings, Naturals]] |-> Length[stock] + Length[Keys[stock]]]
 ```
 
 <!-- => Association[Strings, ℕ] → ℕ -->
@@ -276,7 +285,7 @@ Instance arguments, found among the instances of a class, and coercions, inserte
 The Wolfram Language writes a type of values of either kind as the pattern of either, `A | B`, and elaboration reads it as the sum [DisjointUnionType]()`[A, B]`. Where a sum is expected, a term of one side is injected, with `"left"` or `"right"` by its type, as a coercion is put in; a literal whose meaning depends on the type expected, a string or a symbol that names nothing, is a value of the first side that takes it:
 
 ```wl
-NormalForm[TypeTheoryTerm[Typed[{2, "two"}, {NonNegativeIntegers | Strings}]]]
+NormalForm[TypeTheoryTerm[Typed[{2, "two"}, {Naturals | Strings}]]]
 ```
 
 <!-- => {left[2], right["two"]} -->
@@ -285,10 +294,10 @@ NormalForm[TypeTheoryTerm[Typed[{2, "two"}, {NonNegativeIntegers | Strings}]]]
 
 ```wl
 DefinitionallyEqualQ[
-    TypeTheoryTerm[Function[{Typed[a, NonNegativeIntegers | Failure], Typed[b, NonNegativeIntegers | Failure]}, Enclose[Confirm[a] + Confirm[b]]]],
-    TypeTheoryTerm[Function[{Typed[a, NonNegativeIntegers | Failure], Typed[b, NonNegativeIntegers | Failure]},
+    TypeTheoryTerm[{Typed[a, Naturals | Failure], Typed[b, Naturals | Failure]} |-> Enclose[Confirm[a] + Confirm[b]]],
+    TypeTheoryTerm[{Typed[a, Naturals | Failure], Typed[b, Naturals | Failure]} |->
         "confirmBind"[a, x |-> "confirmBind"[b, y |-> "left"[x + y]]]
-    ]]
+    ]
 ]
 ```
 
@@ -351,12 +360,19 @@ Information[TypeTheoryTerm[Later, later], "Holes"]
 
 ## Formalizing Wolfram Language Definitions
 
-[TypeTheoryFormalize]() applies elaboration to the definitions of a Wolfram Language function. The compiler of the WolframKernel project reads the definitions, their left sides as match programs and their right sides as Core, and each definition that fits a shape the type theory has becomes a term: a single definition, structural recursion on a list or on a natural number, conditions and [If](). Elaboration then types the term. A function on integers is a definition that computes:
+[TypeTheoryFormalize]() applies elaboration to the definitions of a Wolfram Language function. The compiler of the WolframKernel project reads the definitions, their left sides as match programs and their right sides as Core, and each definition that fits a shape the type theory has becomes a term: a single definition, structural recursion on a list or on a natural number, conditions and [If](). Elaboration then types the term. The examples here are on the integers, so make them the default environment, the one [TypeTheoryFormalize]() reads a function in when it is given none:
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
+A function on integers is a definition that computes:
 
 ```wl
 square[x_Integer] := x^2 + 1;
-integers = TypeTheoryEnvironment["Integers"];
-TypeTheoryFormalize[square, integers]
+TypeTheoryFormalize[square]
 ```
 
 <!-- => {definition square := (x ∶ ℤ) ↦ x^2 + 1} -->
@@ -365,7 +381,7 @@ A function of strings is typed the same way, over [Strings](), the type of the s
 
 ```wl
 greeting[s_] := StringJoin["Hello, ", s];
-TypeTheoryType[greeting, TypeTheoryEnvironment[integers, TypeTheoryFormalize[greeting, integers]]]
+TypeTheoryType[greeting, TypeTheoryEnvironment[TypeTheoryFormalize[greeting]]]
 ```
 
 <!-- => Strings → Strings -->
@@ -374,7 +390,7 @@ A function whose definitions do not fit, here because [Framed]() has no signatur
 
 ```wl
 framed[x_] := Framed[x];
-Last[TypeTheoryFormalize[framed, integers]]
+Last[TypeTheoryFormalize[framed]]
 ```
 
 <!-- => axiom framed : Expressions → Expressions -->
@@ -382,7 +398,7 @@ Last[TypeTheoryFormalize[framed, integers]]
 The axiom keeps the reason in its annotation, which [Information]() lists for an environment:
 
 ```wl
-Information[TypeTheoryEnvironment[integers, TypeTheoryFormalize[framed, integers]], "Annotations"]
+Information[TypeTheoryEnvironment[TypeTheoryFormalize[framed]], "Annotations"]
 ```
 
 <!-- => <|framed -> <|"NotRead" -> "Call", "Message" -> "It calls Framed, which has no meaning in the environment."|>|> -->
@@ -392,7 +408,7 @@ A predicate is read as a proposition. Its conditions, pattern tests among them, 
 ```wl
 congruent[a_Integer, b_Integer, m_Integer?Positive] := Mod[a - b, m] == 0;
 congruent[___] := False;
-TypeTheoryFormalize[congruent, integers]
+TypeTheoryFormalize[congruent]
 ```
 
 <!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ ℕ) ↦ m > 0 ∧ Mod[a - b, m] == 0} -->
@@ -401,10 +417,18 @@ A pattern test `NonNegative` of an integer says that the argument is a natural n
 
 ```wl
 squared[n_Integer?NonNegative] := n^2;
-TypeTheoryFormalize[squared, integers]
+TypeTheoryFormalize[squared]
 ```
 
 <!-- => {definition squared := (n ∶ ℕ) ↦ n^2} -->
+
+That ends the examples on the integers. Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 A function has a second meaning, its rules, which every definition with a deterministic pattern has, whatever its body: with `"Meaning" -> "Rules"`, [TypeTheoryFormalize]() reads the match program of each rule as a match of the prelude, and the rules as a definition of type `Expressions -> Option[Expressions]`, the expression that an expression rewrites to. Nothing is elaborated but the term, and the types are those of expressions, so it is faithful to the Wolfram Language where the first meaning is mathematical. [The Wolfram Language](paclet:WolframInstitute/TypeTheory/tutorial/TheWolframLanguage) tutorial reads the rules of a function:
 
@@ -435,10 +459,10 @@ TypeOf[Typed[x, "MachineInteger"] |-> x + 1]
 
 <!-- => TypeSpecifier[{"Integer64"} -> "Integer64"] -->
 
-The same function in the type theory has a type of integers, the mathematical ones:
+The same function in the type theory has a type of integers, the mathematical ones, in the environment of the integers:
 
 ```wl
-TypeTheoryType[Typed[x, Integers] |-> x + 1, integers]
+TypeTheoryType[Typed[x, Integers] |-> x + 1, "Integers"]
 ```
 
 <!-- => ℤ → ℤ -->
@@ -452,10 +476,10 @@ increment = FunctionCompile[Typed[x, "MachineInteger"] |-> x + 1];
 
 <!-- => {4611686018427387905, Failure["ArgumentType", ...]}, with CompiledCodeFunction::argtype -->
 
-The natural numbers of the type theory have no bound: the successor of 2^63 - 1 is 2^63, computed by the kernel:
+The natural numbers of the type theory have no bound: the successor of $2^{63} - 1$ is $2^{63}$, computed by the kernel:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Function[{Typed[x, NonNegativeIntegers]}, x + 1][2^63 - 1]]]
+WeakHeadNormalForm[TypeTheoryTerm[({Typed[x, Naturals]} |-> x + 1)[2^63 - 1]]]
 ```
 
 <!-- => 9223372036854775808 -->
@@ -471,7 +495,7 @@ TypeOf[Typed[{1, 2, 3}, "PackedArray"::["MachineInteger", 1]]]
 The type theory has types that no compiler type has: a statement is a type, a proposition, whose elements are its proofs:
 
 ```wl
-TypeTheoryType[ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n]]
+TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 ```
 
 <!-- => Prop -->
@@ -481,7 +505,7 @@ TypeTheoryType[ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n]]
 | What a type is | how a value is stored: `"Integer64"`, `"Real64"`, `"PackedArray"::["Integer64", 1]` | what a term is: ℤ, ℚ, `{A}`, `Vector[A, n]`, `2 + 2 == 4` |
 | Its purpose | choosing machine code and memory layout | stating and checking mathematics |
 | Numbers | bounded machine numbers; a compiled function refuses an argument of another type before running | the integers and rationals themselves, without bound |
-| Function types | `TypeSpecifier[{a, b} -> c]`, arguments as a list | `a -> b -> c`, curried, and dependent: `ForAll[{Typed[n, NonNegativeIntegers]}, Vector[A, n]]`, whose result depends on the argument; `Sequence[a, b] -> c` of a sequence, and `a... -> c` of any number of arguments |
+| Function types | `TypeSpecifier[{a, b} -> c]`, arguments as a list | `a -> b -> c`, curried, and dependent: `ForAll[{Typed[n, Naturals]}, Vector[A, n]]`, whose result depends on the argument; `Sequence[a, b] -> c` of a sequence, and `a... -> c` of any number of arguments |
 | Polymorphism | `ForAllType[a, {a} -> a]`, each use specialized to machine code | `ForAll[{TypedImplicit[a, TypeUniverse[u + 1]]}, a -> a]`, one term for every type, at every universe level |
 | Constraints | conditions of `ForAllType` on a type variable | classes and their instances, found by elaboration |
 | Propositions and proofs | none | a proposition is a type, and a proof is a term of that type |
@@ -495,7 +519,7 @@ TypeTheoryType[ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n]]
 [TypeHint]()`[e, type]` is how the compiler is told the type of an expression, and it evaluates to *e*, so code with type hints runs as it is. Elaboration reads it as *e* of that type where the type is one of the type theory, and as *e* alone where it is only the compiler's, as `"MachineInteger"`, which says how *e* is stored; [TypeTheoryFormalize]() reads it as *e*:
 
 ```wl
-TypeTheoryType[Typed[x, NonNegativeIntegers] |-> TypeHint[x + 1, "MachineInteger"]]
+TypeTheoryType[Typed[x, Naturals] |-> TypeHint[x + 1, "MachineInteger"]]
 ```
 
 <!-- => ℕ → ℕ -->
@@ -510,7 +534,7 @@ TypeTheoryType[reflexivity]
 
 The compiler of the WolframKernel project has types of its own, of the same kind as [FunctionCompile]()'s: how values are stored, inferred to choose code. [TypeTheoryFormalize]() reads its match programs and Core, which say what a definition does, and leaves the types to elaboration, which gives the mathematical ones. With `"Meaning" -> "Rules"`, it reads the match programs as matches instead, one instruction of the compiler a constant of the type theory, so that both describe the same matching.
 
-In the environment of the machine integers, [TypeTheoryFormalize]() reads the compiler's typed code instead, and the types are the compiler's: a function of `"Integer64"`, a subtype of the integers, whose value is the result or the leave of the typed entry, where the machine would overflow. The compiler gives `pronic` one typed step for `n + 1` and one for the product:
+In the environment of the machine integers, [TypeTheoryFormalize]() reads the compiler's typed code instead, and the types are the compiler's: a function of `"Integer64"`, a subtype of the integers, whose value is the result or the leave of the typed entry, where the machine would overflow. The compiler gives `pronic` one typed step for $n + 1$ and one for the product:
 
 ```wl
 pronic[n_Integer] := n (n + 1);

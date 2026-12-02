@@ -14,10 +14,10 @@ Type theory and set theory are two foundations of mathematics, and each can mode
 
 ## The Environment
 
-The prelude with the model:
+[SetTypeTheoryEnvironment]() makes the environment, the prelude with the model, the default, so the terms below need not name it:
 
 ```wl
-zfc = TypeTheoryEnvironment["ZFC"]
+SetTypeTheoryEnvironment["ZFC"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 340 constants -->
@@ -25,7 +25,7 @@ zfc = TypeTheoryEnvironment["ZFC"]
 Its axioms are the prelude's:
 
 ```wl
-Information[zfc, "Axioms"] === Information[TypeTheoryEnvironment["Prelude"], "Axioms"]
+Information[$TypeTheoryEnvironment, "Axioms"] === Information[TypeTheoryEnvironment["Prelude"], "Axioms"]
 ```
 
 <!-- => True -->
@@ -35,7 +35,7 @@ Information[zfc, "Axioms"] === Information[TypeTheoryEnvironment["Prelude"], "Ax
 A pre-set is a small type of indices and a function from it to pre-sets: a tree, each of whose children is again a pre-set. It is an inductive type with one constructor, whose recursive field is a function:
 
 ```wl
-zfc["PreSet"]
+$TypeTheoryEnvironment["PreSet"]
 ```
 
 <!-- => inductive PreSet : Type 1 | preSet : ∀_{α∶Type} ∀_{elements∶α → PreSet} PreSet -->
@@ -43,7 +43,7 @@ zfc["PreSet"]
 Two pre-sets are equivalent when every element of each is equivalent to some element of the other, by recursion on the first and cases on the second:
 
 ```wl
-zfc["preSetEquivalent"]
+$TypeTheoryEnvironment["preSetEquivalent"]
 ```
 
 <!-- => definition preSetEquivalent : PreSet → PreSet → Prop := (x ∶ PreSet) ↦ PreSet_rec[...] -->
@@ -53,15 +53,15 @@ zfc["preSetEquivalent"]
 A set is a class of equivalent pre-sets, a [QuotientType](). The indices of a pre-set range over the small types, so the sets live one universe above them:
 
 ```wl
-zfc["Set"]
+$TypeTheoryEnvironment["Set"]
 ```
 
 <!-- => definition Set : Type 1 := QuotientType[preSetEquivalent] -->
 
-Membership, `x ∈ y`, is [Element](): x is equivalent to some element of y, lifted through both arguments with [QuotientLift]():
+Membership, $x \in y$, is [Element](): $x$ is equivalent to some element of $y$, lifted through both arguments with [QuotientLift]():
 
 ```wl
-TypeTheoryType[TypeTheoryTerm[Element, "ZFC"]]
+TypeTheoryType[Element]
 ```
 
 <!-- => Set → Set → Prop -->
@@ -70,8 +70,8 @@ Lifting computes, so membership of the classes of two pre-sets is membership of 
 
 ```wl
 DefinitionallyEqualQ[
-	TypeTheoryTerm[{Typed[\[Alpha], TypeUniverse[1]], Typed[f, \[Alpha] -> "PreSet"], Typed[x, "PreSet"]} |-> Element["setOfPreSet"[x], "setOfPreSet"["preSet"[\[Alpha], f]]], "ZFC"],
-	TypeTheoryTerm[{Typed[\[Alpha], TypeUniverse[1]], Typed[f, \[Alpha] -> "PreSet"], Typed[x, "PreSet"]} |-> Exists[{Typed[i, \[Alpha]]}, "preSetEquivalent"[x, f[i]]], "ZFC"]
+	TypeTheoryTerm[{Typed[\[Alpha], TypeUniverse[1]], Typed[f, \[Alpha] -> "PreSet"], Typed[x, "PreSet"]} |-> "setOfPreSet"[x] \[Element] "setOfPreSet"["preSet"[\[Alpha], f]]],
+	TypeTheoryTerm[{Typed[\[Alpha], TypeUniverse[1]], Typed[f, \[Alpha] -> "PreSet"], Typed[x, "PreSet"]} |-> Exists[{Typed[i, \[Alpha]]}, "preSetEquivalent"[x, f[i]]]]
 ]
 ```
 
@@ -82,17 +82,17 @@ DefinitionallyEqualQ[
 Sets with the same members are equal. Equivalence of pre-sets is defined so that this holds, and the soundness of quotients turns equivalent pre-sets into equal sets:
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["extensionality", "ZFC"]]
+TypeTheoryType["extensionality"]
 ```
 
 <!-- => ∀_{a∶Set} ∀_{b∶Set} (∀_{z∶Set} z ∈ a ⇔ z ∈ b) ⇒ a == b -->
 
 ## Constructions
 
-Every set this environment builds is a range: `"setRange"[α, F]` is the set of the values of a function F on a small type α, made by choosing a pre-set for each value. Its members are the values:
+Every set this environment builds is a range: `"setRange"[α, F]` is the set of the values of a function $F$ on a small type $\alpha$, made by choosing a pre-set for each value. Its members are the values:
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["elementOfRange", "ZFC"]]
+TypeTheoryType["elementOfRange"]
 ```
 
 <!-- => ∀_{α∶Type} ∀_{F∶α → Set} ∀_{c∶Set} c ∈ setRange[α, F] ⇔ ∃_{j∶α} c == F[j] -->
@@ -100,39 +100,39 @@ TypeTheoryType[TypeTheoryTerm["elementOfRange", "ZFC"]]
 Pairs are the range of a function on the Booleans, unions of one on pairs of indices, power sets of one on the predicates on the indices, separation of one on a subtype. Each comes with the theorem that says what its members are:
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["elementOfPair", "ZFC"]]
+TypeTheoryType["elementOfPair"]
 ```
 
 <!-- => ∀_{a∶Set} ∀_{b∶Set} ∀_{c∶Set} c ∈ pairSet[a, b] ⇔ c == a ∨ c == b -->
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["elementOfUnion", "ZFC"]]
+TypeTheoryType["elementOfUnion"]
 ```
 
 <!-- => ∀_{a∶Set} ∀_{c∶Set} c ∈ unionSet[a] ⇔ ∃_{y∶Set} y ∈ a ∧ c ∈ y -->
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["elementOfPower", "ZFC"]]
+TypeTheoryType["elementOfPower"]
 ```
 
 <!-- => ∀_{a∶Set} ∀_{c∶Set} c ∈ powerSet[a] ⇔ ∀_{z∶Set} z ∈ c ⇒ z ∈ a -->
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["elementOfSeparation", "ZFC"]]
+TypeTheoryType["elementOfSeparation"]
 ```
 
 <!-- => ∀_{a∶Set} ∀_{P∶Set → Prop} ∀_{c∶Set} c ∈ separationSet[a, P] ⇔ c ∈ a ∧ P[c] -->
 
 ## A Theorem of One's Own
 
-The theorems of the model are the tools for new ones. The pair of a with itself has a as its only member, from `"elementOfPair"` and `"orElimination"`, which takes either side of an [Or]() to the same conclusion:
+The theorems of the model are the tools for new ones. The pair of $a$ with itself has $a$ as its only member, from `"elementOfPair"` and `"orElimination"`, which takes either side of an [Or]() to the same conclusion; `[[1]]` takes the first direction of the equivalence `"elementOfPair"` states, from membership to the disjunction. [SetTypeTheoryEnvironment]() adds the theorem to the default:
 
 ```wl
-singletons = TypeTheoryEnvironment["ZFC", {
+SetTypeTheoryEnvironment[{
 	TypeTheoryTheorem[
 		"pairSingleton",
-		ForAll[{Typed[a, "Set"], Typed[c, "Set"]}, Implies[Element[c, "pairSet"[a, a]], c == a]],
-		Function[{Typed[a, "Set"], Typed[c, "Set"], Typed[m, Element[c, "pairSet"[a, a]]]},
+		ForAll[{Typed[a, "Set"], Typed[c, "Set"]}, c \[Element] "pairSet"[a, a] \[Implies] c == a],
+		Function[{Typed[a, "Set"], Typed[c, "Set"], Typed[m, c \[Element] "pairSet"[a, a]]},
 			"orElimination"["elementOfPair"[a, a, c][[1]][m], Function[{Typed[e, c == a]}, e], Function[{Typed[e, c == a]}, e]]
 		]
 	]
@@ -142,7 +142,7 @@ singletons = TypeTheoryEnvironment["ZFC", {
 <!-- => TypeTheoryEnvironment summary box: 341 constants -->
 
 ```wl
-singletons["pairSingleton"]
+$TypeTheoryEnvironment["pairSingleton"]
 ```
 
 <!-- => theorem pairSingleton : ∀_{a∶Set} ∀_{c∶Set} c ∈ pairSet[a, a] ⇒ c == a -->
@@ -152,7 +152,7 @@ singletons["pairSingleton"]
 Induction on membership comes from induction on pre-sets: a property that holds of a set whenever it holds of all its members holds of every set. Regularity follows, classically:
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["regularity", "ZFC"]]
+TypeTheoryType["regularity"]
 ```
 
 <!-- => ∀_{x∶Set} (∃_{y∶Set} y ∈ x) ⇒ ∃_{y∶Set} y ∈ x ∧ ∀_{z∶Set} z ∈ y ⇒ ¬ z ∈ x -->
@@ -160,23 +160,23 @@ TypeTheoryType[TypeTheoryTerm["regularity", "ZFC"]]
 Replacement takes the chosen value of a functional relation at each member:
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["replacement", "ZFC"]]
+TypeTheoryType["replacement"]
 ```
 
 <!-- => ∀_{ψ∶Set → Set → Prop} ∀_{x∶Set} (∀_{w∶Set} ∃_{y∶Set} ∀_{z∶Set} ψ[z, w] ⇒ z == y) ⇒ ∃_{y∶Set} ∀_{z∶Set} z ∈ y ⇔ ∃_{w∶Set} w ∈ x ∧ ψ[z, w] -->
 
-Infinity gives every set x a set that contains it and in which every member is a member of another, the range of x, its singleton, the singleton of that and so on:
+Infinity gives every set $x$ a set that contains it and in which every member is a member of another, the range of $x$, its singleton, the singleton of that and so on:
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["infinity", "ZFC"]]
+TypeTheoryType["infinity"]
 ```
 
 <!-- => ∀_{x∶Set} ∃_{y∶Set} x ∈ y ∧ ∀_{z∶Set} z ∈ y ⇒ ∃_{w∶Set} z ∈ w ∧ w ∈ y -->
 
-Choice picks a member of each nonempty member w of x: the set of the pairs of each such w with its chosen member shares exactly one member u of w with w. That the choice is unique rests on regularity: no set is a member of itself, and no two sets are members of each other.
+Choice picks a member of each nonempty member $w$ of $x$: the set of the pairs of each such $w$ with its chosen member shares exactly one member $u$ of $w$ with $w$. That the choice is unique rests on regularity: no set is a member of itself, and no two sets are members of each other.
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["choiceAxiom", "ZFC"]]
+TypeTheoryType["choiceAxiom"]
 ```
 
 <!-- => ∀_{x∶Set} ∃_{y∶Set} ∀_{z∶Set} ∀_{w∶Set} z ∈ w ∧ w ∈ x ⇒ ∃_{v∶Set} ∀_{u∶Set} (∃_{t∶Set} (u ∈ w ∧ w ∈ t) ∧ u ∈ t ∧ t ∈ y) ⇔ u == v -->
@@ -187,7 +187,7 @@ TypeTheoryType[TypeTheoryTerm["choiceAxiom", "ZFC"]]
 
 ```wl
 AssociationMap[
-	Function[name, Sort[Keys[TypeTheoryAxiomClosure[TypeTheoryTerm[name, "ZFC"]]]]],
+	Function[name, Sort[Keys[TypeTheoryAxiomClosure[TypeTheoryTerm[name]]]]],
 	{"extensionality", "elementOfPair", "elementOfUnion", "elementOfPower", "regularity", "replacement", "infinity", "choiceAxiom"}
 ]
 ```
@@ -196,10 +196,10 @@ AssociationMap[
 
 ## Classes
 
-A class is a predicate on sets, `"Class"`. Every set is a class, `"setClass"[x]`, the class of its members; a class A is a member of a class B when it is a set and that set satisfies B, `"classElement"[A, B]`:
+A class is a predicate on sets, `"Class"`. Every set is a class, `"setClass"[x]`, the class of its members; a class $A$ is a member of a class $B$ when it is a set and that set satisfies $B$, `"classElement"[A, B]`:
 
 ```wl
-zfc["classElement"]
+$TypeTheoryEnvironment["classElement"]
 ```
 
 <!-- => definition classElement : Class → Class → Prop := (A ∶ Class) (B ∶ Class) ↦ ∃_{a∶Set} A == setClass[a] ∧ B[a] -->
@@ -207,9 +207,17 @@ zfc["classElement"]
 Membership of the class of a set is not [Element]() itself, but it is equal to it, as functions. Rewriting a statement about classes of sets along this equality, and along its companion `"setClassEqualFunction"` for equality, turns it into one about [Element]() and [Equal]() of sets:
 
 ```wl
-TypeTheoryType[TypeTheoryTerm["classElementFunction", "ZFC"]]
+TypeTheoryType["classElementFunction"]
 ```
 
 <!-- => ((B ∶ Class) (z ∶ Set) ↦ classElement[setClass[z], B]) == ((B ∶ Class) (z ∶ Set) ↦ B[z]) -->
 
-Classes are the vocabulary of set.mm, the Metamath database of ZFC. [MetamathLink](https://www.wolframcloud.com/obj/wolframinstitute/MetamathLink) states set.mm's axioms over this environment and proves each from the theorems above, then translates set.mm's proofs into proof terms that TypeTheory's kernel checks: set.mm's 2 + 2 = 4, with all it needs down to its construction of the complex numbers, rests on the prelude's three axioms alone.
+Classes are the vocabulary of set.mm, the Metamath database of ZFC. [MetamathLink](https://www.wolframcloud.com/obj/wolframinstitute/MetamathLink) states set.mm's axioms over this environment and proves each from the theorems above, then translates set.mm's proofs into proof terms that TypeTheory's kernel checks: set.mm's $2 + 2 = 4$, with all it needs down to its construction of the complex numbers, rests on the prelude's three axioms alone.
+
+[SetTypeTheoryEnvironment]() makes the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->

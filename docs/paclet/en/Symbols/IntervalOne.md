@@ -16,11 +16,11 @@ RelatedTutorials: [CubicalTypeTheory]
 
 ## Details & Options
 
-- A path is a function of the interval, and its value at [IntervalOne]() is its end. A path that is not a function, such as a variable `p` of the type `Path[A, x, y]`, computes to the end of its type there: `p[1]` is `y`.
+- A path is a function of the interval, and its value at [IntervalOne]() is its end. A path that is not a function, such as a variable $p$ of the type `Path[A, x, y]`, computes to the end of its type there: $p(1)$ is $y$.
 - `1` stands for [IntervalOne]() where an element of the interval is expected: as the argument of a path, of [Min]() or [Max](), or as a face. On its own `1` is a natural number, which the cubical environment does not have.
-- [IntervalOne]() is the greatest element of the interval: `Max[i, 1]` is 1 and `Min[i, 1]` is `i`. Its reversal, <code>[IntervalReverse]()[1]</code>, is [IntervalZero]().
+- [IntervalOne]() is the greatest element of the interval: $i \lor 1 = 1$ and $i \land 1 = i$. Its reversal, <code>[IntervalReverse]()[1]</code>, is [IntervalZero]().
 - Read as a face, [IntervalOne]() holds everywhere: a transport over it is its element, and its line must be constant; a composition with a side over it is that side at 1; a Glue type over it is its glued type, an element of it is its term, and [GlueElimination]() is the equivalence applied. A system may write it [True]().
-- A transport ends in its line at 1, *A*[1].
+- A transport ends in its line at 1, $A(1)$.
 - It shows as `1`. It is a constant of the cubical rules, which [TypeTheoryCubical]() declares; terms that use it name <code>[TypeTheoryEnvironment]()["Cubical"]</code>.
 
 ## Basic Examples
@@ -45,7 +45,7 @@ NormalForm[TypeTheoryTerm["pathFunctionExtensionality"[b |-> "negationInvolution
 
 ---
 
-A path that is not a function, a variable `p` from `x` to `y`, is `y` at 1:
+A path that is not a function, a variable $p$ from $x$ to $y$, is $y$ at 1:
 
 ```wl
 NormalForm[TypeTheoryTerm[{x, y, Typed[p, Path[Booleans, x, y]]} |-> p[1], "Cubical"]]
@@ -55,7 +55,7 @@ NormalForm[TypeTheoryTerm[{x, y, Typed[p, Path[Booleans, x, y]]} |-> p[1], "Cubi
 
 ## Scope
 
-The same holds in any type: a path `p` from `x` to `y`, at 1, is `y`:
+The same holds in any type: a path $p$ from $x$ to $y$, at 1, is $y$:
 
 ```wl
 DefinitionallyEqualQ[
@@ -68,7 +68,7 @@ DefinitionallyEqualQ[
 
 ---
 
-Over the face 1, which holds everywhere, a transport is its element, even in a type `A` that has no rule of transport of its own:
+Over the face 1, which holds everywhere, a transport is its element, even in a type $A$ that has no rule of transport of its own:
 
 ```wl
 NormalForm[TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], a} |-> CubicalTransport[A, 1, a], "Cubical"]]
@@ -78,7 +78,7 @@ NormalForm[TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], a} |-> CubicalTran
 
 ---
 
-Over the face 1 a composition is its side at 1: composing `x` along a path `q` from `x` to `z` gives `z`:
+Over the face 1 a composition is its side at 1: composing $x$ along a path $q$ from $x$ to $z$ gives $z$:
 
 ```wl
 NormalForm[TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], x, z, Typed[q, Path[A, x, z]]} |-> CubicalComposition[A, j |-> {1 -> q[j]}, x], "Cubical"]]
@@ -98,7 +98,7 @@ WeakHeadNormalForm[TypeTheoryTerm[GlueType[Booleans, {1 -> {Booleans, "negationE
 
 ## Properties and Relations
 
-1 is the greatest element of the interval: its join with any `i` is 1:
+1 is the greatest element of the interval: its join with any $i$ is 1:
 
 ```wl
 NormalForm[TypeTheoryTerm[Typed[i, Interval] |-> Max[i, 1], "Cubical"]]
@@ -108,7 +108,7 @@ NormalForm[TypeTheoryTerm[Typed[i, Interval] |-> Max[i, 1], "Cubical"]]
 
 ---
 
-Its meet with any `i` is `i`:
+Its meet with any $i$ is $i$:
 
 ```wl
 NormalForm[TypeTheoryTerm[Typed[i, Interval] |-> Min[i, 1], "Cubical"]]
@@ -128,7 +128,7 @@ WeakHeadNormalForm[TypeTheoryTerm[IntervalReverse[1], "Cubical"]]
 
 ## Possible Issues
 
-A face that is 1 holds everywhere, so the line of a transport over it must be constant, and a path of types `p` need not be:
+A face that is 1 holds everywhere, so the line of a transport over it must be constant, and a path of types $p$ need not be:
 
 ```wl
 TypeTheoryType[Typed[p, Path[TypeUniverse[1], Booleans, Booleans]] |-> CubicalTransport[p, 1, "true"], "Cubical"]

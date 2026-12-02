@@ -14,10 +14,10 @@ RelatedTutorials: [TypeTheoryIntroduction, RulesAndComputation, ThePrelude]
 
 ## The Rules
 
-The HoTT environment:
+[SetTypeTheoryEnvironment]() makes the HoTT environment the default, so the terms and declarations below need not name it:
 
 ```wl
-hott = TypeTheoryEnvironment["HomotopyTypeTheory"]
+SetTypeTheoryEnvironment["HomotopyTypeTheory"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 41 constants -->
@@ -25,7 +25,7 @@ hott = TypeTheoryEnvironment["HomotopyTypeTheory"]
 It follows Martin-Löf type theory, with rewrite rules allowed:
 
 ```wl
-Information[hott, "Rules"]["Name"]
+Information[$TypeTheoryEnvironment, "Rules"]["Name"]
 ```
 
 <!-- => "MartinLofTypeTheory" -->
@@ -33,7 +33,7 @@ Information[hott, "Rules"]["Name"]
 Those rules have no Prop:
 
 ```wl
-Information[hott, "Rules"]["Prop"]
+Information[$TypeTheoryEnvironment, "Rules"]["Prop"]
 ```
 
 <!-- => False -->
@@ -41,7 +41,7 @@ Information[hott, "Rules"]["Prop"]
 The prelude's rules have a universe of propositions in which any two proofs of a proposition are equal, and a proposition with one proof, such as an equality, eliminates into any type. Univalence contradicts that. A path maps into an equality in Prop, so carrying an element along a path agrees with carrying it along a proof of that equality, which leaves it where it is; univalence makes carrying along the path of an equivalence apply that equivalence, which may move it. So the HoTT rules refuse an equality in Prop:
 
 ```wl
-TypeTheoryEnvironment[hott, {TypeTheoryInductiveType[
+TypeTheoryEnvironment[{TypeTheoryInductiveType[
     StrictEqual,
     ForAll[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[x, A], Typed[y, A]}, TypeUniverse[0]],
     {StrictEqualReflexivity -> ForAll[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[x, A]}, StrictEqual[x, x]]}
@@ -57,7 +57,7 @@ Without Prop, every universe is `Type u`, written <code>[TypeUniverse]()[u + 1]<
 [True](), [False]() and [Not]() are types here: [True]() has the one element `"trueIntroduction"`, [False]() has none, and <code>[Not]()[*a*]</code> is a function into [False](). From [False](), anything follows:
 
 ```wl
-TypeTheoryType["falseElimination", hott]
+TypeTheoryType["falseElimination"]
 ```
 
 <!-- => ∀_{a ∶ Type u} False → a -->
@@ -66,18 +66,18 @@ As in the prelude, [True](), [False]() and [Not]() also stand for the Booleans w
 
 ## Paths
 
-[Equal]() is the type of paths: `x == y` has an element for each path from `x` to `y`, and lives in a universe of types:
+[Equal]() is the type of paths: $x = y$ has an element for each path from $x$ to $y$, and lives in a universe of types:
 
 ```wl
-TypeTheoryType[Equal, hott]
+TypeTheoryType[Equal]
 ```
 
 <!-- => ∀_{A ∶ Type u} A → A → Type u -->
 
-Its recursor is path induction: to prove something of every path from `x`, it is enough to prove it of reflexivity.
+Its recursor is path induction: to prove something of every path from $x$, it is enough to prove it of reflexivity.
 
 ```wl
-TypeTheoryType[InductiveRecursor[Equal], hott]
+TypeTheoryType[InductiveRecursor[Equal]]
 ```
 
 <!-- => ∀_{A ∶ Type u} ∀_{x ∶ A} ∀_m∶∀_y∶A x == y → Type v m[x, equalityReflexivity[x]] → ∀_{y ∶ A} ∀_t∶x == y m[y, t] -->
@@ -85,7 +85,7 @@ TypeTheoryType[InductiveRecursor[Equal], hott]
 The inverse, concatenation and congruence of paths, `"equalitySymmetry"`, `"equalityTransitivity"` and `"equalityCongruence"`, are definitions by path induction, and so are [Transport]() and `"dependentCongruence"`. They compute on reflexivity: carrying an element along reflexivity leaves it as it is.
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Transport[Typed[b, Booleans] |-> Booleans, "equalityReflexivity"[True], False], hott]]
+WeakHeadNormalForm[TypeTheoryTerm[Transport[Typed[b, Booleans] |-> Booleans, "equalityReflexivity"[True], False]]]
 ```
 
 <!-- => false -->
@@ -95,7 +95,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Transport[Typed[b, Booleans] |-> Booleans, "eq
 An equivalence is a function with a left inverse and a right inverse, each with its path: [IsEquivalence]() and [Equivalence](). Negation is one, from the Booleans to themselves:
 
 ```wl
-TypeTheoryType["negationEquivalence", hott]
+TypeTheoryType["negationEquivalence"]
 ```
 
 <!-- => Equivalence[𝔹, 𝔹] -->
@@ -103,7 +103,7 @@ TypeTheoryType["negationEquivalence", hott]
 A path between types gives an equivalence, `"equalityToEquivalence"`, with the identity for reflexivity. `"univalence"` is the axiom that this map is itself an equivalence:
 
 ```wl
-TypeTheoryType["univalence", hott]
+TypeTheoryType["univalence"]
 ```
 
 <!-- => ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
@@ -111,7 +111,7 @@ TypeTheoryType["univalence", hott]
 Its right inverse, `"equivalenceToEquality"`, gives a path for each equivalence, and `"univalenceComputation"` says that carrying along that path is the equivalence:
 
 ```wl
-TypeTheoryType["univalenceComputation", hott]
+TypeTheoryType["univalenceComputation"]
 ```
 
 <!-- => ∀_{A ∶ Type u} ∀_{B ∶ Type u} ∀_e∶Equivalence[A, B] equalityToEquivalence[equivalenceToEquality[e]] == e -->
@@ -121,7 +121,7 @@ TypeTheoryType["univalenceComputation", hott]
 A type is a set when any two paths between the same elements are equal, [IsSet](). Under the prelude's rules every type is one. Here the universe is not:
 
 ```wl
-TypeTheoryType["universeNotSet", hott]
+TypeTheoryType["universeNotSet"]
 ```
 
 <!-- => ¬IsSet[Type] -->
@@ -133,15 +133,15 @@ The proof is the HoTT book's. If any two paths between types were equal, the pat
 The circle is a higher inductive type: a point `"circleBase"`, a path `"circleLoop"` from it to itself, and an induction principle, `"circleInduction"`. All three are axioms. The HoTT book makes induction compute on the point, which an axiom cannot do, so the rewrite rule `"circleInductionBase"` does it:
 
 ```wl
-hott["circleInductionBase"]
+$TypeTheoryEnvironment["circleInductionBase"]
 ```
 
 <!-- => rewrite circleInductionBase : ∀_P∶𝕊¹ → Type u ∀_b∶P[circleBase] ∀_l∶Transport[P, circleLoop, b] == b circleInduction[P, b, l, circleBase] ⟶ b -->
 
-So induction on the base point computes:
+So induction on the base point computes. The motive `Booleans &` is constant, so the path the loop goes to is `"transportConstant"` of the loop:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm["circleInduction"[Booleans &, True, "transportConstant"["circleLoop", True], "circleBase"], hott]]
+WeakHeadNormalForm[TypeTheoryTerm["circleInduction"[Booleans &, True, "transportConstant"["circleLoop", True], "circleBase"]]]
 ```
 
 <!-- => true -->
@@ -149,7 +149,7 @@ WeakHeadNormalForm[TypeTheoryTerm["circleInduction"[Booleans &, True, "transport
 On the loop, induction gives its path only up to a path, by the axiom `"circleInductionLoop"`. Its two sides are paths between `"circleInduction"[P, b, l, "circleBase"]` and `b`, so the statement type-checks only because the rewrite rule computes:
 
 ```wl
-TypeTheoryType["circleInductionLoop", hott]
+TypeTheoryType["circleInductionLoop"]
 ```
 
 <!-- => ∀_P∶𝕊¹ → Type u ∀_b∶P[circleBase] ∀_l∶Transport[P, circleLoop, b] == b dependentCongruence[(x∶𝕊¹) ↦ circleInduction[P, b, l, x], circleLoop] == l -->
@@ -159,7 +159,7 @@ TypeTheoryType["circleInductionLoop", hott]
 The rules are a value, and <code>[TypeTheoryEnvironment]()[*rules*]</code> starts an environment with no constants that follows them. These are the rules of the HoTT environment:
 
 ```wl
-TypeTheoryEnvironment[TypeTheoryRules["MartinLofTypeTheory", "RewriteRules" -> True]] === TypeTheoryEnvironment[Information[hott, "Rules"]]
+TypeTheoryEnvironment[TypeTheoryRules["MartinLofTypeTheory", "RewriteRules" -> True]] === TypeTheoryEnvironment[Information[$TypeTheoryEnvironment, "Rules"]]
 ```
 
 <!-- => True -->
@@ -175,7 +175,15 @@ Univalence is an axiom here, so a path it gives does not compute; in cubical typ
 The theorems and the axioms of the HoTT environment are constants named by strings, as `"univalence"` is. These are its theorems, each with its statement:
 
 ```wl
-Information[TypeTheoryEnvironment["HomotopyTypeTheory"], "Theorems"]
+Information[$TypeTheoryEnvironment, "Theorems"]
 ```
 
 <!-- => <|"univalenceComputation" -> ..., "universeNotSet" -> ¬IsSet[Type]|> -->
+
+[SetTypeTheoryEnvironment]() makes the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->

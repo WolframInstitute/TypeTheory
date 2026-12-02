@@ -140,7 +140,7 @@ An [Optional]() argument is given or left out for its default:
 
 <!-- => {{{1, 2}, {3}}, {1, "a"}} -->
 
-The arguments of an [Orderless]() head match in every order, and those of a [Flat]() head in runs wrapped in the head, as [Plus]() has both. [Plus]() is a constant of the environment, the addition of natural numbers, so the expression is quoted with [Unevaluated]() to keep it from computing:
+The arguments of an [Orderless]() head match in every order, and those of a [Flat]() head in runs wrapped in the head, as [Plus]() has both. [Plus]() is a constant of the environment, the addition of natural numbers, but an argument of [Replace]() is an expression, read as the Wolfram Language writes it, so the sum stays a sum and is not computed:
 
 ```wl
 NormalForm[TypeTheoryTerm[Replace[a + b + 1, x_ + 1 :> x]]]
@@ -202,13 +202,20 @@ Where an expression is expected, a term is evaluated as the Wolfram Language eva
 
 ## The Rules of a Symbol
 
-The rules of a function, its [DownValues](), are its own match function, read by [TypeTheoryFormalize]() with `"Meaning" -> "Rules"`: the first rule that matches, in the order the Wolfram Language tries them, [MatchFirst]() of the [MatchSum]() of the rules:
+The rules of a function, its [DownValues](), are its own match function, read by [TypeTheoryFormalize]() with `"Meaning" -> "Rules"`: the first rule that matches, in the order the Wolfram Language tries them, [MatchFirst]() of the [MatchSum]() of the rules. [SetTypeTheoryEnvironment]() adds the definition to the default:
 
 ```wl
 swapped[x_, y_] := {y, x};
 swapped[x_, y__] := {{y}, x};
-swapping = TypeTheoryEnvironment[TypeTheoryFormalize[swapped, "Meaning" -> "Rules"]];
-swapping["DownValues[swapped]"]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[swapped, "Meaning" -> "Rules"]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+
+The definition, as the environment holds it:
+
+```wl
+$TypeTheoryEnvironment["DownValues[swapped]"]
 ```
 
 <!-- => definition DownValues[swapped] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchSum[...]] -->
@@ -217,13 +224,21 @@ The kernel computes which rule applies:
 
 ```wl
 {
-    NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1, 2]], swapping]],
-    NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1, 2, 3]], swapping]],
-    NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1]], swapping]]
+    NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1, 2]]]],
+    NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1, 2, 3]]]],
+    NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1]]]]
 }
 ```
 
 <!-- => {some[{2, 1}], some[{{2, 3}, 1}], none ∶ Option[Expressions]} -->
+
+[SetTypeTheoryEnvironment]() makes the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Possible Issues
 

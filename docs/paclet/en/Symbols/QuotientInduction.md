@@ -35,10 +35,18 @@ TypeTheoryType[QuotientInduction]
 
 ---
 
-To prove that negating an integer twice gives it back, it is enough to prove it for the class of every pair:
+Make the integers the default environment:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[q, Integers]}, -(-q) == q], "Integers", {"Apply"[QuotientInduction]}]
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
+To prove that negating an integer twice gives it back, it is enough to prove it for the class of every pair: `"Apply"[QuotientInduction]` leaves the premise of [QuotientInduction]() as the goal:
+
+```wl
+TypeTheoryProof[ForAll[{Typed[q, Integers]}, -(-q) == q], {"Apply"[QuotientInduction]}]
 ```
 
 <!-- => Proof, 1 goal: ⊢ ∀_a∶ℕ × ℕ -(-(QuotientIntroduction[integerRelation, a])) == QuotientIntroduction[integerRelation, a] -->
@@ -46,10 +54,18 @@ TypeTheoryProof[ForAll[{Typed[q, Integers]}, -(-q) == q], "Integers", {"Apply"[Q
 On a class negation computes, swapping the pair twice, so reflexivity proves it:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[q, Integers]}, -(-q) == q], "Integers", {"Apply"[QuotientInduction], "Introduce"[a], "Reflexivity"}]
+TypeTheoryProof[ForAll[{Typed[q, Integers]}, -(-q) == q], {"Apply"[QuotientInduction], "Introduce"[a], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -66,7 +82,7 @@ TypeTheoryType[Typed[
 
 ## Scope
 
-[Construct]() gives the implicit arguments, *P* among them. Adding 0 to every integer leaves it: the class of (a, b) plus 0 computes to the class of (a + 0, b + 0), which is related to (a, b) by computation:
+[Construct]() gives the implicit arguments, *P* among them. Adding 0 to every integer leaves it: the class of $(a, b)$ plus 0 computes to the class of $(a + 0, b + 0)$, which is related to $(a, b)$ by computation:
 
 ```wl
 TypeTheoryType[Construct[QuotientInduction,

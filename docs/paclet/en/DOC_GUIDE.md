@@ -28,8 +28,8 @@ section gave a value.
 
 ## Where state threads
 
-- The **tutorial** runs in one context: `arithmetic`, `proof` and `proved`, defined once, are used
-  section after section.
+- A **tutorial** runs in one context: `arithmetic` and `proof`, defined once, are used section after section, and so is
+  the default environment a tutorial sets with [SetTypeTheoryEnvironment](), until it sets the prelude back.
 - Every other page runs each section, and each example between `---` delimiters, in a clean context,
   so each one defines what it uses: an environment other than the prelude is built in the example
   that needs it.
@@ -40,11 +40,14 @@ section gave a value.
   environment is in the default environment, the prelude, so examples never write
   `TypeTheoryEnvironment["Prelude"]` where it could be left out: <code>[TypeTheoryTerm]()[2 + 3]</code>,
   <code>[TypeTheoryProof]()[*statement*, {...}]</code>, <code>[TypeTheoryEnvironment]()[{*declaration*}]</code>.
-  Name an environment only when it is not the prelude, and then by its name, in the call itself:
-  <code>[TypeTheoryTerm]()[*term*, "Integers"]</code>, <code>[TypeTheoryProof]()[*statement*, "Integers", {...}]</code>,
-  never a variable set to <code>[TypeTheoryEnvironment]()["Integers"]</code> first. The Wolfram Language's expressions,
-  strings and matches are the prelude's, so they need no name. Build on <code>[TypeTheoryEnvironment]()[]</code> when
-  the prelude must be left out, as for natural numbers of your own.
+  The Wolfram Language's expressions, strings and matches are the prelude's, so they need no name. Build on
+  <code>[TypeTheoryEnvironment]()[]</code> when the prelude must be left out, as for natural numbers of your own.
+- **Work in another environment by making it the default.** Where a tutorial or a run of examples works in an
+  environment other than the prelude, set it once, <code>[SetTypeTheoryEnvironment]()["Integers"]</code>, extend it as the
+  story goes on with <code>[SetTypeTheoryEnvironment]()[{*declaration1*, ...}]</code>, as
+  `CompilerEnvironmentAppendTo` extends the compiler's, and write the calls without an environment argument, which
+  clutters the narrative. A single call in another environment may name it in the call,
+  <code>[TypeTheoryTerm]()[*term*, "Integers"]</code>; never set a variable to an environment only to pass it.
 - **Show the types first.** A type theory's page shows types: the type of the symbol, then the types of the terms its
   examples build. Evaluation with [NormalForm]() is shown only where computing in the kernel is itself the point, never to
   show that a term evaluates to the obvious value.
@@ -61,6 +64,19 @@ section gave a value.
   page in one kernel, and [$TypeTheoryEnvironment]() is the kernel's, so a page that calls
   [SetTypeTheoryEnvironment]() ends with <code>[SetTypeTheoryEnvironment]()["Prelude"]</code>, or the pages
   after it run in its environment. For one computation, use <code>[Block]()[{[$TypeTheoryEnvironment]() = *env*}, ...]</code>.
+- **Name the functions, never a nickname.** [TypeTheoryDetermine](), [TypeTheoryAssumptions](), [TypeTheoryConsequences]()
+  and [TypeTheoryTermination]() are named as themselves, never "superfunctions", which is only a nickname. TypeTheory's
+  documentation does not mention PureMath.
+- **Write [Naturals]().** The natural numbers are written [Naturals](), the exported name, not [NonNegativeIntegers](),
+  except where a page explains that the two are one.
+- **Write operators infix.** Write <code>*a* \[Implies] *b*</code>, <code>*a* && *b*</code>, <code>*a* || *b*</code> and
+  <code>!*a*</code>, not [Implies](), [And](), [Or]() and [Not]() applied, wherever the infix form parses to the same
+  expression (`!` binds looser than `==`, so <code>[Not]()[*a*] == *b*</code> stays as it is).
+- **Explain what is not obvious.** An option, a tactic's argument or a construction a reader would not guess is
+  explained in the sentence before the cell: what <code>[TimeConstraint]() -> 30</code> bounds, what `"IncludeOpen"`
+  keeps.
+- **No helper definitions.** A page calls the paclet's functions directly; it defines no Wolfram Language function of
+  its own to shorten its examples. Declarations of the type theory, environments and theorems, are not helpers.
 - **[TypeTheoryType]() gives a term's type, never [TypeOf]().** [TypeOf]() is the compiler's: it holds
   its argument, so it sees neither a term in a variable nor one written with `PacletSymbol`, as code
   copied from a page is.
@@ -87,9 +103,9 @@ Terms, declarations and proofs display in two dimensions. A hint writes the disp
 ## Symbols are links
 
 Every symbol, built-in or TypeTheory's, is a link written `[TypeTheoryTerm]()`. A call is code and a
-link: <code>[TypeTheoryTactic]()["Introduce", *x*]</code>. Backticks are for what is not a symbol:
-a term fragment (`n + 0 == n`), a tactic name (`"Induction"`), an option value. Argument names are in
-*italics*. A page that links a TypeTheory symbol without a page of its own gets one in the same pass.
+link: <code>[TypeTheoryTactic]()["Introduce", *x*]</code>. Mathematics in prose is inline LaTeX, $n + 0 = n$ or
+$a^p \equiv a \pmod p$, never a code span such as `a^p`. Backticks are for code that is not a symbol: a tactic name
+(`"Induction"`), an option value, Wolfram Language input a reader would type. Argument names are in *italics*. A page that links a TypeTheory symbol without a page of its own gets one in the same pass.
 
 ## Cells
 

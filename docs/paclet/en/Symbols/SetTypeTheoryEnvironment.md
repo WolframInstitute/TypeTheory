@@ -159,10 +159,10 @@ SetTypeTheoryEnvironment[TypeTheoryRules["MartinLofTypeTheory"]]
 
 <!-- => TypeTheoryEnvironment summary box: 0 constants -->
 
-Declarations without an environment extend it, under its rules:
+Declarations extend it, checked under its rules. Add a type with one element and make the result the default:
 
 ```wl
-TypeTheoryEnvironment[{TypeTheoryInductiveType[Unit, TypeUniverse[1], {UnitIntroduction -> Unit}]}]
+SetTypeTheoryEnvironment[{TypeTheoryInductiveType[Unit, TypeUniverse[1], {UnitIntroduction -> Unit}]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 3 constants -->
@@ -289,7 +289,7 @@ SetTypeTheoryEnvironment["Prelude"]
 
 <!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
-The term no longer has the definition: its head is a Wolfram Language expression there, of type `Expressions`:
+The term no longer has the definition: its head is a Wolfram Language expression there, of type [Expressions]():
 
 ```wl
 TypeTheoryType[term]

@@ -12,13 +12,13 @@ RelatedTutorials: [ThePrelude]
 
 ## Usage
 
-<code>[NaturalNumberPredecessor]()[*n*]</code> is the natural number before *n*, and `0` before `0`.
+<code>[NaturalNumberPredecessor]()[*n*]</code> is the natural number before *n*, and 0 before 0.
 
 ## Details & Options
 
-- [NaturalNumberPredecessor]() is a definition of the prelude, by the recursor of [NonNegativeIntegers](): the predecessor of `0` is `0`, and of <code>*k* + 1</code> is *k*.
-- It computes on a literal of any size in one step, and at a successor `n + 1` of a variable to `n`; at a variable `n` it does not reduce.
-- [Subtract]() is defined from it: <code>*m* - (*n* + 1)</code> is the predecessor of <code>*m* - *n*</code>, so subtraction stops at 0 as the predecessor does.
+- [NaturalNumberPredecessor]() is a definition of the prelude, by the recursor of [Naturals](): the predecessor of 0 is 0, and of $k + 1$ is $k$.
+- It computes on a literal of any size in one step, and at a successor $n + 1$ of a variable to $n$; at a variable $n$ it does not reduce.
+- [Subtract]() is defined from it: $m - (n + 1)$ is the predecessor of $m - n$, so subtraction stops at 0 as the predecessor does.
 - The predecessor undoes the successor, so `"successorInjectivity"` is proved from it, by congruence.
 - <code>[NaturalNumberPredecessor]()[*n*]</code> shows as `n - 1`, which it is by computation.
 
@@ -54,7 +54,7 @@ TypeTheoryTerm[n |-> NaturalNumberPredecessor[n]]
 
 ## Scope
 
-At a successor of a variable it computes, so the number before `n + 1` is *n* by `"Reflexivity"`:
+At a successor of a variable it computes, so the number before $n + 1$ is $n$ by `"Reflexivity"`:
 
 ```wl
 TypeTheoryProof[ForAll[{n}, NaturalNumberPredecessor[n + 1] == n], {
@@ -87,7 +87,7 @@ WeakHeadNormalForm[TypeTheoryTerm[NaturalNumberPredecessor[NaturalNumberPredeces
 
 ## Applications
 
-The successor is injective: the predecessor, applied to both sides of `m + 1 == n + 1` by congruence, gives `m == n`:
+The successor is injective: the predecessor, applied to both sides of $m + 1 = n + 1$ by congruence, gives $m = n$:
 
 ```wl
 TypeTheoryProof[ForAll[{m, n, Typed[h, m + 1 == n + 1]}, m == n], {
@@ -103,7 +103,7 @@ TypeTheoryProof[ForAll[{m, n, Typed[h, m + 1 == n + 1]}, m == n], {
 For a number that is at least 1, the successor of its predecessor is the number: by cases, where 0 contradicts the hypothesis and a successor computes:
 
 ```wl
-TypeTheoryProof[ForAll[{n}, Implies[1 <= n, NaturalNumberPredecessor[n] + 1 == n]], {
+TypeTheoryProof[ForAll[{n}, 1 <= n \[Implies] NaturalNumberPredecessor[n] + 1 == n], {
     "Introduce"[n],
     "Cases"[n],
     "Introduce"[h],
@@ -117,7 +117,7 @@ TypeTheoryProof[ForAll[{n}, Implies[1 <= n, NaturalNumberPredecessor[n] + 1 == n
 
 ## Properties and Relations
 
-Its definition, by the recursor of the natural numbers, whose step gives the number *k* before the successor `k + 1`:
+Its definition, by the recursor of the natural numbers, whose step gives the number $k$ before the successor $k + 1$:
 
 ```wl
 TypeTheoryEnvironment["Prelude"][NaturalNumberPredecessor]
@@ -167,7 +167,7 @@ WeakHeadNormalForm[TypeTheoryTerm[NaturalNumberPredecessor[0] + 1]]
 
 ---
 
-At a variable the predecessor does not compute, and `(n - 1) + 1 == n` fails at 0, so it is no equation by computation; it needs `1 <= n` and cases, as above:
+At a variable the predecessor does not compute, and $(n - 1) + 1 = n$ fails at 0, so it is no equation by computation; it needs $1 \le n$ and cases, as above:
 
 ```wl
 TypeTheoryProof[ForAll[{n}, NaturalNumberPredecessor[n] + 1 == n], {"Introduce"[n], "Reflexivity"}]

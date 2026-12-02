@@ -20,7 +20,7 @@ RelatedTutorials: [PatternsAndRewriting, RulesAndComputation]
 
 - [NormalForm]() is [WeakHeadNormalForm]() applied to the term, then to each of its parts: a function's body is reduced with its variable free, and the arguments of an application that is stuck are reduced.
 - It applies functions to their arguments, unfolds definitions and local definitions, computes recursors on constructors and natural numbers as literals, and takes the fields of a structure, so a closed term of data reduces to its value. Theorems and axioms never unfold.
-- A natural number over a part that does not compute has one normal form, that part and a number: `(k + 1) + 1`, the successor of the successor of `k` and `k + 2` all give `k + 2`. A sum with a number is not reduced a successor at a time, so `k + 1000000` is its own normal form. Where the environment registers no addition, a successor stays a successor.
+- A natural number over a part that does not compute has one normal form, that part and a number: $(k + 1) + 1$, the successor of the successor of $k$ and $k + 2$ all give $k + 2$. A sum with a number is not reduced a successor at a time, so $k + 1000000$ is its own normal form. Where the environment registers no addition, a successor stays a successor.
 - A [TypeTheoryTerm]() without an environment is in the default environment, the prelude unless [SetTypeTheoryEnvironment]() set another.
 - An expression of the Wolfram Language, of the type [Expressions](), shows bare, without the [Unevaluated]() that quotes it.
 - A value whose reading alone does not elaborate again, as a lone string, which on its own names a constant, the empty list, a value of a sum or `"none"`, comes back ascribed its type, <code>[Typed]()[*value*, *type*]</code>, so that the result elaborates to a term of the same type; its reading in the Wolfram Language, [TypeTheoryExpression](), is the same.
@@ -80,7 +80,7 @@ NormalForm[TypeTheoryTerm[m |-> With[{pair = Typed[x, Naturals] |-> {x, x}}, pai
 [Not]() is a definition, which unfolds:
 
 ```wl
-NormalForm[TypeTheoryTerm[Not[1 == 2]]]
+NormalForm[TypeTheoryTerm[!(1 == 2)]]
 ```
 
 <!-- => 1 == 2 ⇒ False -->
@@ -97,11 +97,18 @@ NormalForm[TypeTheoryTerm[ExpressionEvaluate[1 + 2]]]
 
 ---
 
-An axiom with an `"Implementation"` stays applied in a normal form, since the kernel never runs it:
+An axiom whose `"Implementation"` names the Wolfram Language function that computes it, here [PrimePi](), added to the default environment:
 
 ```wl
-counting = TypeTheoryEnvironment[{TypeTheoryAxiom["primeCount", Naturals -> Naturals, "Implementation" -> PrimePi]}];
-NormalForm[TypeTheoryTerm["primeCount"[6 + 4] + 1, counting]]
+SetTypeTheoryEnvironment[{TypeTheoryAxiom["primeCount", Naturals -> Naturals, "Implementation" -> PrimePi]}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+
+It stays applied in a normal form, since the kernel never runs it:
+
+```wl
+NormalForm[TypeTheoryTerm["primeCount"[6 + 4] + 1]]
 ```
 
 <!-- => primeCount[10] + 1 -->
@@ -109,10 +116,18 @@ NormalForm[TypeTheoryTerm["primeCount"[6 + 4] + 1, counting]]
 With `"Implementations" -> True` the Wolfram Language computes it, and the kernel goes on from its value:
 
 ```wl
-NormalForm[TypeTheoryTerm["primeCount"[6 + 4] + 1, counting], "Implementations" -> True]
+NormalForm[TypeTheoryTerm["primeCount"[6 + 4] + 1], "Implementations" -> True]
 ```
 
 <!-- => 5 -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -140,7 +155,7 @@ NormalForm[TypeTheoryTerm[k |-> 3 + k]]
 
 ## Applications
 
-Under the quantifier, `n + 0` computes to `n`, since addition recurs on its second argument:
+Under the quantifier, $n + 0$ computes to $n$, since addition recurs on its second argument:
 
 ```wl
 NormalForm[TypeTheoryTerm[ForAll[{n}, n + 0 == n]]]
@@ -196,7 +211,7 @@ NormalForm[TypeTheoryTerm[TwoPlusTwo, arithmetic]]
 
 ## Possible Issues
 
-A term with a free variable reduces only as far as it computes: addition recurs on its second argument, here the variable, so `0 + n` is stuck:
+A term with a free variable reduces only as far as it computes: addition recurs on its second argument, here the variable, so $0 + n$ is stuck:
 
 ```wl
 NormalForm[TypeTheoryTerm[ForAll[{n}, 0 + n == n]]]

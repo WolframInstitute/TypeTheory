@@ -15,7 +15,7 @@ RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, RiemannHypothesis]
 
 ## Prerequisites
 
-LeanLink, and a checkout of Mathlib built with `lake build`:
+LeanLink, and a checkout of Mathlib built with `lake build`. The cells that call Lean run only where `mathlibReady` is [True](), and give an empty association otherwise:
 
 ```wl
 mathlibDir = FileNameJoin[{$HomeDirectory, "src", "mathlib4"}];
@@ -91,14 +91,14 @@ A term shows a constant applied to its arguments that are not implicit. Lean's `
 ```wl
 MakeBoxes["Eq"[a_, b_], form_] := MakeBoxes[a == b, form];
 MakeBoxes["Ne"[a_, b_], form_] := MakeBoxes[a != b, form];
-MakeBoxes["Iff"[a_, b_], form_] := MakeBoxes[Equivalent[a, b], form];
+MakeBoxes["Iff"[a_, b_], form_] := MakeBoxes[a \[Equivalent] b, form];
 MakeBoxes["And"[a_, b_], form_] := MakeBoxes[a && b, form];
 MakeBoxes["LE.le"[a_, b_], form_] := MakeBoxes[a <= b, form];
 MakeBoxes["HAdd.hAdd"[a_, b_], form_] := MakeBoxes[a + b, form];
 MakeBoxes["HSub.hSub"[a_, b_], form_] := MakeBoxes[a - b, form];
 MakeBoxes["HMul.hMul"[a_, b_], form_] := MakeBoxes[a * b, form];
 MakeBoxes["HPow.hPow"[a_, b_], form_] := MakeBoxes[a^b, form];
-MakeBoxes["Dvd.dvd"[a_, b_], form_] := MakeBoxes[VerticalBar[a, b], form];
+MakeBoxes["Dvd.dvd"[a_, b_], form_] := MakeBoxes[a \[VerticalBar] b, form];
 MakeBoxes["OfNat.ofNat"[n_], form_] := MakeBoxes[n, form];
 TypeTheoryType["Nat.sq_sub_sq"]
 ```
@@ -123,7 +123,7 @@ TypeTheoryType["Nat.sq_sub_sq"[7, 3]]
 
 <!-- => 7^2 - 3^2 == (7 + 3) (7 - 3) -->
 
-Both sides compute to 40, so the same proof proves `40 == 40`:
+Both sides compute to 40, so the same proof proves $40 = 40$:
 
 ```wl
 TypeTheoryCheck[TypeTheoryTerm["Nat.sq_sub_sq"[7, 3]], TypeTheoryTerm["Eq"[40, 40]]]
@@ -183,7 +183,7 @@ proof = TypeTheoryTactic["Exact", "Iff.mpr"["Nat.dvd_add_self_right", h]][proof]
 
 <!-- => Proof, 1 goal: a ∶ Nat, b ∶ Nat, h ∶ a | b ⊢ a | b + 2 a -->
 
-A number that divides two numbers divides their sum, by `Nat.dvd_add`, and `a` divides `2 a` by `Nat.dvd_mul_left`:
+A number that divides two numbers divides their sum, by `Nat.dvd_add`, and $a$ divides $2 a$ by `Nat.dvd_mul_left`:
 
 ```wl
 proof = TypeTheoryTactic["Exact", "Nat.dvd_add"[h, "Nat.dvd_mul_left"[a, 2]]][proof]
@@ -204,7 +204,7 @@ induction = TypeTheoryProof["DoubleIsTwice", {
 
 <!-- => Proof, 2 goals: case Nat.zero ⊢ double[0] == 2 0; case Nat.succ ⊢ ∀_n∶Nat double[n] == 2 n ⇒ double[n + 1] == 2 (n + 1) -->
 
-Both sides of the first goal compute to 0. In the second, `double[k + 1]` computes to `double[k] + 2` and `2 (k + 1)` to `2 k + 2`, and adding 2 is applying the successor twice, so `congrArg` applies it twice to the induction hypothesis:
+Both sides of the first goal compute to 0. In the second, `double[k + 1]` computes to `double[k] + 2` and $2 (k + 1)$ to $2 k + 2$, and adding 2 is applying the successor twice, so `congrArg` applies it twice to the induction hypothesis:
 
 ```wl
 induction = TypeTheoryProof["DoubleIsTwice", {

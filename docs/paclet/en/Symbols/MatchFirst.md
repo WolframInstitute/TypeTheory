@@ -54,7 +54,7 @@ NormalForm[TypeTheoryTerm[MatchFirst[Typed[{f[x_, y_] :> {y, x}, f[x__] :> {x}},
 A match of natural numbers has a natural number first:
 
 ```wl
-TypeTheoryType[MatchFirst[Typed[{1, 2}, Match[NonNegativeIntegers]]]]
+TypeTheoryType[MatchFirst[Typed[{1, 2}, Match[Naturals]]]]
 ```
 
 <!-- => Option[ℕ] -->
@@ -81,12 +81,12 @@ NormalForm[TypeTheoryTerm[Replace[f[1, 2, 3], f[Longest[x__], y__] :> {{x}, {y}}
 
 ## Applications
 
-The rules of a function, read by [TypeTheoryFormalize]():
+The rules of a function, which [TypeTheoryFormalize]() with `"Meaning" -> "Rules"` reads as a definition that rewrites expressions, added to the default environment:
 
 ```wl
 swapped[x_, y_] := {y, x};
 swapped[x_, y__] := {{y}, x};
-swapping = TypeTheoryEnvironment[TypeTheoryFormalize[swapped, "Meaning" -> "Rules"]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[swapped, "Meaning" -> "Rules"]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -94,7 +94,7 @@ swapping = TypeTheoryEnvironment[TypeTheoryFormalize[swapped, "Meaning" -> "Rule
 They are the first result of the sum of the rules, an option of an expression:
 
 ```wl
-swapping["DownValues[swapped]"]
+$TypeTheoryEnvironment["DownValues[swapped]"]
 ```
 
 <!-- => definition DownValues[swapped] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchSum[...]] -->
@@ -102,10 +102,18 @@ swapping["DownValues[swapped]"]
 An expression with one argument matches neither rule, so it stays as it is:
 
 ```wl
-NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1]], swapping]]
+NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1]]]]
 ```
 
 <!-- => none ∶ Option[Expressions] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 
@@ -132,7 +140,7 @@ TypeTheoryEnvironment["Prelude"][Replace]
 Whatever the right alternative, the first result of a sum is the left one's where it has one:
 
 ```wl
-TypeTheoryProof[ForAll[{a, Typed[m, Match[NonNegativeIntegers]]}, MatchFirst[MatchSum[MatchValue[a], m]] == "some"[a]], {"Introduce"[a, m], "Reflexivity"}]
+TypeTheoryProof[ForAll[{a, Typed[m, Match[Naturals]]}, MatchFirst[MatchSum[MatchValue[a], m]] == "some"[a]], {"Introduce"[a, m], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->

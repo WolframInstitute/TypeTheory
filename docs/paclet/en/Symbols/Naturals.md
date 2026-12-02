@@ -112,7 +112,7 @@ TypeTheoryProof[ForAll[{n}, 0 + n == n], {
 A closed statement about natural numbers, by computing its decision:
 
 ```wl
-TypeTheoryProof[And[3 * 4 == 12, 5 <= 7], {"Decide"}]
+TypeTheoryProof[3 * 4 == 12 && 5 <= 7, {"Decide"}]
 ```
 
 <!-- => Proof complete -->
@@ -200,7 +200,7 @@ FindInstance[n^2 == 49, n, Naturals]
 
 ---
 
-In the integers, `3 - 5` is `-2`:
+In the integers, $3 - 5$ is $-2$:
 
 ```wl
 TypeTheoryProof[Typed[3 - 5, Integers] == -2, "Integers", {"Decide"}]
@@ -220,7 +220,7 @@ TypeTheoryProof[3 - 5 == 0, {"Reflexivity"}]
 
 ---
 
-A negative number is no natural number: it is a Wolfram Language expression, of type `Expressions`:
+A negative number is no natural number: it is a Wolfram Language expression, of type [Expressions]():
 
 ```wl
 TypeTheoryType[-3]

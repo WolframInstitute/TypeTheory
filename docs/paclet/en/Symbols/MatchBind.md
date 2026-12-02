@@ -59,7 +59,7 @@ NormalForm[TypeTheoryTerm[MatchBind[
 The continuation can change the type of the results, here from natural numbers to expressions:
 
 ```wl
-TypeTheoryType[MatchBind[Typed[{1, 2}, Match[NonNegativeIntegers]], n |-> MatchValue[Construct[f, n]]]]
+TypeTheoryType[MatchBind[Typed[{1, 2}, Match[Naturals]], n |-> MatchValue[Construct[f, n]]]]
 ```
 
 <!-- => Match[Expressions] -->
@@ -79,7 +79,7 @@ NormalForm[TypeTheoryTerm[MatchBind[
 
 ---
 
-A rule whose pattern binds a sequence binds it in turn:
+[TypeTheoryFormalize]() with `"Meaning" -> "Rules"` gives the rules of a symbol, its [DownValues](), as a definition that rewrites expressions, and [Last]() takes it from the list of declarations. A rule whose pattern binds a sequence binds it in turn:
 
 ```wl
 restOf[x_, y__] := {y};
@@ -94,7 +94,7 @@ A match program for `f[x_Integer, y_] :> {y, x}`, which tests the head of the fi
 
 ```wl
 program = TypeTheoryTerm[e |-> MatchBind[
-    MatchPart[e, 1, x |-> (MatchValue[x] /; SameQ[Head[x], Integer])],
+    MatchPart[e, 1, x |-> (MatchValue[x] /; Head[x] === Integer)],
     x |-> MatchPart[e, 2, y |-> MatchValue[Unevaluated[{y, x}]]]
 ]]
 ```

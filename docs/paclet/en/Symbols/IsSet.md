@@ -54,7 +54,7 @@ TypeTheoryType["universeNotSet", "HomotopyTypeTheory"]
 
 ## Scope
 
-The empty type is a set, since there are no elements to have paths between:
+The empty type is a set, since there are no elements to have paths between; `"falseElimination"` of an element *x* of the empty type proves anything:
 
 ```wl
 TypeTheoryProof[IsSet[False], "HomotopyTypeTheory", {"Introduce"[x, y, p, q], "Exact"["falseElimination"[x]]}]

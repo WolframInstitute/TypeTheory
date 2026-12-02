@@ -19,7 +19,7 @@ RelatedGuides: [TypeTheory]
 - Definitions unfold one at a time: of two applications of different definitions, the higher definition unfolds first, the one defined in terms of the other, whose height is greater, and the two are compared again, so two applications of the same definition are compared by their arguments before either computes. A definition's height is one more than the greatest height of the definitions its value mentions.
 - A term without an environment takes the other's, and two without one are in the default environment, the prelude.
 - The kernel checks each term before they are compared. A term that does not type-check is not equal to anything, and neither are two terms that carry different environments: [DefinitionallyEqualQ]() gives [False]().
-- Equality by computation is decidable but not every equation that holds is one: `0 + n == n` holds for every natural number `n`, by induction, and `0 + n` does not compute to `n`.
+- Equality by computation is decidable but not every equation that holds is one: $0 + n = n$ holds for every natural number $n$, by induction, and $0 + n$ does not compute to $n$.
 - A comparison that goes deeper than the kernel can recurse, as one that unfolds a definition by recursion one step for each unit of a large literal, is undecided: [DefinitionallyEqualQ]() gives a [Failure]() tagged `"RecursionLimit"` that names the two terms, not [False](), which would say they differ. An operation registered with [TypeTheoryNaturalNumbers]() computes on literals at once.
 - [DefinitionallyEqualQ]() does not hold its arguments; each is a [TypeTheoryTerm]().
 
@@ -131,7 +131,7 @@ DefinitionallyEqualQ[TypeTheoryTerm[{1, 2}], TypeTheoryTerm[Prepend[{2}, 1]]]
 
 ---
 
-`n + 0` computes to `n` for a variable `n`, because addition recurses on its second argument:
+$n + 0$ computes to $n$ for a variable $n$, because addition recurses on its second argument:
 
 ```wl
 DefinitionallyEqualQ[TypeTheoryTerm[n |-> n + 0], TypeTheoryTerm[Typed[n, Naturals] |-> n]]
@@ -198,10 +198,10 @@ DefinitionallyEqualQ[TypeTheoryTerm[Head[f[1]]], TypeTheoryTerm[Head[f[2, 3]]]]
 
 ---
 
-The parity of a natural number by recursion, and a definition by it:
+The parity of a natural number by recursion, and a definition by it, added to the default environment:
 
 ```wl
-parity = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryDefinition[Parity, n |-> InductiveRecursor[Naturals][Booleans &, "true", {k, r} |-> "not"[r], n]],
     TypeTheoryDefinition[ParityAgain, n |-> Parity[n]]
 }]
@@ -212,7 +212,7 @@ parity = TypeTheoryEnvironment[{
 The recursion computes, seven steps to `"false"`:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[Parity[7], parity], TypeTheoryTerm["false", parity]]
+DefinitionallyEqualQ[TypeTheoryTerm[Parity[7]], TypeTheoryTerm["false"]]
 ```
 
 <!-- => True -->
@@ -220,10 +220,18 @@ DefinitionallyEqualQ[TypeTheoryTerm[Parity[7], parity], TypeTheoryTerm["false", 
 `ParityAgain` is higher than `Parity`, so it unfolds first, and the recursion 100000 steps deep that `Parity[100000]` computes is not needed:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[ParityAgain[100000], parity], TypeTheoryTerm[Parity[100000], parity]]
+DefinitionallyEqualQ[TypeTheoryTerm[ParityAgain[100000]], TypeTheoryTerm[Parity[100000]]]
 ```
 
 <!-- => True -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 
@@ -257,7 +265,7 @@ TypeTheoryProof[2 * 3 == 3 + 3, {"Decide"}]
 
 ## Possible Issues
 
-`0 + n == n` holds for every natural number, by induction, but `0 + n` does not compute: the recursion of addition is on its second argument, a variable here:
+$0 + n = n$ holds for every natural number, by induction, but $0 + n$ does not compute: the recursion of addition is on its second argument, a variable here:
 
 ```wl
 DefinitionallyEqualQ[TypeTheoryTerm[n |-> 0 + n], TypeTheoryTerm[Typed[n, Naturals] |-> n]]
@@ -275,7 +283,7 @@ doubled = TypeTheoryEnvironment[TypeTheoryDefinition[Double, n |-> n + n]]
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
-`k + k` and `2 k` are equal for every `k`, but neither computes for a variable:
+$k + k$ and $2 k$ are equal for every $k$, but neither computes for a variable:
 
 ```wl
 DefinitionallyEqualQ[TypeTheoryTerm[k |-> Double[k], doubled], TypeTheoryTerm[k |-> 2 k]]

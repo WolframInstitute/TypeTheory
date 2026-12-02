@@ -33,7 +33,7 @@ $TypeTheoryEnvironment
 
 ---
 
-Make the integers the default for one computation, by their name, so a proof about integers names no environment:
+Make the integers the default for one computation, by their name, so a proof about integers names no environment; the tactic `"Ring"` proves an equation that holds in every commutative ring:
 
 ```wl
 Block[{$TypeTheoryEnvironment = "Integers"},

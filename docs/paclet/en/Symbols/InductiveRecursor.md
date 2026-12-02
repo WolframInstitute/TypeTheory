@@ -58,7 +58,7 @@ WeakHeadNormalForm[TypeTheoryTerm[double[5]]]
 
 ---
 
-The recursor of the Booleans is a conditional, with the case of `"false"` first; `3 <= 2` decides to `"false"`:
+The recursor of the Booleans is a conditional, with the case of `"false"` first; $3 \le 2$ decides to `"false"`:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[InductiveRecursor[Booleans][Naturals &, 10, 20, Decide[3 <= 2]]]]
@@ -70,7 +70,7 @@ WeakHeadNormalForm[TypeTheoryTerm[InductiveRecursor[Booleans][Naturals &, 10, 20
 
 ### Recursion
 
-The factorial of 5, multiplying by `k + 1` at each successor `k + 1`:
+The factorial of 5, multiplying by $k + 1$ at each successor $k + 1$:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[InductiveRecursor[Naturals][Naturals &, 1, {k, r} |-> r * (k + 1), 5]]]
@@ -110,10 +110,10 @@ WeakHeadNormalForm[TypeTheoryTerm[InductiveRecursor[Booleans][TypeUniverse[1] &,
 
 ---
 
-A motive that depends on the term makes the type of the result depend on it. Vectors are lists indexed by their length, and the vector of n zeros is by recursion on n with the motive `Vector[Naturals, #] &`: at 0 the result is a vector of length 0, and at k + 1 one of length k + 1 made of the result at k:
+A motive that depends on the term makes the type of the result depend on it. Vectors are lists indexed by their length, and the vector of $n$ zeros is by recursion on $n$ with the motive `Vector[Naturals, #] &`: at 0 the result is a vector of length 0, and at $k + 1$ one of length $k + 1$ made of the result at $k$. The type and the function, added to the default environment:
 
 ```wl
-vectors = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryInductiveType[Vector, ForAll[{Typed[A, TypeUniverse[1]], Typed[n, Naturals]}, TypeUniverse[1]], {
         "empty" -> ForAll[{TypedImplicit[A, TypeUniverse[1]]}, Vector[A, 0]],
         "push" -> ForAll[{TypedImplicit[A, TypeUniverse[1]], TypedImplicit[n, Naturals], Typed[x, A], Typed[rest, Vector[A, n]]}, Vector[A, n + 1]]
@@ -127,7 +127,7 @@ vectors = TypeTheoryEnvironment[{
 The type of the function says the length of its result:
 
 ```wl
-TypeTheoryType[TypeTheoryTerm[zeros, vectors]]
+TypeTheoryType[zeros]
 ```
 
 <!-- => ∀_n∶ℕ Vector[ℕ, n] -->
@@ -135,10 +135,18 @@ TypeTheoryType[TypeTheoryTerm[zeros, vectors]]
 At 3 it computes to a vector of the type `Vector[Naturals, 3]`:
 
 ```wl
-NormalForm[TypeTheoryTerm[zeros[3], vectors]]
+NormalForm[TypeTheoryTerm[zeros[3]]]
 ```
 
 <!-- => push[0, push[0, push[0, empty]]] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ### Induction
 
@@ -167,7 +175,7 @@ TypeTheoryType[{p, q, Typed[h, p || q]} |-> InductiveRecursor[Or][q || p &, "orI
 
 ---
 
-Induction on a proof of an inequality, whose recursor takes a motive of the index `j` as well: from `m <= n`, `m <= n + 1`:
+Induction on a proof of an inequality, whose recursor takes a motive of the index `j` as well: from $m \le n$, $m \le n + 1$:
 
 ```wl
 TypeTheoryType[{m, n, Typed[h, m <= n]} |-> InductiveRecursor[LessEqual][
@@ -222,10 +230,10 @@ TypeTheoryType[InductiveRecursor[Rose, 1], roses]
 
 ## Applications
 
-The sum 1 + 2 + ... + *n*, by recursion:
+The sum $1 + 2 + \dots + n$, by recursion, added to the default environment:
 
 ```wl
-sums = TypeTheoryEnvironment[{TypeTheoryDefinition[SumTo, n |-> InductiveRecursor[Naturals][Naturals &, 0, {k, r} |-> r + (k + 1), n]]}]
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[SumTo, n |-> InductiveRecursor[Naturals][Naturals &, 0, {k, r} |-> r + (k + 1), n]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -233,15 +241,15 @@ sums = TypeTheoryEnvironment[{TypeTheoryDefinition[SumTo, n |-> InductiveRecurso
 It computes in the kernel:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[SumTo[100], sums]]
+WeakHeadNormalForm[TypeTheoryTerm[SumTo[100]]]
 ```
 
 <!-- => 5050 -->
 
-Gauss's formula, by induction: `"RewriteRepeated"` unfolds `SumTo` at the successor `k + 1`, the recursor's step:
+Gauss's formula, by induction: `"RewriteRepeated"` unfolds `SumTo` at the successor $k + 1$, the recursor's step:
 
 ```wl
-gauss = TypeTheoryProof[ForAll[{n}, 2 * SumTo[n] == n * (n + 1)], sums, {
+gauss = TypeTheoryProof[ForAll[{n}, 2 * SumTo[n] == n * (n + 1)], {
     "Introduce"[n],
     "Induction"[n],
     "Reflexivity",
@@ -259,6 +267,14 @@ TypeTheoryTactic["PolynomialReduce"][gauss]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 

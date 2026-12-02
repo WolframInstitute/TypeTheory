@@ -130,7 +130,7 @@ TypeTheoryType[Typed[x, Expressions] |-> x^2 + x]
 
 <!-- => Expressions → Expressions -->
 
-The variable is the expression it is given, so the template filled in with `a + b` is `(a + b)^2 + (a + b)`, by computation:
+The variable is the expression it is given, so the template filled in with $a + b$ is $(a + b)^2 + (a + b)$, by computation:
 
 ```wl
 TypeTheoryProof[(Typed[x, Expressions] |-> x^2 + x)[a + b] == (a + b)^2 + (a + b), {"Reflexivity"}]

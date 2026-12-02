@@ -30,7 +30,7 @@ RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, TheIntegers, Wolfram23Uni
 
 <code>[TypeTheoryEnvironment]()["Rationals"]</code> gives the integers with the rationals, a quotient of pairs of an integer and a natural number, and the laws of a field.
 
-<code>[TypeTheoryEnvironment]()["Machine"]</code> gives the integers with the 64-bit integers of the compiler's typed entries, `"Integer64"`, as the compiler and [NumericArray]() name them, or `"MachineInteger"`, a subtype of the integers in [-2^63, 2^63), whose operations give `Failure["IntegerOverflow", <||>]`, the leave of a typed entry, where a result is out of range. It has the arrays typed code computes on, as the compiler's `"PackedArray"::[A, rank]`: the vectors `"PackedArray"[A, 1]`, the lists a machine holds, and the matrices `"PackedArray"[A, 2]`, which keep their columns, with Length, Part, Take, Total, ConstantArray and Partition as typed code computes them.
+<code>[TypeTheoryEnvironment]()["Machine"]</code> gives the integers with the 64-bit integers of the compiler's typed entries, `"Integer64"`, as the compiler and [NumericArray]() name them, or `"MachineInteger"`, a subtype of the integers in $[-2^{63}, 2^{63})$, whose operations give `Failure["IntegerOverflow", <||>]`, the leave of a typed entry, where a result is out of range. It has the arrays typed code computes on, as the compiler's `"PackedArray"::[A, rank]`: the vectors `"PackedArray"[A, 1]`, the lists a machine holds, and the matrices `"PackedArray"[A, 2]`, which keep their columns, with Length, Part, Take, Total, ConstantArray and Partition as typed code computes them.
 
 <code>[TypeTheoryEnvironment]()["MachineReals"]</code> gives the rationals with the machine integers and the 64-bit reals of the compiler's typed entries, `"Real64"` or `"MachineReal"`: the rationals that binary64 represents, whose operations round the exact result and leave where compiled code does. The rounding, the whole number below a rational and the square root are axioms that the Wolfram Language computes, and the specification of the rounding, `"real64ResultNearest"`, is an axiom that is a proposition.
 
@@ -48,10 +48,10 @@ RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, TheIntegers, Wolfram23Uni
 
 ## Details & Options
 
-- A declaration is one of [TypeTheoryAxiom](), [TypeTheoryDefinition](), [TypeTheoryTheorem](), [TypeTheoryInductiveType](), [TypeTheoryNaturalNumbers](), [TypeTheoryRewriteRule](), [TypeTheoryQuotients]() and [TypeTheoryCubical](). Each is checked by the kernel in the environment the declarations before it made, and the result is a new environment, or a [Failure]() for the first declaration that does not check, with none of them added.
+- A declaration is one of [TypeTheoryAxiom](), [TypeTheoryDefinition](), [TypeTheoryTheorem](), [TypeTheoryInductiveType](), [TypeTheoryNaturalNumbers](), [TypeTheoryRewriteRule](), [TypeTheoryQuotients]() and [TypeTheoryCubical](). Each is checked by the kernel in the environment the declarations before it made, and the result is a new environment, or a [Failure]() for the first declaration that does not check, with none of them added. A [TypeTheoryProof]() that a [TypeTheoryTheorem]() is given without an environment runs in that environment too.
 - A single declaration needs no list: <code>[TypeTheoryEnvironment]()[*declaration*]</code> and <code>[TypeTheoryEnvironment]()[*env*, *declaration*]</code> add one, and so does <code>[Append]()[*env*, *declaration*]</code>.
 - The library environments are named by strings: `"Prelude"`, `"Constructive"`, `"HomotopyTypeTheory"`, `"Integers"`, `"Rationals"`, `"Machine"`, `"MachineReals"`, `"Cubical"`, `"Wolfram23"`, `"ZFC"` and `"NumberTheory"`, and `"WolframLanguage"` is an old name of the prelude, from when the Wolfram Language's expressions were an environment of their own. Every function that takes an environment takes its name too, as in <code>[TypeTheoryTerm]()[*term*, "Integers"]</code>, <code>[TypeTheoryProof]()[*statement*, "Integers", {...}]</code> and <code>[TypeTheoryType]()[*term*, "HomotopyTypeTheory"]</code>. Any other name gives a [Failure]() tagged `"UnknownEnvironment"` that lists the names.
-- The default environment, [$TypeTheoryEnvironment](), is the environment wherever none is given: declarations without one extend it, and a [TypeTheoryTerm]() or [TypeTheoryProof]() without one is in it. It is the prelude unless [SetTypeTheoryEnvironment]() set another. <code>[TypeTheoryEnvironment]()[[TypeTheoryEnvironment]()[], {*declaration1*, ...}]</code> starts from no constants instead.
+- The default environment, [$TypeTheoryEnvironment](), is the environment wherever none is given: declarations without one extend it, and a [TypeTheoryTerm]() or [TypeTheoryProof]() without one is in it. It is the prelude unless [SetTypeTheoryEnvironment]() set another, and <code>[SetTypeTheoryEnvironment]()[{*declaration1*, ...}]</code> extends it and makes the result the default, so that work in one environment names it once. <code>[TypeTheoryEnvironment]()[[TypeTheoryEnvironment]()[], {*declaration1*, ...}]</code> starts from no constants instead.
 - Every environment carries the rules it was started with, which say what the kernel allows and computes: the prelude follows the calculus of inductive constructions, the HoTT environment Martin-Löf type theory with rewrite rules, and the cubical environment cubical type theory. Environments made from one follow its rules, and <code>[Information]()[*env*, "Rules"]</code> gives them.
 - The prelude is classical: it assumes `"propositionalExtensionality"`, `"quotientSoundness"` and `"choice"`, and proves `"functionExtensionality"` and `"excludedMiddle"` from them. Its fourth axiom, [ExpressionEvaluate](), is the evaluation of the Wolfram Language. The constructive environment has none of these, so other axioms can be declared on it with [TypeTheoryAxiom]().
 - An environment never changes: adding declarations gives a new one and leaves the old one as it was.
@@ -95,13 +95,12 @@ TypeTheoryEnvironment["Integers"]
 
 ---
 
-Extend the integers by their name with a theorem, proved by the tactic `"Ring"`:
+Extend the integers by their name with a theorem, proved by the tactic `"Ring"`. The proof names no environment: it runs in the one the theorem goes into:
 
 ```wl
 squares = TypeTheoryEnvironment["Integers", {
     TypeTheoryTheorem[SquareOfSum, TypeTheoryProof[
         ForAll[{Typed[x, Integers], Typed[y, Integers]}, (x + y)^2 == x^2 + 2 x y + y^2],
-        "Integers",
         {"Introduce"[x, y], "Ring"}
     ]]
 }]
@@ -236,7 +235,7 @@ Assume the excluded middle in the constructive environment, extended by its name
 
 ```wl
 TypeTheoryEnvironment["Constructive", {
-    TypeTheoryAxiom["excludedMiddle", ForAll[{p}, Or[p, Not[p]]]]
+    TypeTheoryAxiom["excludedMiddle", ForAll[{p}, p || !p]]
 }]
 ```
 
@@ -528,6 +527,40 @@ Block[{$TypeTheoryEnvironment = "Integers"}, TypeTheoryEnvironment[{TypeTheoryDe
 
 ---
 
+[SetTypeTheoryEnvironment]() takes what [TypeTheoryEnvironment]() takes and makes the environment it gives the default, so the calls after it name no environment. Make the integers the default:
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
+Extend the default with a definition, as [TypeTheoryEnvironment]() does, and make the result the default:
+
+```wl
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[IntegerSquare, Typed[x, Integers] |-> x x]}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+
+The definition is a constant of the default:
+
+```wl
+TypeTheoryType[IntegerSquare]
+```
+
+<!-- => ℤ → ℤ -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+---
+
 Add a theorem to the prelude:
 
 ```wl
@@ -567,7 +600,7 @@ TypeTheoryEnvironment["Integer"]
 A constant cannot be declared twice. The prelude proves the excluded middle, so the name is taken there:
 
 ```wl
-TypeTheoryEnvironment[{TypeTheoryAxiom["excludedMiddle", ForAll[{p}, Or[p, Not[p]]]]}]
+TypeTheoryEnvironment[{TypeTheoryAxiom["excludedMiddle", ForAll[{p}, p || !p]]}]
 ```
 
 <!-- => Failure["AlreadyDeclared", ...] -->

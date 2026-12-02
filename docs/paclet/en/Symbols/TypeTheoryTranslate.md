@@ -19,7 +19,7 @@ RelatedTutorials: [RulesAndComputation, Quantities]
 - A translation is trusted no more than any declaration: the declarations are replayed in order on the empty environment of *rules*, and its kernel checks each of them, as [TypeTheoryCheck]() replays an environment on its own rules.
 - A declaration that fails to check is left out, and so is every declaration that mentions it. `"Failures"` is an [Association]() from the name of each declaration left out to its [Failure](), whose tag says why: `"AxiomLeftOut"` for an axiom, `"QuotientsNotAllowed"` for the quotient types in rules without them, or the failure of the kernel, as `"TypeMismatch"`.
 - The [Success]() has the tag `"Translated"`, and its message says how many of the declarations translate.
-- Where *rules* have no Prop, as Martin-Löf type theory, Prop becomes the lowest universe of types, Type, and the other universes stay: a universe level *l* becomes `max(l, 1)`.
+- Where *rules* have no Prop, as Martin-Löf type theory, Prop becomes the lowest universe of types, Type, and the other universes stay: a universe level *l* becomes $\max(l, 1)$.
 - A recursor's motive goes into <code>[TypeUniverse]()[*u*]</code> with Prop and into <code>[TypeUniverse]()[*u* + 1]</code> without it, so the level a recursor is applied at moves with it; an inductive proposition, such as [Exists](), lives in the universe of its largest field.
 - What needs Prop's impredicativity or proof irrelevance fails to check in rules without Prop, and the quotient types need rules with quotients.
 - Where *rules* gain Prop, a theorem, which states a type in rules without it, becomes a definition.
@@ -73,10 +73,10 @@ TypeTheoryTranslate["Constructive", TypeTheoryRules["MartinLofTypeTheory"]]["Fai
 
 ## Scope
 
-The constructive prelude in Martin-Löf type theory:
+Make the constructive prelude in Martin-Löf type theory the default:
 
 ```wl
-martinLof = TypeTheoryTranslate["Constructive", TypeTheoryRules["MartinLofTypeTheory"]]["Environment"]
+SetTypeTheoryEnvironment[TypeTheoryTranslate["Constructive", TypeTheoryRules["MartinLofTypeTheory"]]["Environment"]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 153 constants -->
@@ -84,7 +84,7 @@ martinLof = TypeTheoryTranslate["Constructive", TypeTheoryRules["MartinLofTypeTh
 The laws of arithmetic hold there, proved as in the prelude:
 
 ```wl
-TypeTheoryType["additionCommutativity", martinLof]
+TypeTheoryType["additionCommutativity"]
 ```
 
 <!-- => ∀_m∶ℕ ∀_n∶ℕ m + n == n + m -->
@@ -92,7 +92,7 @@ TypeTheoryType["additionCommutativity", martinLof]
 An equation is a type there:
 
 ```wl
-TypeTheoryType[1 == 1, martinLof]
+TypeTheoryType[1 == 1]
 ```
 
 <!-- => Type -->
@@ -100,7 +100,7 @@ TypeTheoryType[1 == 1, martinLof]
 [Exists]() lives in the universe of its largest field, at least `Type`:
 
 ```wl
-TypeTheoryType[Exists, martinLof]
+TypeTheoryType[Exists]
 ```
 
 <!-- => ∀_{α∶Sort (max 1 u)} (α → Type) → Sort (max 1 u) -->
@@ -108,10 +108,18 @@ TypeTheoryType[Exists, martinLof]
 Terms and proofs work there as in any other environment:
 
 ```wl
-TypeTheoryProof[2 + 2 == 4, martinLof, {"Decide"}]
+TypeTheoryProof[2 + 2 == 4, {"Decide"}]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -151,7 +159,7 @@ TypeTheoryTranslate["Prelude", TypeTheoryRules["CalculusOfInductiveConstructions
 
 ---
 
-Homotopy type theory, univalence and the circle included, in the calculus of inductive constructions with rewrite rules:
+Homotopy type theory, univalence and the circle included, in the calculus of inductive constructions with rewrite rules; `"Axioms" -> True` keeps its axioms, univalence among them:
 
 ```wl
 homotopy = TypeTheoryTranslate[
@@ -242,7 +250,7 @@ TypeTheoryCheck[martinLof]
 A proposition about all propositions is a proposition only by impredicativity, which Martin-Löf type theory does not have:
 
 ```wl
-impredicative = TypeTheoryEnvironment[{TypeTheoryDefinition[Everything, Typed[ForAll[{Typed[p, TypeUniverse[0]]}, Implies[p, p]], TypeUniverse[0]]]}]
+impredicative = TypeTheoryEnvironment[{TypeTheoryDefinition[Everything, Typed[ForAll[{Typed[p, TypeUniverse[0]]}, p \[Implies] p], TypeUniverse[0]]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->

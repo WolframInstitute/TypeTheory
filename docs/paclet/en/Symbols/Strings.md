@@ -56,7 +56,7 @@ TypeTheoryType[{"Hi", "there"}]
 
 ---
 
-[FromString]()`["Hi"]` is the string of the codes 72 and 105:
+<code>[FromString]()["Hi"]</code> is the string of the codes 72 and 105:
 
 ```wl
 DefinitionallyEqualQ[TypeTheoryTerm[FromString["Hi"]], TypeTheoryTerm["string"[{72, 105}]]]
@@ -107,7 +107,7 @@ TypeTheoryType[InductiveRecursor[Strings]]
 So it gives the codes of a string, a list of natural numbers:
 
 ```wl
-TypeTheoryType[InductiveRecursor[Strings][{NonNegativeIntegers} &, c |-> c, "hello"]]
+TypeTheoryType[InductiveRecursor[Strings][{Naturals} &, c |-> c, "hello"]]
 ```
 
 <!-- => {ℕ} -->
@@ -115,7 +115,7 @@ TypeTheoryType[InductiveRecursor[Strings][{NonNegativeIntegers} &, c |-> c, "hel
 Their [Length]() is the length of the string, 5, by computation:
 
 ```wl
-TypeTheoryProof[Length[InductiveRecursor[Strings][{NonNegativeIntegers} &, c |-> c, "hello"]] == 5, {"Reflexivity"}]
+TypeTheoryProof[Length[InductiveRecursor[Strings][{Naturals} &, c |-> c, "hello"]] == 5, {"Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
@@ -132,10 +132,10 @@ TypeTheoryProof[InductiveRecursor[Strings][Strings &, c |-> "string"[Prepend[c, 
 
 ## Applications
 
-Joining two strings is joining their lists of codes, a definition the kernel computes:
+Joining two strings is joining their lists of codes, a definition the kernel computes, added to the default environment:
 
 ```wl
-joining = TypeTheoryEnvironment[{TypeTheoryDefinition[JoinStrings, {s, t} |->
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[JoinStrings, {s, t} |->
     InductiveRecursor[Strings][Strings &, c |-> InductiveRecursor[Strings][Strings &, d |-> "string"[Join[c, d]], t], s]
 ]}]
 ```
@@ -145,7 +145,7 @@ joining = TypeTheoryEnvironment[{TypeTheoryDefinition[JoinStrings, {s, t} |->
 It takes two strings to a string:
 
 ```wl
-TypeTheoryType[JoinStrings, joining]
+TypeTheoryType[JoinStrings]
 ```
 
 <!-- => Strings → Strings → Strings -->
@@ -153,7 +153,7 @@ TypeTheoryType[JoinStrings, joining]
 The equation of two literals joined and the literal of the whole is proved by computation:
 
 ```wl
-TypeTheoryProof[JoinStrings["Hello, ", "world"] == "Hello, world", joining, {"Reflexivity"}]
+TypeTheoryProof[JoinStrings["Hello, ", "world"] == "Hello, world", {"Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
@@ -161,10 +161,18 @@ TypeTheoryProof[JoinStrings["Hello, ", "world"] == "Hello, world", joining, {"Re
 The empty string joined to any string is that string, by cases on the string:
 
 ```wl
-TypeTheoryProof[ForAll[{s}, JoinStrings["", s] == s], joining, {"Introduce"[s], "Cases"[s], "Introduce"[c], "Reflexivity"}]
+TypeTheoryProof[ForAll[{s}, JoinStrings["", s] == s], {"Introduce"[s], "Cases"[s], "Introduce"[c], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -248,7 +256,7 @@ TypeTheoryType["abc"[1]]
 
 ---
 
-The string functions are not constants of the prelude, so a call of one is a Wolfram Language expression there, of type `Expressions`; [TypeTheoryFormalize]() declares those a definition calls:
+The string functions are not constants of the prelude, so a call of one is a Wolfram Language expression there, of type [Expressions](); [TypeTheoryFormalize]() declares those a definition calls:
 
 ```wl
 TypeTheoryType[StringReverse["ab"]]
@@ -261,7 +269,7 @@ TypeTheoryType[StringReverse["ab"]]
 No instance of [Decidable]() decides an equation of strings, so `"Decide"` does not prove one:
 
 ```wl
-TypeTheoryProof[Not["ab" == "ba"], {"Decide"}]
+TypeTheoryProof[!("ab" == "ba"), {"Decide"}]
 ```
 
 <!-- => Failure["NotDecidable", ...] -->

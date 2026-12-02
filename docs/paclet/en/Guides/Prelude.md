@@ -45,7 +45,7 @@ The default environment: logic and equality, quotients, classical logic, the nat
 ### Natural numbers
 
 - [Naturals]() — the natural numbers, [NonNegativeIntegers](), by a shorter name
-- `"zero"`, `"successor"`, [NaturalNumberPredecessor]() — the constructors of [NonNegativeIntegers](), and the number before
+- `"zero"`, `"successor"`, [NaturalNumberPredecessor]() — the constructors of [Naturals](), and the number before
 - [Plus](), [Times](), [Power](), [Subtract]() — arithmetic, each by recursion on its second argument
 - `"lessEqualReflexivity"`, `"lessEqualStep"` — the constructors of [LessEqual](), with [Less](), [GreaterEqual]() and [Greater]() defined from it
 

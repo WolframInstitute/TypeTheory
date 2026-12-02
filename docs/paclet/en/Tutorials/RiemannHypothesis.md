@@ -94,10 +94,18 @@ KeyExistsQ[rh, "riemannZeta"]
 
 ## Inspecting the Statement of the Riemann Hypothesis
 
+[SetTypeTheoryEnvironment]() makes the archive the default environment, so the terms below need not name it:
+
+```wl
+SetTypeTheoryEnvironment[rh]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 1484705 constants -->
+
 [TypeTheoryType]() decodes only the block holding the requested constant's type, leaving the remaining constants on disk:
 
 ```wl
-TypeTheoryType["riemannHypothesis", rh]
+TypeTheoryType["riemannHypothesis"]
 ```
 
 <!-- => TypeTheoryTerm["RiemannHypothesis", rh] -->
@@ -105,7 +113,7 @@ TypeTheoryType["riemannHypothesis", rh]
 Mathlib's `RiemannHypothesis` itself is a proposition (`TypeUniverse[0]`):
 
 ```wl
-TypeTheoryType["RiemannHypothesis", rh]
+TypeTheoryType["RiemannHypothesis"]
 ```
 
 <!-- => TypeTheoryTerm[TypeUniverse[0], rh] -->
@@ -113,7 +121,7 @@ TypeTheoryType["RiemannHypothesis", rh]
 And `riemannZeta` has type `Complex -> Complex`:
 
 ```wl
-TypeTheoryType["riemannZeta", rh]
+TypeTheoryType["riemannZeta"]
 ```
 
 <!-- => TypeTheoryTerm["Complex" -> "Complex", rh] -->
@@ -125,7 +133,7 @@ Extending a lazy [TypeTheoryEnvironment]() with a new declaration creates an ove
 In Levent Alpöge's development, the top-level proof chain finishes with `UpperTheory.FinalTheorems.everyCharacter` and `allChi` (which both have type `UpperTheory.EveryCharacter`, the generalized Riemann hypothesis for all Dirichlet characters), followed by `rhOfAll`, which deduces `RiemannHypothesis` from `allChi`, and `riemannHypothesis`, whose outermost proof step is `rhOfAll`. Inspecting those lemma statements decodes only their blocks:
 
 ```wl
-TypeTheoryType["allChi", rh]
+TypeTheoryType["allChi"]
 ```
 
 <!-- => TypeTheoryTerm["UpperTheory.EveryCharacter", rh] -->
@@ -133,18 +141,17 @@ TypeTheoryType["allChi", rh]
 And `rhOfAll` has type `RiemannHypothesis`:
 
 ```wl
-TypeTheoryType["rhOfAll", rh]
+TypeTheoryType["rhOfAll"]
 ```
 
 <!-- => TypeTheoryTerm["RiemannHypothesis", rh] -->
 
-In the statement-only archive, `rhOfAll` is recorded as an axiom of `RiemannHypothesis`. Declaring `riemannHypothesisFromLemmas` on top of `rh` with `rhOfAll` as its proof term checks the outermost step of `riemannHypothesis`'s real proof directly in the kernel without loading the rest of the 1.48-million-constant archive:
+In the statement-only archive, `rhOfAll` is recorded as an axiom of `RiemannHypothesis`. Declaring `riemannHypothesisFromLemmas` on top of the archive with `rhOfAll` as its proof term checks the outermost step of `riemannHypothesis`'s real proof directly in the kernel without loading the rest of the 1.48-million-constant archive. [SetTypeTheoryEnvironment]() extends the default with it:
 
 ```wl
-extended = TypeTheoryEnvironment[
-	rh,
+SetTypeTheoryEnvironment[{
 	TypeTheoryTheorem["riemannHypothesisFromLemmas", "RiemannHypothesis", "rhOfAll"]
-]
+}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 1484706 constants -->
@@ -152,18 +159,26 @@ extended = TypeTheoryEnvironment[
 The new theorem is checked by the kernel and has type `RiemannHypothesis`:
 
 ```wl
-TypeTheoryType["riemannHypothesisFromLemmas", extended]
+TypeTheoryType["riemannHypothesisFromLemmas"]
 ```
 
-<!-- => TypeTheoryTerm["RiemannHypothesis", extended] -->
+<!-- => RiemannHypothesis -->
 
 Inspect the constants referenced by the proof term:
 
 ```wl
-Information[TypeTheoryTerm["rhOfAll", rh], "Constants"]
+Information[TypeTheoryTerm["rhOfAll"], "Constants"]
 ```
 
 <!-- => {"RiemannHypothesis"} -->
+
+[SetTypeTheoryEnvironment]() makes the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## How the Archive Was Made
 

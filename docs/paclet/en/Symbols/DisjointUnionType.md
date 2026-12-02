@@ -118,10 +118,10 @@ TypeTheoryTerm[CartesianProductType[Naturals, DisjointUnionType[Naturals, Boolea
 
 ## Applications
 
-A function defined by cases on the side, with the recursor of [DisjointUnionType](): a number stays as it is, and a Boolean counts as 0 or 1:
+A function defined by cases on the side, with the recursor of [DisjointUnionType](), added to the default environment: a number stays as it is, and a Boolean counts as 0 or 1:
 
 ```wl
-counts = TypeTheoryEnvironment[{TypeTheoryDefinition[AsNumber,
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[AsNumber,
     s |-> InductiveRecursor[DisjointUnionType][Naturals &, n |-> n, b |-> InductiveRecursor[Booleans][Naturals &, 0, 1, b], s]
 ]}]
 ```
@@ -131,7 +131,7 @@ counts = TypeTheoryEnvironment[{TypeTheoryDefinition[AsNumber,
 On the left side:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[AsNumber["left"[5]], counts]]
+WeakHeadNormalForm[TypeTheoryTerm[AsNumber["left"[5]]]]
 ```
 
 <!-- => 5 -->
@@ -139,7 +139,7 @@ WeakHeadNormalForm[TypeTheoryTerm[AsNumber["left"[5]], counts]]
 On the right side:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[AsNumber["right"["true"]], counts]]
+WeakHeadNormalForm[TypeTheoryTerm[AsNumber["right"["true"]]]]
 ```
 
 <!-- => 1 -->
@@ -147,17 +147,25 @@ WeakHeadNormalForm[TypeTheoryTerm[AsNumber["right"["true"]], counts]]
 Over a mixed list:
 
 ```wl
-NormalForm[TypeTheoryTerm[Map[AsNumber, {"left"[3], "right"["true"], "left"[4]}], counts]]
+NormalForm[TypeTheoryTerm[Map[AsNumber, {"left"[3], "right"["true"], "left"[4]}]]]
 ```
 
 <!-- => {3, 1, 4} -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 
 Every element is on one side: `"Cases"` gives a goal for each, which `"orIntroductionLeft"` and `"orIntroductionRight"` prove:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[s, DisjointUnionType[Naturals, Booleans]]}, Or[Exists[{n}, s == "left"[n]], Exists[{b}, s == "right"[b]]]], {
+TypeTheoryProof[ForAll[{Typed[s, DisjointUnionType[Naturals, Booleans]]}, Exists[{n}, s == "left"[n]] || Exists[{b}, s == "right"[b]]], {
     "Introduce"[s],
     "Cases"[s],
     "Introduce"[n],
@@ -174,7 +182,7 @@ TypeTheoryProof[ForAll[{Typed[s, DisjointUnionType[Naturals, Booleans]]}, Or[Exi
 No element is on both sides: the recursor of [Equal]() carries a proof of [True]() along the equation to the proposition that is [True]() on the left and [False]() on the right:
 
 ```wl
-TypeTheoryProof[ForAll[{n, b}, Not[Typed["left"[n], DisjointUnionType[Naturals, Booleans]] == "right"[b]]], {
+TypeTheoryProof[ForAll[{n, b}, !(Typed["left"[n], DisjointUnionType[Naturals, Booleans]] == "right"[b])], {
     "Introduce"[n, b, h],
     "Exact"[InductiveRecursor[Equal][
         {y, Typed[t, "left"[n] == y]} |-> InductiveRecursor[DisjointUnionType][TypeUniverse[0] &, True &, False &, y],
@@ -211,7 +219,7 @@ TypeTheoryType["left"[2]]
 `"Decide"` does not decide an equation of disjoint unions, which the prelude has no decision for:
 
 ```wl
-TypeTheoryProof[Not["left"[1] == "right"["true"]], {"Decide"}]
+TypeTheoryProof[!("left"[1] == "right"["true"]), {"Decide"}]
 ```
 
 <!-- => Failure["NotDecidable", ...] -->

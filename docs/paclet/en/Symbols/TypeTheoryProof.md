@@ -70,7 +70,7 @@ proof = TypeTheoryTactic["Introduce", k, ih][proof]
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 0 + k == k ⊢ 0 + (k + 1) == k + 1 -->
 
-Adding 1 to both sides of `ih` finishes the proof:
+The theorem `"equalityCongruence"` applies a function, here `"successor"`, to both sides of an equation. Adding 1 to both sides of `ih` finishes the proof:
 
 ```wl
 proof = TypeTheoryTactic["Exact", "equalityCongruence"["successor", ih]][proof]
@@ -215,7 +215,7 @@ TypeTheoryProof[ForAll[{Typed[l, {Naturals}]}, Join[l, {}] == l], {"Introduce"[l
 Applying `"andIntroduction"` leaves a goal for each side of the conjunction, each under the hypotheses:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{a, b}, Implies[a, Implies[b, And[a, b]]]], {
+proof = TypeTheoryProof[ForAll[{a, b}, a \[Implies] b \[Implies] a && b], {
     "Introduce"[a, b, ha, hb],
     "Apply"["andIntroduction"]
 }]
@@ -291,10 +291,10 @@ TypeTheoryProof[Exists[{x, y}, x^2 + y^2 == 25 && 0 < x && x < y], Automatic]
 
 ---
 
-[Automatic]() refutes a universal statement where it fails with `"Counterexample"`; `n^2 <= 2^n` fails at 3:
+[Automatic]() refutes a universal statement where it fails with `"Counterexample"`; $n^2 \le 2^n$ fails at 3:
 
 ```wl
-TypeTheoryProof[Not[ForAll[{n}, n^2 <= 2^n]], Automatic]
+TypeTheoryProof[!ForAll[{n}, n^2 <= 2^n], Automatic]
 ```
 
 <!-- => Proof complete -->
@@ -399,7 +399,7 @@ TypeTheoryEnvironment[TypeTheoryTheorem[SelfEquality, proof]][SelfEquality]
 
 ### Gauss's Formula
 
-The triangular numbers 1 + 2 + ... + n, defined by recursion in the Wolfram Language and read by [TypeTheoryFormalize]() as a definition of the type theory:
+The triangular numbers $1 + 2 + \cdots + n$, defined by recursion in the Wolfram Language and read by [TypeTheoryFormalize]() as a definition of the type theory:
 
 ```wl
 triangular[0] = 0;
@@ -409,7 +409,7 @@ programs = TypeTheoryEnvironment[TypeTheoryFormalize[triangular]]
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
-Twice the n-th triangular number is n (n + 1). By induction, the case of zero computes, and in the case of `k + 1` the definition unfolds once, leaving algebra with the induction hypothesis:
+Twice the $n$th triangular number is $n (n + 1)$. By induction, the case of zero computes, and in the case of $k + 1$ the definition unfolds once, leaving algebra with the induction hypothesis; `"RewriteRepeated"[triangular]` unfolds `triangular` by its equations as far as they apply:
 
 ```wl
 proof = TypeTheoryProof[ForAll[{n}, 2 triangular[n] == n (n + 1)], programs, {
@@ -480,7 +480,7 @@ TypeTheoryTactic["Ring"][proof]
 [TypeTheoryProofTree]() gives the natural-deduction derivation of a finished proof of propositional logic:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{a, b}, Implies[a, Implies[b, And[a, b]]]], {
+proof = TypeTheoryProof[ForAll[{a, b}, a \[Implies] b \[Implies] a && b], {
     "Introduce"[a, b, ha, hb], "Apply"["andIntroduction"], "Assumption", "Assumption"
 }]
 ```
@@ -552,7 +552,7 @@ TypeTheoryEnvironment[TypeTheoryTheorem[Absurd, TypeTheoryProof[False]]]
 
 ---
 
-A tactic that does not apply ends the proof with its [Failure](), which says why; `0 + n` is not `n` by computation:
+A tactic that does not apply ends the proof with its [Failure](), which says why; $0 + n$ is not $n$ by computation:
 
 ```wl
 TypeTheoryProof[ForAll[{n}, 0 + n == n], {"Introduce"[n], "Reflexivity", "Induction"[n]}]

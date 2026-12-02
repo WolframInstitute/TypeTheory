@@ -133,10 +133,10 @@ TypeTheoryType[CartesianProductType[Naturals, TypeUniverse[1]]]
 
 ## Applications
 
-The Fibonacci numbers, by a recursion that carries two consecutive numbers in a pair:
+The Fibonacci numbers, by a recursion that carries two consecutive numbers in a pair, added to the default environment:
 
 ```wl
-fibonacci = TypeTheoryEnvironment[{TypeTheoryDefinition[Fibonacci,
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[Fibonacci,
     n |-> InductiveRecursor[Naturals][CartesianProductType[Naturals, Naturals] &, "pair"[0, 1], {k, r} |-> "pair"[r["second"], r["first"] + r["second"]], n]["first"]
 ]}]
 ```
@@ -146,7 +146,7 @@ fibonacci = TypeTheoryEnvironment[{TypeTheoryDefinition[Fibonacci,
 The first eight:
 
 ```wl
-NormalForm[TypeTheoryTerm[Map[Fibonacci, {1, 2, 3, 4, 5, 6, 7, 8}], fibonacci]]
+NormalForm[TypeTheoryTerm[Map[Fibonacci, {1, 2, 3, 4, 5, 6, 7, 8}]]]
 ```
 
 <!-- => {1, 1, 2, 3, 5, 8, 13, 21} -->
@@ -154,10 +154,18 @@ NormalForm[TypeTheoryTerm[Map[Fibonacci, {1, 2, 3, 4, 5, 6, 7, 8}], fibonacci]]
 The tenth is 55, by computation:
 
 ```wl
-TypeTheoryProof[Fibonacci[10] == 55, fibonacci, {"Reflexivity"}]
+TypeTheoryProof[Fibonacci[10] == 55, {"Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 

@@ -45,7 +45,7 @@ NormalForm[TypeTheoryTerm[Typed[i, Interval] |-> GlueElimination[GlueIntroductio
 
 ---
 
-Along the line of Glue types of univalence, the Booleans glued along negation where `i == 0` and along the identity where `i == 1`, [GlueElimination]() is a path of functions from negation to the identity:
+Along the line of Glue types of univalence, the Booleans glued along negation where $i = 0$ and along the identity where $i = 1$, [GlueElimination]() is a path of functions from negation to the identity:
 
 ```wl
 TypeTheoryType[

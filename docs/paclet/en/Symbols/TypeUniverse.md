@@ -116,7 +116,7 @@ TypeTheoryTerm[TypeUniverse[Max[u, v] + 1]]
 A statement about every proposition is a proposition:
 
 ```wl
-TypeTheoryType[ForAll[{Typed[p, TypeUniverse[0]]}, Implies[p, p]]]
+TypeTheoryType[ForAll[{Typed[p, TypeUniverse[0]]}, p \[Implies] p]]
 ```
 
 <!-- => Prop -->
@@ -133,10 +133,10 @@ TypeTheoryType[ForAll[{Typed[A, TypeUniverse[1]]}, TypeSpecifier[{A} -> A]]]
 
 ### Universe Parameters
 
-An identity function for the elements of a type of any universe, with the parameter `u`:
+The prelude with an identity function for the elements of a type of any universe, with the parameter `u`, made the default:
 
 ```wl
-identity = TypeTheoryEnvironment[{TypeTheoryDefinition[PolymorphicIdentity, {Typed[A, TypeUniverse[u]], Typed[x, A]} |-> x]}]
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[PolymorphicIdentity, {Typed[A, TypeUniverse[u]], Typed[x, A]} |-> x]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -144,7 +144,7 @@ identity = TypeTheoryEnvironment[{TypeTheoryDefinition[PolymorphicIdentity, {Typ
 Its declaration:
 
 ```wl
-identity[PolymorphicIdentity]
+$TypeTheoryEnvironment[PolymorphicIdentity]
 ```
 
 <!-- => definition PolymorphicIdentity : ∀_A∶Sort u A → A := (A ∶ Sort u) (x ∶ A) ↦ x -->
@@ -152,7 +152,7 @@ identity[PolymorphicIdentity]
 At a type, `u` is 1:
 
 ```wl
-TypeTheoryType[PolymorphicIdentity[Naturals, 3], identity]
+TypeTheoryType[PolymorphicIdentity[Naturals, 3]]
 ```
 
 <!-- => ℕ -->
@@ -160,7 +160,7 @@ TypeTheoryType[PolymorphicIdentity[Naturals, 3], identity]
 At a proposition, `u` is 0, and the identity takes a proof:
 
 ```wl
-TypeTheoryType[PolymorphicIdentity[2 + 2 == 4, "equalityReflexivity"[4]], identity]
+TypeTheoryType[PolymorphicIdentity[2 + 2 == 4, "equalityReflexivity"[4]]]
 ```
 
 <!-- => 2 + 2 == 4 -->
@@ -168,10 +168,18 @@ TypeTheoryType[PolymorphicIdentity[2 + 2 == 4, "equalityReflexivity"[4]], identi
 [Subscript]() gives the level explicitly, here 0, the identity on proofs:
 
 ```wl
-TypeTheoryType[Subscript[PolymorphicIdentity, 0], identity]
+TypeTheoryType[Subscript[PolymorphicIdentity, 0]]
 ```
 
 <!-- => ∀_A∶Prop A ⇒ A -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -185,7 +193,7 @@ TypeTheoryType[Subscript[Option, 1]]
 
 ## Properties and Relations
 
-Any two proofs of a proposition are equal, here two proofs of `1 <= 2`, one by a step of the order and one by computation:
+Any two proofs of a proposition are equal, here two proofs of $1 \le 2$, one by a step of the order and one by computation:
 
 ```wl
 DefinitionallyEqualQ[TypeTheoryTerm[Typed["lessEqualStep"["lessEqualReflexivity"], 1 <= 2]], TypeTheoryTerm[Typed["decideSoundness"["equalityReflexivity"["true"]], 1 <= 2]]]

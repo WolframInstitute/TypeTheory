@@ -268,7 +268,7 @@ TypeTheoryType[InductiveRecursor[Rose], roses]
 
 <!-- => ∀_m1∶Rose → Sort u ∀_m2∶{Rose} → Sort u (∀_label∶ℕ ∀_children∶{Rose} m2[children] → m1[RoseNode[label, children]]) → m2[{}] → (∀_x∶Rose ∀_l∶{Rose} m1[x] → m2[l] → m2[Prepend[l, x]]) → ∀_t∶Rose m1[t] -->
 
-The sum of the labels of a tree, by that recursor:
+The sum of the labels of a tree, by that recursor, with a motive and cases for the trees and for their lists: a node adds its label to the sum for its children, and a list sums to 0 when it is empty and otherwise adds the sums for its first tree and the rest:
 
 ```wl
 labelSums = Append[roses, TypeTheoryDefinition[LabelSum, r |-> InductiveRecursor[Rose][Naturals &, Naturals &, {label, children, s} |-> label + s, 0, {x, l, a, b} |-> a + b, r]]]
@@ -316,7 +316,7 @@ TypeTheoryType[InductiveRecursor[Labelled], indexed]
 
 ---
 
-A constructor must take the parameters first, so a family whose second argument varies has one parameter:
+A constructor must take the parameters first, so a family whose second argument varies has one parameter, and `"Parameters" -> 2`, which asks for two, is refused:
 
 ```wl
 TypeTheoryEnvironment[{TypeTheoryInductiveType[Sized, ForAll[{Typed[A, TypeUniverse[1]], Typed[n, Naturals]}, TypeUniverse[1]], {

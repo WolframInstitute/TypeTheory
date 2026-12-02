@@ -32,7 +32,7 @@ WeakHeadNormalForm[TypeTheoryTerm[(x |-> {Length[{x, x}]})[41]]]
 
 <!-- => {Length[{41, 41}]} -->
 
-An operation on two number literals that the reduction itself builds, as `x + 1` at 41, is computed with it:
+An operation on two number literals that the reduction itself builds, as $x + 1$ at 41, is computed with it:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[(x |-> {x + 1})[41]]]
@@ -83,7 +83,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Decide[2^10 == 1024]]]
 A definition unfolds, here [Not]():
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Not[1 == 2]]]
+WeakHeadNormalForm[TypeTheoryTerm[!(1 == 2)]]
 ```
 
 <!-- => 1 == 2 ⇒ False -->
@@ -120,7 +120,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Join[{1 + 1}, {2, 3}]]]
 
 ## Properties and Relations
 
-A function is in weak head normal form, its body as it is; [NormalForm]() would reduce `n + 0` to `n`:
+A function is in weak head normal form, its body as it is; [NormalForm]() would reduce $n + 0$ to $n$:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[n |-> n + 0]]
@@ -158,10 +158,10 @@ WeakHeadNormalForm[2 + 3]
 
 ---
 
-`Not[True]` could be a proposition or a Boolean:
+`!True` could be a proposition or a Boolean:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Not[True]]]
+WeakHeadNormalForm[TypeTheoryTerm[!True]]
 ```
 
 <!-- => Failure["Ambiguous", ...] -->
@@ -169,7 +169,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Not[True]]]
 [Typed]() says which:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Typed[Not[True], TypeUniverse[0]]]]
+WeakHeadNormalForm[TypeTheoryTerm[Typed[!True, TypeUniverse[0]]]]
 ```
 
 <!-- => True ⇒ False -->

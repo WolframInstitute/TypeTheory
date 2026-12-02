@@ -20,8 +20,8 @@ RelatedTutorials: [ThePrelude, InstancesAndCoercions]
 
 - [Decide]() is a definition of the prelude, by recursion on the decision.
 - The decision is an instance-implicit argument: elaboration finds it among the instances of <code>[Decidable]()[*p*]</code>.
-- The prelude has instances deciding `==` and `<=` of natural numbers, `==` of Booleans, [True](), [False](), [Not](), [And]() and [Or](); a definition such as [Less]() or [Unequal](), or one of an environment's own, unfolds to a proposition that has one. A proposition with none, such as one with a quantifier, gives a [Failure]() tagged `"NoInstance"`.
-- The decisions of `==` and `<=` compare literals in one step of the kernel, so large numbers decide at once.
+- The prelude has instances deciding [Equal]() and [LessEqual]() of natural numbers, [Equal]() of Booleans, [True](), [False](), [Not](), [And]() and [Or](); a definition such as [Less]() or [Unequal](), or one of an environment's own, unfolds to a proposition that has one. A proposition with none, such as one with a quantifier, gives a [Failure]() tagged `"NoInstance"`.
+- The decisions of [Equal]() and [LessEqual]() compare literals in one step of the kernel, so large numbers decide at once.
 - With variables, [Decide]() computes where the decision does not depend on them: `Decide[n + 1 == 0]` is `"false"` for every `n`, but `Decide[n <= n + 1]` does not compute until `n` is a number.
 - `"decideSoundness"` turns a proof that <code>[Decide]()[*p*]</code> is `"true"` into a proof of *p*, and the tactic `"Decide"` of [TypeTheoryTactic]() proves a statement so.
 - The Booleans are named by strings, `"true"` and `"false"`; <code>[InductiveRecursor]()[[Booleans]()]</code> takes a Boolean to one of two values, the value for `"false"` first.
@@ -38,7 +38,7 @@ TypeTheoryType[Decide]
 
 ---
 
-2 == 2 is decided true:
+$2 = 2$ is decided true:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[Decide[2 == 2]]]
@@ -48,7 +48,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Decide[2 == 2]]]
 
 ---
 
-3 <= 2 is decided false:
+$3 \le 2$ is decided false:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[Decide[3 <= 2]]]
@@ -68,7 +68,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Decide[2 < 3 && 4 != 5]]]
 
 ---
 
-The sides compute before they are compared: 2^20 is 1048576, more than a million:
+The sides compute before they are compared: $2^{20}$ is 1048576, more than a million:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[Decide[2^20 <= 10^6]]]
@@ -126,7 +126,7 @@ NormalForm[TypeTheoryTerm[n |-> Decide[n + 1 == 0]]]
 
 ---
 
-A decision given explicitly:
+A decision given explicitly, by [Construct](), whose arguments after [Decide]() are the proposition and its decision:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[Construct[Decide, 3 <= 2, "lessEqualDecidable"[3, 2]]]]
@@ -136,22 +136,22 @@ WeakHeadNormalForm[TypeTheoryTerm[Construct[Decide, 3 <= 2, "lessEqualDecidable"
 
 ---
 
-A function of a proposition that has a decision takes the decision as an instance-implicit argument:
+A function of a proposition that has a decision takes the decision as an instance-implicit argument, which <code>[Annotation]()[*binder*, "InstanceImplicit"]</code> marks:
 
 ```wl
-TypeTheoryType[{p, Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]} |-> Decide[Not[p]]]
+TypeTheoryType[{p, Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]} |-> Decide[!p]]
 ```
 
 <!-- => ∀_p∶Prop ∀_[d∶Decidable[p]] 𝔹 -->
 
 ## Applications
 
-The larger of two numbers, chosen by the decision of `m <= n`:
+The larger of two numbers, chosen by the decision of $m \le n$, added to the default environment:
 
 ```wl
-larger = TypeTheoryEnvironment[TypeTheoryDefinition[Larger,
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[Larger,
     {m, n} |-> InductiveRecursor[Booleans][Naturals &, m, n, Decide[m <= n]]
-]]
+]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -159,7 +159,7 @@ larger = TypeTheoryEnvironment[TypeTheoryDefinition[Larger,
 The larger of 3 and 7:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Larger[3, 7], larger]]
+WeakHeadNormalForm[TypeTheoryTerm[Larger[3, 7]]]
 ```
 
 <!-- => 7 -->
@@ -167,18 +167,26 @@ WeakHeadNormalForm[TypeTheoryTerm[Larger[3, 7], larger]]
 The larger of 9 and 4:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Larger[9, 4], larger]]
+WeakHeadNormalForm[TypeTheoryTerm[Larger[9, 4]]]
 ```
 
 <!-- => 9 -->
 
-`0 <= n` is decided true for every `n`, so the larger of 0 and `n` is `n` by computation:
+$0 \le n$ is decided true for every $n$, so the larger of 0 and $n$ is $n$ by computation:
 
 ```wl
-TypeTheoryProof[ForAll[{n}, Larger[0, n] == n], larger, {"Introduce"[n], "Reflexivity"}]
+TypeTheoryProof[ForAll[{n}, Larger[0, n] == n], {"Introduce"[n], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 
@@ -192,7 +200,7 @@ TypeTheoryType["decideSoundness"]
 
 ---
 
-`Decide[100 <= 1000]` computes to `"true"`, so `"equalityReflexivity"["true"]` proves that it is, and `"decideSoundness"` makes a proof of `100 <= 1000` of it:
+`Decide[100 <= 1000]` computes to `"true"`, so `"equalityReflexivity"["true"]` proves that it is, and `"decideSoundness"` makes a proof of $100 \le 1000$ of it:
 
 ```wl
 TypeTheoryType[Typed["decideSoundness"["equalityReflexivity"["true"]], 100 <= 1000]]
@@ -205,7 +213,7 @@ TypeTheoryType[Typed["decideSoundness"["equalityReflexivity"["true"]], 100 <= 10
 The tactic `"Decide"` builds that proof:
 
 ```wl
-proof = TypeTheoryProof[And[1 <= 2, Not[2 == 3]], {"Decide"}]
+proof = TypeTheoryProof[1 <= 2 && !(2 == 3), {"Decide"}]
 ```
 
 <!-- => Proof complete -->
@@ -260,7 +268,7 @@ TypeTheoryType[p |-> Decide[p]]
 
 ---
 
-The decision of `n <= n + 1` depends on `n`, so it does not compute:
+The decision of $n \le n + 1$ depends on $n$, so it does not compute:
 
 ```wl
 TypeTheoryProof[ForAll[{n}, Decide[n <= n + 1] == "true"], {"Introduce"[n], "Reflexivity"}]
@@ -280,7 +288,7 @@ larger = TypeTheoryEnvironment[TypeTheoryDefinition[Larger,
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
-The larger of `n` and `n + 1` is `n + 1`, but not by computation:
+The larger of $n$ and $n + 1$ is $n + 1$, but not by computation:
 
 ```wl
 TypeTheoryProof[ForAll[{n}, Larger[n, n + 1] == n + 1], larger, {"Introduce"[n], "Reflexivity"}]

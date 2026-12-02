@@ -21,11 +21,11 @@ RelatedTutorials: [CubicalTypeTheory]
 - The terms go with the faces of the Glue type, in order, one for each. Each must be an element of its glued type where its face holds, and the equivalence there must take it to *a*; the kernel fails with `"GlueMismatch"` otherwise.
 - Where a face holds, the element is its term. [GlueElimination]() of it is *a*.
 - The short form takes its Glue type from the type expected, such as a path type over the path of `"equivalenceToPath"`. Where a face of the Glue type holds, the Glue type is already its glued type, and the short form finds none: give it in full.
-- Along univalence, the function of `i` that is *x* where `i == 0` and *e*[*x*] where `i == 1`, over *e*[*x*], is a path over the path of types from *x* to *e*[*x*].
+- Along univalence, the function of $i$ that is $x$ where $i = 0$ and $e(x)$ where $i = 1$, over $e(x)$, is a path over the path of types from $x$ to $e(x)$.
 
 ## Basic Examples
 
-A path over univalence: the function of `i` that is `"true"` where `i == 0` and `"false"` where `i == 1`, over `"false"`, which negation takes `"true"` to, goes from `"true"` to `"false"` along the line of Glue types:
+A path over univalence: the function of $i$ that is `"true"` where $i = 0$ and `"false"` where $i = 1$, over `"false"`, which negation takes `"true"` to, goes from `"true"` to `"false"` along the line of Glue types:
 
 ```wl
 TypeTheoryType[
@@ -65,7 +65,7 @@ TypeTheoryType[
 
 ## Scope
 
-With the one face `i == 0`, the element at the end of the line lies in a Glue type glued nowhere, over `"false"`:
+With the one face $i = 0$, the element at the end of the line lies in a Glue type glued nowhere, over `"false"`:
 
 ```wl
 TypeTheoryType[Typed[i, Interval] |-> GlueIntroduction[Booleans, {i == 0 -> {Booleans, "negationEquivalence"}}, {i == 0 -> "true"}, "false"], "Cubical"]

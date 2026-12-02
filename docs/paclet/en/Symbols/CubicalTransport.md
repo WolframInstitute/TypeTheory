@@ -35,7 +35,7 @@ WeakHeadNormalForm[TypeTheoryTerm[CubicalTransport["equivalenceToPath"["negation
 
 ---
 
-Transport along a path of types `P` from `A` to `B` is a function from `A` to `P` at 1, which is `B`:
+Transport along a path of types $P$ from $A$ to $B$ is a function from $A$ to $P(1)$, which is $B$:
 
 ```wl
 TypeTheoryType[{TypedImplicit[A, TypeUniverse[1]], TypedImplicit[B, TypeUniverse[1]], Typed[P, Path[TypeUniverse[1], A, B]], Typed[a, A]} |-> CubicalTransport[P, 0, a], "Cubical"]
@@ -55,7 +55,7 @@ WeakHeadNormalForm[TypeTheoryTerm[CubicalTransport[i |-> TypeSpecifier[{Booleans
 
 ## Scope
 
-Where its face holds, a transport is its element, even in a type `A` that has no rule of transport of its own:
+Where its face holds, a transport is its element, even in a type $A$ that has no rule of transport of its own:
 
 ```wl
 NormalForm[TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], a} |-> CubicalTransport[A, 1, a], "Cubical"]]
@@ -125,7 +125,7 @@ WeakHeadNormalForm[TypeTheoryTerm[CubicalTransport["pathSymmetry"["equivalenceTo
 
 ---
 
-Path induction is transport along the connection of a path, `p[Min[i, j]]`:
+Path induction is transport along the connection of a path, $p(i \land j)$:
 
 ```wl
 TypeTheoryEnvironment["Cubical"]["pathInduction"]
@@ -145,7 +145,7 @@ WeakHeadNormalForm[TypeTheoryTerm["pathInduction"[Booleans &, "false", i |-> "tr
 
 ## Applications
 
-The transport filler: over the face where `i` is 0, along the line `k ↦ P[Min[i, k]]` from `P[0]` to `P[i]`, transport is a path over `P` from `a` to its transport:
+The transport filler: over the face where $i$ is 0, along the line $k \mapsto P(i \land k)$ from $P(0)$ to $P(i)$, transport is a path over $P$ from $a$ to its transport:
 
 ```wl
 TypeTheoryType[
@@ -182,7 +182,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Transport[X |-> X, "equivalenceToEquality"["ne
 
 ## Possible Issues
 
-A path of types `p` need not be constant where the face `1` holds, which is everywhere:
+A path of types $p$ need not be constant where the face 1 holds, which is everywhere:
 
 ```wl
 TypeTheoryType[Typed[p, Path[TypeUniverse[1], Booleans, Booleans]] |-> CubicalTransport[p, 1, "true"], "Cubical"]
@@ -202,7 +202,7 @@ WeakHeadNormalForm[TypeTheoryTerm[CubicalTransport["pathTransitivity"["equivalen
 
 ---
 
-In a family `P` that is a variable, transport has no rule, so path induction on the constant path is not its value `d`; it is `d` only up to a path, as in cubical type theory:
+In a family $P$ that is a variable, transport has no rule, so path induction on the constant path is not its value $d$; it is $d$ only up to a path, as in cubical type theory:
 
 ```wl
 DefinitionallyEqualQ[

@@ -28,10 +28,10 @@ RelatedGuides: [TypeTheory]
 
 ## Basic Examples
 
-A theorem left open, with a citation:
+A theorem left open, with a citation, added to the default environment:
 
 ```wl
-open = TypeTheoryEnvironment[{TypeTheoryTheorem[AllZero, ForAll[{n}, n == 0], TypeTheoryHole["a claim left open"]]}]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[AllZero, ForAll[{n}, n == 0], TypeTheoryHole["a claim left open"]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 277 constants -->
@@ -39,7 +39,7 @@ open = TypeTheoryEnvironment[{TypeTheoryTheorem[AllZero, ForAll[{n}, n == 0], Ty
 The environment has the hole, a constant before the theorem:
 
 ```wl
-Take[Keys[open], -2]
+Take[Keys[$TypeTheoryEnvironment], -2]
 ```
 
 <!-- => {TypeTheoryHole[AllZero, 1], AllZero} -->
@@ -47,7 +47,7 @@ Take[Keys[open], -2]
 The holes the theorem rests on, with their statements and annotations:
 
 ```wl
-Information[TypeTheoryTerm[AllZero, open], "Holes"]
+Information[TypeTheoryTerm[AllZero], "Holes"]
 ```
 
 <!-- => <|AllZero -> {<|"Hole" -> TypeTheoryHole[AllZero, 1], "Statement" -> ∀_n∶ℕ n == 0, "Annotation" -> <|"Citation" -> "a claim left open"|>|>}|> -->
@@ -55,14 +55,22 @@ Information[TypeTheoryTerm[AllZero, open], "Holes"]
 Every open theorem of the environment, with its holes:
 
 ```wl
-Information[open, "Holes"]
+Information[$TypeTheoryEnvironment, "Holes"]
 ```
 
 <!-- => <|AllZero -> {<|"Hole" -> TypeTheoryHole[AllZero, 1], "Statement" -> ∀_n∶ℕ n == 0, "Annotation" -> <|"Citation" -> "a claim left open"|>|>}|> -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ---
 
-The tactic `"Hole"` closes a goal of a proof with a hole:
+The tactic `"Hole"` closes a goal of a proof with a hole, annotated with the tactic's argument:
 
 ```wl
 TypeTheoryProof[ForAll[{m, n}, m + n == n + m], {"Introduce"[m, n], "Hole"["addition commutes"]}]
@@ -124,10 +132,10 @@ proof = TypeTheoryProof[ForAll[{m, n}, m + n == n + m && m n == n m], {
 
 <!-- => Proof complete with 2 holes -->
 
-The theorem declared with it:
+The theorem declared with it, added to the default environment:
 
 ```wl
-both = TypeTheoryEnvironment[TypeTheoryTheorem[BothCommute, proof]]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[BothCommute, proof]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 278 constants -->
@@ -135,7 +143,7 @@ both = TypeTheoryEnvironment[TypeTheoryTheorem[BothCommute, proof]]
 A constant for each hole, in the order of the proof:
 
 ```wl
-Take[Keys[both], -3]
+Take[Keys[$TypeTheoryEnvironment], -3]
 ```
 
 <!-- => {TypeTheoryHole[BothCommute, 1], TypeTheoryHole[BothCommute, 2], BothCommute} -->
@@ -143,10 +151,18 @@ Take[Keys[both], -3]
 The second hole states the second part, for all the variables the tactics introduced:
 
 ```wl
-TypeTheoryType[TypeTheoryHole[BothCommute, 2], both]
+TypeTheoryType[TypeTheoryHole[BothCommute, 2]]
 ```
 
 <!-- => ∀_m∶ℕ ∀_n∶ℕ m n == n m -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ### Annotations
 
@@ -169,7 +185,7 @@ Information[TypeTheoryTerm[TypeTheoryHole[AdditionCommutes, 1], cited], "Annotat
 
 ---
 
-A hole that records the evaluation that found a solution of Pell's equation `x^2 - 61 y^2 == 1`:
+A hole that records the evaluation that found a solution of Pell's equation $x^2 - 61 y^2 = 1$:
 
 ```wl
 pell = TypeTheoryEnvironment[TypeTheoryTheorem[PellSolution, Exists[{x, y}, x^2 == 61 y^2 + 1 && 0 < y],
@@ -188,10 +204,10 @@ Information[TypeTheoryTerm[TypeTheoryHole[PellSolution, 1], pell], "Annotation"]
 
 ## Properties and Relations
 
-A theorem with a hole, and a theorem proved from it:
+A theorem with a hole, and a theorem proved from it, added to the default environment:
 
 ```wl
-uses = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
 	TypeTheoryTheorem[AllZero, ForAll[{n}, n == 0], TypeTheoryHole["a claim left open"]],
 	TypeTheoryTheorem[ThreeIsZero, 3 == 0, AllZero[3]]
 }]
@@ -202,7 +218,7 @@ uses = TypeTheoryEnvironment[{
 The theorem proved from it inherits its hole:
 
 ```wl
-Keys[Information[TypeTheoryTerm[ThreeIsZero, uses], "Holes"]]
+Keys[Information[TypeTheoryTerm[ThreeIsZero], "Holes"]]
 ```
 
 <!-- => {AllZero} -->
@@ -210,10 +226,18 @@ Keys[Information[TypeTheoryTerm[ThreeIsZero, uses], "Holes"]]
 A hole is no axiom, so the theorem rests on none:
 
 ```wl
-TypeTheoryAxiomClosure[TypeTheoryTerm[ThreeIsZero, uses]]
+TypeTheoryAxiomClosure[TypeTheoryTerm[ThreeIsZero]]
 ```
 
 <!-- => <||> -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -238,10 +262,10 @@ TypeTheoryAxiomClosure[TypeTheoryTerm[ThreeIsZero, assumed]]
 
 ---
 
-A theorem left open:
+A theorem left open, added to the default environment:
 
 ```wl
-open = TypeTheoryEnvironment[{TypeTheoryTheorem[AllZero, ForAll[{n}, n == 0], TypeTheoryHole["a claim left open"]]}]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[AllZero, ForAll[{n}, n == 0], TypeTheoryHole["a claim left open"]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 277 constants -->
@@ -249,7 +273,7 @@ open = TypeTheoryEnvironment[{TypeTheoryTheorem[AllZero, ForAll[{n}, n == 0], Ty
 A proof by tactics uses it as any other theorem, so a false claim left open proves false consequences:
 
 ```wl
-TypeTheoryProof[ForAll[{m}, m + 1 == 0], open, {"Introduce"[m], "Exact"[AllZero[m + 1]]}]
+TypeTheoryProof[ForAll[{m}, m + 1 == 0], {"Introduce"[m], "Exact"[AllZero[m + 1]]}]
 ```
 
 <!-- => Proof complete -->
@@ -257,7 +281,7 @@ TypeTheoryProof[ForAll[{m}, m + 1 == 0], open, {"Introduce"[m], "Exact"[AllZero[
 The kinds of the constants count the hole:
 
 ```wl
-Information[open, "Kinds"]
+Information[$TypeTheoryEnvironment, "Kinds"]
 ```
 
 <!-- => <|"InductiveType" -> 27, "Constructor" -> 41, "Recursor" -> 28, "Definition" -> 81, "Quotient" -> 4, "Theorem" -> 73, "Axiom" -> 4, "Hole" -> 1|> -->
@@ -265,10 +289,18 @@ Information[open, "Kinds"]
 [TypeTheoryCheck]() checks the environment again, the hole as it would an axiom:
 
 ```wl
-TypeTheoryCheck[open]
+TypeTheoryCheck[$TypeTheoryEnvironment]
 ```
 
 <!-- => Success["EnvironmentChecked", ...] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 

@@ -12,7 +12,7 @@ RelatedTutorials: [ThePrelude, RulesAndComputation, TheIntegers]
 
 ## Usage
 
-<code>[QuotientLift]()[*f*, *h*, *q*]</code> applies the function *f* to the class *q*, given a proof *h* that <code>*f*[*a*] == *f*[*b*]</code> whenever <code>*r*[*a*, *b*]</code>.
+<code>[QuotientLift]()[*f*, *h*, *q*]</code> applies the function *f* to the class *q*, given a proof *h* that $f(a) = f(b)$ whenever $r(a, b)$.
 
 ## Details & Options
 
@@ -89,25 +89,41 @@ WeakHeadNormalForm[TypeTheoryTerm[QuotientLift[
 
 ---
 
+Make the integers the default:
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
 The addition of the integers lifts twice, in the first argument and then in the second, and the proof for the first is by [QuotientInduction]() on the second:
 
 ```wl
-TypeTheoryEnvironment["Integers"]["integerAddition"]
+$TypeTheoryEnvironment["integerAddition"]
 ```
 
 <!-- => definition integerAddition : ℤ → ℤ → ℤ := (x ∶ ℤ) (y ∶ ℤ) ↦ QuotientLift[(p ∶ ℕ × ℕ) ↦ integerAdditionOfPair[p, y], (p ∶ ℕ × ℕ) (q ∶ ℕ × ℕ) (e ∶ integerRelation[p, q]) ↦ QuotientInduction[(s ∶ ℕ × ℕ) ↦ quotientSoundness[integerAdditionRespectsLeft[p, q, s, e]], y], x] -->
 
-The sum of -3, the class of (2, 5), and 3, the class of (4, 1), computes to the class of (6, 6):
+The sum of $-3$, the class of $(2, 5)$, and $3$, the class of $(4, 1)$, computes to the class of $(6, 6)$:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[Typed[2 - 5, Integers] + Typed[4 - 1, Integers], "Integers"], TypeTheoryTerm[QuotientIntroduction["integerRelation", "pair"[6, 6]], "Integers"]]
+DefinitionallyEqualQ[TypeTheoryTerm[Typed[2 - 5, Integers] + Typed[4 - 1, Integers]], TypeTheoryTerm[QuotientIntroduction["integerRelation", "pair"[6, 6]]]]
 ```
 
 <!-- => True -->
 
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
 ---
 
-A lift into the Booleans: the equality test of the integers, which compares a + d with c + b for the pairs (a, b) and (c, d):
+A lift into the Booleans: the equality test of the integers, which compares $a + d$ with $c + b$ for the pairs $(a, b)$ and $(c, d)$:
 
 ```wl
 TypeTheoryEnvironment["Integers"]["integerEqual"]
@@ -115,7 +131,7 @@ TypeTheoryEnvironment["Integers"]["integerEqual"]
 
 <!-- => definition integerEqual : ℤ → ℤ → 𝔹 := (x ∶ ℤ) (y ∶ ℤ) ↦ QuotientLift[(p ∶ ℕ × ℕ) ↦ integerEqualOfPair[p, y], (p ∶ ℕ × ℕ) (q ∶ ℕ × ℕ) (e ∶ integerRelation[p, q]) ↦ QuotientInduction[(s ∶ ℕ × ℕ) ↦ equalOfEquivalent[p〚"first"〛 + s〚"second"〛, s〚"first"〛 + p〚"second"〛, q〚"first"〛 + s〚"second"〛, s〚"first"〛 + q〚"second"〛, integerEqualRespectsLeft[p, q, s, e]], y], x] -->
 
-So deciding whether -3 + 3 is 0 computes through the lifts to a Boolean:
+So deciding whether $-3 + 3$ is 0 computes through the lifts to a Boolean:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[Decide[Typed[2 - 5, Integers] + Typed[4 - 1, Integers] == 0], "Integers"]]
@@ -125,15 +141,22 @@ WeakHeadNormalForm[TypeTheoryTerm[Decide[Typed[2 - 5, Integers] + Typed[4 - 1, I
 
 ## Applications
 
-Doubling an integer, defined on pairs. A theorem says that doubling both numbers of related pairs gives related pairs, and `"quotientSoundness"` turns it into the proof *h*:
+Doubling an integer, defined on pairs. Make the integers the default:
 
 ```wl
-doubling = TypeTheoryEnvironment["Integers", {
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
+A theorem says that doubling both numbers of related pairs gives related pairs, and `"quotientSoundness"` turns it into the proof *h*. Extend the default with the theorem, whose proof runs in the environment it goes into, and the definition:
+
+```wl
+SetTypeTheoryEnvironment[{
     TypeTheoryTheorem[DoublingRespects, TypeTheoryProof[
         ForAll[{Typed[p, CartesianProductType[Naturals, Naturals]], Typed[q, CartesianProductType[Naturals, Naturals]]},
-            Implies["integerRelation"[p, q], "integerRelation"["pair"[2 p[[1]], 2 p[[2]]], "pair"[2 q[[1]], 2 q[[2]]]]]
+            "integerRelation"[p, q] \[Implies] "integerRelation"["pair"[2 p[[1]], 2 p[[2]]], "pair"[2 q[[1]], 2 q[[2]]]]
         ],
-        "Integers",
         {"Introduce"[p, q, h], "LinearArithmetic"}
     ]],
     TypeTheoryDefinition[IntegerDouble, Typed[x, Integers] |-> QuotientLift[
@@ -146,21 +169,29 @@ doubling = TypeTheoryEnvironment["Integers", {
 
 <!-- => TypeTheoryEnvironment summary box: 376 constants -->
 
-The double of -3, the class of (2, 5), computes to the class of (4, 10):
+The double of $-3$, the class of $(2, 5)$, computes to the class of $(4, 10)$:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[IntegerDouble[Typed[2 - 5, Integers]], doubling], TypeTheoryTerm[QuotientIntroduction["integerRelation", "pair"[4, 10]], doubling]]
+DefinitionallyEqualQ[TypeTheoryTerm[IntegerDouble[Typed[2 - 5, Integers]]], TypeTheoryTerm[QuotientIntroduction["integerRelation", "pair"[4, 10]]]]
 ```
 
 <!-- => True -->
 
-It is -6:
+It is $-6$:
 
 ```wl
-TypeTheoryProof[IntegerDouble[Typed[2 - 5, Integers]] == -6, doubling, {"Decide"}]
+TypeTheoryProof[IntegerDouble[Typed[2 - 5, Integers]] == -6, {"Decide"}]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 
@@ -174,21 +205,37 @@ TypeTheoryType["functionExtensionality"]
 
 ---
 
-A lift computes on a class, but not on a variable: for an integer `x`, `-(-x)` is stuck at the lifts of negation, so it is not `x` by computation:
+A lift computes on a class, but not on a variable. Make the integers the default:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[x, Integers]}, -(-x) == x], "Integers", {"Introduce"[x], "Reflexivity"}]
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
+For an integer $x$, $-(-x)$ is stuck at the lifts of negation, so it is not $x$ by computation:
+
+```wl
+TypeTheoryProof[ForAll[{Typed[x, Integers]}, -(-x) == x], {"Introduce"[x], "Reflexivity"}]
 ```
 
 <!-- => Failure["NotReflexive", ...] -->
 
-`"Induction"` on `x` makes it the class of a pair, on which the lifts compute:
+`"Induction"` on $x$ makes it the class of a pair, on which the lifts compute:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[x, Integers]}, -(-x) == x], "Integers", {"Introduce"[x], "Induction"[x], "Introduce"[p], "Reflexivity"}]
+TypeTheoryProof[ForAll[{Typed[x, Integers]}, -(-x) == x], {"Introduce"[x], "Induction"[x], "Introduce"[p], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Possible Issues
 
@@ -210,7 +257,7 @@ TypeTheoryType[QuotientLift[Typed[k, Naturals] |-> 7, {a, b, Typed[e, a == b]} |
 
 ---
 
-A function that tells the elements of a class apart does not lift. The first number of a pair is not a function of the integer, since (2, 5) and (0, 3) are one integer, and the proof of the relation does not say that first numbers are equal:
+A function that tells the elements of a class apart does not lift. The first number of a pair is not a function of the integer, since $(2, 5)$ and $(0, 3)$ are one integer, and the proof of the relation does not say that first numbers are equal:
 
 ```wl
 TypeTheoryType[QuotientLift[

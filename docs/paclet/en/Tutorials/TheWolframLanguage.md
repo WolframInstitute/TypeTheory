@@ -51,17 +51,24 @@ A Wolfram Language function is applied to a sequence of arguments: `f[a, b]` giv
 
 <!-- => {[ℕ, Expressions], True} -->
 
-A binder of a type [Sequence]()[...] takes the arguments of an application that are left as one `Sequence`, so a function of the type `Sequence[A, B] -> C` is applied as the Wolfram Language applies one, `f[a, b]`, and is another function than one of the curried type `A -> B -> C`, applied as `f[a][b]`. The type gives how many arguments it takes:
+A binder of a type [Sequence]()[...] takes the arguments of an application that are left as one `Sequence`, so a function of the type `Sequence[A, B] -> C` is applied as the Wolfram Language applies one, `f[a, b]`, and is another function than one of the curried type `A -> B -> C`, applied as `f[a][b]`. [SetTypeTheoryEnvironment]() adds one function of each kind to the default:
 
 ```wl
-pairs = TypeTheoryEnvironment[{
-    TypeTheoryAxiom[sum, Sequence[NonNegativeIntegers, NonNegativeIntegers] -> NonNegativeIntegers],
-    TypeTheoryAxiom[curried, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]
-}];
+SetTypeTheoryEnvironment[{
+    TypeTheoryAxiom[sum, Sequence[Naturals, Naturals] -> Naturals],
+    TypeTheoryAxiom[curried, Naturals -> Naturals -> Naturals]
+}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+
+The type gives how many arguments each takes: `sum` takes two, or their sequence, and refuses one alone, while `curried` takes one and gives a function of the other:
+
+```wl
 {
-    DefinitionallyEqualQ[TypeTheoryTerm[sum[1, 2], pairs], TypeTheoryTerm[sum[Sequence[1, 2]], pairs]],
-    FailureQ[TypeTheoryType[sum[1], pairs]],
-    TypeTheoryType[curried[1], pairs]
+    DefinitionallyEqualQ[TypeTheoryTerm[sum[1, 2]], TypeTheoryTerm[sum[Sequence[1, 2]]]],
+    FailureQ[TypeTheoryType[sum[1]]],
+    TypeTheoryType[curried[1]]
 }
 ```
 
@@ -91,7 +98,7 @@ The last explicit binder of a function, if its type is `A...`, takes the argumen
 `A | B` is the type of a value of `A` or of `B`, as the pattern `_A | _B` matches either: the sum [DisjointUnionType]()`[A, B]`. Where a sum is expected, a value of either side is one, injected with no tag, as a Wolfram Language function returns a number or a string; a string, or a symbol that names nothing, is a value of the first side that takes it:
 
 ```wl
-TypeTheoryType[n |-> Typed[If[n == 0, "zero", n], NonNegativeIntegers | Strings]]
+TypeTheoryType[n |-> Typed[If[n == 0, "zero", n], Naturals | Strings]]
 ```
 
 <!-- => ℕ → (ℕ | Strings) -->
@@ -107,7 +114,7 @@ TypeTheoryType[Failure["DivideByZero", <|"Numerator" -> 7|>]]
 So a computation that may fail has a value of `A | Failure`, and [If]() picks the branch by the decision of its condition, a proposition such as `n == 0` or a Boolean such as `Head[e] === Integer`:
 
 ```wl
-TypeTheoryType[n |-> Typed[If[n == 0, Failure["Zero", <|"Value" -> n|>], n - 1], NonNegativeIntegers | Failure]]
+TypeTheoryType[n |-> Typed[If[n == 0, Failure["Zero", <|"Value" -> n|>], n - 1], Naturals | Failure]]
 ```
 
 <!-- => ℕ → (ℕ | Failure) -->
@@ -123,7 +130,7 @@ TypeTheoryType["confirmBind"]
 [Enclose]() and [Confirm]() are written with it, as the Wolfram Language writes a computation that stops at the first failure: `Enclose[body]` binds each `Confirm[e]` of *body*, in the order the Wolfram Language evaluates them, and has the type `A | Failure` for *body* of the type `A`:
 
 ```wl
-TypeTheoryType[Function[{Typed[a, NonNegativeIntegers | Failure], Typed[b, NonNegativeIntegers | Failure]}, Enclose[Confirm[a] * Confirm[b]]]]
+TypeTheoryType[Function[{Typed[a, Naturals | Failure], Typed[b, Naturals | Failure]}, Enclose[Confirm[a] * Confirm[b]]]]
 ```
 
 <!-- => (ℕ | Failure) → (ℕ | Failure) → (ℕ | Failure) -->
@@ -131,7 +138,7 @@ TypeTheoryType[Function[{Typed[a, NonNegativeIntegers | Failure], Typed[b, NonNe
 Of two failures, the first confirmed is the one it gives:
 
 ```wl
-NormalForm[TypeTheoryTerm[Function[{Typed[a, NonNegativeIntegers | Failure], Typed[b, NonNegativeIntegers | Failure]}, Enclose[Confirm[a] * Confirm[b]]][Failure["First", 1], Failure["Second", 2]]]]
+NormalForm[TypeTheoryTerm[Function[{Typed[a, Naturals | Failure], Typed[b, Naturals | Failure]}, Enclose[Confirm[a] * Confirm[b]]][Failure["First", 1], Failure["Second", 2]]]]
 ```
 
 <!-- => right[Failure["First", 1]] ∶ ℕ | Failure -->
@@ -139,7 +146,7 @@ NormalForm[TypeTheoryTerm[Function[{Typed[a, NonNegativeIntegers | Failure], Typ
 A [Confirm]() outside an [Enclose]() has nowhere to give its failure, and is refused:
 
 ```wl
-TypeTheoryType[Typed[x, NonNegativeIntegers | Failure] |-> Confirm[x] + 1]
+TypeTheoryType[Typed[x, Naturals | Failure] |-> Confirm[x] + 1]
 ```
 
 <!-- => Failure["ElaborationFailed", ...]: Confirm[x] is outside an Enclose -->
@@ -165,7 +172,7 @@ NormalForm[TypeTheoryTerm[<|"apples" -> 3, "pears" -> 5, "apples" -> 4|>]]
 [Lookup]() of a key may find nothing, so its value is of the type `V | Missing`:
 
 ```wl
-TypeTheoryType[Typed[stock, Association[Strings, NonNegativeIntegers]] |-> Lookup[stock, "apples"]]
+TypeTheoryType[Typed[stock, Association[Strings, Naturals]] |-> Lookup[stock, "apples"]]
 ```
 
 <!-- => Association[Strings, ℕ] → (ℕ | Missing) -->
@@ -197,7 +204,7 @@ TypeTheoryType["quote"]
 [Keys](), [Values](), [KeyExistsQ]() and [Length]() are what they are in the Wolfram Language, beside their meanings for lists:
 
 ```wl
-TypeTheoryType[Typed[stock, Association[Strings, NonNegativeIntegers]] |-> Sequence[Keys[stock], Values[stock]]]
+TypeTheoryType[Typed[stock, Association[Strings, Naturals]] |-> Sequence[Keys[stock], Values[stock]]]
 ```
 
 <!-- => Association[Strings, ℕ] → [{Strings}, {ℕ}] -->
@@ -231,7 +238,7 @@ DefinitionallyEqualQ[TypeTheoryTerm[MatchFirst[MatchSum[MatchValue[1], MatchValu
 A match with no result gives none, the expression left as it is:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[MatchFirst[Typed[{}, Match[NonNegativeIntegers]]]], TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]]]]
+DefinitionallyEqualQ[TypeTheoryTerm[MatchFirst[Typed[{}, Match[Naturals]]]], TypeTheoryTerm[Typed["none", Option[Naturals]]]]
 ```
 
 <!-- => True -->
@@ -266,13 +273,20 @@ rules = TypeTheoryFormalize[listed, "Meaning" -> "Rules"]
 
 <!-- => {definition DownValues[listed] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[...]} -->
 
+[SetTypeTheoryEnvironment]() adds the definition to the default:
+
+```wl
+SetTypeTheoryEnvironment[rules]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
 Lengths, parts, sequences, heads and atoms are all definitions, so the kernel computes the rewriting. An expression with two arguments or more rewrites to the list of them, and one with fewer stays as it is; `listed` names nothing in the environment, so where an expression is expected it stands for itself:
 
 ```wl
-listing = TypeTheoryEnvironment[rules];
 {
-    DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1, 2, 3]], listing], TypeTheoryTerm[Typed["some"[{1, 2, 3}], Option[Expressions]], listing]],
-    DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1]], listing], TypeTheoryTerm[Typed["none", Option[Expressions]], listing]]
+    DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1, 2, 3]]], TypeTheoryTerm[Typed["some"[{1, 2, 3}], Option[Expressions]]]],
+    DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1]]], TypeTheoryTerm[Typed["none", Option[Expressions]]]]
 }
 ```
 
@@ -285,7 +299,7 @@ A condition or a pattern test is [SameQ]() of the [ExpressionEvaluate]() of an e
 [TypeTheoryExpression]() goes the other way from elaboration: it reads a term as the expression of the Wolfram Language it is written as, and the normal form of a term as the value the kernel computes. The step of evaluation by the rules of `listed`, computed in the kernel, is a value of [Option](), and reads as a list:
 
 ```wl
-TypeTheoryExpression[NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1, 2, 3]], listing]]]
+TypeTheoryExpression[NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1, 2, 3]]]]]
 ```
 
 <!-- => {1, 2, 3} -->
@@ -305,3 +319,11 @@ TypeTheoryExpression[TypeTheoryTerm[{a, b} |-> a + 2 b]][3, 4]
 ```
 
 <!-- => 11 -->
+
+[SetTypeTheoryEnvironment]() makes the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->

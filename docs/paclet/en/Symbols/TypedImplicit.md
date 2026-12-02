@@ -69,7 +69,7 @@ A theorem whose propositions are implicit:
 ```wl
 swap = TypeTheoryEnvironment[{TypeTheoryTheorem[
     ConjunctionSwap,
-    ForAll[{TypedImplicit[a, TypeUniverse[0]], TypedImplicit[b, TypeUniverse[0]]}, Implies[a && b, b && a]],
+    ForAll[{TypedImplicit[a, TypeUniverse[0]], TypedImplicit[b, TypeUniverse[0]]}, a && b \[Implies] b && a],
     Function[{TypedImplicit[a, TypeUniverse[0]], TypedImplicit[b, TypeUniverse[0]], h}, "andIntroduction"["andEliminationRight"[h], "andEliminationLeft"[h]]]
 ]}]
 ```
@@ -145,14 +145,14 @@ TypeTheoryType[Construct[PolymorphicIdentity, Naturals], identity]
 `"Introduce"` moves the implicit propositions into the context, with the hypothesis:
 
 ```wl
-TypeTheoryProof[ForAll[{TypedImplicit[a, TypeUniverse[0]], TypedImplicit[b, TypeUniverse[0]]}, Implies[a && b, b && a]], {"Introduce"[a, b, h]}]
+TypeTheoryProof[ForAll[{TypedImplicit[a, TypeUniverse[0]], TypedImplicit[b, TypeUniverse[0]]}, a && b \[Implies] b && a], {"Introduce"[a, b, h]}]
 ```
 
 <!-- => Proof, 1 goal: a ∶ Prop, b ∶ Prop, h ∶ a ∧ b ⊢ b ∧ a -->
 
 ---
 
-Under rules with quantities, an implicit type argument of quantity 0 is erased when the function runs:
+Under rules with quantities, an implicit type argument of quantity 0 is erased when the function runs, and the element, of quantity 1, is used once:
 
 ```wl
 TypeTheoryType[{TypedImplicit[A, TypeUniverse[1], 0], Typed[x, A, 1]} |-> x, TypeTheoryEnvironment[TypeTheoryRules["CalculusOfInductiveConstructions", "Quantities" -> True]]]
@@ -203,7 +203,7 @@ TypeTheoryType[{Annotation[Typed[A, TypeUniverse[1]], "StrictImplicit"], Typed[x
 An instance implicit binder is found among the instances of a class, here the decision of a proposition, which [Decide]() turns into a Boolean:
 
 ```wl
-TypeTheoryType[{p, Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]} |-> Decide[Not[p]]]
+TypeTheoryType[{p, Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]} |-> Decide[!p]]
 ```
 
 <!-- => ∀_p∶Prop ∀_[d∶Decidable[p]] 𝔹 -->
@@ -230,10 +230,10 @@ TypeTheoryType["none" == "none"]
 
 ---
 
-The polymorphic identity, declared:
+The prelude with the polymorphic identity, made the default:
 
 ```wl
-identity = TypeTheoryEnvironment[{TypeTheoryDefinition[PolymorphicIdentity, {TypedImplicit[A, TypeUniverse[u]], Typed[x, A]} |-> x]}]
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[PolymorphicIdentity, {TypedImplicit[A, TypeUniverse[u]], Typed[x, A]} |-> x]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -241,7 +241,7 @@ identity = TypeTheoryEnvironment[{TypeTheoryDefinition[PolymorphicIdentity, {Typ
 As many arguments as the explicit binders take are for those, so a type given alone is the element, not the implicit argument, and the identity at a type is a type:
 
 ```wl
-TypeTheoryType[PolymorphicIdentity[Naturals], identity]
+TypeTheoryType[PolymorphicIdentity[Naturals]]
 ```
 
 <!-- => Type -->
@@ -249,7 +249,7 @@ TypeTheoryType[PolymorphicIdentity[Naturals], identity]
 Its name gives the implicit argument:
 
 ```wl
-TypeTheoryType[PolymorphicIdentity[A -> Naturals], identity]
+TypeTheoryType[PolymorphicIdentity[A -> Naturals]]
 ```
 
 <!-- => ℕ → ℕ -->
@@ -257,10 +257,18 @@ TypeTheoryType[PolymorphicIdentity[A -> Naturals], identity]
 More arguments than the explicit binders take fill every binder in order, here the type and then the element:
 
 ```wl
-TypeTheoryType[PolymorphicIdentity[Naturals, 5], identity]
+TypeTheoryType[PolymorphicIdentity[Naturals, 5]]
 ```
 
 <!-- => ℕ -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 

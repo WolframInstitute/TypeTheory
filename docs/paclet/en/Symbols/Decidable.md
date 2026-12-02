@@ -16,7 +16,7 @@ RelatedTutorials: [ThePrelude, InstancesAndCoercions]
 
 ## Details & Options
 
-- [Decidable]() is an inductive type of the prelude, with the constructors `"decidableFalse"`, which takes a proof of <code>[Not]()[*p*]</code>, and `"decidableTrue"`, which takes a proof of *p*, in that order.
+- [Decidable]() is an inductive type of the prelude, with the constructors `"decidableFalse"`, which takes a proof of <code>!*p*</code>, and `"decidableTrue"`, which takes a proof of *p*, in that order.
 - A decision is data, in `Type`, not a proposition, so it computes, and its recursor eliminates into any universe: [Decide]() turns it into a Boolean, and `"decideSoundness"` turns a decision that computes to `"true"` into a proof of *p*.
 - [Decidable]() is a class: its instances are definitions declared with `"Instance" -> True`, and elaboration finds the decision of a proposition among them.
 - The prelude's instances decide equations and inequalities of natural numbers with `"naturalNumberEqualityDecidable"` and `"lessEqualDecidable"`, which compare literals in one step of the kernel, combine decisions with `"notDecidable"`, `"andDecidable"` and `"orDecidable"`, and decide [True](), [False]() and equations of Booleans with `"trueDecidable"`, `"falseDecidable"` and `"booleanEqualityDecidable"`.
@@ -45,7 +45,7 @@ TypeTheoryType[Decidable[2 == 3]]
 
 ---
 
-The decision of `1 <= 4` computes to `"decidableTrue"` with a proof:
+The decision of $1 \le 4$ computes to `"decidableTrue"` with a proof:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm["lessEqualDecidable"[1, 4]]]
@@ -65,7 +65,7 @@ $TypeTheoryEnvironment[Decidable]
 
 ---
 
-The decision of `4 <= 1` computes to `"decidableFalse"`, with a proof that `4 <= 1` is false:
+The decision of $4 \le 1$ computes to `"decidableFalse"`, with a proof that $4 \le 1$ is false:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm["lessEqualDecidable"[4, 1]]]
@@ -113,10 +113,10 @@ TypeTheoryProof[Nonempty[Naturals], {"Decide"}]
 
 <!-- => Failure["NotDecidable", ...] -->
 
-An instance deciding it, declared with `"Instance" -> True`:
+An instance deciding it, added to the default environment; `"Instance" -> True` declares the definition an instance, among which elaboration looks for a decision:
 
 ```wl
-decided = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryDefinition[NaturalsNonempty, Typed["decidableTrue"["nonempty"[0]], Decidable[Nonempty[Naturals]]], "Instance" -> True]
 }]
 ```
@@ -126,7 +126,7 @@ decided = TypeTheoryEnvironment[{
 [Decide]() finds it:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[Nonempty[Naturals]], decided]]
+WeakHeadNormalForm[TypeTheoryTerm[Decide[Nonempty[Naturals]]]]
 ```
 
 <!-- => true -->
@@ -134,17 +134,33 @@ WeakHeadNormalForm[TypeTheoryTerm[Decide[Nonempty[Naturals]], decided]]
 So does the tactic `"Decide"`:
 
 ```wl
-TypeTheoryProof[Nonempty[Naturals], decided, {"Decide"}]
+TypeTheoryProof[Nonempty[Naturals], {"Decide"}]
 ```
 
 <!-- => Proof complete -->
 
----
-
-A decidable proposition is true or false without the excluded middle. `"Cases"` on its decision, in the environment without classical axioms:
+Make the prelude the default again:
 
 ```wl
-TypeTheoryProof[ForAll[{p, Typed[d, Decidable[p]]}, Or[p, Not[p]]], "Constructive", {
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+---
+
+A decidable proposition is true or false without the excluded middle. Make the constructive environment, which has no classical axioms, the default:
+
+```wl
+SetTypeTheoryEnvironment["Constructive"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 157 constants -->
+
+`"Cases"` on its decision:
+
+```wl
+TypeTheoryProof[ForAll[{p, Typed[d, Decidable[p]]}, p || !p], {
     "Introduce"[p, d],
     "Cases"[d]
 }]
@@ -155,7 +171,7 @@ TypeTheoryProof[ForAll[{p, Typed[d, Decidable[p]]}, Or[p, Not[p]]], "Constructiv
 Each case gives a side of the disjunction:
 
 ```wl
-proof = TypeTheoryProof[ForAll[{p, Typed[d, Decidable[p]]}, Or[p, Not[p]]], "Constructive", {
+proof = TypeTheoryProof[ForAll[{p, Typed[d, Decidable[p]]}, p || !p], {
     "Introduce"[p, d],
     "Cases"[d],
     "Introduce"[h], "Exact"["orIntroductionRight"[h]],
@@ -165,10 +181,10 @@ proof = TypeTheoryProof[ForAll[{p, Typed[d, Decidable[p]]}, Or[p, Not[p]]], "Con
 
 <!-- => Proof complete -->
 
-The theorem it proves:
+The theorem it proves, added to the default:
 
 ```wl
-constructive = TypeTheoryEnvironment["Constructive", TypeTheoryTheorem[DecidableExcludedMiddle, proof]]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[DecidableExcludedMiddle, proof]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 158 constants -->
@@ -176,17 +192,25 @@ constructive = TypeTheoryEnvironment["Constructive", TypeTheoryTheorem[Decidable
 It rests on no axiom:
 
 ```wl
-TypeTheoryAxiomClosure[TypeTheoryTerm[DecidableExcludedMiddle, constructive]]
+TypeTheoryAxiomClosure[TypeTheoryTerm[DecidableExcludedMiddle]]
 ```
 
 <!-- => <||> -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 
 [Decide]() finds the decision of a proposition among the instances:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[1 <= 2 && Not[2 == 3]]]]
+WeakHeadNormalForm[TypeTheoryTerm[Decide[1 <= 2 && !(2 == 3)]]]
 ```
 
 <!-- => true -->
@@ -196,7 +220,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Decide[1 <= 2 && Not[2 == 3]]]]
 The tactic `"Decide"` proves a closed statement by computing its decision:
 
 ```wl
-TypeTheoryProof[And[1 <= 2, Not[2 == 3]], {"Decide"}]
+TypeTheoryProof[1 <= 2 && !(2 == 3), {"Decide"}]
 ```
 
 <!-- => Proof complete -->

@@ -22,7 +22,7 @@ RelatedGuides: [TypeTheory]
 - A proof maps to a derivation by its form, as the Curry-Howard correspondence has it: a hypothesis is an assumption, a function of a proof introduces an implication and an application eliminates one, `"andIntroduction"`, `"andEliminationLeft"` and `"andEliminationRight"` introduce and eliminate a conjunction, `"orIntroductionLeft"`, `"orIntroductionRight"` and the recursor of [Or]() a disjunction, and `"falseElimination"` falsity.
 - <code>*tree*["Rule"]</code>, <code>*tree*["Claim"]</code> and <code>*tree*["Premises"]</code> give the parts of a derivation, <code>*tree*["Properties"]</code> lists them, and <code>[Information]()[*tree*, *property*]</code> gives each alike.
 - The functions of propositions a proof begins with bind the atoms of the derivation, so the derivation proves the proposition the rest of the proof has, over those atoms.
-- Each claim is the proposition its part of the proof proves. In a proof of propositional logic it is a formula over the atoms: an atom, [True](), [False](), a conjunction, a disjunction, a negation or an implication. A negation `¬a` is `a ⇒ False`, so applying a proof of it eliminates an implication.
+- Each claim is the proposition its part of the proof proves. In a proof of propositional logic it is a formula over the atoms: an atom, [True](), [False](), a conjunction, a disjunction, a negation or an implication. A negation $\lnot a$ is $a \Rightarrow \text{False}$, so applying a proof of it eliminates an implication.
 - A constant applied to formulas, as `"excludedMiddle"` of an atom, is an open assumption, discharged by no rule.
 - A term that is no proof, as a number or a function of numbers, gives `Missing["Untranslatable"]`. A term that does not type-check gives its [Failure]().
 - *proof* is a [TypeTheoryTerm](), or a [TypeTheoryProof](), whose tree is that of the term the tactics built. In a proof with goals left, each open goal is a leaf whose rule is its hole's name, `"?1"` for the first goal listed, and whose claim is the goal, its hypotheses and what is left to prove, as the hole shows it on mouseover.
@@ -31,7 +31,7 @@ RelatedGuides: [TypeTheory]
 
 ## Basic Examples
 
-The derivation of `a ⇒ a`, an implication introduced over the assumption `a`:
+The derivation of $a \Rightarrow a$, an implication introduced over the assumption $a$:
 
 ```wl
 TypeTheoryProofTree[TypeTheoryTerm[{Typed[a, TypeUniverse[0]], Typed[x, a]} |-> x]]
@@ -41,7 +41,7 @@ TypeTheoryProofTree[TypeTheoryTerm[{Typed[a, TypeUniverse[0]], Typed[x, a]} |-> 
 
 ---
 
-The derivation of the K combinator's proposition, `a ⇒ b ⇒ a`:
+The derivation of the K combinator's proposition, $a \Rightarrow b \Rightarrow a$:
 
 ```wl
 TypeTheoryProofTree[TypeTheoryTerm[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniverse[0]], Typed[x, a], Typed[y, b]} |-> x]]
@@ -54,7 +54,7 @@ TypeTheoryProofTree[TypeTheoryTerm[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniv
 The two eliminations of a conjunction and its introduction swap the conjuncts:
 
 ```wl
-TypeTheoryProofTree[TypeTheoryTerm[{a, b, Typed[h, And[a, b]]} |-> "andIntroduction"["andEliminationRight"[h], "andEliminationLeft"[h]]]]
+TypeTheoryProofTree[TypeTheoryTerm[{a, b, Typed[h, a && b]} |-> "andIntroduction"["andEliminationRight"[h], "andEliminationLeft"[h]]]]
 ```
 
 <!-- => (((a ∧ b) / b ∧E   (a ∧ b) / a ∧E) / (b ∧ a) ∧I) / ((a ∧ b) ⇒ (b ∧ a)) →I -->
@@ -64,7 +64,7 @@ TypeTheoryProofTree[TypeTheoryTerm[{a, b, Typed[h, And[a, b]]} |-> "andIntroduct
 Modus ponens, an implication eliminated:
 
 ```wl
-TypeTheoryProofTree[TypeTheoryTerm[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniverse[0]], Typed[f, Implies[a, b]], x} |-> f[x]]]
+TypeTheoryProofTree[TypeTheoryTerm[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniverse[0]], Typed[f, a \[Implies] b], x} |-> f[x]]]
 ```
 
 <!-- => (((a ⇒ b   a) / b →E) / (a ⇒ b) →I) / ((a ⇒ b) ⇒ a ⇒ b) →I -->
@@ -84,8 +84,8 @@ TypeTheoryProofTree[TypeTheoryTerm[{a, b, x} |-> Typed["orIntroductionLeft"[x], 
 A disjunction eliminated by the recursor of [Or](), one case for each disjunct:
 
 ```wl
-TypeTheoryProofTree[TypeTheoryTerm[{a, b, Typed[h, Or[a, b]]} |->
-    InductiveRecursor[Or][Or[b, a] &, x |-> "orIntroductionRight"[x], y |-> "orIntroductionLeft"[y], h]
+TypeTheoryProofTree[TypeTheoryTerm[{a, b, Typed[h, a || b]} |->
+    InductiveRecursor[Or][b || a &, x |-> "orIntroductionRight"[x], y |-> "orIntroductionLeft"[y], h]
 ]]
 ```
 
@@ -106,7 +106,7 @@ TypeTheoryProofTree[TypeTheoryTerm[{a, h} |-> Typed["falseElimination"[h], a]]]
 A negation applied to a proof eliminates an implication, to falsity:
 
 ```wl
-TypeTheoryProofTree[TypeTheoryTerm[{a, Typed[x, a], Typed[n, Not[a]]} |-> n[x]]]
+TypeTheoryProofTree[TypeTheoryTerm[{a, Typed[x, a], Typed[n, !a]} |-> n[x]]]
 ```
 
 <!-- => (((¬a   a) / False →E) / ((¬a) ⇒ False) →I) / (a ⇒ (¬a) ⇒ False) →I -->
@@ -116,7 +116,7 @@ TypeTheoryProofTree[TypeTheoryTerm[{a, Typed[x, a], Typed[n, Not[a]]} |-> n[x]]]
 From a contradiction, anything:
 
 ```wl
-TypeTheoryProofTree[TypeTheoryTerm[{a, b, Typed[x, a], Typed[n, Not[a]]} |-> Typed["falseElimination"[n[x]], b]]]
+TypeTheoryProofTree[TypeTheoryTerm[{a, b, Typed[x, a], Typed[n, !a]} |-> Typed["falseElimination"[n[x]], b]]]
 ```
 
 <!-- => ((((¬a   a) / False →E) / b ⊥E) / ((¬a) ⇒ b) →I) / (a ⇒ (¬a) ⇒ b) →I -->
@@ -137,9 +137,9 @@ Peirce's law by excluded middle: the instance of `"excludedMiddle"` is an open a
 
 ```wl
 TypeTheoryProofTree[TypeTheoryTerm[
-    Function[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniverse[0]], Typed[f, Implies[Implies[a, b], a]]},
+    Function[{Typed[a, TypeUniverse[0]], Typed[b, TypeUniverse[0]], Typed[f, (a \[Implies] b) \[Implies] a]},
         InductiveRecursor[Or][
-            Function[{Typed[t, Or[a, Not[a]]]}, a],
+            Function[{Typed[t, a || !a]}, a],
             Function[{x}, x],
             Function[{n}, f[y |-> "falseElimination"[n[y]]]],
             "excludedMiddle"[a]
@@ -156,7 +156,7 @@ A proof made with tactics:
 
 ```wl
 swapped = TypeTheoryProof[
-    ForAll[{a, b}, Implies[a && b, b && a]],
+    ForAll[{a, b}, a && b \[Implies] b && a],
     {"Introduce"[a, b, h], TypeTheoryTactic["Exact", "andIntroduction"["andEliminationRight"[h], "andEliminationLeft"[h]]]}
 ]
 ```
@@ -176,7 +176,7 @@ TypeTheoryProofTree[TypeTheoryTerm[swapped]]
 A derivation written out, an assumption under an implication introduced:
 
 ```wl
-TypeTheoryProofTree["ImpliesIntro", TypeTheoryTerm[Implies[a, a]], {TypeTheoryProofTree["Assumption", TypeTheoryTerm[a], {}]}]
+TypeTheoryProofTree["ImpliesIntro", TypeTheoryTerm[a \[Implies] a], {TypeTheoryProofTree["Assumption", TypeTheoryTerm[a], {}]}]
 ```
 
 <!-- => a / (a ⇒ a) →I -->
@@ -184,7 +184,7 @@ TypeTheoryProofTree["ImpliesIntro", TypeTheoryTerm[Implies[a, a]], {TypeTheoryPr
 A finished [TypeTheoryProof]() gives the tree of its term, as the tactics built it:
 
 ```wl
-TypeTheoryProofTree[TypeTheoryProof[ForAll[{a}, Implies[a, a]], {"Introduce"[a, h], "Assumption"}]]
+TypeTheoryProofTree[TypeTheoryProof[ForAll[{a}, a \[Implies] a], {"Introduce"[a, h], "Assumption"}]]
 ```
 
 <!-- => a / (a ⇒ a) →I -->
@@ -199,16 +199,23 @@ TypeTheoryProofTree[TypeTheoryTerm["equalityReflexivity"[2]]]
 
 <!-- => the derivation of 2 == 2 by equalityReflexivity, from no premise -->
 
-A proof by induction that tactics built: the variable is introduced, the recursor is the induction over its two cases, and the case of the successor introduces its variable and its hypothesis, which is the assumption at its top:
+A proof by induction that tactics built:
 
 ```wl
-induction = TypeTheoryProof[ForAll[{Typed[n, Naturals]}, 0 + n == n], {"Introduce"[n], "Induction"[n], "Reflexivity", "Introduce"[k, ih], "Exact"["equalityCongruence"["successor", ih]]}];
+induction = TypeTheoryProof[ForAll[{Typed[n, Naturals]}, 0 + n == n], {"Introduce"[n], "Induction"[n], "Reflexivity", "Introduce"[k, ih], "Exact"["equalityCongruence"["successor", ih]]}]
+```
+
+<!-- => Proof complete -->
+
+Its derivation: the variable is introduced, the recursor is the induction over its two cases, and the case of the successor introduces its variable and its hypothesis, which is the assumption at its top:
+
+```wl
 TypeTheoryProofTree[induction]
 ```
 
 <!-- => the derivation of ∀_n∶ℕ 0 + n == n by ∀I from an Induction, whose premises are equalityReflexivity and, by ∀I and →I, equalityCongruence from the assumption 0 + k == k -->
 
-Its rules:
+Its rules, one for each step, from the leaves to the last step:
 
 ```wl
 Cases[TypeTheoryProofTree[induction], TypeTheoryProofTree[rule_, __] :> rule, {0, Infinity}]

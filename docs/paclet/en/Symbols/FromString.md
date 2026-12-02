@@ -87,7 +87,7 @@ TypeTheoryType[n |-> If[n == 0, FromString["none"], FromString["some"]]]
 The type a function is given decides it:
 
 ```wl
-TypeTheoryType[Typed[n |-> FromString["a"], NonNegativeIntegers -> Expressions]]
+TypeTheoryType[Typed[n |-> FromString["a"], Naturals -> Expressions]]
 ```
 
 <!-- => ℕ → Expressions -->
@@ -137,7 +137,7 @@ DefinitionallyEqualQ[TypeTheoryTerm[Typed[FromString["Hi"], Expressions]], TypeT
 A type with no instance of `"IsString"` has no values written by strings:
 
 ```wl
-TypeTheoryType[Typed[FromString["12"], NonNegativeIntegers]]
+TypeTheoryType[Typed[FromString["12"], Naturals]]
 ```
 
 <!-- => Failure["NoInstance", ...] -->

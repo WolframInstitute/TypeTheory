@@ -16,11 +16,11 @@ RelatedTutorials: [CubicalTypeTheory]
 
 ## Details & Options
 
-- A path is a function of the interval, and its value at [IntervalZero]() is its start. A path that is not a function, such as a variable `p` of the type `Path[A, x, y]`, computes to the start of its type there: `p[0]` is `x`.
+- A path is a function of the interval, and its value at [IntervalZero]() is its start. A path that is not a function, such as a variable $p$ of the type `Path[A, x, y]`, computes to the start of its type there: $p(0)$ is $x$.
 - `0` stands for [IntervalZero]() where an element of the interval is expected: as the argument of a path, of [Min]() or [Max](), or as a face. On its own `0` is a natural number, which the cubical environment does not have.
-- [IntervalZero]() is the least element of the interval: `Min[i, 0]` is 0 and `Max[i, 0]` is `i`. Its reversal, <code>[IntervalReverse]()[0]</code>, is [IntervalOne]().
+- [IntervalZero]() is the least element of the interval: $i \land 0 = 0$ and $i \lor 0 = i$. Its reversal, <code>[IntervalReverse]()[0]</code>, is [IntervalOne]().
 - Read as a face, [IntervalZero]() holds nowhere: a transport over it asks nothing of its line, and a side of a composition over it is never used. A system may write it [False](), and shows it so.
-- A function of the interval is a path whose start is its value at 0, and a transport carries an element of its line at 0, *A*[0], to *A*[1].
+- A function of the interval is a path whose start is its value at 0, and a transport carries an element of its line at 0, $A(0)$, to $A(1)$.
 - It shows as `0`. It is a constant of the cubical rules, which [TypeTheoryCubical]() declares; terms that use it name <code>[TypeTheoryEnvironment]()["Cubical"]</code>.
 
 ## Basic Examples
@@ -48,7 +48,7 @@ DefinitionallyEqualQ[
 
 ---
 
-A path that is not a function, a variable `p` from `x` to `y`, is `x` at 0:
+A path that is not a function, a variable $p$ from $x$ to $y$, is $x$ at 0:
 
 ```wl
 NormalForm[TypeTheoryTerm[{x, y, Typed[p, Path[Booleans, x, y]]} |-> p[0], "Cubical"]]
@@ -58,7 +58,7 @@ NormalForm[TypeTheoryTerm[{x, y, Typed[p, Path[Booleans, x, y]]} |-> p[0], "Cubi
 
 ## Scope
 
-The same holds in any type: a path `p` from `x` to `y`, at 0, is `x`:
+The same holds in any type: a path $p$ from $x$ to $y$, at 0, is $x$:
 
 ```wl
 DefinitionallyEqualQ[
@@ -71,7 +71,7 @@ DefinitionallyEqualQ[
 
 ---
 
-At 0, the path of types that univalence makes from negation is the Booleans, the type glued where `i == 0` holds:
+At 0, the path of types that univalence makes from negation is the Booleans, the type glued where $i = 0$ holds:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm["equivalenceToPath"["negationEquivalence"][0], "Cubical"]]
@@ -81,7 +81,7 @@ WeakHeadNormalForm[TypeTheoryTerm["equivalenceToPath"["negationEquivalence"][0],
 
 ---
 
-Over the face 0, which holds nowhere, a transport may go along any line, here a path of types `P`:
+Over the face 0, which holds nowhere, a transport may go along any line, here a path of types $P$:
 
 ```wl
 TypeTheoryType[Typed[P, Path[TypeUniverse[1], Booleans, Booleans]] |-> CubicalTransport[P, 0, "true"], "Cubical"]
@@ -91,7 +91,7 @@ TypeTheoryType[Typed[P, Path[TypeUniverse[1], Booleans, Booleans]] |-> CubicalTr
 
 ## Properties and Relations
 
-0 is the least element of the interval: its meet with any `i` is 0:
+0 is the least element of the interval: its meet with any $i$ is 0:
 
 ```wl
 NormalForm[TypeTheoryTerm[Typed[i, Interval] |-> Min[i, 0], "Cubical"]]
@@ -101,7 +101,7 @@ NormalForm[TypeTheoryTerm[Typed[i, Interval] |-> Min[i, 0], "Cubical"]]
 
 ---
 
-Its join with any `i` is `i`:
+Its join with any $i$ is $i$:
 
 ```wl
 NormalForm[TypeTheoryTerm[Typed[i, Interval] |-> Max[i, 0], "Cubical"]]
@@ -111,7 +111,7 @@ NormalForm[TypeTheoryTerm[Typed[i, Interval] |-> Max[i, 0], "Cubical"]]
 
 ---
 
-Reversal takes 0 to 1, [IntervalOne](), so a path `p` from `x` to `y`, at <code>[IntervalReverse]()[0]</code>, is `y`:
+Reversal takes 0 to 1, [IntervalOne](), so a path $p$ from $x$ to $y$, at <code>[IntervalReverse]()[0]</code>, is $y$:
 
 ```wl
 DefinitionallyEqualQ[

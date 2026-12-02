@@ -20,7 +20,7 @@ RelatedTutorials: [ThePrelude, RulesAndComputation, TheIntegers]
 - The type α of *a* is an implicit argument; the relation *r* is explicit.
 - The classes of two elements that *r* relates are equal by the axiom `"quotientSoundness"`, not by computation: <code>[QuotientIntroduction]()[*r*, *a*]</code> and <code>[QuotientIntroduction]()[*r*, *b*]</code> are equal by computation only when *a* and *b* are.
 - [QuotientLift]() and [QuotientInduction]() compute on a class, to the function or the premise at its element.
-- In <code>[TypeTheoryEnvironment]()["Integers"]</code>, `"integerOfPair"[p]` is <code>[QuotientIntroduction]()["integerRelation", *p*]</code>, and integers written with numbers are classes of pairs: `2 - 5` is the class of (2, 5), `-3` that of (0, 3), and a natural number *n* where an integer is expected that of (*n*, 0), by the coercion `"integerOfNatural"`.
+- In <code>[TypeTheoryEnvironment]()["Integers"]</code>, `"integerOfPair"[p]` is <code>[QuotientIntroduction]()["integerRelation", *p*]</code>, and integers written with numbers are classes of pairs: $2 - 5$ is the class of $(2, 5)$, $-3$ that of $(0, 3)$, and a natural number $n$ where an integer is expected that of $(n, 0)$, by the coercion `"integerOfNatural"`.
 - The type of a class shows as <code>[QuotientType]()[*r*]</code>, also where a definition names it, as [Integers]() names <code>[QuotientType]()["integerRelation"]</code>.
 
 ## Basic Examples
@@ -35,7 +35,7 @@ TypeTheoryType[QuotientIntroduction]
 
 ---
 
-The class of the pair (2, 5), the integer 2 - 5:
+The class of the pair $(2, 5)$, the integer $2 - 5$:
 
 ```wl
 TypeTheoryType[QuotientIntroduction["integerRelation", "pair"[2, 5]], "Integers"]
@@ -45,7 +45,7 @@ TypeTheoryType[QuotientIntroduction["integerRelation", "pair"[2, 5]], "Integers"
 
 ---
 
-The classes of (2, 5) and (3, 6) are equal by `"quotientSoundness"`, since 2 + 6 and 3 + 5 compute to 8:
+The classes of $(2, 5)$ and $(3, 6)$ are equal by `"quotientSoundness"`, since $2 + 6$ and $3 + 5$ compute to 8:
 
 ```wl
 TypeTheoryType[Typed["quotientSoundness"["equalityReflexivity"[8]], QuotientIntroduction["integerRelation", "pair"[2, 5]] == QuotientIntroduction["integerRelation", "pair"[3, 6]]], "Integers"]
@@ -55,13 +55,29 @@ TypeTheoryType[Typed["quotientSoundness"["equalityReflexivity"[8]], QuotientIntr
 
 ## Scope
 
+Make the integers the default:
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
 An integer written as a difference of numbers is the class of the pair, by computation:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[Typed[2 - 5, Integers], "Integers"], TypeTheoryTerm[QuotientIntroduction["integerRelation", "pair"[2, 5]], "Integers"]]
+DefinitionallyEqualQ[TypeTheoryTerm[Typed[2 - 5, Integers]], TypeTheoryTerm[QuotientIntroduction["integerRelation", "pair"[2, 5]]]]
 ```
 
 <!-- => True -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -75,7 +91,7 @@ TypeTheoryEnvironment["Integers"]["integerOfPair"]
 
 ---
 
-A natural number *n* is the integer of the class of (*n*, 0), by a coercion inserted where an integer is expected:
+A natural number $n$ is the integer of the class of $(n, 0)$, by a coercion inserted where an integer is expected:
 
 ```wl
 TypeTheoryEnvironment["Integers"]["integerOfNatural"]
@@ -116,13 +132,29 @@ TypeTheoryProof[QuotientIntroduction[SameParity, 1] == QuotientIntroduction[Same
 
 ## Properties and Relations
 
-The classes of (2, 5) and (3, 6) are equal, but not by computation:
+Make the integers the default:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[QuotientIntroduction["integerRelation", "pair"[2, 5]], "Integers"], TypeTheoryTerm[QuotientIntroduction["integerRelation", "pair"[3, 6]], "Integers"]]
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
+The classes of $(2, 5)$ and $(3, 6)$ are equal, but not by computation:
+
+```wl
+DefinitionallyEqualQ[TypeTheoryTerm[QuotientIntroduction["integerRelation", "pair"[2, 5]]], TypeTheoryTerm[QuotientIntroduction["integerRelation", "pair"[3, 6]]]]
 ```
 
 <!-- => False -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -136,7 +168,7 @@ TypeTheoryType["quotientSoundness"]
 
 ---
 
-A lift computes on a class. Negation, lifted from swapping a pair, takes the class of (2, 5) to the class of the swapped pair:
+A lift computes on a class. Negation, lifted from swapping a pair, takes the class of $(2, 5)$ to the class of the swapped pair:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[-QuotientIntroduction["integerRelation", "pair"[2, 5]], "Integers"]]
@@ -166,7 +198,7 @@ TypeTheoryType[QuotientIntroduction["integerRelation", 3], "Integers"]
 
 ---
 
-`"quotientSoundness"` needs a proof of the relation. (2, 5) and (0, 4) are not related, so 5 == 5 does not do:
+`"quotientSoundness"` needs a proof of the relation. $(2, 5)$ and $(0, 4)$ are not related, so $5 = 5$ does not do:
 
 ```wl
 TypeTheoryType[Typed["quotientSoundness"["equalityReflexivity"[5]], QuotientIntroduction["integerRelation", "pair"[2, 5]] == QuotientIntroduction["integerRelation", "pair"[0, 4]]], "Integers"]

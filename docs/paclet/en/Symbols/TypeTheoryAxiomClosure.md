@@ -20,7 +20,7 @@ RelatedTutorials: [Paradoxes]
 
 - The closure follows every constant *term* mentions, then the constants in the type and value of each of those. A constructor or recursor leads to its inductive type, and an inductive type to its constructors.
 - A constant on its own, such as <code>[TypeTheoryTerm]()["excludedMiddle"]</code>, rests on what its declaration uses: the proof of a theorem and the value of a definition, not only the statement.
-- An axiom is `"Proposition"` when its type is a proposition, such as `"propositionalExtensionality"`, and `"Signature"` otherwise: an axiom of a type, such as a constant of [NonNegativeIntegers]() or a type of its own, which a theorem holds for whatever it stands for, as for a variable. `"choice"`, whose value is an element of a type, is a signature by this rule, and so is every axiom under rules without Prop.
+- An axiom is `"Proposition"` when its type is a proposition, such as `"propositionalExtensionality"`, and `"Signature"` otherwise: an axiom of a type, such as a constant of [Naturals]() or a type of its own, which a theorem holds for whatever it stands for, as for a variable. `"choice"`, whose value is an element of a type, is a signature by this rule, and so is every axiom under rules without Prop.
 - A rewrite rule of a constant the closure reaches is listed as `"RewriteRule"`: the kernel computes with it, so it is trusted as an axiom is.
 - An operation on natural numbers the kernel trusts is listed as `"Registration"`: one registered without defining equations to check, as the greatest common divisor, and a quotient or a remainder that does not meet its equations, as one defined by well-founded recursion does not. The kernel computes it on literals as it trusts it to, and a definition that computes otherwise proves `False`, as the tutorial *Paradoxes* shows. An operation that meets its defining equations, as an addition or a quotient by recursion on the dividend, is checked when it is registered, and is not listed.
 - A theorem that rests on no trusted assumption, axiom, rewrite rule or registration, has the closure <code><\|\|></code>: it rests on the kernel alone.
@@ -81,10 +81,10 @@ TypeTheoryAxiomClosure[TypeTheoryTerm["choice"]]
 
 ---
 
-An environment with an axiom of a type and an axiom of a proposition:
+An axiom of a type and an axiom of a proposition, added to the default environment:
 
 ```wl
-signed = TypeTheoryEnvironment[{TypeTheoryAxiom[Origin, Naturals], TypeTheoryAxiom[OriginPositive, 0 < Origin]}]
+SetTypeTheoryEnvironment[{TypeTheoryAxiom[Origin, Naturals], TypeTheoryAxiom[OriginPositive, 0 < Origin]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 277 constants -->
@@ -92,7 +92,7 @@ signed = TypeTheoryEnvironment[{TypeTheoryAxiom[Origin, Naturals], TypeTheoryAxi
 A term with the constant `Origin` rests on it as a signature:
 
 ```wl
-TypeTheoryAxiomClosure[TypeTheoryTerm[Origin + 1, signed]]
+TypeTheoryAxiomClosure[TypeTheoryTerm[Origin + 1]]
 ```
 
 <!-- => <|Origin -> "Signature"|> -->
@@ -100,10 +100,18 @@ TypeTheoryAxiomClosure[TypeTheoryTerm[Origin + 1, signed]]
 The axiom about `Origin` is a proposition, and its statement mentions `Origin`:
 
 ```wl
-TypeTheoryAxiomClosure[TypeTheoryTerm[OriginPositive, signed]]
+TypeTheoryAxiomClosure[TypeTheoryTerm[OriginPositive]]
 ```
 
 <!-- => <|OriginPositive -> "Proposition", Origin -> "Signature"|> -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -205,10 +213,10 @@ Information[TypeTheoryTerm[TwoPlusTwo, TypeTheoryEnvironment[{TypeTheoryTheorem[
 
 ---
 
-A theorem left as a hole:
+A theorem left as a hole, added to the default environment:
 
 ```wl
-later = TypeTheoryEnvironment[{TypeTheoryTheorem[Later, ForAll[{k}, k + 0 == k], TypeTheoryHole["by induction"]]}]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[Later, ForAll[{k}, k + 0 == k], TypeTheoryHole["by induction"]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 277 constants -->
@@ -216,7 +224,7 @@ later = TypeTheoryEnvironment[{TypeTheoryTheorem[Later, ForAll[{k}, k + 0 == k],
 A hole is no axiom, so it is left out of the closure:
 
 ```wl
-TypeTheoryAxiomClosure[TypeTheoryTerm[Later, later]]
+TypeTheoryAxiomClosure[TypeTheoryTerm[Later]]
 ```
 
 <!-- => <||> -->
@@ -224,10 +232,18 @@ TypeTheoryAxiomClosure[TypeTheoryTerm[Later, later]]
 [Information]() gives the holes:
 
 ```wl
-Information[TypeTheoryTerm[Later, later], "Holes"]
+Information[TypeTheoryTerm[Later], "Holes"]
 ```
 
 <!-- => <|Later -> {<|"Hole" -> TypeTheoryHole[Later, 1], "Statement" -> ∀_k∶ℕ k + 0 == k, "Annotation" -> <|"Citation" -> "by induction"|>|>}|> -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 

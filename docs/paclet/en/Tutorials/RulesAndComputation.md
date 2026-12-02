@@ -74,7 +74,7 @@ WeakHeadNormalForm[TypeTheoryTerm[123456789 * 987654321 + 2^64]]
 
 <!-- => 18568676704822186885 -->
 
-The quotient types compute too: lifting a function to the classes of a relation and applying the lift to a class gives the function's value. Here the classes are those of the relation that relates any two numbers, and the constant function 7 respects it:
+The quotient types compute too: lifting a function to the classes of a relation and applying the lift to a class gives the function's value. Here the classes are those of the relation that relates any two numbers, and the constant function 7 respects it, by reflexivity, the lift's second argument:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[QuotientLift[
@@ -94,7 +94,7 @@ mystery = TypeTheoryEnvironment[{TypeTheoryAxiom[Mystery, Naturals]}]
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
-Addition recurses on its second argument, so `Mystery + 0` computes, but `0 + Mystery` stays as it is, waiting for a constructor the axiom never gives. The kernel reduces the addition by its two defining equations, `t + 0 == t` and `t + (s + 1) == (t + s) + 1`, so a stuck sum stays a sum rather than unfolding into its recursor:
+Addition recurses on its second argument, so `Mystery + 0` computes, but `0 + Mystery` stays as it is, waiting for a constructor the axiom never gives. The kernel reduces the addition by its two defining equations, $t + 0 = t$ and $t + (s + 1) = (t + s) + 1$, so a stuck sum stays a sum rather than unfolding into its recursor:
 
 ```wl
 {WeakHeadNormalForm[TypeTheoryTerm[Mystery + 0, mystery]], WeakHeadNormalForm[TypeTheoryTerm[0 + Mystery, mystery]]}
@@ -152,7 +152,7 @@ TypeTheoryType[ForAll[{Typed[A, TypeUniverse[1]]}, A], hott]
 
 <!-- => Type 1 -->
 
-As pure type systems, the two rules differ in one place. Both have a sort `Sort u` for every level `u`, the axioms `Sort u : Sort (u + 1)`, and products by the rule `(Sort u, Sort v, Sort (imax u v))`: a function type is in the larger universe of its domain and its codomain, except that one into Prop is in Prop, as [ImpredicativeMaximum]() says. Without Prop no level is 0, and `imax` is `max`. Neither rule is cumulative: a type in `Type` is not one in `Type 1`, and `Type 1` does not take the natural numbers:
+As pure type systems, the two rules differ in one place. Both have a sort $\mathrm{Sort}\,u$ for every level $u$, the axioms $\mathrm{Sort}\,u : \mathrm{Sort}\,(u + 1)$, and products by the rule $(\mathrm{Sort}\,u, \mathrm{Sort}\,v, \mathrm{Sort}\,(\mathrm{imax}\,u\,v))$: a function type is in the larger universe of its domain and its codomain, except that one into Prop is in Prop, as [ImpredicativeMaximum]() says. Without Prop no level is 0, and $\mathrm{imax}$ is $\max$. Neither rule is cumulative: a type in $\mathrm{Type}$ is not one in $\mathrm{Type}\,1$, and $\mathrm{Type}\,1$ does not take the natural numbers:
 
 ```wl
 TypeTheoryType[Typed[Naturals, TypeUniverse[2]]]
@@ -174,12 +174,12 @@ quotientDeclarations = {
     TypeTheoryAxiom[ClassOf, ForAll[{TypedImplicit[A, TypeUniverse[u]], Typed[r, TypeSpecifier[{A, A} -> TypeUniverse[0]]], Typed[a, A]}, Classes[r]]],
     TypeTheoryAxiom[ClassLift, ForAll[
         {TypedImplicit[A, TypeUniverse[u]], TypedImplicit[r, TypeSpecifier[{A, A} -> TypeUniverse[0]]], TypedImplicit[B, TypeUniverse[v]],
-            Typed[f, TypeSpecifier[{A} -> B]], Typed[h, ForAll[{a, b}, Implies[r[a, b], f[a] == f[b]]]], Typed[q, Classes[r]]},
+            Typed[f, TypeSpecifier[{A} -> B]], Typed[h, ForAll[{a, b}, r[a, b] \[Implies] f[a] == f[b]]], Typed[q, Classes[r]]},
         B
     ]],
     TypeTheoryAxiom[ClassSoundness, ForAll[
         {TypedImplicit[A, TypeUniverse[u]], TypedImplicit[r, TypeSpecifier[{A, A} -> TypeUniverse[0]]], TypedImplicit[a, A], TypedImplicit[b, A]},
-        Implies[r[a, b], ClassOf[r, a] == ClassOf[r, b]]
+        r[a, b] \[Implies] ClassOf[r, a] == ClassOf[r, b]
     ]]
 };
 ```
@@ -189,7 +189,7 @@ The computation rule:
 ```wl
 liftClass = TypeTheoryRewriteRule[ClassLiftComputes, ForAll[
     {Typed[A, TypeUniverse[u]], Typed[r, TypeSpecifier[{A, A} -> TypeUniverse[0]]], Typed[B, TypeUniverse[v]],
-        Typed[f, TypeSpecifier[{A} -> B]], Typed[h, ForAll[{a, b}, Implies[r[a, b], f[a] == f[b]]]], Typed[a, A]},
+        Typed[f, TypeSpecifier[{A} -> B]], Typed[h, ForAll[{a, b}, r[a, b] \[Implies] f[a] == f[b]]], Typed[a, A]},
     ClassLift[f, h, ClassOf[r, a]] -> f[a]
 ]];
 ```
@@ -368,7 +368,7 @@ TypeTheoryType["additionCommutativity", martinLof["Environment"]]
 
 <!-- => ∀_m∶ℕ ∀_n∶ℕ m + n == n + m -->
 
-Axioms stay behind unless asked for, since an axiom about propositions need not hold of types. Propositional extensionality, kept, does not check there; if every type counted as a proposition it would be inconsistent:
+Axioms stay behind unless `"Axioms" -> True` asks for them, since an axiom about propositions need not hold of types. Propositional extensionality, kept, does not check there, as [First]() of its failure, the tag, says; if every type counted as a proposition it would be inconsistent:
 
 ```wl
 First @ TypeTheoryTranslate[TypeTheoryEnvironment["Prelude"], TypeTheoryRules["MartinLofTypeTheory"], "Axioms" -> True]["Failures"]["propositionalExtensionality"]
@@ -376,7 +376,7 @@ First @ TypeTheoryTranslate[TypeTheoryEnvironment["Prelude"], TypeTheoryRules["M
 
 <!-- => "TypeMismatch" -->
 
-The other way, homotopy type theory, univalence and the circle included, goes to the calculus of inductive constructions with rewrite rules, where its theorems, which state types, become definitions:
+The other way, homotopy type theory, univalence and the circle included by `"Axioms" -> True`, goes to the calculus of inductive constructions with rewrite rules, where its theorems, which state types, become definitions:
 
 ```wl
 TypeTheoryTranslate[TypeTheoryEnvironment["HomotopyTypeTheory"], TypeTheoryRules["CalculusOfInductiveConstructions", "RewriteRules" -> True], "Axioms" -> True]

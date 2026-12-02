@@ -5,13 +5,13 @@ Title: Proofs
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/guide/Proofs
-Description: Proofs built with tactics, and the superfunctions that decide propositions, find the assumptions they are missing and their consequences, and analyze termination
+Description: Proofs built with tactics, and the functions that decide propositions, find the assumptions they are missing and their consequences, and analyze termination
 RelatedGuides: [TypeTheory, TermsAndEnvironments, CheckingAndComputing, Prelude, IntegersAndRationals, HomotopyAndCubicalTypeTheory]
 ---
 
 ## Abstract
 
-Proofs built with tactics, and the superfunctions that decide propositions, find the assumptions they are missing and their consequences, and analyze termination.
+Proofs built with tactics, and the functions that decide propositions, find the assumptions they are missing and their consequences, and analyze termination.
 
 ## Functions
 

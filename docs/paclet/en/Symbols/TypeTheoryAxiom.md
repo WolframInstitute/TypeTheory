@@ -59,7 +59,7 @@ Assume the excluded middle in the constructive environment, which has no axioms:
 
 ```wl
 classical = TypeTheoryEnvironment["Constructive", {
-    TypeTheoryAxiom["excludedMiddle", ForAll[{p}, Or[p, Not[p]]]]
+    TypeTheoryAxiom["excludedMiddle", ForAll[{p}, p || !p]]
 }]
 ```
 
@@ -96,10 +96,10 @@ TypeTheoryProof[PrimeNumber[1 + 1], primes, {"Exact"[TwoPrime]}]
 
 ---
 
-An axiom of a function type, a function on the natural numbers:
+An axiom of a function type, a function on the natural numbers, added to the default environment:
 
 ```wl
-measured = TypeTheoryEnvironment[TypeTheoryAxiom[Measure, TypeSpecifier[{Naturals} -> Naturals]]]
+SetTypeTheoryEnvironment[{TypeTheoryAxiom[Measure, TypeSpecifier[{Naturals} -> Naturals]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -108,7 +108,7 @@ measured = TypeTheoryEnvironment[TypeTheoryAxiom[Measure, TypeSpecifier[{Natural
 
 ```wl
 Format[Measure] := "\[Mu]";
-measured[Measure]
+$TypeTheoryEnvironment[Measure]
 ```
 
 <!-- => axiom μ : ℕ → ℕ -->
@@ -116,10 +116,18 @@ measured[Measure]
 And a term that uses it:
 
 ```wl
-TypeTheoryTerm[n |-> Measure[Measure[n]], measured]
+TypeTheoryTerm[n |-> Measure[Measure[n]]]
 ```
 
 <!-- => n ↦ μ[μ[n]] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -160,7 +168,7 @@ A conjecture, assumed with a note of what it is:
 ```wl
 goldbach = TypeTheoryEnvironment[{TypeTheoryAxiom[
     Goldbach,
-    ForAll[{n}, Implies[n > 1, Exists[{p, q}, 2 n == p + q]]],
+    ForAll[{n}, n > 1 \[Implies] Exists[{p, q}, 2 n == p + q]],
     "Annotation" -> "Goldbach's conjecture, without primality"
 ]}]
 ```
@@ -177,10 +185,10 @@ Information[TypeTheoryTerm[Goldbach, goldbach], "Annotation"]
 
 ### Implementation
 
-An axiom computed in the Wolfram Language by [PrimePi]():
+An axiom computed in the Wolfram Language by [PrimePi](), added to the default environment:
 
 ```wl
-counting = TypeTheoryEnvironment[{TypeTheoryAxiom[PrimeCounting, Naturals -> Naturals, "Implementation" -> PrimePi]}]
+SetTypeTheoryEnvironment[{TypeTheoryAxiom[PrimeCounting, Naturals -> Naturals, "Implementation" -> PrimePi]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -188,7 +196,7 @@ counting = TypeTheoryEnvironment[{TypeTheoryAxiom[PrimeCounting, Naturals -> Nat
 The function that computes it:
 
 ```wl
-Information[TypeTheoryTerm[PrimeCounting, counting], "Implementation"]
+Information[TypeTheoryTerm[PrimeCounting], "Implementation"]
 ```
 
 <!-- => PrimePi -->
@@ -196,17 +204,25 @@ Information[TypeTheoryTerm[PrimeCounting, counting], "Implementation"]
 The kernel never runs it, so the axiom does not compute:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[PrimeCounting[10], counting]]
+WeakHeadNormalForm[TypeTheoryTerm[PrimeCounting[10]]]
 ```
 
 <!-- => PrimeCounting[10] -->
 
-### Overloads
-
-A type of polynomials, with an addition that `+` stands for:
+Make the prelude the default again:
 
 ```wl
-polynomials = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+### Overloads
+
+A type of polynomials, with an addition that `+` stands for, added to the default environment:
+
+```wl
+SetTypeTheoryEnvironment[{
     TypeTheoryAxiom[Polynomial, TypeUniverse[1]],
     TypeTheoryAxiom[PolynomialAddition, TypeSpecifier[{Polynomial, Polynomial} -> Polynomial], "Overloads" -> Plus]
 }]
@@ -214,10 +230,10 @@ polynomials = TypeTheoryEnvironment[{
 
 <!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
-`f + g` adds two polynomials, chosen by the types of `f` and `g`:
+$f + g$ adds two polynomials, chosen by the types of $f$ and $g$:
 
 ```wl
-TypeTheoryType[{Typed[f, Polynomial], Typed[g, Polynomial]} |-> f + g, polynomials]
+TypeTheoryType[{Typed[f, Polynomial], Typed[g, Polynomial]} |-> f + g]
 ```
 
 <!-- => Polynomial → Polynomial → Polynomial -->
@@ -225,10 +241,18 @@ TypeTheoryType[{Typed[f, Polynomial], Typed[g, Polynomial]} |-> f + g, polynomia
 The sum of two numbers is still the natural numbers' addition:
 
 ```wl
-TypeTheoryType[2 + 3, polynomials]
+TypeTheoryType[2 + 3]
 ```
 
 <!-- => ℕ -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ## Properties and Relations
 
@@ -274,7 +298,7 @@ TypeTheoryAxiomClosure[TypeTheoryTerm["excludedMiddle"]]
 
 ---
 
-An opaque definition, unlike an axiom, has a value the kernel checks, so it rests on no axiom:
+An opaque definition, declared with `"Opaque" -> True` so that it never unfolds, has a value the kernel checks, unlike an axiom, so it rests on no axiom:
 
 ```wl
 TypeTheoryAxiomClosure[TypeTheoryTerm[Secret, TypeTheoryEnvironment[TypeTheoryDefinition[Secret, Typed[42, Naturals], "Opaque" -> True]]]]
@@ -297,17 +321,17 @@ TypeTheoryEnvironment[TypeTheoryAxiom[Five, 5]]
 The prelude proves the excluded middle from its axioms, so the name is taken there:
 
 ```wl
-TypeTheoryEnvironment[TypeTheoryAxiom["excludedMiddle", ForAll[{p}, Or[p, Not[p]]]]]
+TypeTheoryEnvironment[TypeTheoryAxiom["excludedMiddle", ForAll[{p}, p || !p]]]
 ```
 
 <!-- => Failure["AlreadyDeclared", ...] -->
 
 ---
 
-The kernel does not check that an axiom is consistent. Assuming [False]() proves anything, here `2 + 2 == 5`:
+The kernel does not check that an axiom is consistent. Assuming [False]() proves anything, here $2 + 2 = 5$. Add both to the default environment:
 
 ```wl
-absurd = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryAxiom[Absurd, False],
     TypeTheoryTheorem[TwoPlusTwoFive, 2 + 2 == 5, "falseElimination"[Absurd]]
 }]
@@ -318,7 +342,7 @@ absurd = TypeTheoryEnvironment[{
 The theorem it declares:
 
 ```wl
-absurd[TwoPlusTwoFive]
+$TypeTheoryEnvironment[TwoPlusTwoFive]
 ```
 
 <!-- => theorem TwoPlusTwoFive : 2 + 2 == 5 -->
@@ -326,10 +350,18 @@ absurd[TwoPlusTwoFive]
 [TypeTheoryAxiomClosure]() shows what it rests on:
 
 ```wl
-TypeTheoryAxiomClosure[TypeTheoryTerm[TwoPlusTwoFive, absurd]]
+TypeTheoryAxiomClosure[TypeTheoryTerm[TwoPlusTwoFive]]
 ```
 
 <!-- => <|Absurd -> "Proposition"|> -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 

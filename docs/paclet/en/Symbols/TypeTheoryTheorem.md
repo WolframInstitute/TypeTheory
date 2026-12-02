@@ -24,7 +24,7 @@ RelatedTutorials: [TypeTheoryIntroduction]
 - A proof may leave parts to give with [TypeTheoryHole](), or with the tactic `"Hole"`: the environment then holds a constant <code>[TypeTheoryHole]()[*name*, *k*]</code> for each hole, before the theorem, and <code>[Information]()[[TypeTheoryTerm]()[*name*, *env*], "Holes"]</code> lists them. A proof with goals still open is no proof and gives a [Failure]().
 - The option `"UniverseParameters" -> {u, ...}` lists the universe parameters; [Automatic]() takes the symbols and strings in universe levels, in the order they appear, and makes each level that nothing in the declaration decides one more, `"u_1"`, `"u_2"`, ….
 - The option `"Annotation" -> *data*` keeps *data*, a citation, the statement in words or anything else, in the theorem's record as it is given: <code>[Information]()[[TypeTheoryTerm]()[*name*, *env*], "Annotation"]</code> gives it back, and [Normal]() and a saved environment keep it.
-- A theorem proved by a [TypeTheoryProof]() keeps the tactics the proof ran, as `proof["Tactics"]` gives them, so that [TypeTheoryProof]()[*statement*, *tactics*] proves the statement again: <code>*declaration*["Tactics"]</code> and <code>[Information]()[*declaration*, "Tactics"]</code> give them, and the declaration read from an environment shows them as its option `"Tactics"`. The kernel never reads them, as it never reads an annotation. A theorem proved by a term has none, `{}`; the option `"Tactics" -> {*tactic*, ...}` gives them by hand. A `.tte` file of statements alone leaves them out with the proofs.
+- A theorem proved by a [TypeTheoryProof]() keeps the tactics the proof ran, as <code>*proof*["Tactics"]</code> gives them, so that <code>[TypeTheoryProof]()[*statement*, *tactics*]</code> proves the statement again: <code>*declaration*["Tactics"]</code> and <code>[Information]()[*declaration*, "Tactics"]</code> give them, and the declaration read from an environment shows them as its option `"Tactics"`. The kernel never reads them, as it never reads an annotation. A theorem proved by a term has none, `{}`; the option `"Tactics" -> {*tactic*, ...}` gives them by hand. A `.tte` file of statements alone leaves them out with the proofs.
 
 ## Basic Examples
 
@@ -46,7 +46,7 @@ arithmetic[TwoPlusTwo]
 
 ---
 
-A proof by induction that 0 is a left identity of addition, by tactics:
+A proof by induction that 0 is a left identity of addition, by tactics; in the case of a successor, `"equalityCongruence"` adds 1 to both sides of the induction hypothesis `ih`:
 
 ```wl
 proof = TypeTheoryProof[ForAll[{n}, 0 + n == n], {
@@ -78,21 +78,21 @@ proved[ZeroLeftIdentity]
 
 ## Scope
 
-A theorem with a proof term, a function from a proof of `p` to a proof of `p`, whose variables take their types from the statement:
+A theorem with a proof term, a function from a proof of $p$ to a proof of $p$, whose variables take their types from the statement:
 
 ```wl
-TypeTheoryEnvironment[{TypeTheoryTheorem[SelfImplication, ForAll[{Typed[p, TypeUniverse[0]]}, Implies[p, p]], {p, h} |-> h]}][SelfImplication]
+TypeTheoryEnvironment[{TypeTheoryTheorem[SelfImplication, ForAll[{Typed[p, TypeUniverse[0]]}, p \[Implies] p], {p, h} |-> h]}][SelfImplication]
 ```
 
 <!-- => theorem SelfImplication : ∀_p∶Prop p ⇒ p -->
 
 ---
 
-A proof written out in the theorem, here that conjunction commutes:
+A proof written out in the theorem, here that conjunction commutes: `"Cases"` takes the hypothesis apart into its two proofs, and `"Constructor"` builds the conjunction the other way round from them:
 
 ```wl
 TypeTheoryEnvironment[{TypeTheoryTheorem[AndCommutes, TypeTheoryProof[
-    ForAll[{p, q}, Implies[p && q, q && p]],
+    ForAll[{p, q}, p && q \[Implies] q && p],
     {"Introduce"[p, q, h], "Cases"[h], "Introduce"[a, b], "Constructor", "Exact"[b], "Exact"[a]}
 ]]}][AndCommutes]
 ```
@@ -133,7 +133,7 @@ proved = TypeTheoryEnvironment[TypeTheoryTheorem[ZeroLeftIdentity, TypeTheoryPro
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
-Applied to 7, it states `0 + 7 == 7`:
+Applied to 7, it states $0 + 7 = 7$:
 
 ```wl
 TypeTheoryType[ZeroLeftIdentity[7], proved]
@@ -141,7 +141,7 @@ TypeTheoryType[ZeroLeftIdentity[7], proved]
 
 <!-- => 0 + 7 == 7 -->
 
-Later proofs use it, here to rewrite `0 + m`:
+Later proofs use it, here to rewrite $0 + m$:
 
 ```wl
 TypeTheoryProof[ForAll[{m, n}, (0 + m) + n == m + n], proved, {"Introduce"[m, n], "Rewrite"[ZeroLeftIdentity]}]
@@ -154,7 +154,7 @@ TypeTheoryProof[ForAll[{m, n}, (0 + m) + n == m + n], proved, {"Introduce"[m, n]
 A variable written without a type, whose sort nothing else decides, is a proposition in a statement that can be one:
 
 ```wl
-TypeTheoryEnvironment[{TypeTheoryTheorem[SelfImplication, ForAll[{p}, Implies[p, p]], {p, h} |-> h]}][SelfImplication]
+TypeTheoryEnvironment[{TypeTheoryTheorem[SelfImplication, ForAll[{p}, p \[Implies] p], {p, h} |-> h]}][SelfImplication]
 ```
 
 <!-- => theorem SelfImplication : ∀_p∶Prop p ⇒ p -->
@@ -271,18 +271,18 @@ TypeTheoryEnvironment[{TypeTheoryTheorem[
 
 ## Properties and Relations
 
-A theorem never unfolds. Proved by computation:
+A theorem never unfolds. The prelude with a theorem proved by computation, made the default:
 
 ```wl
-arithmetic = TypeTheoryEnvironment[TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
-It computes to itself, not to its proof:
+The theorem computes to itself, not to its proof:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[TwoPlusTwo, arithmetic]]
+WeakHeadNormalForm[TypeTheoryTerm[TwoPlusTwo]]
 ```
 
 <!-- => TwoPlusTwo -->
@@ -290,7 +290,7 @@ WeakHeadNormalForm[TypeTheoryTerm[TwoPlusTwo, arithmetic]]
 Any two proofs of a proposition are equal by computation, so it is still equal to its proof:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[TwoPlusTwo, arithmetic], TypeTheoryTerm["equalityReflexivity"[4], arithmetic]]
+DefinitionallyEqualQ[TypeTheoryTerm[TwoPlusTwo], TypeTheoryTerm["equalityReflexivity"[4]]]
 ```
 
 <!-- => True -->
@@ -298,10 +298,18 @@ DefinitionallyEqualQ[TypeTheoryTerm[TwoPlusTwo, arithmetic], TypeTheoryTerm["equ
 It rests on no axiom:
 
 ```wl
-TypeTheoryAxiomClosure[TypeTheoryTerm[TwoPlusTwo, arithmetic]]
+TypeTheoryAxiomClosure[TypeTheoryTerm[TwoPlusTwo]]
 ```
 
 <!-- => <||> -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 
@@ -380,7 +388,7 @@ TypeTheoryEnvironment[TypeTheoryTheorem[TwoPlusTwo, "equalityReflexivity"[4]]]
 
 ---
 
-The prelude proves `n + 0 == n` already, as `"additionZeroRight"`, so that name is taken:
+The prelude proves $n + 0 = n$ already, as `"additionZeroRight"`, so that name is taken:
 
 ```wl
 TypeTheoryEnvironment[TypeTheoryTheorem["additionZeroRight", ForAll[{n}, n + 0 == n], n |-> "equalityReflexivity"[n]]]

@@ -16,7 +16,7 @@ RelatedTutorials: [CubicalTypeTheory]
 
 ## Details & Options
 
-- An element of a fiber is a pair `"dependentPair"[x, p]` of an element *x* and a path *p* from *f*[*x*] to *y*; <code>*w*["first"]</code> and <code>*w*["second"]</code> are the two parts of an element *w*, also <code>*w*[[1]]</code> and <code>*w*[[2]]</code>.
+- An element of a fiber is a pair `"dependentPair"[x, p]` of an element $x$ and a path $p$ from $f(x)$ to $y$; <code>*w*["first"]</code> and <code>*w*["second"]</code> are the two parts of an element *w*, also <code>*w*[[1]]</code> and <code>*w*[[2]]</code>.
 - It is the preimage of *y* up to paths. An equivalence is a function whose fibers are all contractible, [IsContractible](): over each point there is one element, up to paths.
 - *A* and *B*, the types of *f*, are implicit, and in the same universe.
 - It is a definition of <code>[TypeTheoryEnvironment]()["Cubical"]</code>; terms that use it name that environment.

@@ -221,7 +221,7 @@ TypeTheoryEnvironment[TypeTheoryRules["CalculusOfInductiveConstructions", "Quoti
 
 ### Quantities
 
-Under rules with quantities, a function whose argument has the quantity 1 may use it once:
+Under rules with quantities, a function whose argument has the quantity 1, the third argument of [Typed](), may use it once; the type `A`, of the quantity 0, is used in types alone:
 
 ```wl
 TypeTheoryEnvironment[TypeTheoryRules["CalculusOfInductiveConstructions", "Quantities" -> True], {
@@ -246,7 +246,7 @@ TypeTheoryEnvironment[TypeTheoryRules["CalculusOfInductiveConstructions", "Quant
 Under rules without quantities, the prelude's among them, a binder may not have one:
 
 ```wl
-TypeTheoryEnvironment[{TypeTheoryDefinition[AffineIdentity, Typed[n, NonNegativeIntegers, 1] |-> n]}]
+TypeTheoryEnvironment[{TypeTheoryDefinition[AffineIdentity, Typed[n, Naturals, 1] |-> n]}]
 ```
 
 <!-- => Failure["QuantitiesNotAllowed", ...] -->

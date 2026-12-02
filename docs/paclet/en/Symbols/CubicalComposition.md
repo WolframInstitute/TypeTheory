@@ -17,15 +17,15 @@ RelatedTutorials: [CubicalTypeTheory]
 ## Details & Options
 
 - The sides are a system: a function of the interval whose body is a list of rules *face* -> *u*. A face is an element of the interval read as the condition that it is 1; a system writes them `i == 0`, `i == 1`, [And]() and [Or]() of faces, [True]() and [False](), or an element of the interval. The faces may not mention the variable of the sides.
-- Each side is checked where its face holds, with the face put into it, its type and its context; any two sides agree where both faces hold, and each is *a* at `i = 0`.
-- Where a face holds, the composition is the side at `i = 1`. In a function type it composes the values, and in a path type the points, with the path's endpoints as two more sides.
+- Each side is checked where its face holds, with the face put into it, its type and its context; any two sides agree where both faces hold, and each is *a* at $i = 0$.
+- Where a face holds, the composition is the side at $i = 1$. In a function type it composes the values, and in a path type the points, with the path's endpoints as two more sides.
 - Composition in a universe or in an inductive type has no rule, and does not compute where no face holds; so transport along a concatenation of paths of types does not compute either.
-- The concatenation of paths, `"pathTransitivity"`, is a composition: the lid of the square with the base `p`, the side `x` where `i == 0` and the side `q` where `i == 1`.
+- The concatenation of paths, `"pathTransitivity"`, is a composition: the lid of the square with the base $p$, the side $x$ where $i = 0$ and the side $q$ where $i = 1$.
 - [CubicalComposition]() must be given all three arguments.
 
 ## Basic Examples
 
-The concatenation of a path `p` from `x` to `y` and a path `q` from `y` to `z`: the composition with the base `p[i]`, the side `x` where `i == 0` and the side `q[j]` where `i == 1` is, as a function of `i`, a path from `x` to `z`:
+The concatenation of a path $p$ from $x$ to $y$ and a path $q$ from $y$ to $z$: the composition with the base $p(i)$, the side $x$ where $i = 0$ and the side $q(j)$ where $i = 1$ is, as a function of $i$, a path from $x$ to $z$:
 
 ```wl
 TypeTheoryType[
@@ -39,7 +39,7 @@ TypeTheoryType[
 
 ---
 
-Where a face holds, the composition is its side at 1: composing `x` along a path `q` from `x` to `z`, over the face 1, gives `z`:
+Where a face holds, the composition is its side at 1: composing $x$ along a path $q$ from $x$ to $z$, over the face 1, gives $z$:
 
 ```wl
 NormalForm[TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], x, z, Typed[q, Path[A, x, z]]} |-> CubicalComposition[A, j |-> {1 -> q[j]}, x], "Cubical"]]
@@ -59,7 +59,7 @@ TypeTheoryEnvironment["Cubical"]["pathTransitivity"]
 
 ## Scope
 
-With the side `p[j]` where `i == 0` and the constant side `x` where `i == 1`, over the base `x`, the composition reverses `p`, without the reversal of the interval:
+With the side $p(j)$ where $i = 0$ and the constant side $x$ where $i = 1$, over the base $x$, the composition reverses $p$, without the reversal of the interval:
 
 ```wl
 TypeTheoryType[
@@ -73,7 +73,7 @@ TypeTheoryType[
 
 ---
 
-A side may lie over a face that holds at both ends of `i`, `i == 0 || i == 1`: along a path `q` from `x` to `z`, the composition moves a loop `p` at `x` to a loop at `z`:
+A side may lie over a face that holds at both ends of $i$, $i = 0 \lor i = 1$: along a path $q$ from $x$ to $z$, the composition moves a loop $p$ at $x$ to a loop at $z$:
 
 ```wl
 TypeTheoryType[
@@ -87,7 +87,7 @@ TypeTheoryType[
 
 ---
 
-In a function type, a composition composes the values: applied to `b`, it is the composition of the values at `b`:
+In a function type, a composition composes the values: applied to $b$, it is the composition of the values at $b$:
 
 ```wl
 DefinitionallyEqualQ[
@@ -108,7 +108,7 @@ DefinitionallyEqualQ[
 
 ---
 
-In a path type, it composes the points, with the endpoints of the paths as two more sides, where `j == 0` and `j == 1`:
+In a path type, it composes the points, with the endpoints of the paths as two more sides, where $j = 0$ and $j = 1$:
 
 ```wl
 DefinitionallyEqualQ[
@@ -129,7 +129,7 @@ DefinitionallyEqualQ[
 
 ## Applications
 
-Composition fills squares: with the sides `x` where `i == 0`, `q[Min[j, k]]` where `i == 1` and `p[i]` where `j == 0`, the composition is a path, as `j` goes from 0 to 1, from `p` to the concatenation of `p` and `q`, through the paths from `x` to `q[j]`; at `j = 1` the face `j == 0` is [False]():
+Composition fills squares: with the sides $x$ where $i = 0$, $q(j \land k)$ where $i = 1$ and $p(i)$ where $j = 0$, the composition is a path, as $j$ goes from 0 to 1, from $p$ to the concatenation of $p$ and $q$, through the paths from $x$ to $q(j)$; at $j = 1$ the face $j = 0$ is [False]():
 
 ```wl
 TypeTheoryType[
@@ -153,7 +153,7 @@ TypeTheoryType["pathTransitivity"["pathFunctionExtensionality"[b |-> "negationIn
 
 ## Possible Issues
 
-A side must be the base at 0, where its face holds; the side `y` where `i == 0` is not `p[0]`, which is `x`:
+A side must be the base at 0, where its face holds; the side $y$ where $i = 0$ is not $p(0)$, which is $x$:
 
 ```wl
 TypeTheoryType[
@@ -166,7 +166,7 @@ TypeTheoryType[
 
 ---
 
-Two sides must agree where both their faces hold; two paths `q` and `r` from `x` to `z` over the same face need not:
+Two sides must agree where both their faces hold; two paths $q$ and $r$ from $x$ to $z$ over the same face need not:
 
 ```wl
 TypeTheoryType[

@@ -135,7 +135,7 @@ TypeTheoryType[DependentSum[TypeUniverse[1], A |-> A], "Cubical"]
 
 ## Applications
 
-A fiber of *f* over *y* is the dependent sum of the elements *x* with a path from `f[x]` to *y*:
+A fiber of $f$ over $y$ is the dependent sum of the elements $x$ with a path from $f(x)$ to $y$:
 
 ```wl
 TypeTheoryEnvironment["Cubical"][Fiber]

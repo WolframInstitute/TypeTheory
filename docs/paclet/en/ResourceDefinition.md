@@ -24,7 +24,7 @@ Links: ["[TypeTheory on GitHub: the source, the tests and the design notes](http
 - Declarations are inert constructors - [TypeTheoryAxiom](), [TypeTheoryDefinition](), [TypeTheoryTheorem](), [TypeTheoryInductiveType](), [TypeTheoryNaturalNumbers](), [TypeTheoryRewriteRule](), [TypeTheoryQuotients]() and [TypeTheoryCubical]() - that a small kernel checks when they are added to a [TypeTheoryEnvironment](). An environment is a value, a handle to a store of definitions, and every term and proof carries the environment it lives in; the one setting is the default environment, [$TypeTheoryEnvironment](), the prelude unless [SetTypeTheoryEnvironment]() sets another.
 - The kernel infers types, reduces terms, decides definitional equality (with eta for functions and structures, and proof irrelevance), checks inductive families for strict positivity and universe constraints, and generates their recursors.
 - [TypeTheoryProof]() and [TypeTheoryTactic]() build proofs step by step. Nothing a tactic does is trusted: the kernel checks the finished proof term.
-- The prelude has classical logic ([True](), [False](), [Not](), [And](), [Or](), [Exists]()), equality ([Equal]()), the natural numbers ([NonNegativeIntegers]()) with their arithmetic and order, so that literals are natural numbers, the Booleans, decisions, quotient types, pairs, sums, options and lists. It is the default environment unless [SetTypeTheoryEnvironment]() sets another.
+- The prelude has classical logic ([True](), [False](), [Not](), [And](), [Or](), [Exists]()), equality ([Equal]()), the natural numbers ([Naturals]()) with their arithmetic and order, so that literals are natural numbers, the Booleans, decisions, quotient types, pairs, sums, options and lists. It is the default environment unless [SetTypeTheoryEnvironment]() sets another.
 - Terms display as mathematics: `∀`, `∃`, `↦`, `⇒`, `∧`, `∨`, `¬`, universes as Prop, Type and Sort, and the natural numbers as `0` and `n + 1`.
 
 ## Usage
@@ -81,7 +81,7 @@ TypeTheoryEnvironment[{TypeTheoryTheorem[Wrong, 2 + 2 == 5, "equalityReflexivity
 
 ## Scope
 
-Prove `0 + n == n` by induction:
+Prove $0 + n = n$ by induction:
 
 ```wl
 proof = TypeTheoryProof[ForAll[{Typed[n, Naturals]}, 0 + n == n], {

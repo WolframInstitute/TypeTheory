@@ -48,7 +48,7 @@ TypeTheoryType[QuotientLift]
 
 ---
 
-A lift applied to a class computes to the function's value. Here the classes are those of the relation that relates any two numbers, and the constant function 7 respects it:
+A lift applied to a class computes to the function's value. Here the classes are those of the relation that relates any two numbers, and the constant function 7 respects it, by the reflexivity of 7:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[QuotientLift[
@@ -116,10 +116,10 @@ classes[ClassLift]
 
 ## Applications
 
-The natural numbers up to parity: a number's parity, true for an odd number, the relation of having the same parity, and the parity of a class, lifted from that of its numbers:
+The natural numbers up to parity, made the default environment: a number's parity, true for an odd number, the relation of having the same parity, and the parity of a class, lifted from that of its numbers. A proof `e` that two numbers are related is a proof that their parities are equal, which is what the lift needs:
 
 ```wl
-parity = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryDefinition[Parity, n |-> InductiveRecursor[Naturals][Booleans &, "false", {k, r} |-> "not"[r], n]],
     TypeTheoryDefinition[SameParity, {m, n} |-> Parity[m] == Parity[n]],
     TypeTheoryDefinition[ParityOfClass, Typed[c, QuotientType[SameParity]] |-> QuotientLift[Parity, {a, b, Typed[e, SameParity[a, b]]} |-> e, c]]
@@ -131,7 +131,7 @@ parity = TypeTheoryEnvironment[{
 The class of 7 is odd:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[ParityOfClass[QuotientIntroduction[SameParity, 7]], parity]]
+WeakHeadNormalForm[TypeTheoryTerm[ParityOfClass[QuotientIntroduction[SameParity, 7]]]]
 ```
 
 <!-- => true -->
@@ -139,7 +139,7 @@ WeakHeadNormalForm[TypeTheoryTerm[ParityOfClass[QuotientIntroduction[SameParity,
 The classes of 1 and 3 are not equal by computation:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[QuotientIntroduction[SameParity, 1], parity], TypeTheoryTerm[QuotientIntroduction[SameParity, 3], parity]]
+DefinitionallyEqualQ[TypeTheoryTerm[QuotientIntroduction[SameParity, 1]], TypeTheoryTerm[QuotientIntroduction[SameParity, 3]]]
 ```
 
 <!-- => False -->
@@ -147,10 +147,18 @@ DefinitionallyEqualQ[TypeTheoryTerm[QuotientIntroduction[SameParity, 1], parity]
 They are equal by `"quotientSoundness"`, since 1 and 3 have the same parity by computation:
 
 ```wl
-TypeTheoryProof[QuotientIntroduction[SameParity, 1] == QuotientIntroduction[SameParity, 3], parity, {"Apply"["quotientSoundness"], "Reflexivity"}]
+TypeTheoryProof[QuotientIntroduction[SameParity, 1] == QuotientIntroduction[SameParity, 3], {"Apply"["quotientSoundness"], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
 
 ---
 

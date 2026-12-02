@@ -14,10 +14,10 @@ In cubical type theory a path is a function from an interval, and univalence, an
 
 ## The Cubical Environment
 
-The environment, read from the file saved with the paclet the first time it is asked for:
+[SetTypeTheoryEnvironment]() makes the environment, read from the file saved with the paclet the first time it is asked for, the default, so the terms below need not name it:
 
 ```wl
-cubical = TypeTheoryEnvironment["Cubical"]
+SetTypeTheoryEnvironment["Cubical"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 34 constants -->
@@ -25,7 +25,7 @@ cubical = TypeTheoryEnvironment["Cubical"]
 Its rules are cubical, Martin-Löf type theory with the primitives, and have no Prop, whose proof irrelevance would contradict univalence:
 
 ```wl
-Information[cubical, "Rules"]["Name"]
+Information[$TypeTheoryEnvironment, "Rules"]["Name"]
 ```
 
 <!-- => "CubicalTypeTheory" -->
@@ -33,17 +33,17 @@ Information[cubical, "Rules"]["Name"]
 It has no axioms:
 
 ```wl
-Information[cubical, "Axioms"]
+Information[$TypeTheoryEnvironment, "Axioms"]
 ```
 
 <!-- => {} -->
 
 ## Paths Are Functions of the Interval
 
-A path from `x` to `y` is a function of an element of the interval, `Interval`, whose values at 0 and 1 are `x` and `y`. A constant function is a path:
+A path from $x$ to $y$ is a function of an element of the interval, `Interval`, whose values at 0 and 1 are $x$ and $y$. A constant function is a path:
 
 ```wl
-TypeTheoryType[Typed[i, Interval] |-> "true", cubical]
+TypeTheoryType[Typed[i, Interval] |-> "true"]
 ```
 
 <!-- => true ≡ true -->
@@ -52,19 +52,19 @@ Its type is a path type, `Path[A, x, y]`, between its values at the endpoints. A
 
 ```wl
 DefinitionallyEqualQ[
-    TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], x, y, Typed[p, Path[A, x, y]]} |-> p[0], cubical],
-    TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], x, y, Typed[p, Path[A, x, y]]} |-> x, cubical]
+    TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], x, y, Typed[p, Path[A, x, y]]} |-> p[0]],
+    TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], x, y, Typed[p, Path[A, x, y]]} |-> x]
 ]
 ```
 
 <!-- => True -->
 
-The interval is a De Morgan algebra: [Min](), [Max]() and `1 - i` are its meet, join and reversal, and two of its elements are equal when their normal forms are. So `Min[i, Max[i, j]]` is `i`:
+The interval is a De Morgan algebra: [Min](), [Max]() and $1 - i$ are its meet, join and reversal, and two of its elements are equal when their normal forms are. So $\min(i, \max(i, j)) = i$:
 
 ```wl
 DefinitionallyEqualQ[
-    TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], x, Typed[p, Path[A, x, x]], Typed[i, Interval], Typed[j, Interval]} |-> p[Min[i, Max[i, j]]], cubical],
-    TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], x, Typed[p, Path[A, x, x]], Typed[i, Interval], Typed[j, Interval]} |-> p[i], cubical]
+    TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], x, Typed[p, Path[A, x, x]], Typed[i, Interval], Typed[j, Interval]} |-> p[Min[i, Max[i, j]]]],
+    TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], x, Typed[p, Path[A, x, x]], Typed[i, Interval], Typed[j, Interval]} |-> p[i]]
 ]
 ```
 
@@ -73,7 +73,7 @@ DefinitionallyEqualQ[
 The path reversed is the function of `i` that is `p[1 - i]`, `"pathSymmetry"`:
 
 ```wl
-cubical["pathSymmetry"]
+$TypeTheoryEnvironment["pathSymmetry"]
 ```
 
 <!-- => definition pathSymmetry : ∀_{A∶Type u} ∀_{x∶A} ∀_{y∶A} x≡y→y≡x := {A∶Type u} {x∶A} {y∶A} (p∶x≡y) (i∶Interval)↦p[~i] -->
@@ -81,7 +81,7 @@ cubical["pathSymmetry"]
 Function extensionality is a term: a path between functions is a function of the interval into functions, `"pathFunctionExtensionality"`:
 
 ```wl
-cubical["pathFunctionExtensionality"]
+$TypeTheoryEnvironment["pathFunctionExtensionality"]
 ```
 
 <!-- => definition pathFunctionExtensionality : ∀_{A∶Type u} ∀_{B∶Type v} ∀_{f∶A→B} ∀_{g∶A→B} (∀_x∶A f[x]≡g[x])→f≡g := {A∶Type u} {B∶Type v} {f∶A→B} {g∶A→B} (h∶∀_x∶A f[x]≡g[x]) (i∶Interval) (x∶A)↦h[x,i] -->
@@ -90,8 +90,8 @@ At 0 it is the first function, by computation. The path from `"not"["not"[b]]` t
 
 ```wl
 DefinitionallyEqualQ[
-    TypeTheoryTerm["pathFunctionExtensionality"[b |-> "negationInvolution"[b]][0], cubical],
-    TypeTheoryTerm[b |-> "not"["not"[b]], cubical]
+    TypeTheoryTerm["pathFunctionExtensionality"[b |-> "negationInvolution"[b]][0]],
+    TypeTheoryTerm[b |-> "not"["not"[b]]]
 ]
 ```
 
@@ -102,7 +102,7 @@ DefinitionallyEqualQ[
 [CubicalTransport]() carries an element along a line of types, a function of the interval into a universe. It computes by the type: here it carries `"not"` along the constant line of functions of Booleans, and applies it:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[CubicalTransport[i |-> TypeSpecifier[{Booleans} -> Booleans], 0, "not"]["true"], cubical]]
+WeakHeadNormalForm[TypeTheoryTerm[CubicalTransport[i |-> TypeSpecifier[{Booleans} -> Booleans], 0, "not"]["true"]]]
 ```
 
 <!-- => false -->
@@ -110,7 +110,7 @@ WeakHeadNormalForm[TypeTheoryTerm[CubicalTransport[i |-> TypeSpecifier[{Booleans
 Its second argument is a face where the line must be constant, and where the transport is the element itself. A path of types need not be constant where `1` holds, everywhere:
 
 ```wl
-TypeTheoryType[Typed[p, Path[TypeUniverse[1], Booleans, Booleans]] |-> CubicalTransport[p, 1, "true"], cubical]
+TypeTheoryType[Typed[p, Path[TypeUniverse[1], Booleans, Booleans]] |-> CubicalTransport[p, 1, "true"]]
 ```
 
 <!-- => Failure["TransportNotConstant", ...] -->
@@ -118,7 +118,7 @@ TypeTheoryType[Typed[p, Path[TypeUniverse[1], Booleans, Booleans]] |-> CubicalTr
 Path induction transports along the path's connection, the function of `i` and `j` that is `p[Min[i, j]]`, `"pathInduction"`:
 
 ```wl
-cubical["pathInduction"]
+$TypeTheoryEnvironment["pathInduction"]
 ```
 
 <!-- => definition pathInduction : ∀_{A∶Type u} ∀_{x∶A} ∀_P∶∀_y∶A x≡y→Type v P[x,(i∶Interval)↦x]→∀_{y∶A} ∀_p∶x≡y P[y,p] := {A∶Type u} {x∶A} (P∶∀_y∶A x≡y→Type v) (d∶P[x,(i∶Interval)↦x]) {y∶A} (p∶x≡y)↦CubicalTransport[(i∶Interval)↦P[p[i],(j∶Interval)↦p[i∧j]],0,d] -->
@@ -126,7 +126,7 @@ cubical["pathInduction"]
 [CubicalComposition]() fills an open box: given its base and its sides over faces, it gives the lid. The concatenation of two paths composes along the second, `"pathTransitivity"`:
 
 ```wl
-cubical["pathTransitivity"]
+$TypeTheoryEnvironment["pathTransitivity"]
 ```
 
 <!-- => definition pathTransitivity : ∀_{A∶Type u} ∀_{x∶A} ∀_{y∶A} ∀_{z∶A} x≡y→y≡z→x≡z := {A∶Type u} {x∶A} {y∶A} {z∶A} (p∶x≡y) (q∶y≡z) (i∶Interval)↦CubicalComposition[A,(j∶Interval)↦{i == 0->x,i == 1->q[j]},p[i]] -->
@@ -134,7 +134,7 @@ cubical["pathTransitivity"]
 A composition is its side at 1 where a face holds:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[CubicalComposition[Booleans, j |-> {1 -> "true"}, "true"], cubical]]
+WeakHeadNormalForm[TypeTheoryTerm[CubicalComposition[Booleans, j |-> {1 -> "true"}, "true"]]]
 ```
 
 <!-- => true -->
@@ -144,7 +144,7 @@ WeakHeadNormalForm[TypeTheoryTerm[CubicalComposition[Booleans, j |-> {1 -> "true
 An equivalence is a function whose fibers are contractible, [Equivalence]():
 
 ```wl
-cubical[Equivalence]
+$TypeTheoryEnvironment[Equivalence]
 ```
 
 <!-- => definition Equivalence : Type u → Type u → Type u := (A ∶ Type u) (B ∶ Type u) ↦ Σ_f∶A → B IsEquivalence[f] -->
@@ -152,7 +152,7 @@ cubical[Equivalence]
 A [GlueType]() over `B` is, where each face of its system holds, a type glued to `B` along an equivalence. Univalence, `"equivalenceToPath"`, is the line of Glue types over `B` that is `A` at 0, glued along the equivalence `e`, and `B` at 1, glued along the identity:
 
 ```wl
-cubical["equivalenceToPath"]
+$TypeTheoryEnvironment["equivalenceToPath"]
 ```
 
 <!-- => definition equivalenceToPath : ∀_{A∶Type u} ∀_{B∶Type u} Equivalence[A,B]→A≡B := {A∶Type u} {B∶Type u} (e∶Equivalence[A,B]) (i∶Interval)↦GlueType[B,{i == 0->〈A,e〉,i == 1->〈B,identityEquivalence[B]〉}] -->
@@ -160,7 +160,7 @@ cubical["equivalenceToPath"]
 Transport along it applies the equivalence. Negation is an equivalence of the Booleans, `"negationEquivalence"`, made from the isomorphism it is with itself by `"isomorphismEquivalence"`:
 
 ```wl
-transported = TypeTheoryTerm[CubicalTransport["equivalenceToPath"["negationEquivalence"], 0, "true"], cubical]
+transported = TypeTheoryTerm[CubicalTransport["equivalenceToPath"["negationEquivalence"], 0, "true"]]
 ```
 
 <!-- => CubicalTransport[equivalenceToPath[negationEquivalence], 0, true] -->
@@ -190,7 +190,15 @@ A transport or a composition that no rule covers does not compute, which loses c
 The constructors, the operations on paths and the equivalences of the cubical environment are constants named by strings, as `"pathSymmetry"` and `"equivalenceToPath"` are, since a path is a term, not a proof of a proposition:
 
 ```wl
-Select[Keys[TypeTheoryEnvironment["Cubical"]], StringQ]
+Select[Keys[$TypeTheoryEnvironment], StringQ]
 ```
 
 <!-- => {"dependentPair", "false", "true", "not", "pathSymmetry", "pathTransitivity", ...} -->
+
+[SetTypeTheoryEnvironment]() makes the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->

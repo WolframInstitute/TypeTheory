@@ -17,10 +17,10 @@ RelatedTutorials: [CubicalTypeTheory]
 ## Details & Options
 
 - The interval is a De Morgan algebra with [IntervalMeet](), [IntervalJoin]() and [IntervalReverse](). Two of its elements are equal when their normal forms are: irredundant joins of meets of variables and reversed variables, as [NormalForm]() writes them.
-- The join is commutative, associative and idempotent, and absorbs a meet, as `Max[i, Min[i, j]]` is `i`. 0 is its unit and 1 its zero.
-- It is not the join of a Boolean algebra: `Max[i, 1 - i]` is not 1.
-- For a path `p` from `x` to `y`, the function of `i` and `j` that is `p[Max[i, j]]` is a connection: a square whose side at `i = 0` is `p` and whose side at `i = 1` is the constant path at `y`.
-- Read as a face, <code>[IntervalJoin]()[*r*, *s*]</code> holds where either holds; a system may write it with [Or](), as `i == 0 || i == 1`, the face of both ends of `i`.
+- The join is commutative, associative and idempotent, and absorbs a meet, as $i \lor (i \land j) = i$. 0 is its unit and 1 its zero.
+- It is not the join of a Boolean algebra: $i \lor (1 - i)$ is not 1.
+- For a path $p$ from $x$ to $y$, the function of $i$ and $j$ that is $p(i \lor j)$ is a connection: a square whose side at $i = 0$ is $p$ and whose side at $i = 1$ is the constant path at $y$.
+- Read as a face, <code>[IntervalJoin]()[*r*, *s*]</code> holds where either holds; a system may write it with [Or](), as `i == 0 || i == 1`, the face of both ends of $i$.
 - It shows as `r ∨ s`.
 
 ## Basic Examples
@@ -45,7 +45,7 @@ NormalForm[TypeTheoryTerm[{Typed[i, Interval], Typed[j, Interval]} |-> Max[i, j]
 
 ---
 
-The join gives a connection: the function of `i` and `j` that is `p[Max[i, j]]` is a path, as `i` goes from 0 to 1, from `p` to the constant path at `y`, through the paths from `p[i]` to `y`:
+The join gives a connection: the function of $i$ and $j$ that is $p(i \lor j)$ is a path, as $i$ goes from 0 to 1, from $p$ to the constant path at $y$, through the paths from $p(i)$ to $y$:
 
 ```wl
 TypeTheoryType[{TypedImplicit[A, TypeUniverse[1]], x, y, Typed[p, Path[A, x, y]], Typed[i, Interval]} |-> Function[{Typed[j, Interval]}, p[Max[i, j]]], "Cubical"]
@@ -55,7 +55,7 @@ TypeTheoryType[{TypedImplicit[A, TypeUniverse[1]], x, y, Typed[p, Path[A, x, y]]
 
 ## Scope
 
-The join absorbs a meet, `Max[i, Min[i, j]]` is `i`, so a path at one is the path at the other:
+The join absorbs a meet, $i \lor (i \land j) = i$, so a path at one is the path at the other:
 
 ```wl
 DefinitionallyEqualQ[
@@ -91,7 +91,7 @@ DefinitionallyEqualQ[
 
 ---
 
-The face `Max[1 - i, i]` holds where `i` is 0 or 1, so a composition with one side over it is the end of that side at both ends of `i`. With the side a path `q` from `x` to `z`, the composition moves a loop `p` at `x` to a loop at `z`:
+The face $(1 - i) \lor i$ holds where $i$ is 0 or 1, so a composition with one side over it is the end of that side at both ends of $i$. With the side a path $q$ from $x$ to $z$, the composition moves a loop $p$ at $x$ to a loop at $z$:
 
 ```wl
 TypeTheoryType[Function[{TypedImplicit[A, TypeUniverse[1]], x, z, Typed[p, Path[A, x, x]], Typed[q, Path[A, x, z]]},
@@ -113,7 +113,7 @@ NormalForm[TypeTheoryTerm[{Typed[i, Interval], Typed[j, Interval]} |-> 1 - Max[i
 
 ## Possible Issues
 
-The interval is a De Morgan algebra, not a Boolean algebra: the join of an element and its reversal is not 1, so a path at `Max[i, 1 - i]` is not the path at 1:
+The interval is a De Morgan algebra, not a Boolean algebra: the join of an element and its reversal is not 1, so a path at $i \lor (1 - i)$ is not the path at 1:
 
 ```wl
 DefinitionallyEqualQ[

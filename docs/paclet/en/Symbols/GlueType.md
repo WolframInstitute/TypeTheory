@@ -19,7 +19,7 @@ RelatedTutorials: [CubicalTypeTheory]
 - A pair may be written as `{T, e}`, or with the constructor of the dependent sum, as <code>"dependentPair"[*T*, *e*]</code>.
 - An equivalence is a function with contractible fibers, the type the kernel writes with the dependent sum and paths; <code>[Equivalence]()[*T*, *A*]</code> is that type in the cubical environment. A function that is not an equivalence is refused.
 - Where a face holds, the Glue type is its glued type; where none holds, it is a type of its own over *A*. Any two pairs must agree where both their faces hold. A Glue type is in the universe of *A*.
-- Univalence, `"equivalenceToPath"`, is a line of Glue types over *B*: *A* glued along *e* where `i == 0`, and *B* along the identity where `i == 1`. It turns an equivalence into a path of types, and transport along it, [CubicalTransport](), applies the equivalence.
+- Univalence, `"equivalenceToPath"`, is a line of Glue types over *B*: *A* glued along *e* where $i = 0$, and *B* along the identity where $i = 1$. It turns an equivalence into a path of types, and transport along it, [CubicalTransport](), applies the equivalence.
 - [GlueIntroduction]() builds an element of a Glue type over an element of *A*, and [GlueElimination]() takes it to *A*.
 - [GlueType]() must be given both arguments.
 
@@ -75,7 +75,7 @@ WeakHeadNormalForm[TypeTheoryTerm[GlueType[Booleans, {1 -> "dependentPair"[Boole
 
 ---
 
-A line of Glue types written out, the Booleans glued along negation where `i == 0` and along the identity where `i == 1`, is a path of types:
+A line of Glue types written out, the Booleans glued along negation where $i = 0$ and along the identity where $i = 1$, is a path of types:
 
 ```wl
 TypeTheoryType[Typed[i, Interval] |-> GlueType[Booleans, {i == 0 -> {Booleans, "negationEquivalence"}, i == 1 -> {Booleans, "identityEquivalence"[Booleans]}}], "Cubical"]
@@ -85,7 +85,7 @@ TypeTheoryType[Typed[i, Interval] |-> GlueType[Booleans, {i == 0 -> {Booleans, "
 
 ---
 
-With the one face `i == 0`, the line ends in a Glue type glued nowhere, a type of its own:
+With the one face $i = 0$, the line ends in a Glue type glued nowhere, a type of its own:
 
 ```wl
 TypeTheoryType[Typed[i, Interval] |-> GlueType[Booleans, {i == 0 -> {Booleans, "negationEquivalence"}}], "Cubical"]
