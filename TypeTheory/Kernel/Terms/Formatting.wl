@@ -1437,8 +1437,12 @@ proofPanel[data_, form_] := Framed[
 	FrameMargins -> 8
 ]
 
-proofHeader[0, 0] := Style["Proof complete", Bold, StandardGreen]
-proofHeader[0, holes_Integer] := Row[{Style["Proof complete", Bold, StandardGreen], Style["  with " <> countText[holes, "hole"], StandardOrange]}]
+(* a finished proof reads as one with goals does, Proof in bold and its state in gray; a proof without holes has in
+   front the check mark of Wolfram's Success, lighter on a dark background. The whole header in StandardGreen and bold
+   was loud on either background. *)
+proofHeader[0, 0] := Row[{$proofCheck, Style["Proof", Bold], Style[" complete", StandardGray]}]
+proofHeader[0, holes_Integer] := Row[{Style["Proof", Bold], Style[" complete", StandardGray], Style[", with " <> countText[holes, "hole"], StandardOrange]}]
+$proofCheck = Style["\[Checkmark] ", LightDarkSwitched[RGBColor[0.36, 0.60, 0.38], RGBColor[0.50, 0.72, 0.55]]]
 proofHeader[goals_Integer, 0] := Row[{Style["Proof", Bold], Style["  " <> countText[goals, "goal"], StandardGray]}]
 proofHeader[goals_Integer, holes_Integer] := Row[{Style["Proof", Bold], Style["  " <> countText[goals, "goal"], StandardGray], Style[", " <> countText[holes, "hole"], StandardOrange]}]
 

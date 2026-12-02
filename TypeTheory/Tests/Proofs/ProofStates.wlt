@@ -285,6 +285,15 @@ VerificationTest[
 ]
 
 VerificationTest[
+	(* a finished proof reads Proof complete in the colors of a proof with goals, Proof in bold and complete in gray *)
+	With[{boxes = ToBoxes[TypeTheoryProof[2 + 2 == 4, prelude, {"Decide"}]]},
+		{! FreeQ[boxes, "\"Proof\""] && ! FreeQ[boxes, "\" complete\""], FreeQ[boxes, StandardGreen]}
+	],
+	{True, True},
+	TestID -> "A-finished-proof-reads-Proof-complete-in-no-green"
+]
+
+VerificationTest[
 	{
 		TypeTheoryCheck[TypeTheoryTerm["equalityReflexivity"[4], prelude], TypeTheoryTerm[2 + 2 == 4]][[1]],
 		TypeTheoryCheck[TypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]}]][[1]]

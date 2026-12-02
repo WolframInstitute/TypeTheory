@@ -28,6 +28,7 @@ Versions 0.65.1 to 0.70.0.
 ### Changed
 
 - **The code of `TypeTheoryDetermine`, `TypeTheoryAssumptions`, `TypeTheoryConsequences` and `TypeTheoryTermination` is split by component.** `Proofs/Superfunctions.wl`, 8,900 lines, is the area `Superfunctions/`: `Common` (proof states, core terms, the time budget, the trust gate), `Translation` (core terms and Wolfram Language expressions, the search of instances), the prover in `Prover`, `Booleans`, `Arithmetic`, `Saturation`, `Lemmas` and `Rewriting`, one file for each of `TypeTheoryDetermine`, `TypeTheoryAssumptions` and `TypeTheoryConsequences`, `Termination`, `RewriteTermination` and `LoopTermination` for `TypeTheoryTermination`, and `LLM`; the helpers that cross files are scoped, each with its usage message, and the tests are split the same way. Unused definitions are gone and the lasso proofs share their induction; the behavior is unchanged, and all of it stays outside `$trustedSources`.
+- **A finished proof is no longer shown in bold green (0.71.0).** Its header reads as one with goals does, Proof in bold and complete in gray, behind the muted check mark of Wolfram's `Success`, lighter on a dark background; a proof with holes keeps its count of holes in orange and no check mark (`Terms/Formatting.wl`, untrusted).
 
 ### Fixed
 
