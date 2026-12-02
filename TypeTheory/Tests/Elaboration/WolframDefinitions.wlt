@@ -225,6 +225,47 @@ VerificationTest[
 	TestID -> "Values-at-the-first-numbers-and-a-recursion-on-the-values-before-read-as-a-recursion-on-pairs"
 ]
 
+(* a recursion on n whose calls change the other arguments, as Pascal's rule calls b[n - 1, k - 1], is the recursion
+   whose result is a function of the other arguments: each computes as Wolfram does, Pascal's rule by definition, a call
+   in last position as an accumulator does, and a call nested in another's argument; an integer is compared by If, as
+   equal integers may be different pairs *)
+VerificationTest[
+	Block[{pascalRule, shiftedBy, doubledBy, nestedCall, integers = TypeTheoryEnvironment["Integers"]},
+		pascalRule[0, k_Integer] := If[k == 0, 1, 0];
+		pascalRule[n_Integer, k_Integer] /; n > 0 := pascalRule[n - 1, k - 1] + pascalRule[n - 1, k];
+		shiftedBy[n_Integer?NonNegative, k_Integer] := If[n == 0, k, shiftedBy[n - 1, k + 1]];
+		doubledBy[a_Integer, 0] := a;
+		doubledBy[a_Integer, n_Integer?Positive] := doubledBy[2 a, n - 1];
+		nestedCall[0, k_Integer] := k;
+		nestedCall[n_Integer?Positive, k_Integer] := nestedCall[n - 1, nestedCall[n - 1, k] + 1];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[
+				{
+					pascals = TypeTheoryEnvironment[integers, TypeTheoryFormalize[pascalRule, integers]],
+					shifts = TypeTheoryEnvironment[integers, TypeTheoryFormalize[shiftedBy, integers]],
+					doublings = TypeTheoryEnvironment[integers, TypeTheoryFormalize[doubledBy, integers]],
+					nesteds = TypeTheoryEnvironment[integers, TypeTheoryFormalize[nestedCall, integers]]
+				},
+				{
+					MatchQ[TypeTheoryType[TypeTheoryTerm[pascalRule, pascals]], TypeTheoryTerm[HoldPattern[NonNegativeIntegers -> Integers -> NonNegativeIntegers], _]],
+					Table[pascalRule[n, k], {n, 0, 5}, {k, -1, 6}] === Table[With[{n = n, k = k}, Replace[NormalForm[TypeTheoryTerm[pascalRule[n, k], pascals]], TypeTheoryTerm[value_, _] :> value]], {n, 0, 5}, {k, -1, 6}],
+					DefinitionallyEqualQ[
+						TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers], Typed[k, Integers]}, pascalRule[n + 1, k]], pascals],
+						TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers], Typed[k, Integers]}, pascalRule[n, k - 1] + pascalRule[n, k]], pascals]
+					],
+					NormalForm[TypeTheoryTerm[If[shiftedBy[5, -2] == 3, 1, 0], shifts]] === TypeTheoryTerm[1, shifts],
+					NormalForm[TypeTheoryTerm[If[doubledBy[3, 4] == 48, 1, 0], doublings]] === TypeTheoryTerm[1, doublings],
+					NormalForm[TypeTheoryTerm[If[nestedCall[3, 0] == 7, 1, 0], nesteds]] === TypeTheoryTerm[1, nesteds]
+				}
+			]
+		]
+	],
+	True | {True, True, True, True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "Recursion-on-a-natural-number-whose-calls-change-the-other-arguments-is-a-recursion-on-functions"
+]
+
 (* a built-in that is total on lists has a signature over their elements, Range : NonNegativeIntegers -> {...},
    and one that is partial, as First, a signature over Expressions *)
 VerificationTest[

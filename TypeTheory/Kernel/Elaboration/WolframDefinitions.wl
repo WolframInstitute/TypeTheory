@@ -486,11 +486,13 @@ conditional[HoldComplete[condition_], HoldComplete[then_], HoldComplete[otherwis
    {"ListRecursion", <|"Empty" -> HoldComplete[value], "Prepend" -> HoldComplete[value], "Head" -> HoldComplete[x],
    "Rest" -> HoldComplete[rest]|>, calls}, the prepend case's value naming the recursion's result recursionResult *)
 
-(* two definitions by recursion on a natural number, f[..., 0, ...] and f[..., n_, ...], the second calling f only on n - 1
-   with its other arguments as they are, perhaps with n an _Integer and a condition that every n >= 1 meets (see
-   successorGuardQ): {"NaturalRecursion", <|"Zero" -> HoldComplete[value], "Successor" -> HoldComplete[value], "Binders" ->
-   {binder, ...}, "Position" -> p|>, calls}, the successor case's value of predecessor, n being predecessor + 1, and of
-   recursionResult, the value at predecessor; the other arguments are the binders, by their names in the second *)
+(* two definitions by recursion on a natural number, f[..., 0, ...] and f[..., n_, ...], the second calling f only on n - 1,
+   perhaps with n an _Integer and a condition that every n >= 1 meets (see successorGuardQ): {"NaturalRecursion", <|"Zero"
+   -> HoldComplete[value], "Successor" -> HoldComplete[value], "Binders" -> {binder, ...}, "Position" -> p, "Varying" ->
+   varying|>, calls}, the successor case's value of predecessor, n being predecessor + 1, and of recursionResult, the value
+   at predecessor; the other arguments are the binders, by their names in the second. varying is False where the calls
+   keep the other arguments as they are, and True where one changes them, as Pascal's rule b[n - 1, k - 1], the
+   recursionResult then a function of the other arguments *)
 naturalRecursionTranslation[_, Except[{_, _}]] := None
 naturalRecursionTranslation[held_, definitions : {_, _}] := Catch[
 	Replace[SortBy[definitions, Function[definition, zeroPosition[definition] === None]], {
@@ -568,15 +570,28 @@ naturalRecursionReading[held_, position_Integer, parts_Association, zeroBody_, z
 				translatedCore[zeroBody, Association[KeyValueMap[Function[{q, local}, local -> If[q === position, HoldComplete[0], binder[q]["Symbol"]]], zeroLocals]]],
 				untranslatedCall
 			],
-			Block[{$naturalRecursion = <|"Self" -> fullName @@ held, "Local" -> parts["Locals"][position], "Position" -> position, "Others" -> KeyTake[parts["Locals"], others]|>},
-				Reap[translatedCore[successorBody, Association[Function[q, parts["Locals"][q] -> binder[q]["Symbol"]] /@ others]], untranslatedCall]
-			]
+			successorReading[held, parts, position, others, binder, successorBody]
 		},
-		{{zeroValue_HoldComplete, zeroCalls_}, {successorValue_HoldComplete, successorCalls_}} :> {
+		{{zeroValue_HoldComplete, zeroCalls_}, {successorValue_HoldComplete, successorCalls_, varying_}} :> {
 			"NaturalRecursion",
-			<|"Zero" -> zeroValue, "Successor" -> successorValue, "Binders" -> Values[binder], "Position" -> position|>,
+			<|"Zero" -> zeroValue, "Successor" -> successorValue, "Binders" -> Values[binder], "Position" -> position, "Varying" -> varying|>,
 			Join[Catenate[zeroCalls], Catenate[successorCalls]]
 		}
+	]
+]
+
+(* the successor case's value, its calls, and whether the recursion's result is a function of the other arguments: it
+   is where the case calls f on n - 1 with other arguments that are not as they are, as Pascal's rule calls b[n - 1, k - 1],
+   and then each call f[n - 1, e] is its value at e *)
+successorReading[held_, parts_Association, position_Integer, others_List, binder_Association, successorBody_] := With[
+	{
+		reading = Function[varying, Block[
+			{$naturalRecursion = <|"Self" -> fullName @@ held, "Local" -> parts["Locals"][position], "Position" -> position, "Others" -> KeyTake[parts["Locals"], others], "Varying" -> varying|>},
+			Append[Reap[translatedCore[successorBody, Association[Function[q, parts["Locals"][q] -> binder[q]["Symbol"]] /@ others]], untranslatedCall], varying]
+		]]
+	},
+	With[{fixed = reading[False]},
+		If[ others =!= {} && MemberQ[Catenate[Extract[fixed, 2]], held], reading[True], fixed ]
 	]
 ]
 
@@ -741,7 +756,7 @@ successorGuardQ[test_, locals_List, count_Integer] := naturalGuardQ[test, locals
 
 naturalRecursionReason = notRead[
 	"Recursion",
-	"Its definitions recur on a natural number, but other than f[0] and f[n] calling f on n - 1 with its other arguments as they are."
+	"Its definitions recur on a natural number, but other than f[0] and f[n] calling f only on n - 1."
 ]
 
 (* the position whose argument a definition's pattern gives as 0, or None *)
@@ -754,7 +769,33 @@ zeroPosition[_] := None
 $naturalRecursion = <||>
 
 (* the candidate values of a definition by recursion on a natural number, of the type "Type" gives, its argument at the
-   recursion's position NonNegativeIntegers, or of the type of its zero case, where that has no other argument *)
+   recursion's position NonNegativeIntegers, or of the type of its zero case, where that has no other argument. Where the
+   recursion's result is a function of the other arguments, its type is K1 -> ... -> B of the type given, the other
+   arguments of the types it gives them, or else the type of the zero case as a function of the other arguments, each
+   of which has a type *)
+naturalRecursionCandidates[_, type_HoldComplete, parts_] /; TrueQ[parts["Varying"]] := Replace[curriedParts[type, Length[parts["Binders"]]], {
+	{domains_List, resultType_HoldComplete} /; Extract[domains, parts["Position"]] === HoldComplete[NonNegativeIntegers] :> With[
+		{otherDomains = Delete[domains, parts["Position"]]},
+		{varyingRecursionValue[
+			parts,
+			Join @@ MapThread[typedBinder, {Delete[parts["Binders"], parts["Position"]], otherDomains}],
+			Fold[Function[{codomain, domain}, Replace[{domain, codomain}, {HoldComplete[a_], HoldComplete[b_]} :> HoldComplete[a -> b]]], resultType, Reverse[otherDomains]]
+		]}
+	],
+	_ :> {}
+}]
+naturalRecursionCandidates[environment_, None, parts_] /; TrueQ[parts["Varying"]] := With[{others = Delete[parts["Binders"], parts["Position"]]},
+	If[ AnyTrue[others, Function[binder, binder["Type"] === None]],
+		{},
+		With[{inner = Join @@ (binderSyntax /@ others)},
+			(* held, as TypeTheoryType elaborates the function it is given; a TypeTheoryTerm evaluated first is read as elaborated *)
+			Replace[{inner, parts["Zero"]}, {HoldComplete[binders___], HoldComplete[zero_]} :> Replace[Quiet[TypeTheoryType[TypeTheoryTerm[Function[{binders}, zero], environment]]], {
+				TypeTheoryTerm[motiveType_, ___] :> {varyingRecursionValue[parts, inner, HoldComplete[motiveType]]},
+				_ :> {}
+			}]]
+		]
+	]
+]
 naturalRecursionCandidates[_, type_HoldComplete, parts_] := Replace[curriedParts[type, Length[parts["Binders"]]], {
 	{domains_List, resultType_HoldComplete} /; domains[[parts["Position"]]] === HoldComplete[NonNegativeIntegers] :> {naturalRecursionValue[parts, resultType]},
 	_ :> {}
@@ -785,6 +826,29 @@ naturalRecursionValue[parts_, resultTypeHeld_HoldComplete] := Replace[
 		]
 	]
 ]
+
+(* the value of a recursion on a natural number whose result is a function of the other arguments, of the type
+   motiveType: at 0 the zero case as a function of them, at predecessor + 1 the successor case, and f at n and k... the
+   result at n applied to k... *)
+varyingRecursionValue[parts_, otherBinders_HoldComplete, motiveType_HoldComplete] := Replace[
+	{
+		parts["Zero"], parts["Successor"], motiveType, Join @@ (binderSyntax /@ parts["Binders"]), otherBinders,
+		Join @@ Map[Function[binder, binder["Symbol"]], Delete[parts["Binders"], parts["Position"]]]
+	},
+	{HoldComplete[zero_], HoldComplete[successor_], HoldComplete[m_], HoldComplete[binders___], HoldComplete[inner___], HoldComplete[arguments___]} :> HoldComplete[
+		Function[{binders},
+			InductiveRecursor[NonNegativeIntegers][
+				Function[{Typed[number, NonNegativeIntegers]}, m],
+				Function[{inner}, zero],
+				Function[{Typed[predecessor, NonNegativeIntegers], Typed[recursionResult, m]}, Function[{inner}, successor]],
+				naturalArgument
+			][arguments]
+		]
+	]
+]
+
+(* a binder's name with a type *)
+typedBinder[binder_Association, HoldComplete[type_]] := Replace[binder["Symbol"], HoldComplete[symbol_] :> HoldComplete[Typed[symbol, type]]]
 
 listRecursionTranslation[_, Except[{_, _}]] := None
 listRecursionTranslation[held_, definitions : {_, _}] := Catch[
@@ -996,6 +1060,12 @@ translatedCore[coreForm["Call"][self_String, {coreForm["Call"]["System`List", {c
 translatedCore[coreForm["Call"]["System`List", {coreForm["Local"][rest_String]}], _] /; rest === $recursion["Rest"] := $recursion["RestSymbol"]
 (* under a recursion on a natural number n, f[n - 1] is the recursion's result and n is predecessor + 1 *)
 translatedCore[coreForm["Call"][self_String, arguments_List], _] /; self === $naturalRecursion["Self"] && naturalRecursiveCallQ[arguments] := HoldComplete[recursionResult]
+(* where the result is a function of the other arguments, f[n - 1, e] is its value at e *)
+translatedCore[coreForm["Call"][self_String, arguments_List], locals_] /; self === $naturalRecursion["Self"] && TrueQ[$naturalRecursion["Varying"]] && predecessorCallQ[arguments] :=
+	Replace[
+		Join @@ Map[Function[argument, translatedCore[argument, locals]], Delete[arguments, $naturalRecursion["Position"]]],
+		HoldComplete[values___] :> HoldComplete[recursionResult[values]]
+	]
 translatedCore[coreForm["Local"][local_String], _] /; local === $naturalRecursion["Local"] := HoldComplete[predecessor + 1]
 (* under a recursion on the c values before n, f[n - j] is their part c - j and n is predecessor + c *)
 translatedCore[coreForm["Call"][self_String, arguments_List], _] /; self === $previousValues["Self"] && IntegerQ[previousValueIndex[arguments]] :=
@@ -1004,9 +1074,16 @@ translatedCore[coreForm["Local"][local_String], _] /; local === $previousValues[
 
 (* a call on n - 1 at the recursion's position, and on each other argument as it is *)
 naturalRecursiveCallQ[arguments_List] := And[
+	! TrueQ[$naturalRecursion["Varying"]],
+	predecessorCallQ[arguments],
+	AllTrue[Normal[$naturalRecursion["Others"]], Function[other, MatchQ[levelStripped[Extract[arguments, First[other]]], coreForm["Local"][Last[other]] | coreForm["Evaluated"][coreForm["Local"][Last[other]]]]]]
+]
+
+(* a call on n - 1 at the recursion's position, with as many arguments as f takes; a call in last position has its
+   arguments at a level *)
+predecessorCallQ[arguments_List] := And[
 	Length[arguments] === Length[$naturalRecursion["Others"]] + 1,
-	MatchQ[arguments[[$naturalRecursion["Position"]]], coreForm["Call"]["System`Plus", {coreForm["Local"][$naturalRecursion["Local"]], coreForm["Constant"][-1]}]],
-	AllTrue[Normal[$naturalRecursion["Others"]], Function[other, MatchQ[arguments[[First[other]]], coreForm["Local"][Last[other]] | coreForm["Evaluated"][coreForm["Local"][Last[other]]]]]]
+	MatchQ[levelStripped[Extract[arguments, $naturalRecursion["Position"]]], coreForm["Call"]["System`Plus", {coreForm["Local"][$naturalRecursion["Local"]], coreForm["Constant"][-1]}]]
 ]
 
 (* If in a body, its branches the last value of their steps; && and || lower to it, with True and False as branches *)

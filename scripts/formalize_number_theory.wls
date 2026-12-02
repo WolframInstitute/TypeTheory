@@ -68,6 +68,10 @@ environmentName = Replace[Rest[$ScriptCommandLine], {{name_String, ___} :> name,
 
 Print["in TypeTheoryEnvironment[\"", environmentName, "\"]"]
 
+(* the first formalization loads the compiler and builds the environment, near a minute on a slow machine, which is no
+   part of the time a definition has *)
+With[{name = environmentName}, TypeTheoryFormalize[dividesByMod, name]]
+
 (* "definition", "definition, untyped" where its arguments got no types, "axiom" with the reason the axiom's annotation
    gives, or the tag of a Failure; the environment's name goes in by With, as TypeTheoryFormalize holds its arguments *)
 SetAttributes[formalizationKind, HoldFirst]

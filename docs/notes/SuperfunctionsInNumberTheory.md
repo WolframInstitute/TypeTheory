@@ -740,3 +740,16 @@ prover began: the search of instances computes `fib` by its Wolfram definitions,
 every instance that ran out of its half second for its whole slice. It now stops at the third such instance in a row,
 and its `"Bound"` is the largest value it evaluated, as `TypeTheoryDetermine`'s page says, where it was the largest it
 would have tried.
+
+Other arguments that change, the end of E5. Pascal's rule calls `b[n - 1, k - 1]`, and the reading of a recursion on
+`n` took a call only with the other arguments as they are. Where the successor case calls `f` on `n - 1` with others
+changed, the recursion's value at `m` is now a function of the other arguments: `R(0) = λk. base(k)`, `R(m + 1) = λk.
+step(m, k, R(m))`, each call `f[n - 1, e]` read as `R(m)(e)` and `f[n, k]` as `R(n)(k)`. The motive is the type
+`"Type"` gives, or that of the case at 0 as a function of the other arguments, `ℤ → ℕ` for `If[k == 0, 1, 0]` with
+`k_Integer`, so `binomialByPascalGuarded` is `ℕ → ℤ → ℕ`, computes `Binomial` for `n <= 5` and `-1 <= k <= 6`, and is
+Pascal's rule by definition. The same reading takes an accumulator, `f[n - 1, 2 a]`, and a nested call, `f[n - 1, f[n - 1,
+k] + 1]`. A call in last position has its arguments at a level, `Level[1, n - 1]`, which the recursion did not see:
+such a call was not read even with the other arguments as they are. The formalization ledger reads 17 of 21 (`binomialByPascalGuarded` added);
+its first call loads the compiler and builds the environment, 48.7 s on the pod, which ran into the first definition's
+60 s, so the script now does it before it times anything. Left: `binomialByPascal`, whose case `b[n_, 0]` has a literal
+in the other argument, and E6.
