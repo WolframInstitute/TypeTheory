@@ -249,7 +249,7 @@ listElements[single_] := {single}
 (* Where a display may show the types of a term's parts (tooltipsWanted), the term read back keeps what each node of
    its syntax was delaborated from, a part of the core term and its local context ($readBackRecords): the display types
    those parts by the kernel's inference instead of elaborating the term again (Formatting.wl, readBackTrace). *)
-coreToTypeTheoryTerm[environment_, context_, term_] := If[ TrueQ[tooltipsWanted[]],
+coreToTypeTheoryTerm[environment_, context_, term_] := Block[{$readableEnvironment = environment}, If[ TrueQ[tooltipsWanted[]],
 	Block[{$delaborationRecord = <||>},
 		With[{held = heldFromSyntax[readableSyntax[delaborate[environment, context, term]]]},
 			rememberReadBack[environment, held, $delaborationRecord];
@@ -257,7 +257,7 @@ coreToTypeTheoryTerm[environment_, context_, term_] := If[ TrueQ[tooltipsWanted[
 		]
 	],
 	TypeTheoryTerm @@ Append[heldFromSyntax[readableSyntax[delaborate[environment, context, term]]], environment]
-]
+]]
 
 (* the record as delaboration made it, of the most recent terms only, so that it never outgrows a session's displays; a
    display reads it once by the nodes it shows (shownRecord), as many terms read back are never shown *)
@@ -294,7 +294,14 @@ recordedPart[{term_, context_}] := ReplaceAll[term, KeyValueMap[Function[{id, en
 readableSyntax[syntax : syntaxApplication[syntaxString["Prepend"], {_, _}]] /; literalListSyntaxQ[syntax] := syntaxHead[List, readableSyntax /@ literalListElements[syntax]]
 readableSyntax[syntaxApplication[syntaxString["Prepend"], {element_, rest_}]] := syntaxHead[Prepend, {readableSyntax[rest], readableSyntax[element]}]
 readableSyntax[syntaxString["{}"]] := syntaxHead[List, {}]
-readableSyntax[syntax : syntaxApplication[syntaxString["string"], {_}]] /; StringQ[stringOfSyntax[syntax]] := syntaxString[stringOfSyntax[syntax]]
+(* a string whose text names a constant of the environment it is read back in, as "zero", is ascribed Strings, which reads
+   back as the string and not as the constant *)
+readableSyntax[syntax : syntaxApplication[syntaxString["string"], {_}]] /; StringQ[stringOfSyntax[syntax]] := With[{text = stringOfSyntax[syntax]},
+	If[ environmentQ[$readableEnvironment] && constantDeclaredQ[$readableEnvironment, HoldComplete[text]],
+		syntaxHead[Typed, {syntaxString[text], syntaxSymbol[HoldComplete[Strings]]}],
+		syntaxString[text]
+	]
+]
 readableSyntax[syntax : syntaxApplication[syntaxString["Construct"], _]] /; expressionOfSyntax[syntax] =!= None := syntaxHead[Unevaluated, {expressionOfSyntax[syntax]}]
 readableSyntax[syntax : syntaxApplication[syntaxString["atom"], _]] /; expressionOfSyntax[syntax] =!= None := syntaxHead[Unevaluated, {expressionOfSyntax[syntax]}]
 readableSyntax[syntaxApplication[syntaxString["Construct"], {head_, sequence_}]] := syntaxHead[Construct, Prepend[readablePiece /@ constructedPieces[sequence], readableSyntax[head]]]
@@ -377,6 +384,8 @@ treeChildren[node_] := If[ AtomQ[node], {}, List @@ node]
 (* while a term is read back to be shown with the types of its parts, each node of the syntax is noted with the part of
    the core term it came from and that part's local context *)
 $delaborationRecord = None
+(* the environment a term is read back in, whose constants a string read back must not be taken for *)
+$readableEnvironment = None
 delaborate[environment_, context_, term_] := With[{syntax = delaborateCases[environment, context, term]},
 	If[AssociationQ[$delaborationRecord], $delaborationRecord[syntax] = Append[Lookup[$delaborationRecord, Key[syntax], {}], {term, context}]];
 	syntax

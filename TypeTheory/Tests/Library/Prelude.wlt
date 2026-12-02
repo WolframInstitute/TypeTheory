@@ -283,3 +283,21 @@ VerificationTest[
 	{True, True, True, "TypeMismatch", True, True, "ElaborationFailed"},
 	TestID -> "A-sum-is-written-as-alternatives-and-takes-either-side"
 ]
+
+(* a string that names a constant, where a string is expected and the constant is no string, is the string; read back, it
+   is ascribed Strings, so it reads back as the string again; on its own it is still the constant *)
+VerificationTest[
+	{
+		TypeTheoryType[TypeTheoryTerm[Typed["zero", Strings], prelude]],
+		TypeTheoryType[TypeTheoryTerm[Typed[{"zero", "one"}, {Strings}], prelude]],
+		With[{zero = NormalForm[TypeTheoryTerm[Typed["zero", Strings], prelude]]}, {zero, TypeTheoryType[zero]}],
+		TypeTheoryType[TypeTheoryTerm["zero", prelude]]
+	},
+	{
+		TypeTheoryTerm[Strings, prelude],
+		TypeTheoryTerm[{Strings}, prelude],
+		{TypeTheoryTerm[Typed["zero", Strings], prelude], TypeTheoryTerm[Strings, prelude]},
+		TypeTheoryTerm[NonNegativeIntegers, prelude]
+	},
+	TestID -> "A-string-that-names-a-constant-is-the-string-where-a-string-is-expected"
+]

@@ -1102,6 +1102,10 @@ matchFunctionExpectedQ[expected_] := expected =!= None && constantDeclaredQ[$ela
 ]
 
 unnamedStringQ[text_String] := ! constantDeclaredQ[$elaborationEnvironment, HoldComplete[text]] && ! KeyExistsQ[$elaborationScope, HoldComplete[text]]
+namedStringQ[text_String] := constantDeclaredQ[$elaborationEnvironment, HoldComplete[text]] && ! KeyExistsQ[$elaborationScope, HoldComplete[text]]
+(* the type is Strings itself, where strings are lists of codes, and not a type still undecided *)
+stringsTypeQ[expected_] := expected =!= None && constantDeclaredQ[$elaborationEnvironment, HoldComplete["string"]] &&
+	MatchQ[weakHeadNormalForm[$elaborationEnvironment, $elaborationContext, instantiateMetavariables[expected]], constantReference[HoldComplete[Strings], _]]
 unnamedSymbolQ[held : HoldComplete[symbol_Symbol]] := And[
 	! KeyExistsQ[$elaborationScope, held], ! constantDeclaredQ[$elaborationEnvironment, held], ! overloadedNameQ[$elaborationEnvironment, held], ! storedValueQ[symbol]
 ]
@@ -1427,6 +1431,15 @@ undecidedLiteralQ[_, _] := False
 
 (* a term whose type does not unify with the one expected is coerced, if a chain of coercions applies; a path
    is a function of the interval *)
+(* a string that names a constant, where a string is expected and the constant does not fit, is the string: Typed["zero",
+   Strings] is the text "zero", as Typed["hello", Strings] is "hello"; the constant tried first is undone, with what it
+   left waiting *)
+checkAgainst[syntax : syntaxString[text_String], expected_] /; namedStringQ[text] && stringsTypeQ[expected] := Replace[
+	tried[With[{result = elaborateSyntax[syntax, expected]},
+		If[ attemptOrRestore[unify[Last[result], expected]], First[result], kernelFailure["NamedStringUnfit", "`1` names a constant that is no string.", {text}]]
+	]],
+	_Failure :> First[elaborateSyntax[stringLiteralSyntax[text], expected]]
+]
 checkAgainst[syntax_, expected_] := With[{result = elaborateSyntax[syntax, expected]},
 	With[{term = If[attemptOrRestore[unify[Last[result], expected] || pathAsFunctionQ[Last[result], expected]], First[result], coercedOrFail[result, expected, syntax]]},
 		synthesizePendingInstances[False];

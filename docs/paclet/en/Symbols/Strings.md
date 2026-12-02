@@ -17,8 +17,8 @@ RelatedTutorials: [Elaboration, TheWolframLanguage]
 ## Details & Options
 
 - [Strings]() is an inductive type of the prelude with one constructor, `"string"`, of the type `{ℕ} -> Strings`: a string is `"string"` of the list of its character codes, so two strings compare by computation.
-- A string literal `"abc"` that names no constant is that string where a string is expected, or where the type is still to be decided, as an element of a list. A literal that names a constant, as `"true"` does, is the constant. Where an expression is expected, a string is the expression, the atom `"stringAtom"` of the string, by a coercion.
-- A string on its own, where no type is expected, is the name of a constant; one that names none is refused, as a misspelled name would be. <code>[FromString]()["abc"]</code> is the string, even where `"abc"` names a constant, and so is <code>[Typed]()["abc", [Strings]()]</code> where it does not.
+- A string literal `"abc"` that names no constant is that string where a string is expected, or where the type is still to be decided, as an element of a list. A literal that names a constant, as `"true"` does, is the constant, except where [Strings]() is expected and the constant is no string: there the literal is the string, and a term that holds it shows it as <code>[Typed]()["true", [Strings]()]</code>. Where an expression is expected, a string is the expression, the atom `"stringAtom"` of the string, by a coercion.
+- A string on its own, where no type is expected, is the name of a constant; one that names none is refused, as a misspelled name would be. <code>[FromString]()["abc"]</code> is the string, even where `"abc"` names a constant, and so is <code>[Typed]()["abc", [Strings]()]</code>, unless `"abc"` names a constant that is a string.
 - A string that names no constant, applied to arguments, as `"abc"[1]`, is no term: it is taken for a misspelled constant.
 - [SameQ]() of two strings computes, and so does every match of a pattern against a string, such as a string literal on the left of a rule or `_String`.
 - [TypeTheoryFormalize]() declares a string function that a definition calls by its signature over [Strings](): [StringReverse]() and [ToUpperCase]() `Strings -> Strings`, [StringJoin]() `Strings -> Strings -> Strings`, [StringLength]() `Strings -> ℕ`, [Characters]() `Strings -> {Strings}` and [ToString]() `Expressions -> Strings`. They are axioms, which the Wolfram Language computes.
@@ -216,17 +216,17 @@ TypeTheoryType["true"]
 
 <!-- => 𝔹 -->
 
-So it is no string even where one is expected:
+Where a string is expected, the Boolean does not fit, so there the literal is the string:
 
 ```wl
 TypeTheoryType[Typed["true", Strings]]
 ```
 
-<!-- => Failure["TypeMismatch", ...] -->
+<!-- => Strings -->
 
 ---
 
-[FromString]() makes it the string:
+[FromString]() makes it the string wherever it is:
 
 ```wl
 TypeTheoryType[FromString["true"]]
