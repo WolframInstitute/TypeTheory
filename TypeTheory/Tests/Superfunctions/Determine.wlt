@@ -243,3 +243,34 @@ VerificationTest[
 	TestID -> "Determine-decides-a-statement-about-a-variable-of-a-subtype-by-its-element"
 ]
 
+VerificationTest[
+	(* an If whose condition the statement leaves open is split into its cases, the definition whose body it is unfolded
+	   first: where Not[x <= 3], which the prover holds as the reverse order 3 < x by the order's totality, clampAtThree[x]
+	   is 3, and where x <= 3 it is x; the If of largerOf[y, x] in a case of largerOf[x, y] is split again. A hypothesis
+	   that denies an order is its reverse in any statement, the prelude's too, and one of the integers' order, x >= 0
+	   unfolded to 0 <= x, by the library's "integerLessEqualTotality". *)
+	Block[{clampAtThree, largerOf, absoluteValue},
+		clampAtThree[x_Integer?NonNegative] := If[x <= 3, x, 3];
+		largerOf[x_Integer?NonNegative, y_Integer?NonNegative] := If[x <= y, y, x];
+		absoluteValue[x_Integer] := If[x >= 0, x, -x];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[clampAtThree, "NumberTheory"], TypeTheoryFormalize[largerOf, "NumberTheory"], TypeTheoryFormalize[absoluteValue, "NumberTheory"]]]},
+				Map[
+					Function[{result}, {result["Status"], theoremAcceptedQ[First[result["Proof"]]["Environment"], result["Proof"]]}],
+					{
+						TypeTheoryDetermine[ForAll[{x}, clampAtThree[x] <= 3], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{x}, clampAtThree[x] <= x], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{x, y}, largerOf[x, y] == largerOf[y, x]], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{x}, clampAtThree[x] <= 2], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{x}, Implies[Not[x <= 3], 3 <= x]], prelude, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{Typed[x, Integers]}, 0 <= absoluteValue[x]], read, TimeConstraint -> 30, ProgressReporting -> False]
+					}
+				]
+			]
+		]
+	],
+	True | {{"Proved", True}, {"Proved", True}, {"Proved", True}, {"Refuted", True}, {"Proved", True}, {"Proved", True}},
+	SameTest -> MatchQ,
+	TestID -> "Determine-proves-a-statement-about-a-definition-by-If-by-its-cases"
+]

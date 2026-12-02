@@ -30,6 +30,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, $x \le y$ or $x < y$, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at $k + 1$.
 - A definition that recurses on a natural number and that no theorem of the environment is about, as a sum that [TypeTheoryFormalize]() reads from [Sum](), gives its equations, <code>*c*[*x*, 0] == *z*</code> and <code>*c*[*x*, *m* + 1] == *s*[*m*, *c*[*x*, *m*]]</code>, read off by unfolding the definition and proved by computation: the search has them as theorems, and the proof it finds has their proofs in their place, checked again in the environment. A definition from the *k* values before, as the Fibonacci numbers, gives its values at $0, \ldots, k - 1$ and its recurrence, <code>*c*[*m* + 2] == *c*[*m* + 1] + *c*[*m*]</code>; where the search with them fails in half of the time, the statement of *n* is proved together with its instances at $n + 1, \ldots, n + k - 1$ by induction, whose step then has the recurrence at hand. Where the definition is of one natural number and computed by a Wolfram Language function, the closed form a polynomial of degree at most 4 fits to its values, or else <code>1 <= *c*[*n*]</code>, is conjectured and proved first, by induction, and the search has it as a theorem too.
 - A natural number is split into its cases $0$ and $q + 1$ where a definition or a power recurses on it, where it is the divisor of [Mod](), [Quotient]() or [Divisible](), whose theorems assume $1 \le s$, or where the target compares it with $0$. A predicate whose definition is an equation or an inequality, as <code>[Divisible]()[*n*, *m*]</code>, which is <code>[Mod]()[*n*, *m*] == 0</code>, is unfolded where the theorems do not meet it as written.
+- An [If]() whose condition the proposition leaves open, as <code>[If]()[x <= 3, x, 3]</code> in the definition that [TypeTheoryFormalize]() reads from `If[x <= 3, x, 3]`, computes to neither branch, so the proposition is split into two cases by the decision of the condition. The definition whose body is the [If]() is unfolded first. Each case has the condition or its negation as a hypothesis and the [If]() as the branch it takes, and a case with another such [If]() is split again. A hypothesis that denies an order, $\lnot (a \le b)$ or $\lnot (a < b)$, is used as the reverse order, $b < a$ or $b \le a$, by the totality of the order, $m \le n \lor n < m$, and the arithmetic then uses it: the prelude's `"lessEqualTotality"` for natural numbers, and `"integerLessEqualTotality"` for the integers of `"NumberTheory"`.
 - A variable of a subtype, as `m` of <code>[Typed]()[m, [Subtype]()[k |-> k > 0]]</code>, which [TypeTheoryFormalize]() reads from `m_Integer?Positive`, is a natural number with its condition as a hypothesis: the proof takes the variable apart into its element and the proof of the condition, and the search of instances tries the elements that meet the condition, a counterexample giving the element.
 - A variable bounded by a closed term, a natural number $k$ with $k \le m$ or $k < m$, or an integer $d$ with $l \le d \le m$, as [AllTrue]() and [AnyTrue]() over a [Range]() are read, is split into its values, at most 100: each case is decided by computation and the case past the bound refuted by it. A negated universal statement is proved by a value of the bound at which the statement is false, and an existential premise gives its witness first.
 - The integers' order, whose laws are not found forward, so that they do not fire at every inequality, is still a relation of facts: a theorem concluding it is found backward at the target, as $x \le y$ from $0 \le y - x$; a hypothesis $x \le y$ takes the theorems it is a premise of, as $0 \le y - x$; and a target $0 \le t$ meets a theorem $0 \le a b$ where $0 \le t_1$ and $0 \le t_2$ are known and $t_1 t_2$ is $t$ as a polynomial.
@@ -190,6 +191,47 @@ TypeTheoryDetermine[ForAll[{a, b, d}, Divisible[a, d] \[Implies] Divisible[a b, 
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_d∶ℕ Divisible[a, d] ⇒ Divisible[a b, d], "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+### Definitions by Cases
+
+A number clamped at $3$ and the larger of two numbers, as Wolfram Language code:
+
+```wl
+clampAtThree[x_Integer?NonNegative] := If[x <= 3, x, 3];
+largerOf[x_Integer?NonNegative, y_Integer?NonNegative] := If[x <= y, y, x]
+```
+
+[TypeTheoryFormalize]() reads each [If]() by the decision of its condition, and the default environment is extended with both:
+
+```wl
+SetTypeTheoryEnvironment[Join[TypeTheoryFormalize[clampAtThree], TypeTheoryFormalize[largerOf]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The condition $x \le 3$ is open, so the [If]() computes to neither branch, and [TypeTheoryDetermine]() splits the statement into its two cases. Where $x \le 3$, `clampAtThree[x]` is $x$. Where $\lnot (x \le 3)$, it is $3$, and the hypothesis is used as the reverse order $3 < x$, which gives $3 \le x$. [TimeConstraint]() `-> 30` gives the search 30 seconds:
+
+```wl
+TypeTheoryDetermine[ForAll[{x}, clampAtThree[x] <= x], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℕ clampAtThree[x] <= x, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+Each case of the [If]() in `largerOf[x, y]` has the [If]() of `largerOf[y, x]`, whose condition $y \le x$ is still open, so each is split again. In the case $x \le y$ and $y \le x$, both sides are equal because $x = y$:
+
+```wl
+TypeTheoryDetermine[ForAll[{x, y}, largerOf[x, y] == largerOf[y, x]], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℕ ∀_y∶ℕ largerOf[x, y] == largerOf[y, x], "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 Set the prelude back as the default:
 

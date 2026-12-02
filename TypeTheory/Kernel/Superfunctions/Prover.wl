@@ -363,8 +363,250 @@ otherPredicateQ[environment_, term_, head_] := MatchQ[term, _application] && Wit
 ]
 
 (* the proof of the statement whose term proves another statement equal to it by computation *)
-convertedProof[environment_, coreStatement_, universeParameters_List, proof_TypeTheoryProof] := With[{state = First[newProofState[environment, coreStatement, universeParameters]]},
-	verifyProofInKernel[environment, coreStatement, universeParameters, proofState @ solveGoal[state, First[state["Goals"]], completedProofTerm[proof], {}]]
+convertedProof[environment_, coreStatement_, universeParameters_List, proof_TypeTheoryProof] := termProof[environment, coreStatement, universeParameters, completedProofTerm[proof]]
+
+(* the proof of the statement by the proof term, checked by the kernel *)
+termProof[environment_, coreStatement_, universeParameters_List, term_] := With[{state = First[newProofState[environment, coreStatement, universeParameters]]},
+	verifyProofInKernel[environment, coreStatement, universeParameters, proofState @ solveGoal[state, First[state["Goals"]], term, {}]]
+]
+
+(* The statement split on the decision of an If whose condition it leaves open, as clampAtThree[x] <= 3 is where
+   clampAtThree[x] := If[x <= 3, x, 3]. Each If[c, a, b] of the decision d that elaboration found for c is b where Not[c]
+   holds and a where c does, and the whole prover proves each case, the first in half of the time. An application of a
+   definition whose body is an If is unfolded first, so that the split meets its If; a case with another open condition
+   is split again, three deep at most. The proof, checked by the kernel, is
+   λ x ... InductiveRecursor[Decidable][c, λ t. S[t], λ h. case[x, ..., h], λ h. case[x, ..., h], d], where S[d] is the
+   statement past its variables. *)
+ifSplitProof[environment_, coreStatement_, universeParameters_List, timeLimit_] := With[
+	{
+		split = If[ $ifSplitDepth < 3 && constantDeclaredQ[environment, HoldComplete[Decidable]] && TrueQ[rulesSetting[environment, "Prop"]], openCondition[environment, coreStatement], None ],
+		deadline = AbsoluteTime[] + timeLimit
+	},
+	If[ split === None,
+		Failure["NoOpenCondition", <||>],
+		With[{falseMinor = conditionCaseMinor[environment, split, HoldComplete["decidableFalse"], coreNegation[environment, split["Condition"]], universeParameters, timeLimit / 2]},
+			If[ FailureQ[falseMinor],
+				falseMinor,
+				With[{trueMinor = conditionCaseMinor[environment, split, HoldComplete["decidableTrue"], split["Condition"], universeParameters, Max[deadline - AbsoluteTime[], 0.5]]},
+					If[ FailureQ[trueMinor],
+						trueMinor,
+						termProof[environment, coreStatement, universeParameters, makeLambda[split["Context"], split["Variables"], makeApplication[
+							recursorInto[environment, HoldComplete[Decidable], split["Context"], split["Body"]],
+							{split["Condition"], decisionMotive[environment, split], falseMinor, trueMinor, split["Decision"]}
+						]]]
+					]
+				]
+			]
+		]
+	]
+]
+
+(* the depth of the splits on a condition the prover is in *)
+$ifSplitDepth = 0
+
+(* The statement opened at its variables, up to its first hypothesis, with each application of a definition whose body is
+   an If unfolded, and its first If whose decision does not compute: <|"Context", "Variables", "Body", "Condition",
+   "Decision"|>, or None where it has no such If *)
+openCondition[environment_, statement_] := With[{opened = bindersOpened[statement, Function[{context, domain}, dataTypeQ[environment, context, domain]]]},
+	With[{body = ifsExposed[environment, opened["Remainder"]]},
+		Replace[
+			FirstCase[body, term_application /; openIfQ[environment, opened["Context"], term] :> Take[ifParts[term], 2], None, {0, Infinity}],
+			{condition_, decision_} :> <|"Context" -> opened["Context"], "Variables" -> opened["Variables"], "Body" -> body, "Condition" -> condition, "Decision" -> decision|>
+		]
+	]
+]
+
+(* the statement opened at its leading binders while test[context, domain] holds of the next: <|"Context", "Variables",
+   "Remainder"|>. Its names are its own, since the pattern variables of a rule rewrite the parameters of a Function test
+   that has the same names. *)
+bindersOpened[statement_, test_] := Module[{openedContext = <||>, openedIds = {}, openedType = statement},
+	While[MatchQ[openedType, dependentFunctionType[_, openedDomain_, _, _] /; test[openedContext, openedDomain]],
+		Replace[openedType, dependentFunctionType[openedName_, openedDomain_, openedCodomain_, openedBinder_] :> With[{openedId = freshFreeVariable[]},
+			openedContext = extendContext[openedContext, openedId, openedName, openedDomain, openedBinder];
+			openedIds = Append[openedIds, openedId];
+			openedType = instantiateBoundVariable[openedCodomain, freeVariable[openedId]]
+		]]
+	];
+	<|"Context" -> openedContext, "Variables" -> openedIds, "Remainder" -> openedType|>
+]
+
+(* whether type is a type of data, no proposition *)
+dataTypeQ[environment_, context_, type_] := MatchQ[Quiet[catchKernelFailure[sortLevel[environment, context, type]]], level : Except[_Failure] /; ! levelEquivalentQ[level, 0]]
+
+(* term with each application of a definition whose body is an If, as clampAtThree[x], unfolded to that If. The heads of
+   terms hold their arguments, so a replacement is evaluated as the rule matches, not where it is put. *)
+ifsExposed[environment_, term_] := ReplaceAll[term, atom_application :> With[{exposed = exposedIf[environment, atom]}, exposed /; exposed =!= None]]
+
+(* the If an application of a definition unfolds to, one definition deep, or None *)
+exposedIf[environment_, atom_] := If[
+	looseBoundRange[atom] == 0 && MatchQ[First[applicationSpine[atom]], constantReference[name_, _] /; name =!= HoldComplete[If] && ! MemberQ[$arithmeticHeads, name]],
+	With[{once = Quiet[catchKernelFailure[unfoldedOnce[environment, atom]]]}, If[ ifParts[once] === None, None, once ]],
+	None
+]
+
+(* {condition, decision, a, b} of If[condition, a, b] by its decision, or None for a term that is no If *)
+ifParts[application[application[application[application[application[constantReference[HoldComplete[If], _], _], condition_], decision_], a_], b_]] := {condition, decision, a, b}
+ifParts[_] := None
+
+(* whether term is an If whose decision is no decision computed, of a condition the statement leaves open *)
+openIfQ[environment_, context_, term_] := Replace[ifParts[term], {
+	{_, decision_, _, _} :> looseBoundRange[term] == 0 && ! decidedQ[Quiet[catchKernelFailure[weakHeadNormalForm[environment, context, decision]]]],
+	None -> False
+}]
+
+decidedQ[decision_] := MatchQ[decision, _application] && MatchQ[First[applicationSpine[decision]], constantReference[HoldComplete["decidableFalse" | "decidableTrue"], _]]
+
+(* term with each If whose decision is "decidableFalse"[c, h] or "decidableTrue"[c, h] computed to its branch *)
+ifsComputed[term_] := ReplaceRepeated[term, atom_application :> With[{branch = decidedBranch[atom]}, branch /; branch =!= None]]
+
+decidedBranch[term_] := Replace[ifParts[term], {
+	{_, decision_, a_, _} /; MatchQ[decision, _application] && MatchQ[First[applicationSpine[decision]], constantReference[HoldComplete["decidableTrue"], _]] :> a,
+	{_, decision_, _, b_} /; MatchQ[decision, _application] && MatchQ[First[applicationSpine[decision]], constantReference[HoldComplete["decidableFalse"], _]] :> b,
+	_ -> None
+}]
+
+(* The minor premise of the decision's recursor for the constructor of a decision by the proof h of the hypothesis,
+   Not[c] or c: λ h. p[x, ..., h], p the prover's proof of the case, the statement with the decision that constructor's
+   and each If of it computed to its branch; a Failure where the prover finds none in the time *)
+conditionCaseMinor[environment_, split_Association, constructor_HoldComplete, hypothesis_, universeParameters_List, timeLimit_] := With[
+	{id = freshFreeVariable[]},
+	With[
+		{
+			context = extendContext[split["Context"], id, HoldComplete["condition"], hypothesis, "Explicit"],
+			case = ifsComputed[ReplaceAll[split["Body"], split["Decision"] -> makeApplication[coreConstant[constructor], {split["Condition"], freeVariable[id]}]]]
+		},
+		Replace[
+			Block[{$ifSplitDepth = $ifSplitDepth + 1}, enhancedProveCore[environment, makeDependentFunctionType[context, Append[split["Variables"], id], case], universeParameters, timeLimit]],
+			{
+				proof_TypeTheoryProof :> makeLambda[context, {id}, makeApplication[completedProofTerm[proof], Map[freeVariable, Append[split["Variables"], id]]]],
+				failure_ :> failure
+			}
+		]
+	]
+]
+
+(* λ t. S[t], the statement past its variables with the decision a variable t of Decidable[c] *)
+decisionMotive[environment_, split_Association] := With[{id = freshFreeVariable[]},
+	makeLambda[
+		extendContext[split["Context"], id, HoldComplete["decision"], makeApplication[coreConstant[HoldComplete[Decidable]], {split["Condition"]}], "Explicit"],
+		{id},
+		ReplaceAll[split["Body"], split["Decision"] -> freeVariable[id]]
+	]
+]
+
+(* the recursor of an inductive type with no universe parameters, Decidable, Or or False, into the sort of the type *)
+recursorInto[environment_, inductive_HoldComplete, context_, type_] := With[{name = recursorName[inductive]},
+	coreConstant[name, If[ TrueQ[constantRecord[environment, name]["EliminationUniverse"]], {sortLevel[environment, context, type]}, {} ]]
+]
+
+(* The statement with each hypothesis that denies an order, Not[a <= b] or Not[a < b], as the reverse order, b < a or
+   b <= a, which the arithmetic uses: the reverse is the disjunct that the hypothesis does not deny of a theorem of the
+   order's totality the environment declares, "lessEqualTotality" of the natural numbers, m <= n || n < m.
+   <|"Statement", "Proof" -> the function from a proof term of it to one of the statement|>, or None where no hypothesis
+   is so. *)
+negatedOrdersReversed[environment_, statement_] := With[{opened = bindersOpened[statement, Function[{context, domain}, True]]},
+	With[
+		{
+			reversals = Association[MapIndexed[
+				Function[{id, position}, id -> If[
+					FreeQ[{Map[Function[later, opened["Context"][later]["Type"]], Drop[opened["Variables"], First[position]]], opened["Remainder"]}, freeVariable[id]],
+					orderReversal[environment, opened["Context"], id],
+					None
+				]],
+				opened["Variables"]
+			]]
+		},
+		If[ AllTrue[Values[reversals], MatchQ[None]],
+			None,
+			<|
+				"Statement" -> makeDependentFunctionType[
+					Association[KeyValueMap[Function[{id, entry}, id -> Replace[reversals[id], {None -> entry, reversal_ :> Append[entry, "Type" -> reversal["Type"]]}]], opened["Context"]]],
+					opened["Variables"],
+					opened["Remainder"]
+				],
+				"Proof" -> Function[term, makeLambda[opened["Context"], opened["Variables"], makeApplication[
+					term,
+					Map[Function[id, Replace[reversals[id], {None :> freeVariable[id], reversal_ :> reversal["Proof"]}]], opened["Variables"]]
+				]]]
+			|>
+		]
+	]
+]
+
+(* <|"Type" -> the reverse order, "Proof" -> its proof from the hypothesis id|> where the hypothesis id of the context
+   denies an order that a disjunct of a totality theorem is, as written or one definition deep, as x >= 0 of the
+   integers is 0 <= x, or None. The proof eliminates the totality's instance: the disjunct denied gives False with the
+   hypothesis, the other is the reverse order. *)
+orderReversal[environment_, context_, id_] := Replace[context[id]["Type"], {
+	application[constantReference[HoldComplete[Not], _], written_application] :> FirstCase[
+		Tuples[{
+			Select[$totalityTheorems, Function[name, constantDeclaredQ[environment, name]]],
+			DeleteDuplicates[{written, Quiet[catchKernelFailure[unfoldedOnce[environment, written]]]}]
+		}],
+		{name_, denied : application[application[_, left_], right_]} :> With[
+			{
+				instance = SelectFirst[
+					Map[Function[arguments, {arguments, totalityInstance[environment, name, arguments]}], {{left, right}, {right, left}}],
+					Function[candidate, MatchQ[Last[candidate], {denied, _} | {_, denied}]],
+					None
+				]
+			},
+			reversalProof[environment, context, id, makeApplication[coreConstant[name], First[instance]], Last[instance], denied] /; instance =!= None
+		],
+		None
+	],
+	_ -> None
+}]
+
+(* the theorems of the totality of an order, ForAll[{m, n}, m <= n || n < m], of the natural numbers and of the integers *)
+$totalityTheorems = {HoldComplete["lessEqualTotality"], HoldComplete["integerLessEqualTotality"]}
+
+(* {left, right} of the disjunction a totality theorem states of the arguments, or None *)
+totalityInstance[environment_, name_HoldComplete, {first_, second_}] := Replace[
+	constantRecord[environment, name]["Type"],
+	{
+		dependentFunctionType[_, _, dependentFunctionType[_, _, body_, _], _] :> Replace[
+			instantiateBoundVariable[instantiateBoundVariable[body, second], first],
+			{application[application[constantReference[HoldComplete[Or], _], left_], right_] :> {left, right}, _ -> None}
+		],
+		_ -> None
+	}
+]
+
+(* <|"Type", "Proof"|> of the disjunct of the totality other than the one denied, by the elimination of the totality's
+   proof: the minor of the disjunct denied is False by the hypothesis, eliminated; the other is the disjunct itself *)
+reversalProof[environment_, context_, id_, totality_, {left_, right_}, denied_] := With[
+	{
+		reverse = If[ left === denied, right, left ],
+		disjunction = makeApplication[coreConstant[HoldComplete[Or]], {left, right}],
+		branch = freshFreeVariable[],
+		falsity = freshFreeVariable[]
+	},
+	With[
+		{
+			minor = Function[disjunct, With[{branchContext = extendContext[context, branch, HoldComplete["disjunct"], disjunct, "Explicit"]},
+				makeLambda[branchContext, {branch}, If[
+					disjunct === denied,
+					makeApplication[recursorInto[environment, HoldComplete[False], context, reverse], {
+						makeLambda[extendContext[branchContext, falsity, HoldComplete["falsity"], coreFalse[], "Explicit"], {falsity}, reverse],
+						makeApplication[freeVariable[id], {freeVariable[branch]}]
+					}],
+					freeVariable[branch]
+				]]
+			]]
+		},
+		<|
+			"Type" -> reverse,
+			"Proof" -> makeApplication[recursorInto[environment, HoldComplete[Or], context, reverse], {
+				left,
+				right,
+				With[{whole = freshFreeVariable[]}, makeLambda[extendContext[context, whole, HoldComplete["disjunction"], disjunction, "Explicit"], {whole}, reverse]],
+				minor[left],
+				minor[right],
+				totality
+			}]
+		|>
+	]
 ]
 
 (* True inside the prover's run on a statement with its predicates unfolded, which unfolds nothing again *)
@@ -385,6 +627,17 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 			]
 		]
 	]
+]
+
+(* A statement with a hypothesis that denies an order is proved with the reverse order in its place, which the arithmetic
+   uses, Not[x <= 3] as 3 < x, a case of an If among them; the proof of the statement gives the reverse order by the
+   order's totality *)
+enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLimit_ : 5] /; $definitionEquationsRead := With[
+	{reversed = Replace[Quiet[catchKernelFailure[negatedOrdersReversed[environment, coreStatement]]], _Failure -> None]},
+	Replace[
+		enhancedProveCore[environment, reversed["Statement"], universeParameters, timeLimit],
+		proof_TypeTheoryProof :> termProof[environment, coreStatement, universeParameters, reversed["Proof"][completedProofTerm[proof]]]
+	] /; reversed =!= None
 ]
 
 (* The lemmas a definition's values suggest, d c[n] == P[n] or 1 <= c[n], each proved with the definition's equations in
@@ -510,6 +763,13 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 			result = verifyProofInKernel[environment, coreStatement, universeParameters, Quiet @ catchKernelFailure[TypeTheoryTactic[Automatic][state]]];
 			If[! FailureQ[result], result,
 
+			(* 1a. The cases of an If whose condition the statement leaves open, as clampAtThree[x] <= 3 has where
+			   clampAtThree[x] := If[x <= 3, x, 3]: 3 <= 3 where 3 < x, x <= 3 where x <= 3. It comes early, in half of the
+			   time left, since what follows cannot compute such an If, and each case has the whole prover; it fails at once
+			   where the statement has no such If. *)
+			result = Quiet @ catchKernelFailure[ifSplitProof[environment, coreStatement, universeParameters, Max[0.5, (timeLimit - (AbsoluteTime[] - started)) / 2]]];
+			If[! FailureQ[result], result,
+
 			(* 1b. Instances of the environment's theorems at the statement's subterms as further hypotheses; it fails at
 			   once where no theorem's conclusion applies a head of the statement *)
 			result = Quiet @ catchKernelFailure[Block[{$saturationLocalLemmas = False}, lemmaSaturationProof[environment, coreStatement, universeParameters]]];
@@ -573,7 +833,7 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 				"MessageTemplate" -> "No kernel-verified proof was found for `1`.",
 				"MessageParameters" -> {coreToTypeTheoryTerm[environment, <||>, coreStatement]}
 			|>]
-			]]]]]]]]]]]]
+			]]]]]]]]]]]]]
 		],
 		timeLimit,
 		proofTimedOut[timeLimit]

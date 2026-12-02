@@ -765,3 +765,23 @@ where the environment has them, on which Wolfram's arithmetic is the integers': 
 computes as Wolfram does for `n <= 5` and `-1 <= k <= 6`. The ledger reads 18 of 21; the three left are E6's two and
 `sumOfSquares`, whose bound is an integer. Not read yet: a definition with a literal and no recursion, `f[x_, 0] := x;
 f[x_, y_] := x + y`, whose case at 0 mentions `x` and so has no type of its own.
+
+Definitions by `If`, in the prover. A definition read from `If[x <= 3, x, 3]` is `If` applied to the decision of
+`x <= 3` that elaboration found, `"lessEqualDecidable"[x, 3]`, which does not compute where `x` is a variable: every
+statement about `clampAtThree`, `largerOf` or `absoluteValue` was undetermined. `ifSplitProof` (Prover.wl, strategy 1a,
+after the portfolio in half of the time left) opens the statement's variables, unfolds an application whose
+definition's body is an `If` (`unfoldedOnce`, delta and beta only, so that a recursion's internals stay folded), and
+eliminates the first open decision `d` by `InductiveRecursor[Decidable]`: the motive is the statement with `d`
+abstracted, and in each minor `d` is `"decidableFalse"[c, h]` or `"decidableTrue"[c, h]`, so each `If` of it is its
+branch by computation and the case's statement is the motive's instance up to computation. Each case gets the whole
+prover, nested splits three deep. The false case's `Not[x <= 3]` was the next gap: the arithmetic proves
+`3 < x \[Implies] 3 <= x` but not `Not[x <= 3] \[Implies] 3 <= x`. `negatedOrdersReversed` replaces each hypothesis
+that denies an order by the disjunct of a totality theorem it does not deny, `"lessEqualTotality"`'s `n < m` for
+`Not[m <= n]`, and gives the hypothesis back by eliminating the totality's `Or`, the denied side by `False`. Proved:
+`clampAtThree[x] <= 3`, `clampAtThree[x] <= x`, `x <= largerOf[x, y]`, `largerOf[x, y] == largerOf[y, x]`, 0.5 to
+1.7 s. The integers' order had no totality theorem, and the prover does not find one (`x <= y || y < x` of the
+integers was undetermined): `"NumberTheory"` adds `"integerLessEqualTotality"` by the cases of `y - x`
+(`"integerCases"`), the witness `j` of `y == x + j` or of `x == y + 1 + j`. The condition of
+`absoluteValue[x_Integer] := If[x >= 0, x, -x]` is `"integerGreaterEqual"[x, 0]`, which the reversal unfolds one
+definition deep to `0 <= x`. `0 <= absoluteValue[x]` is proved; `absoluteValue[-x] == absoluteValue[x]` is not: its
+case `0 <= -x && 0 <= x` needs `-x == x`, the integers' antisymmetry.

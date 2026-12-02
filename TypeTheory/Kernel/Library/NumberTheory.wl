@@ -30,8 +30,9 @@ The theorems the provers use, by tactic scripts:
 	                1 <= m, Divisible[x - y, m] of the integers exactly where Mod[x, m] == Mod[y, m], the step from
 	                a congruence as PureMath writes CongruentQ to remainders; with "integerCases",
 	                "integerQuotientOfNegative", "integerOfNaturalInjective" and "integerDivisibleMultiple"
-	the order       "integerNonnegativeMultiplication", 0 <= x y where 0 <= x and 0 <= y, and
-	                "integerDifferenceOfLessEqual", 0 <= y - x where x <= y, of the integers
+	the order       "integerNonnegativeMultiplication", 0 <= x y where 0 <= x and 0 <= y,
+	                "integerDifferenceOfLessEqual", 0 <= y - x where x <= y, and "integerLessEqualTotality",
+	                x <= y || y < x, of the integers, by which the prover reads Not[x <= y] as y < x
 	no zero divisors "productZero" of natural numbers and "integerProductZero" of integers: x y == 0 only where
 	                x == 0 or y == 0
 	divisibility    "integerDivisibleAddition", a positive m divides the sum of two integers it divides, and
@@ -449,6 +450,23 @@ $numberTheoryDeclarations = {
 			"Introduce"[j, e],
 			"Have"[r, "integerRelation"[p, "pair"[0, j + 1]]], "Change"[p[[1]] + (j + 1) == 0 + p[[2]]], "LinearArithmetic",
 			"Exact"["orIntroductionRight"["existsIntroduction"[j, "quotientSoundness"[r]]]]
+		}
+	],
+	(* the integers' order is total, by the cases of y - x: the natural number j, the witness of x <= y, or the negation
+	   of j + 1, the witness of y + 1 <= x; the prover reads a hypothesis Not[x <= y] as y < x by it, as it reads
+	   Not[m <= n] of natural numbers by the prelude's "lessEqualTotality" *)
+	numberTheoryTheorem["integerLessEqualTotality",
+		ForAll[{Typed[x, Integers], Typed[y, Integers]}, Or[x <= y, y < x]],
+		{
+			"Introduce"[x, y],
+			"Cases"["integerCases"[y - x]],
+			"Introduce"[w], "Cases"[w], "Introduce"[j, e],
+			"Have"[d, y == x + "integerOfNatural"[j]], "PolynomialReduce",
+			"Exact"["orIntroductionLeft"["existsIntroduction"[j, d]]],
+			"Introduce"[w], "Cases"[w], "Introduce"[j, e],
+			"Have"[c, "integerOfNatural"[j + 1] == "integerOfNatural"[j] + "integerOfNatural"[1]], "Exact"["integerOfNaturalAddition"[j, 1]],
+			"Have"[d, x == y + "integerOfNatural"[1] + "integerOfNatural"[j]], "PolynomialReduce",
+			"Exact"["orIntroductionRight"["existsIntroduction"[j, d]]]
 		}
 	],
 	numberTheoryTheorem["integerQuotientOfNegative",
