@@ -159,7 +159,10 @@ findAssumptions[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] := 
 				];
 
 				(* Gate 1-3: Kernel proof, non-vacuity, non-triviality with progress & deadline guard *)
-				deduped = SortBy[deduplicateRawAssumptionCandidates[rawCandidates], coreComplexity[#["CoreAssumption"]] &];
+				deduped = SortBy[
+					counterexampleFiltered[environment, varContext, varIds, bodyCore, deduplicateRawAssumptionCandidates[rawCandidates]],
+					coreComplexity[#["CoreAssumption"]] &
+				];
 				totalCands = Length[deduped];
 				MapIndexed[
 					Function[{cand, idx},
@@ -179,16 +182,18 @@ findAssumptions[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] := 
 					deduped
 				];
 
-				(* Second pass: a candidate whose sufficiency proof ran out of time tries again with what is left of the budget *)
+				(* Second pass: a candidate whose sufficiency proof ran out of time tries again with what is left of the budget;
+				   where none is verified, the first two, the simplest, try again past the deadline too, as the first pass
+				   goes on while none is: 1 <= c of a c == b c => a == b took 3 s of a 2.5 s share *)
 				MapIndexed[
 					Function[{cand, idx},
-						With[{left = Length[timedOut] - First[idx] + 1},
-							If[ ! deadlineExceededQ[] && retryProofBudget[budgetScaled[2.5], left] > budgetScaled[2.5],
+						With[{left = Length[timedOut] - First[idx] + 1, late = deadlineExceededQ[] && verified === {} && First[idx] <= 2},
+							If[ late || (! deadlineExceededQ[] && retryProofBudget[budgetScaled[2.5], left] > budgetScaled[2.5]),
 								reportProgress[
 									"Retrying assumption candidate " <> IntegerString[First[idx]] <> "/" <> IntegerString[Length[timedOut]] <> " with more time...",
 									0.90 + 0.05 * (First[idx] / Max[1, Length[timedOut]])
 								];
-								With[{res = verifyAndFilterAssumption[environment, coreStmt, varContext, varIds, bodyCore, uParams, cand, allowEquiv, includeOpen, Function[retryProofBudget[budgetScaled[2.5], left]]]},
+								With[{res = verifyAndFilterAssumption[environment, coreStmt, varContext, varIds, bodyCore, uParams, cand, allowEquiv, includeOpen, Function[If[late, budgetScaled[6], retryProofBudget[budgetScaled[2.5], left]]]]},
 									If[ AssociationQ[res],
 										AppendTo[verified, res]
 									]
@@ -208,7 +213,31 @@ findAssumptions[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] := 
 	]
 ]
 
-deduplicateRawAssumptionCandidates[candidates_List] := DeleteDuplicatesBy[candidates, Function[c, {c["Scope"], c["CoreAssumption"]}]]
+(* the candidates once each, 0 + 1 <= c the same as 1 <= c *)
+deduplicateRawAssumptionCandidates[candidates_List] := DeleteDuplicatesBy[candidates, Function[c, {c["Scope"], literalArithmeticFolded[c["CoreAssumption"]]}]]
+
+(* The candidates without those an instance refutes: an assumption true at a counterexample of the statement cannot make
+   it a theorem, as 0 <= c or 1 <= a of a c == b c => a == b at a = 1, b = 0, c = 0, and its proof would only take its
+   time. The instances are about 400 tuples of the smallest values of natural numbers or integers, evaluated by the
+   Wolfram Language; where the statement or a candidate does not translate, or no instance refutes the statement, the
+   candidates are kept. *)
+counterexampleFiltered[environment_, varContext_, varIds_List, bodyCore_, candidates_List] := With[
+	{domains = Map[Function[id, numberDomainExtended[environment, varContext, varContext[id]["Type"]]], varIds]},
+	If[ varIds === {} || Length[varIds] > 4 || ! SubsetQ[{NonNegativeIntegers, Integers}, domains],
+		candidates,
+		With[{variables = Table[Subscript[\[FormalX], k], {k, Length[varIds]}]},
+			{varMap = AssociationThread[varIds, variables]},
+			{body = Block[{$namedCalls = True}, corePropToWolfram[environment, varContext, varMap, bodyCore]]},
+			{counterexamples = If[ body === $Failed, {}, Take[Select[instanceTuples[domains, 400], Function[tuple, instanceTruth[body, variables, tuple] === False]], UpTo[20]]]},
+			Select[candidates, Function[candidate, Or[
+				candidate["Scope"] =!= "Local",
+				With[{guard = Block[{$namedCalls = True}, corePropToWolfram[environment, varContext, varMap, candidate["CoreAssumption"]]]},
+					guard === $Failed || NoneTrue[counterexamples, Function[tuple, TrueQ[instanceTruth[guard, variables, tuple]]]]
+				]
+			]]]
+		]
+	]
+]
 
 (* Gates 1, 2, 3 for a single assumption candidate: the verified item, None when a gate rejects it, or
    Missing["TimedOut"] when its sufficiency proof ran out of time. proofBudget[] is that proof's time, reckoned when
