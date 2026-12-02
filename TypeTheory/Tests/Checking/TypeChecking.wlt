@@ -709,3 +709,24 @@ VerificationTest[
 	{True, True},
 	TestID -> "No-eta-for-a-proposition-with-data-nor-for-an-indexed-recursive-family-of-proofs"
 ]
+
+(* a check that passes gives a Success whose message Wolfram's Success applies, which it does only for a String
+   template; a forged proof still gives a Failure *)
+VerificationTest[
+	With[
+		{
+			visible = Function[success, StringJoin[Cases[ToBoxes[success] /. InterpretationBox[shown_, ___] :> shown, text_String :> text, Infinity]]],
+			checked = TypeTheoryCheck[Append[prelude, TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]]],
+			typed = TypeTheoryCheck[TypeTheoryTerm["equalityReflexivity"[4], prelude], TypeTheoryTerm[2 + 2 == 4, prelude]]
+		},
+		{
+			StringContainsQ[visible[checked], "All " ~~ DigitCharacter .. ~~ " constants of the environment check again"],
+			StringContainsQ[visible[typed], "has type"],
+			StringContainsQ[visible[checked] <> visible[typed], "MessageParameters" | "TemplateObject"],
+			First[TypeTheoryCheck[TypeTheoryTerm["equalityReflexivity"[4], prelude], TypeTheoryTerm[2 + 2 == 5, prelude]]],
+			First[Append[prelude, TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 5, "equalityReflexivity"[4]]]]
+		}
+	],
+	{True, True, False, "TypeMismatch", "TypeMismatch"},
+	TestID -> "A-Success-shows-its-message-and-a-forged-proof-still-fails"
+]

@@ -97,6 +97,7 @@ PackageScoped[tooltipsWanted]
 PackageScoped[messageTemplate]
 PackageScoped[messageText]
 PackageScoped[templateString]
+PackageScoped[successTemplate]
 
 
 (* ::Section:: *)
@@ -115,6 +116,7 @@ $displayColors::usage = "$displayColors is the Association of the colors a displ
 messageTemplate::usage = "messageTemplate[template] gives the template of a Failure's message, the string template with its parameters inserted as text, by messageText."
 messageText::usage = "messageText[value] gives value as the plain text a message shows: a string as it is, a term or another expression as the text of its boxes, without boxes, tooltips or styles, wherever it is read."
 templateString::usage = "templateString[failure] gives the string template of the message of failure, or None where it has none."
+successTemplate::usage = "successTemplate[tag] gives the string template of the message of the kernel's Success with that tag."
 
 
 (* ::Section:: *)
@@ -1101,6 +1103,14 @@ $plainTextBoxes = False
 messageTemplate[template_String] := StringTemplate[template, InsertionFunction -> messageText]
 messageText[text_String] := text
 messageText[value_] := Block[{$plainTextBoxes = True}, ToString[DisplayForm[textBoxes[ToBoxes[value, StandardForm]]]]]
+
+(* The messages of the kernel's successes. Their wording is no part of what the kernel accepts, so it lives here, outside
+   $trustedSources and the kernel hash: the trusted code asks for a template only once its check has succeeded. Each is
+   a String, the one form of template Wolfram's Success applies (w15-bugs §102); a term parameter inserts as its text
+   by TextString. *)
+successTemplate["TypeChecked"] := "`1` has type `2`."
+successTemplate["EnvironmentChecked"] := "All `1` constants of the environment check again from their declarations."
+successTemplate["Translated"] := "`1` of the `2` declarations translate to the rules `3`."
 (* StringTemplate gives a TemplateObject of the template's pieces, whose slots are written back as `n` *)
 templateString[failure_] := Replace[failure["MessageTemplate"], {
 	TemplateObject[pieces_List, ___] :> StringJoin[Replace[pieces, TemplateSlot[slot_Integer] :> "`" <> ToString[slot] <> "`", {1}]],

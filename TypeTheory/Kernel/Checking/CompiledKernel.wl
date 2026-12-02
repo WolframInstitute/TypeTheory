@@ -3182,7 +3182,7 @@ compiledCheckWith[function_, input_, capacityFactor_] := Block[{result},
 			None,
 		result[[1]] == 0,
 			Success["EnvironmentChecked", <|
-				"MessageTemplate" -> messageTemplate["All `1` constants of the environment check again from their declarations."],
+				"MessageTemplate" -> Replace[successTemplate["EnvironmentChecked"], Except[_String] -> ""],
 				"MessageParameters" -> {input["EnvironmentConstants"]},
 				"Constants" -> input["EnvironmentConstants"]
 			|>],

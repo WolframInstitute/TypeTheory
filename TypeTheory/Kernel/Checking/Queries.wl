@@ -321,7 +321,9 @@ TypeTheoryCheck[term_TypeTheoryTerm, type_TypeTheoryTerm] := catchKernelFailure 
 	{environment = sharedEnvironment[term, type], universeParameters = universeParameterNames[{termSyntax[term], termSyntax[type]}]},
 	{expected = Block[{$levelGeneralization = "Type"}, elaborateClosedType[environment, heldTerm[type], universeParameters]]},
 	checkedQueryTerm[environment, term, expected, universeParameters];
-	Success["TypeChecked", <|"MessageTemplate" -> messageTemplate["`1` has type `2`."], "MessageParameters" -> {term, type}, "Term" -> term, "Type" -> type|>]
+	(* the wording of the message is successTemplate's, in Terms/Formatting.wl outside the kernel hash, asked for only
+	   once the check has succeeded and kept only as a String, the one form Wolfram's Success applies (w15-bugs §102) *)
+	Success["TypeChecked", <|"MessageTemplate" -> Replace[successTemplate["TypeChecked"], Except[_String] -> ""], "MessageParameters" -> {term, type}, "Term" -> term, "Type" -> type|>]
 ]
 
 
@@ -1216,7 +1218,7 @@ environmentChecked[environment_, replayed_] := (
 	}];
 	lazyVerifyDeps[environment];
 	Success["EnvironmentChecked", <|
-		"MessageTemplate" -> messageTemplate["All `1` constants of the environment check again from their declarations."],
+		"MessageTemplate" -> Replace[successTemplate["EnvironmentChecked"], Except[_String] -> ""],
 		"MessageParameters" -> {environmentCount[environment]},
 		"Constants" -> environmentCount[environment]
 	|>]
@@ -1271,7 +1273,7 @@ TypeTheoryTranslate[environment_?environmentQ, rules_?rulesQ, OptionsPattern[]] 
 		]
 	},
 	Success["Translated", <|
-		"MessageTemplate" -> messageTemplate["`1` of the `2` declarations translate to the rules `3`."],
+		"MessageTemplate" -> Replace[successTemplate["Translated"], Except[_String] -> ""],
 		"MessageParameters" -> {Length[primary] - Length[result["Failures"]], Length[primary], rules["Name"]},
 		"Environment" -> result["Environment"],
 		"Failures" -> KeyMap[ReleaseHold, result["Failures"]]
