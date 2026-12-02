@@ -35,16 +35,27 @@ fermatVocabulary = TypeTheoryEnvironment["NumberTheory", {
 	]]
 }]
 
-fermatSteps = TypeTheoryEnvironment[fermatVocabulary, {
+(* the steps of Fermat's little theorem in order, each environment with the steps before one and not that one itself,
+   so that a step is proved from those before it *)
+fermatSums = TypeTheoryEnvironment[fermatVocabulary, {
 	TypeTheoryTheorem["binomialSumSuccessor", TypeTheoryProof[
 		ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, "binomialSum"[n, a, m + 1] == "binomialSum"[n, a, m] + Binomial[n, m + 1] a^(m + 1)],
 		fermatVocabulary,
 		{"Introduce"[n, a, m], "Reflexivity"}
 	]],
 	TypeTheoryAxiom["binomialSumPascal", ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, "binomialSum"[n + 1, a, m + 1] == "binomialSum"[n, a, m + 1] + a "binomialSum"[n, a, m]]],
-	TypeTheoryAxiom["binomialTheorem", ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, (a + 1)^n == "binomialSum"[n, a, n]]],
-	TypeTheoryAxiom["primeDividesBinomial", ForAll[{Typed[p, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[k + 1 < p, Mod[Binomial[p, k + 1], p] == 0]]]],
-	TypeTheoryAxiom["binomialSumBelowPrime", ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[m < p, Mod["binomialSum"[p, a, m], p] == 1]]]],
+	TypeTheoryAxiom["binomialTheorem", ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, (a + 1)^n == "binomialSum"[n, a, n]]]
+}]
+
+fermatDivides = TypeTheoryEnvironment[fermatSums, {
+	TypeTheoryAxiom["primeDividesBinomial", ForAll[{Typed[p, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[k + 1 < p, Mod[Binomial[p, k + 1], p] == 0]]]]
+}]
+
+fermatBelowPrime = TypeTheoryEnvironment[fermatDivides, {
+	TypeTheoryAxiom["binomialSumBelowPrime", ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[m < p, Mod["binomialSum"[p, a, m], p] == 1]]]]
+}]
+
+fermatSteps = TypeTheoryEnvironment[fermatBelowPrime, {
 	TypeTheoryAxiom["freshmansDream", ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[(a + 1)^p, p] == Mod[a^p + 1, p]]]]
 }]
 
@@ -143,12 +154,12 @@ VerificationTest[
 
 VerificationTest[
 	Map[
-		Function[result, {result["Status"], theoremAcceptedQ[fermatSteps, result["Proof"]]}],
+		Function[pair, With[{result = Last[pair]}, {result["Status"], theoremAcceptedQ[First[pair], result["Proof"]]}]],
 		{
-			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[k + 1 < p, Mod[Binomial[p, k + 1], p] == 0]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False],
-			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[m < p, Mod["binomialSum"[p, a, m], p] == 1]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False],
-			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[(a + 1)^p, p] == Mod[a^p + 1, p]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False],
-			TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[a^p, p] == Mod[a, p]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False]
+			{fermatSums, TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[k + 1 < p, Mod[Binomial[p, k + 1], p] == 0]]], fermatSums, TimeConstraint -> 120, ProgressReporting -> False]},
+			{fermatDivides, TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[m < p, Mod["binomialSum"[p, a, m], p] == 1]]], fermatDivides, TimeConstraint -> 120, ProgressReporting -> False]},
+			{fermatBelowPrime, TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[(a + 1)^p, p] == Mod[a^p + 1, p]]], fermatBelowPrime, TimeConstraint -> 120, ProgressReporting -> False]},
+			{fermatSteps, TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Mod[a^p, p] == Mod[a, p]]], fermatSteps, TimeConstraint -> 120, ProgressReporting -> False]}
 		}
 	],
 	ConstantArray[{"Proved", True}, 4],

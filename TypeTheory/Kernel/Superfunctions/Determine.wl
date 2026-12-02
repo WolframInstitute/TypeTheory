@@ -87,7 +87,7 @@ determineProposition[HoldComplete[proposition_], environmentSpec_, Hold[opts___]
 
 (* Clean Return-free determination pipeline *)
 determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_, compDecidable_, methodOpt_, timeBudget_, maxModelSize_Integer, llmEval_] := Module[
-	{result},
+	{result, positive = None},
 	(* 1. Closed decision fast-path *)
 	result = If[ compDecidable && ! MatchQ[weakHeadNormalForm[environment, <||>, coreStmt], _dependentFunctionType],
 		reportProgress["Deciding closed proposition...", 0.15];
@@ -110,12 +110,8 @@ determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_,
 			result = If[ useHeuristicQ[methodOpt] && ! deadlineExceededQ[],
 				reportProgress["Running proof portfolio...", 0.45];
 				(* the slice scales with TimeConstraint, 6 s at its default *)
-				With[{pos = enhancedProveCore[environment, coreStmt, uParams, remainingBudget[Min[budgetScaled[6], timeBudget / 2]]]},
-					If[ ! FailureQ[pos],
-						determineResult["Proved", surfaceTerm, pos, None, extractWitnessFromProof[environment, coreStmt, pos], None, compDecidable, "Portfolio", <||>],
-						None
-					]
-				],
+				positive = enhancedProveCore[environment, coreStmt, uParams, remainingBudget[Min[budgetScaled[6], timeBudget / 2]]];
+				positiveResult[environment, coreStmt, surfaceTerm, compDecidable, positive],
 				None
 			];
 			If[ AssociationQ[result],
@@ -153,15 +149,37 @@ determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_,
 						If[ AssociationQ[result],
 							result,
 
-							(* 7. Axiom-sensitivity check (e.g. Constructive vs Prelude) + honest Undetermined *)
-							reportProgress["Checking classical axiom sensitivity...", 0.95];
-							buildUndeterminedResult[environment, coreStmt, uParams, surfaceTerm, compDecidable]
+							(* 6b. The positive portfolio again with the time left, where its slice ran out: the first
+							   pass answers in its share what it can, and what is left of TimeConstraint proves the slow
+							   ones, as the retry of TypeTheoryAssumptions does. That a prime divides Binomial[p, k + 1]
+							   took 35 s of its 48 s slice at TimeConstraint -> 120 in one kernel and 49 s in the next,
+							   and was then given up with 70 s left. *)
+							result = If[ useHeuristicQ[methodOpt] && MatchQ[positive, Failure["TimedOut", _]] && remainingBudget[Infinity] > budgetScaled[1],
+								reportProgress["Running proof portfolio with the time left...", 0.9];
+								positive = enhancedProveCore[environment, coreStmt, uParams, remainingBudget[Infinity] - budgetScaled[0.5]];
+								positiveResult[environment, coreStmt, surfaceTerm, compDecidable, positive],
+								None
+							];
+							If[ AssociationQ[result],
+								result,
+
+								(* 7. Axiom-sensitivity check (e.g. Constructive vs Prelude) + honest Undetermined *)
+								reportProgress["Checking classical axiom sensitivity...", 0.95];
+								buildUndeterminedResult[environment, coreStmt, uParams, surfaceTerm, compDecidable]
+							]
 						]
 					]
 				]
 			]
 		]
 	]
+]
+
+(* the result of a proof of the statement by the positive portfolio, with the witness of an existential one; None where
+   it failed *)
+positiveResult[environment_, coreStmt_, surfaceTerm_, compDecidable_, proof_] := If[ FailureQ[proof] || proof === None,
+	None,
+	determineResult["Proved", surfaceTerm, proof, None, extractWitnessFromProof[environment, coreStmt, proof], None, compDecidable, "Portfolio", <||>]
 ]
 
 determineResult[status_String, surfaceTerm_, proof_, counterexample_, witness_, models_, compDecidable_, method_String, details_Association] := Module[{axInfo},
