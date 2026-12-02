@@ -435,7 +435,7 @@ congruent[___] := False;
 TypeTheoryFormalize[congruent]
 ```
 
-<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ {m ∶ ℕ /; m > 0}) ↦ Mod[a - b, ↑m〚m〛] == 0} -->
+<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ {m ∶ ℕ /; m > 0}) ↦ Mod[a - b, m[m]] == 0} -->
 
 A pattern test `NonNegative` of an integer says that the argument is a natural number:
 

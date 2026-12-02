@@ -197,22 +197,22 @@ Information[TypeTheoryEnvironment["Prelude"], "Rules"]["Quotients"]
 
 <!-- => True -->
 
+---
+
+The relation gives propositions. A Boolean test is coerced to one, the proposition that it is `true`, by the prelude's coercion `"booleanProposition"`, as an argument would be:
+
+```wl
+TypeTheoryType[QuotientType[{Typed[m, Naturals], Typed[n, Naturals]} |-> Decide[m == n]]]
+```
+
+<!-- => Type -->
+
 ## Possible Issues
 
 [QuotientType]() takes a relation, not the type it is on:
 
 ```wl
 TypeTheoryType[QuotientType[Naturals]]
-```
-
-<!-- => Failure["TypeMismatch", ...] -->
-
----
-
-The relation gives propositions. A Boolean test is refused; its equation with another Boolean, as `Parity[m] == Parity[n]` above, is a proposition:
-
-```wl
-TypeTheoryType[QuotientType[{Typed[m, Naturals], Typed[n, Naturals]} |-> Decide[m == n]]]
 ```
 
 <!-- => Failure["TypeMismatch", ...] -->

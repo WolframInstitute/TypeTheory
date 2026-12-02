@@ -589,7 +589,7 @@ congruent[___] := False;
 TypeTheoryFormalize[congruent]
 ```
 
-<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ {m ∶ ℕ /; m > 0}) ↦ Mod[a - b, ↑m〚m〛] == 0} -->
+<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ {m ∶ ℕ /; m > 0}) ↦ Mod[a - b, m[m]] == 0} -->
 
 Extend the default with the definition:
 
