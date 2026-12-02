@@ -31,8 +31,9 @@ The theorems the provers use, by tactic scripts:
 	                a congruence as PureMath writes CongruentQ to remainders; with "integerCases",
 	                "integerQuotientOfNegative", "integerOfNaturalInjective" and "integerDivisibleMultiple"
 	the order       "integerNonnegativeMultiplication", 0 <= x y where 0 <= x and 0 <= y,
-	                "integerDifferenceOfLessEqual", 0 <= y - x where x <= y, and "integerLessEqualTotality",
-	                x <= y || y < x, of the integers, by which the prover reads Not[x <= y] as y < x
+	                "integerDifferenceOfLessEqual", 0 <= y - x where x <= y, "integerLessEqualTotality",
+	                x <= y || y < x, of the integers, by which the prover reads Not[x <= y] as y < x, and
+	                "integerLessEqualAntisymmetry", x == y where x <= y and y <= x
 	no zero divisors "productZero" of natural numbers and "integerProductZero" of integers: x y == 0 only where
 	                x == 0 or y == 0
 	divisibility    "integerDivisibleAddition", a positive m divides the sum of two integers it divides, and
@@ -481,6 +482,18 @@ $numberTheoryDeclarations = {
 			"Introduce"[a, b, h],
 			"Have"[r, a + 0 == b + 0], "Exact"["integerExact"["pair"[a, 0], "pair"[b, 0], h]],
 			"LinearArithmetic"
+		}
+	],
+	(* the integers' antisymmetry by the witnesses of the two orders, y == x + m and x == y + n: m + n is 0, so m is *)
+	numberTheoryTheorem["integerLessEqualAntisymmetry",
+		ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x <= y, Implies[y <= x, x == y]]],
+		{
+			"Introduce"[x, y, h1, h2], "Cases"[h1], "Introduce"[m, e1], "Cases"[h2], "Introduce"[n, e2],
+			"Have"[c, "integerOfNatural"[m + n] == "integerOfNatural"[m] + "integerOfNatural"[n]], "Exact"["integerOfNaturalAddition"[m, n]],
+			"Have"[z, "integerOfNatural"[m + n] == "integerOfNatural"[0]], "PolynomialReduce",
+			"Have"[s, m + n == 0], "Exact"["integerOfNaturalInjective"[m + n, 0, z]],
+			"Have"[w, "integerOfNatural"[m] == "integerOfNatural"[0]], "Have"[mz, m == 0], "LinearArithmetic", "Rewrite"[mz],
+			"PolynomialReduce"
 		}
 	],
 	(* the integers' order as an ordered ring needs: a product of two nonnegative integers is nonnegative, x being the

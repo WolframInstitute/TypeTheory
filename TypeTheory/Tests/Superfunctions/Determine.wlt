@@ -302,3 +302,33 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Determine-splits-an-If-inside-arithmetic-and-the-If-that-Which-Max-and-Min-read-as"
 ]
+
+VerificationTest[
+	(* an equation under orders is its two orders, by the order's antisymmetry: where 0 <= -x and 0 <= x, -x <= x and
+	   x <= -x by the integers' arithmetic, so -x == x by "integerLessEqualAntisymmetry"; hypotheses that contradict,
+	   -x < 0 and x < 0, give False, 1 <= 0 by the arithmetic against its decision. A case of an If whose hypotheses
+	   contradict is proved so before the whole prover, and the split comes first, so that the cases of
+	   absoluteValue[-x] == absoluteValue[x] two splits deep have the time; distanceOf's case x <= y and y <= x is the
+	   natural numbers' antisymmetry *)
+	Block[{absoluteValue, distanceOf},
+		absoluteValue[x_Integer] := If[x >= 0, x, -x];
+		distanceOf[x_Integer?NonNegative, y_Integer?NonNegative] := If[x <= y, y - x, x - y];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[absoluteValue, "NumberTheory"], TypeTheoryFormalize[distanceOf, "NumberTheory"]]]},
+				Map[
+					Function[{result}, {result["Status"], theoremAcceptedQ[First[result["Proof"]]["Environment"], result["Proof"]]}],
+					{
+						TypeTheoryDetermine[ForAll[{Typed[x, Integers]}, Implies[0 <= -x, Implies[0 <= x, -x == x]]], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{Typed[x, Integers]}, Implies[-x < 0, Implies[x < 0, False]]], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{Typed[x, Integers]}, absoluteValue[-x] == absoluteValue[x]], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{x, y}, distanceOf[x, y] == distanceOf[y, x]], read, TimeConstraint -> 30, ProgressReporting -> False]
+					}
+				]
+			]
+		]
+	],
+	True | {{"Proved", True}, {"Proved", True}, {"Proved", True}, {"Proved", True}},
+	SameTest -> MatchQ,
+	TestID -> "Determine-proves-an-equation-under-orders-by-antisymmetry-and-a-case-by-contradicting-hypotheses"
+]

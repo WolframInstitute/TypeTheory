@@ -169,10 +169,14 @@ VerificationTest[
 		DefinitionallyEqualQ[
 			TypeTheoryType[TypeTheoryTerm["integerLessEqualTotality", numbers]],
 			TypeTheoryTerm[ForAll[{Typed[x, Integers], Typed[y, Integers]}, x <= y || y < x], numbers]
+		],
+		DefinitionallyEqualQ[
+			TypeTheoryType[TypeTheoryTerm["integerLessEqualAntisymmetry", numbers]],
+			TypeTheoryTerm[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x <= y, Implies[y <= x, x == y]]], numbers]
 		]
 	},
-	{True, True, True},
-	TestID -> "Products-of-nonnegative-integers-and-differences-of-ordered-integers-are-nonnegative-and-the-order-is-total"
+	{True, True, True, True},
+	TestID -> "Products-of-nonnegative-integers-and-differences-of-ordered-integers-are-nonnegative-and-the-order-is-total-and-antisymmetric"
 ]
 
 VerificationTest[

@@ -551,7 +551,38 @@ unpackOneIntegerIneq[proof_TypeTheoryProof, hypId_Integer, slacks_List] := Modul
 	]
 ]
 
-solveUnpackedIntegerLinearGoal[proof_TypeTheoryProof, slacks_List, "Contradiction"] := Failure["IntegerContradictionUnsupported", <||>]
+(* False from the integer inequalities: 1 <= 0 follows from them linearly, as -x < 0 and x < 0 give 0 == 2 + k1 + k2,
+   and Not[1 <= 0] is the decision of the closed order computed, by "decideSoundness" *)
+solveUnpackedIntegerLinearGoal[proof_TypeTheoryProof, slacks_List, "Contradiction"] := With[
+	{data = First[proof], order = coreIntegerLessEqual[coreIntegerLiteral[1], coreIntegerLiteral[0]], orderId = freshMetavariableId[]},
+	With[{goal = First[data["Goals"]], refutation = decidedRefutation[data["Environment"], order]},
+		If[ refutation === None,
+			Failure["IntegerContradictionUndecided", <||>],
+			solveUnpackedIntegerLinearGoal[
+				proofState @ solveGoal[data, goal, makeApplication[refutation, {metavariable[orderId]}], {
+					orderId -> <|"Context" -> currentGoal[data, goal]["Context"], "Type" -> order, "Case" -> None|>
+				}],
+				slacks,
+				{coreIntegerLiteral[1], coreIntegerLiteral[0], False}
+			]
+		]
+	]
+]
+
+(* the proof of Not[statement] for a closed statement whose decision computes to false, by "decideSoundness" of the
+   decision of the negation that elaboration finds, or None *)
+decidedRefutation[environment_, statement_] := With[{negation = coreNegation[environment, statement]},
+	With[{decision = Quiet[catchKernelFailure[findInstance[environment, <||>, makeApplication[coreConstant[HoldComplete[Decidable]], {negation}]]]]},
+		If[ decision === None || FailureQ[decision] || ! constantDeclaredQ[environment, HoldComplete["decideSoundness"]],
+			None,
+			makeApplication[coreConstant[HoldComplete["decideSoundness"]], {
+				negation,
+				decision,
+				makeApplication[coreConstant[HoldComplete["equalityReflexivity"], {1}], {coreConstant[HoldComplete[Booleans]], coreConstant[HoldComplete["true"]]}]
+			}]
+		]
+	]
+]
 solveUnpackedIntegerLinearGoal[proof_TypeTheoryProof, slacks_List, {goalA_, goalB_, _}] := Module[
 	{data, goal, current, env, allEqHyps, goalDiffPoly, hypDiffPolys, atoms, wlVars, atomRules, goalWl, hypWls, multVars, cConst, expr, coeffs, sol, multVals, constVal, witnessNatTerm, eqGoalId, eqBody, existsPred, stepState, closed},
 	data = First[proof];

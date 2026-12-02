@@ -479,13 +479,50 @@ conditionCaseMinor[environment_, split_Association, constructor_HoldComplete, hy
 			case = ifsComputed[ReplaceAll[split["Body"], split["Decision"] -> makeApplication[coreConstant[constructor], {split["Condition"], freeVariable[id]}]]]
 		},
 		Replace[
-			Block[{$ifSplitDepth = $ifSplitDepth + 1}, enhancedProveCore[environment, makeDependentFunctionType[context, Append[split["Variables"], id], case], universeParameters, timeLimit]],
+			With[{caseStatement = makeDependentFunctionType[context, Append[split["Variables"], id], case]},
+				Replace[
+					Quiet[catchKernelFailure[refutedCaseProof[environment, caseStatement, universeParameters]]],
+					_Failure :> Block[{$ifSplitDepth = $ifSplitDepth + 1}, enhancedProveCore[environment, caseStatement, universeParameters, timeLimit]]
+				]
+			],
 			{
 				proof_TypeTheoryProof :> makeLambda[context, {id}, makeApplication[completedProofTerm[proof], Map[freeVariable, Append[split["Variables"], id]]]],
 				failure_ :> failure
 			}
 		]
 	]
+]
+
+(* A case whose hypotheses contradict one another, as -x < 0 and x < 0 where both Ifs of absoluteValue[-x] ==
+   absoluteValue[x] take their second branch, by False from them: the arithmetic of the integers or of the natural
+   numbers derives it, a hypothesis that denies an order read as the reverse order. Tried before the whole prover, so that
+   a case that cannot occur takes no share of the time; a Failure where the hypotheses do not contradict. *)
+refutedCaseProof[environment_, coreStatement_, universeParameters_List] := With[
+	{reversed = Replace[Quiet[catchKernelFailure[negatedOrdersReversed[environment, coreStatement]]], _Failure -> None]},
+	With[{opened = bindersOpened[If[ reversed === None, coreStatement, reversed["Statement"] ], Function[{context, domain}, True]]},
+		With[{refutation = hypothesesRefutation[environment, makeDependentFunctionType[opened["Context"], opened["Variables"], coreFalse[]], universeParameters]},
+			If[ ! MatchQ[refutation, _TypeTheoryProof],
+				Failure["NoContradiction", <||>],
+				With[
+					{term = makeLambda[opened["Context"], opened["Variables"], makeApplication[coreConstant[HoldComplete["falseElimination"]], {
+						opened["Remainder"],
+						makeApplication[completedProofTerm[refutation], Map[freeVariable, opened["Variables"]]]
+					}]]},
+					termProof[environment, coreStatement, universeParameters, If[ reversed === None, term, reversed["Proof"][term] ]]
+				]
+			]
+		]
+	]
+]
+
+(* the proof of a statement whose conclusion is False by the linear arithmetic of the integers' orders or of the natural
+   numbers' among its hypotheses, checked by the kernel, or a Failure *)
+hypothesesRefutation[environment_, falseStatement_, universeParameters_List] := With[
+	{state = introduceAll[newProofState[environment, falseStatement, universeParameters]]},
+	verifyProofInKernel[environment, falseStatement, universeParameters, Replace[
+		Quiet[catchKernelFailure[proveIntegerLinearInState[state]]],
+		_Failure :> Quiet[catchKernelFailure[TypeTheoryTactic["LinearArithmetic"][state]]]
+	]]
 ]
 
 (* λ t. S[t], the statement past its variables with the decision a variable t of Decidable[c] *)
@@ -610,6 +647,84 @@ reversalProof[environment_, context_, id_, totality_, {left_, right_}, denied_] 
 			}]
 		|>
 	]
+]
+
+(* An equation a == b under orders, as the cases of an If give, proved as the two orders a <= b and b <= a by a
+   theorem of the order's antisymmetry the environment declares, x <= y \[Implies] y <= x \[Implies] x == y of the
+   natural numbers, the integers or the rationals: the arithmetic proves orders of the integers that follow from the
+   hypotheses, -x <= x where 0 <= -x and 0 <= x, but not the equation. Each order has the whole prover in half of the
+   time; the orders' own proofs try no antisymmetry again. A Failure where the statement is no such equation or an
+   order is not proved. *)
+antisymmetryProof[environment_, coreStatement_, universeParameters_List, timeLimit_] := With[
+	{
+		opened = bindersOpened[coreStatement, Function[{context, domain}, True]],
+		deadline = AbsoluteTime[] + timeLimit
+	},
+	With[
+		{
+			instance = If[ $antisymmetryDepth == 0 && AnyTrue[Values[opened["Context"]], Function[entry, orderQ[environment, entry["Type"]]]],
+				Replace[opened["Remainder"], {
+					equation : application[application[application[constantReference[HoldComplete[Equal], _], _], left_], right_] :> SelectFirst[
+						Map[
+							Function[name, Prepend[Replace[antisymmetryInstance[environment, name, {left, right}], None -> {None, None, None}], name]],
+							Select[$antisymmetryTheorems, Function[name, constantDeclaredQ[environment, name]]]
+						],
+						Function[candidate, Last[candidate] === equation],
+						None
+					],
+					_ -> None
+				}],
+				None
+			]
+		},
+		If[ instance === None,
+			Failure["NoOrderedEquation", <||>],
+			With[{orders = Map[Function[order, makeDependentFunctionType[opened["Context"], opened["Variables"], order]], Take[instance, {2, 3}]]},
+				With[{one = Block[{$antisymmetryDepth = 1}, enhancedProveCore[environment, First[orders], universeParameters, timeLimit / 2]]},
+					If[ ! MatchQ[one, _TypeTheoryProof],
+						Failure["OrderNotProved", <||>],
+						With[{other = Block[{$antisymmetryDepth = 1}, enhancedProveCore[environment, Last[orders], universeParameters, Max[deadline - AbsoluteTime[], 0.5]]]},
+							If[ ! MatchQ[other, _TypeTheoryProof],
+								Failure["OrderNotProved", <||>],
+								termProof[environment, coreStatement, universeParameters, makeLambda[opened["Context"], opened["Variables"], makeApplication[
+									coreConstant[First[instance]],
+									Join[
+										Extract[opened["Remainder"], {{1, 2}, {2}}],
+										Map[Function[proof, makeApplication[completedProofTerm[proof], Map[freeVariable, opened["Variables"]]]], {one, other}]
+									]
+								]]]
+							]
+						]
+					]
+				]
+			]
+		]
+	]
+]
+
+(* whether type is an order of numbers, as written or one definition deep, as x >= 0 of the integers is 0 <= x *)
+orderQ[environment_, type_] := AnyTrue[
+	DeleteDuplicates[{type, Quiet[catchKernelFailure[unfoldedOnce[environment, type]]]}],
+	Function[form, MatchQ[form, application[application[constantReference[HoldComplete[LessEqual | Less | "integerLessEqual" | "integerLess" | "rationalLessEqual" | "rationalLess"], _], _], _]]]
+]
+
+(* 1 inside the proof of an order for an equation, which tries no antisymmetry again *)
+$antisymmetryDepth = 0
+
+(* the theorems of the antisymmetry of an order, ForAll[{x, y}, Implies[x <= y, Implies[y <= x, x == y]]], of the
+   natural numbers, the integers and the rationals *)
+$antisymmetryTheorems = {HoldComplete["lessEqualAntisymmetry"], HoldComplete["integerLessEqualAntisymmetry"], HoldComplete["rationalLessEqualAntisymmetry"]}
+
+(* {a <= b, b <= a, a == b} that an antisymmetry theorem states of the arguments {a, b}, or None *)
+antisymmetryInstance[environment_, name_HoldComplete, {first_, second_}] := Replace[
+	constantRecord[environment, name]["Type"],
+	{
+		dependentFunctionType[_, _, dependentFunctionType[_, _, body_, _], _] :> Replace[
+			instantiateBoundVariable[instantiateBoundVariable[body, second], first],
+			{dependentFunctionType[_, one_, dependentFunctionType[_, other_, conclusion_, _], _] /; looseBoundRange[other] == 0 && looseBoundRange[conclusion] == 0 :> {one, other, conclusion}, _ -> None}
+		],
+		_ -> None
+	}
 ]
 
 (* True inside the prover's run on a statement with its predicates unfolded, which unfolds nothing again *)
@@ -762,15 +877,22 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 		Module[{state, result},
 			state = newProofState[environment, coreStatement, universeParameters];
 
-			(* 1. Standard portfolio *)
+			(* 1. The cases of an If whose condition the statement leaves open, as clampAtThree[x] <= 3 has where
+			   clampAtThree[x] := If[x <= 3, x, 3]: 3 <= 3 where 3 < x, x <= 3 where x <= 3. It comes first, in three
+			   quarters of the time, since nothing else computes such an If, the portfolio neither, which took a second of each
+			   case's share two splits deep, as absoluteValue[-x] == absoluteValue[x] has them; each case has the whole prover.
+			   It fails at once where the statement has no such If. *)
+			result = Quiet @ catchKernelFailure[ifSplitProof[environment, coreStatement, universeParameters, Max[0.5, 3 (timeLimit - (AbsoluteTime[] - started)) / 4]]];
+			If[! FailureQ[result], result,
+
+			(* 1a. Standard portfolio *)
 			result = verifyProofInKernel[environment, coreStatement, universeParameters, Quiet @ catchKernelFailure[TypeTheoryTactic[Automatic][state]]];
 			If[! FailureQ[result], result,
 
-			(* 1a. The cases of an If whose condition the statement leaves open, as clampAtThree[x] <= 3 has where
-			   clampAtThree[x] := If[x <= 3, x, 3]: 3 <= 3 where 3 < x, x <= 3 where x <= 3. It comes early, in half of the
-			   time left, since what follows cannot compute such an If, and each case has the whole prover; it fails at once
-			   where the statement has no such If. *)
-			result = Quiet @ catchKernelFailure[ifSplitProof[environment, coreStatement, universeParameters, Max[0.5, (timeLimit - (AbsoluteTime[] - started)) / 2]]];
+			(* 1a2. An equation under orders as its two orders, by the order's antisymmetry, as a case of an If has -x == x
+			   where 0 <= -x and 0 <= x; in half of the time left, as the cases of an If need it two splits deep, and at once a
+			   Failure where the statement is no equation of an ordered type under a hypothesis that is an order *)
+			result = Quiet @ catchKernelFailure[antisymmetryProof[environment, coreStatement, universeParameters, Max[0.5, (timeLimit - (AbsoluteTime[] - started)) / 2]]];
 			If[! FailureQ[result], result,
 
 			(* 1b. Instances of the environment's theorems at the statement's subterms as further hypotheses; it fails at
@@ -836,7 +958,7 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 				"MessageTemplate" -> "No kernel-verified proof was found for `1`.",
 				"MessageParameters" -> {coreToTypeTheoryTerm[environment, <||>, coreStatement]}
 			|>]
-			]]]]]]]]]]]]]
+			]]]]]]]]]]]]]]
 		],
 		timeLimit,
 		proofTimedOut[timeLimit]
