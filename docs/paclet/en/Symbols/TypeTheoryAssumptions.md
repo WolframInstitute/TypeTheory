@@ -26,9 +26,9 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - If *proposition* is already provable, [TypeTheoryAssumptions]() returns `{}`.
 - Each result is an [Association]() with `"Assumption"` (the discovered guard or global hypothesis as a [TypeTheoryTerm]()), `"Statement"` (the full guarded theorem), `"Proof"` (a finished, kernel-checked [TypeTheoryProof]() of `"Statement"`), `"Scope"` (`"Local"`, `"Global"` or `"GoalHole"`), `"Method"`, `"Witness"` (a non-vacuity witness when found), and `"Verified" -> True`.
 - Every candidate passes three quality gates before being returned: a kernel-checked proof of the guarded statement, a non-vacuity check rejecting contradictory assumptions such as [False](), and a non-triviality check rejecting assumptions identical to the conclusion (or proving the consequent while ignoring existing premises). Redundant stronger assumptions implied by simpler ones are pruned.
-- The offline heuristic portfolio combines symbolic domain abduction ([Reduce](), whose solution with a parameter, as `n == 2 C[1]`, is read as the congruence `Mod[n, 2] == 0`), tactic-residual lemma abduction, axiom-diff discovery (for example, excluded middle in `"Constructive"`), counterexample-guided refinement, an algebraic property catalog for opaque operations, the environment's predicates as guards, and comparisons of the statement's own terms as guards.
+- The offline heuristic portfolio combines symbolic domain abduction ([Reduce](), whose solution with a parameter, as `n == 2 C[1]`, is read as the congruence $n \equiv 0 \pmod 2$), tactic-residual lemma abduction, axiom-diff discovery (for example, excluded middle in `"Constructive"`), counterexample-guided refinement, an algebraic property catalog for opaque operations, the environment's predicates as guards, and comparisons of the statement's own terms as guards.
 - A predicate guard is a predicate of one natural number or integer that the environment names by a symbol, as [PrimeQ]() or [OddQ]() of `TypeTheoryEnvironment["NumberTheory"]`, applied to a variable of the statement: it is a candidate where the statement has a counterexample and a search of instances finds none under the guard, the weakest first. Its proof is usually out of reach, so with `"IncludeOpen" -> True` it comes back open, with `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the instances that hold under it, in place of a proof.
-- A comparison guard is `u < v`, `u <= v` or `u == 0` for terms `u` and `v` of the statement, its variables and the applications of its arithmetic, as `Mod[a, s] + Mod[b, s] < s` of `Mod[a + b, s] == Mod[a, s] + Mod[b, s]`, where [Reduce]() solves nothing with a remainder in it. It is a candidate where instances show a counterexample to the statement, none under the guard, and at least three that meet both the guard and the statement's premises; a comparison of the two sides of the conclusion is none.
+- A comparison guard is $u < v$, $u \le v$ or $u = 0$ for terms $u$ and $v$ of the statement, its variables and the applications of its arithmetic, as $(a \bmod s) + (b \bmod s) < s$ of $(a + b) \bmod s = (a \bmod s) + (b \bmod s)$, where [Reduce]() solves nothing with a remainder in it. It is a candidate where instances show a counterexample to the statement, none under the guard, and at least three that meet both the guard and the statement's premises; a comparison of the two sides of the conclusion is none.
 - [TimeConstraint]() bounds the whole search, and each step's own time limit scales with it: a candidate whose proof runs out of its first slice is tried again with the time left over. On a slower machine, a larger [TimeConstraint]() gives every step proportionally more time.
 - The following options can be given:
 
@@ -44,7 +44,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 
 ## Basic Examples
 
-Find the missing guards for `n^2 <= 2^n` on natural numbers (which fails only at `n == 3`):
+Find the missing guards for $n^2 \le 2^n$ on the natural numbers, which fails only at $n = 3$:
 
 ```wl
 assumptions = TypeTheoryAssumptions[ForAll[{n}, n^2 <= 2^n]]
@@ -52,17 +52,17 @@ assumptions = TypeTheoryAssumptions[ForAll[{n}, n^2 <= 2^n]]
 
 <!-- => {<|"Assumption" -> 4 <= n, "Statement" -> ∀_n∶ℕ 4 <= n ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 5|>, "Verified" -> True|>, ..., <|"Assumption" -> ¬(n == 3), "Statement" -> ∀_n∶ℕ ¬(n == 3) ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 0|>, "Verified" -> True|>} -->
 
-Each returned proof is accepted as a theorem by the kernel:
+Each returned proof is accepted as a theorem by the kernel. Extend the default environment with the first one:
 
 ```wl
-TypeTheoryEnvironment[TypeTheoryTheorem[TailBound, First[assumptions]["Proof"]]][TailBound]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[TailBound, First[assumptions]["Proof"]]}][TailBound]
 ```
 
 <!-- => theorem TailBound : ∀_n∶ℕ 4 <= n ⇒ n^2 <= 2^n -->
 
 ---
 
-Discover the guard `b <= a` needed for natural-number subtraction cancellation:
+Discover the guard $b \le a$ that natural-number subtraction needs to cancel:
 
 ```wl
 TypeTheoryAssumptions[ForAll[{a, b}, Subtract[a, b] + b == a]]
@@ -72,10 +72,10 @@ TypeTheoryAssumptions[ForAll[{a, b}, Subtract[a, b] + b == a]]
 
 ---
 
-For multiplicative cancellation `a * c == b * c => a == b`, [TypeTheoryAssumptions]() finds `1 <= c` (or `c != 0`) and filters out the trivial assumption `a == b`:
+For the cancellation $a c = b c \Rightarrow a = b$, [TypeTheoryAssumptions]() finds $1 \le c$ and filters out the trivial assumption $a = b$:
 
 ```wl
-TypeTheoryAssumptions[ForAll[{a, b, c}, Implies[a c == b c, a == b]]]
+TypeTheoryAssumptions[ForAll[{a, b, c}, a c == b c \[Implies] a == b]]
 ```
 
 <!-- => {<|"Assumption" -> 1 <= c, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ 1 <= c ⇒ a c == b c ⇒ a == b, "Proof" -> Proof complete, "Scope" -> "Local", ...|>} -->
@@ -84,61 +84,70 @@ TypeTheoryAssumptions[ForAll[{a, b, c}, Implies[a c == b c, a == b]]]
 
 ### Congruences
 
-Where [Reduce]() solves the statement with a parameter, here `n == 2 C[1]`, the guard is the congruence that solution states, proved in `"NumberTheory"` from the division identity:
+Make the number-theory environment the default, so that the examples below need not name it:
 
 ```wl
-TypeTheoryAssumptions[ForAll[{Typed[n, NonNegativeIntegers]}, 2 Quotient[n, 2] == n], "NumberTheory"]
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Where [Reduce]() solves the statement with a parameter, here `n == 2 C[1]`, the guard is the congruence that solution states, $n \equiv 0 \pmod 2$, proved from the division identity:
+
+```wl
+TypeTheoryAssumptions[ForAll[{n}, 2 Quotient[n, 2] == n]]
 ```
 
 <!-- => {<|"Assumption" -> Mod[n, 2] == 0, "Statement" -> ∀_n∶ℕ Mod[n, 2] == 0 ⇒ 2 Quotient[n, 2] == n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", ...|>} -->
 
 ---
 
-Where [Reduce]() solves nothing, a comparison of the statement's own terms can repair it: a sum of remainders is the remainder of the sum while it stays below the divisor:
+Where [Reduce]() solves nothing, a comparison of the statement's own terms can repair it: the remainders of $a$ and $b$ add up to the remainder of $a + b$ while their sum stays below the divisor. Each comparison is tried on instances before its proof is searched, and [TimeConstraint]() `-> 60` gives the search a minute, four times the default:
 
 ```wl
-TypeTheoryAssumptions[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Mod[a + b, s] == Mod[a, s] + Mod[b, s]], "NumberTheory", TimeConstraint -> 60]
+TypeTheoryAssumptions[ForAll[{a, b, s}, Mod[a + b, s] == Mod[a, s] + Mod[b, s]], TimeConstraint -> 60]
 ```
 
 <!-- => {<|"Assumption" -> (Mod[a, s] + Mod[b, s]) + 1 <= s, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_s∶ℕ (Mod[a, s] + Mod[b, s]) + 1 <= s ⇒ Mod[a + b, s] == Mod[a, s] + Mod[b, s], "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "ComparisonGuard", ...|>} -->
 
 ---
 
-The integers have no zero divisors, `"NumberTheory"`'s `"integerProductZero"`, so the guard of a cancellation is a nonzero factor:
+The integers have no zero divisors, the library's `"integerProductZero"`, so the guard of $x y = 0 \Rightarrow x = 0$ is a nonzero factor. Its proof splits on the factors, and [TimeConstraint]() `-> 60` again gives the search a minute:
 
 ```wl
-TypeTheoryAssumptions[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x y == 0, x == 0]], "NumberTheory", TimeConstraint -> 60]
+TypeTheoryAssumptions[ForAll[{Typed[x, Integers], Typed[y, Integers]}, x y == 0 \[Implies] x == 0], TimeConstraint -> 60]
 ```
 
 <!-- => {<|"Assumption" -> ¬(y == 0), "Statement" -> ∀_x∶ℤ ∀_y∶ℤ ¬(y == 0) ⇒ x y == 0 ⇒ x == 0, "Proof" -> Proof complete, "Scope" -> "Local", ...|>} -->
 
 ### Missing Axioms
 
-In `"Constructive"`, double-negation elimination lacks the law of excluded middle; [TypeTheoryAssumptions]() discovers it via `"AxiomDiff"`:
+In `"Constructive"`, double-negation elimination lacks the law of excluded middle; [TypeTheoryAssumptions]() discovers it via `"AxiomDiff"`. The second argument names the environment for this one search:
 
 ```wl
-TypeTheoryAssumptions[ForAll[{Typed[p, TypeUniverse[0]]}, Implies[Not[Not[p]], p]], "Constructive"]
+TypeTheoryAssumptions[ForAll[{Typed[p, TypeUniverse[0]]}, !!p \[Implies] p], "Constructive"]
 ```
 
 <!-- => {<|"Assumption" -> ∀_p∶Prop p ∨ ¬p, "Statement" -> (∀_p∶Prop p ∨ ¬p) ⇒ ∀_p∶Prop ¬¬p ⇒ p, "Proof" -> Proof complete, "Scope" -> "Global", "Method" -> "AxiomDiff", "Witness" -> None, "Verified" -> True, "AxiomName" -> "excludedMiddle"|>} -->
 
 ### Algebraic Properties
 
-Declare an opaque carrier and binary operation:
+Set the prelude back as the default and extend it with an opaque carrier and binary operation:
 
 ```wl
-algebra = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment["Prelude"];
+SetTypeTheoryEnvironment[{
     TypeTheoryAxiom[algCarrier, TypeUniverse[1]],
     TypeTheoryAxiom[algOp, algCarrier -> algCarrier -> algCarrier]
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box -->
 
-[TypeTheoryAssumptions]() discovers that commutativity and associativity make `algOp[algOp[x, y], z] == algOp[x, algOp[z, y]]` provable:
+[TypeTheoryAssumptions]() discovers that commutativity and associativity make $(x \cdot y) \cdot z = x \cdot (z \cdot y)$ provable:
 
 ```wl
-TypeTheoryAssumptions[ForAll[{Typed[x, algCarrier], Typed[y, algCarrier], Typed[z, algCarrier]}, algOp[algOp[x, y], z] == algOp[x, algOp[z, y]]], algebra]
+TypeTheoryAssumptions[ForAll[{Typed[x, algCarrier], Typed[y, algCarrier], Typed[z, algCarrier]}, algOp[algOp[x, y], z] == algOp[x, algOp[z, y]]]]
 ```
 
 <!-- => {<|"Assumption" -> (∀_x∶algCarrier ∀_y∶algCarrier algOp[x, y] == algOp[y, x]) ∧ (∀_x∶algCarrier ∀_y∶algCarrier ∀_z∶algCarrier algOp[algOp[x, y], z] == algOp[x, algOp[y, z]]), ..., "Method" -> "AlgebraicCatalog", "Verified" -> True|>} -->
@@ -165,23 +174,22 @@ TypeTheoryAssumptions[openProof]
 
 ### Method and LLMEvaluator
 
-Declare two opaque functions on the natural numbers:
+Extend the default environment with two opaque functions on the natural numbers:
 
 ```wl
-env = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryAxiom[leftInverse, Naturals -> Naturals],
     TypeTheoryAxiom[fnG, Naturals -> Naturals]
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box -->
 
-Offline heuristics know single-function algebraic properties (`fnG[x] == x`, `fnG[fnG[x]] == x`) but do not synthesize cross-function hypotheses relating two separate axioms. With `Method -> "LLM"` and prompt guidance in [LLMConfiguration](), [LLMFunction]() proposes the left-inverse assumption and the kernel verifies that it implies injectivity:
+The offline heuristics know properties of a single function, as $g(x) = x$ or $g(g(x)) = x$, but do not relate two of them. `Method -> "LLM"` asks [LLMFunction]() for candidates instead, `"LLMEvaluator"` passes it a prompt with guidance in an [LLMConfiguration](), and [TimeConstraint]() `-> 45` leaves time for the model's answers. The model proposes that `leftInverse` is a left inverse of `fnG`, and the kernel verifies that this makes `fnG` injective:
 
 ```wl
 TypeTheoryAssumptions[
-    ForAll[{x, y}, Implies[fnG[x] == fnG[y], x == y]],
-    env,
+    ForAll[{x, y}, fnG[x] == fnG[y] \[Implies] x == y],
     Method -> "LLM",
     "LLMEvaluator" -> LLMConfiguration[<|"Prompts" -> "Suggest an assumption relating leftInverse and fnG (such as leftInverse being a left inverse of fnG) that implies fnG is injective."|>],
     TimeConstraint -> 45
@@ -209,3 +217,13 @@ TypeTheoryAssumptions[_Association]
 ```
 
 <!-- => TypeTheoryAssumptions[_Association] -->
+
+---
+
+The default environment set by [SetTypeTheoryEnvironment]() above stays the default until it is set back:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->

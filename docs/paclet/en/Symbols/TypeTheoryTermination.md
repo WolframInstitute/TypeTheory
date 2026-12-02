@@ -72,10 +72,11 @@ loopRes = TypeTheoryTermination[sumLoop]
 
 <!-- => <|"Status" -> "Terminating", "Target" -> sumLoop, "Measure" -> "i", "FuelBound" -> 1 + Max[0, n], "Statement" -> ..., "Proof" -> Proof complete, "Method" -> "FarkasAffineRankingFunction", "Verified" -> True|> -->
 
-The descent proof is accepted as a theorem in `"Integers"`:
+The descent proof is accepted as a theorem in `"Integers"`. Make that environment the default and extend it with the theorem:
 
 ```wl
-TypeTheoryEnvironment["Integers", {TypeTheoryTheorem[SumLoopTerminates, loopRes["Proof"]]}][SumLoopTerminates]
+SetTypeTheoryEnvironment["Integers"];
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[SumLoopTerminates, loopRes["Proof"]]}][SumLoopTerminates]
 ```
 
 <!-- => theorem SumLoopTerminates : ℤ → ∀_i∶ℤ 0 < i ⇒ 0 <= i ∧ i - 1 < i -->
@@ -84,7 +85,7 @@ TypeTheoryEnvironment["Integers", {TypeTheoryTheorem[SumLoopTerminates, loopRes[
 
 ### Conditional Termination and Divergence Witnesses
 
-For an integer factorial written with `n == 0` as the base case, [TypeTheoryTermination]() certifies `"ConditionallyTerminating"` under `"0 <= n"` and also proves divergence at `n == -1`:
+For an integer factorial written with $n = 0$ as the base case, [TypeTheoryTermination]() certifies `"ConditionallyTerminating"` under $0 \le n$ and also proves divergence at $n = -1$:
 
 ```wl
 factFn[n_Integer] := If[n == 0, 1, n * factFn[n - 1]];
@@ -118,7 +119,7 @@ TypeTheoryTermination[lassoFn[0]]
 
 ---
 
-An unbounded self-embedding rewrite `growFn[x_] := growFn[x + 1]` is certified `"NonTerminating"` by a kernel-checked divergence invariant:
+An unbounded self-embedding rewrite `growFn[x_] := growFn[x + 1]` is certified `"NonTerminating"` by a kernel-checked divergence invariant. `"Meaning" -> "Rules"` reads the definition as a rewrite rule on expressions, whatever `x` is, rather than as a function of numbers:
 
 ```wl
 growFn[x_] := growFn[x + 1];
@@ -129,7 +130,7 @@ TypeTheoryTermination[growFn, "Meaning" -> "Rules"]
 
 ---
 
-A recursion on an integer with no base case diverges from every input, which a divergence invariant proves in `"Integers"`:
+A recursion on an integer with no base case diverges from every input, which a divergence invariant, $a \ge 0$ from $a = 0$, proves in `"Integers"`:
 
 ```wl
 climb[a_Integer] := climb[a + 1];
@@ -190,3 +191,13 @@ TypeTheoryTermination[rebuildLoop]
 ```
 
 <!-- => <|"Status" -> "Undetermined", "Target" -> rebuildLoop, "Proof" -> None, "Method" -> "SearchExhausted", "Verified" -> False|> -->
+
+---
+
+The default environment set by [SetTypeTheoryEnvironment]() above stays the default until it is set back:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->

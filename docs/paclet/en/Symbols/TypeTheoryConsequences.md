@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/TypeTheoryConsequences
 Keywords: [consequences, deduction, forward chaining, implications, relevance, inconsistency, projection, involution, classical logic, LLM, LLMFunction]
 SeeAlso: [TypeTheoryDetermine, TypeTheoryAssumptions, TypeTheoryTermination, TypeTheoryProof, TypeTheoryTheorem, LLMFunction]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [AutomatedAnalysisAndDiscovery, TypeTheoryIntroduction, ProgramsAndProofs]
+RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheorem, TypeTheoryIntroduction, ProgramsAndProofs]
 ---
 
 ## Usage
@@ -30,7 +30,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, TypeTheoryIntroduction, Progra
   4. a non-triviality filter rejecting [True](), *proposition* itself, trivial weakenings, and equivalents (unless `"IncludeEquivalents" -> True`).
 - Redundant weaker consequences implied by stronger discovered consequences are pruned before ranking.
 - The offline heuristic portfolio combines structural elimination, forward-chaining through environment lemmas (such as antisymmetry), symbolic projection via [Reduce](), and equational/algebraic property discovery (such as injectivity, surjectivity, and classical principles).
-- A universal statement whose premise the kernel decides at numbers is specialized at the two smallest values where the premise holds, the variables the premise does not mention kept universal: from <code>[ForAll]()[{*n*, *x*}, [Implies]()[[Divisible]()[*n*, 2], *f*[*n* + *x*] == *f*[*x*]]]</code> the consequence <code>[ForAll]()[*x*, *f*[2 + *x*] == *f*[*x*]]</code>, `"Method" -> "PremiseSpecialization"`.
+- A universal statement whose premise the kernel decides at numbers is specialized at the two smallest values where the premise holds, the variables the premise does not mention kept universal: from $\forall n, x.\ 2 \mid n \Rightarrow f(n + x) = f(x)$ the consequence $\forall x.\ f(2 + x) = f(x)$, `"Method" -> "PremiseSpecialization"`.
 - The following options can be given:
 
 | Option | Default | Description |
@@ -44,18 +44,18 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, TypeTheoryIntroduction, Progra
 
 ## Basic Examples
 
-Declare an opaque unary function on the natural numbers:
+Extend the default environment with an opaque unary function on the natural numbers:
 
 ```wl
-env = TypeTheoryEnvironment[{TypeTheoryAxiom[involFn, Naturals -> Naturals]}]
+SetTypeTheoryEnvironment[{TypeTheoryAxiom[involFn, Naturals -> Naturals]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
-From the involution hypothesis `involFn[involFn[x]] == x`, [TypeTheoryConsequences]() derives canonical instances, surjectivity, injectivity, and the third-iterate identity, each with a kernel-checked proof:
+From the hypothesis that `involFn` is an involution, $f(f(x)) = x$, [TypeTheoryConsequences]() derives canonical instances, surjectivity, injectivity, and the third-iterate identity, each with a kernel-checked proof:
 
 ```wl
-consequences = TypeTheoryConsequences[ForAll[{x}, involFn[involFn[x]] == x], env]
+consequences = TypeTheoryConsequences[ForAll[{x}, involFn[involFn[x]] == x]]
 ```
 
 <!-- => {<|"Consequence" -> involFn[involFn[0]] == 0, "Statement" -> (∀_x∶ℕ involFn[involFn[x]] == x) ⇒ involFn[involFn[0]] == 0, "Proof" -> Proof complete, "Method" -> "CanonicalSpecialization", "Inconsistent" -> False, "Verified" -> True|>, ...} -->
@@ -63,43 +63,43 @@ consequences = TypeTheoryConsequences[ForAll[{x}, involFn[involFn[x]] == x], env
 Every returned proof can be declared as a theorem in the environment:
 
 ```wl
-TypeTheoryEnvironment[env, {TypeTheoryTheorem[InvolutionConsequence, First[consequences]["Proof"]]}][InvolutionConsequence]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[InvolutionConsequence, First[consequences]["Proof"]]}][InvolutionConsequence]
 ```
 
 <!-- => theorem InvolutionConsequence : (∀_x∶ℕ involFn[involFn[x]] == x) ⇒ involFn[involFn[0]] == 0 -->
 
 ---
 
-Declare two natural-number constants:
+Extend the default with two natural-number constants:
 
 ```wl
-circle = TypeTheoryEnvironment[{TypeTheoryAxiom[xCircle, Naturals], TypeTheoryAxiom[yCircle, Naturals]}]
+SetTypeTheoryEnvironment[{TypeTheoryAxiom[xCircle, Naturals], TypeTheoryAxiom[yCircle, Naturals]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box -->
 
-From a polynomial equation, symbolic projection derives tight coordinate bounds:
+From the polynomial equation $x^2 + y^2 = 25$, symbolic projection derives the tight bounds $x \le 5$ and $y \le 5$:
 
 ```wl
-TypeTheoryConsequences[xCircle^2 + yCircle^2 == 25, circle]
+TypeTheoryConsequences[xCircle^2 + yCircle^2 == 25]
 ```
 
 <!-- => {<|"Consequence" -> xCircle <= 5, "Statement" -> xCircle^2 + yCircle^2 == 25 ⇒ xCircle <= 5, "Proof" -> Proof complete, "Method" -> "SymbolicProjection", "Inconsistent" -> False, "Verified" -> True|>, <|"Consequence" -> yCircle <= 5, "Statement" -> xCircle^2 + yCircle^2 == 25 ⇒ yCircle <= 5, "Proof" -> Proof complete, "Method" -> "SymbolicProjection", "Inconsistent" -> False, "Verified" -> True|>} -->
 
 ---
 
-Declare two natural-number constants:
+Extend the default with two more natural-number constants:
 
 ```wl
-ordered = TypeTheoryEnvironment[{TypeTheoryAxiom[aOrd, Naturals], TypeTheoryAxiom[bOrd, Naturals]}]
+SetTypeTheoryEnvironment[{TypeTheoryAxiom[aOrd, Naturals], TypeTheoryAxiom[bOrd, Naturals]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box -->
 
-From a conjunction of inequalities, forward chaining applies antisymmetry to derive equality:
+From the inequalities $a \le b$ and $b \le a$, forward chaining applies antisymmetry to derive $a = b$:
 
 ```wl
-TypeTheoryConsequences[And[aOrd <= bOrd, bOrd <= aOrd], ordered]
+TypeTheoryConsequences[aOrd <= bOrd && bOrd <= aOrd]
 ```
 
 <!-- => {<|"Consequence" -> aOrd == bOrd, "Statement" -> aOrd <= bOrd ∧ bOrd <= aOrd ⇒ aOrd == bOrd, "Proof" -> Proof complete, "Method" -> "ForwardChaining", "Inconsistent" -> False, "Verified" -> True|>} -->
@@ -108,20 +108,29 @@ TypeTheoryConsequences[And[aOrd <= bOrd, bOrd <= aOrd], ordered]
 
 ### Classical Principles in `"Constructive"`
 
-Assuming the law of excluded middle in `"Constructive"` yields double-negation elimination, Peirce's law, and contraposition:
+Assuming the law of excluded middle in `"Constructive"` yields double-negation elimination, Peirce's law, and contraposition. The second argument names the environment for this one search:
 
 ```wl
-TypeTheoryConsequences[ForAll[{Typed[p, TypeUniverse[0]]}, Or[p, Not[p]]], "Constructive"]
+TypeTheoryConsequences[ForAll[{Typed[p, TypeUniverse[0]]}, p || ! p], "Constructive"]
 ```
 
 <!-- => {<|"Consequence" -> ∀_p∶Prop ¬¬p ⇒ p, ..., "Verified" -> True|>, <|"Consequence" -> ∀_p∶Prop ∀_q∶Prop ((p ⇒ q) ⇒ p) ⇒ p, ..., "Verified" -> True|>, <|"Consequence" -> ∀_p∶Prop ∀_q∶Prop (¬q ⇒ ¬p) ⇒ p ⇒ q, ..., "Verified" -> True|>} -->
 
 ### Specialization Where a Premise Holds
 
-A function whose every even number is a period has the period 2. The premise `Divisible[n, 2]` is decided at numbers, and 0, where it also holds, gives only `f[x] == f[x]`:
+Make the number-theory environment the default, extended with an opaque function on the natural numbers:
 
 ```wl
-TypeTheoryConsequences[ForAll[{n, x}, Implies[Divisible[n, 2], periodicFunction[n + x] == periodicFunction[x]]], TypeTheoryEnvironment["NumberTheory", {TypeTheoryAxiom[periodicFunction, NonNegativeIntegers -> NonNegativeIntegers]}], TimeConstraint -> 60]
+SetTypeTheoryEnvironment["NumberTheory"];
+SetTypeTheoryEnvironment[{TypeTheoryAxiom[periodicFunction, Naturals -> Naturals]}]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+A function whose every even number is a period has the period $2$. The premise $2 \mid n$ is decided at numbers, and $n = 0$, where it also holds, gives only $f(x) = f(x)$. [TimeConstraint]() `-> 60` gives the search a minute, four times the default, since each specialization is proved by the prover:
+
+```wl
+TypeTheoryConsequences[ForAll[{n, x}, Divisible[n, 2] \[Implies] periodicFunction[n + x] == periodicFunction[x]], TimeConstraint -> 60]
 ```
 
 <!-- => {<|"Consequence" -> ∀_x∶ℕ periodicFunction[2 + x] == periodicFunction[x], ..., "Method" -> "PremiseSpecialization", "Inconsistent" -> False, "Verified" -> True|>, <|"Consequence" -> ∀_x∶ℕ Divisible[x, 2] ⇒ periodicFunction[x + x] == periodicFunction[x], ..., "Method" -> "DiagonalSpecialization", "Inconsistent" -> False, "Verified" -> True|>} -->
@@ -140,20 +149,19 @@ TypeTheoryConsequences[ForAll[{n}, n^2 <= 2^n]]
 
 ### Method
 
-Declare an opaque unary function on the natural numbers:
+Extend the default with an opaque unary function on the natural numbers:
 
 ```wl
-env = TypeTheoryEnvironment[{TypeTheoryAxiom[additiveF, Naturals -> Naturals]}]
+SetTypeTheoryEnvironment[{TypeTheoryAxiom[additiveF, Naturals -> Naturals]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box -->
 
-For an additive function `additiveF[x + y] == additiveF[x] + additiveF[y]`, enabling `Method -> "LLM"` uses [LLMFunction]() with Wolfram AI's default model to propose candidate consequences such as `additiveF[x + x] == additiveF[x] + additiveF[x]`, which are then kernel-checked and verified to genuinely depend on the hypothesis:
+For an additive function, $f(x + y) = f(x) + f(y)$, `Method -> "LLM"` uses [LLMFunction]() with Wolfram AI's default model to propose candidate consequences such as $f(x + x) = f(x) + f(x)$, which are then kernel-checked and verified to genuinely depend on the hypothesis. [TimeConstraint]() `-> 45` leaves time for the model's answers:
 
 ```wl
 TypeTheoryConsequences[
     ForAll[{x, y}, additiveF[x + y] == additiveF[x] + additiveF[y]],
-    env,
     Method -> "LLM",
     TimeConstraint -> 45
 ]
@@ -163,16 +171,17 @@ TypeTheoryConsequences[
 
 ## Properties and Relations
 
-Declare two natural-number constants and derive their consequences:
+Set the prelude back as the default, extend it with two natural-number constants and derive their consequences:
 
 ```wl
-ordered = TypeTheoryEnvironment[{TypeTheoryAxiom[aOrd, Naturals], TypeTheoryAxiom[bOrd, Naturals]}]
+SetTypeTheoryEnvironment["Prelude"];
+SetTypeTheoryEnvironment[{TypeTheoryAxiom[aOrd, Naturals], TypeTheoryAxiom[bOrd, Naturals]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 ```wl
-consequences = TypeTheoryConsequences[And[aOrd <= bOrd, bOrd <= aOrd], ordered]
+consequences = TypeTheoryConsequences[aOrd <= bOrd && bOrd <= aOrd]
 ```
 
 <!-- => {<|"Consequence" -> aOrd == bOrd, "Statement" -> aOrd <= bOrd ∧ bOrd <= aOrd ⇒ aOrd == bOrd, "Proof" -> Proof complete, "Method" -> "ForwardChaining", "Inconsistent" -> False, "Verified" -> True|>} -->
@@ -194,3 +203,13 @@ TypeTheoryConsequences[_Association]
 ```
 
 <!-- => TypeTheoryConsequences[_Association] -->
+
+---
+
+The default environment set by [SetTypeTheoryEnvironment]() above stays the default until it is set back:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->

@@ -26,11 +26,11 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - `"ComputationallyDecidable"` is an orthogonal [True]()/[False]() field recording whether a [Decidable]() instance synthesizes for *proposition* in the environment, separate from whether a proof was found.
 - When `"Status"` is `"Undetermined"` in an environment without classical axioms (such as `"Constructive"`), `"Details"` reports `"ClassicallyProvable"` and `"RequiredAxioms"` if the proposition is provable in the prelude.
 - A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the *k* instances with values up to *b* that hold, which proves nothing.
-- Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient *q* of <code>*n* == *s* *q* + *r*</code>, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
-- A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, <code>*x* <= *y*</code> or <code>*x* < *y*</code>, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at *k* + 1.
-- A natural number is split into its cases 0 and *q* + 1 where a definition or a power recurses on it, where it is the divisor of <code>[Mod]()</code>, <code>[Quotient]()</code> or <code>[Divisible]()</code>, whose theorems assume <code>1 <= *s*</code>, or where the target compares it with 0. A predicate whose definition is an equation or an inequality, as <code>[Divisible]()[*n*, *m*]</code>, which is <code>[Mod]()[*n*, *m*] == 0</code>, is unfolded where the theorems do not meet it as written.
-- The integers' order, whose laws are not found forward, so that they do not fire at every inequality, is still a relation of facts: a theorem concluding it is found backward at the target, as <code>*x* <= *y*</code> from <code>0 <= *y* - *x*</code>; a hypothesis <code>*x* <= *y*</code> takes the theorems it is a premise of, as <code>0 <= *y* - *x*</code>; and a target <code>0 <= *t*</code> meets a theorem <code>0 <= *a* *b*</code> where <code>0 <= *t*1</code> and <code>0 <= *t*2</code> are known and <code>*t*1 *t*2</code> is <code>*t*</code> as a polynomial.
-- A target that follows from the equations of the hypotheses and the theorems' instances as polynomials, after rewriting or before, is proved by the cofactor search, `"PolynomialReduce"`, as the step of <code>(*k* + 1) [Binomial]()[*n* + 1, *k* + 1] == (*n* + 1) [Binomial]()[*n*, *k*]</code> by Pascal's rule and the induction hypothesis. An equation of the integers' or the rationals' arithmetic that makes a term smaller rewrites, as <code>(*y* + *z*) - (*x* + *z*) == *y* - *x*</code>, and a theorem's conclusion is met modulo the ring: <code>0 <= *a* + *b*</code> meets <code>0 <= *z* - *x*</code> where <code>0 <= *y* - *x*</code> and <code>0 <= *z* - *y*</code> are known.
+- Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient $q$ of $n = s q + r$, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
+- A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, $x \le y$ or $x < y$, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at $k + 1$.
+- A natural number is split into its cases $0$ and $q + 1$ where a definition or a power recurses on it, where it is the divisor of [Mod](), [Quotient]() or [Divisible](), whose theorems assume $1 \le s$, or where the target compares it with $0$. A predicate whose definition is an equation or an inequality, as <code>[Divisible]()[*n*, *m*]</code>, which is <code>[Mod]()[*n*, *m*] == 0</code>, is unfolded where the theorems do not meet it as written.
+- The integers' order, whose laws are not found forward, so that they do not fire at every inequality, is still a relation of facts: a theorem concluding it is found backward at the target, as $x \le y$ from $0 \le y - x$; a hypothesis $x \le y$ takes the theorems it is a premise of, as $0 \le y - x$; and a target $0 \le t$ meets a theorem $0 \le a b$ where $0 \le t_1$ and $0 \le t_2$ are known and $t_1 t_2$ is $t$ as a polynomial.
+- A target that follows from the equations of the hypotheses and the theorems' instances as polynomials, after rewriting or before, is proved by the cofactor search, `"PolynomialReduce"`, as the step of $(k + 1) \binom{n + 1}{k + 1} = (n + 1) \binom{n}{k}$ by Pascal's rule and the induction hypothesis. An equation of the integers' or the rationals' arithmetic that makes a term smaller rewrites, as $(y + z) - (x + z) = y - x$, and a theorem's conclusion is met modulo the ring: $0 \le a + b$ meets $0 \le z - x$ where $0 \le y - x$ and $0 \le z - y$ are known.
 - The following options can be given:
 
 | Option | Default | Description |
@@ -54,10 +54,10 @@ result = TypeTheoryDetermine[2 + 2 == 4]
 
 <!-- => <|"Status" -> "Proved", "Statement" -> 2 + 2 == 4, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> True, "Method" -> "Decide", "Details" -> <||>|> -->
 
-The proof it returns is accepted as a theorem by [TypeTheoryTheorem]():
+The proof it returns is accepted as a theorem by [TypeTheoryTheorem](). Extend the default environment with it:
 
 ```wl
-TypeTheoryEnvironment[TypeTheoryTheorem[TwoPlusTwo, result["Proof"]]][TwoPlusTwo]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, result["Proof"]]}][TwoPlusTwo]
 ```
 
 <!-- => theorem TwoPlusTwo : 2 + 2 == 4 -->
@@ -89,7 +89,7 @@ TypeTheoryDetermine[ForAll[{n}, 0 + n == n]]
 Prove a linear inequality over the integers by naming the `"Integers"` environment:
 
 ```wl
-TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x <= y, x <= y + 1]], "Integers"]
+TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers]}, x <= y \[Implies] x <= y + 1], "Integers"]
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℤ ∀_y∶ℤ x <= y ⇒ x <= y + 1, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
@@ -114,70 +114,79 @@ TypeTheoryDetermine[term]
 
 ### The Environment's Theorems
 
-In `"NumberTheory"`, the theorem that the remainder of a sum is the remainder of the sum of the remainders proves that a congruence respects sums:
+Make the number-theory environment the default, so that the examples below need not name it:
 
 ```wl
-TypeTheoryDetermine[ForAll[{a, b, c, s}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a + c, s] == Mod[b + c, s]]]], "NumberTheory"]
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The theorem that the remainder of a sum is the remainder of the sum of the remainders proves that a congruence respects sums:
+
+```wl
+TypeTheoryDetermine[ForAll[{a, b, c, s}, 1 <= s \[Implies] Mod[a, s] == Mod[b, s] \[Implies] Mod[a + c, s] == Mod[b + c, s]]]
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ ∀_s∶ℕ 1 <= s ⇒ Mod[a, s] == Mod[b, s] ⇒ Mod[a + c, s] == Mod[b + c, s], "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
 
 ---
 
-The uniqueness of the quotient proves an equation of quotients, with the remainder it needs, <code>[Mod]()[n, s]</code>, solved from <code>n + s == s (Quotient[n, s] + 1) + r</code>:
+The uniqueness of the quotient proves an equation of quotients, with the remainder it needs, <code>[Mod]()[*n*, *s*]</code>, solved from $n + s = s (q + 1) + r$, $q$ the quotient of $n$:
 
 ```wl
-TypeTheoryDetermine[ForAll[{n, s}, Implies[1 <= s, Quotient[n + s, s] == Quotient[n, s] + 1]], "NumberTheory"]
+TypeTheoryDetermine[ForAll[{n, s}, 1 <= s \[Implies] Quotient[n + s, s] == Quotient[n, s] + 1]]
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ ∀_s∶ℕ 1 <= s ⇒ Quotient[n + s, s] == Quotient[n, s] + 1, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
 
 ---
 
-The integers' order is an ordered ring's: <code>*x* *z* <= *y* *z*</code> follows from <code>0 <= *y* *z* - *x* *z*</code>, the product <code>(*y* - *x*) *z*</code> of two nonnegative integers, `"NumberTheory"`'s `"integerNonnegativeMultiplication"`:
+The integers' order is an ordered ring's: $x z \le y z$ follows from $0 \le y z - x z$, the product $(y - x) z$ of two nonnegative integers, the library's `"integerNonnegativeMultiplication"`. [TimeConstraint]() `-> 30` gives the search 30 seconds, twice the default:
 
 ```wl
-TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers], Typed[z, Integers]}, Implies[x <= y && 0 <= z, x z <= y z]], "NumberTheory", TimeConstraint -> 30]
+TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers], Typed[z, Integers]}, x <= y && 0 <= z \[Implies] x z <= y z], TimeConstraint -> 30]
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℤ ∀_y∶ℤ ∀_z∶ℤ x <= y ∧ 0 <= z ⇒ x z <= y z, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 ### Contradiction and Cases
 
-A negated statement is proved by contradiction. With `a b` divisible by the prime, Euclid's lemma gives that `p` divides `a` or `b`, and each disjunct meets a hypothesis that says it does not:
+A negated statement is proved by contradiction. With $a b$ divisible by the prime $p$, Euclid's lemma gives that $p$ divides $a$ or $b$, and each disjunct meets a hypothesis that says it does not. Here too, and in the examples below, [TimeConstraint]() `-> 30` gives the search 30 seconds:
 
 ```wl
-TypeTheoryDetermine[ForAll[{p, a, b}, Implies[PrimeQ[p], Implies[Not[Mod[a, p] == 0], Implies[Not[Mod[b, p] == 0], Not[Mod[a b, p] == 0]]]]], "NumberTheory", TimeConstraint -> 30]
+TypeTheoryDetermine[ForAll[{p, a, b}, PrimeQ[p] \[Implies] Mod[a, p] != 0 \[Implies] Mod[b, p] != 0 \[Implies] Mod[a b, p] != 0], TimeConstraint -> 30]
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_p∶ℕ ∀_a∶ℕ ∀_b∶ℕ PrimeQ[p] ⇒ ¬(Mod[a, p] == 0) ⇒ ¬(Mod[b, p] == 0) ⇒ ¬(Mod[a b, p] == 0), "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 ---
 
-An order is proved by its two cases. Where `Binomial[n, k]` is not 0, `n < k` is refuted: the library's `"binomialVanishes"` makes it 0:
+An order is proved by its two cases. Where $\binom{n}{k} \ne 0$, the case $n < k$ is refuted: the library's `"binomialVanishes"` makes the binomial $0$ there:
 
 ```wl
-TypeTheoryDetermine[ForAll[{n, k}, Implies[Not[Binomial[n, k] == 0], k <= n]], "NumberTheory", TimeConstraint -> 30]
+TypeTheoryDetermine[ForAll[{n, k}, Binomial[n, k] != 0 \[Implies] k <= n], TimeConstraint -> 30]
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ ∀_k∶ℕ ¬(Binomial[n, k] == 0) ⇒ k <= n, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 ---
 
-A divisor is split into 0 and a successor, and divisibility is unfolded to the remainder it is. Divisibility passes to multiples, by the library's `"remainderZero"` at the divisor 0 and its remainder of a product above it:
+A divisor is split into $0$ and a successor, and divisibility is unfolded to the remainder it is. Divisibility passes to multiples, by the library's `"remainderZero"` at the divisor $0$ and its remainder of a product above it:
 
 ```wl
-TypeTheoryDetermine[ForAll[{a, b, d}, Implies[Divisible[a, d], Divisible[a b, d]]], "NumberTheory", TimeConstraint -> 30]
+TypeTheoryDetermine[ForAll[{a, b, d}, Divisible[a, d] \[Implies] Divisible[a b, d]], TimeConstraint -> 30]
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_d∶ℕ Divisible[a, d] ⇒ Divisible[a b, d], "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 ### Certified Independence
 
-Declare an opaque unary function on the natural numbers:
+Set the prelude back as the default and extend it with an opaque unary function on the natural numbers:
 
 ```wl
-env = TypeTheoryEnvironment[{TypeTheoryAxiom[opaqueInv, Naturals -> Naturals]}]
+SetTypeTheoryEnvironment["Prelude"];
+SetTypeTheoryEnvironment[{TypeTheoryAxiom[opaqueInv, Naturals -> Naturals]}]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
@@ -185,28 +194,28 @@ env = TypeTheoryEnvironment[{TypeTheoryAxiom[opaqueInv, Naturals -> Naturals]}]
 [TypeTheoryDetermine]() finds two concrete instantiations, one where `opaqueInv` is an involution and one where it is not, certifying independence in the kernel:
 
 ```wl
-TypeTheoryDetermine[ForAll[{x}, opaqueInv[opaqueInv[x]] == x], env]
+TypeTheoryDetermine[ForAll[{x}, opaqueInv[opaqueInv[x]] == x]]
 ```
 
 <!-- => <|"Status" -> "Independent", "Statement" -> ∀_x∶ℕ opaqueInv[opaqueInv[x]] == x, "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> <|"TrueModel" -> <|"Assignment" -> ..., "Proof" -> Proof complete|>, "FalseModel" -> <|"Assignment" -> ..., "Proof" -> Proof complete|>|>, "ComputationallyDecidable" -> False, "Method" -> "CertifiedModelIndependence", "Details" -> <||>|> -->
 
 ---
 
-Declare an opaque carrier and binary operation:
+Extend the default with an opaque carrier and binary operation:
 
 ```wl
-magma = TypeTheoryEnvironment[{
+SetTypeTheoryEnvironment[{
     TypeTheoryAxiom[magmaCarrier, TypeUniverse[1]],
     TypeTheoryAxiom[magmaOp, magmaCarrier -> magmaCarrier -> magmaCarrier]
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 Commutativity is certified independent by a 1-element commutative model and a 2-element non-commutative model:
 
 ```wl
-TypeTheoryDetermine[ForAll[{Typed[x, magmaCarrier], Typed[y, magmaCarrier]}, magmaOp[x, y] == magmaOp[y, x]], magma]
+TypeTheoryDetermine[ForAll[{Typed[x, magmaCarrier], Typed[y, magmaCarrier]}, magmaOp[x, y] == magmaOp[y, x]]]
 ```
 
 <!-- => <|"Status" -> "Independent", "Statement" -> ∀_x∶magmaCarrier ∀_y∶magmaCarrier magmaOp[x, y] == magmaOp[y, x], ..., "Method" -> "CertifiedModelIndependence", "Details" -> <||>|> -->
@@ -216,7 +225,7 @@ TypeTheoryDetermine[ForAll[{Typed[x, magmaCarrier], Typed[y, magmaCarrier]}, mag
 Double-negation elimination is not provable in `"Constructive"`; [TypeTheoryDetermine]() reports `"Undetermined"` and records the classical axiom gap in `"Details"`:
 
 ```wl
-TypeTheoryDetermine[ForAll[{Typed[p, TypeUniverse[0]]}, Implies[Not[Not[p]], p]], "Constructive"]
+TypeTheoryDetermine[ForAll[{Typed[p, TypeUniverse[0]]}, !!p \[Implies] p], "Constructive"]
 ```
 
 <!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_p∶Prop ¬¬p ⇒ p, "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "SearchExhausted", "Details" -> <|"ClassicallyProvable" -> True, "RequiredAxioms" -> <|"choice" -> "Signature", "quotientSoundness" -> "Proposition", "propositionalExtensionality" -> "Proposition"|>, "ClassicalProof" -> Proof complete|>|> -->
@@ -230,25 +239,24 @@ Formalize Gauss's triangular numbers as a recursive definition:
 ```wl
 triangular[0] = 0;
 triangular[n_Integer] := n + triangular[n - 1];
-programs = TypeTheoryEnvironment[TypeTheoryFormalize[triangular]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[triangular]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box -->
 
 The offline `"Heuristic"` method does not unfold the user definition and returns `"Undetermined"`:
 
 ```wl
-TypeTheoryDetermine[ForAll[{n}, 2 triangular[n] == n (n + 1)], programs]
+TypeTheoryDetermine[ForAll[{n}, 2 triangular[n] == n (n + 1)]]
 ```
 
 <!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_n∶ℕ 2 triangular[n] == n (n + 1), "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "SearchExhausted", "Details" -> <||>|> -->
 
-Enabling `"LLM"` queries [LLMFunction]() with Wolfram AI's default model to propose candidate tactic scripts, runs them in [TypeTheoryProof](), and checks the resulting proof term in the trusted kernel:
+Enabling `"LLM"` queries [LLMFunction]() with Wolfram AI's default model to propose candidate tactic scripts, runs them in [TypeTheoryProof](), and checks the resulting proof term in the trusted kernel. `Method -> {"Heuristic", "LLM"}` tries the offline heuristics first and the model only where they fail, and [TimeConstraint]() `-> 45` leaves time for the model's answers:
 
 ```wl
 gauss = TypeTheoryDetermine[
     ForAll[{n}, 2 triangular[n] == n (n + 1)],
-    programs,
     Method -> {"Heuristic", "LLM"},
     TimeConstraint -> 45
 ]
@@ -259,7 +267,7 @@ gauss = TypeTheoryDetermine[
 The kernel accepts the LLM-assisted proof as a theorem:
 
 ```wl
-TypeTheoryEnvironment[programs, {TypeTheoryTheorem[GaussFormula, gauss["Proof"]]}][GaussFormula]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[GaussFormula, gauss["Proof"]]}][GaussFormula]
 ```
 
 <!-- => theorem GaussFormula : ∀_n∶ℕ 2 triangular[n] == n (n + 1) -->
@@ -271,15 +279,15 @@ Formalize list summation by structural recursion:
 ```wl
 total[{}] = 0;
 total[{x_, rest___}] := x + total[{rest}];
-programs = TypeTheoryEnvironment[TypeTheoryFormalize[total]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[total]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box -->
 
 Offline heuristics return `"Undetermined"` on its additivity over [Join]():
 
 ```wl
-TypeTheoryDetermine[ForAll[{a, b}, total[Join[a, b]] == total[a] + total[b]], programs]
+TypeTheoryDetermine[ForAll[{a, b}, total[Join[a, b]] == total[a] + total[b]]]
 ```
 
 <!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_a∶{ℕ} ∀_b∶{ℕ} total[Join[a, b]] == total[a] + total[b], "Proof" -> None, ..., "Method" -> "SearchExhausted", "Details" -> <||>|> -->
@@ -289,7 +297,6 @@ Passing prompt guidance in [LLMConfiguration]() while still using Wolfram AI's d
 ```wl
 TypeTheoryDetermine[
     ForAll[{a, b}, total[Join[a, b]] == total[a] + total[b]],
-    programs,
     Method -> {"Heuristic", "LLM"},
     "LLMEvaluator" -> LLMConfiguration[<|"Prompts" -> "To prove statements about total[Join[a, b]], introduce a and b, do Induction on a, use RewriteRepeated[total, Join] then Ring on the base case, then Introduce[x, rest, ih], RewriteRepeated[total, Join, ih], and Ring."|>],
     TimeConstraint -> 45
@@ -311,7 +318,7 @@ refuted = TypeTheoryDetermine[2 + 2 == 5]
 Its proof checks against the negation of the statement:
 
 ```wl
-TypeTheoryCheck[refuted["Proof"]["Term"], TypeTheoryTerm[Not[2 + 2 == 5]]]
+TypeTheoryCheck[refuted["Proof"]["Term"], TypeTheoryTerm[!(2 + 2 == 5)]]
 ```
 
 <!-- => Success["TypeChecked", ...] -->
@@ -321,7 +328,7 @@ TypeTheoryCheck[refuted["Proof"]["Term"], TypeTheoryTerm[Not[2 + 2 == 5]]]
 A non-proposition such as a type fails with `"NotAProposition"`:
 
 ```wl
-TypeTheoryDetermine[NonNegativeIntegers]
+TypeTheoryDetermine[Naturals]
 ```
 
 <!-- => Failure["NotAProposition", ...] -->
@@ -335,3 +342,13 @@ TypeTheoryDetermine[_Association]
 ```
 
 <!-- => TypeTheoryDetermine[_Association] -->
+
+---
+
+The default environment set by [SetTypeTheoryEnvironment]() above stays the default until it is set back:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
