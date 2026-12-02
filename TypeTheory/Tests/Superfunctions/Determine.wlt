@@ -274,3 +274,31 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Determine-proves-a-statement-about-a-definition-by-If-by-its-cases"
 ]
+
+VerificationTest[
+	(* the If may sit inside arithmetic, 1 + If[x <= 3, x, 3], where the definition is unfolded to the sum that holds it;
+	   Which, Max and Min read as the Ifs they choose by, so a statement about them is split the same way *)
+	Block[{shiftedClamp, signByWhich, largerByMax, smallerByMin},
+		shiftedClamp[x_Integer?NonNegative] := 1 + If[x <= 3, x, 3];
+		signByWhich[x_Integer] := Which[x < 0, -1, x == 0, 0, True, 1];
+		largerByMax[x_Integer?NonNegative, y_Integer?NonNegative] := Max[x, y];
+		smallerByMin[x_Integer?NonNegative, y_Integer?NonNegative] := Min[x, y];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryEnvironment["NumberTheory", Join @@ Map[Function[f, TypeTheoryFormalize[f, "NumberTheory"]], {shiftedClamp, signByWhich, largerByMax, smallerByMin}]]},
+				Map[
+					Function[{result}, {result["Status"], theoremAcceptedQ[First[result["Proof"]]["Environment"], result["Proof"]]}],
+					{
+						TypeTheoryDetermine[ForAll[{x}, shiftedClamp[x] <= 4], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{Typed[x, Integers]}, signByWhich[x] <= 1], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{x, y}, x <= largerByMax[x, y]], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{x, y}, smallerByMin[x, y] <= largerByMax[x, y]], read, TimeConstraint -> 30, ProgressReporting -> False]
+					}
+				]
+			]
+		]
+	],
+	True | {{"Proved", True}, {"Proved", True}, {"Proved", True}, {"Proved", True}},
+	SameTest -> MatchQ,
+	TestID -> "Determine-splits-an-If-inside-arithmetic-and-the-If-that-Which-Max-and-Min-read-as"
+]

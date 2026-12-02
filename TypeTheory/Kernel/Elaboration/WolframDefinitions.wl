@@ -1198,6 +1198,20 @@ predecessorCallQ[arguments_List] := And[
 	MatchQ[levelStripped[Extract[arguments, $naturalRecursion["Position"]]], coreForm["Call"]["System`Plus", {coreForm["Local"][$naturalRecursion["Local"]], coreForm["Constant"][-1]}]]
 ]
 
+(* an If whose condition is True is its first branch: Which[c1, v1, ..., True, v] lowers to Ifs whose last has the
+   condition True and the branch Null, which is never taken *)
+translatedCore[coreForm["If"][condition_, then_, _, ___], locals_] /; MatchQ[levelStripped[condition], coreForm["Global"]["System`True"] | coreForm["Constant"][True]] :=
+	translatedCore[then, locals]
+(* Max and Min of two values are the If that picks one, of more the first two's then the next, and Abs is the If on the
+   sign: definitions by cases, which the prover splits, where Wolfram computed them and the kernel never did *)
+translatedCore[coreForm["Call"]["System`Max", {first_, second_}], locals_] :=
+	translatedCore[coreForm["If"][coreForm["Call"]["System`LessEqual", {first, second}], second, first], locals]
+translatedCore[coreForm["Call"]["System`Min", {first_, second_}], locals_] :=
+	translatedCore[coreForm["If"][coreForm["Call"]["System`LessEqual", {first, second}], first, second], locals]
+translatedCore[coreForm["Call"][extremum : "System`Max" | "System`Min", {first_, second_, rest__}], locals_] :=
+	translatedCore[coreForm["Call"][extremum, {coreForm["Call"][extremum, {first, second}], rest}], locals]
+translatedCore[coreForm["Call"]["System`Abs", {value_}], locals_] :=
+	translatedCore[coreForm["If"][coreForm["Call"]["System`GreaterEqual", {value, coreForm["Constant"][0]}], value, coreForm["Call"]["System`Minus", {value}]], locals]
 (* If in a body, its branches the last value of their steps; && and || lower to it, with True and False as branches *)
 translatedCore[coreForm["If"][condition_, then_, otherwise_, ___], locals_] := Replace[
 	Function[part, translatedCore[part, locals]] /@ {condition, then, otherwise},

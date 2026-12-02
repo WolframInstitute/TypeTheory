@@ -785,3 +785,14 @@ integers was undetermined): `"NumberTheory"` adds `"integerLessEqualTotality"` b
 `absoluteValue[x_Integer] := If[x >= 0, x, -x]` is `"integerGreaterEqual"[x, 0]`, which the reversal unfolds one
 definition deep to `0 <= x`. `0 <= absoluteValue[x]` is proved; `absoluteValue[-x] == absoluteValue[x]` is not: its
 case `0 <= -x && 0 <= x` needs `-x == x`, the integers' antisymmetry.
+
+Branching without `If`. The exposure unfolds an application whose one-step unfolding holds a closed `If` anywhere,
+not only at its head, so `shiftedClamp[x_Integer?NonNegative] := 1 + If[x <= 3, x, 3]` is split too
+(`shiftedClamp[x] <= 4`, 0.6 s). Elaboration reads `Which` whose last condition is `True` (the compiler's Core
+gives it as nested `If`s with a last condition `True`, read as its branch), `Max` and `Min` (`If[x <= y, y, x]`,
+`If[x <= y, x, y]`, more arguments paired from the left) and `Abs` (`If[x >= 0, x, -x]`, which was an axiom of
+`$wolframSignatures`) as `If`. Proved: `signOf[x] <= 1` (1.6 s), `x <= Max[x, y]` (0.5 s),
+`Min[x, y] <= Max[x, y]` (0.6 s), `0 <= Abs[x]` (1.3 s). Still undetermined: `0 <= signOf[x] x` (the cases need
+the sign of a product), `distanceOf[x, y] == distanceOf[y, x]` of `If[x <= y, y - x, x - y]` (the case
+`x <= y && y <= x` needs the natural numbers' antisymmetry used backward, to an equation), and the backward use of
+antisymmetry in general: the prover does not reduce a goal `a == b` to `a <= b` and `b <= a`.

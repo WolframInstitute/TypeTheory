@@ -437,10 +437,13 @@ dataTypeQ[environment_, context_, type_] := MatchQ[Quiet[catchKernelFailure[sort
    terms hold their arguments, so a replacement is evaluated as the rule matches, not where it is put. *)
 ifsExposed[environment_, term_] := ReplaceAll[term, atom_application :> With[{exposed = exposedIf[environment, atom]}, exposed /; exposed =!= None]]
 
-(* the If an application of a definition unfolds to, one definition deep, or None *)
+(* what an application of a definition unfolds to, one definition deep, where that has an If outside its binders, as
+   1 + If[x <= 3, x, 3], or None; an If under a binder, in a recursion's step, is not the statement's to split *)
 exposedIf[environment_, atom_] := If[
 	looseBoundRange[atom] == 0 && MatchQ[First[applicationSpine[atom]], constantReference[name_, _] /; name =!= HoldComplete[If] && ! MemberQ[$arithmeticHeads, name]],
-	With[{once = Quiet[catchKernelFailure[unfoldedOnce[environment, atom]]]}, If[ ifParts[once] === None, None, once ]],
+	With[{once = Quiet[catchKernelFailure[unfoldedOnce[environment, atom]]]},
+		If[ MemberQ[{once}, term_application /; ifParts[term] =!= None && looseBoundRange[term] == 0, {1, Infinity}], once, None ]
+	],
 	None
 ]
 

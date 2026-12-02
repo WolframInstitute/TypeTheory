@@ -300,6 +300,42 @@ VerificationTest[
 	TestID -> "Literal-arguments-of-a-recursion-on-a-natural-number-are-conditions-of-its-cases"
 ]
 
+(* branching as Wolfram code writes it: Which with a last condition True is the Ifs it lowers to, the last its value,
+   Max and Min of two values or more the If that picks one, and Abs the If on the sign, each computing as Wolfram does,
+   an integer's value compared by the If on the equation, since equal integers are different pairs *)
+VerificationTest[
+	Block[{signByWhich, largestOfThree, smallerByMin, magnitudeByAbs, integers = TypeTheoryEnvironment["Integers"]},
+		signByWhich[x_Integer] := Which[x < 0, -1, x == 0, 0, True, 1];
+		largestOfThree[x_Integer?NonNegative, y_Integer?NonNegative, z_Integer?NonNegative] := Max[x, y, z];
+		smallerByMin[x_Integer?NonNegative, y_Integer?NonNegative] := Min[x, y];
+		magnitudeByAbs[x_Integer] := Abs[x];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[
+				{
+					read = TypeTheoryEnvironment[integers, Join[
+						TypeTheoryFormalize[signByWhich, integers], TypeTheoryFormalize[largestOfThree, integers],
+						TypeTheoryFormalize[smallerByMin, integers], TypeTheoryFormalize[magnitudeByAbs, integers]
+					]]
+				},
+				{
+					MatchQ[TypeTheoryType[TypeTheoryTerm[signByWhich, read]], TypeTheoryTerm[HoldPattern[Integers -> Integers], _]],
+					MatchQ[TypeTheoryType[TypeTheoryTerm[largestOfThree, read]], TypeTheoryTerm[HoldPattern[NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers], _]],
+					Table[largestOfThree[x, y, z], {x, 0, 2}, {y, 0, 2}, {z, 0, 2}] === Table[With[{x = x, y = y, z = z}, Replace[NormalForm[TypeTheoryTerm[largestOfThree[x, y, z], read]], TypeTheoryTerm[value_, _] :> value]], {x, 0, 2}, {y, 0, 2}, {z, 0, 2}],
+					Table[smallerByMin[x, y], {x, 0, 3}, {y, 0, 3}] === Table[With[{x = x, y = y}, Replace[NormalForm[TypeTheoryTerm[smallerByMin[x, y], read]], TypeTheoryTerm[value_, _] :> value]], {x, 0, 3}, {y, 0, 3}],
+					AllTrue[
+						Flatten[Table[With[{x = x, sign = signByWhich[x], magnitude = magnitudeByAbs[x]}, NormalForm[TypeTheoryTerm[If[signByWhich[x] == sign, If[magnitudeByAbs[x] == magnitude, 1, 0], 0], read]]], {x, -3, 3}]],
+						Function[value, value === TypeTheoryTerm[1, read]]
+					]
+				}
+			]
+		]
+	],
+	True | {True, True, True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "Which-Max-Min-and-Abs-are-definitions-by-cases"
+]
+
 (* a built-in that is total on lists has a signature over their elements, Range : NonNegativeIntegers -> {...},
    and one that is partial, as First, a signature over Expressions *)
 VerificationTest[
