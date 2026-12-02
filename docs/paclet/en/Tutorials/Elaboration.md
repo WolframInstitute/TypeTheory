@@ -422,6 +422,15 @@ TypeTheoryFormalize[squared]
 
 <!-- => {definition squared := (n ∶ ℕ) ↦ n^2} -->
 
+A [Sum]() over a range of natural numbers is the recursion on its bound that adds the body at each step, as $\sum_{k=0}^{n} k^2$ is defined, and a [Product]() the one that starts from 1 and multiplies:
+
+```wl
+sumOfSquares[n_Integer?NonNegative] := Sum[k^2, {k, 0, n}];
+TypeTheoryFormalize[sumOfSquares]
+```
+
+<!-- => {definition sumOfSquares := (n ∶ ℕ) ↦ ...} -->
+
 That ends the examples on the integers. Make the prelude the default again:
 
 ```wl

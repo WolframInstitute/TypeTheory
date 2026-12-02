@@ -31,6 +31,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - `&&`, `||` and `!` are the connectives, an [If]() whose branch is [True]() or [False]() one of them, and [SameQ]() and [UnsameQ]() of two values equality and inequality.
 - Two definitions by structural recursion on a list, `f[{}]` and `f[{x_, rest___}]`, whose body calls `f` only on `{rest}`, are a definition by the recursor of [List](). Its result type is the type of the empty case, or the one `"Type"` gives as `{a} -> b`, and its elements are of any type where they can be.
 - Two definitions by recursion on a natural number, `f[0]` and `f[n_]`, whose body calls `f` only on `n - 1`, perhaps with `n_Integer` and the condition `n > 0`, are a definition by the recursor of the natural numbers, of the type its zero case gives the result, or the one `"Type"` gives. Other arguments, passed on unchanged in the recursive call as in `power[x_, 0] = 1; power[x_, n_] := x power[x, n - 1]`, are arguments of the definition outside the recursion.
+- A [Sum]() or a [Product]() over a range of natural numbers, `Sum[body, {k, 0, m}]`, `Sum[body, {k, 1, m}]` or `Sum[body, {k, m}]`, is the recursion on *m* that adds *body* at each *k*, as $\sum_{k=0}^{m}$ is defined, and a [Product]() the recursion that starts from 1 and multiplies. It is a sum of natural numbers where *m* and the variables of *body* are natural numbers and *body* subtracts nothing, and a sum of integers otherwise. A bound that is no natural number leaves an axiom whose annotation says why. The recursion names its binders `sumIndex` and `partialSum`.
 - Definitions each but the last with a condition, `f[x_ /; c] := a`, and [If]() in a body, are [If]() by the decision of the condition, a [Decidable]() instance that elaboration finds. [If]() is a definition of the prelude by the recursor of [Decidable](), and is declared with the definition where the environment has no [If](), as the constructive one.
 - A type that `"Type"` gives decides the arguments, also where the heads of the patterns, as `_Integer`, would give them another.
 - Otherwise it is a [TypeTheoryAxiom]() with `"Implementation" -> symbol`: the Wolfram Language computes it, and the kernel never does. A function that calls itself through another function is an axiom, and so is a function whose definitions take different numbers of arguments, which needs `"Type"`.
@@ -318,6 +319,88 @@ WeakHeadNormalForm[TypeTheoryTerm[fact[5]]]
 <!-- => 120 -->
 
 Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+---
+
+A [Sum]() over a range of natural numbers is the recursion on its bound that adds the body at each step, here $\sum_{k=0}^{n} k^2$, added to the default environment:
+
+```wl
+squaresUpTo[n_Integer?NonNegative] := Sum[k^2, {k, 0, n}];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[squaresUpTo]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+
+The kernel computes $0^2 + 1^2 + 2^2 + 3^2$:
+
+```wl
+WeakHeadNormalForm[TypeTheoryTerm[squaresUpTo[3]]]
+```
+
+<!-- => 14 -->
+
+A [Product]() starts from 1 and multiplies, so $\prod_{k=1}^{n} k$ is the factorial:
+
+```wl
+productUpTo[n_Integer?NonNegative] := Product[k, {k, n}];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[productUpTo]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+
+```wl
+WeakHeadNormalForm[TypeTheoryTerm[productUpTo[5]]]
+```
+
+<!-- => 120 -->
+
+A sum whose bound is an integer that may be negative is not read: the axiom's annotation says why:
+
+```wl
+unboundedSum[n_Integer] := Sum[k, {k, 0, n}];
+Information[TypeTheoryEnvironment[TypeTheoryFormalize[unboundedSum]], "Annotations"]
+```
+
+<!-- => <|unboundedSum -> <|"NotRead" -> "Form", "Message" -> "Its body has a Sum whose bound is no natural number."|>|> -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+
+---
+
+A sum whose body can be negative is a sum of integers, here $\sum_{k=0}^{n} (-1)^k$, read in the integers:
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+
+```wl
+alternatingSum[n_Integer?NonNegative] := Sum[(-1)^k, {k, 0, n}];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[alternatingSum]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+
+Its values are integers:
+
+```wl
+TypeTheoryType[alternatingSum]
+```
+
+<!-- => ℕ → ℤ -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
