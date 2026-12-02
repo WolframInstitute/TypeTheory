@@ -149,11 +149,62 @@ introducedHypotheses[data_Association, goal_, _Integer] := Module[{cur = proofSt
 		next = Quiet @ catchKernelFailure[TypeTheoryTactic["Introduce"][cur]];
 		If[ FailureQ[next],
 			Break[],
-			cur = next
+			cur = subtypeCases[next]
 		]
 	];
 	First[cur]
 ]
+
+(* The cases of the newest hypothesis where it is of a subtype {x ∶ A /; p}, as TypeTheoryFormalize reads a guard
+   x_Integer?Positive: the goal for its element and the proof of its guard, with the parts of subtype[x, h] reduced to
+   x and h before its premises are introduced, so that the tactics see a number with its guard as a hypothesis. The
+   state as it is where the newest hypothesis is of no subtype or its cases fail *)
+subtypeCases[state : TypeTheoryProof[data_Association]] := If[ data["Goals"] === {},
+	state,
+	Replace[Normal[currentGoal[data, First[data["Goals"]]]["Context"]], {
+		{___, Verbatim[Rule][_, entry_Association /; subtypeTypeQ[entry["Type"]]]} :> Replace[
+			Quiet[catchKernelFailure[Replace[entry["Name"], HoldComplete[name_] :> TypeTheoryTactic["Cases", name][state]]]],
+			{
+				cased_TypeTheoryProof /; ! goalsClosedQ[cased] :> projectionsReducedState[cased],
+				_ :> state
+			}
+		],
+		_ :> state
+	}]
+]
+
+subtypeTypeQ[type_] := MatchQ[type, application[application[constantReference[HoldComplete[Subtype], _], _], _]]
+
+(* the state with its first goal's projections of a structure's constructor reduced to the fields, which computation
+   takes them to *)
+projectionsReducedState[state : TypeTheoryProof[data_Association]] := With[{current = currentGoal[data, First[data["Goals"]]]},
+	With[{reduced = constructorProjectionsReduced[data["Environment"], current["Type"]]},
+		If[ reduced === current["Type"],
+			state,
+			With[{goal = freshMetavariableId[]},
+				proofState @ solveGoal[data, First[data["Goals"]], metavariable[goal], {goal -> <|"Context" -> current["Context"], "Type" -> reduced, "Case" -> None|>}]
+			]
+		]
+	]
+]
+
+(* the term with each projection of a structure's constructor applied in full replaced by the field it projects *)
+constructorProjectionsReduced[environment_, term_] := FixedPoint[
+	Function[current, ReplaceAll[current, projection[_, index_Integer, value_application] :> With[{field = projectedField[environment, index, value]}, field /; field =!= None]]],
+	term,
+	8
+]
+
+projectedField[environment_, index_Integer, value_] := Replace[applicationSpine[value], {
+	{constantReference[constructor_, _], arguments_List} /; constructorAppliedInFullQ[environment, constructor, Length[arguments]] :>
+		First[Drop[arguments, constantStatementRecord[environment, constructor]["NumberOfParameters"] + index]],
+	_ -> None
+}]
+
+constructorAppliedInFullQ[environment_, constructor_, count_Integer] := constantDeclaredQ[environment, constructor] &&
+	With[{record = Quiet[catchKernelFailure[constantStatementRecord[environment, constructor]]]},
+		AssociationQ[record] && Lookup[record, "Kind"] === "Constructor" && count == Lookup[record, "NumberOfParameters", -1] + Lookup[record, "NumberOfFields", -1]
+	]
 
 (* Resolve any local pendingAbstraction wrappers bottom-up BEFORE ProofStates's instantiateProofTerm runs,
    using memoization so each metavariable assignment is resolved at most once. *)
@@ -490,7 +541,7 @@ extractCounterexampleFromProof[environment_, universalCore_, proof_TypeTheoryPro
 				arguments = First[SortBy[spine, -Length[#] &]];
 				binderNames = universalBinderNames[environment, <||>, universalCore];
 				pairs = MapThread[
-					Function[{name, arg}, If[ MatchQ[coreLiteralToValue[arg], _Integer | True | False], name -> coreLiteralToValue[arg], Nothing]],
+					Function[{name, arg}, If[ MatchQ[counterexampleValue[arg], _Integer | True | False], name -> counterexampleValue[arg], Nothing]],
 					{Take[binderNames, Min[Length[binderNames], Length[arguments]]], Take[arguments, Min[Length[binderNames], Length[arguments]]]}
 				];
 				If[pairs === {}, None, Association[pairs]]
@@ -498,6 +549,12 @@ extractCounterexampleFromProof[environment_, universalCore_, proof_TypeTheoryPro
 		]
 	]
 ]
+
+(* the value of a literal, and of a subtype's element, subtype[x, h], that of x *)
+counterexampleValue[argument_] := Replace[applicationSpine[argument], {
+	{constantReference[HoldComplete["subtype"], _], {_, _, element_, _}} :> coreLiteralToValue[element],
+	_ :> coreLiteralToValue[argument]
+}]
 
 universalBinderNames[environment_, context_, term_] := Replace[weakHeadNormalForm[environment, context, term], {
 	dependentFunctionType[name_, domain_, codomain_, binder_] :> With[{id = freshFreeVariable[]},

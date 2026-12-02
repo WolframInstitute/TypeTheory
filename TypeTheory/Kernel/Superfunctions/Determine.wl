@@ -335,7 +335,7 @@ tryNumericCounterexample[environment_, universalCore_, negStmt_, uParams_List, t
 		"Proof" -> Replace[
 			SelectFirst[
 				Map[
-					Function[values, refuteByInstance[environment, universalCore, negStmt, uParams, MapThread[instanceLiteral, {search["Domains"], values}]]],
+					Function[values, With[{literals = search["Literals"][values]}, If[MemberQ[literals, $Failed], $Failed, refuteByInstance[environment, universalCore, negStmt, uParams, literals]]]],
 					search["Counterexamples"]
 				],
 				Function[proof, ! FailureQ[proof]],

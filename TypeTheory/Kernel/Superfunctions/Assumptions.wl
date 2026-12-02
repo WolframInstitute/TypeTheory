@@ -102,7 +102,7 @@ SetAttributes[findAssumptions, HoldFirst]
 
 findAssumptions[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] := Module[
 	{resolved, environment, coreStmt, uParams, methodOpt, timeBudget, maxItems, allowEquiv, includeOpen, llmEval, progressOpt,
-	 alreadyProved, unpacked, varContext, varIds, bodyCore, rawCandidates = {}, deduped, totalCands, verified = {}, timedOut = {}, ranked},
+	 alreadyProved, unpacked, varContext, varIds, bodyCore, view, rawCandidates = {},deduped, totalCands, verified = {}, timedOut = {}, ranked},
 	resolved = resolveProposition[proposition, environmentSpec];
 	If[ FailureQ[resolved],
 		resolved,
@@ -129,15 +129,18 @@ findAssumptions[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] := 
 				varContext = unpacked["Context"];
 				varIds = unpacked["VariableIds"];
 				bodyCore = unpacked["Body"];
+				(* the candidates over variables of subtypes come from the statement over their elements, its guards as
+				   premises, PrimeQ[n] of n ∶ {n ∶ ℕ /; n > 0}, and are about the elements again, PrimeQ[n〚element〛] *)
+				view = elementView[environment, varContext, varIds, bodyCore];
 
 				If[ useHeuristicQ[methodOpt] && ! deadlineExceededQ[],
 					reportProgress["Running symbolic domain abduction...", 0.18];
-					rawCandidates = Join[rawCandidates, abduceSymbolicDomain[environment, varContext, varIds, bodyCore, uParams]];
+					rawCandidates = Join[rawCandidates, abduceSymbolicDomain[environment, view["Context"], varIds, view["Body"], uParams]];
 					If[ ! deadlineExceededQ[],
 						reportProgress["Running tactic-residual and axiom-diff abduction...", 0.30];
 						rawCandidates = Join[
 							rawCandidates,
-							abduceLemmaResiduals[environment, varContext, varIds, bodyCore, uParams],
+							abduceLemmaResiduals[environment, view["Context"], varIds, view["Body"], uParams],
 							abduceAxiomDiff[environment, coreStmt, uParams]
 						]
 					];
@@ -145,12 +148,16 @@ findAssumptions[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] := 
 						reportProgress["Running counterexample refinement and algebraic catalog...", 0.42];
 						rawCandidates = Join[
 							rawCandidates,
-							abduceCounterexampleGuards[environment, varContext, varIds, bodyCore, coreStmt, uParams],
+							abduceCounterexampleGuards[environment, view["Context"], varIds, view["Body"], coreStmt, uParams],
 							abduceAlgebraicProperties[environment, coreStmt, uParams],
-							abducePredicateGuards[environment, varContext, varIds, bodyCore, coreStmt, uParams],
-							abduceComparisonGuards[environment, varContext, varIds, bodyCore]
+							abducePredicateGuards[environment, view["Context"], varIds, view["Body"], coreStmt, uParams],
+							abduceComparisonGuards[environment, view["Context"], varIds, view["Body"]]
 						]
 					]
+				];
+				rawCandidates = If[ view["Subtypes"] === {},
+					rawCandidates,
+					Map[Function[candidate, If[ AssociationQ[candidate] && KeyExistsQ[candidate, "CoreAssumption"], Append[candidate, "CoreAssumption" -> elementsRestored[candidate["CoreAssumption"], view["Subtypes"]]], candidate]], rawCandidates]
 				];
 
 				If[ useLLMQ[methodOpt],

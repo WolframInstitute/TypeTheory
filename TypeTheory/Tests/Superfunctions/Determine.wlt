@@ -226,3 +226,20 @@ VerificationTest[
 	TestID -> "Determine-decides-a-quantifier-bounded-by-closed-terms-by-its-cases"
 ]
 
+VerificationTest[
+	(* a variable of a subtype, {k ∶ ℕ /; k > 1}, is a natural number with its guard as a hypothesis: the proof takes the
+	   variable apart into the element and the proof of the guard, and the instance search tries the elements that satisfy
+	   the guard, each a value of the subtype with the guard decided, and gives the counterexample as the element *)
+	Map[
+		Function[result, {result["Status"], theoremAcceptedQ[prelude, result["Proof"]], Lookup[result, "Counterexample", None]}],
+		{
+			TypeTheoryDetermine[ForAll[{Typed[m, Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]]]}, 1 <= m["element"]], prelude, TimeConstraint -> 20, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[m, Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 1]]]}, m["element"]^2 > m["element"]], prelude, TimeConstraint -> 20, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[m, Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 0]]]}, m["element"] <= 5], prelude, TimeConstraint -> 20, ProgressReporting -> False],
+			TypeTheoryDetermine[ForAll[{Typed[m, Subtype[Function[{Typed[k, NonNegativeIntegers]}, k > 2]]]}, m["element"] != 3], prelude, TimeConstraint -> 20, ProgressReporting -> False]
+		}
+	],
+	{{"Proved", True, None}, {"Proved", True, None}, {"Refuted", True, <|"m" -> 6|>}, {"Refuted", True, <|"m" -> 3|>}},
+	TestID -> "Determine-decides-a-statement-about-a-variable-of-a-subtype-by-its-element"
+]
+

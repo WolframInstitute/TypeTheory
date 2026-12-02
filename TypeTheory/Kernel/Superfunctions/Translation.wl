@@ -17,6 +17,8 @@ PackageScoped[corePropToWolfram]
 PackageScoped[domainLessCore]
 PackageScoped[domainLessEqualCore]
 PackageScoped[domainTypeCore]
+PackageScoped[elementView]
+PackageScoped[elementsRestored]
 PackageScoped[instanceLiteral]
 PackageScoped[instanceSearch]
 PackageScoped[instanceTruth]
@@ -40,7 +42,9 @@ domainLessCore::usage = "domainLessCore[domain, a, b] gives the core proposition
 domainLessEqualCore::usage = "domainLessEqualCore[domain, a, b] gives the core proposition a <= b over domain."
 domainTypeCore::usage = "domainTypeCore[domain] gives the core type of NonNegativeIntegers, Integers or Rationals."
 instanceLiteral::usage = "instanceLiteral[domain, value] gives the core literal of the integer value in domain."
-instanceSearch::usage = "instanceSearch[environment, coreStatement, count, timeLimit] evaluates the universal statement over natural numbers and integers at about count small values within timeLimit seconds, and gives <|\"Domains\", \"Counterexamples\" -> at most three value tuples, \"Checked\" -> the instances found true, \"Bound\"|>."
+elementView::usage = "elementView[environment, context, ids, body] gives <|\"Context\", \"Body\", \"Subtypes\"|>, the statement over the variables ids as the searches of the Wolfram Language read it: each variable of a subtype {x ∶ A /; p} of type A, its element the variable itself and its guard a premise of the body; \"Subtypes\" the ids of those variables."
+elementsRestored::usage = "elementsRestored[term, ids] gives the term of an element view with each variable of ids, a variable of a subtype, as its element again."
+instanceSearch::usage = "instanceSearch[environment, coreStatement, count, timeLimit] evaluates the universal statement over natural numbers, integers and subtypes of them at about count small values within timeLimit seconds, a subtype's values those of its guard, and gives <|\"Domains\", \"Counterexamples\" -> at most three value tuples, \"Checked\" -> the instances found true, \"Bound\", \"Literals\"|>, \"Literals\" the function that gives the core values of a tuple, $Failed for a guard not decided."
 instanceTruth::usage = "instanceTruth[body, variables, values] gives the value of the Wolfram Language condition body with the variables replaced by the values and each namedCall made: True, False, or what it gives otherwise."
 instanceTuples::usage = "instanceTuples[domains, count] gives about count tuples of values of the domains, NonNegativeIntegers or Integers, the smallest first."
 namedCall::usage = "namedCall[HoldComplete[f]][arguments] stands for the call f[arguments], made once instanceTruth puts numbers in."
@@ -347,21 +351,29 @@ wlExprToCoreIn[_, _, _, _] := $Failed
 (* Search of instances, as the Wolfram Language computes them: the leading binders of natural numbers and integers of a
    universal statement take small values, the smallest first, and its body is evaluated, each constant named by a
    function of the language called by that name (instanceTruth). The instances it finds false are counterexamples to
-   try in the kernel, at most three; the instances it finds true are the evidence. Untrusted: the kernel decides each
-   counterexample again, and evidence proves nothing. *)
-instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := Module[{unpacked, ids, context, domains, variables, body},
+   try in the kernel, at most three; the instances it finds true are the evidence. A binder of a subtype {x ∶ A /; p} of
+   the natural numbers or the integers takes the numbers of A where p holds, its element in the body being the number;
+   "Literals" gives the core values of a tuple, a subtype's element with the proof of its guard by computation.
+   Untrusted: the kernel decides each counterexample again, and evidence proves nothing. *)
+instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := Module[{unpacked, ids, subtypes, context, domains, variables, body, guards},
 	unpacked = peelLeadingDataBinders[environment, <||>, coreStmt];
 	ids = unpacked["VariableIds"];
-	context = unpacked["Context"];
+	subtypes = Select[Association[Map[Function[id, id -> subtypeParts[unpacked["Context"][id]["Type"]]], ids]], AssociationQ];
+	context = Association[KeyValueMap[Function[{id, entry}, id -> If[KeyExistsQ[subtypes, id], Append[entry, "Type" -> subtypes[id]["Base"]], entry]], unpacked["Context"]]];
 	domains = Map[Function[id, numberDomainExtended[environment, context, context[id]["Type"]]], ids];
-	body = If[ ids === {} || Length[ids] > 4 || ! SubsetQ[{NonNegativeIntegers, Integers}, domains],
-		$Failed,
-		Block[{$namedCalls = True}, corePropToWolfram[environment, context, AssociationThread[ids, Table[Subscript[\[FormalX], k], {k, Length[ids]}]], unpacked["Body"]]]
+	variables = Table[Subscript[\[FormalX], k], {k, Length[ids]}];
+	{body, guards} = If[ ids === {} || Length[ids] > 4 || ! SubsetQ[{NonNegativeIntegers, Integers}, domains],
+		{$Failed, {}},
+		Block[{$namedCalls = True}, With[{variableMap = AssociationThread[ids, variables]},
+			{
+				corePropToWolfram[environment, context, variableMap, elementsAsNumbers[unpacked["Body"], Keys[subtypes]]],
+				KeyValueMap[Function[{id, parts}, corePropToWolfram[environment, context, variableMap, betaNormalize[Construct[application, parts["Predicate"], freeVariable[id]]]]], subtypes]
+			}
+		]]
 	];
-	If[ body === $Failed,
-		<|"Domains" -> domains, "Counterexamples" -> {}, "Checked" -> 0, "Bound" -> 0|>,
-		variables = Table[Subscript[\[FormalX], k], {k, Length[ids]}];
-		With[{tuples = instanceTuples[domains, count]},
+	If[ body === $Failed || MemberQ[guards, $Failed],
+		<|"Domains" -> domains, "Counterexamples" -> {}, "Checked" -> 0, "Bound" -> 0, "Literals" -> instanceLiterals[environment, ids, domains, subtypes]|>,
+		With[{tuples = Select[instanceTuples[domains, count], Function[values, AllTrue[guards, Function[guard, instanceTruth[guard, variables, values] === True]]]]},
 			Module[{counterexamples = {}, checked = 0},
 				TimeConstrained[
 					Catch[Scan[
@@ -374,10 +386,62 @@ instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := Module[{un
 					], instanceSearch],
 					timeLimit
 				];
-				<|"Domains" -> domains, "Counterexamples" -> counterexamples, "Checked" -> checked, "Bound" -> Max[Abs[Flatten[tuples]]]|>
+				<|
+					"Domains" -> domains,
+					"Counterexamples" -> counterexamples,
+					"Checked" -> checked,
+					"Bound" -> Max[0, Abs[Flatten[tuples]]],
+					"Literals" -> instanceLiterals[environment, ids, domains, subtypes]
+				|>
 			]
 		]
 	]
+]
+
+(* <|"Levels", "Base", "Predicate"|> of a subtype {x ∶ A /; p}, the universe levels, A and p, or None for another type *)
+subtypeParts[application[application[constantReference[HoldComplete[Subtype], levels_List], base_], predicate_]] := <|"Levels" -> levels, "Base" -> base, "Predicate" -> predicate|>
+subtypeParts[_] := None
+
+(* the body with the element of each subtype variable among ids as the variable itself, of the subtype's base type *)
+elementsAsNumbers[body_, ids_List] := ReplaceAll[body, projection[HoldComplete[Subtype], 0, freeVariable[id_ /; MemberQ[ids, id]]] :> freeVariable[id]]
+
+(* The statement as the searches of the Wolfram Language read it: a variable of a subtype {x ∶ ℕ /; p} a natural number,
+   its element the variable itself and its guard a premise of the body, so that ∀ m ∶ {m ∶ ℕ /; m > 0}, congruentQ[a^m, a, m]
+   is ∀ m ∶ ℕ, m > 0 ⇒ congruentQ[a^m, a, m], the call evaluated at the number m *)
+elementView[environment_, context_Association, ids_List, body_] := With[
+	{subtypes = Select[Association[Map[Function[id, id -> subtypeParts[context[id]["Type"]]], ids]], AssociationQ]},
+	<|
+		"Context" -> Association[KeyValueMap[Function[{id, entry}, id -> If[KeyExistsQ[subtypes, id], Append[entry, "Type" -> subtypes[id]["Base"]], entry]], context]],
+		"Body" -> Fold[
+			Function[{conclusion, guard}, coreImplication[guard, conclusion]],
+			elementsAsNumbers[body, Keys[subtypes]],
+			Reverse[KeyValueMap[Function[{id, parts}, betaNormalize[Construct[application, parts["Predicate"], freeVariable[id]]]], subtypes]]
+		],
+		"Subtypes" -> Keys[subtypes]
+	|>
+]
+
+(* a term of the element view with each of the subtype variables ids as its element again, m〚element〛 *)
+elementsRestored[term_, ids_List] := ReplaceAll[term, freeVariable[id_ /; MemberQ[ids, id]] :> projection[HoldComplete[Subtype], 0, freeVariable[id]]]
+
+(* the core values of a tuple of numbers for the variables ids: a literal of its domain, and for a subtype variable the
+   subtype's element with the proof of its guard, decided by computation; $Failed where a guard is not decided *)
+instanceLiterals[environment_, ids_List, domains_List, subtypes_Association] := Function[values,
+	MapThread[
+		Function[{id, domain, value}, If[ KeyExistsQ[subtypes, id],
+			subtypeLiteral[environment, subtypes[id], instanceLiteral[domain, value]],
+			instanceLiteral[domain, value]
+		]],
+		{ids, domains, values}
+	]
+]
+
+subtypeLiteral[environment_, parts_Association, literal_] := Replace[
+	proveFromCore[environment, betaNormalize[Construct[application, parts["Predicate"], literal]], {}, {TypeTheoryTactic["Decide"]}],
+	{
+		proof_TypeTheoryProof :> makeApplication[constantReference[HoldComplete["subtype"], parts["Levels"]], {parts["Base"], parts["Predicate"], literal, completedProofTerm[proof]}],
+		_ -> $Failed
+	}
 ]
 
 (* the body's value at the values: the variables replaced, then each named call made; True, False, or what it gives

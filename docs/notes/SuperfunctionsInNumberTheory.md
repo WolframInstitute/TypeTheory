@@ -704,3 +704,15 @@ term is exponential in `n`, each step naming the pair before several times and t
 change (Pascal's rule), and in the prover two-step induction, which `fib[n] <= fib[n + 1]` needs. Next, for TypeTheory's
 0.72.0: guards read as subtypes, `m_Integer?Positive` as `{m ∶ ℕ /; m > 0}`, which the prover destructures into a
 natural number and the guard as a hypothesis.
+
+Subtypes in the prover, for 0.72.0. TypeTheory reads `m_Integer?Positive` as `m ∶ {m ∶ ℕ /; m > 0}`; the prover
+takes such a variable apart after introducing it, `"Cases"` giving the element and the proof of the guard, and reduces
+the projections of `"subtype"[x, h]` left in the goal, which `"Cases"` does not. The search of instances runs over the
+base type and keeps the tuples that meet the guard, each value built as `"subtype"[n, proof]` with the guard decided by
+`"Decide"`, so that the kernel can check the refuting instance; a counterexample gives the element. `TypeTheoryAssumptions`
+abduces from the element view of the statement, each subtype variable a natural number with its guard a premise, and
+turns the candidates back into statements about the element: `PrimeQ[n〚element〛]` for
+`ForAll[{Typed[n, Subtype[n |-> n > 0]], Typed[a, Naturals]}, congruentQ[a^n, a, n]]`, with the evidence of before. The
+Fermat tutorial quantifies its congruences over the subtype; Fermat's theorem in the congruent form is proved from
+`Mod[a^p, p] == Mod[a, p]` in 18 s on the pod.
+

@@ -5,7 +5,7 @@ Title: 12. Determining Fermat's Little Theorem
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/DeterminingFermatsLittleTheorem
-Keywords: [Fermat's little theorem, number theory, TypeTheoryDetermine, TypeTheoryAssumptions, TypeTheoryFormalize, CongruentQ, PrimeQ, Binomial, Sum, binomial theorem, freshman's dream, Euclid's lemma, counterexample, abduction, automated theorem proving]
+Keywords: [Fermat's little theorem, number theory, TypeTheoryDetermine, TypeTheoryAssumptions, TypeTheoryFormalize, CongruentQ, Subtype, PrimeQ, Binomial, Sum, binomial theorem, freshman's dream, Euclid's lemma, counterexample, abduction, automated theorem proving]
 RelatedGuides: [TypeTheory, Proofs]
 RelatedTutorials: [AutomatedAnalysisAndDiscovery, Elaboration, TheIntegers]
 ---
@@ -37,13 +37,13 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[congruentQ]]
 
 <!-- => TypeTheoryEnvironment summary box -->
 
-The pattern test becomes a condition, and the catch-all makes the predicate false elsewhere. A modulus that is a positive integer is a natural number at least $1$:
+The pattern test makes the modulus an element of the subtype of the natural numbers above $0$, $\{m \in \mathbb{N} \mid m > 0\}$, which shows as `{m ∶ ℕ /; m > 0}`. The catch-all adds nothing, as the types leave no other arguments. In the body the modulus stands for the natural number it holds:
 
 ```wl
 $TypeTheoryEnvironment[congruentQ]
 ```
 
-<!-- => definition congruentQ := (a ∶ ℤ) (b ∶ ℤ) (m ∶ ℕ) ↦ m > 0 ∧ Divisible[a - b, m] -->
+<!-- => definition congruentQ : ℤ → ℤ → {m ∶ ℕ /; m > 0} → Prop := (a ∶ ℤ) (b ∶ ℤ) (m ∶ {m ∶ ℕ /; m > 0}) ↦ integerDivisible[a - b, ↑m〚element〛] -->
 
 Its axioms are the integers':
 
@@ -55,37 +55,37 @@ Information[$TypeTheoryEnvironment, "Axioms"] === Information[TypeTheoryEnvironm
 
 ## A Conjecture, Refuted
 
-Does every modulus behave like a prime? [TypeTheoryDetermine]() searches the statement at small numbers, each instance evaluated by the Wolfram Language, `congruentQ` by the definition above:
+Does every modulus behave like a prime? The modulus $n$ ranges over the type `congruentQ` takes, <code>[Subtype]()[n |-> n > 0]</code>, the natural numbers $n$ that come with a proof of $n > 0$. [TypeTheoryDetermine]() searches the statement at small numbers, each instance evaluated by the Wolfram Language, `congruentQ` by the definition above:
 
 ```wl
-TypeTheoryDetermine[ForAll[{n, Typed[a, Naturals]}, 1 <= n \[Implies] congruentQ[a^n, a, n]]]
+TypeTheoryDetermine[ForAll[{Typed[n, Subtype[n |-> n > 0]], Typed[a, Naturals]}, congruentQ[a^n, a, n]]]
 ```
 
-<!-- => <|"Status" -> "Refuted", "Statement" -> ∀_n∶ℕ ∀_a∶ℕ 1 <= n ⇒ congruentQ[a^n, a, n], "Proof" -> Proof complete, "Counterexample" -> <|"n" -> 4, "a" -> 2|>, "Witness" -> None, "Models" -> None, "Axioms" -> <|"quotientSoundness" -> "Proposition"|>, "Constructive" -> False, "ComputationallyDecidable" -> True, "Method" -> "InstanceSearch", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Refuted", "Statement" -> ∀_n∶{n ∶ ℕ /; n > 0} ∀_a∶ℕ congruentQ[a^n〚element〛, a, n], "Proof" -> Proof complete, "Counterexample" -> <|"n" -> 4, "a" -> 2|>, "Witness" -> None, "Models" -> None, "Axioms" -> <|"quotientSoundness" -> "Proposition"|>, "Constructive" -> False, "ComputationallyDecidable" -> True, "Method" -> "InstanceSearch", "Details" -> <||>|> -->
 
-$2^4 - 2 = 14$, which $4$ does not divide. The kernel decides the instance found false, and the refutation is a theorem, the negation of the statement. The variable $a$ is typed as a natural number. Left to elaboration it would be an integer, the type `congruentQ` takes, and the theorem below would be a different statement.
+$2^4 - 2 = 14$, which $4$ does not divide. The search tries the elements of the subtype only, and the counterexample gives the natural number the modulus holds. The kernel decides the instance found false, and the refutation is a theorem, the negation of the statement. The variable $a$ is typed as a natural number. Left to elaboration it would be an integer, the type `congruentQ` takes, and the theorem below would be a different statement.
 
 ## The Missing Hypothesis
 
 [TypeTheoryAssumptions]() proposes the predicates of the environment as guards on a variable and keeps those under which no counterexample turns up. Such a guard is rarely proved on the spot, and `"IncludeOpen" -> True` returns it open, with the instances checked in place of a proof:
 
 ```wl
-TypeTheoryAssumptions[ForAll[{n, Typed[a, Naturals]}, 1 <= n \[Implies] congruentQ[a^n, a, n]], "IncludeOpen" -> True]
+TypeTheoryAssumptions[ForAll[{Typed[n, Subtype[n |-> n > 0]], Typed[a, Naturals]}, congruentQ[a^n, a, n]], "IncludeOpen" -> True]
 ```
 
-<!-- => {<|"Assumption" -> PrimeQ[n], "Statement" -> ∀_n∶ℕ ∀_a∶ℕ PrimeQ[n] ⇒ 1 <= n ⇒ congruentQ[a^n, a, n], "Proof" -> None, "Witness" -> None, "Scope" -> "Local", "Method" -> "PredicateGuard", "Verified" -> False, "Evidence" -> <|"Checked" -> 576, "Bound" -> 23|>|>, <|"Assumption" -> a == 0, ...|>} -->
+<!-- => {<|"Assumption" -> PrimeQ[n〚element〛], "Statement" -> ∀_n∶{n ∶ ℕ /; n > 0} ∀_a∶ℕ PrimeQ[n〚element〛] ⇒ congruentQ[a^n〚element〛, a, n], "Proof" -> None, "Witness" -> None, "Scope" -> "Local", "Method" -> "PredicateGuard", "Verified" -> False, "Evidence" -> <|"Checked" -> 576, "Bound" -> 23|>|>, <|"Assumption" -> a == 0, ...|>} -->
 
-The first guard is [PrimeQ](), open: no proof yet, but 576 instances checked. The second, $a = 0$, makes the statement true but says nothing about the modulus.
+The first guard is [PrimeQ]() of the natural number the modulus holds, open: no proof yet, but 576 instances checked. The second, $a = 0$, makes the statement true but says nothing about the modulus.
 
 ## The Theorem, Undetermined
 
 With the guard, the search finds no counterexample, and the provers alone find no proof:
 
 ```wl
-TypeTheoryDetermine[ForAll[{p, Typed[a, Naturals]}, PrimeQ[p] \[Implies] congruentQ[a^p, a, p]]]
+TypeTheoryDetermine[ForAll[{Typed[p, Subtype[p |-> p > 0]], Typed[a, Naturals]}, PrimeQ[p] \[Implies] congruentQ[a^p, a, p]]]
 ```
 
-<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_p∶ℕ ∀_a∶ℕ PrimeQ[p] ⇒ congruentQ[a^p, a, p], "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> None, "Constructive" -> None, "ComputationallyDecidable" -> True, "Method" -> "SearchExhausted", "Details" -> <|"Evidence" -> <|"Checked" -> 1936, "Bound" -> 43|>|>|> -->
+<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_p∶{p ∶ ℕ /; p > 0} ∀_a∶ℕ PrimeQ[p〚element〛] ⇒ congruentQ[a^p〚element〛, a, p], "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> None, "Constructive" -> None, "ComputationallyDecidable" -> True, "Method" -> "SearchExhausted", "Details" -> <|"Evidence" -> <|"Checked" -> 1892, "Bound" -> 43|>|>|> -->
 
 That is the honest answer before any lemma exists. The theorem needs an outline.
 
@@ -217,15 +217,15 @@ SetTypeTheoryEnvironment[{
 
 <!-- => theorem fermatLittleTheorem : ∀_p∶ℕ ∀_a∶ℕ PrimeQ[p] ⇒ Mod[a^p, p] == Mod[a, p] -->
 
-And in the form of the conjecture, with the congruence read from the Wolfram Language. The prover splits the definition's conjunction. A prime is positive, and the library's bridge between divisibility of integers and remainders, `"divisibleOfEqualRemainders"`, takes the theorem just proved:
+And in the form of the conjecture, with the congruence read from the Wolfram Language. The prover takes the modulus apart into the natural number it holds and the proof that it is positive. The library's bridge between divisibility of integers and remainders, `"divisibleOfEqualRemainders"`, then takes the theorem just proved:
 
 ```wl
 SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem["fermatLittleTheoremCongruent", TypeTheoryDetermine[ForAll[{p, Typed[a, Naturals]}, PrimeQ[p] \[Implies] congruentQ[a^p, a, p]], TimeConstraint -> 120]["Proof"]]
+	TypeTheoryTheorem["fermatLittleTheoremCongruent", TypeTheoryDetermine[ForAll[{Typed[p, Subtype[p |-> p > 0]], Typed[a, Naturals]}, PrimeQ[p] \[Implies] congruentQ[a^p, a, p]], TimeConstraint -> 120]["Proof"]]
 }]["fermatLittleTheoremCongruent"]
 ```
 
-<!-- => theorem fermatLittleTheoremCongruent : ∀_p∶ℕ ∀_a∶ℕ PrimeQ[p] ⇒ congruentQ[a^p, a, p] -->
+<!-- => theorem fermatLittleTheoremCongruent : ∀_p∶{p ∶ ℕ /; p > 0} ∀_a∶ℕ PrimeQ[p〚element〛] ⇒ congruentQ[a^p〚element〛, a, p] -->
 
 The environment still has the integers' axioms, and nothing more:
 
