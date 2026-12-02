@@ -95,6 +95,22 @@ WeakHeadNormalForm[TypeTheoryTerm[Length[{1, 2, 3}]]]
 
 <!-- => 3 -->
 
+The arguments are elaborated in order, and a natural-number literal makes an implicit type that nothing has decided yet $\mathbb{N}$. Where an argument after it then fails, the term is elaborated once more with the literal waiting for the arguments after it. In [If]()`[n == 0, 1, 2 n]` of an integer $n$, the type is decided by `2 n`, and the function gives integers:
+
+```wl
+TypeTheoryType[Typed[n, Integers] |-> If[n == 0, 1, 2 n], "Integers"]
+```
+
+<!-- => ℤ → ℤ -->
+
+A literal that nothing after it decides is a natural number, and a term that elaborates in order keeps that elaboration:
+
+```wl
+TypeTheoryType[Typed[n, Integers] |-> If[n == 0, 1, 2], "Integers"]
+```
+
+<!-- => ℤ → ℕ -->
+
 An implicit argument can be given all the same, by its name or in its place. Vectors are lists indexed by their length, and `"push"` takes the type of the elements and the length of the rest implicitly. The examples below use them, so add them to the default environment:
 
 ```wl

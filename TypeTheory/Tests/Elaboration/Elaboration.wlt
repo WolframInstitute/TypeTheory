@@ -801,3 +801,29 @@ VerificationTest[
 	{True, True, True, True, {"TypeMismatch", True}, "TypeMismatch", "TypeMismatch"},
 	TestID -> "A-subtype-stands-for-its-element-and-a-literal-is-an-element-of-a-subtype"
 ]
+
+(* a natural literal before the argument that decides an implicit type waits for it where reading in order fails:
+   If[n == 0, 1, 2 n] and 1 == n of an integer n elaborate, the If at ℤ, and so does the reading of a Which whose first
+   value is a literal; a literal that nothing after decides is a natural number, as it was *)
+VerificationTest[
+	With[{integers = TypeTheoryEnvironment["Integers"]},
+		{
+			TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, Integers]}, If[n == 0, 1, 2 n]], integers]] === TypeTheoryTerm[Integers -> Integers, integers],
+			TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, Integers]}, If[n == 0, 1, n]], integers]] === TypeTheoryTerm[Integers -> Integers, integers],
+			Head[TypeTheoryEnvironment[integers, {TypeTheoryAxiom["literalFirstEqual", ForAll[{Typed[n, Integers]}, 1 == n]]}]],
+			TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, Integers]}, If[n == 0, 1, 2]], integers]] === TypeTheoryTerm[Integers -> NonNegativeIntegers, integers],
+			Block[{literalFirstWhich},
+				literalFirstWhich[literalFirstArgument_Integer] := Which[literalFirstArgument == 0, 0, True, literalFirstArgument];
+				TypeTheoryFormalize[literalFirstWhich, integers]
+			]
+		}
+	],
+	{
+		True,
+		True,
+		TypeTheoryEnvironment,
+		True,
+		{TypeTheoryDefinition[literalFirstWhich, Function[{Typed[literalFirstArgument, Integers]}, If[literalFirstArgument == 0, 0, literalFirstArgument]]]}
+	},
+	TestID -> "A-literal-waits-for-the-argument-that-decides-its-type"
+]

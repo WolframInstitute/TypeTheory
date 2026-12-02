@@ -214,10 +214,10 @@ elaborateClosedTerm[environment_, held_HoldComplete, expected_, universeParamete
 (* a type is expected, which makes True, And and the other overloaded names propositions *)
 elaborateClosedType[environment_, held_HoldComplete, universeParameters_List] := With[
 	{
-		result = withElaborationState[
+		result = withWaitingLiterals[withElaborationState[
 			{environment, <||>, <||>, universeParameters},
 			finishElaboration[environment, <||>, propositionPreferred[environment, elaborateSyntax[toSyntax @@ held, universeSort[newLevelMetavariable[]]]], None]
-		]
+		]]
 	},
 	sortLevel[environment, <||>, First[result]];
 	First[result]
@@ -231,13 +231,36 @@ propositionPreferred[environment_, result : {_, type_}] := (
 )
 
 elaborateInContext[environment_, context_, scope_, held_HoldComplete, expected_] := elaborateInContext[environment, context, scope, held, expected, {}]
-elaborateInContext[environment_, context_, scope_, held_HoldComplete, expected_, universeParameters_List] := withElaborationState[
+elaborateInContext[environment_, context_, scope_, held_HoldComplete, expected_, universeParameters_List] := withWaitingLiterals[withElaborationState[
 	{environment, context, scope, universeParameters},
 	With[{syntax = toSyntax @@ held},
 		(* a term checked against a type is coerced to it where its own type is another, as an argument is *)
 		With[{result = If[expected === None, elaborateSyntax[loneTermSyntax[syntax], None], {checkAgainst[syntax, expected], expected}]},
 			finishElaboration[environment, context, result, expected]
 		]
+	]
+]]
+
+(* The arguments of an application are elaborated in order, and a natural literal checked against an implicit type that
+   nothing has decided yet decides it, ℕ: If[n == 0, 1, 2 n] and 1 == n of an integer n are then refused at n. Where an
+   elaboration fails after a literal decided a type so, it is done once more with such literals waiting for the arguments
+   after them ($literalsWait), which decide the type, ℤ there; a literal that nothing after decides is a natural number
+   still. A term that elaborates in order keeps that elaboration, and where both fail, the failure is the first one's. In
+   the elaboration once more nothing is tried again, so a failure takes at most two. *)
+$literalsWait = False
+$literalDecided = None
+
+SetAttributes[withWaitingLiterals, HoldFirst]
+withWaitingLiterals[elaboration_] := If[ TrueQ[$literalsWait],
+	elaboration,
+	Block[{$literalDecided = False},
+		Catch[elaboration, $kernelFailureTag, Function[{failure, tag}, If[ TrueQ[$literalDecided],
+			Replace[
+				Catch[Block[{$literalsWait = True}, elaboration], $kernelFailureTag, Function[{again, againTag}, waitingFailed]],
+				waitingFailed :> throwFailure[failure]
+			],
+			throwFailure[failure]
+		]]]
 	]
 ]
 
@@ -966,7 +989,9 @@ collectArguments[term_, type_, arguments_List, postponed_List, headSyntax_, expe
 			propagateExpectedType[functionType, Length[arguments], expected];
 			collectArguments[term, functionType, arguments, postponed, headSyntax, None]
 		),
-		dependentFunctionType[_, domain_, codomain_, _] /; flexibleTypeQ[domain] :> With[{placeholder = newMetavariable[domain]},
+		(* an argument of a type to be found waits for the arguments after it, and so does a natural literal of a type nothing
+		   has decided yet, in the elaboration once more of withWaitingLiterals: 2 n decides ℤ in If[n == 0, 1, 2 n] *)
+		dependentFunctionType[_, domain_, codomain_, _] /; flexibleTypeQ[domain] || (TrueQ[$literalsWait] && undecidedLiteralQ[First[arguments], domain]) :> With[{placeholder = newMetavariable[domain]},
 			collectArguments[
 				application[term, placeholder],
 				instantiateBoundVariable[codomain, placeholder],
@@ -976,9 +1001,12 @@ collectArguments[term_, type_, arguments_List, postponed_List, headSyntax_, expe
 				None
 			]
 		],
-		dependentFunctionType[_, domain_, codomain_, _] :> With[{argument = checkAgainst[First[arguments], domain]},
-			collectArguments[application[term, argument], instantiateBoundVariable[codomain, argument], Rest[arguments], postponed, headSyntax, None]
-		],
+		dependentFunctionType[_, domain_, codomain_, _] :> (
+			If[$literalDecided === False && undecidedLiteralQ[First[arguments], domain], $literalDecided = True];
+			With[{argument = checkAgainst[First[arguments], domain]},
+				collectArguments[application[term, argument], instantiateBoundVariable[codomain, argument], Rest[arguments], postponed, headSyntax, None]
+			]
+		),
 		pathType_ /; asIntervalFunction[pathType] =!= pathType :> collectArguments[term, asIntervalFunction[pathType], arguments, postponed, headSyntax, expected],
 		(* a function whose type nothing has decided yet, as a variable written without one *)
 		metavariable[id_] /; unassignedMetavariableQ[metavariable[id]] :>
@@ -1392,6 +1420,10 @@ finishApplication[{term_, type_, postponed_List}, expected_] := (
 flexibleTypeQ[type_] := With[{spine = applicationSpine[instantiateMetavariables[type]]},
 	unassignedMetavariableQ[First[spine]] && Last[spine] =!= {}
 ]
+
+(* a natural literal whose type is an unsolved metavariable itself *)
+undecidedLiteralQ[syntaxInteger[n_Integer], type_] := n >= 0 && unassignedMetavariableQ[instantiateMetavariables[type]]
+undecidedLiteralQ[_, _] := False
 
 (* a term whose type does not unify with the one expected is coerced, if a chain of coercions applies; a path
    is a function of the interval *)
