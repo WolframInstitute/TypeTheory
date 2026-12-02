@@ -161,6 +161,10 @@ TypeTheoryTerm /: Format[term : TypeTheoryTerm[expression_, environment___], Out
 	withDisplayEnvironment[termEnvironment[term], textDisplay[toSyntax[expression]]],
 	OutputForm[ToString[Unevaluated[term], InputForm]]
 ]
+(* TextString, which inserts each parameter of a String template, writes a term as a failure's message does, not as
+   TypeTheoryTerm[...]: Wolfram's Success applies only a String template, so the kernel's successes give one *)
+TypeTheoryTerm /: TextString[term : TypeTheoryTerm[expression_, environment___]] /; MatchQ[{environment}, {} | {_?environmentQ} | {_String}] :=
+	messageText[term]
 
 textDisplay[syntax_] := Replace[
 	displayed[syntax, OutputForm, shownForm[heldFromSyntax[displaySyntax[syntax]]]],

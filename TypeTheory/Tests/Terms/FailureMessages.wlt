@@ -84,3 +84,17 @@ VerificationTest[
 	{{}, True, True},
 	TestID -> "Text-for-a-terminal-has-no-private-use-characters"
 ]
+
+VerificationTest[
+	(* TextString, which a String template inserts parameters with, writes a term as a message does, as Wolfram's Success
+	   inserts the parameters of its message *)
+	With[{term = TypeTheoryTerm["equalityReflexivity"[4], prelude], type = TypeTheoryTerm[4 == 4, prelude]},
+		{
+			TextString[type],
+			TemplateApply["`1` has type `2`.", {term, type}],
+			StringContainsQ[TextString[term], "TypeTheoryTerm"]
+		}
+	],
+	{"4 == 4", "equalityReflexivity[4] has type 4 == 4.", False},
+	TestID -> "A-term-in-a-string-template-is-its-text"
+]
