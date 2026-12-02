@@ -82,6 +82,10 @@ PackageScoped[syntaxHead]
 PackageScoped[listElements]
 PackageScoped[delaborate]
 PackageScoped[displayCoreTerm]
+PackageScoped[$displayNodeLimit]
+PackageScoped[treeWithinQ]
+PackageScoped[treeChildren]
+PackageScoped[displayOrTerm]
 PackageScoped[coreToTypeTheoryTerm]
 PackageScoped[$readBackRecords]
 PackageScoped[shownRecord]
@@ -125,7 +129,11 @@ syntaxHead::usage = "syntaxHead[symbol, {argument, ...}] gives the syntax tree o
 listElements::usage = "listElements[syntax] gives the elements of the syntax tree of a list, or {syntax} for any other syntax tree."
 slotFunctions::usage = "slotFunctions[syntax] writes each function of the syntax tree whose binders are the slots #1, ..., #n as the pure function body &."
 delaborate::usage = "delaborate[environment, context, term] gives a syntax tree for the core term in the local context."
-displayCoreTerm::usage = "displayCoreTerm[environment, context, term] gives the core term as a TypeTheoryTerm, or the core term itself if it cannot be displayed."
+displayCoreTerm::usage = "displayCoreTerm[environment, context, term] gives the core term as a TypeTheoryTerm, or the core term itself if it cannot be displayed, or a Skeleton if as a tree it has more than $displayNodeLimit nodes."
+$displayNodeLimit::usage = "$displayNodeLimit is the most nodes, counted as a tree, of a core term that displayCoreTerm reads back."
+treeWithinQ::usage = "treeWithinQ[term, limit] gives True if the term has at most limit nodes counted as a tree, counting no further than the limit."
+treeChildren::usage = "treeChildren[node] gives the parts of a node of a core term as a list, none of an atom or of a held expression."
+displayOrTerm::usage = "displayOrTerm[display, term] gives the display if it is a TypeTheoryTerm, and the term otherwise."
 coreToTypeTheoryTerm::usage = "coreToTypeTheoryTerm[environment, context, term] gives the core term as a TypeTheoryTerm in environment."
 $readBackRecords::usage = "$readBackRecords associates {environment, HoldComplete[expression]} of a term read back from a core term, where a display may show the types of its parts, with the part of the core term and the local context each node of its syntax came from."
 shownRecord::usage = "shownRecord[{environment, HoldComplete[expression]}] gives the part of the core term and its local context that each node of the display of a term read back came from, keyed by the nodes as the display shows them, or None where the term has no record."
@@ -337,10 +345,33 @@ slotBindersQ[binders_List] := binders =!= {} && And @@ MapIndexed[
 ]
 readableSyntax[syntax_] := syntax
 
-displayCoreTerm[environment_, context_, term_] := Replace[
-	Quiet @ catchKernelFailure[coreToTypeTheoryTerm[environment, context, term]],
-	{display_TypeTheoryTerm :> display, _ :> term}
+(* A term is read back for a message only if it is a tree of at most $displayNodeLimit nodes: a term shared as a graph
+   of few nodes may be a tree of very many, as a forged definition whose value doubles forty times is, and reading it
+   back would hold up its refusal for as long as the tree is large. The function keeps no rule or Function around the
+   term, whose substitution would walk it as a tree too. *)
+$displayNodeLimit = 100000
+
+displayCoreTerm[environment_, context_, term_] := If[ treeWithinQ[term, $displayNodeLimit],
+	displayOrTerm[Quiet[catchKernelFailure[coreToTypeTheoryTerm[environment, context, term]]], term],
+	Skeleton[StringJoin["a term of more than ", IntegerString[$displayNodeLimit], " nodes"]]
 ]
+
+displayOrTerm[display_TypeTheoryTerm, _] := display
+displayOrTerm[_, term_] := term
+
+(* the nodes are counted a level at a time, so that a term of very many takes no longer than the limit to count; in a
+   Block, whose names are not renamed in the term as a Module's would be *)
+treeWithinQ[term_, limit_Integer] := Block[{treeLevelNodes = {term}, treeNodeCount = 1},
+	While[Length[treeLevelNodes] > 0 && treeNodeCount <= limit,
+		treeLevelNodes = Catenate[Map[treeChildren, treeLevelNodes]];
+		treeNodeCount += Length[treeLevelNodes]
+	];
+	treeNodeCount <= limit
+]
+
+(* a held name or expression is one node, whose parts are not taken out, where they would evaluate *)
+treeChildren[_HoldComplete | _HoldForm | _Hold] := {}
+treeChildren[node_] := If[ AtomQ[node], {}, List @@ node]
 
 
 (* while a term is read back to be shown with the types of its parts, each node of the syntax is noted with the part of

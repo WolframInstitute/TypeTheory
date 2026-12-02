@@ -448,6 +448,43 @@ VerificationTest[
 	TestID -> "The-compiled-path-checks-a-DAG-of-2^40-leaves-without-walking-it"
 ]
 
+(* the symbolic path, the one taken without the compiled kernel's library, refuses the forged DAG as soon: its message
+   shows the term, a tree of 2^41 nodes, as a Skeleton, where reading it back took longer than any test waits *)
+VerificationTest[
+	With[
+		{
+			application = WolframInstitute`TypeTheory`PackageScope`application,
+			constantReference = WolframInstitute`TypeTheory`PackageScope`constantReference,
+			catchKernelFailure = WolframInstitute`TypeTheory`PackageScope`catchKernelFailure,
+			addDeclaration = WolframInstitute`TypeTheory`PackageScope`addDeclaration,
+			base = TypeTheoryEnvironment[prelude, {
+				TypeTheoryAxiom["combine", NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers],
+				TypeTheoryDefinition["baseZero", Typed[0, NonNegativeIntegers]]
+			}]
+		},
+		With[
+			{
+				combineRef = constantReference[HoldComplete["combine"], {}],
+				baseZeroRef = constantReference[HoldComplete["baseZero"], {}],
+				booleanRef = constantReference[HoldComplete[Booleans], {}],
+				diamond = Function[{op, leaf}, Nest[Function[t, Construct[application, Construct[application, op, t], t]], leaf, 40]]
+			},
+			With[{dagValue = diamond[combineRef, baseZeroRef]},
+				TimeConstrained[
+					Replace[
+						catchKernelFailure[Fold[addDeclaration, base, {TypeTheoryDefinition["forgedDag", Typed[dagValue, booleanRef], "UniverseParameters" -> {}]}]],
+						failure_Failure :> {failure["Tag"], Count[failure["MessageParameters"], _Skeleton]}
+					],
+					60,
+					"timed out"
+				]
+			]
+		]
+	],
+	{"TypeMismatch", 1},
+	TestID -> "The-symbolic-path-refuses-a-DAG-of-2^40-leaves-without-reading-it-back"
+]
+
 (* A theorem keeps the tactics its proof ran, as data that checking never reads, as it keeps its annotation: given a
    TypeTheoryProof, alone or after its statement, it records proof["Tactics"], which prove the statement again; given a
    term, none. Tactics change no verdict: a forged proof is refused with them as without, and a proof is accepted with
