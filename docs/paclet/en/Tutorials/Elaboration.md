@@ -427,7 +427,7 @@ Information[TypeTheoryEnvironment[TypeTheoryFormalize[framed]], "Annotations"]
 
 <!-- => <|framed -> <|"NotRead" -> "Call", "Message" -> "It calls Framed, which has no meaning in the environment."|>|> -->
 
-A predicate is read as a proposition. A condition that bounds an integer argument from below, a pattern test among them, is the argument's type, as a mathematician would write $m \in \mathbb{Z}_{>0}$: the subtype of the natural numbers where it holds, whose natural number the body reads as `m〚m〛`. Other conditions, and a definition for any arguments after them, are the conjunction of the conditions with its body; `&&` and `||` are the connectives, and `===` of two values is equality:
+A predicate is read as a proposition. A condition that bounds an integer argument from below, a pattern test among them, is the argument's type, as a mathematician would write $m \in \mathbb{Z}_{>0}$: the subtype of the natural numbers where it holds, whose natural number the body reads as its part `m[["m"]]`, shown `m〚"m"〛`. Other conditions, and a definition for any arguments after them, are the conjunction of the conditions with its body; `&&` and `||` are the connectives, and `===` of two values is equality:
 
 ```wl
 congruent[a_Integer, b_Integer, m_Integer?Positive] := Mod[a - b, m] == 0;
@@ -435,7 +435,7 @@ congruent[___] := False;
 TypeTheoryFormalize[congruent]
 ```
 
-<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ {m ∶ ℕ /; m > 0}) ↦ Mod[a - b, m[m]] == 0} -->
+<!-- => {definition congruent := (a ∶ ℤ) (b ∶ ℤ) (m ∶ {m ∶ ℕ /; m > 0}) ↦ Mod[a - b, m〚"m"〛] == 0} -->
 
 A pattern test `NonNegative` of an integer says that the argument is a natural number:
 

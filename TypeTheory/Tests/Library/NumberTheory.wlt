@@ -84,8 +84,8 @@ VerificationTest[
 			True,
 			With[{formalized = TypeTheoryEnvironment[numbers, Join[TypeTheoryFormalize[CongruentQ, numbers], TypeTheoryFormalize[FermatPseudoprimeQ, numbers]]]},
 				{
-					TypeTheoryFormalize[CongruentQ, numbers] === {TypeTheoryDefinition[CongruentQ, Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, Subtype[Function[{Typed[m, NonNegativeIntegers]}, m > 0]]]}, Divisible[a - b, m["m"]]]]},
-					TypeTheoryFormalize[FermatPseudoprimeQ, numbers] === {TypeTheoryDefinition[FermatPseudoprimeQ, Function[{Typed[n, Subtype[Function[{Typed[n, NonNegativeIntegers]}, n > 1]]], Typed[a, Integers]}, PowerMod[a, n["n"] - 1, n["n"]] == 1]]},
+					TypeTheoryFormalize[CongruentQ, numbers] === {TypeTheoryDefinition[CongruentQ, Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, Subtype[Function[{Typed[m, NonNegativeIntegers]}, m > 0]]]}, Divisible[a - b, m[["m"]]]]]},
+					TypeTheoryFormalize[FermatPseudoprimeQ, numbers] === {TypeTheoryDefinition[FermatPseudoprimeQ, Function[{Typed[n, Subtype[Function[{Typed[n, NonNegativeIntegers]}, n > 1]]], Typed[a, Integers]}, PowerMod[a, n[["n"]] - 1, n[["n"]]] == 1]]},
 					TypeTheoryProof[CongruentQ[2^7, 2, 7], formalized, {"Decide"}]["Goals"],
 					TypeTheoryProof[Not[CongruentQ[2^4, 2, 4]], formalized, {"Decide"}]["Goals"],
 					TypeTheoryProof[FermatPseudoprimeQ[341, 2], formalized, {"Decide"}]["Goals"]

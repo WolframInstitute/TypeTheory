@@ -463,8 +463,9 @@ subtypeOf[HoldComplete[symbol_], conditions_List] := Replace[
 	{HoldComplete[condition_] :> HoldComplete[Subtype[Function[{Typed[symbol, NonNegativeIntegers]}, condition]]], HoldComplete[all__] :> HoldComplete[Subtype[Function[{Typed[symbol, NonNegativeIntegers]}, And[all]]]]}
 ]
 
-(* the natural number an element of a subtype holds, m["m"], read by the name of its predicate's variable *)
-elementOf[HoldComplete[symbol_]] := With[{name = SymbolName[Unevaluated[symbol]]}, HoldComplete[symbol[name]]]
+(* the natural number an element of a subtype holds, its part m[["m"]] named by its predicate's variable, written and
+   shown as a part, m〚"m"〛, as a machine number's m[["integer"]] is *)
+elementOf[HoldComplete[symbol_]] := With[{name = SymbolName[Unevaluated[symbol]]}, HoldComplete[symbol[[name]]]]
 
 functionOfBinders[binders_List][HoldComplete[term_]] :=
 	Replace[Join @@ (binderSyntax /@ binders), HoldComplete[parameters___] :> HoldComplete[Function[{parameters}, term]]]
