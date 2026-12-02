@@ -302,13 +302,15 @@ VerificationTest[
 
 (* branching as Wolfram code writes it: Which with a last condition True is the Ifs it lowers to, the last its value,
    Max and Min of two values or more the If that picks one, and Abs the If on the sign, each computing as Wolfram does,
-   an integer's value compared by the If on the equation, since equal integers are different pairs *)
+   an integer's value compared by the If on the equation, since equal integers are different pairs; Abs of an expression,
+   which has no order, stays the call *)
 VerificationTest[
-	Block[{signByWhich, largestOfThree, smallerByMin, magnitudeByAbs, integers = TypeTheoryEnvironment["Integers"]},
+	Block[{signByWhich, largestOfThree, smallerByMin, magnitudeByAbs, expressionMagnitude, integers = TypeTheoryEnvironment["Integers"]},
 		signByWhich[x_Integer] := Which[x < 0, -1, x == 0, 0, True, 1];
 		largestOfThree[x_Integer?NonNegative, y_Integer?NonNegative, z_Integer?NonNegative] := Max[x, y, z];
 		smallerByMin[x_Integer?NonNegative, y_Integer?NonNegative] := Min[x, y];
 		magnitudeByAbs[x_Integer] := Abs[x];
+		expressionMagnitude[x_] := Abs[x];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
 			With[
@@ -326,12 +328,13 @@ VerificationTest[
 					AllTrue[
 						Flatten[Table[With[{x = x, sign = signByWhich[x], magnitude = magnitudeByAbs[x]}, NormalForm[TypeTheoryTerm[If[signByWhich[x] == sign, If[magnitudeByAbs[x] == magnitude, 1, 0], 0], read]]], {x, -3, 3}]],
 						Function[value, value === TypeTheoryTerm[1, read]]
-					]
+					],
+					MatchQ[TypeTheoryFormalize[expressionMagnitude, "Prelude"], {___, TypeTheoryDefinition[_, HoldPattern[Function[{x}, Abs[x]]]]}]
 				}
 			]
 		]
 	],
-	True | {True, True, True, True, True},
+	True | {True, True, True, True, True, True},
 	SameTest -> MatchQ,
 	TestID -> "Which-Max-Min-and-Abs-are-definitions-by-cases"
 ]

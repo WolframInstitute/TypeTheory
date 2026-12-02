@@ -203,7 +203,23 @@ formalize[environment_, held_HoldComplete, type_] := Block[{$formalizing = Appen
 SetAttributes[fullName, HoldAllComplete]
 fullName[symbol_Symbol] := Context[Unevaluated[symbol]] <> SymbolName[Unevaluated[symbol]]
 
-formalizeProgram[environment_, held_, type_, definitions_List] := Replace[translatedDefinitions[held, definitions], {
+(* The declarations read, Max, Min and Abs as the Ifs they choose by; where that reading is an axiom, as Abs[x] of an
+   expression x, which has no order, the reading with the calls as they are, where that is a definition, as Abs of an
+   expression is the signatures' *)
+formalizeProgram[environment_, held_, type_, definitions_List] := With[{read = formalizeProgramOnce[environment, held, type, definitions]},
+	If[ TrueQ[$branchingCallsAsCases] && MatchQ[read, {___, _TypeTheoryAxiom}] && ! FreeQ[definitions, coreForm["Call"]["System`Max" | "System`Min" | "System`Abs", _]],
+		Replace[
+			Block[{$branchingCallsAsCases = False}, formalizeProgramOnce[environment, held, type, definitions]],
+			{called : {___, _TypeTheoryDefinition} :> called, _ :> read}
+		],
+		read
+	]
+]
+
+(* whether Max, Min and Abs are read as the Ifs they choose by *)
+$branchingCallsAsCases = True
+
+formalizeProgramOnce[environment_, held_, type_, definitions_List] := Replace[translatedDefinitions[held, definitions], {
 	{"Values", values_List, calls_List} :>
 		candidateDeclarations[environment, held, type, definitions, calls, Function[extended, DeleteDuplicates[Catenate[Map[Function[value, {value, withoutHeadTypes[value]}], values]]]]],
 	{"NaturalRecursion", parts_Association, calls_List} :>
@@ -1204,13 +1220,13 @@ translatedCore[coreForm["If"][condition_, then_, _, ___], locals_] /; MatchQ[lev
 	translatedCore[then, locals]
 (* Max and Min of two values are the If that picks one, of more the first two's then the next, and Abs is the If on the
    sign: definitions by cases, which the prover splits, where Wolfram computed them and the kernel never did *)
-translatedCore[coreForm["Call"]["System`Max", {first_, second_}], locals_] :=
+translatedCore[coreForm["Call"]["System`Max", {first_, second_}], locals_] /; $branchingCallsAsCases :=
 	translatedCore[coreForm["If"][coreForm["Call"]["System`LessEqual", {first, second}], second, first], locals]
-translatedCore[coreForm["Call"]["System`Min", {first_, second_}], locals_] :=
+translatedCore[coreForm["Call"]["System`Min", {first_, second_}], locals_] /; $branchingCallsAsCases :=
 	translatedCore[coreForm["If"][coreForm["Call"]["System`LessEqual", {first, second}], first, second], locals]
-translatedCore[coreForm["Call"][extremum : "System`Max" | "System`Min", {first_, second_, rest__}], locals_] :=
+translatedCore[coreForm["Call"][extremum : "System`Max" | "System`Min", {first_, second_, rest__}], locals_] /; $branchingCallsAsCases :=
 	translatedCore[coreForm["Call"][extremum, {coreForm["Call"][extremum, {first, second}], rest}], locals]
-translatedCore[coreForm["Call"]["System`Abs", {value_}], locals_] :=
+translatedCore[coreForm["Call"]["System`Abs", {value_}], locals_] /; $branchingCallsAsCases :=
 	translatedCore[coreForm["If"][coreForm["Call"]["System`GreaterEqual", {value, coreForm["Constant"][0]}], value, coreForm["Call"]["System`Minus", {value}]], locals]
 (* If in a body, its branches the last value of their steps; && and || lower to it, with True and False as branches *)
 translatedCore[coreForm["If"][condition_, then_, otherwise_, ___], locals_] := Replace[
