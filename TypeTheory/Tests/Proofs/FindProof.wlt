@@ -152,3 +152,27 @@ VerificationTest[
 	},
 	TestID -> "FindProof-SInE-ranks-and-fills"
 ]
+
+(* From a goal with mod and plus, round 1 takes remainderAddition, triggered by mod, which no other premise has, before the
+   three laws plus triggers, though they have fewer constants; the laws, whose keys are equal, keep the environment's order *)
+VerificationTest[
+	With[
+		{
+			candidates = <|
+				HoldComplete["zeroRight"] -> {HoldComplete["plus"]},
+				HoldComplete["commutativity"] -> {HoldComplete["plus"]},
+				HoldComplete["remainderAddition"] -> {HoldComplete["mod"], HoldComplete["plus"], HoldComplete["times"]},
+				HoldComplete["associativity"] -> {HoldComplete["plus"]}
+			|>
+		},
+		{
+			WolframInstitute`TypeTheory`PackageScope`selectedPremises[candidates, {HoldComplete["mod"], HoldComplete["plus"]}, 2],
+			WolframInstitute`TypeTheory`PackageScope`selectedPremises[candidates, {HoldComplete["mod"], HoldComplete["plus"]}, 4, "Fill" -> False]
+		}
+	],
+	{
+		{HoldComplete["remainderAddition"], HoldComplete["zeroRight"]},
+		{HoldComplete["remainderAddition"], HoldComplete["zeroRight"], HoldComplete["commutativity"], HoldComplete["associativity"]}
+	},
+	TestID -> "FindProof-SInE-ranks-by-rarity"
+]

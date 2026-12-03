@@ -168,8 +168,10 @@ explain the bridge from the prover to formal mathematics, stage by stage. It is 
 
 - **Introduction.** The tactic `"FindProof"` introduces the statement's variables and hypotheses itself.
 - **Selection.** SInE over the environment's theorems and axioms that are equations of the goal's type for all values of
-  their variables, at no universe levels and none of the standard axioms. SInE ranks; the premises it does not reach
-  follow in the environment's order up to `"MaxPremises" -> 16`. With SInE alone, a group's right identity lacked the
+  their variables, at no universe levels and none of the standard axioms. SInE ranks, and in a round a premise
+  triggered by a rarer constant comes first, by its occurrences (MePo's weighting, Superfunctions' finding: from
+  `Mod[a + s b, s] == Mod[a, s]` the first 24 premises of round 1 were Prelude laws of `Plus`, ahead of the cited `Mod`
+  theorems); the premises it does not reach follow in the environment's order up to `"MaxPremises" -> 16`. With SInE alone, a group's right identity lacked the
   inverse law, whose one rare constant the goal does not contain. `selectedPremises[..., "Fill" -> False]` gives SInE's
   premises alone, for the saturation in large environments.
 - **Search.** `TFindProof` where THVMLink 0.2.7 or later loads, `FindEquationalProof` otherwise; `Method` picks one.

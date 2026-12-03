@@ -28,7 +28,7 @@ RelatedGuides: [Proofs, TypeTheory]
 
 - The prover is untrusted, as every tactic is: the replay builds the proof term of each step again from the hypotheses and premises it cites, and the kernel checks the term. A step the replay cannot read makes the call fail; it never makes a false statement proved.
 - The goal is an equation, possibly under variables and hypotheses: <code>[ForAll]()[{*x1*, ...}, *h1* \[Implies] ... \[Implies] *l* == *r*]</code>. The hypotheses and premises it uses are equations of the same type for all values of their variables, <code>[ForAll]()[{[Typed]()[*y1*, *type*], ...}, *l* == *r*]</code>, the unit-equality fragment that provers solve by completion. Premises are theorems and axioms of the environment at no universe levels; the prelude's standard axioms are none.
-- Premises are selected by SInE (Hoder and Voronkov, 2011): a premise is triggered by its rarest constants, those that occur in hardly more premises than its rarest one. From the constants of the goal, each round takes the premises that the constants reached so far trigger, and adds their constants. SInE gives the order; the premises it does not reach follow in the order of the environment, up to `"MaxPremises"`, so a small theory gives all of its premises.
+- Premises are selected by SInE (Hoder and Voronkov, 2011): a premise is triggered by its rarest constants, those that occur in hardly more premises than its rarest one. From the constants of the goal, each round takes the premises that the constants reached so far trigger, and adds their constants. In a round, a premise triggered by a rarer constant comes first, so a goal with `Mod` and `Plus` takes the theorems about `Mod` before the laws of `Plus`. SInE gives the order; the premises it does not reach follow in the order of the environment, up to `"MaxPremises"`, so a small theory gives all of its premises.
 - The prover is `TFindProof` of the THVMLink paclet where version 0.2.7 or later is installed and its library loads, and Wolfram's [FindEquationalProof]() otherwise. THVMLink is no dependency of TypeTheory: it is looked for on the first call and loaded then.
 - The result is an [Association]():
 
@@ -68,7 +68,7 @@ SetTypeTheoryEnvironment["Integers"]
 findProofExchange = TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)]]
 ```
 
-<!-- => <|"Statement" -> ∀_a∶ℤ ∀_b∶ℤ ∀_c∶ℤ (a + b) + c == b + (a + c), "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {"integerAdditionAssociativity", "integerAdditionCommutativity", "integerAdditionZero", "integerAdditionZeroLeft", "integerDistributivity", "integerDistributivityRight", "integerMultiplicationAssociativity", "integerMultiplicationCommutativity", "integerMultiplicationOne", "integerMultiplicationOneLeft", "integerMultiplicationZeroLeft", "integerMultiplicationZeroRight", "integerAdditionNegation", "integerSubtractionNegation", "integerNegationProduct", "integerPowerZero"}, "UsedPremises" -> {"integerAdditionAssociativity", "integerAdditionCommutativity"}, "ProofObject" -> ProofObject[...]|> -->
+<!-- => <|"Statement" -> ∀_a∶ℤ ∀_b∶ℤ ∀_c∶ℤ (a + b) + c == b + (a + c), "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {"integerAdditionCommutativity", "integerAdditionAssociativity", "integerAdditionZero", "integerDistributivity", "integerAdditionZeroLeft", "integerDistributivityRight", "integerMultiplicationCommutativity", "integerMultiplicationAssociativity", "integerMultiplicationOne", "integerMultiplicationZeroLeft", "integerMultiplicationZeroRight", "integerMultiplicationOneLeft", "integerAdditionNegation", "integerSubtractionNegation", "integerNegationProduct", "integerPowerZero"}, "UsedPremises" -> {"integerAdditionCommutativity", "integerAdditionAssociativity"}, "ProofObject" -> ProofObject[...]|> -->
 
 Of the 16 premises selected, the proof cites two:
 
@@ -76,7 +76,7 @@ Of the 16 premises selected, the proof cites two:
 findProofExchange["UsedPremises"]
 ```
 
-<!-- => {"integerAdditionAssociativity", "integerAdditionCommutativity"} -->
+<!-- => {"integerAdditionCommutativity", "integerAdditionAssociativity"} -->
 
 The proof is a theorem of the environment:
 
@@ -116,7 +116,7 @@ The identity is also a right identity, which the prover derives from all three a
 TypeTheoryFindProof[ForAll[{Typed[x, G]}, mul[x, one] == x]]
 ```
 
-<!-- => <|"Statement" -> ∀_x∶G mul[x, one] == x, "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {mulAssociativity, oneLeft, invLeft}, "UsedPremises" -> {mulAssociativity, oneLeft, invLeft}, "ProofObject" -> ProofObject[...]|> -->
+<!-- => <|"Statement" -> ∀_x∶G mul[x, one] == x, "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {oneLeft, mulAssociativity, invLeft}, "UsedPremises" -> {oneLeft, mulAssociativity, invLeft}, "ProofObject" -> ProofObject[...]|> -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
@@ -194,7 +194,7 @@ Length[TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, a + 
 TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)], "Integers", "MaxPremises" -> 4]["Premises"]
 ```
 
-<!-- => {"integerAdditionAssociativity", "integerAdditionCommutativity", "integerAdditionZero", "integerAdditionZeroLeft"} -->
+<!-- => {"integerAdditionCommutativity", "integerAdditionAssociativity", "integerAdditionZero", "integerDistributivity"} -->
 
 ### Method
 
@@ -258,7 +258,7 @@ The inverse of a product, from the axioms and the new theorem:
 TypeTheoryFindProof[ForAll[{Typed[x, G], Typed[y, G]}, inv[mul[x, y]] == mul[inv[y], inv[x]]]]["UsedPremises"]
 ```
 
-<!-- => {mulAssociativity, mulOneRight, oneLeft, invLeft} -->
+<!-- => {invLeft, mulAssociativity, oneLeft, mulOneRight} -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

@@ -14,9 +14,11 @@ The bridge from the prover to a proof has four stages, which the tactic "FindPro
 
 SInE (Hoder and Voronkov, 2011) takes a premise by its rarest constants, those that occur in at most $premiseTolerance
 times as many premises as its rarest one: from the constants of the goal, each round takes the premises that the constants
-reached so far trigger, and their constants are reached in turn. SInE ranks; the premises it never reaches follow in the
-order of the environment, so that a small theory gives all of its premises, as a group's inverse law, whose one rare
-constant the goal of its identity law lacks.
+reached so far trigger, and their constants are reached in turn. In a round, a premise triggered by a rarer constant comes
+first, by its number of occurrences, as MePo weighs constants by rarity: a goal with Mod and Plus takes the theorems Mod
+triggers before the arithmetic laws Plus triggers, which would otherwise fill a bound on the premises. SInE ranks; the
+premises it never reaches follow in the order of the environment, so that a small theory gives all of its premises, as a
+group's inverse law, whose one rare constant the goal of its identity law lacks.
 
 THVMLink is no dependency of this paclet. It is looked for on first use, loaded with the context path restored, and
 called by its full name; a version before $minimumTHVMLinkVersion can state its axioms wrongly, and Windows has no
@@ -56,7 +58,8 @@ equationalProver::usage = "equationalProver[method, seconds] gives the prover <|
 method is Automatic or \"TFindProof\" and THVMLink loads, FindEquationalProof otherwise or where method is \"FindEquationalProof\"."
 premiseName::usage = "premiseName[HoldComplete[name]] gives the name of a premise as TypeTheoryFindProof gives it: a string, or a symbol in HoldForm."
 selectedPremises::usage = "selectedPremises[<|name -> constants, ...|>, goalConstants, count] gives at most count of the names, the premises that SInE reaches \
-from the constants goalConstants, round by round, the premises with fewer constants first in a round, then the others in their order.\n\
+from the constants goalConstants, round by round, then the others in their order. In a round, the premises triggered by a rarer constant \
+come first, then those with fewer constants, then the environment's order.\n\
 selectedPremises[candidates, goalConstants, count, \"Fill\" -> False] gives only the premises SInE reaches."
 termConstants::usage = "termConstants[term] gives the names of the constants the core term mentions, HoldComplete[name], each once."
 
@@ -145,6 +148,7 @@ selectedPremises[candidates_Association, goalConstants_List, count_Integer] := s
 selectedPremises[candidates_Association, goalConstants_List, count_Integer, "Fill" -> fill : True | False] := Module[
 	{
 		occurrences = Counts[Catenate[Values[candidates]]],
+		order = AssociationThread[Keys[candidates], Range[Length[candidates]]],
 		triggers,
 		selected = {},
 		reached = goalConstants,
@@ -155,7 +159,10 @@ selectedPremises[candidates_Association, goalConstants_List, count_Integer, "Fil
 		Select[constants, Function[constant, occurrences[constant] <= $premiseTolerance rarest]]
 	]] /@ candidates;
 	While[ frontier =!= {} && Length[selected] < count,
-		round = SortBy[Keys[Select[KeyDrop[triggers, selected], Function[trigger, IntersectingQ[trigger, frontier]]]], Function[name, Length[candidates[name]]]];
+		round = SortBy[
+			Keys[Select[KeyDrop[triggers, selected], Function[trigger, IntersectingQ[trigger, frontier]]]],
+			Function[name, {Min[Lookup[occurrences, Intersection[triggers[name], frontier]]], Length[candidates[name]], order[name]}]
+		];
 		selected = Join[selected, round];
 		frontier = Complement[DeleteDuplicates[Catenate[Lookup[candidates, round]]], reached];
 		reached = Join[reached, frontier]
