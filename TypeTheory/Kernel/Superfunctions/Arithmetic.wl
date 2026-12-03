@@ -774,8 +774,9 @@ tryAlgebraicWitnessProof[state_TypeTheoryProof] := Module[
 
 buildAlgebraicWitnessCandidates[env_, context_, targetType_] := Module[{varsOfType, unaryFns, apps},
 	varsOfType = Select[Keys[context], Function[id, withKernelCaches[definitionallyEqualQ[env, context, context[id]["Type"], targetType]]]];
+	(* the unary functions on the type, none from a large environment (smallEnvironmentQ) *)
 	unaryFns = Select[
-		environmentNames[env],
+		If[smallEnvironmentQ[env], environmentNames[env], {}],
 		Function[name,
 			With[{rec = constantRecord[env, name]},
 				MatchQ[rec["Kind"], "Axiom" | "Definition"] &&

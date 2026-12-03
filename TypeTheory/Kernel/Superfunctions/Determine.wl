@@ -380,7 +380,9 @@ tryModelIndependence[environment_, coreStmt_, negStmt_, uParams_List, surfaceTer
 			rec["Kind"] === "Axiom" && ! MemberQ[$standardAxiomNames, name] && ! TrueQ[Quiet @ propositionQ[environment, <||>, rec["Type"]]]
 		]
 	]];
-	If[ opaqueAxioms === {},
+	(* a model must satisfy every propositional axiom on the opaque symbols, which only a scan of the whole environment
+	   finds: a large one (smallEnvironmentQ) gives no verdict *)
+	If[ opaqueAxioms === {} || ! smallEnvironmentQ[environment],
 		None,
 
 		(* Any propositional axioms in environment that mention these opaque symbols must also hold in any valid model. *)

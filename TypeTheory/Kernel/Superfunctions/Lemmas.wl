@@ -600,7 +600,7 @@ localLemmas[environment_, context_, hypothesisIds_List, premises_List] := Delete
 	None | _Failure
 ]
 
-lemmasOf[environment_] := If[ environmentCount[environment] > 5000,
+lemmasOf[environment_] := If[ ! smallEnvironmentQ[environment],
 	{},
 	Block[{$triggerEnvironment = environment}, DeleteCases[
 		Map[

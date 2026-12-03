@@ -600,8 +600,9 @@ abduceLemmaResiduals[environment_, varContext_, varIds_List, bodyCore_, uParams_
 		goal = First[data["Goals"]];
 		current = currentGoal[data, goal];
 		goalHead = conclusionName[weakHeadNormalForm[environment, current["Context"], current["Type"]]];
+		(* the theorems whose conclusion has the goal's head, none from a large environment (smallEnvironmentQ) *)
 		matchingLemmas = Select[
-			environmentNames[environment],
+			If[smallEnvironmentQ[environment], environmentNames[environment], {}],
 			Function[name,
 				With[{rec = constantRecord[environment, name]},
 					rec["Kind"] === "Theorem" && conclusionName[rec["Type"]] === goalHead
@@ -901,7 +902,7 @@ predicateGuardCandidate[environment_, varContext_, varIds_, bodyCore_, guard_] :
 
 (* the predicates of a domain, NonNegativeIntegers or Integers, that the environment names by symbols: constants of type
    domain -> Prop, in the order they were declared; none from an environment of more than 5000 constants *)
-environmentPredicates[environment_, domain : NonNegativeIntegers | Integers] := If[ environmentCount[environment] > 5000,
+environmentPredicates[environment_, domain : NonNegativeIntegers | Integers] := If[ ! smallEnvironmentQ[environment],
 	{},
 	Select[
 		Cases[environmentNames[environment], HoldComplete[_Symbol]],

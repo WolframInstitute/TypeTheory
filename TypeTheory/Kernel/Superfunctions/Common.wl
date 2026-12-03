@@ -55,6 +55,7 @@ PackageScoped[reportProgress]
 PackageScoped[resolveEnvironmentArg]
 PackageScoped[resolveProposition]
 PackageScoped[retryProofBudget]
+PackageScoped[smallEnvironmentQ]
 PackageScoped[splitPropositionalImplication]
 PackageScoped[$standardAxiomNames]
 PackageScoped[$superfunctionDeadline]
@@ -107,6 +108,7 @@ decidableInstanceQ::usage = "decidableInstanceQ[environment, coreStatement, univ
 extractCounterexampleFromProof::usage = "extractCounterexampleFromProof[environment, universalCore, proof] gives the values, <|name -> value, ...|>, at which the proof of the negation of the universal statement universalCore instantiates it, or None."
 extractWitnessFromProof::usage = "extractWitnessFromProof[environment, existentialCore, proof] gives the witnesses, <|name -> value, ...|>, of the proof of the existential statement existentialCore, or None."
 flattenConjunctions::usage = "flattenConjunctions[proposition] gives the conjuncts of the nested conjunction proposition, {proposition} for any other."
+smallEnvironmentQ::usage = "smallEnvironmentQ[environment] gives True if environment has at most 5000 constants, the size up to which a step may read the record of every constant: a larger one, such as a lazily read archive of a million, would be decoded whole."
 goalsClosedQ::usage = "goalsClosedQ[proof] gives True if the proof state proof has no goals left, read from its data without building the goals' display."
 introduceAll::usage = "introduceAll[proof] introduces the leading binders and hypotheses of the first goal of proof, as far as \"Introduce\" goes."
 nameToKey::usage = "nameToKey[HoldComplete[name]] gives the string of the name name, a symbol or a string.\n\
@@ -349,6 +351,8 @@ reportProgress[text_String, fraction_ : Indeterminate] := (
 )
 
 deadlineExceededQ[] := NumericQ[$superfunctionDeadline] && AbsoluteTime[] >= $superfunctionDeadline
+
+smallEnvironmentQ[environment_] := environmentCount[environment] <= 5000
 
 remainingBudget[fallback_ : 5] := If[ NumericQ[$superfunctionDeadline],
 	Max[0.2, Min[fallback, $superfunctionDeadline - AbsoluteTime[]]],

@@ -88,6 +88,19 @@ VerificationTest[
 	TestID -> "Determine-certifies-independence-via-kernel-checked-models-for-opaque-function"
 ]
 
+(* a model must satisfy every propositional axiom on the opaque symbols, which only a scan of the whole environment
+   finds: an environment too large to scan gives no verdict of independence *)
+VerificationTest[
+	With[{envF = TypeTheoryEnvironment[prelude, {TypeTheoryAxiom[opaqueInv, NonNegativeIntegers -> NonNegativeIntegers]}]},
+		Block[{WolframInstitute`TypeTheory`PackageScope`smallEnvironmentQ = Function[environment, False]},
+			Lookup[TypeTheoryDetermine[ForAll[{Typed[x, NonNegativeIntegers]}, opaqueInv[opaqueInv[x]] == x], envF, TimeConstraint -> 10, ProgressReporting -> False], {"Status", "Method"}]
+		]
+	],
+	{Except["Independent"], Except["CertifiedModelIndependence"]},
+	SameTest -> MatchQ,
+	TestID -> "Determine-gives-no-model-independence-in-an-environment-too-large-to-scan"
+]
+
 VerificationTest[
 	With[
 		{
