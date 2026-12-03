@@ -169,6 +169,17 @@ new replay code, only a tactic strong enough for one small step. Clausification 
 outside: the steps are re-proved from the original premises, as the refutation's leaves cite them. The exact step
 replay stays for unit equality, where it is fastest and never fails a step it can read.
 
+Splitting needs only its names read. Vampire's AVATAR (`avatar_split_clause`, `avatar_component_clause`,
+`avatar_sat_refutation` or `avatar_smt_refutation`) splits a clause into components with disjoint variables and gives
+each a propositional name, which an `avatar_definition` line defines as the component's universal closure
+(`spl3_1 <=> $less(0, $uminus($product(sK1, sK1)))` in the proof of `integerSquareNonnegative`). With each name replaced
+by its definition, a split step is a first-order entailment, the distribution of a universal over a disjunction whose
+parts share no variable. An `avatar_sat_refutation` is then a propositional entailment over the components, which case
+analysis on them closes; an `avatar_smt_refutation` also uses the theory of the ground components (Vampire's Z3), so its
+step is a ground arithmetic entailment for `"LinearArithmetic"`, `"PolynomialReduce"` or `Decide`, and where it is
+nonlinear, as `0 < -(x x)` above, the step can be the theorem itself. Of Vampire's 638 proofs of the corpus, 312 end in an SMT refutation and 42 in a SAT one, and most of its TFA proofs use
+AVATAR (below).
+
 ### Where it runs
 
 - **A tactic,** `TypeTheoryTactic["FindProof"]`. It generalizes `"FindEquationalProof"` with premises from the
@@ -234,8 +245,12 @@ ATP's first run (2026-12-04, the export at 4b64d2d): 60 s on one core per proble
 | tfa/realistic | 0 | 80 (76) | 112 | 0 | 37 (33) | 75 |
 
 Some prover proves 85 of the 128 in some variant, Vampire 75 in tfa/realistic. FindProof proves no undetermined theorem
-that Vampire or E does not, and its realistic tff column is low because its clausal pre-pass spends the time on the large
-premise sets. E has no arithmetic, hence its tfa columns. Every CounterSatisfiable answer (188 of them) is in an oracle
+that Vampire or E does not, and premise selection is not what it lacks: forcing SInE's cone in its clausal pre-pass moves
+it from 67 to 69 on tff/realistic, the same at thresholds 32 and 8, while on `cancellationContradiction` its saturation
+still has 31,693 clauses undecided where E's proof takes 47 steps. The gap is the discipline of the saturation:
+demodulation, subsumption, literal selection. Of the tfa problems Vampire proves and FindProof gives up on, 48 on oracle
+and 70 on realistic, Vampire's proofs (median 30 and 24 steps) use AVATAR in 42 and 60 and theory normalization in 40 and
+53. E has no arithmetic, hence its tfa columns. Every CounterSatisfiable answer (188 of them) is in an oracle
 variant: the cited premises lack what the kernel did by computation. In 32 tfa/oracle problems Vampire's proof has a
 CounterSatisfiable tff twin and so owes something to the arithmetic, 9 of them undetermined (`integerSquareNonnegative`,
 `rationalDistributivity`, `positiveInverseProduct` and others). None of the realistic axiom sets was found inconsistent
