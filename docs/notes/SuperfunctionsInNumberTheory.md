@@ -1011,3 +1011,15 @@ named parts of a symbol at any depth (`namedPartQ`). On wl-build4 at 0.4 CPUs, s
 among them `b = a + b; a = b - a`, three locals, and `If[EvenQ[k], s += k; c++, c--]` with a negative result; their
 values agree with Wolfram's at 0, 1, 2, 6, 7 and 12 by `Decide`. A loop that prints and Euclid's `While[y != 0, ...]`
 stay: the second needs a measure, the reading by fuel of a recursion, not a count.
+
+Sums of ranges and divisors. A survey of 22 more definitions as number theory is commonly written, in `"NumberTheory"` on wl-build4: 6
+read at d95349f, among them memoized recursions, `f[n_] := f[n] = ...`, which read already, `PowerMod`,
+`Max` and `Abs`. The idioms of sums came next: `Total[Range[...]]` failed to type (`Range[n]` has type `{ℕ}` where `Total`
+of `Expressions` was expected), `Plus @@ Range[...]` and `Times @@ Range[...]` met `Plus` and `Times` as symbols, and
+`Divisors` had no meaning. `idiomRewritten` now writes each as the `Sum` or `Product` it equals (`rangeOperation`,
+`divisorPowerSum`), the divisors only of a name its pattern tests `Positive` (`$positiveNames`, bound by
+`idiomsRewrittenIn`), since `Divisors[0]` stays unevaluated and `Divisors[-6]` gives the divisors of 6. Left: `While`
+loops with a condition (digit sums, Euclid, digit reversal; a measure, as the reading by fuel has, not a count),
+`IntegerDigits`, `Floor[Sqrt[n]]`, `NestWhileList`, a `Sum` to `n - 1` of a positive `n` (no natural bound without the
+test), nested quantifiers over ranges, and exact quotients by `GCD` or factorials, whose divisibility needs a proof.
+Collatz's length stays an axiom, rightly: nothing proves it terminates.

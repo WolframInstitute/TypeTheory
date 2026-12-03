@@ -562,6 +562,15 @@ NormalForm[TypeTheoryTerm[divisorCount[12], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 6 -->
 
+So are the sums and products of ranges, [Total]()`[Range[n]]`, `Plus @@ Range[n]` and `Times @@ Range[n]`, read as [Sum]() and [Product](), and the divisors of a positive number summed with [Total]() or counted with [Length](), or [DivisorSigma]()`[k, n]`, read as sums over $1 \le d \le n$ of the $d$ that divide $n$. The divisors of 12 sum to 28:
+
+```wl
+divisorSumOf[n_Integer?Positive] := Total[Divisors[n]];
+NormalForm[TypeTheoryTerm[divisorSumOf[12], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[divisorSumOf, "NumberTheory"]]]]
+```
+
+<!-- => 28 -->
+
 [Nest]() of a function $n$ times, and [Fold]() of a function over `Range[n]`, are recursions on $n$. The product of $1, \ldots, 5$ folded with [Times]() is $5! = 120$:
 
 ```wl

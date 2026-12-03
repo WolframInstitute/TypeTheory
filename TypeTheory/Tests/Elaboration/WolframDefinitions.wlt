@@ -939,6 +939,45 @@ VerificationTest[
 	TestID -> "A-loop-that-updates-several-locals-reads-as-the-Nest-or-Fold-of-their-tuple"
 ]
 
+(* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
+   Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
+   n, Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[2, n], the sums over 1 <= d <= n of the d that divide
+   n; each computes as Wolfram does. Divisors of an n not known positive stay, since Divisors[0] does not evaluate *)
+VerificationTest[
+	Block[{triangularByApply, factorialByApply, triangularByTotal, squaresByApply, divisorSumByDivisors, divisorCountByDivisors, divisorSquaresBySigma, divisorSumOfInteger, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		triangularByApply[n_Integer?NonNegative] := Plus @@ Range[n];
+		factorialByApply[n_Integer?NonNegative] := Times @@ Range[n];
+		triangularByTotal[n_Integer?NonNegative] := Total[Range[n]];
+		squaresByApply[n_Integer?NonNegative] := Plus @@ Table[k^2, {k, n}];
+		divisorSumByDivisors[n_Integer?Positive] := Total[Divisors[n]];
+		divisorCountByDivisors[n_Integer?Positive] := Length[Divisors[n]];
+		divisorSquaresBySigma[n_Integer?Positive] := DivisorSigma[2, n];
+		divisorSumOfInteger[n_Integer] := Total[Divisors[n]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {triangularByApply, factorialByApply, triangularByTotal, squaresByApply, divisorSumByDivisors, divisorCountByDivisors, divisorSquaresBySigma}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Tuples[{symbols, {1, 6, 7, 12}}],
+								Apply[Function[{function, argument}, With[{value = function[argument]},
+									First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"
+								]]]
+							]
+						],
+						! FreeQ[WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[WolframInstitute`TypeTheory`PackageScope`definitionStatements[divisorSumOfInteger]], Divisors]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True, True, True, True}, True, True},
+	SameTest -> MatchQ,
+	TestID -> "Sums-and-products-of-ranges-and-divisors-read-as-Sum-and-Product"
+]
+
 (* a recursion whose clauses take only the arguments their patterns bound from below, n_Integer?Positive at 1 and a
    literal by itself, reads through fuel where every call keeps its arguments there: the odd part and the 2-adic
    valuation call themselves at Quotient[n, 2] where n is even, at least 1, and the binary length from 1 where n is not

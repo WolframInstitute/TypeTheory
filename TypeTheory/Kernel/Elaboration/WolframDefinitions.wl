@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] as Sum[body, iterator], and Length[Select[Range[...], p]] as a sum of If[..., 1, 0]; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as sums over 1 <= d <= n of the d that divide n; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -143,22 +143,33 @@ idiomsRewritten[statements_List] := FixedPoint[idiomsRewrittenOnce, statements, 
 idiomsRewrittenOnce[statements_List] := Map[idiomsRewrittenIn, statements]
 
 (* a statement's idioms, with the names of its left side that take integers alone, n of n_Integer, n_Integer?Positive
-   or n_Integer /; condition, for the idioms equal to their forms on the integers alone; then its exact quotients *)
+   or n_Integer /; condition, for the idioms equal to their forms on the integers alone, and those that take positive
+   integers alone, n of n_Integer?Positive, for the idioms of divisors; then its exact quotients *)
 idiomsRewrittenIn[statement : HoldComplete[SetDelayed[lhs_, _]]] := With[
-	{integers = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]] :> HoldComplete[symbol], {0, Infinity}]]},
-	exactQuotientsRewritten[
-		ReplaceAll[statement, Map[
-			Function[idiom, Replace[{idiom, idiomRewritten[idiom, integers]}, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> new)]],
-			DeleteDuplicates[Cases[statement, idiom : $idiom :> HoldComplete[idiom], {0, Infinity}]]
-		]],
-		integers
+	{
+		integers = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]] :> HoldComplete[symbol], {0, Infinity}]],
+		positives = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]], Positive] :> HoldComplete[symbol], {0, Infinity}]]
+	},
+	Block[{$positiveNames = positives},
+		exactQuotientsRewritten[
+			ReplaceAll[statement, Map[
+				Function[idiom, Replace[{idiom, idiomRewritten[idiom, integers]}, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> new)]],
+				DeleteDuplicates[Cases[statement, idiom : $idiom :> HoldComplete[idiom], {0, Infinity}]]
+			]],
+			integers
+		]
 	]
 ]
+
+(* the names of the statement's left side that take positive integers alone, each HoldComplete[name] *)
+$positiveNames = {}
 idiomsRewrittenIn[statement_] := statement
 
 $idiom = HoldPattern[
 	Boole[_] | Floor[Times[_, Power[_, -1]]] | Ceiling[Times[_, Power[_Integer, -1]]] | Total[Table[_, _List]] |
 		Length[Select[Range[__], _Function]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]] |
+		Total[Range[__]] | Apply[Plus | Times, Range[__] | Table[_, _List]] |
+		(Total | Length)[Divisors[_Symbol]] | Apply[Plus, Divisors[_Symbol]] | DivisorSigma[_Integer, _Symbol] |
 		Module[{__}, _CompoundExpression]
 ]
 
@@ -169,6 +180,20 @@ idiomRewritten[HoldComplete[Floor[Times[x_, Power[y_, -1]]]], _] := HoldComplete
 idiomRewritten[HoldComplete[Ceiling[Times[x_, Power[k_Integer, -1]]]], integers_List] /; k > 0 && integerPolynomialQ[HoldComplete[x], integers] :=
 	With[{less = k - 1}, HoldComplete[Quotient[x + less, k]]]
 idiomRewritten[HoldComplete[Total[Table[body_, iterator_List]]], _] := HoldComplete[Sum[body, iterator]]
+(* the sum and the product of a table, Plus @@ Table[body, iterator] and Times @@ Table[...], and of a range, Total[Range[...]],
+   Plus @@ Range[...] and Times @@ Range[...], as Sum and Product over its iterator, for a range a name of its own;
+   each is 0 or 1 where it is empty, as Plus[] and Times[] are *)
+idiomRewritten[HoldComplete[Apply[Plus, Table[body_, iterator_List]]], _] := HoldComplete[Sum[body, iterator]]
+idiomRewritten[HoldComplete[Apply[Times, Table[body_, iterator_List]]], _] := HoldComplete[Product[body, iterator]]
+idiomRewritten[HoldComplete[Total[Range[bounds__]] | Apply[Plus, Range[bounds__]]], _] := rangeOperation[Sum, HoldComplete[bounds]]
+idiomRewritten[HoldComplete[Apply[Times, Range[bounds__]]], _] := rangeOperation[Product, HoldComplete[bounds]]
+(* the sum of the k-th powers of the divisors of a positive n, Total[Divisors[n]] or Plus @@ Divisors[n] for k = 1,
+   Length[Divisors[n]] for k = 0, and DivisorSigma[k, n] of a natural number k, as the Sum over 1 <= d <= n of the
+   powers of the d that divide n; an n not known positive stays, since Divisors[0] does not evaluate *)
+idiomRewritten[HoldComplete[Total[Divisors[n_Symbol]] | Apply[Plus, Divisors[n_Symbol]]], _] /; MemberQ[$positiveNames, HoldComplete[n]] :=
+	divisorPowerSum[HoldComplete[n], 1]
+idiomRewritten[HoldComplete[Length[Divisors[n_Symbol]]], _] /; MemberQ[$positiveNames, HoldComplete[n]] := divisorPowerSum[HoldComplete[n], 0]
+idiomRewritten[HoldComplete[DivisorSigma[power_Integer?NonNegative, n_Symbol]], _] /; MemberQ[$positiveNames, HoldComplete[n]] := divisorPowerSum[HoldComplete[n], power]
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[variable_Symbol | {variable_Symbol}, body_]]]], _] := HoldComplete[Sum[If[body, 1, 0], {variable, bounds}]]
 (* a pure function of #, its slot named by a symbol of its own *)
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[body_]]]], _] := With[{element = Unique[selectedElement]},
@@ -457,6 +482,17 @@ conditionDivisors[_HoldComplete, _, _] := {}
 
 (* 2 divides x - 1 and x + 1 of an odd x *)
 neighborDivisors[HoldComplete[x_]] := {{HoldComplete[x - 1], 2}, {HoldComplete[x + 1], 2}}
+
+(* Sum or Product over a range of the elements themselves, the iterator a symbol of its own *)
+rangeOperation[operation_, HoldComplete[bounds__]] := With[{element = Unique[rangeElement]}, HoldComplete[operation[element, {element, bounds}]]]
+
+(* the Sum over 1 <= d <= n of d^power where d divides n and 0 where it does not, d a symbol of its own *)
+divisorPowerSum[HoldComplete[n_Symbol], power_Integer] := With[{divisor = Unique[divisorElement]},
+	Replace[
+		Switch[power, 0, HoldComplete[1], 1, HoldComplete[divisor], _, HoldComplete[divisor^power]],
+		HoldComplete[term_] :> HoldComplete[Sum[If[Divisible[n, divisor], term, 0], {divisor, 1, n}]]
+	]
+]
 
 (* the held parts of a held sequence, each in HoldComplete *)
 heldParts[held_HoldComplete] := Apply[List, Map[HoldComplete, held]]
