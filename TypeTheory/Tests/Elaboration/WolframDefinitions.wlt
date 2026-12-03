@@ -986,6 +986,57 @@ VerificationTest[
 	TestID -> "A-While-loop-with-a-condition-reads-as-the-recursion-on-its-locals-through-fuel"
 ]
 
+(* the digits of a natural number are read as the loop that takes them from the last, which ends as the remaining
+   number decreases: their sum in base 10 and in base 2, their product, 0 at 0, their number, 1 at 0, and
+   IntegerLength, 0 at 0, the number reversed, the leading and the greatest digit, the exponent of 10 in a positive
+   number, and the digit sum as a divisor, Harshad's numbers; each computes as Wolfram does. The digits of an integer
+   not known natural, and the exponent of a number that may be 0, stay *)
+VerificationTest[
+	Block[{digitTotalOfDigits, binaryWeightOfDigits, digitProductOfDigits, digitNumberOfDigits, lengthOfInteger, reverseOfInteger, leadingOfDigits, greatestOfDigits, trailingZerosOf, harshadByDigits, digitsOfAnInteger, exponentOfANatural, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		digitTotalOfDigits[n_Integer?NonNegative] := Total[IntegerDigits[n]];
+		binaryWeightOfDigits[n_Integer?NonNegative] := Plus @@ IntegerDigits[n, 2];
+		digitProductOfDigits[n_Integer?NonNegative] := Times @@ IntegerDigits[n];
+		digitNumberOfDigits[n_Integer?NonNegative] := Length[IntegerDigits[n]];
+		lengthOfInteger[n_Integer?NonNegative] := IntegerLength[n];
+		reverseOfInteger[n_Integer?NonNegative] := IntegerReverse[n];
+		leadingOfDigits[n_Integer?NonNegative] := First[IntegerDigits[n]];
+		greatestOfDigits[n_Integer?NonNegative] := Max[IntegerDigits[n]];
+		trailingZerosOf[n_Integer?Positive] := IntegerExponent[n];
+		harshadByDigits[n_Integer?Positive] := Divisible[n, Total[IntegerDigits[n]]];
+		digitsOfAnInteger[n_Integer] := Total[IntegerDigits[n]];
+		exponentOfANatural[n_Integer?NonNegative] := IntegerExponent[n, 2];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[
+				{
+					naturals = {digitTotalOfDigits, binaryWeightOfDigits, digitProductOfDigits, digitNumberOfDigits, lengthOfInteger, reverseOfInteger, leadingOfDigits, greatestOfDigits},
+					positives = {trailingZerosOf, harshadByDigits}
+				},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], Join[naturals, positives]]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Join[Tuples[{naturals, {0, 7, 38, 1200}}], Tuples[{positives, {1, 11, 40, 1200}}]],
+								Apply[Function[{function, argument}, With[{value = function[argument]},
+									If[ BooleanQ[value],
+										First[NormalForm[TypeTheoryTerm[Decide[function[argument]], read]]] === If[value, "true", "false"],
+										First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"
+									]
+								]]]
+							]
+						],
+						Map[Function[symbol, MatchQ[Last[TypeTheoryFormalize[symbol, numbers]], _TypeTheoryAxiom]], {digitsOfAnInteger, exponentOfANatural}]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True, True, True, True, True, True, True}, True, {True, True}},
+	SameTest -> MatchQ,
+	TestID -> "The-digits-of-a-natural-number-read-as-the-loop-that-takes-them-from-the-last"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[2, n], the sums over 1 <= d <= n of the d that divide

@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as sums over 1 <= d <= n of the d that divide n; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as sums over 1 <= d <= n of the d that divide n; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -116,8 +116,11 @@ definitionStatements[symbol_Symbol] := Cases[DownValues[symbol], RuleDelayed[Hol
 lowerDefinitions[HoldComplete[symbol_Symbol]] := lowerStatements[definitionStatements[symbol]]
 
 (* the Core`Program of held statements, their idioms rewritten, or a Failure *)
-lowerStatements[statements_List] := Replace[loadKernelCompiler[], {
-	True :> coreNormal[kernelCompilerSymbol["ToCore"][rangeQuantifiersInactive[idiomsRewritten[statements]]]],
+lowerStatements[statements_List] := lowerRewritten[idiomsRewritten[statements]]
+
+(* the Core`Program of held statements whose idioms are rewritten already, or a Failure *)
+lowerRewritten[statements_List] := Replace[loadKernelCompiler[], {
+	True :> coreNormal[kernelCompilerSymbol["ToCore"][rangeQuantifiersInactive[statements]]],
 	failure_Failure :> failure
 }]
 
@@ -146,14 +149,16 @@ idiomsRewritten[statements_List] := FixedPoint[idiomsRewrittenOnce, statements, 
 idiomsRewrittenOnce[statements_List] := Map[idiomsRewrittenIn, statements]
 
 (* a statement's idioms, with the names of its left side that take integers alone, n of n_Integer, n_Integer?Positive
-   or n_Integer /; condition, for the idioms equal to their forms on the integers alone, and those that take positive
-   integers alone, n of n_Integer?Positive, for the idioms of divisors; then its exact quotients *)
+   or n_Integer /; condition, for the idioms equal to their forms on the integers alone, those that take positive
+   integers alone, n of n_Integer?Positive, for the idioms of divisors, and those that take natural numbers alone, n of
+   n_Integer?NonNegative or n_Integer?Positive, for the idioms of digits; then its exact quotients *)
 idiomsRewrittenIn[statement : HoldComplete[SetDelayed[lhs_, _]]] := With[
 	{
 		integers = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]] :> HoldComplete[symbol], {0, Infinity}]],
-		positives = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]], Positive] :> HoldComplete[symbol], {0, Infinity}]]
+		positives = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]], Positive] :> HoldComplete[symbol], {0, Infinity}]],
+		naturals = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]], NonNegative | Positive] :> HoldComplete[symbol], {0, Infinity}]]
 	},
-	Block[{$positiveNames = positives},
+	Block[{$positiveNames = positives, $naturalNames = naturals},
 		exactQuotientsRewritten[
 			ReplaceAll[statement, Map[
 				Function[idiom, Replace[{idiom, idiomRewritten[idiom, integers]}, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> new)]],
@@ -164,8 +169,10 @@ idiomsRewrittenIn[statement : HoldComplete[SetDelayed[lhs_, _]]] := With[
 	]
 ]
 
-(* the names of the statement's left side that take positive integers alone, each HoldComplete[name] *)
+(* the names of the statement's left side that take positive integers alone, and natural numbers alone, each
+   HoldComplete[name] *)
 $positiveNames = {}
+$naturalNames = {}
 idiomsRewrittenIn[statement_] := statement
 
 $idiom = HoldPattern[
@@ -173,6 +180,9 @@ $idiom = HoldPattern[
 		Length[Select[Range[__], _Function]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]] |
 		Total[Range[__]] | Apply[Plus | Times, Range[__] | Table[_, _List]] |
 		(Total | Length)[Divisors[_Symbol]] | Apply[Plus, Divisors[_Symbol]] | DivisorSigma[_Integer, _Symbol] |
+		(Total | Length | First | Last | Max)[IntegerDigits[_] | IntegerDigits[_, _Integer]] | Apply[Plus | Times, IntegerDigits[_] | IntegerDigits[_, _Integer]] |
+		FromDigits[Reverse[IntegerDigits[_]]] | FromDigits[Reverse[IntegerDigits[_, _Integer]], _Integer] |
+		(IntegerReverse | IntegerLength | IntegerExponent)[_] | (IntegerReverse | IntegerLength | IntegerExponent)[_, _Integer] |
 		Module[{__}, _CompoundExpression]
 ]
 
@@ -197,6 +207,15 @@ idiomRewritten[HoldComplete[Total[Divisors[n_Symbol]] | Apply[Plus, Divisors[n_S
 	divisorPowerSum[HoldComplete[n], 1]
 idiomRewritten[HoldComplete[Length[Divisors[n_Symbol]]], _] /; MemberQ[$positiveNames, HoldComplete[n]] := divisorPowerSum[HoldComplete[n], 0]
 idiomRewritten[HoldComplete[DivisorSigma[power_Integer?NonNegative, n_Symbol]], _] /; MemberQ[$positiveNames, HoldComplete[n]] := divisorPowerSum[HoldComplete[n], power]
+(* the digits of a natural number e in a base b, a literal of at least 2 and 10 where none is given, by the loop that
+   takes them from the last, While[m > 0, ...; m = Quotient[m, b]], which ends as m decreases (digitLoop):
+   Total[IntegerDigits[e, b]] and Plus @@ IntegerDigits[e, b] are the sum of the digits, Times @@ their product, 0 at 0,
+   whose digits are {0}, Length their number, 1 at 0, and IntegerLength[e, b] the same but 0 at 0; IntegerReverse[e, b]
+   and FromDigits[Reverse[IntegerDigits[e, b]], b] the number of the digits reversed; First the leading digit, Last the
+   last, Mod[e, b], and Max the greatest; IntegerExponent[e, b] of a positive e the number of its last digits that are
+   0. Others stay, as the digits of a number not known natural do *)
+idiomRewritten[held : HoldComplete[(Total | Apply | Length | First | Last | Max | FromDigits | IntegerReverse | IntegerLength | IntegerExponent)[__]], _] :=
+	With[{read = digitReading[held]}, read /; read =!= None]
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[variable_Symbol | {variable_Symbol}, body_]]]], _] := HoldComplete[Sum[If[body, 1, 0], {variable, bounds}]]
 (* a pure function of #, its slot named by a symbol of its own *)
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[body_]]]], _] := With[{element = Unique[selectedElement]},
@@ -225,6 +244,53 @@ idiomRewritten[held : HoldComplete[Module[{local_Symbol}, CompoundExpression[Set
 idiomRewritten[held : HoldComplete[Module[{_, __}, CompoundExpression[__]]], integers_List] :=
 	Replace[updatedLocalsLoop[held, integers], $Failed -> held]
 idiomRewritten[held_HoldComplete, _] := held
+
+(* the loop of an idiom of digits, or None *)
+digitReading[held_HoldComplete] := Replace[digitIdiom[held], {
+	{kind_String, digits_HoldComplete} :> Replace[digitsOf[digits], {{number_HoldComplete, base_Integer} :> digitLoop[kind, number, base], _ -> None}],
+	_ -> None
+}]
+
+(* {kind, HoldComplete[IntegerDigits[...]]} of an idiom of digits, or None *)
+digitIdiom[HoldComplete[Total[digits_] | Apply[Plus, digits_]]] := {"Total", HoldComplete[digits]}
+digitIdiom[HoldComplete[Apply[Times, digits_]]] := {"Product", HoldComplete[digits]}
+digitIdiom[HoldComplete[Length[digits_]]] := {"Length", HoldComplete[digits]}
+digitIdiom[HoldComplete[First[digits_]]] := {"First", HoldComplete[digits]}
+digitIdiom[HoldComplete[Last[digits_]]] := {"Last", HoldComplete[digits]}
+digitIdiom[HoldComplete[Max[digits_]]] := {"Max", HoldComplete[digits]}
+digitIdiom[HoldComplete[FromDigits[Reverse[digits : IntegerDigits[_]]]]] := {"Reverse", HoldComplete[digits]}
+digitIdiom[HoldComplete[FromDigits[Reverse[digits : IntegerDigits[_, base_]], base_]]] := {"Reverse", HoldComplete[digits]}
+digitIdiom[HoldComplete[IntegerReverse[arguments__]]] := {"Reverse", HoldComplete[IntegerDigits[arguments]]}
+digitIdiom[HoldComplete[IntegerLength[arguments__]]] := {"IntegerLength", HoldComplete[IntegerDigits[arguments]]}
+digitIdiom[HoldComplete[IntegerExponent[arguments__]]] := {"Exponent", HoldComplete[IntegerDigits[arguments]]}
+digitIdiom[_] := None
+
+(* {HoldComplete[e], b} of IntegerDigits[e, b], e a natural expression of the names that take natural numbers alone and
+   b a literal of at least 2, 10 where none is given, or None *)
+digitsOf[HoldComplete[IntegerDigits[number_]]] := digitsOf[HoldComplete[IntegerDigits[number, 10]]]
+digitsOf[HoldComplete[IntegerDigits[number_, base_Integer]]] /; base >= 2 && naturalExpressionQ[HoldComplete[number], $naturalNames] := {HoldComplete[number], base}
+digitsOf[_] := None
+
+(* the loop of a kind of idiom of digits, of a natural number and a base, with locals of its own, the remaining
+   number and the value; the exponent of a name that takes positive integers alone, None of another *)
+digitLoop[kind_String, HoldComplete[number_], base_Integer] /; kind =!= "Exponent" || MemberQ[$positiveNames, HoldComplete[number]] :=
+	With[{remaining = Unique[remainingNumber], value = Unique[digitValue]},
+		ReplaceAll[
+			Replace[kind, {
+				"Total" :> HoldComplete[loopModule[{remaining = number, value = 0}, While[remaining > 0, value = value + Mod[remaining, base]; remaining = Quotient[remaining, base]]; value]],
+				"Product" :> HoldComplete[If[number == 0, 0, loopModule[{remaining = number, value = 1}, While[remaining > 0, value = value Mod[remaining, base]; remaining = Quotient[remaining, base]]; value]]],
+				"Length" :> HoldComplete[If[number == 0, 1, loopModule[{remaining = number, value = 0}, While[remaining > 0, value = value + 1; remaining = Quotient[remaining, base]]; value]]],
+				"IntegerLength" :> HoldComplete[loopModule[{remaining = number, value = 0}, While[remaining > 0, value = value + 1; remaining = Quotient[remaining, base]]; value]],
+				"Reverse" :> HoldComplete[loopModule[{remaining = number, value = 0}, While[remaining > 0, value = base value + Mod[remaining, base]; remaining = Quotient[remaining, base]]; value]],
+				"First" :> HoldComplete[loopModule[{remaining = number}, While[remaining >= base, remaining = Quotient[remaining, base]]; remaining]],
+				"Last" :> HoldComplete[Mod[number, base]],
+				"Max" :> HoldComplete[loopModule[{remaining = number, value = 0}, While[remaining > 0, value = Max[value, Mod[remaining, base]]; remaining = Quotient[remaining, base]]; value]],
+				"Exponent" :> HoldComplete[loopModule[{remaining = number, value = 0}, While[remaining > 0 && Mod[remaining, base] == 0, value = value + 1; remaining = Quotient[remaining, base]]; value]]
+			}],
+			loopModule -> Module
+		]
+	]
+digitLoop[_String, _HoldComplete, _Integer] := None
 
 (* the loop's result with its local written as the loop's value, as With would give it and the reading reads, or
    $Failed where the result assigns or binds the local again *)
@@ -618,11 +684,12 @@ SetAttributes[heldName, HoldAllComplete]
 heldName[symbol_Symbol] := SymbolName[Unevaluated[symbol]]
 heldName[other_] := ToString[Unevaluated[other], InputForm]
 
-(* the declarations read from a symbol's definitions, its loops with a condition read first (conditionalLoopsRead),
-   their values given to the reading as $loopValues *)
+(* the declarations read from a symbol's definitions, their idioms rewritten and then their loops with a condition read
+   (conditionalLoopsRead), so that the loops the idioms of digits write are read too, the loops' values given to the
+   reading as $loopValues *)
 formalize[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[{$formalizing = Append[$formalizing, held]},
-	Replace[conditionalLoopsRead[environment, definitionStatements[symbol]], {statements_List, values_Association} :> Block[{$loopValues = values},
-		Replace[lowerStatements[statements], {
+	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},
+		Replace[lowerRewritten[statements], {
 			failure_Failure /; type =!= None :> {implementedAxiom[held, type, notRead["Lowering", failure["Message"]]]},
 			failure_Failure :> failure,
 			program_ :> formalizeProgram[environment, held, type, Cases[Lookup[First[program], fullName @@ held, {}], coreForm["Definition"][___]]]

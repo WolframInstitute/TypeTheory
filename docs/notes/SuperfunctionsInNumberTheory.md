@@ -1044,3 +1044,16 @@ of the user's and one that never ends stay, and the Fibonacci `While` over a cou
 read, the remainder `While[m >= 3, m -= 3]` and the quotient `While[m >= d, m -= d; q++]` by subtraction read in 2.1
 and 2.5 s, their values Wolfram's; `While[m > d - 1, m -= d]`, whose bound is no literal, and `While[m > 0, m -= 3]`,
 which takes `m` below 0, stay.
+
+Digits. With loops of a condition read, the digits need no constants of their own: `idiomRewritten` writes
+`Total[IntegerDigits[e, b]]` and its kin as the `While` loop that takes the digits from the last (`digitIdiom`,
+`digitsOf`, `digitLoop`), `e` a natural expression of the names tested `NonNegative` or `Positive` (`$naturalNames`,
+bound by `idiomsRewrittenIn` beside `$positiveNames`) and `b` a literal of at least 2. Wolfram's values at 0 differ by
+function: the digits of 0 are `{0}`, so `Times @@` gives 0 and `Length` 1, while `IntegerLength[0]` is 0; the product
+and the length are an `If` on `e == 0` around the loop. `IntegerExponent[e, b]` is the loop
+`While[m > 0 && Mod[m, b] == 0, ...]` of an `e` tested `Positive` alone, since `IntegerExponent[0, b]` is `Infinity`;
+the `m > 0` lets the decrease be proved for every natural number. `formalize` rewrites the idioms before it reads the
+loops, and lowers the statements without rewriting them again (`lowerRewritten`). On wl-build4 at 0.4 CPUs 13 forms
+read in 2.2 to 4.0 s each (`Last` in 0.01 s, as `Mod`), among them Harshad's `Divisible[n, Total[IntegerDigits[n]]]`
+and palindromes `IntegerReverse[n] == n`, their values Wolfram's at 0, 7, 38, 1200 and 1221 by `Decide`; the digits of
+an `n_Integer` and `IntegerExponent` of a natural number stay.
