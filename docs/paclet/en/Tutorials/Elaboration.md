@@ -669,6 +669,14 @@ Last[TypeTheoryFormalize[reversed, "Meaning" -> "Rules"]]
 
 <!-- => definition DownValues[reversed] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (s ∶ Expressions) ↦ MatchValue[StringReverse[s]]] /; ¬AtomQ[expression] ∧ Decide[Length[{Arguments[expression]}] == 1]] -->
 
+A theory stated by axioms is formalized as its axioms. [TypeTheoryFormalize]() of [AxiomaticTheory]()`[theory]` declares the theory's domain, a type; each operator under its own name, a function of the domain or a predicate; and each axiom under its name, its variables, the formal symbols, written `Typed` at the domain. Elaboration checks each axiom as it checks any, and the formal variables are bound variables like any other:
+
+```wl
+TypeTheoryFormalize[AxiomaticTheory["MonoidAxioms"]]
+```
+
+<!-- => {axiom "Monoid" : Type, axiom CircleTimes : Monoid → Monoid → Monoid, axiom 1̃ : Monoid, axiom "Associativity" : ∀_𝕒∶Monoid ∀_𝕓∶Monoid ∀_𝕔∶Monoid 𝕒 ⊗ (𝕓 ⊗ 𝕔) == (𝕒 ⊗ 𝕓) ⊗ 𝕔, axiom "LeftIdentity" : ∀_𝕒∶Monoid 1̃ ⊗ 𝕒 == 𝕒, axiom "RightIdentity" : ∀_𝕒∶Monoid 𝕒 ⊗ 1̃ == 𝕒} -->
+
 ## Typing in the Compiler and in Mathematics
 
 The Wolfram Language has two type systems that share names: the compiler's, which [FunctionCompile]() uses to choose machine code, and the type theory's, in which a type is a mathematical statement of what a term is. Both write a function type with [TypeSpecifier]() or `->`, so the difference is easy to miss: [TypeOf]() gives the compiler's type of an expression, and [TypeTheoryType]() the type theory's type of a term.

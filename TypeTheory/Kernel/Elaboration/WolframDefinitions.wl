@@ -55,7 +55,7 @@ PackageScoped[$fuelReadings]
 (*Usage Messages*)
 
 
-TypeTheoryFormalize::usage = "TypeTheoryFormalize[symbol] gives the declarations that make the Wolfram Language function symbol a constant of the default environment: a definition read off its definitions where they translate, typed by elaboration, and otherwise an axiom that symbol computes. TypeTheoryFormalize[symbol, environment] makes them for environment. The option \"Type\" -> type gives the type the constant must have. With \"Meaning\" -> \"Rules\", it gives instead the rules of symbol, a definition of type Expressions -> Option[Expressions] in TypeTheoryEnvironment[\"WolframLanguage\"]: the expression each expression rewrites to by the first rule that matches it. In an environment of the machine integers, TypeTheoryEnvironment[\"Machine\"], or with \"Meaning\" -> \"Compiled\", it gives what the compiler's typed code of symbol computes, a function of \"Integer64\" whose value is the result or the leave Failure[\"IntegerOverflow\", <||>]. TypeTheoryFormalize[Typed[symbol, type], ...] is TypeTheoryFormalize[symbol, ..., \"Type\" -> type]: for typed code, type is {types} -> result, as FunctionCompile takes it, which an argument other than x_Integer and x_Real needs, such as a vector \"PackedArray\"::[\"Integer64\", 1]."
+TypeTheoryFormalize::usage = "TypeTheoryFormalize[symbol] gives the declarations that make the Wolfram Language function symbol a constant of the default environment: a definition read off its definitions where they translate, typed by elaboration, and otherwise an axiom that symbol computes. TypeTheoryFormalize[symbol, environment] makes them for environment. The option \"Type\" -> type gives the type the constant must have. With \"Meaning\" -> \"Rules\", it gives instead the rules of symbol, a definition of type Expressions -> Option[Expressions] in TypeTheoryEnvironment[\"WolframLanguage\"]: the expression each expression rewrites to by the first rule that matches it. In an environment of the machine integers, TypeTheoryEnvironment[\"Machine\"], or with \"Meaning\" -> \"Compiled\", it gives what the compiler's typed code of symbol computes, a function of \"Integer64\" whose value is the result or the leave Failure[\"IntegerOverflow\", <||>]. TypeTheoryFormalize[Typed[symbol, type], ...] is TypeTheoryFormalize[symbol, ..., \"Type\" -> type]: for typed code, type is {types} -> result, as FunctionCompile takes it, which an argument other than x_Integer and x_Real needs, such as a vector \"PackedArray\"::[\"Integer64\", 1]. TypeTheoryFormalize[AxiomaticTheory[theory], ...] gives the declarations that make a theory of AxiomaticTheory axioms: its domain, a type named by the option \"Type\" or by the theory, \"Group\" for \"GroupAxioms\"; each operator, under its own name, a function of the domain or, where the axioms apply it as a proposition, a predicate; and each axiom, under its name in AxiomaticTheory[theory, \"AxiomsAssociation\"], its variables of the domain."
 lowerDefinitions::usage = "lowerDefinitions[HoldComplete[symbol]] gives the Core`Program of the definitions of symbol, by the compiler's ToCore, or a Failure."
 kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of the compiler named name, in the context the paclet Wolfram/KernelCompiler puts it, or None."
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
@@ -676,6 +676,15 @@ SetAttributes[TypeTheoryFormalize, HoldAll]
 
 (* a function with its type, as FunctionCompile takes one: the type is the option "Type", for any meaning *)
 TypeTheoryFormalize[Typed[symbol_Symbol, type_], rest___] := TypeTheoryFormalize[symbol, rest, "Type" -> type]
+
+(* a theory of AxiomaticTheory, named, or with operators of its own: its domain, operators and axioms *)
+TypeTheoryFormalize[AxiomaticTheory[spec_], options : OptionsPattern[]] := With[{environment = defaultEnvironment[]},
+	rememberDisplayEnvironment[catchKernelFailure[axiomaticDeclarations[environment, spec, formalizeType[Hold[options]]]], environment]
+]
+TypeTheoryFormalize[AxiomaticTheory[spec_], name_String, options : OptionsPattern[]] :=
+	Replace[TypeTheoryEnvironment[name], environment_?environmentQ :> TypeTheoryFormalize[AxiomaticTheory[spec], environment, options]]
+TypeTheoryFormalize[AxiomaticTheory[spec_], environment_, options : OptionsPattern[]] /; environmentQ[environment] :=
+	rememberDisplayEnvironment[catchKernelFailure[axiomaticDeclarations[environment, spec, formalizeType[Hold[options]]]], environment]
 
 TypeTheoryFormalize[symbol_Symbol, options : OptionsPattern[]] := With[{environment = defaultEnvironment[]},
 	rememberDisplayEnvironment[catchKernelFailure[formalizeMeaning[environment, HoldComplete[symbol], Hold[options]]], environment]

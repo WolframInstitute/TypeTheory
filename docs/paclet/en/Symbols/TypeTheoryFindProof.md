@@ -4,8 +4,8 @@ Name: TypeTheoryFindProof
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/TypeTheoryFindProof
-Keywords: [automated theorem proving, ATP, first-order prover, hammer, premise selection, SInE, relevance filter, FindEquationalProof, TFindProof, THVMLink, equational reasoning, completion, critical pairs, proof reconstruction, replay, used premises]
-SeeAlso: [TypeTheoryTactic, TypeTheoryProof, TypeTheoryDetermine, TypeTheoryAxiom, TypeTheoryTheorem, TypeTheoryAxiomClosure, FindEquationalProof, ProofObject]
+Keywords: [automated theorem proving, ATP, first-order prover, hammer, premise selection, SInE, relevance filter, FindEquationalProof, TFindProof, THVMLink, equational reasoning, completion, critical pairs, proof reconstruction, replay, used premises, AxiomaticTheory, notable theorems]
+SeeAlso: [TypeTheoryTactic, TypeTheoryProof, TypeTheoryDetermine, TypeTheoryAxiom, TypeTheoryTheorem, TypeTheoryAxiomClosure, TypeTheoryFormalize, FindEquationalProof, ProofObject, AxiomaticTheory]
 RelatedGuides: [Proofs, TypeTheory]
 ---
 
@@ -259,6 +259,30 @@ TypeTheoryFindProof[ForAll[{Typed[x, G], Typed[y, G]}, inv[mul[x, y]] == mul[inv
 ```
 
 <!-- => {invLeft, mulAssociativity, oneLeft, mulOneRight} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+Prove the notable theorems of a theory of [AxiomaticTheory]() from its axioms, which [TypeTheoryFormalize]() declares. The groups give the identity and the inverses on the right:
+
+```wl
+SetTypeTheoryEnvironment[TypeTheoryFormalize[AxiomaticTheory["GroupAxioms"]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 283 constants -->
+
+The inverse of a product, which [AxiomaticTheory]() lists among the notable theorems of the groups as `"InverseOfComposite"`:
+
+```wl
+TypeTheoryFindProof[ForAll[{\[FormalA], \[FormalB]}, OverBar[\[FormalA] \[CircleTimes] \[FormalB]] == OverBar[\[FormalB]] \[CircleTimes] OverBar[\[FormalA]]]]
+```
+
+<!-- => <|"Statement" -> ∀ 𝕒∶Group ∀ 𝕓∶Group (𝕒 ⊗ 𝕓)‾ == 𝕓̄ ⊗ 𝕒̄, "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {"Associativity", "RightIdentity", "RightInverse"}, "UsedPremises" -> {"RightInverse", "Associativity", "RightIdentity"}, "ProofObject" -> ProofObject[...]|> -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

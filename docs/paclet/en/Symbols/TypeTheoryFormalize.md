@@ -4,8 +4,8 @@ Name: TypeTheoryFormalize
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/TypeTheoryFormalize
-Keywords: [formalization, Wolfram Language definitions, DownValues, implementation, compiler, built-in signatures, rules, pattern matching, Match, recursion, axiom, Expressions]
-SeeAlso: [TypeTheoryDefinition, TypeTheoryAxiom, TypeTheoryEnvironment, TypeTheoryType, MatchFirst, Expressions, Strings, TypeTheoryAxiomClosure]
+Keywords: [formalization, Wolfram Language definitions, DownValues, implementation, compiler, built-in signatures, rules, pattern matching, Match, recursion, axiom, Expressions, AxiomaticTheory, axiom systems, algebraic theories]
+SeeAlso: [TypeTheoryDefinition, TypeTheoryAxiom, TypeTheoryEnvironment, TypeTheoryType, MatchFirst, Expressions, Strings, TypeTheoryAxiomClosure, TypeTheoryFindProof, AxiomaticTheory]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 ---
@@ -21,6 +21,8 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 <code>[TypeTheoryFormalize]()[[Typed]()[*symbol*, {*type*<sub>1</sub>, ...} -> *result*], "Machine"]</code> gives what the typed code of *symbol* computes for arguments of the types given, as [FunctionCompile]() takes a function with its types, such as a vector `"PackedArray"::["Integer64", 1]`.
 
 <code>[TypeTheoryFormalize]()[*symbol*, *environment*, "Meaning" -> "Rules"]</code> gives the rules of *symbol* instead, a definition of type `Expressions -> Option[Expressions]`, in an environment with the Wolfram Language's expressions, as the prelude.
+
+<code>[TypeTheoryFormalize]()[[AxiomaticTheory]()[*theory*]]</code> gives the declarations that make a theory of [AxiomaticTheory]() axioms of the default environment: its domain, its operators and its axioms.
 
 ## Details & Options
 
@@ -66,6 +68,9 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - The rules are [MatchFirst]() of the [MatchSum]() of the matches of the rules, in the order the Wolfram Language tries them. The left side of each rule is translated from its pattern: the lengths and parts of the expression by [Length](), [Arguments]() and [MatchPart](), its heads and literals by [SameQ](), sequences by every split, an [Orderless]() head by every order, alternatives by [MatchSum](), exceptions by [MatchQ](), and conditions by [SameQ]() of their [ExpressionEvaluate]() and `True`. The right side is quoted as it is, its pattern variables the parts they match, whatever it calls: the rules give one step of evaluation. The tutorial *Patterns and Rewriting* goes through every pattern.
 - The atoms of the rules are data of the type [Atoms](), which nothing declares, so the kernel computes every test but a condition or a pattern test, which only the Wolfram Language evaluates.
 - [KeyValuePattern]() does not translate, as an [Association]() is an atom, and gives a [Failure]() tagged `"Untranslatable"`.
+- A theory of [AxiomaticTheory](), named, as `"GroupAxioms"`, or with operators of its own, as `{"GroupAxioms", <|"Multiplication" -> mul, ...|>}`, is declared in three parts. Its domain is a type, named by the option `"Type"` or by the theory without `Axioms`, as `"Group"`. Each operator of <code>[AxiomaticTheory]()[*theory*, "OperatorArities"]</code> is declared under its own name, as [CircleTimes]() or `OverTilde[1]`: an element of the domain for arity 0, and otherwise a function of the domain, whose value is a proposition where the axioms apply the operator as one, as `"FieldAxioms"` apply the equivalence [Tilde](). Each axiom of <code>[AxiomaticTheory]()[*theory*, "AxiomsAssociation"]</code> is declared under its name, its formal variables bound over the domain.
+- A name the environment already declares with the same type is left out: the theory formalized again in its environment gives no declarations, and a domain the environment declares is that type, so that `"Type" -> Integers` states the axioms of the integers. A name declared with another type gives a [Failure]() tagged `"DeclaredOtherwise"`, and a theory [AxiomaticTheory]() does not know one tagged `"UnknownTheory"`.
+- An operator an axiom applies that the arities leave out, as [OverBar]() of `"LeftNearRingAxioms"`, is declared with the number of arguments it is applied to, and a formal variable an axiom leaves free is bound by a [ForAll]() around the axiom. Where the environment declares [Application](), as `"CombinatorAxioms"` do, `f \[Application] x` is that constant applied to *f* and *x*, and otherwise it is *f* applied to *x*.
 - The result is a list of declarations, to extend an environment with: <code>[TypeTheoryEnvironment]()[*environment*, [TypeTheoryFormalize]()[*symbol*, *environment*]]</code>, or the default environment, and make the result the default, with <code>[SetTypeTheoryEnvironment]()[[TypeTheoryFormalize]()[*symbol*]]</code>.
 
 ## Basic Examples
@@ -849,6 +854,86 @@ SetTypeTheoryEnvironment["Prelude"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
+
+---
+
+The axioms of a theory of [AxiomaticTheory](): the groups, whose identity and inverses are given on the right. The domain is `"Group"`, and the operators keep their own names:
+
+```wl
+TypeTheoryFormalize[AxiomaticTheory["GroupAxioms"]]
+```
+
+<!-- => {axiom "Group" : Type, axiom CircleTimes : Group → Group → Group, axiom OverBar : Group → Group, axiom 1̃ : Group, axiom "Associativity" : ∀_𝕒∶Group ∀_𝕓∶Group ∀_𝕔∶Group 𝕒 ⊗ (𝕓 ⊗ 𝕔) == (𝕒 ⊗ 𝕓) ⊗ 𝕔, axiom "RightIdentity" : ∀_𝕒∶Group 𝕒 ⊗ 1̃ == 𝕒, axiom "RightInverse" : ∀_𝕒∶Group 𝕒 ⊗ 𝕒̄ == 1̃} -->
+
+Make them axioms of the default environment:
+
+```wl
+SetTypeTheoryEnvironment[TypeTheoryFormalize[AxiomaticTheory["GroupAxioms"]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 283 constants -->
+
+The identity is also a left identity, which the axioms do not state; [TypeTheoryFindProof]() proves it from them:
+
+```wl
+TypeTheoryFindProof[ForAll[\[FormalA], OverTilde[1] \[CircleTimes] \[FormalA] == \[FormalA]]]
+```
+
+<!-- => <|"Statement" -> ∀ 𝕒∶Group 1̃ ⊗ 𝕒 == 𝕒, "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {...}, "UsedPremises" -> {"RightIdentity", "Associativity", "RightInverse"}, "ProofObject" -> ProofObject[...]|> -->
+
+The inverse of a product, one of the notable theorems that [AxiomaticTheory]() names:
+
+```wl
+AxiomaticTheory["GroupAxioms", "NotableTheorems"]["InverseOfComposite"]
+```
+
+<!-- => {∀_{𝕒,𝕓} (𝕒 ⊗ 𝕓)‾ == 𝕓̄ ⊗ 𝕒̄} -->
+
+Its proof uses all three axioms:
+
+```wl
+TypeTheoryFindProof[ForAll[{\[FormalA], \[FormalB]}, OverBar[\[FormalA] \[CircleTimes] \[FormalB]] == OverBar[\[FormalB]] \[CircleTimes] OverBar[\[FormalA]]]]["UsedPremises"]
+```
+
+<!-- => {"RightInverse", "Associativity", "RightIdentity"} -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+
+---
+
+The fields state the equivalence [Tilde]() of two elements, which their axioms apply as a proposition, under [Implies]() and [Not](): it is a predicate:
+
+```wl
+TypeTheoryType[Tilde, TypeTheoryEnvironment[TypeTheoryFormalize[AxiomaticTheory["FieldAxioms"]]]]
+```
+
+<!-- => Field → Field → Prop -->
+
+---
+
+Operators of one's own, which [AxiomaticTheory]() takes by their roles, and a domain named by the option `"Type"`:
+
+```wl
+TypeTheoryFormalize[AxiomaticTheory[{"SemigroupAxioms", <|"Multiplication" -> "compose"|>}], "Type" -> "Paths"]
+```
+
+<!-- => {axiom "Paths" : Type, axiom "compose" : Paths → Paths → Paths, axiom "Associativity" : ∀_𝕒∶Paths ∀_𝕓∶Paths ∀_𝕔∶Paths compose[𝕒, compose[𝕓, 𝕔]] == compose[compose[𝕒, 𝕓], 𝕔]} -->
+
+---
+
+A domain the environment declares is that type. The semigroups over the integers declare their operation and its axiom, and not the integers:
+
+```wl
+TypeTheoryFormalize[AxiomaticTheory["SemigroupAxioms"], "Integers", "Type" -> Integers]
+```
+
+<!-- => {axiom CircleTimes : ℤ → ℤ → ℤ, axiom "Associativity" : ∀_𝕒∶ℤ ∀_𝕓∶ℤ ∀_𝕔∶ℤ 𝕒 ⊗ (𝕓 ⊗ 𝕔) == (𝕒 ⊗ 𝕓) ⊗ 𝕔} -->
 
 ## Options
 

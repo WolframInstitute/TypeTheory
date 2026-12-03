@@ -475,10 +475,11 @@ elaborateSyntaxCases[syntax_, expected_] := Replace[syntax, {
 	syntaxApplication[syntaxSymbol[HoldComplete[Prepend]], {sequence_, element_}] /; variadicSequencesDeclaredQ[] && (splicedPieceQ[sequence] || variadicTypeQ[expected]) :>
 		elaborateSyntax[syntaxApplication[syntaxString["sequenceOfPrepend"], {element, sequence}], expected],
 	(* Prepend[l, x] is Prepend[x][l], as in the Wolfram Language, where Prepend[x] is the operator that puts x in front
-	   of a list; f \[Application] a \[Application] b, which parses as Application[f, a, b], is f[a][b] *)
+	   of a list; f \[Application] a \[Application] b, which parses as Application[f, a, b], is f[a][b], unless the
+	   environment declares Application, as the theory of combinators of AxiomaticTheory does *)
 	syntaxApplication[head : syntaxSymbol[HoldComplete[Prepend]], {list_, element_}] /; ! KeyExistsQ[$elaborationScope, HoldComplete[Prepend]] :>
 		elaborateSyntax[syntaxApplication[syntaxApplication[head, {element}], {list}], expected],
-	syntaxApplication[syntaxSymbol[HoldComplete[Application]], {function_, arguments__}] :>
+	syntaxApplication[syntaxSymbol[HoldComplete[Application]], {function_, arguments__}] /; ! constantDeclaredQ[$elaborationEnvironment, HoldComplete[Application]] :>
 		elaborateSyntax[Fold[Function[{applied, argument}, syntaxApplication[applied, {argument}]], function, {arguments}], expected],
 	syntaxApplication[syntaxSymbol[name_], arguments_List] /; ! KeyExistsQ[$elaborationScope, name] && overloadedNameQ[$elaborationEnvironment, name] :>
 		elaborateOverloaded[name, arguments, syntax, expected],
