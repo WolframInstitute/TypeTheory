@@ -63,6 +63,14 @@ The ring proofs use commutativity, which completion leaves unoriented. Wolfram w
 the side a critical pair names. The replay read only `l -> r` and built a term that the kernel rejected. Since dff3e7a
 the replay reads both forms. Every proof either prover gives on these goals now checks.
 
+The inverse of a product in a group, from the right identity and right inverse of `AxiomaticTheory["GroupAxioms"]`,
+showed two more forms in `FindEquationalProof`'s dataset. A substitution lemma states its result as the rule it
+rewrites by, `f2[x_, f2[f1[x_], y_]] -> y`, where every other step states an equation. The next critical pair cites
+that lemma as its construct but gives as its rule the rule of the lemma before it, `f2[f5, x_] -> x`. The replay reads a
+statement `l -> r` or `l <-> r` as the equation `l == r` with the patterns' names as variables. Where a step's rule is no
+instance of the lemma it cites, the replay takes the rule from that lemma, turned as the step's orientation says. The
+kernel checks the proof built either way, so this lenience in the untrusted replay admits nothing the kernel would not.
+
 **The prover.** `TFindProof[goal, axioms]` (C over LibraryLink, a Wolfram Language front end):
 
 - Calculus: unfailing completion that follows Waldmeister step for step, with associative-commutative completion; KBO,

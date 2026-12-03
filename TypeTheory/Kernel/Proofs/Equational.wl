@@ -227,6 +227,8 @@ replayed[_, _, failure_Failure] := replayFailure[$replayProver["Name"] <> " find
 replayed[_, _, other_] := replayFailure[$replayProver["Name"] <> " finds no proof, and gives " <> ToString[Short[other, 2]]]
 
 statementSides[HoldForm[Equal[left_, right_]]] := {left, right}
+(* FindEquationalProof states some lemmas as the rule they rewrite by, l -> r, its variables patterns *)
+statementSides[HoldForm[(Rule | TwoWayRule)[left_, right_]]] := {left, right} /. Verbatim[Pattern][name_, Verbatim[Blank][]] :> name
 statementSides[_] := replayFailure["a step states no equation"]
 
 (* the variables of a statement: the symbols that are not heads of the goal or the hypotheses *)
@@ -272,8 +274,10 @@ renamings[_, _] := Throw[None, $notRenamed]
 
 replayedStep["CriticalPairLemma", step_, lemmas_, _, _] := With[{facts = step["Proof"], sides = statementSides[step["Statement"]]},
 	lemmaFromEquation[sides, criticalPair[
-		lemmas[stepKey[facts["Construct"]]], facts["Orientation"], orientedRule[facts["Rule"], Lookup[facts, "Side", 1]],
-		lemmas[stepKey[facts["MatchingConstruct"]]], facts["MatchingOrientation"], orientedRule[facts["MatchingRule"], Lookup[facts, "MatchingSide", 1]],
+		lemmas[stepKey[facts["Construct"]]], facts["Orientation"],
+		lemmaRule[orientedRule[facts["Rule"], Lookup[facts, "Side", 1]], lemmas[stepKey[facts["Construct"]]], facts["Orientation"]],
+		lemmas[stepKey[facts["MatchingConstruct"]]], facts["MatchingOrientation"],
+		lemmaRule[orientedRule[facts["MatchingRule"], Lookup[facts, "MatchingSide", 1]], lemmas[stepKey[facts["MatchingConstruct"]]], facts["MatchingOrientation"]],
 		facts["Position"]
 	]]
 ]
@@ -353,6 +357,17 @@ orientedRule[other_, _] := replayFailure["a step rewrites by no rule: " <> ToStr
 matchedRule[rule_Rule, _] := rule
 matchedRule[TwoWayRule[left_, right_], subterm_] := orientedRule[TwoWayRule[left, right], If[MatchQ[subterm, left], 1, 2]]
 matchedRule[other_, _] := orientedRule[other, 1]
+
+(* the rule of a step if it is an instance of the lemma the step cites, or else the lemma's own rule, turned as
+   orientation says: FindEquationalProof may cite one lemma's rule for another, as for a lemma it states as a rule *)
+lemmaRule[rule_Rule, lemma_Association, orientation_Integer] := If[
+	renamingMatch[ruleSides[rule], lemma["Sides"], lemma["Variables"]] =!= None,
+	rule,
+	With[{oriented = If[orientation === 1, lemma["Sides"], Reverse[lemma["Sides"]]], variables = lemma["Variables"]},
+		Rule[First[oriented] /. Thread[variables -> (Pattern[#, Blank[]] & /@ variables)], Last[oriented]]
+	]
+]
+lemmaRule[rule_, _, _] := rule
 
 (* {l, r} of a rule, as Wolfram expressions, its patterns' names the variables; the rule names its
    variables in its own order, not the lemma's *)
