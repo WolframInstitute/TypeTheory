@@ -660,3 +660,51 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "A-difference-of-natural-numbers-that-may-be-negative-is-read-in-the-integers"
 ]
+
+(* clauses none of which matches every argument but whose conditions cover the natural numbers read through fuel: the
+   sum of the decimal digits and the binary length after a literal 0 and n_Integer?Positive, repeated squaring whose base
+   every clause tests NonNegative, a natural number of the fuel, and Pascal's rule in three clauses, its n - 1 and k - 1
+   read under Positive[n] && Positive[k]; each computes as Wolfram does. A chain whose conditions leave 6 and above to no
+   clause stays an axiom. *)
+VerificationTest[
+	Block[{digitsAdded, bitsCounted, squaredPower, pascalClauses, uncovered, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		digitsAdded[0] = 0;
+		digitsAdded[n_Integer?Positive] := Mod[n, 10] + digitsAdded[Quotient[n, 10]];
+		bitsCounted[0] = 0;
+		bitsCounted[n_Integer?Positive] := 1 + bitsCounted[Quotient[n, 2]];
+		squaredPower[a_Integer?NonNegative, 0] := 1;
+		squaredPower[a_Integer?NonNegative, n_Integer?Positive] := If[EvenQ[n], squaredPower[a, Quotient[n, 2]]^2, a squaredPower[a, n - 1]];
+		pascalClauses[n_Integer?NonNegative, 0] := 1;
+		pascalClauses[0, k_Integer?Positive] := 0;
+		pascalClauses[n_Integer?Positive, k_Integer?Positive] := pascalClauses[n - 1, k - 1] + pascalClauses[n - 1, k];
+		uncovered[0] = 0;
+		uncovered[n_Integer /; 1 <= n <= 5] := uncovered[n - 1] + 1;
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[
+				{
+					digits = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[digitsAdded, numbers]],
+					bits = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[bitsCounted, numbers]],
+					powers = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[squaredPower, numbers]],
+					pascals = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[pascalClauses, numbers]]
+				},
+				{
+					Map[Function[n, digitsAdded[n]], {0, 7, 99, 1234}] ===
+						Map[Function[argument, With[{n = argument}, Replace[NormalForm[TypeTheoryTerm[digitsAdded[n], digits]], TypeTheoryTerm[value_, _] :> value]]], {0, 7, 99, 1234}],
+					Map[Function[n, bitsCounted[n]], {0, 1, 8, 255}] ===
+						Map[Function[argument, With[{n = argument}, Replace[NormalForm[TypeTheoryTerm[bitsCounted[n], bits]], TypeTheoryTerm[value_, _] :> value]]], {0, 1, 8, 255}],
+					Table[squaredPower[a, n], {a, {0, 2, 3}}, {n, {0, 1, 5, 8}}] ===
+						Table[With[{a = a, n = n}, Replace[NormalForm[TypeTheoryTerm[squaredPower[a, n], powers]], TypeTheoryTerm[value_, _] :> value]], {a, {0, 2, 3}}, {n, {0, 1, 5, 8}}],
+					Table[pascalClauses[n, k], {n, {0, 1, 4, 6}}, {k, {0, 1, 2, 5, 7}}] ===
+						Table[With[{n = n, k = k}, Replace[NormalForm[TypeTheoryTerm[pascalClauses[n, k], pascals]], TypeTheoryTerm[value_, _] :> value]], {n, {0, 1, 4, 6}}, {k, {0, 1, 2, 5, 7}}],
+					{TypeTheoryType[TypeTheoryTerm[squaredPower, powers]], TypeTheoryType[TypeTheoryTerm[pascalClauses, pascals]]} ===
+						{TypeTheoryTerm[NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers, powers], TypeTheoryTerm[NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers, pascals]},
+					Replace[Last[TypeTheoryFormalize[uncovered, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation["NotRead"], _ -> None}]
+				}
+			]
+		]
+	],
+	True | {True, True, True, True, True, "Recursion"},
+	SameTest -> MatchQ,
+	TestID -> "Clauses-whose-conditions-cover-the-natural-numbers-are-read-through-fuel"
+]

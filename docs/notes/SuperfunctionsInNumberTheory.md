@@ -877,3 +877,17 @@ place; the proof is the original's by conversion (`convertedProof`). On wl-build
 euclidean[a, b]]`, the greatest law, the algorithm's step and `Divisible[a b, euclidean[a, b]]` are proved in 0.6 to
 0.7 s each. Repeated squaring is no synonym of `PowerMod`: it reads in the integers and computes otherwise, so its
 identification needs induction on the fuel, the open part of stage 6.
+
+Covering clauses. A survey of 14 common definitions in `"NumberTheory"` read 8. Three of the six axioms,
+`digitSum[0] = 0; digitSum[n_Integer?Positive] := Mod[n, 10] + digitSum[Quotient[n, 10]]`, the binary length and
+repeated squaring of natural numbers, had their decreases proved by TypeTheoryTermination, and Pascal's rule in three
+clauses too: the fuel's chain stopped at the first clause that matches every argument, and `Positive[n]` after
+`n == 0` is a condition. `coveringCases` ends the chain in a case never taken, a value of the chain that does not call,
+where the clauses' conditions cover every argument, which `conditionsCoverQ` asks `Resolve` over the integers, only
+for linear conditions on natural and integer positions, the names renamed to fresh symbols and checked before anything
+evaluates. Each clause keeps its condition, so Pascal's `n - 1` reads under `Positive[n] && Positive[k]`
+(`conditionBounds` reads `Positive` now). A position that every clause gives a natural literal or tests
+`NonNegative` or `Positive` with the head `Integer` is a natural number of the fuel (`naturalPatternQ`), as
+repeated squaring's base, whose condition `NonNegative[a]` left the negative integers to no clause. All four compute
+as Wolfram does on wl-build4. The other three axioms: `divisorSum` (a `Sum` whose body is an `If` on `Divisible`,
+"Form"), and `triangular` and `catalan`, whose `/` is the rationals' ("Type").

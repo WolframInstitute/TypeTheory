@@ -385,9 +385,12 @@ $fuelAnalysisTime = 15
 
 (* The fuel and its statements, {HoldComplete[fuel], {HoldComplete[fuel[0, x1, ..., xn] := value], HoldComplete[fuel[k_Integer?Positive,
    x1, ..., xn] := chain]}}. Each xq is the name that the last clause naming position q gives, tested NonNegative where
-   the measure depends on it, and else of the head Integer where every clause gives it that head. The chain takes the
+   the measure depends on it or every clause's pattern takes natural numbers alone (naturalPatternQ), and else of the
+   head Integer where every clause gives it that head. The chain takes the
    clauses in order up to the first that matches every argument of the fuel's patterns, each under the condition of
-   its literals, tests and condition, leaving out a clause with a literal that no natural number is. None where a
+   its literals, tests and condition, leaving out a clause with a literal that no natural number is; where none matches
+   every argument but their conditions cover the arguments, as n == 0 and Positive[n] do, a last case that is never
+   taken matches every argument (coveringCases). None where a
    position has no name, two positions have one, a clause gives the measure's argument the head Integer without the
    test NonNegative or Positive, which the natural numbers would narrow, as stepTwo[x_Integer, n_Integer] takes n
    below 0, a clause tests a head the fuel's pattern does not, no clause matches every argument, or every value calls.
@@ -397,21 +400,92 @@ fuelStatements[held_HoldComplete, analysis_Association] := With[{names = fuelNam
 		None,
 		With[
 			{
-				naturals = Map[Function[position, MemberQ[analysis["Positions"], position]], Range[Length[names]]],
+				naturals = Map[
+					Function[position, MemberQ[analysis["Positions"], position] || AllTrue[analysis["Clauses"], Function[clause, naturalPatternQ[clause["Patterns"][position]]]]],
+					Range[Length[names]]
+				],
 				integers = Map[
-					Function[position, MemberQ[analysis["Positions"], position] || AllTrue[analysis["Clauses"], Function[clause, clause["Patterns"][position]["Integer"]]]],
+					Function[position, MemberQ[analysis["Positions"], position] || AllTrue[analysis["Clauses"], Function[clause, clause["Patterns"][position]["Integer"] || naturalPatternQ[clause["Patterns"][position]]]]],
 					Range[Length[names]]
 				]
 			},
 			With[{cases = Map[Function[clause, fuelCase[clause, names, naturals, integers, held, fuel]], analysis["Clauses"]]},
 				If[ MemberQ[cases, $Failed],
 					None,
-					fuelStatementsOf[fuel, MapThread[fuelPattern, {names, naturals, integers}], Take[cases, First[FirstPosition[cases, case_ /; case["Condition"] === None, {0}, {1}]]]]
+					With[{covering = coveringCases[cases, names, naturals, integers, fuel]},
+						fuelStatementsOf[fuel, MapThread[fuelPattern, {names, naturals, integers}], Take[covering, First[FirstPosition[covering, case_ /; case["Condition"] === None, {0}, {1}]]]]
+					]
 				]
 			]
 		]
 	]
 ]
+
+(* whether an argument pattern takes natural numbers alone: a literal that is one, or the head Integer tested NonNegative
+   or Positive; a position where every clause's pattern does is a natural number of the fuel, as the base a of
+   powerBySquaring[a_Integer?NonNegative, n_Integer?Positive], since Wolfram's function is defined nowhere else *)
+naturalPatternQ[pattern_Association] := Or[
+	IntegerQ[pattern["Literal"]] && NonNegative[pattern["Literal"]],
+	TrueQ[pattern["Integer"]] && MemberQ[{HoldComplete[NonNegative], HoldComplete[Positive]}, pattern["Test"]]
+]
+
+(* The cases and a last one that matches every argument, where none does and the conditions of all of them cover every
+   argument the fuel's patterns take: the last is never taken, so its value is any value of the chain that does not
+   call the fuel, a number or a name first, and each case keeps its condition, under which its body is read, as the
+   n - 1 of Pascal's rule under Positive[n] && Positive[k]. digitSum[0] = 0; digitSum[n_Integer?Positive] := ... has
+   the conditions n == 0 and Positive[n], which cover the natural numbers. The cases as they are otherwise. *)
+coveringCases[cases_List, names_List, naturals_List, integers_List, fuel_HoldComplete] := With[
+	{base = With[{leaves = Select[Catenate[Map[Function[case, bodyLeaves[case["Body"]]], cases]], Function[leaf, fuelFreeQ[leaf, fuel]]]},
+		FirstCase[leaves, HoldComplete[_Integer | _Symbol], FirstCase[leaves, _HoldComplete, None]]
+	]},
+	If[
+		cases === {} || base === None || AnyTrue[cases, Function[case, case["Condition"] === None]] ||
+			! conditionsCoverQ[Map[Function[case, case["Condition"]], cases], names, naturals, integers],
+		cases,
+		Append[cases, <|"Condition" -> None, "Body" -> base|>]
+	]
+]
+
+(* Whether the disjunction of the held conditions holds of every natural number at a natural position and every integer
+   at an integer one, as Resolve decides it over the integers: only for conditions that compare sums and multiples of
+   those positions, Positive and the other sign tests among them, where Resolve is a decision procedure; False for any
+   other, for a condition on a position of neither, or where Resolve takes over a second. The positions are renamed to
+   symbols of their own and the conditions checked to hold nothing else before anything of them evaluates, so that a
+   value a name has in the session plays no part. *)
+conditionsCoverQ[conditions_List, names_List, naturals_List, integers_List] := With[
+	{variables = Table[Unique[coveredArgument], Length[names]], quantified = MapThread[Or, {naturals, integers}]},
+	With[
+		{renamed = ReplaceAll[
+			Replace[Join @@ conditions, HoldComplete[parts___] :> HoldComplete[Or[parts]]],
+			MapThread[Function[{name, variable}, Replace[name, HoldComplete[symbol_] :> (HoldPattern[symbol] -> variable)]], {names, variables}]
+		]},
+		TrueQ[And[
+			MemberQ[quantified, True],
+			SubsetQ[Join[HoldComplete /@ Pick[variables, quantified], $coverableHeads], Cases[renamed, symbol_Symbol :> HoldComplete[symbol], {0, Infinity}, Heads -> True]],
+			Quiet[TimeConstrained[
+				Resolve[
+					ForAll[
+						Evaluate[Pick[variables, quantified]],
+						Implies[And @@ Pick[Map[Function[variable, variable >= 0], variables], naturals], ReleaseHold[ReplaceAll[renamed, $signTests]]]
+					],
+					Integers
+				],
+				1,
+				$Failed
+			]]
+		]]
+	]
+]
+
+$signTests = {
+	HoldPattern[Positive[x_]] :> x > 0, HoldPattern[Negative[x_]] :> x < 0,
+	HoldPattern[NonNegative[x_]] :> x >= 0, HoldPattern[NonPositive[x_]] :> x <= 0
+}
+
+$coverableHeads = HoldComplete /@ Unevaluated[{
+	HoldComplete, Or, And, Not, Equal, Unequal, Less, LessEqual, Greater, GreaterEqual, Plus, Times, Subtract, Minus,
+	Positive, Negative, NonNegative, NonPositive, True, False
+}]
 
 (* whether a clause gives an argument the measure depends on the head Integer, with no literal and no test NonNegative
    or Positive *)
@@ -1650,6 +1724,7 @@ conditionBounds[HoldComplete[Not[LessEqual[x_, y_]]]] := conditionBounds[HoldCom
 conditionBounds[HoldComplete[Not[Greater[x_, y_]]]] := conditionBounds[HoldComplete[LessEqual[x, y]]]
 conditionBounds[HoldComplete[Not[GreaterEqual[x_, y_]]]] := conditionBounds[HoldComplete[Less[x, y]]]
 conditionBounds[HoldComplete[Not[Equal[x_, 0] | Equal[0, x_]] | Unequal[x_, 0] | Unequal[0, x_]]] := {{HoldComplete[x], HoldComplete[1]}}
+conditionBounds[HoldComplete[Positive[x_]]] := {{HoldComplete[x], HoldComplete[1]}}
 conditionBounds[_HoldComplete] := {}
 
 (* x > y as a bound: x >= k + 1 for a number k, x >= y for any other y *)

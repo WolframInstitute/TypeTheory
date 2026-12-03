@@ -516,6 +516,16 @@ TypeTheoryType[gcdByRemainders, TypeTheoryEnvironment["NumberTheory", TypeTheory
 
 <!-- => ℕ → ℕ → ℕ -->
 
+The definitions need not end in one that matches every argument. The sum of the decimal digits has a definition at 0 and one at every positive number, which together cover the natural numbers, as [Resolve]() decides over the integers; the second is read under its condition, and the sum computes as Wolfram's does:
+
+```wl
+digitTotal[0] = 0;
+digitTotal[n_Integer?Positive] := Mod[n, 10] + digitTotal[Quotient[n, 10]];
+NormalForm[TypeTheoryTerm[digitTotal[1234], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[digitTotal, "NumberTheory"]]]]
+```
+
+<!-- => 10 -->
+
 That ends the examples on the integers. Make the prelude the default again:
 
 ```wl
