@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -151,14 +151,17 @@ idiomsRewrittenOnce[statements_List] := Map[idiomsRewrittenIn, statements]
 (* a statement's idioms, with the names of its left side that take integers alone, n of n_Integer, n_Integer?Positive
    or n_Integer /; condition, for the idioms equal to their forms on the integers alone, those that take positive
    integers alone, n of n_Integer?Positive, for the idioms of divisors, and those that take natural numbers alone, n of
-   n_Integer?NonNegative or n_Integer?Positive, for the idioms of digits; then its exact quotients *)
-idiomsRewrittenIn[statement : HoldComplete[SetDelayed[lhs_, _]]] := With[
+   n_Integer?NonNegative or n_Integer?Positive, for the idioms of digits; the iterators of its sums, products, tables
+   and quantifiers over a Range are natural or positive by their lower bounds (rangeIterators); then its exact
+   quotients *)
+idiomsRewrittenIn[statement : HoldComplete[SetDelayed[lhs_, rhs_]]] := With[
 	{
 		integers = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]] :> HoldComplete[symbol], {0, Infinity}]],
 		positives = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]], Positive] :> HoldComplete[symbol], {0, Infinity}]],
-		naturals = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]], NonNegative | Positive] :> HoldComplete[symbol], {0, Infinity}]]
+		naturals = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]], NonNegative | Positive] :> HoldComplete[symbol], {0, Infinity}]],
+		iterators = KeyDrop[rangeIterators[HoldComplete[rhs]], Cases[HoldComplete[lhs], Verbatim[Pattern][symbol_Symbol, _] :> HoldComplete[symbol], {0, Infinity}]]
 	},
-	Block[{$positiveNames = positives, $naturalNames = naturals},
+	Block[{$positiveNames = Union[positives, Keys[Select[iterators, Positive]]], $naturalNames = Union[naturals, Keys[iterators]]},
 		exactQuotientsRewritten[
 			ReplaceAll[statement, Map[
 				Function[idiom, Replace[{idiom, idiomRewritten[idiom, integers]}, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> new)]],
@@ -167,6 +170,23 @@ idiomsRewrittenIn[statement : HoldComplete[SetDelayed[lhs_, _]]] := With[
 			integers
 		]
 	]
+]
+
+(* the iterators of a held right side that are natural numbers, each HoldComplete[name] -> the least lower bound it
+   has: of Sum, Product and Table over {k, l, m} or {k, m}, from 1, and the variable of the predicate of AllTrue, AnyTrue
+   or NoneTrue over Range[l, m] or Range[m], where l is a natural literal; an iterator over a list of values is none *)
+rangeIterators[held_HoldComplete] := Select[
+	GroupBy[
+		Join[
+			Cases[held, HoldPattern[(Sum | Product | Table)[_, {name_Symbol, lower_Integer, Except[_List]}]] :> {HoldComplete[name], lower}, {0, Infinity}],
+			Cases[held, HoldPattern[(Sum | Product | Table)[_, {name_Symbol, Except[_List]}]] :> {HoldComplete[name], 1}, {0, Infinity}],
+			Cases[held, HoldPattern[(AllTrue | AnyTrue | NoneTrue)[Range[lower_Integer, _], Function[name_Symbol | {name_Symbol}, _]]] :> {HoldComplete[name], lower}, {0, Infinity}],
+			Cases[held, HoldPattern[(AllTrue | AnyTrue | NoneTrue)[Range[_], Function[name_Symbol | {name_Symbol}, _]]] :> {HoldComplete[name], 1}, {0, Infinity}]
+		],
+		First -> Last,
+		Min
+	],
+	NonNegative
 ]
 
 (* the names of the statement's left side that take positive integers alone, and natural numbers alone, each
@@ -2627,14 +2647,13 @@ translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[bo
 	{substitutions = interpretedSubstitutions[bindings, locals]},
 	With[
 		{
-			summand = ReplaceAll[HoldComplete[body], substitutions],
+			summand = termOfBody[ReplaceAll[HoldComplete[body], substitutions]],
 			upper = ReplaceAll[HoldComplete[bound], substitutions],
 			iterator = HoldComplete[index]
 		},
 		If[ ! naturalTermQ[upper, iterator] && ! integerBoundQ[upper],
 			Throw[notRead["Form", "Its body has a " <> SymbolName[operation] <> " whose bound is no natural number."], untranslatable]
 		];
-		Scan[Function[call, Sow[call, untranslatedCall]], calledHeads[summand]];
 		With[{type = If[naturalTermQ[summand, iterator], HoldComplete[NonNegativeIntegers], HoldComplete[Integers]]},
 			If[ naturalTermQ[upper, iterator],
 				iteratedRecursion[operation, iterator, start, summand, upper, type],
@@ -2659,10 +2678,7 @@ translatedCore[coreForm["CallDynamic"][head_, arguments : {_, __}], locals_] /; 
 	nestedPairs[Map[Function[argument, translatedCore[levelStripped[argument], locals]], arguments], "pair"]
 translatedCore[coreForm["CallDynamic"][head_, {function_, tuple_}], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[localsResult]], ___]] :=
 	Replace[appliedFunction[levelStripped[function], locals, 1, "loop"], {
-		{{variable_HoldComplete}, body_HoldComplete} :> (
-			Scan[Function[call, Sow[call, untranslatedCall]], calledHeads[body]];
-			substitutedBody[body, {variable -> translatedCore[levelStripped[tuple], locals]}]
-		),
+		{{variable_HoldComplete}, body_HoldComplete} :> substitutedBody[termOfBody[body], {variable -> translatedCore[levelStripped[tuple], locals]}],
 		_ :> Throw[notRead["Form", "Its body has a loop whose result is no function of its locals."], untranslatable]
 	}]
 (* a loop with a condition, read through fuel before the compiler lowered the definitions (conditionalLoopsRead): the
@@ -2689,7 +2705,9 @@ translatedCore[coreForm["CallDynamic"][head_, arguments_List], locals_] /; Match
    inactive: the library's DivisorSigma takes natural numbers, and its value at 0 is 0, where Wolfram leaves it
    unevaluated *)
 translatedCore[coreForm["CallDynamic"][head_, _], _] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[DivisorSigma]], ___]] :=
-	Throw[notRead["Call", "It calls DivisorSigma[k, n] of a k not known natural or an n not known positive, where the library's DivisorSigma is not Wolfram's."], untranslatable]
+	Throw[notRead["Call", $divisorSigmaRefusal], untranslatable]
+
+$divisorSigmaRefusal = "It calls DivisorSigma[k, n] of a k not known natural or an n not known positive, where the library's DivisorSigma is not Wolfram's."
 translatedCore[form_, _] := Throw[notRead["Form", "Its body has " <> formDescription[form] <> ", which the reading does not translate."], untranslatable]
 
 (* the rules that write each pattern variable of an interpreted expression as its local translates, n as the binder n
@@ -2743,6 +2761,20 @@ $binderTypes = <||>
 (* the functions a held term calls that the surface does not read itself, as Binomial in Binomial[n, k] a^k; the natural
    number of an element of a subtype, n〚"n"〛, and a part of a tuple of a loop's locals, s〚"second"〛〚"first"〛, are parts
    elaboration writes, no calls *)
+(* a held body of the Wolfram Language that the reading takes as a term, a summand, a predicate or a step, with its calls
+   sown for calledDeclaration: a library constant given the compiler inactive by its name, Inactive["integerSquareRoot"][e],
+   is called by it; DivisorSigma given it inactive is refused, as translatedCore refuses it *)
+termOfBody[held_HoldComplete] := (
+	If[! FreeQ[held, Inactive[DivisorSigma]], Throw[notRead["Call", $divisorSigmaRefusal], untranslatable]];
+	With[{term = ReplaceAll[held, Inactive[name_String] :> name]},
+		Scan[
+			Function[call, Sow[call, untranslatedCall]],
+			Join[calledHeads[term], DeleteDuplicates[Cases[held, Inactive[name_String] :> HoldComplete[name], {0, Infinity}]]]
+		];
+		term
+	]
+)
+
 calledHeads[held_HoldComplete] := DeleteDuplicates[Cases[
 	ReplaceAll[held, part : HoldPattern[Part[_, _String]] /; namedPartQ[HoldComplete[part]] -> 0],
 	(head_Symbol)[___] /; ! MemberQ[$surfaceHeads, fullName[head]] :> HoldComplete[head],
@@ -2783,8 +2815,7 @@ rangeQuantifier[coreForm["Interpret"][HoldComplete[Inactive[quantifier_]], ___],
 		Map[Function[bound, translatedCore[bound, locals]], If[Length[bounds] === 1, Prepend[bounds, coreForm["Constant"][1]], bounds]],
 		appliedPredicate[predicate, locals, SymbolName[quantifier]]
 	},
-	{{lower_HoldComplete, upper_HoldComplete}, {variable_HoldComplete, body_HoldComplete}} :> (
-		Scan[Function[call, Sow[call, untranslatedCall]], calledHeads[body]];
+	{{lower_HoldComplete, upper_HoldComplete}, {variable_HoldComplete, predicateBody_HoldComplete}} :> With[{body = termOfBody[predicateBody]},
 		rangeProposition[
 			quantifier,
 			variable,
@@ -2793,7 +2824,7 @@ rangeQuantifier[coreForm["Interpret"][HoldComplete[Inactive[quantifier_]], ___],
 			upper,
 			body
 		]
-	)
+	]
 ]
 rangeQuantifier[coreForm["Interpret"][HoldComplete[Inactive[quantifier_]], ___], _, _] :=
 	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " over a Range with a step."], untranslatable]
@@ -2838,13 +2869,12 @@ iteratedApplication[name_String, start_HoldComplete, bound_HoldComplete, step_Ho
 	If[ ! naturalTermQ[bound, HoldComplete[iteratedValue]],
 		Throw[notRead["Form", "Its body has a " <> name <> " whose count is no natural number."], untranslatable]
 	];
-	Scan[Function[call, Sow[call, untranslatedCall]], calledHeads[step]];
-	Replace[
+	With[{term = termOfBody[step]}, Replace[
 		{
 			start,
-			step,
+			term,
 			bound,
-			iteratedType[start, step]
+			iteratedType[start, term]
 		},
 		{HoldComplete[first_], HoldComplete[next_], HoldComplete[count_], HoldComplete[type_]} :> HoldComplete[InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[iterationNumber, NonNegativeIntegers]}, type],
@@ -2852,7 +2882,7 @@ iteratedApplication[name_String, start_HoldComplete, bound_HoldComplete, step_Ho
 			Function[{Typed[iterationIndex, NonNegativeIntegers], Typed[iteratedValue, type]}, next],
 			count
 		]]
-	]
+	]]
 )
 
 (* The type of an iteration's values: the natural numbers where the initial value is one and the step is one where the

@@ -1129,6 +1129,46 @@ VerificationTest[
 	TestID -> "Sums-and-products-of-ranges-and-divisors-read-as-Sum-and-Product"
 ]
 
+(* the iterators of sums, products, tables and quantifiers over a Range are natural numbers from a natural lower bound
+   and positive ones from a positive bound, so that the idioms of divisors and of the square root read inside them: the
+   sums of DivisorSigma[1, k] and of the number of divisors over 1 <= k <= n and of Floor[Sqrt[k]] over 0 <= k <= n,
+   each as Wolfram computes it. DivisorSigma of an iterator from 0 is refused, and so is DivisorSigma of an iterator
+   named as an argument of the left side *)
+VerificationTest[
+	Block[{sigmaSummatory, divisorCountSummatory, rootSummatory, sigmaFromZero, shadowedIterator, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		sigmaSummatory[n_Integer?NonNegative] := Sum[DivisorSigma[1, k], {k, 1, n}];
+		divisorCountSummatory[n_Integer?NonNegative] := Sum[Length[Divisors[k]], {k, n}];
+		rootSummatory[n_Integer?NonNegative] := Sum[Floor[Sqrt[k]], {k, 0, n}];
+		sigmaFromZero[n_Integer?NonNegative] := Sum[DivisorSigma[1, k], {k, 0, n}];
+		shadowedIterator[k_Integer?NonNegative] := Sum[DivisorSigma[1, k], {k, 1, 3}];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {sigmaSummatory, divisorCountSummatory, rootSummatory}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Tuples[{symbols, {0, 1, 5, 12}}],
+								Apply[Function[{function, argument}, With[{value = function[argument]},
+									First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"
+								]]]
+							]
+						],
+						Map[
+							Function[symbol, Replace[TypeTheoryFormalize[symbol, numbers], {{___, TypeTheoryAxiom[___, "Annotation" -> annotation_, ___]} :> Lookup[annotation, "NotRead"], other_ :> other}]],
+							{sigmaFromZero, shadowedIterator}
+						]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True}, True, {"Call", "Call"}},
+	SameTest -> MatchQ,
+	TestID -> "Idioms-of-an-iterator-read-inside-sums-from-its-lower-bound"
+]
+
 (* a recursion whose clauses take only the arguments their patterns bound from below, n_Integer?Positive at 1 and a
    literal by itself, reads through fuel where every call keeps its arguments there: the odd part and the 2-adic
    valuation call themselves at Quotient[n, 2] where n is even, at least 1, and the binary length from 1 where n is not

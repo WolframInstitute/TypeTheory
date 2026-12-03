@@ -571,6 +571,15 @@ NormalForm[TypeTheoryTerm[divisorSumOf[12], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 28 -->
 
+The iterator of a sum is a natural number from a lower bound of 0 and a positive one from 1, so the same reading applies inside a sum: $\sigma(1) + \cdots + \sigma(10) = 87$:
+
+```wl
+divisorSumsUpTo[n_Integer?NonNegative] := Sum[DivisorSigma[1, k], {k, 1, n}];
+NormalForm[TypeTheoryTerm[divisorSumsUpTo[10], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[divisorSumsUpTo, "NumberTheory"]]]]
+```
+
+<!-- => 87 -->
+
 [Nest]() of a function $n$ times, and [Fold]() of a function over `Range[n]`, are recursions on $n$. The product of $1, \ldots, 5$ folded with [Times]() is $5! = 120$:
 
 ```wl
