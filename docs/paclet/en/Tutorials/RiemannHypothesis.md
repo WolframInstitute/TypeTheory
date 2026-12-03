@@ -180,7 +180,7 @@ Information[TypeTheoryTerm["rhOfAll"], "Constants"]
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## How the Archive Was Made
 
