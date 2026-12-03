@@ -82,24 +82,24 @@ A constant keeps its Lean name, as a string. The statement of `Nat.sq_sub_sq`, a
 TypeTheoryType["Nat.sq_sub_sq"]
 ```
 
-<!-- => ∀_a∶Nat ∀_b∶Nat Eq[HSub.hSub[HPow.hPow[a, OfNat.ofNat[2]], HPow.hPow[b, OfNat.ofNat[2]]], HMul.hMul[HAdd.hAdd[a, b], HSub.hSub[a, b]]] -->
+<!-- => ∀_a∶Nat ∀_b∶Nat Eq[HSub.hSub[HPow.hPow[a, OfNat.ofNat[2, self → instOfNatNat[2]], self → instHPow[inst → instPowNat[...]]], ...], HMul.hMul[...]] -->
 
 ## Notation
 
-A term shows a constant applied to its arguments that are not implicit. Lean's `a + b` is `HAdd.hAdd` applied to two implicit types, an implicit result type, an instance that says how to add, and `a` and `b`, so it shows as `HAdd.hAdd[a, b]`. Definitions of [MakeBoxes]() give each of Lean's operators its notation back, here with the Wolfram Language's own operators:
+A term shows a constant applied to its explicit arguments, and to an implicit one only where elaboration could not find it again. Lean's `a + b` is `HAdd.hAdd` applied to two implicit types, an implicit result type, an instance that says how to add, and `a` and `b`. Elaboration finds the types again from `a` and `b`, but not the instance, since the import does not declare Lean's instances as instances of the environment, so `a + b` shows as `HAdd.hAdd[a, b, self → instHAdd[inst → instAddNat]]`, with the instance as a named argument. Definitions of [MakeBoxes]() give each of Lean's operators its notation back, here with the Wolfram Language's own operators; `___Rule` takes the instance of an operator that has one:
 
 ```wl
 MakeBoxes["Eq"[a_, b_], form_] := MakeBoxes[a == b, form];
 MakeBoxes["Ne"[a_, b_], form_] := MakeBoxes[a != b, form];
 MakeBoxes["Iff"[a_, b_], form_] := MakeBoxes[a \[Equivalent] b, form];
 MakeBoxes["And"[a_, b_], form_] := MakeBoxes[a && b, form];
-MakeBoxes["LE.le"[a_, b_], form_] := MakeBoxes[a <= b, form];
-MakeBoxes["HAdd.hAdd"[a_, b_], form_] := MakeBoxes[a + b, form];
-MakeBoxes["HSub.hSub"[a_, b_], form_] := MakeBoxes[a - b, form];
-MakeBoxes["HMul.hMul"[a_, b_], form_] := MakeBoxes[a * b, form];
-MakeBoxes["HPow.hPow"[a_, b_], form_] := MakeBoxes[a^b, form];
-MakeBoxes["Dvd.dvd"[a_, b_], form_] := MakeBoxes[a \[VerticalBar] b, form];
-MakeBoxes["OfNat.ofNat"[n_], form_] := MakeBoxes[n, form];
+MakeBoxes["LE.le"[a_, b_, ___Rule], form_] := MakeBoxes[a <= b, form];
+MakeBoxes["HAdd.hAdd"[a_, b_, ___Rule], form_] := MakeBoxes[a + b, form];
+MakeBoxes["HSub.hSub"[a_, b_, ___Rule], form_] := MakeBoxes[a - b, form];
+MakeBoxes["HMul.hMul"[a_, b_, ___Rule], form_] := MakeBoxes[a * b, form];
+MakeBoxes["HPow.hPow"[a_, b_, ___Rule], form_] := MakeBoxes[a^b, form];
+MakeBoxes["Dvd.dvd"[a_, b_, ___Rule], form_] := MakeBoxes[a \[VerticalBar] b, form];
+MakeBoxes["OfNat.ofNat"[n_, ___Rule], form_] := MakeBoxes[n, form];
 TypeTheoryType["Nat.sq_sub_sq"]
 ```
 
@@ -266,7 +266,7 @@ The prelude is the default again with [SetTypeTheoryEnvironment]():
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## How Much of Mathlib
 
