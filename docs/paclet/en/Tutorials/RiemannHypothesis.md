@@ -14,30 +14,28 @@ RelatedTutorials: [MathlibInTypeTheory, TypeTheoryIntroduction, ThePrelude]
 
 This tutorial downloads the statement-only `.tte` archive once, opens it lazily with [Import]() using the `"TTE"` format, inspects `riemannHypothesis` and its Mathlib definition `RiemannHypothesis`, and proves a new theorem on top of the archive without copying or loading the rest of the library into memory.
 
-The archive checked by this release's kernel, `rh-statements-a3ac13e2.tte`, is being written: every constant of the library is checked again under the new kernel before its statement is saved, and an archive is never stamped with a kernel that did not check it. This release's kernel refuses the archive of the previous kernel, `rh-statements-481509d2.tte`, unless it is read with `"Check" -> True`, which checks the whole library again. Until the new archive is hosted, the examples below are shown without their results; the release that hosts it evaluates them again.
+The archive `rh-statements-a3ac13e2.tte` was saved after the kernel of TypeTheory 0.73.0, whose hash `a3ac13e2` names the file, had checked every constant of the library again: an archive is never stamped with a kernel that did not check it. A release reads a saved file without checking it again when the file belongs to the release's soundness epoch, which changes only when the kernel comes to accept less or stored records come to mean something else. This archive belongs to epoch 1, so later releases keep reading it as it is; reading it with `"Check" -> True` checks the whole library again.
 
 ## Downloading the Archive
 
-The statement-only archive `rh-statements-481509d2.tte` keeps every definition, inductive type, constructor, recursor, quotient and theorem statement in `riemannHypothesis`'s dependency cone, together with a compressed CSR dependency index, while omitting proof bodies so the file stays small enough for interactive use. Download it once into a local cache directory; a copy of another size, as a download cut short, is fetched again:
+The statement-only archive `rh-statements-a3ac13e2.tte` keeps every definition, inductive type, constructor, recursor, quotient and theorem statement in `riemannHypothesis`'s dependency cone, together with a compressed CSR dependency index, while omitting proof bodies so the file stays small enough for interactive use. Download it once into a local cache directory; a copy of another size, as a download cut short, is fetched again:
 
 ```wl
-#| eval: false
 rhDirectory = FileNameJoin[{$UserBaseDirectory, "ApplicationData", "TypeTheory"}];
 If[! DirectoryQ[rhDirectory], CreateDirectory[rhDirectory]];
-rhFile = FileNameJoin[{rhDirectory, "rh-statements-481509d2.tte"}];
-rhURL = "https://www.wolframcloud.com/obj/wolframinstitute/TypeTheoryData/rh-statements-481509d2.tte";
-If[! FileExistsQ[rhFile] || FileByteCount[rhFile] =!= 693856374, URLDownload[rhURL, rhFile]];
+rhFile = FileNameJoin[{rhDirectory, "rh-statements-a3ac13e2.tte"}];
+rhURL = "https://www.wolframcloud.com/obj/wolframinstitute/TypeTheoryData/rh-statements-a3ac13e2.tte";
+If[! FileExistsQ[rhFile] || FileByteCount[rhFile] =!= 693856376, URLDownload[rhURL, rhFile]];
 FileByteCount[rhFile]
 ```
 
-<!-- => 693856374 -->
+<!-- => 693856376 -->
 
 ## Opening the Environment Lazily
 
 [Import]() with the `"TTE"` format opens a `.tte` archive lazily, verifying the header, metadata and SHA-256 manifest without decoding term blocks:
 
 ```wl
-#| eval: false
 {openTime, rh} = AbsoluteTiming[Import[rhFile, "TTE"]];
 rh
 ```
@@ -47,7 +45,6 @@ rh
 Opening the entire 1.48-million-constant library takes a fraction of a second:
 
 ```wl
-#| eval: false
 Quantity[Round[openTime, 0.001], "Seconds"]
 ```
 
@@ -58,7 +55,6 @@ Quantity[Round[openTime, 0.001], "Seconds"]
 [Length]() reads the constant count directly from the archive metadata:
 
 ```wl
-#| eval: false
 Length[rh]
 ```
 
@@ -67,7 +63,6 @@ Length[rh]
 [Information]() returns the precomputed counts by declaration kind without decoding term blocks:
 
 ```wl
-#| eval: false
 Information[rh, "Kinds"]
 ```
 
@@ -78,7 +73,6 @@ No theorem is among the kinds, and the summary above shows none: the archive hol
 [KeyExistsQ]() checks membership through the two-level on-disk name index:
 
 ```wl
-#| eval: false
 KeyExistsQ[rh, "riemannHypothesis"]
 ```
 
@@ -87,7 +81,6 @@ KeyExistsQ[rh, "riemannHypothesis"]
 Mathlib's own statement of the hypothesis is declared in the same archive:
 
 ```wl
-#| eval: false
 KeyExistsQ[rh, "RiemannHypothesis"]
 ```
 
@@ -96,7 +89,6 @@ KeyExistsQ[rh, "RiemannHypothesis"]
 The Riemann zeta function is declared alongside it:
 
 ```wl
-#| eval: false
 KeyExistsQ[rh, "riemannZeta"]
 ```
 
@@ -107,7 +99,6 @@ KeyExistsQ[rh, "riemannZeta"]
 [SetTypeTheoryEnvironment]() makes the archive the default environment, so the terms below need not name it:
 
 ```wl
-#| eval: false
 SetTypeTheoryEnvironment[rh]
 ```
 
@@ -116,7 +107,6 @@ SetTypeTheoryEnvironment[rh]
 [TypeTheoryType]() decodes only the block holding the requested constant's type, leaving the remaining constants on disk:
 
 ```wl
-#| eval: false
 TypeTheoryType["riemannHypothesis"]
 ```
 
@@ -125,7 +115,6 @@ TypeTheoryType["riemannHypothesis"]
 Mathlib's `RiemannHypothesis` itself is a proposition (`TypeUniverse[0]`):
 
 ```wl
-#| eval: false
 TypeTheoryType["RiemannHypothesis"]
 ```
 
@@ -134,7 +123,6 @@ TypeTheoryType["RiemannHypothesis"]
 And `riemannZeta` has type `Complex -> Complex`:
 
 ```wl
-#| eval: false
 TypeTheoryType["riemannZeta"]
 ```
 
@@ -147,7 +135,6 @@ Extending a lazy [TypeTheoryEnvironment]() with a new declaration creates an ove
 In Levent Alpöge's development, the top-level proof chain finishes with `UpperTheory.FinalTheorems.everyCharacter` and `allChi` (which both have type `UpperTheory.EveryCharacter`, the generalized Riemann hypothesis for all Dirichlet characters), followed by `rhOfAll`, which deduces `RiemannHypothesis` from `allChi`, and `riemannHypothesis`, whose outermost proof step is `rhOfAll`. Inspecting those lemma statements decodes only their blocks:
 
 ```wl
-#| eval: false
 TypeTheoryType["allChi"]
 ```
 
@@ -156,7 +143,6 @@ TypeTheoryType["allChi"]
 And `rhOfAll` has type `RiemannHypothesis`:
 
 ```wl
-#| eval: false
 TypeTheoryType["rhOfAll"]
 ```
 
@@ -165,7 +151,6 @@ TypeTheoryType["rhOfAll"]
 In the statement-only archive, `rhOfAll` is recorded as an axiom of `RiemannHypothesis`. Declaring `riemannHypothesisFromLemmas` on top of the archive with `rhOfAll` as its proof term checks the outermost step of `riemannHypothesis`'s real proof directly in the kernel without loading the rest of the 1.48-million-constant archive. [SetTypeTheoryEnvironment]() extends the default with it:
 
 ```wl
-#| eval: false
 SetTypeTheoryEnvironment[{
 	TypeTheoryTheorem["riemannHypothesisFromLemmas", "RiemannHypothesis", "rhOfAll"]
 }]
@@ -176,7 +161,6 @@ SetTypeTheoryEnvironment[{
 The new theorem is checked by the kernel and has type `RiemannHypothesis`:
 
 ```wl
-#| eval: false
 TypeTheoryType["riemannHypothesisFromLemmas"]
 ```
 
@@ -185,7 +169,6 @@ TypeTheoryType["riemannHypothesisFromLemmas"]
 Inspect the constants referenced by the proof term:
 
 ```wl
-#| eval: false
 Information[TypeTheoryTerm["rhOfAll"], "Constants"]
 ```
 
@@ -194,7 +177,6 @@ Information[TypeTheoryTerm["rhOfAll"], "Constants"]
 [SetTypeTheoryEnvironment]() makes the prelude the default again:
 
 ```wl
-#| eval: false
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
@@ -227,11 +209,11 @@ Information[env, "RewriteRules"] (* {}   *)
 sig = TypeTheorySignature[env];
 ```
 
-3. **Stitch receipts and save the statement-only `.tte` archive.** A standalone stitcher checks that all 1,246,092 theorems are proved with zero fingerprint mismatches, zero topological order violations and only `{Classical.choice, Quot.sound, propext}` remaining as root axioms. Finally, the statement-only archive is written in `.tte` format with proof bodies omitted (661.7 MB on disk) so it opens lazily in a fraction of a second inside a standard desktop kernel:
+3. **Stitch receipts and save the statement-only `.tte` archive.** A standalone stitcher checks that all 1,246,092 theorems are proved with zero fingerprint mismatches, zero topological order violations and only `{Classical.choice, Quot.sound, propext}` remaining as root axioms. Finally, the statement-only archive is written in `.tte` format with proof bodies omitted (661.7 MB on disk) so it opens lazily in a fraction of a second inside a standard desktop kernel. The first archive, `rh-statements-481509d2.tte`, was saved under the kernel of TypeTheory 0.65.0; when TypeTheory 0.73.0 changed its kernel, every constant was checked again under the new one, and this archive was saved from that check:
 
 ```wl
 #| eval: false
-Export["rh-statements-481509d2.tte", env, "TTE", "IncludeProofs" -> False]
+Export["rh-statements-a3ac13e2.tte", env, "TTE", "IncludeProofs" -> False]
 ```
 
 ## Progression of Public Proofs
