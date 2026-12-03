@@ -846,3 +846,15 @@ and Pascal's rule compute as Wolfram does. `Abs[n - 3]` of a natural `n`, whose 
 integer second, is a definition ℕ → ℤ with Wolfram's values: where a later argument fails the type an earlier one
 decided, elaboration is done once more with the earlier one waiting (`withWaitingArguments` in `Elaboration.wl`), so
 the second branch decides ℤ and the first is coerced to it.
+
+Factorial and GCD (L1, second part). `"NumberTheory"` defines `Factorial` by the recursor of the natural numbers and
+`GCD` of natural numbers as E6 reads Euclid's algorithm, through fuel: `"gcdFuel"[k, a, b]` runs at most `k` steps
+and `GCD[a, b] := "gcdFuel"[b + 1, a, b]`. The fuel's lemma, `"gcdFuelAgree"`, says that two fuels above `b` give the
+same value: induction on one fuel, generalizing the other and both arguments, cases on the other fuel and on `b`, and
+`"remainderLess"` to keep `Mod[a, b]` below both fuels at the step. The unfolding equations follow, `"gcdZero"`
+by computation and `"gcdStep"`, `1 <= b \[Implies] GCD[a, b] == GCD[b, Mod[a, b]]`, by cases on `b`, the `If`
+reducing at a successor, and the lemma at fuels `b` and `Mod[a, b] + 1`. This is the unfolding equation the E6
+paragraph left next, written once by hand for `GCD`; deriving it for every fuel reading is the general step. With the
+equations, `TypeTheoryDetermine` proves `n <= n!` and the step of the algorithm, and a definition that calls `GCD`,
+as `Quotient[a, GCD[a, b]]`, is read as a definition. Next: the divisibility theorems of `GCD` (it divides both, and
+every common divisor divides it), by strong induction on `b` through the fuel.

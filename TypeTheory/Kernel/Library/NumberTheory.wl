@@ -19,6 +19,12 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	Binomial        Binomial[n, k] of natural numbers, by Pascal's rule, its rules "binomialZero",
 	                "binomialZeroSuccessor" and "binomialPascal" holding by computation; "binomialVanishes" above n,
 	                "binomialDiagonal", "binomialOne" and "binomialAbsorption", (k + 1) C(n + 1, k + 1) == (n + 1) C(n, k)
+	Factorial       Factorial[n] of a natural number, by its recursion, its rules "factorialZero" and
+	                "factorialSuccessor" holding by computation, and "factorialPositive", 1 <= n!
+	GCD             GCD[a, b] of natural numbers, by Euclid's algorithm with "gcdFuel"[k, a, b], its steps at most k, at
+	                k = b + 1, as TypeTheoryFormalize reads the algorithm; "gcdFuelAgree", any two fuels above b give the
+	                same value, and the algorithm's equations "gcdZero", GCD[a, 0] == a, and "gcdStep",
+	                1 <= b \[Implies] GCD[a, b] == GCD[b, Mod[a, b]]
 
 The theorems the provers use, by tactic scripts:
 
@@ -210,6 +216,24 @@ $numberTheoryDeclarations = {
 		}
 	],
 
+	(* The factorial of a natural number, by its recursion, so that its rules hold by computation: 0! is 1 and (n + 1)! is
+	   (n + 1) n!; it is at least 1, by induction *)
+	TypeTheoryDefinition[Factorial, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			1,
+			Function[{Typed[j, NonNegativeIntegers], Typed[r, NonNegativeIntegers]}, (j + 1) r],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	numberTheoryTheorem["factorialZero", Factorial[0] == 1, {"Reflexivity"}],
+	numberTheoryTheorem["factorialSuccessor", ForAll[{Typed[n, NonNegativeIntegers]}, Factorial[n + 1] == (n + 1) Factorial[n]], {"Introduce"[n], "Reflexivity"}],
+	numberTheoryTheorem["factorialPositive",
+		ForAll[{Typed[n, NonNegativeIntegers]}, 1 <= Factorial[n]],
+		{"Introduce"[n], "Induction"[n], "Change"[1 <= 1], "LinearArithmetic", "Introduce"[j, ih], "Rewrite"["factorialSuccessor"[j]], "NonlinearArithmetic"}
+	],
+
 	(* Division with remainder. The remainder and the quotient recur on the dividend, the divisor s fixed, and branch on
 	   whether the remainder's successor is s: at k + 1 the remainder returns to 0 and the quotient counts one more, or
 	   the remainder counts one more and the quotient stays. The step says which, by recursion on that Boolean with the
@@ -354,6 +378,61 @@ $numberTheoryDeclarations = {
 			"Have"[ia, a == s Quotient[a, s] + Mod[a, s]], "Exact"["divisionIdentity"[a, s]],
 			"Have"[hn, a + s b == s (Quotient[a, s] + b) + Mod[a, s]], "PolynomialReduce",
 			"Exact"["remainderUnique"[a + s b, s, Quotient[a, s] + b, Mod[a, s], "remainderLess"[a, s, positive], hn]]
+		}
+	],
+
+	(* The greatest common divisor of natural numbers, by Euclid's algorithm, GCD[a, 0] = a and GCD[a, b] =
+	   GCD[b, Mod[a, b]], whose calls lower the second argument and recur on nothing structurally. "gcdFuel"[k, a, b] is
+	   the algorithm with at most k steps, a when they run out; b + 1 steps are enough, as each lowers b by at least 1,
+	   so GCD[a, b] is "gcdFuel"[b + 1, a, b], the reading TypeTheoryFormalize gives Euclid's algorithm. Any two fuels
+	   above b agree, by induction on one of them for every other and every a and b; the algorithm's equations follow,
+	   "gcdZero" by computation and "gcdStep" from the fuels b and Mod[a, b] + 1, both above Mod[a, b] *)
+	TypeTheoryDefinition["gcdFuel", Typed[
+		Function[{Typed[k, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, a],
+			Function[{Typed[j, NonNegativeIntegers], Typed[g, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]},
+				Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, If[b == 0, a, g[b, Mod[a, b]]]]
+			],
+			k
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[GCD, Typed[
+		Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "gcdFuel"[b + 1, a, b]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	numberTheoryTheorem["gcdFuelAgree",
+		ForAll[{Typed[k, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]},
+			Implies[b < k, Implies[b < m, "gcdFuel"[k, a, b] == "gcdFuel"[m, a, b]]]
+		],
+		{
+			"Introduce"[k], "Induction"[k],
+			"Introduce"[m, a, b, h1, h2], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[j, ih, m], "Cases"[m],
+			"Introduce"[a, b, h1, h2], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[i, a, b], "Cases"[b],
+			"Introduce"[h1, h2], "Reflexivity",
+			"Introduce"[c, h1, h2],
+			"Have"[p, 1 <= c + 1], "LinearArithmetic",
+			"Have"[r, Mod[a, c + 1] < c + 1], "Exact"["remainderLess"[a, c + 1, p]],
+			"Have"[rj, Mod[a, c + 1] < j], "LinearArithmetic",
+			"Have"[ri, Mod[a, c + 1] < i], "LinearArithmetic",
+			"Change"["gcdFuel"[j, c + 1, Mod[a, c + 1]] == "gcdFuel"[i, c + 1, Mod[a, c + 1]]],
+			"Exact"[ih[i, c + 1, Mod[a, c + 1], rj, ri]]
+		}
+	],
+	numberTheoryTheorem["gcdZero", ForAll[{Typed[a, NonNegativeIntegers]}, GCD[a, 0] == a], {"Introduce"[a], "Reflexivity"}],
+	numberTheoryTheorem["gcdStep",
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Implies[1 <= b, GCD[a, b] == GCD[b, Mod[a, b]]]],
+		{
+			"Introduce"[a, b], "Cases"[b],
+			"Introduce"[h], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[c, h],
+			"Have"[r, Mod[a, c + 1] < c + 1], "Exact"["remainderLess"[a, c + 1, h]],
+			"Have"[s, Mod[a, c + 1] < Mod[a, c + 1] + 1], "LinearArithmetic",
+			"Change"["gcdFuel"[c + 1, c + 1, Mod[a, c + 1]] == "gcdFuel"[Mod[a, c + 1] + 1, c + 1, Mod[a, c + 1]]],
+			"Exact"["gcdFuelAgree"[c + 1, Mod[a, c + 1] + 1, c + 1, Mod[a, c + 1], r, s]]
 		}
 	],
 	(* A prime cancels from a product a unit below it, Euclid's lemma without the greatest common divisor: by strong

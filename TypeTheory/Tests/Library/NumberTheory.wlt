@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
-(* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ and PowerMod, no axiom of their
-   own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+(* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial and
+   GCD, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -270,4 +270,43 @@ VerificationTest[
 	},
 	{{{}, {}}, "Proved"},
 	TestID -> "The-sum-of-two-integers-a-positive-number-divides-is-divisible-by-it"
+]
+
+(* Factorial by its recursion and GCD by Euclid's algorithm with fuel: their equations are theorems, each the statement
+   written here, their closed instances are decided as the Wolfram Language computes them, and the prover proves
+   n <= n! and the algorithm's step; a function that calls GCD on natural numbers reads as a definition *)
+VerificationTest[
+	{
+		Map[
+			Function[proof, proof["Goals"]],
+			{
+				TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, Factorial[n + 1] == (n + 1) Factorial[n]], numbers, {"Exact"["factorialSuccessor"]}],
+				TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, 1 <= Factorial[n]], numbers, {"Exact"["factorialPositive"]}],
+				TypeTheoryProof[ForAll[{Typed[a, NonNegativeIntegers]}, GCD[a, 0] == a], numbers, {"Exact"["gcdZero"]}],
+				TypeTheoryProof[
+					ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Implies[1 <= b, GCD[a, b] == GCD[b, Mod[a, b]]]],
+					numbers,
+					{"Exact"["gcdStep"]}
+				]
+			}
+		],
+		Union[Flatten[Table[With[{a = a, b = b, value = GCD[a, b]}, decidedValue[GCD[a, b] == value]], {a, 0, 12, 3}, {b, {0, 1, 4, 8, 9}}]]],
+		Union[Table[With[{n = n, value = n!}, decidedValue[Factorial[n] == value]], {n, 0, 6}]],
+		Map[
+			Function[statement, TypeTheoryDetermine[statement, numbers, TimeConstraint -> 30, ProgressReporting -> False]["Status"], HoldFirst],
+			Unevaluated[{
+				ForAll[{Typed[n, NonNegativeIntegers]}, n <= Factorial[n]],
+				ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Implies[1 <= b, GCD[a, b] == GCD[b, Mod[a, b]]]]
+			}]
+		],
+		Block[{reducedNumerator},
+			reducedNumerator[a_Integer?NonNegative, b_Integer?NonNegative] := Quotient[a, GCD[a, b]];
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				MatchQ[TypeTheoryFormalize[reducedNumerator, numbers], {___, _TypeTheoryDefinition}]
+			]
+		]
+	},
+	{ConstantArray[{}, 4], {True}, {True}, {"Proved", "Proved"}, True},
+	TestID -> "Factorial-and-GCD-are-definitions-whose-equations-are-theorems"
 ]
