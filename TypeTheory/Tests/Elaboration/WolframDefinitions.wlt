@@ -708,3 +708,34 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Clauses-whose-conditions-cover-the-natural-numbers-are-read-through-fuel"
 ]
+
+(* the natural number of an element of a subtype, n〚"n"〛 of n_Integer?Positive, is a natural number, so a sum up to it
+   is a recursion on it, and the part is no call: the sum of the divisors computes. A call of a function whose parameter
+   is of the same subtype passes the element itself, so that a perfect number is one whose divisors sum to twice it; a
+   call of one on a smaller subtype, n > 1, has no value that types *)
+VerificationTest[
+	Block[{divisorTotal, perfectNumberQ, squaresFromOne, belowTwo, callsBelowTwo, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		divisorTotal[n_Integer?Positive] := Sum[If[Divisible[n, d], d, 0], {d, 1, n}];
+		perfectNumberQ[n_Integer?Positive] := divisorTotal[n] == 2 n;
+		squaresFromOne[n_Integer?Positive] := Sum[k^2, {k, 1, n}];
+		belowTwo[n_Integer /; n > 1] := n - 1;
+		callsBelowTwo[n_Integer?Positive] := belowTwo[n];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{declarations = DeleteDuplicates[Join @@ Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {perfectNumberQ, squaresFromOne}]]},
+				With[{read = TypeTheoryEnvironment[numbers, declarations]},
+					{
+						FreeQ[declarations, _TypeTheoryAxiom],
+						Map[Function[argument, With[{n = argument}, NormalForm[TypeTheoryTerm[divisorTotal[n], read]]]], {1, 6, 12}] === Map[Function[value, TypeTheoryTerm[value, read]], {1, 12, 28}],
+						NormalForm[TypeTheoryTerm[squaresFromOne[4], read]] === TypeTheoryTerm[30, read],
+						Map[Function[argument, With[{n = argument}, TypeTheoryDetermine[perfectNumberQ[n], read, ProgressReporting -> False]["Status"]]], {6, 12}],
+						MatchQ[Last[TypeTheoryFormalize[callsBelowTwo, numbers]], TypeTheoryAxiom[callsBelowTwo, __, "Annotation" -> KeyValuePattern["NotRead" -> "Type"]]]
+					}
+				]
+			]
+		]
+	],
+	True | {True, True, True, {"Proved", "Refuted"}, True},
+	SameTest -> MatchQ,
+	TestID -> "A-sum-up-to-an-element-of-a-subtype-is-read-and-the-element-is-passed-to-a-function-on-the-subtype"
+]

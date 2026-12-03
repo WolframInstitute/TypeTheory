@@ -526,6 +526,24 @@ NormalForm[TypeTheoryTerm[digitTotal[1234], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 10 -->
 
+A sum may run up to the natural number of a positive argument, as the sum of the divisors $\sum_{d \mid n} d$ does. A function of a positive argument passes the argument itself to a function of the same subtype, as the test of a perfect number, whose divisors sum to $2 n$, passes $n$ to the sum:
+
+```wl
+divisorTotal[n_Integer?Positive] := Sum[If[Divisible[n, d], d, 0], {d, 1, n}];
+perfectNumberQ[n_Integer?Positive] := divisorTotal[n] == 2 n;
+perfectNumbers = TypeTheoryFormalize[perfectNumberQ, "NumberTheory"]
+```
+
+<!-- => {definition divisorTotal := (n ∶ {n ∶ ℕ /; n > 0}) ↦ ..., definition perfectNumberQ := (n ∶ {n ∶ ℕ /; n > 0}) ↦ divisorTotal[n] == 2 n〚"n"〛} -->
+
+The divisors of 28 sum to 56, twice 28:
+
+```wl
+NormalForm[TypeTheoryTerm[divisorTotal[28], TypeTheoryEnvironment["NumberTheory", perfectNumbers]]]
+```
+
+<!-- => 56 -->
+
 That ends the examples on the integers. Make the prelude the default again:
 
 ```wl

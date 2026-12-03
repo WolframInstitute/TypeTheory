@@ -240,7 +240,7 @@ $branchingCallsAsCases = True
 
 formalizeProgramOnce[environment_, held_, type_, definitions_List] := Replace[translatedDefinitions[held, definitions], {
 	{"Values", values_List, calls_List} :>
-		candidateDeclarations[environment, held, type, definitions, calls, Function[extended, DeleteDuplicates[Catenate[Map[Function[value, {value, withoutHeadTypes[value]}], values]]]]],
+		candidateDeclarations[environment, held, type, definitions, calls, Function[extended, DeleteDuplicates[Catenate[Map[Function[value, {value, withoutHeadTypes[value], subtypeArgumentsPassed[extended, value]}], values]]]]],
 	{"NaturalRecursion", parts_Association, calls_List} :>
 		candidateDeclarations[environment, held, type, definitions, calls, Function[extended, naturalRecursionCandidates[extended, type, parts]]],
 	{"PreviousValuesRecursion", parts_Association, calls_List} :>
@@ -279,6 +279,46 @@ typeReason[environment_, held_, type_, {value_, ___}] := notRead["Type", Replace
    such as NonNegativeIntegers -> NonNegativeIntegers *)
 withoutHeadTypes[HoldComplete[Function[{binders___}, body_]]] := HoldComplete[Function[{binders}, body]] /. HoldPattern[Typed[symbol_Symbol, Integers | Rationals]] :> symbol
 withoutHeadTypes[value_] := value
+
+(* the value with each element of a subtype, x〚"x"〛, passed as the binder x itself where it is the argument of a
+   function whose parameter there is of a subtype: perfectQ[n_Integer?Positive] := divisorSum[n] == 2 n calls divisorSum,
+   of {n ∶ ℕ /; n > 0} -> ℕ, with n; whether the two subtypes agree the definition's check decides *)
+subtypeArgumentsPassed[environment_, value : HoldComplete[Function[{binders___}, _]]] := With[
+	{subtypeSymbols = Cases[HoldComplete[binders], HoldPattern[Typed[symbol_Symbol, _Subtype]] :> HoldComplete[symbol]]},
+	If[ subtypeSymbols === {},
+		value,
+		ReplaceAll[value, Map[
+			Function[call, Replace[{call, subtypeArgumentsCall[environment, call, subtypeSymbols]}, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[old] :> new)]],
+			DeleteDuplicates[Cases[
+				value,
+				call : HoldPattern[callee_Symbol[___, Part[element_Symbol, _String], ___]] /; ! systemSymbolQ[callee] && MemberQ[subtypeSymbols, HoldComplete[element]] :> HoldComplete[call],
+				{2, Infinity}
+			]]
+		]]
+	]
+]
+subtypeArgumentsPassed[_, value_] := value
+
+(* the call with the elements of the subtype binders passed as the binders where the callee's parameter is of a subtype *)
+subtypeArgumentsCall[environment_, call : HoldComplete[callee_Symbol[arguments___]], subtypeSymbols_List] := Replace[
+	Quiet[TypeTheoryType[TypeTheoryTerm[callee, environment]]],
+	{
+		TypeTheoryTerm[type_, ___] :> Replace[curriedParts[HoldComplete[type], Length[HoldComplete[arguments]]], {
+			{domains_List, _} :> Replace[
+				Join[HoldComplete[callee], Join @@ MapThread[
+					Function[{argument, domain}, Replace[{argument, domain}, {
+						{HoldComplete[Part[element_Symbol, _String]], HoldComplete[_Subtype]} /; MemberQ[subtypeSymbols, HoldComplete[element]] :> HoldComplete[element],
+						_ :> argument
+					}]],
+					{List @@ Map[HoldComplete, HoldComplete[arguments]], domains}
+				]],
+				HoldComplete[function_, parts___] :> HoldComplete[function[parts]]
+			],
+			_ -> call
+		}],
+		_ -> call
+	}
+]
 
 definitionOf[HoldComplete[symbol_], HoldComplete[value_], None] := TypeTheoryDefinition[symbol, value]
 definitionOf[HoldComplete[symbol_], HoldComplete[value_], HoldComplete[type_]] := TypeTheoryDefinition[symbol, Typed[value, type]]
@@ -1882,16 +1922,22 @@ interpretedSubstitutions[bindings_List, locals_] := Map[
 	bindings
 ]
 
-(* whether a held term is a natural number: its variables, the iterator aside, binders of natural numbers or a
-   recursion's predecessor, and no subtraction, division or negative number in it, the integers' subtraction that a
-   difference may read as among them *)
-naturalTermQ[held_HoldComplete, HoldComplete[iterator_]] := And[
-	FreeQ[held, Subtract | Minus | Divide | "integerSubtraction" | _Rational | _Real | _Integer?Negative],
-	AllTrue[
-		Cases[held, symbol_Symbol /; ! systemSymbolQ[symbol] :> HoldComplete[symbol], {1, Infinity}, Heads -> False],
-		Function[variable, variable === HoldComplete[iterator] || variable === HoldComplete[predecessor] || Lookup[$binderTypes, Key[variable], None] === HoldComplete[NonNegativeIntegers]]
+(* whether a held term is a natural number: its variables, the iterator aside, binders of natural numbers, elements of
+   binders of a subtype of them, as n〚"n"〛 of n_Integer?Positive, or a recursion's predecessor, and no subtraction,
+   division or negative number in it, the integers' subtraction that a difference may read as among them *)
+naturalTermQ[held_HoldComplete, HoldComplete[iterator_]] := With[
+	{elementsTaken = ReplaceAll[held, HoldPattern[Part[symbol_Symbol, _String]] /; naturalSubtypeBinderQ[HoldComplete[symbol]] :> 0]},
+	And[
+		FreeQ[elementsTaken, Subtract | Minus | Divide | "integerSubtraction" | _Rational | _Real | _Integer?Negative],
+		AllTrue[
+			Cases[elementsTaken, symbol_Symbol /; ! systemSymbolQ[symbol] :> HoldComplete[symbol], {1, Infinity}, Heads -> False],
+			Function[variable, variable === HoldComplete[iterator] || variable === HoldComplete[predecessor] || Lookup[$binderTypes, Key[variable], None] === HoldComplete[NonNegativeIntegers]]
+		]
 	]
 ]
+
+(* whether a binder's type is a subtype of the natural numbers, whose element is a natural number *)
+naturalSubtypeBinderQ[name_HoldComplete] := MatchQ[Lookup[$binderTypes, Key[name], None], HoldComplete[Subtype[Function[{Typed[_Symbol, NonNegativeIntegers]}, _]]]]
 
 (* whether a held bound is an integer: it has variables, each a binder of the integers, and no division or number but
    an integer, so that its arithmetic is the integers', where a subtraction of natural numbers would stop at 0 *)
@@ -1914,8 +1960,13 @@ integerBoundedRecursion[operation_, iterator_HoldComplete, start_Integer, summan
 (* the binders' types of the clause being translated, <|HoldComplete[symbol] -> HoldComplete[type]|> *)
 $binderTypes = <||>
 
-(* the functions a held term calls that the surface does not read itself, as Binomial in Binomial[n, k] a^k *)
-calledHeads[held_HoldComplete] := DeleteDuplicates[Cases[held, (head_Symbol)[___] /; ! MemberQ[$surfaceHeads, fullName[head]] :> HoldComplete[head], {1, Infinity}]]
+(* the functions a held term calls that the surface does not read itself, as Binomial in Binomial[n, k] a^k; the natural
+   number of an element of a subtype, n〚"n"〛, is a part elaboration writes, no call *)
+calledHeads[held_HoldComplete] := DeleteDuplicates[Cases[
+	ReplaceAll[held, HoldPattern[Part[_Symbol, _String]] -> 0],
+	(head_Symbol)[___] /; ! MemberQ[$surfaceHeads, fullName[head]] :> HoldComplete[head],
+	{1, Infinity}
+]]
 
 iteratedRecursion[operation_, HoldComplete[iterator_], start_Integer, summand_HoldComplete, upper_HoldComplete, type_HoldComplete] := Replace[
 	{

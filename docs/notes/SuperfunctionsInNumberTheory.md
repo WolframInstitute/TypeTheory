@@ -891,3 +891,12 @@ evaluates. Each clause keeps its condition, so Pascal's `n - 1` reads under `Pos
 repeated squaring's base, whose condition `NonNegative[a]` left the negative integers to no clause. All four compute
 as Wolfram does on wl-build4. The other three axioms: `divisorSum` (a `Sum` whose body is an `If` on `Divisible`,
 "Form"), and `triangular` and `catalan`, whose `/` is the rationals' ("Type").
+
+Sums up to a positive argument. `divisorSum[n_Integer?Positive] := Sum[If[Divisible[n, d], d, 0], {d, 1, n}]` was
+"Form" because its bound `n〚"n"〛` was no natural number to `naturalTermQ`, which knew only binders of
+`NonNegativeIntegers`; it now takes the part of a binder of a subtype of them as one. `perfectQ[n_Integer?Positive] :=
+divisorSum[n] == 2 n` then did not type, passing `n〚"n"〛 ∶ ℕ` where `divisorSum` takes the subtype: among the candidate
+values of `formalizeProgramOnce`, `subtypeArgumentsPassed` passes the binder itself where the callee's parameter is of
+a subtype, and the definition's check decides whether the subtypes agree, so `callsBelowTwo[n_Integer?Positive] :=
+belowTwo[n]` with `belowTwo[n_Integer /; n > 1]` stays "Type". `calledHeads` no longer declares `Part` an axiom for
+the part in a summand. `TypeTheoryDetermine` proves 6 and 28 perfect and refutes 12 on wl-build4.
