@@ -20,7 +20,7 @@ The integers are not in the prelude; <code>[TypeTheoryEnvironment]()["Integers"]
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 [Integers]() is the quotient of pairs by a relation, and shows as ℤ:
 
@@ -327,4 +327,4 @@ KeyDrop[Information[$TypeTheoryEnvironment, "Theorems"], Keys[Information[TypeTh
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->

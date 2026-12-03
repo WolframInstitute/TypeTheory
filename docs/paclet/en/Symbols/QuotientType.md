@@ -44,7 +44,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 Their quotient, the two classes of even and odd numbers, is a type:
 
@@ -68,7 +68,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -169,7 +169,7 @@ Make the integers the default:
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 The integers are their quotient by computation:
 
@@ -185,7 +185,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 

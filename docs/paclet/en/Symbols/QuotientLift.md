@@ -95,7 +95,7 @@ Make the integers the default:
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 The addition of the integers lifts twice, in the first argument and then in the second, and the proof for the first is by [QuotientInduction]() on the second:
 
@@ -119,7 +119,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -147,7 +147,7 @@ Doubling an integer, defined on pairs. Make the integers the default:
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 A theorem says that doubling both numbers of related pairs gives related pairs, and `"quotientSoundness"` turns it into the proof *h*. Extend the default with the theorem, whose proof runs in the environment it goes into, and the definition:
 
@@ -167,7 +167,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 376 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 The double of $-3$, the class of $(2, 5)$, computes to the class of $(4, 10)$:
 
@@ -191,7 +191,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Properties and Relations
 
@@ -211,7 +211,7 @@ A lift computes on a class, but not on a variable. Make the integers the default
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 For an integer $x$, $-(-x)$ is stuck at the lifts of negation, so it is not $x$ by computation:
 
@@ -235,7 +235,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Possible Issues
 

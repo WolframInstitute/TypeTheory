@@ -36,7 +36,7 @@ translated = TypeTheoryTranslate[TypeTheoryEnvironment["Prelude"], affineRules, 
 SetTypeTheoryEnvironment[translated["Environment"]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Binders with Quantities
 
@@ -80,7 +80,7 @@ An argument counts as often as the binder that takes it says. An affine function
 TypeTheoryEnvironment[{TypeTheoryDefinition[ApplyOnce, {TypedImplicit[A, TypeUniverse[1], 0], Typed[f, TypeSpecifier[{A} -> A], 1], Typed[x, A]} |-> f[x]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 But not twice:
 
@@ -104,7 +104,7 @@ An erased variable may appear where it is dead. The parameters of `"equalityRefl
 TypeTheoryEnvironment[{TypeTheoryTheorem[ErasedReflexivity, ForAll[{Typed[n, Naturals, 0]}, n == n], n |-> "equalityReflexivity"[n]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 ## Constructors and Recursors
 
@@ -150,7 +150,7 @@ TypeTheoryEnvironment[{TypeTheoryDefinition[Choose, Function[{TypedImplicit[A, T
 ]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 A match passes each field on at the quantity its constructor takes it. Pairs whose fields are affine, $A \otimes B$, are an inductive type like any other, and a swap matches its pair once and uses each field once. [SetTypeTheoryEnvironment]() adds them to the default:
 
@@ -165,7 +165,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 The type of the swap:
 
@@ -235,7 +235,7 @@ TypeTheoryType[Swap, back["Environment"]]
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 Under rules without quantities, the prelude's among them, a binder may not have one:
 

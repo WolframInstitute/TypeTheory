@@ -92,7 +92,7 @@ positive[x_ /; x > 0] := x;
 SetTypeTheoryEnvironment[TypeTheoryFormalize[positive, "Meaning" -> "Rules"]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 They take an expression to the option of the expression it rewrites to:
 
@@ -116,7 +116,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 

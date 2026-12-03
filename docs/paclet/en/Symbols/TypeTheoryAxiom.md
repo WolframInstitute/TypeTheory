@@ -43,7 +43,7 @@ Assume a natural number about which nothing is known:
 mystery = TypeTheoryEnvironment[TypeTheoryAxiom[Mystery, Naturals]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Its declaration:
 
@@ -63,7 +63,7 @@ classical = TypeTheoryEnvironment["Constructive", {
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 158 constants -->
+<!-- => TypeTheoryEnvironment summary box: 159 constants -->
 
 Applied to a proposition, the axiom proves it or its negation:
 
@@ -84,7 +84,7 @@ primes = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The fact proves `PrimeNumber[1 + 1]`, which computes to its statement:
 
@@ -102,7 +102,7 @@ An axiom of a function type, a function on the natural numbers, added to the def
 SetTypeTheoryEnvironment[{TypeTheoryAxiom[Measure, TypeSpecifier[{Naturals} -> Naturals]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 [Format]() gives an axiom's symbol a display, which its declaration and every term use:
 
@@ -127,7 +127,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -173,7 +173,7 @@ goldbach = TypeTheoryEnvironment[{TypeTheoryAxiom[
 ]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 The annotation, as it was given:
 
@@ -191,7 +191,7 @@ An axiom computed in the Wolfram Language by [PrimePi](), added to the default e
 SetTypeTheoryEnvironment[{TypeTheoryAxiom[PrimeCounting, Naturals -> Naturals, "Implementation" -> PrimePi]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 The function that computes it:
 
@@ -215,7 +215,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ### Overloads
 
@@ -228,7 +228,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 $f + g$ adds two polynomials, chosen by the types of $f$ and $g$:
 
@@ -252,7 +252,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Properties and Relations
 
@@ -276,7 +276,7 @@ primes = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The axioms the theorem rests on:
 
@@ -337,7 +337,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The theorem it declares:
 
@@ -361,7 +361,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 

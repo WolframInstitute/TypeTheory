@@ -169,7 +169,7 @@ SetTypeTheoryEnvironment["Prelude"];
 SetTypeTheoryEnvironment[{TypeTheoryAxiom[opaqueInv, Naturals -> Naturals]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Being an involution, $f(f(x)) = x$, is independent of the signature $f : \mathbb{N} \to \mathbb{N}$: the identity function satisfies it while the successor function refutes it:
 
@@ -188,7 +188,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 Both commutativity and associativity are certified independent via finite carrier models (such as 1-element and 2-element models over [Booleans]() or bounded naturals):
 
@@ -443,7 +443,7 @@ SetTypeTheoryEnvironment["Prelude"];
 SetTypeTheoryEnvironment[Join[TypeTheoryFormalize[triangular], TypeTheoryFormalize[total]]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The offline heuristic portfolio reads the equations of a recursive definition off it, $t(0) = 0$ and $t(m + 1) = t(m) + m + 1$, and proves Gauss's formula by induction with them:
 

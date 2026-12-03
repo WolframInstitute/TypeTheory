@@ -60,7 +60,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The type gives how many arguments each takes: `sum` takes two, or their sequence, and refuses one alone, while `curried` takes one and gives a function of the other:
 
@@ -279,7 +279,7 @@ rules = TypeTheoryFormalize[listed, "Meaning" -> "Rules"]
 SetTypeTheoryEnvironment[rules]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 Lengths, parts, sequences, heads and atoms are all definitions, so the kernel computes the rewriting. An expression with two arguments or more rewrites to the list of them, and one with fewer stays as it is; `listed` names nothing in the environment, so where an expression is expected it stands for itself:
 
@@ -326,4 +326,4 @@ TypeTheoryExpression[TypeTheoryTerm[{a, b} |-> a + 2 b]][3, 4]
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->

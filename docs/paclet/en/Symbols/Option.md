@@ -117,7 +117,7 @@ The first element of a list, if it has one, defined with the recursor of [List](
 SetTypeTheoryEnvironment[{TypeTheoryDefinition[FirstOfList, l |-> InductiveRecursor[List][Option[Naturals] &, "none", {x, rest, r} |-> "some"[x], l]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 The list of 5 and 7 has the first element 5:
 
@@ -141,7 +141,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -151,7 +151,7 @@ Subtraction that gives none instead of stopping at 0, by cases on the Boolean th
 SetTypeTheoryEnvironment[{TypeTheoryDefinition[CheckedSubtract, {m, n} |-> InductiveRecursor[Booleans][Option[Naturals] &, "none", "some"[m - n], Decide[n <= m]]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 7 less 3:
 
@@ -175,7 +175,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -190,7 +190,7 @@ SetTypeTheoryEnvironment[{TypeTheoryDefinition[LookupNumber, {key, l} |-> Induct
 ]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 The key 2 has the value 20:
 
@@ -214,7 +214,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Properties and Relations
 
@@ -290,7 +290,7 @@ Subtraction that gives none instead of stopping at 0:
 checked = TypeTheoryEnvironment[{TypeTheoryDefinition[CheckedSubtract, {m, n} |-> InductiveRecursor[Booleans][Option[Naturals] &, "none", "some"[m - n], Decide[n <= m]]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 [WeakHeadNormalForm]() computes as far as the constructor; the value inside is the difference of two literals, which the reduction computes as it builds it:
 

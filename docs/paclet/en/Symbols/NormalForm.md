@@ -45,7 +45,7 @@ The factorial, defined by the recursor of the natural numbers:
 factorials = TypeTheoryEnvironment[{TypeTheoryDefinition[FactorialOf, n |-> InductiveRecursor[Naturals][Naturals &, 1, {k, r} |-> (k + 1) r, n]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 The definition unfolds and the recursor computes on the literal, here the factorial of 20:
 
@@ -103,7 +103,7 @@ An axiom whose `"Implementation"` names the Wolfram Language function that compu
 SetTypeTheoryEnvironment[{TypeTheoryAxiom["primeCount", Naturals -> Naturals, "Implementation" -> PrimePi]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 It stays applied in a normal form, since the kernel never runs it:
 
@@ -127,7 +127,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -199,7 +199,7 @@ A theorem, which does not unfold:
 arithmetic = TypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Its proof stays a name:
 

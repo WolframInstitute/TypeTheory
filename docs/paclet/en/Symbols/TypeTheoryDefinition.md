@@ -39,7 +39,7 @@ Define doubling, and add it to the default environment:
 SetTypeTheoryEnvironment[{TypeTheoryDefinition[Double, n |-> n + n]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Compute with it:
 
@@ -71,7 +71,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -81,7 +81,7 @@ A definition by recursion, through the recursor of the natural numbers: the fact
 factorial = TypeTheoryEnvironment[{TypeTheoryDefinition[NaturalFactorial, n |-> InductiveRecursor[Naturals][Naturals &, 1, {k, r} |-> (k + 1) r, n]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 The factorial of 20:
 
@@ -99,7 +99,7 @@ A recursive definition and a theorem about it, each added to the default environ
 SetTypeTheoryEnvironment[{TypeTheoryDefinition[NaturalFactorial, n |-> InductiveRecursor[Naturals][Naturals &, 1, {k, r} |-> (k + 1) r, n]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Its recursion equation holds by computation, so reflexivity proves it for every $n$, in the environment the theorem goes into, and the kernel checks the theorem:
 
@@ -110,7 +110,7 @@ SetTypeTheoryEnvironment[{TypeTheoryTheorem[FactorialSuccessor, TypeTheoryProof[
 ]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The theorem:
 
@@ -126,7 +126,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -136,7 +136,7 @@ A predicate, the even numbers, defined by an existential statement and added to 
 SetTypeTheoryEnvironment[{TypeTheoryDefinition[EvenNumber, n |-> Exists[{k}, n == k + k]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Its type is that of a predicate on the natural numbers:
 
@@ -160,7 +160,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -173,7 +173,7 @@ quadrupled = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 Four times 5:
 
@@ -191,7 +191,7 @@ A definition on the integers, extending them by their name:
 distances = TypeTheoryEnvironment["Integers", {TypeTheoryDefinition[SquaredDistance, {Typed[x, Integers], Typed[y, Integers]} |-> (x - y)^2]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 376 constants -->
 
 Its type:
 
@@ -211,7 +211,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Its universe parameter `u` and implicit argument `A` show in its declaration:
 
@@ -243,7 +243,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -255,7 +255,7 @@ SetTypeTheoryEnvironment[{TypeTheoryDefinition[Composite,
 ]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Doubling after adding one, at 4:
 
@@ -280,7 +280,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Options
 
@@ -298,7 +298,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 280 constants -->
+<!-- => TypeTheoryEnvironment summary box: 281 constants -->
 
 The operation on two natural numbers finds the instance, and adds:
 
@@ -322,7 +322,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ### Coercion
 
@@ -334,7 +334,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 A Boolean added to a natural number is coerced:
 
@@ -366,7 +366,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ### Opaque
 
@@ -376,7 +376,7 @@ An opaque definition, whose value the kernel checks, added to the default enviro
 SetTypeTheoryEnvironment[{TypeTheoryDefinition[Secret, 42, "Opaque" -> True]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 It never unfolds, so it is not equal to its value:
 
@@ -400,7 +400,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ### Overloads
 
@@ -413,7 +413,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 A sum of two vectors is their addition, which shows as `+`:
 
@@ -437,7 +437,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ### UniverseParameters
 
@@ -459,7 +459,7 @@ Define doubling, and add it to the default environment:
 SetTypeTheoryEnvironment[{TypeTheoryDefinition[Double, n |-> n + n]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 A definition unfolds, so it is equal by computation to its value:
 
@@ -475,7 +475,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -580,7 +580,7 @@ monoids = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 280 constants -->
+<!-- => TypeTheoryEnvironment summary box: 281 constants -->
 
 The operation on two Booleans finds none:
 

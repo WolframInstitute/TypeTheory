@@ -61,7 +61,7 @@ Make the integers the default:
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 An integer written as a difference of numbers is the class of the pair, by computation:
 
@@ -77,7 +77,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -120,7 +120,7 @@ parity = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The classes of 1 and 7 are equal, since both numbers are odd by computation:
 
@@ -138,7 +138,7 @@ Make the integers the default:
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 The classes of $(2, 5)$ and $(3, 6)$ are equal, but not by computation:
 
@@ -154,7 +154,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 

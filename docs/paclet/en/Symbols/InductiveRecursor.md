@@ -122,7 +122,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 280 constants -->
+<!-- => TypeTheoryEnvironment summary box: 281 constants -->
 
 The type of the function says the length of its result:
 
@@ -146,7 +146,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ### Induction
 
@@ -218,7 +218,7 @@ roses = TypeTheoryEnvironment[{TypeTheoryInductiveType[Rose, TypeUniverse[1], {
 }]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 A tree nested in a list of trees has a recursor on the list as well, with the same motives and minor premises:
 
@@ -236,7 +236,7 @@ The sum $1 + 2 + \dots + n$, by recursion, added to the default environment:
 SetTypeTheoryEnvironment[{TypeTheoryDefinition[SumTo, n |-> InductiveRecursor[Naturals][Naturals &, 0, {k, r} |-> r + (k + 1), n]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 It computes in the kernel:
 
@@ -274,7 +274,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Properties and Relations
 

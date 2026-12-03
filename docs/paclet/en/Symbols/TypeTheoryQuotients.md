@@ -126,7 +126,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The class of 7 is odd:
 
@@ -158,7 +158,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 

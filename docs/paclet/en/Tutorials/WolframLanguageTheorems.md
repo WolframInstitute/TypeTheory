@@ -106,7 +106,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 [SameQ]() compares two natural numbers by deciding their equality, so every natural number is the same as itself, by the theorem applied to the reflexivity of equality:
 
@@ -149,7 +149,7 @@ paired[x_] := {x};
 SetTypeTheoryEnvironment[TypeTheoryFormalize[paired, "Meaning" -> "Rules"]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 Which rule applies is then a theorem about every call of that shape. Two arguments take the first rule:
 
@@ -240,7 +240,7 @@ TypeTheoryProof[ForAll[{Typed[l, {Expressions}]}, Length[Dimensions[l]] >= 1],
 SetTypeTheoryEnvironment["Machine"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 528 constants -->
+<!-- => TypeTheoryEnvironment summary box: 529 constants -->
 
 One function reads an entry of the rows a vector is partitioned into, another takes the first two parts of a vector. Each is given with its type as [FunctionCompile]() writes one, `"PackedArray"::["Integer64", 1]` for a vector of machine integers, and their definitions extend the default:
 
@@ -253,7 +253,7 @@ SetTypeTheoryEnvironment[Join[
 ]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 530 constants -->
+<!-- => TypeTheoryEnvironment summary box: 531 constants -->
 
 For every vector and every pair of indices, a count below 1 makes `entryOfRows` leave with [Failure]()`["Range", <||>]`, as [Partition]() does, whatever the rest would have done. The statement tests the count by `k[["integer"]]`, the integer the machine integer `k` holds. The proof unfolds the function and rewrites its [Partition]() with the machine library's theorem about a count below 1:
 
@@ -329,7 +329,7 @@ Loops over vectors and matrices are proved the same way, by induction on the rou
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Where the Tactics Stop
 

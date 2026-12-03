@@ -20,7 +20,7 @@ Type theory and set theory are two foundations of mathematics, and each can mode
 SetTypeTheoryEnvironment["ZFC"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 340 constants -->
+<!-- => TypeTheoryEnvironment summary box: 341 constants -->
 
 Its axioms are the prelude's:
 
@@ -139,7 +139,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 341 constants -->
+<!-- => TypeTheoryEnvironment summary box: 342 constants -->
 
 ```wl
 $TypeTheoryEnvironment["pairSingleton"]
@@ -220,4 +220,4 @@ Classes are the vocabulary of set.mm, the Metamath database of ZFC. [MetamathLin
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->

@@ -73,7 +73,7 @@ Add a theorem to the prelude, proved by computation:
 arithmetic = TypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 The declaration of the new constant:
 
@@ -91,7 +91,7 @@ A library environment by its name, here the integers:
 TypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 ---
 
@@ -106,7 +106,7 @@ squares = TypeTheoryEnvironment["Integers", {
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 376 constants -->
 
 The theorem it declares:
 
@@ -142,7 +142,7 @@ trees = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 280 constants -->
+<!-- => TypeTheoryEnvironment summary box: 281 constants -->
 
 A node over a leaf and a node of two leaves has five nodes:
 
@@ -160,7 +160,7 @@ A single declaration needs no list. Assume a natural number about which nothing 
 mystery = TypeTheoryEnvironment[TypeTheoryAxiom[Mystery, Naturals]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 [Append]() adds one declaration, here a theorem about the axiom that holds by computation:
 
@@ -168,7 +168,7 @@ mystery = TypeTheoryEnvironment[TypeTheoryAxiom[Mystery, Naturals]]
 Append[mystery, TypeTheoryTheorem[MysteryPlusZero, Mystery + 0 == Mystery, "equalityReflexivity"[Mystery]]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -219,7 +219,7 @@ The constructive environment, the prelude without its axioms and the Wolfram Lan
 constructive = TypeTheoryEnvironment["Constructive"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 157 constants -->
+<!-- => TypeTheoryEnvironment summary box: 158 constants -->
 
 It has no axioms:
 
@@ -239,7 +239,7 @@ TypeTheoryEnvironment["Constructive", {
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 158 constants -->
+<!-- => TypeTheoryEnvironment summary box: 159 constants -->
 
 ---
 
@@ -267,7 +267,7 @@ The rationals, which extend the integers:
 TypeTheoryEnvironment["Rationals"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 560 constants -->
+<!-- => TypeTheoryEnvironment summary box: 561 constants -->
 
 ---
 
@@ -307,7 +307,7 @@ How many constants of each kind the prelude has:
 Information[TypeTheoryEnvironment["Prelude"], "Kinds"]
 ```
 
-<!-- => <|"InductiveType" -> 27, "Constructor" -> 41, "Recursor" -> 28, "Definition" -> 81, "Quotient" -> 4, "Theorem" -> 72, "Axiom" -> 4|> -->
+<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 97, "Quotient" -> 4, "Theorem" -> 72, "Axiom" -> 4|> -->
 
 ---
 
@@ -357,13 +357,13 @@ The signature of an environment reads each theorem as an axiom of its statement,
 withAxiom = TypeTheoryEnvironment[{TypeTheoryAxiom["twoTwo", 2 + 2 == 4]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 ```wl
 withTheorem = TypeTheoryEnvironment[{TypeTheoryTheorem["twoTwo", 2 + 2 == 4, "equalityReflexivity"[4]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 They have the same signature, which [TypeTheorySignature]() also gives, so a development too large to check at once can be checked as its signature, and its proofs in environments cut from it in its order, each compared with it:
 
@@ -387,7 +387,7 @@ An environment with a theorem:
 arithmetic = TypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Save it in a file:
 
@@ -403,7 +403,7 @@ Read it back:
 saved = TypeTheoryEnvironment[file]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 It has the same declarations:
 
@@ -431,7 +431,7 @@ Rebuild the prelude from its declarations on the empty environment, checked at o
 TypeTheoryEnvironment[TypeTheoryEnvironment[], Normal[TypeTheoryEnvironment["Prelude"]], Method -> "Compiled"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -469,7 +469,7 @@ Add a theorem to the prelude:
 arithmetic = TypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Add an axiom to that environment:
 
@@ -477,7 +477,7 @@ Add an axiom to that environment:
 extended = Append[arithmetic, TypeTheoryAxiom[Origin, Naturals]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The new environment has the axiom:
 
@@ -523,7 +523,7 @@ Declarations without an environment extend the default one, here the integers fo
 Block[{$TypeTheoryEnvironment = "Integers"}, TypeTheoryEnvironment[{TypeTheoryDefinition[IntegerSquare, Typed[x, Integers] |-> x x]}]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 376 constants -->
 
 ---
 
@@ -533,7 +533,7 @@ Block[{$TypeTheoryEnvironment = "Integers"}, TypeTheoryEnvironment[{TypeTheoryDe
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 Extend the default with a definition, as [TypeTheoryEnvironment]() does, and make the result the default:
 
@@ -541,7 +541,7 @@ Extend the default with a definition, as [TypeTheoryEnvironment]() does, and mak
 SetTypeTheoryEnvironment[{TypeTheoryDefinition[IntegerSquare, Typed[x, Integers] |-> x x]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 376 constants -->
 
 The definition is a constant of the default:
 
@@ -557,7 +557,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -567,7 +567,7 @@ Add a theorem to the prelude:
 arithmetic = TypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 [Normal]() gives the declarations, which rebuild the environment on the empty one:
 

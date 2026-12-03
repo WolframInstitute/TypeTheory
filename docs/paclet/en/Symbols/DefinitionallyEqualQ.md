@@ -147,7 +147,7 @@ A definition of doubling:
 doubled = TypeTheoryEnvironment[TypeTheoryDefinition[Double, n |-> n + n]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 The constant unfolds to its value:
 
@@ -168,7 +168,7 @@ bits = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 280 constants -->
+<!-- => TypeTheoryEnvironment summary box: 281 constants -->
 
 Flipping twice gives the bit back; the term without an environment takes the other's:
 
@@ -207,7 +207,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The recursion computes, seven steps to `"false"`:
 
@@ -231,7 +231,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Properties and Relations
 
@@ -281,7 +281,7 @@ A definition of doubling:
 doubled = TypeTheoryEnvironment[TypeTheoryDefinition[Double, n |-> n + n]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 $k + k$ and $2 k$ are equal for every $k$, but neither computes for a variable:
 

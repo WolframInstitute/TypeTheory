@@ -93,7 +93,7 @@ A function defined by choice, added to the default environment: half of a number
 SetTypeTheoryEnvironment[{TypeTheoryDefinition[Half, {n, Typed[h, Exists[k |-> k + k == n]]} |-> ChosenWitness[h]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Its declaration:
 
@@ -120,7 +120,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Properties and Relations
 

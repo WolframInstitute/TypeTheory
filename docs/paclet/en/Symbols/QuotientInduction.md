@@ -41,7 +41,7 @@ Make the integers the default environment:
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 374 constants -->
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 To prove that negating an integer twice gives it back, it is enough to prove it for the class of every pair: `"Apply"[QuotientInduction]` leaves the premise of [QuotientInduction]() as the goal:
 
@@ -65,7 +65,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 

@@ -131,7 +131,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 [Decide]() finds it:
 
@@ -155,7 +155,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -165,7 +165,7 @@ A decidable proposition is true or false without the excluded middle. Make the c
 SetTypeTheoryEnvironment["Constructive"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 157 constants -->
+<!-- => TypeTheoryEnvironment summary box: 158 constants -->
 
 `"Cases"` on its decision:
 
@@ -197,7 +197,7 @@ The theorem it proves, added to the default:
 SetTypeTheoryEnvironment[{TypeTheoryTheorem[DecidableExcludedMiddle, proof]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 158 constants -->
+<!-- => TypeTheoryEnvironment summary box: 159 constants -->
 
 It rests on no axiom:
 
@@ -213,7 +213,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Properties and Relations
 

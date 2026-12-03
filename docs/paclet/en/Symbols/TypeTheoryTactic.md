@@ -1050,7 +1050,7 @@ The statement `h` applied to 3, and refuted by the decision of $\lnot(3^2 \le 2^
 proof["Term"]
 ```
 
-<!-- => (h ∶ ∀_n∶ℕ n^2 <= 2^n) ↦ decideSoundness[¬3^2 <= 2^3, notDecidable, equalityReflexivity[true], h[3]] -->
+<!-- => (h ∶ ∀_n∶ℕ n^2 <= 2^n) ↦ decideSoundness[¬3^2 <= 2^3, impliesDecidable ∶ Decidable[3^2 <= 2^3 ⇒ False], equalityReflexivity[true], h[3]] -->
 
 ---
 

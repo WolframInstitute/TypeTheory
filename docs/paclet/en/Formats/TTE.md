@@ -79,7 +79,7 @@ Import it back; the environment reads the file as queries need it:
 integers = Import[file, "TTE"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 374 constants, 144 theorems -->
+<!-- => TypeTheoryEnvironment summary box: 375 constants, 144 theorems -->
 
 It is the environment that was written, with the same content hash:
 

@@ -34,7 +34,7 @@ A theorem left open, with a citation, added to the default environment:
 SetTypeTheoryEnvironment[{TypeTheoryTheorem[AllZero, ForAll[{n}, n == 0], TypeTheoryHole["a claim left open"]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The environment has the hole, a constant before the theorem:
 
@@ -66,7 +66,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -89,7 +89,7 @@ partial = TypeTheoryEnvironment[{TypeTheoryTheorem[BothZero, ForAll[{n}, n + 0 =
     n |-> "andIntroduction"["equalityReflexivity"[n], TypeTheoryHole["zero plus n, by induction"]]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The hole states the part left, for every *n* in scope where it stands:
 
@@ -107,7 +107,7 @@ A hole with no annotation:
 later = TypeTheoryEnvironment[TypeTheoryTheorem[AdditionCommutes, ForAll[{m, n}, m + n == n + m], TypeTheoryHole[]]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 Its annotation is [None]():
 
@@ -138,7 +138,7 @@ The theorem declared with it, added to the default environment:
 SetTypeTheoryEnvironment[{TypeTheoryTheorem[BothCommute, proof]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 A constant for each hole, in the order of the proof:
 
@@ -162,7 +162,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ### Annotations
 
@@ -173,7 +173,7 @@ cited = TypeTheoryEnvironment[TypeTheoryTheorem[AdditionCommutes, ForAll[{m, n},
     TypeTheoryHole[<|"Citation" -> "Mathlib", "Mathlib" -> "Nat.add_comm"|>]]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The annotation, as it was given:
 
@@ -192,7 +192,7 @@ pell = TypeTheoryEnvironment[TypeTheoryTheorem[PellSolution, Exists[{x, y}, x^2 
     TypeTheoryHole[<|"Evaluation" -> HoldForm[FindInstance[x^2 - 61 y^2 == 1 && y > 0, {x, y}, PositiveIntegers]], "Value" -> {{x -> 1766319049, y -> 226153980}}|>]]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The evaluation and its value, kept held:
 
@@ -213,7 +213,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The theorem proved from it inherits its hole:
 
@@ -237,7 +237,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -250,7 +250,7 @@ assumed = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The theorem rests on the axiom:
 
@@ -268,7 +268,7 @@ A theorem left open, added to the default environment:
 SetTypeTheoryEnvironment[{TypeTheoryTheorem[AllZero, ForAll[{n}, n == 0], TypeTheoryHole["a claim left open"]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 A proof by tactics uses it as any other theorem, so a false claim left open proves false consequences:
 
@@ -284,7 +284,7 @@ The kinds of the constants count the hole:
 Information[$TypeTheoryEnvironment, "Kinds"]
 ```
 
-<!-- => <|"InductiveType" -> 27, "Constructor" -> 41, "Recursor" -> 28, "Definition" -> 81, "Quotient" -> 4, "Theorem" -> 73, "Axiom" -> 4, "Hole" -> 1|> -->
+<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 97, "Quotient" -> 4, "Theorem" -> 73, "Axiom" -> 4, "Hole" -> 1|> -->
 
 [TypeTheoryCheck]() checks the environment again, the hole as it would an axiom:
 
@@ -300,7 +300,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -310,7 +310,7 @@ A saved environment keeps the holes and their annotations:
 open = TypeTheoryEnvironment[{TypeTheoryTheorem[AllZero, ForAll[{n}, n == 0], TypeTheoryHole["a claim left open"]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 Save it and read it back:
 
@@ -319,7 +319,7 @@ file = Export[FileNameJoin[{$TemporaryDirectory, "open.wxf"}], open];
 saved = TypeTheoryEnvironment[file]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The annotation read back:
 

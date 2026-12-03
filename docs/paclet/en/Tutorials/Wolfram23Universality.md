@@ -34,7 +34,7 @@ Make the environment the default, so that the terms and queries below need not n
 SetTypeTheoryEnvironment["Wolfram23"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 1089 constants -->
+<!-- => TypeTheoryEnvironment summary box: 1090 constants -->
 
 [Information]() shows the constants it declares on top of the prelude, by kind:
 
@@ -42,7 +42,7 @@ SetTypeTheoryEnvironment["Wolfram23"]
 Information[$TypeTheoryEnvironment, "Kinds"]
 ```
 
-<!-- => <|"InductiveType" -> 55, "Constructor" -> 111, "Recursor" -> 56, "Definition" -> 314, "Quotient" -> 4, "Theorem" -> 545, "Axiom" -> 4|> -->
+<!-- => <|"InductiveType" -> 55, "Constructor" -> 111, "Recursor" -> 56, "Definition" -> 315, "Quotient" -> 4, "Theorem" -> 545, "Axiom" -> 4|> -->
 
 ## The Framework
 
@@ -1078,7 +1078,7 @@ That completes the formalization. Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Future Directions
 

@@ -186,4 +186,4 @@ Information[$TypeTheoryEnvironment, "Theorems"]
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->

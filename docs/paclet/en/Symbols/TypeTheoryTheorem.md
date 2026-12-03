@@ -34,7 +34,7 @@ A theorem proved by computation:
 arithmetic = TypeTheoryEnvironment[TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Its declaration:
 
@@ -66,7 +66,7 @@ The theorem it proves, which the kernel checks again:
 proved = TypeTheoryEnvironment[TypeTheoryTheorem[ZeroLeftIdentity, proof]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Its statement is what the proof proved:
 
@@ -111,7 +111,7 @@ squares = TypeTheoryEnvironment["Integers", {TypeTheoryTheorem[SquareOfSum, Type
 ]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 376 constants -->
 
 The theorem it declares:
 
@@ -131,7 +131,7 @@ proved = TypeTheoryEnvironment[TypeTheoryTheorem[ZeroLeftIdentity, TypeTheoryPro
 }]]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Applied to 7, it states $0 + 7 = 7$:
 
@@ -190,7 +190,7 @@ later = TypeTheoryEnvironment[TypeTheoryTheorem[AdditionCommutes, TypeTheoryProo
 ]]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 The environment holds a constant for the hole before the theorem:
 
@@ -218,7 +218,7 @@ A theorem with a citation:
 cited = TypeTheoryEnvironment[TypeTheoryTheorem[OnePlusOne, 1 + 1 == 2, "equalityReflexivity"[2], "Annotation" -> "Principia Mathematica, *54.43"]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 The annotation, as it was given:
 
@@ -236,7 +236,7 @@ A theorem proved by tactics:
 zeroRight = TypeTheoryEnvironment[TypeTheoryTheorem[ZeroRight, TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n + 0 == n], {"Introduce"[n], "Ring"}]]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Its declaration keeps the tactics:
 
@@ -277,7 +277,7 @@ A theorem never unfolds. The prelude with a theorem proved by computation, made 
 SetTypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 The theorem computes to itself, not to its proof:
 
@@ -309,7 +309,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 
@@ -323,7 +323,7 @@ squares = TypeTheoryEnvironment["Integers", {TypeTheoryTheorem[SquareOfSum, Type
 ]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 376 constants -->
 
 The axiom it rests on:
 

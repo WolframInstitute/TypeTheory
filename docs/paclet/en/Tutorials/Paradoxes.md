@@ -33,7 +33,7 @@ curry = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 The proof rests on the three axioms:
 
@@ -77,7 +77,7 @@ choice = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 The transitivity joins the two equations only because their middle terms, the choices from the two proofs, are equal by proof irrelevance. The proof rests on the choice and its two equations:
 
@@ -116,7 +116,7 @@ loops = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 ```wl
 TypeTheoryAxiomClosure[TypeTheoryTerm[LoopParadox, loops]]
@@ -147,7 +147,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 The paradox needs a type $U$ into which every set of sets of $U$ packs and out of which it unpacks again: `"girardTau"` packs and `"girardSigma"` unpacks. In a universe that does not contain itself no such type exists, as the sets of sets of $U$ are in a larger universe than $U$:
 
@@ -166,7 +166,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 284 constants -->
+<!-- => TypeTheoryEnvironment summary box: 285 constants -->
 
 By `"beta"`, unpacking what packed `S` holds of a set `s` exactly when `S` holds of the set of the `x` whose unpacking repacks into `s`, in both directions:
 
@@ -193,7 +193,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 287 constants -->
+<!-- => TypeTheoryEnvironment summary box: 288 constants -->
 
 `"girardOmega"` is the set of the sets `q` that hold of every `x` whose unpacking contains `q`, and `"girardDelta"` says of a set of sets that every set it contains holds of its packing. `"girardOmega"` has that property, and the set of the `y` whose unpacking lacks it then gives the contradiction, as the collection of all well-founded sets would be one and not one:
 
@@ -228,7 +228,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 291 constants -->
+<!-- => TypeTheoryEnvironment summary box: 292 constants -->
 
 The proof of `False` rests on nothing but the four axioms that put a product over Type into Type:
 
@@ -246,7 +246,7 @@ Prop may quantify over itself, as the Church booleans on the page of [TypeUniver
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## A Registration That Lies
 
@@ -259,7 +259,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 On literals the kernel computes the greatest common divisor, 1, and on a variable it unfolds the definition, which gives the variable:
 
@@ -279,7 +279,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 The proof rests on no axiom, but on the registration, which [TypeTheoryAxiomClosure]() names as one:
 
@@ -297,7 +297,7 @@ The kernel checks an addition, and the other operations with defining equations,
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## Rewrite Rules and Univalence
 

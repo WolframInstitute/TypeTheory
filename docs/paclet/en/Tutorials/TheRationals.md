@@ -20,7 +20,7 @@ RelatedTutorials: [TheIntegers, ThePrelude, InstancesAndCoercions]
 SetTypeTheoryEnvironment["Rationals"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 560 constants -->
+<!-- => TypeTheoryEnvironment summary box: 561 constants -->
 
 [Rationals]() is the quotient of pairs by a relation, and shows as ℚ:
 
@@ -238,4 +238,4 @@ TypeTheoryType[{x, y} |-> "rationalDistributivity"[1/2, x, y]]
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->

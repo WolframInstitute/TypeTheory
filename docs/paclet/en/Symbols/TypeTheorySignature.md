@@ -61,13 +61,13 @@ A theorem and an axiom of the same statement:
 signatureTheorem = TypeTheoryEnvironment[{TypeTheoryTheorem["twoTwo", 2 + 2 == 4, "equalityReflexivity"[4]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 ```wl
 signatureAxiom = TypeTheoryEnvironment[{TypeTheoryAxiom["twoTwo", 2 + 2 == 4]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 They have the same hash, as the proof of the theorem is left out:
 
@@ -124,7 +124,7 @@ A statement-only file of an environment has its signature. An environment with a
 signatureTwoTwo = TypeTheoryEnvironment[{TypeTheoryTheorem["twoTwo", 2 + 2 == 4, "equalityReflexivity"[4]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Its statement-only file, which leaves the proof out:
 

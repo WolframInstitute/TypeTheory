@@ -139,7 +139,7 @@ The prelude with an identity function for the elements of a type of any universe
 SetTypeTheoryEnvironment[{TypeTheoryDefinition[PolymorphicIdentity, {Typed[A, TypeUniverse[u]], Typed[x, A]} |-> x]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
 
 Its declaration:
 
@@ -179,7 +179,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ---
 

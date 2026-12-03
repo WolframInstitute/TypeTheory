@@ -20,7 +20,7 @@ The prelude has inductive types, with their constructors and recursors, definiti
 Information[TypeTheoryEnvironment["Prelude"], "Kinds"]
 ```
 
-<!-- => <|"InductiveType" -> 27, "Constructor" -> 41, "Recursor" -> 28, "Definition" -> 81, "Quotient" -> 4, "Theorem" -> 72, "Axiom" -> 4|> -->
+<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 97, "Quotient" -> 4, "Theorem" -> 72, "Axiom" -> 4|> -->
 
 It is read when the paclet loads from a file saved with the paclet, whose declarations the kernel checked when it was saved, under the rules of the calculus of inductive constructions, [TypeTheoryRules](). Three of its constants are axioms, assumed and not proved:
 
@@ -420,7 +420,7 @@ TypeTheoryType[Typed[p, TypeUniverse[0]] |-> InductiveRecursor[Or][
 SetTypeTheoryEnvironment["Constructive"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 157 constants -->
+<!-- => TypeTheoryEnvironment summary box: 158 constants -->
 
 It has no axioms:
 
@@ -444,7 +444,7 @@ Whatever is proved in it uses no axiom. Other axioms can be assumed there with [
 SetTypeTheoryEnvironment[{TypeTheoryAxiom["excludedMiddle", ForAll[{p}, p || !p]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 158 constants -->
+<!-- => TypeTheoryEnvironment summary box: 159 constants -->
 
 Its one axiom:
 
@@ -460,7 +460,7 @@ The rest of this tutorial is in the prelude, so make it the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 275 constants -->
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
 ## What the Prelude Does Not Have Yet
 
