@@ -111,6 +111,14 @@ TypeTheoryType[Typed[n, Integers] |-> If[n == 0, 1, 2], "Integers"]
 
 <!-- => ℤ → ℕ -->
 
+Any argument that decides such a type waits in the same way where a later argument of that type fails it. In `If[n >= 3, n - 3, -1]` of a natural number $n$, the first branch decides $\mathbb{N}$, which $-1$ fails; elaborated once more, $-1$ decides $\mathbb{Z}$ and $n - 3$ is coerced to it:
+
+```wl
+TypeTheoryType[Typed[n, NonNegativeIntegers] |-> If[n >= 3, n - 3, -1], "Integers"]
+```
+
+<!-- => ℕ → ℤ -->
+
 An implicit argument can be given all the same, by its name or in its place. Vectors are lists indexed by their length, and `"push"` takes the type of the elements and the length of the rest implicitly. The examples below use them, so add them to the default environment:
 
 ```wl

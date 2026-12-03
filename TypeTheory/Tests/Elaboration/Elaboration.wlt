@@ -827,3 +827,33 @@ VerificationTest[
 	},
 	TestID -> "A-literal-waits-for-the-argument-that-decides-its-type"
 ]
+
+(* an argument that decided an implicit type a later argument fails waits for it where reading in order fails, and is
+   coerced to the type the later one decides: If[n >= 3, n - 3, -1] and n == -1 of a natural n elaborate at ℤ, and
+   Abs[n - 3] of a natural n, the If on the sign of n - 3, is read as a definition with Wolfram's values; branches of
+   one type keep it, and a branch that fits no type is still refused *)
+VerificationTest[
+	With[{integers = TypeTheoryEnvironment["Integers"]},
+		{
+			TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, If[n >= 3, n - 3, -1]], integers]] === TypeTheoryTerm[NonNegativeIntegers -> Integers, integers],
+			TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, n == -1], integers]] === TypeTheoryTerm[NonNegativeIntegers -> TypeUniverse[0], integers],
+			TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, If[n == 0, 1, n]], integers]] === TypeTheoryTerm[NonNegativeIntegers -> NonNegativeIntegers, integers],
+			FailureQ[TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, If[n >= 3, n - 3, "a"]], integers]]],
+			Block[{distanceFromThree, numbers = TypeTheoryEnvironment["NumberTheory"]},
+				distanceFromThree[n_Integer?NonNegative] := Abs[n - 3];
+				If[ PacletFind["Wolfram/KernelCompiler"] === {},
+					True,
+					With[{read = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[distanceFromThree, numbers]]},
+						{
+							TypeTheoryType[TypeTheoryTerm[distanceFromThree, read]] === TypeTheoryTerm[NonNegativeIntegers -> Integers, read],
+							Table[With[{n = n}, TypeTheoryExpression[NormalForm[TypeTheoryTerm[distanceFromThree[n], read]]]], {n, 0, 7}] === Table[distanceFromThree[n], {n, 0, 7}]
+						}
+					]
+				]
+			]
+		}
+	],
+	{True, True, True, True, True | {True, True}},
+	SameTest -> MatchQ,
+	TestID -> "An-argument-waits-for-a-later-one-that-decides-the-integers"
+]

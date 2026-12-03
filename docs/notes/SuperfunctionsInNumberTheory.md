@@ -842,6 +842,7 @@ and the negated guards of the definitions before it in a chain. `differenceBound
 difference, as `Not[n - 3 <= 0]` in `Max[n - 3, 0]`. Anywhere else the difference is `"integerSubtraction"[a, b]`,
 and the reading fails with "Form" where the environment does not declare it (`$integerDifferences`). On wl-build4
 `fiveAway`, `gap` (still ℕ → ℕ → ℕ), `below`, `countdown`, `stepDown` (`n - 2` under `Not[n <= 1]`), `clipped`
-and Pascal's rule compute as Wolfram does. `Abs[n - 3]` of a natural `n` is an axiom now: its If has a natural first
-branch and an integer second, and elaboration types an If by its first branch. Lifting the first branch is
-elaboration's to do (TypeTheory's `Elaboration.wl`).
+and Pascal's rule compute as Wolfram does. `Abs[n - 3]` of a natural `n`, whose If has a natural first branch and an
+integer second, is a definition ℕ → ℤ with Wolfram's values: where a later argument fails the type an earlier one
+decided, elaboration is done once more with the earlier one waiting (`withWaitingArguments` in `Elaboration.wl`), so
+the second branch decides ℤ and the first is coerced to it.
