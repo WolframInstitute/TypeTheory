@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
-(* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial and
-   GCD, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+(* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD
+   and DivisorSigma, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -309,6 +309,18 @@ VerificationTest[
 	},
 	{ConstantArray[{}, 4], {True}, {True}, {"Proved", "Proved"}, True},
 	TestID -> "Factorial-and-GCD-are-definitions-whose-equations-are-theorems"
+]
+
+(* DivisorSigma[k, n], the sum of the k-th powers of the divisors of n, decides Wolfram's value at a positive n, and is
+   0 at 0, where Wolfram leaves it unevaluated, by "divisorSigmaZero" *)
+VerificationTest[
+	{
+		Union[Flatten[Table[With[{k = k, n = n, value = DivisorSigma[k, n]}, decidedValue[DivisorSigma[k, n] == value]], {k, 0, 2}, {n, {1, 2, 6, 7, 12, 28}}]]],
+		TypeTheoryProof[ForAll[{Typed[k, NonNegativeIntegers]}, DivisorSigma[k, 0] == 0], numbers, {"Exact"["divisorSigmaZero"]}]["Goals"],
+		decidedValue[DivisorSigma[1, 0] == 0]
+	},
+	{{True}, {}, True},
+	TestID -> "DivisorSigma-is-the-sum-of-the-powers-of-the-divisors-and-0-at-0"
 ]
 
 (* GCD divides both its arguments and every common divisor divides it, theorems with the divisibility of natural numbers

@@ -562,7 +562,7 @@ NormalForm[TypeTheoryTerm[divisorCount[12], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 6 -->
 
-So are the sums and products of ranges, [Total]()`[Range[n]]`, `Plus @@ Range[n]` and `Times @@ Range[n]`, read as [Sum]() and [Product](), and the divisors of a positive number summed with [Total]() or counted with [Length](), or [DivisorSigma]()`[k, n]`, read as sums over $1 \le d \le n$ of the $d$ that divide $n$. The divisors of 12 sum to 28:
+So are the sums and products of ranges, [Total]()`[Range[n]]`, `Plus @@ Range[n]` and `Times @@ Range[n]`, read as [Sum]() and [Product](), and the divisors of a positive number summed with [Total]() or counted with [Length](), or [DivisorSigma]()`[k, n]`, read as calls of the environment's `DivisorSigma`, the sum of $d^k$ over the divisors $d$ of $n$. The divisors of 12 sum to 28:
 
 ```wl
 divisorSumOf[n_Integer?Positive] := Total[Divisors[n]];

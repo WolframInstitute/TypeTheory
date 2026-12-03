@@ -1068,3 +1068,17 @@ wl-build4 at 0.4 CPUs the root and the square test read in 1.7 and 1.5 s, their 
 16, 17, 99, 100 and 10000 by `Decide` in 0.1 to 0.5 s each; trial division up to the root reads as the proposition
 whose bound is the loop, which `Decide` does not take by an instance, as no quantified proposition of a constant is.
 Left: `IntegerQ[Sqrt[n - a^2]]` inside a quantifier over `a <= Floor[Sqrt[n]]`, natural only under the bound.
+
+Divisor sums as a library constant. Each reading of `Total[Divisors[n]]`, `Length[Divisors[n]]` or `DivisorSigma[k, n]`
+wrote its own `Sum` over `1 <= d <= n`, so two readings of σ were two terms, and a theorem about one said nothing about
+the other. `"NumberTheory"` now defines `DivisorSigma : ℕ → ℕ → ℕ`, the recursion on the candidates that adds `(d +
+1)^k` where `"equal"[Mod[n, d + 1], 0]`, and the readings call it: `divisorSumByDivisors` reads as `Function[{Typed[n,
+Subtype[...n > 0]]}, DivisorSigma[1, n[["n"]]]]`. This is the first step of making the readings compatible with mathlib,
+which the user asked for (2026-12-03): a bridge can map one constant onto its counterpart, where it could map no sum
+written inline. At 0 the sum is over no divisors and is 0 (`"divisorSigmaZero"`), a value Wolfram does not have, so a
+call reads only where `n` is known positive (`positiveExpressionQ`: a name tested `Positive`, or a sum of natural
+numbers with a positive one, as `n + 1`); any other `DivisorSigma` is given the compiler inactive and refused with its
+reason, and `k` may be any natural expression. On wl-build4 at 0.4 CPUs, `Decide` gave Wolfram's value for 15 library
+values (`k <= 2`, `n` in 1, 6, 7, 12, 28) in 1.5 s, six forms read in 0.01 to 0.54 s, their 32 values Wolfram's,
+`perfectNumberQ[n_Integer?Positive] := DivisorSigma[1, n] == 2 n` decides 6 and 28 perfect and 12 not, and
+`DivisorSigma[1, n]` of an `n_Integer?NonNegative` is an axiom whose annotation says why.

@@ -1078,10 +1078,11 @@ VerificationTest[
 
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
-   n, Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[2, n], the sums over 1 <= d <= n of the d that divide
-   n; each computes as Wolfram does. Divisors of an n not known positive stay, since Divisors[0] does not evaluate *)
+   n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of
+   the library's DivisorSigma; each computes as Wolfram does. Divisors of an n not known positive stay, since
+   Divisors[0] does not evaluate, and DivisorSigma of one is not read, since the library's is 0 at 0 *)
 VerificationTest[
-	Block[{triangularByApply, factorialByApply, triangularByTotal, squaresByApply, divisorSumByDivisors, divisorCountByDivisors, divisorSquaresBySigma, divisorSumOfInteger, numbers = TypeTheoryEnvironment["NumberTheory"]},
+	Block[{triangularByApply, factorialByApply, triangularByTotal, squaresByApply, divisorSumByDivisors, divisorCountByDivisors, divisorSquaresBySigma, sigmaOfSuccessor, divisorSumOfInteger, sigmaOfNatural, numbers = TypeTheoryEnvironment["NumberTheory"]},
 		triangularByApply[n_Integer?NonNegative] := Plus @@ Range[n];
 		factorialByApply[n_Integer?NonNegative] := Times @@ Range[n];
 		triangularByTotal[n_Integer?NonNegative] := Total[Range[n]];
@@ -1089,10 +1090,12 @@ VerificationTest[
 		divisorSumByDivisors[n_Integer?Positive] := Total[Divisors[n]];
 		divisorCountByDivisors[n_Integer?Positive] := Length[Divisors[n]];
 		divisorSquaresBySigma[n_Integer?Positive] := DivisorSigma[2, n];
+		sigmaOfSuccessor[n_Integer?NonNegative] := DivisorSigma[1, n + 1];
 		divisorSumOfInteger[n_Integer] := Total[Divisors[n]];
+		sigmaOfNatural[n_Integer?NonNegative] := DivisorSigma[1, n];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
-			With[{symbols = {triangularByApply, factorialByApply, triangularByTotal, squaresByApply, divisorSumByDivisors, divisorCountByDivisors, divisorSquaresBySigma}},
+			With[{symbols = {triangularByApply, factorialByApply, triangularByTotal, squaresByApply, divisorSumByDivisors, divisorCountByDivisors, divisorSquaresBySigma, sigmaOfSuccessor}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
 					{
 						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
@@ -1104,13 +1107,15 @@ VerificationTest[
 								]]]
 							]
 						],
-						! FreeQ[WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[WolframInstitute`TypeTheory`PackageScope`definitionStatements[divisorSumOfInteger]], Divisors]
+						! FreeQ[WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[WolframInstitute`TypeTheory`PackageScope`definitionStatements[divisorSumOfInteger]], Divisors],
+						Map[Function[read, ! FreeQ[Last[read], DivisorSigma]], Take[reads, -4]],
+						Replace[TypeTheoryFormalize[sigmaOfNatural, numbers], {{___, TypeTheoryAxiom[___, "Annotation" -> annotation_, ___]} :> Lookup[annotation, "NotRead"], other_ :> other}]
 					}
 				]
 			]
 		]
 	],
-	True | {{True, True, True, True, True, True, True}, True, True},
+	True | {{True, True, True, True, True, True, True, True}, True, True, {True, True, True, True}, "Call"},
 	SameTest -> MatchQ,
 	TestID -> "Sums-and-products-of-ranges-and-divisors-read-as-Sum-and-Product"
 ]

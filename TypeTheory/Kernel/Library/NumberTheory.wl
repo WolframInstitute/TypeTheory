@@ -24,6 +24,9 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                "binomialDiagonal", "binomialOne" and "binomialAbsorption", (k + 1) C(n + 1, k + 1) == (n + 1) C(n, k)
 	Factorial       Factorial[n] of a natural number, by its recursion, its rules "factorialZero" and
 	                "factorialSuccessor" holding by computation, and "factorialPositive", 1 <= n!
+	DivisorSigma    DivisorSigma[k, n] of natural numbers, the sum of d^k over the divisors d of n, by recursion on the
+	                candidates 1 <= d <= n; Wolfram's value at a positive n, and 0 at n = 0, "divisorSigmaZero", where
+	                Wolfram leaves it unevaluated
 	GCD             GCD[a, b] of natural numbers, by Euclid's algorithm with "gcdFuel"[k, a, b], its steps at most k, at
 	                k = b + 1, as TypeTheoryFormalize reads the algorithm; "gcdFuelAgree", any two fuels above b give the
 	                same value, and the algorithm's equations "gcdZero", GCD[a, 0] == a, and "gcdStep",
@@ -241,6 +244,22 @@ $numberTheoryDeclarations = {
 		ForAll[{Typed[n, NonNegativeIntegers]}, 1 <= Factorial[n]],
 		{"Introduce"[n], "Induction"[n], "Change"[1 <= 1], "LinearArithmetic", "Introduce"[j, ih], "Rewrite"["factorialSuccessor"[j]], "NonlinearArithmetic"}
 	],
+
+	(* The sum of the k-th powers of the divisors of n, by recursion on the candidates 1 <= d <= n: at d + 1 the sum so far
+	   gains (d + 1)^k where d + 1 divides n, decided by its remainder. Its value at a positive n is Wolfram's; at 0, where
+	   Wolfram leaves DivisorSigma unevaluated, the sum is empty and 0, "divisorSigmaZero" *)
+	TypeTheoryDefinition[DivisorSigma, Typed[
+		Function[{Typed[k, NonNegativeIntegers], Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[d, NonNegativeIntegers], Typed[s, NonNegativeIntegers]},
+				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], s, s + (d + 1)^k, "equal"[Mod[n, d + 1], 0]]
+			],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	numberTheoryTheorem["divisorSigmaZero", ForAll[{Typed[k, NonNegativeIntegers]}, DivisorSigma[k, 0] == 0], {"Introduce"[k], "Reflexivity"}],
 
 	(* Division with remainder. The remainder and the quotient recur on the dividend, the divisor s fixed, and branch on
 	   whether the remainder's successor is s: at k + 1 the remainder returns to 0 and the quotient counts one more, or

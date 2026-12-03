@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as sums over 1 <= d <= n of the d that divide n; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as Newton's loop, and IntegerQ[Sqrt[e]] as whether its square is e; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as Newton's loop, and IntegerQ[Sqrt[e]] as whether its square is e; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -179,7 +179,7 @@ $idiom = HoldPattern[
 	Boole[_] | Floor[Times[_, Power[_, -1]]] | Ceiling[Times[_, Power[_Integer, -1]]] | Total[Table[_, _List]] |
 		Length[Select[Range[__], _Function]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]] |
 		Total[Range[__]] | Apply[Plus | Times, Range[__] | Table[_, _List]] |
-		(Total | Length)[Divisors[_Symbol]] | Apply[Plus, Divisors[_Symbol]] | DivisorSigma[_Integer, _Symbol] |
+		(Total | Length)[Divisors[_]] | Apply[Plus, Divisors[_]] | DivisorSigma[_, _] |
 		(Total | Length | First | Last | Max)[IntegerDigits[_] | IntegerDigits[_, _Integer]] | Apply[Plus | Times, IntegerDigits[_] | IntegerDigits[_, _Integer]] |
 		FromDigits[Reverse[IntegerDigits[_]]] | FromDigits[Reverse[IntegerDigits[_, _Integer]], _Integer] |
 		(IntegerReverse | IntegerLength | IntegerExponent)[_] | (IntegerReverse | IntegerLength | IntegerExponent)[_, _Integer] |
@@ -202,12 +202,16 @@ idiomRewritten[HoldComplete[Apply[Times, Table[body_, iterator_List]]], _] := Ho
 idiomRewritten[HoldComplete[Total[Range[bounds__]] | Apply[Plus, Range[bounds__]]], _] := rangeOperation[Sum, HoldComplete[bounds]]
 idiomRewritten[HoldComplete[Apply[Times, Range[bounds__]]], _] := rangeOperation[Product, HoldComplete[bounds]]
 (* the sum of the k-th powers of the divisors of a positive n, Total[Divisors[n]] or Plus @@ Divisors[n] for k = 1,
-   Length[Divisors[n]] for k = 0, and DivisorSigma[k, n] of a natural number k, as the Sum over 1 <= d <= n of the
-   powers of the d that divide n; an n not known positive stays, since Divisors[0] does not evaluate *)
-idiomRewritten[HoldComplete[Total[Divisors[n_Symbol]] | Apply[Plus, Divisors[n_Symbol]]], _] /; MemberQ[$positiveNames, HoldComplete[n]] :=
-	divisorPowerSum[HoldComplete[n], 1]
-idiomRewritten[HoldComplete[Length[Divisors[n_Symbol]]], _] /; MemberQ[$positiveNames, HoldComplete[n]] := divisorPowerSum[HoldComplete[n], 0]
-idiomRewritten[HoldComplete[DivisorSigma[power_Integer?NonNegative, n_Symbol]], _] /; MemberQ[$positiveNames, HoldComplete[n]] := divisorPowerSum[HoldComplete[n], power]
+   Length[Divisors[n]] for k = 0, and DivisorSigma[k, n] of a natural number k, as DivisorSigma[k, n], the library's
+   sum over the divisors. Its value at 0 is 0, where Wolfram leaves DivisorSigma unevaluated: DivisorSigma of a k not
+   known natural or an n not known positive is given the compiler inactive, and not read, and Divisors of such an n
+   stays, since Divisors[0] does not evaluate either *)
+idiomRewritten[HoldComplete[Total[Divisors[number_]] | Apply[Plus, Divisors[number_]]], _] /; positiveExpressionQ[HoldComplete[number]] :=
+	HoldComplete[DivisorSigma[1, number]]
+idiomRewritten[HoldComplete[Length[Divisors[number_]]], _] /; positiveExpressionQ[HoldComplete[number]] := HoldComplete[DivisorSigma[0, number]]
+idiomRewritten[held : HoldComplete[DivisorSigma[power_, number_]], _] /; naturalExpressionQ[HoldComplete[power], $naturalNames] && positiveExpressionQ[HoldComplete[number]] :=
+	held
+idiomRewritten[HoldComplete[DivisorSigma[arguments__]], _] := HoldComplete[Inactive[DivisorSigma][arguments]]
 (* the digits of a natural number e in a base b, a literal of at least 2 and 10 where none is given, by the loop that
    takes them from the last, While[m > 0, ...; m = Quotient[m, b]], which ends as m decreases (digitLoop):
    Total[IntegerDigits[e, b]] and Plus @@ IntegerDigits[e, b] are the sum of the digits, Times @@ their product, 0 at 0,
@@ -572,13 +576,19 @@ neighborDivisors[HoldComplete[x_]] := {{HoldComplete[x - 1], 2}, {HoldComplete[x
 (* Sum or Product over a range of the elements themselves, the iterator a symbol of its own *)
 rangeOperation[operation_, HoldComplete[bounds__]] := With[{element = Unique[rangeElement]}, HoldComplete[operation[element, {element, bounds}]]]
 
-(* the Sum over 1 <= d <= n of d^power where d divides n and 0 where it does not, d a symbol of its own *)
-divisorPowerSum[HoldComplete[n_Symbol], power_Integer] := With[{divisor = Unique[divisorElement]},
-	Replace[
-		Switch[power, 0, HoldComplete[1], 1, HoldComplete[divisor], _, HoldComplete[divisor^power]],
-		HoldComplete[term_] :> HoldComplete[Sum[If[Divisible[n, divisor], term, 0], {divisor, 1, n}]]
-	]
-]
+(* whether a held Wolfram Language expression is a positive integer where the statement's names that take positive and
+   natural numbers are: a positive literal, such a name, a sum of natural numbers one of which is positive, a product of
+   positive ones, and a power of one to a natural literal *)
+positiveExpressionQ[held_HoldComplete] := Replace[held, {
+	HoldComplete[number_Integer] :> number > 0,
+	HoldComplete[name_Symbol] :> MemberQ[$positiveNames, HoldComplete[name]],
+	HoldComplete[Plus[arguments__]] :> With[{parts = heldParts[HoldComplete[arguments]]},
+		AllTrue[parts, Function[argument, naturalExpressionQ[argument, $naturalNames]]] && AnyTrue[parts, positiveExpressionQ]
+	],
+	HoldComplete[Times[arguments__]] :> AllTrue[heldParts[HoldComplete[arguments]], positiveExpressionQ],
+	HoldComplete[Power[base_, _Integer?NonNegative]] :> positiveExpressionQ[HoldComplete[base]],
+	_ -> False
+}]
 
 (* the held parts of a held sequence, each in HoldComplete *)
 heldParts[held_HoldComplete] := Apply[List, Map[HoldComplete, held]]
@@ -2655,6 +2665,11 @@ translatedCore[coreForm["CallDynamic"][head_, {name_, arguments__}], locals_] /;
 			_ :> Throw[notRead["Form", "Its body has a loop whose reading is not at hand."], untranslatable]
 		}
 	]
+(* DivisorSigma[k, n] of a k not known natural or an n not known positive, which the reading gives the compiler
+   inactive: the library's DivisorSigma takes natural numbers, and its value at 0 is 0, where Wolfram leaves it
+   unevaluated *)
+translatedCore[coreForm["CallDynamic"][head_, _], _] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[DivisorSigma]], ___]] :=
+	Throw[notRead["Call", "It calls DivisorSigma[k, n] of a k not known natural or an n not known positive, where the library's DivisorSigma is not Wolfram's."], untranslatable]
 translatedCore[form_, _] := Throw[notRead["Form", "Its body has " <> formDescription[form] <> ", which the reading does not translate."], untranslatable]
 
 (* the rules that write each pattern variable of an interpreted expression as its local translates, n as the binder n
