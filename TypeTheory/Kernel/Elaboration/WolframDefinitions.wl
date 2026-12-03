@@ -2842,6 +2842,8 @@ appliedPredicate[coreForm["Interpret"][HoldComplete[Function[body_]], bindings_L
 	{HoldComplete[rangeElement], ReplaceAll[ReplaceAll[HoldComplete[body], interpretedSubstitutions[bindings, locals]], Slot[1] -> rangeElement]}
 appliedPredicate[coreForm["Global"][name_String], locals_, _] :=
 	{HoldComplete[rangeElement], translatedCore[coreForm["Call"][name, {coreForm["Local"]["rangeElement"]}], Append[locals, "rangeElement" -> HoldComplete[rangeElement]]]}
+(* a predicate that names no local, as Function[d, d >= 1 || d == 1], the compiler quotes rather than interprets *)
+appliedPredicate[coreForm["Quote"][held_HoldComplete], locals_, quantifier_String] := appliedPredicate[coreForm["Interpret"][held, {}], locals, quantifier]
 appliedPredicate[_, _, quantifier_String] := Throw[notRead["Form", "Its body has " <> quantifier <> " of a predicate that is no function of one variable."], untranslatable]
 
 (* The iteration's recursion, InductiveRecursor at the count of a step of iterationIndex and iteratedValue, the value

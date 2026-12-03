@@ -536,16 +536,18 @@ VerificationTest[
 
 (* AllTrue, AnyTrue and NoneTrue of a predicate over a Range, which the compiler lowers to a loop, read as the
    propositions that every, some or no number of the range has it: a pure function's variable names the quantifier's,
-   a function's name is called, the numbers are natural where the range and the predicate are, and a Range with a step
-   or a list that is no Range is not read *)
+   a function's name is called, the numbers are natural where the range and the predicate are, a predicate that names
+   no local reads as one that does, and a Range with a step or a list that is no Range is not read *)
 VerificationTest[
-	Block[{trialPrimeQ, squareQ, noSmallFactorQ, positivesQ, steppedQ, listedQ, integers = TypeTheoryEnvironment["Integers"]},
+	Block[{trialPrimeQ, squareQ, noSmallFactorQ, positivesQ, steppedQ, listedQ, closedQ, closedSlotQ, integers = TypeTheoryEnvironment["Integers"]},
 		trialPrimeQ[n_Integer] := n > 1 && AllTrue[Range[2, n - 1], Function[d, Mod[n, d] != 0]];
 		squareQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], #^2 == n &];
 		noSmallFactorQ[n_Integer] := NoneTrue[Range[2, 5], Function[{d}, Mod[n, d] == 0]];
 		positivesQ[l_Integer] := AllTrue[Range[l], Positive];
 		steppedQ[n_Integer] := AllTrue[Range[0, n, 2], EvenQ];
 		listedQ[n_Integer] := AllTrue[{1, 2, n}, Function[d, d > 0]];
+		closedQ[l_Integer] := AllTrue[Range[l], Function[d, d >= 1 || d == 1]];
+		closedSlotQ[l_Integer] := NoneTrue[Range[l], # < 1 &];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
 			{
@@ -554,11 +556,13 @@ VerificationTest[
 				TypeTheoryFormalize[noSmallFactorQ, integers] === {TypeTheoryDefinition[noSmallFactorQ, Function[{Typed[n, Integers]}, ForAll[{Typed[d, Integers]}, Implies[2 <= d && d <= 5, ! Mod[n, d] == 0]]]]},
 				MatchQ[TypeTheoryFormalize[positivesQ, integers], {TypeTheoryDefinition[positivesQ, Function[{Typed[l, Integers]}, ForAll[{Typed[k_, Integers]}, Implies[1 <= k_ && k_ <= l, k_ > 0]]]]}],
 				MatchQ[TypeTheoryFormalize[steppedQ, integers], {___, TypeTheoryAxiom[steppedQ, __, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}],
-				MatchQ[TypeTheoryFormalize[listedQ, integers], {___, TypeTheoryAxiom[listedQ, __, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}]
+				MatchQ[TypeTheoryFormalize[listedQ, integers], {___, TypeTheoryAxiom[listedQ, __, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}],
+				MatchQ[TypeTheoryFormalize[closedQ, integers], {TypeTheoryDefinition[closedQ, Function[{Typed[l, Integers]}, ForAll[{Typed[d, _]}, Implies[1 <= d && d <= l, d >= 1 || d == 1]]]]}],
+				MatchQ[TypeTheoryFormalize[closedSlotQ, integers], {TypeTheoryDefinition[closedSlotQ, Function[{Typed[l, Integers]}, ForAll[{Typed[k_, _]}, Implies[1 <= k_ && k_ <= l, ! k_ < 1]]]]}]
 			}
 		]
 	],
-	True | {True, True, True, True, True, True},
+	True | {True, True, True, True, True, True, True, True},
 	SameTest -> MatchQ,
 	TestID -> "AllTrue-AnyTrue-and-NoneTrue-over-a-Range-read-as-quantified-propositions"
 ]
@@ -1133,14 +1137,16 @@ VerificationTest[
    and positive ones from a positive bound, so that the idioms of divisors and of the square root read inside them: the
    sums of DivisorSigma[1, k] and of the number of divisors over 1 <= k <= n and of Floor[Sqrt[k]] over 0 <= k <= n,
    each as Wolfram computes it. DivisorSigma of an iterator from 0 is refused, and so is DivisorSigma of an iterator
-   named as an argument of the left side *)
+   named as an argument of the left side. The variable of a predicate over Range[n] is positive too, in a predicate that
+   names no local, which the compiler quotes *)
 VerificationTest[
-	Block[{sigmaSummatory, divisorCountSummatory, rootSummatory, sigmaFromZero, shadowedIterator, numbers = TypeTheoryEnvironment["NumberTheory"]},
+	Block[{sigmaSummatory, divisorCountSummatory, rootSummatory, sigmaFromZero, shadowedIterator, sigmaAboveItself, numbers = TypeTheoryEnvironment["NumberTheory"]},
 		sigmaSummatory[n_Integer?NonNegative] := Sum[DivisorSigma[1, k], {k, 1, n}];
 		divisorCountSummatory[n_Integer?NonNegative] := Sum[Length[Divisors[k]], {k, n}];
 		rootSummatory[n_Integer?NonNegative] := Sum[Floor[Sqrt[k]], {k, 0, n}];
 		sigmaFromZero[n_Integer?NonNegative] := Sum[DivisorSigma[1, k], {k, 0, n}];
 		shadowedIterator[k_Integer?NonNegative] := Sum[DivisorSigma[1, k], {k, 1, 3}];
+		sigmaAboveItself[n_Integer?Positive] := AllTrue[Range[n], Function[d, DivisorSigma[1, d] >= d + 1 || d == 1]];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
 			With[{symbols = {sigmaSummatory, divisorCountSummatory, rootSummatory}},
@@ -1158,13 +1164,14 @@ VerificationTest[
 						Map[
 							Function[symbol, Replace[TypeTheoryFormalize[symbol, numbers], {{___, TypeTheoryAxiom[___, "Annotation" -> annotation_, ___]} :> Lookup[annotation, "NotRead"], other_ :> other}]],
 							{sigmaFromZero, shadowedIterator}
-						]
+						],
+						MatchQ[Last[TypeTheoryFormalize[sigmaAboveItself, numbers]], _TypeTheoryDefinition]
 					}
 				]
 			]
 		]
 	],
-	True | {{True, True, True}, True, {"Call", "Call"}},
+	True | {{True, True, True}, True, {"Call", "Call"}, True},
 	SameTest -> MatchQ,
 	TestID -> "Idioms-of-an-iterator-read-inside-sums-from-its-lower-bound"
 ]
