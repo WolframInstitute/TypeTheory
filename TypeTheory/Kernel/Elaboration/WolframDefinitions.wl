@@ -118,11 +118,16 @@ lowerDefinitions[HoldComplete[symbol_Symbol]] := Replace[loadKernelCompiler[], {
 	failure_Failure :> failure
 }]
 
-(* the statements with AllTrue, AnyTrue and NoneTrue over a Range inactive: the compiler lowers each to a loop, and leaves
-   the inactive one to the evaluator as it leaves Sum, so that the reading sees the quantifier *)
+(* the statements with AllTrue, AnyTrue and NoneTrue over a Range inactive, and Nest[f, x, n] and Fold[f, x, Range[...]]:
+   the compiler lowers each to a loop, and leaves the inactive one to the evaluator as it leaves Sum, so that the reading
+   sees the quantifier or the iteration *)
 rangeQuantifiersInactive[statements_List] := ReplaceAll[
 	statements,
-	(quantifier : AllTrue | AnyTrue | NoneTrue)[range_Range, predicate_] :> Inactive[quantifier][range, predicate]
+	{
+		(quantifier : AllTrue | AnyTrue | NoneTrue)[range_Range, predicate_] :> Inactive[quantifier][range, predicate],
+		HoldPattern[Nest[function_, initial_, count_]] :> Inactive[Nest][function, initial, count],
+		HoldPattern[Fold[function_, initial_, range_Range]] :> Inactive[Fold][function, initial, range]
+	}
 ]
 
 (* The statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom
@@ -1965,6 +1970,11 @@ translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[bo
    natural number where l, m and the predicate's other variables are and nothing subtracts, and an integer otherwise *)
 translatedCore[coreForm["CallDynamic"][head_, arguments : {_, _}], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[AllTrue | AnyTrue | NoneTrue]], ___]] :=
 	rangeQuantifier[levelStripped[head], Map[levelStripped, arguments], locals]
+(* Nest[f, x, n], which the reading gives the compiler inactive, is the recursion on n whose value at 0 is x and at k + 1
+   is f of the value at k; Fold[f, x, Range[n]] the recursion whose value at k + 1 is f of the value at k and of k + 1,
+   the element it folds in, or of k for Range[0, n], whose n + 1 elements start at 0 *)
+translatedCore[coreForm["CallDynamic"][head_, arguments : {_, _, _}], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[Nest | Fold]], ___]] :=
+	iteration[levelStripped[head], Map[levelStripped, arguments], locals]
 translatedCore[form_, _] := Throw[notRead["Form", "Its body has " <> formDescription[form] <> ", which the reading does not translate."], untranslatable]
 
 (* the rules that write each pattern variable of an interpreted expression as its local translates, n as the binder n
@@ -2081,6 +2091,81 @@ appliedPredicate[coreForm["Interpret"][HoldComplete[Function[body_]], bindings_L
 appliedPredicate[coreForm["Global"][name_String], locals_, _] :=
 	{HoldComplete[rangeElement], translatedCore[coreForm["Call"][name, {coreForm["Local"]["rangeElement"]}], Append[locals, "rangeElement" -> HoldComplete[rangeElement]]]}
 appliedPredicate[_, _, quantifier_String] := Throw[notRead["Form", "Its body has " <> quantifier <> " of a predicate that is no function of one variable."], untranslatable]
+
+(* The iteration's recursion, InductiveRecursor at the count of a step of iterationIndex and iteratedValue, the value
+   before it. Its values are natural numbers where the initial value is one, and the step is one where the value
+   before it is, and else integers; a count that is no natural number is not read *)
+iteration[coreForm["Interpret"][HoldComplete[Inactive[Nest]], ___], {function_, initial_, count_}, locals_] := Replace[
+	appliedFunction[function, locals, 1, "Nest"],
+	{{variable_HoldComplete}, body_HoldComplete} :>
+		iteratedApplication["Nest", translatedCore[initial, locals], translatedCore[count, locals], substitutedBody[body, {variable -> HoldComplete[iteratedValue]}]]
+]
+iteration[coreForm["Interpret"][HoldComplete[Inactive[Fold]], ___], {function_, initial_, coreForm["Call"]["System`Range", bounds : {_} | {_, _}]}, locals_] := Replace[
+	{appliedFunction[function, locals, 2, "Fold"], Map[Function[bound, translatedCore[bound, locals]], bounds]},
+	{
+		{{{value_HoldComplete, element_HoldComplete}, body_HoldComplete}, {upper_HoldComplete} | {HoldComplete[1], upper_HoldComplete}} :>
+			iteratedApplication["Fold", translatedCore[initial, locals], upper, substitutedBody[body, {value -> HoldComplete[iteratedValue], element -> HoldComplete[iterationIndex + 1]}]],
+		{{{value_HoldComplete, element_HoldComplete}, body_HoldComplete}, {HoldComplete[0], HoldComplete[upper_]}} :>
+			iteratedApplication["Fold", translatedCore[initial, locals], HoldComplete[upper + 1], substitutedBody[body, {value -> HoldComplete[iteratedValue], element -> HoldComplete[iterationIndex]}]],
+		_ :> Throw[notRead["Form", "Its body has a Fold over a Range that starts at neither 0 nor 1."], untranslatable]
+	}
+]
+iteration[coreForm["Interpret"][HoldComplete[Inactive[operation_]], ___], _, _] :=
+	Throw[notRead["Form", "Its body has a " <> SymbolName[operation] <> " that is not over a Range."], untranslatable]
+
+iteratedApplication[name_String, start_HoldComplete, bound_HoldComplete, step_HoldComplete] := (
+	If[ ! naturalTermQ[bound, HoldComplete[iteratedValue]],
+		Throw[notRead["Form", "Its body has a " <> name <> " whose count is no natural number."], untranslatable]
+	];
+	Scan[Function[call, Sow[call, untranslatedCall]], calledHeads[step]];
+	Replace[
+		{
+			start,
+			step,
+			bound,
+			If[ naturalTermQ[start, HoldComplete[iteratedValue]] && naturalTermQ[ReplaceAll[step, HoldPattern[iterationIndex] -> 0], HoldComplete[iteratedValue]],
+				HoldComplete[NonNegativeIntegers],
+				HoldComplete[Integers]
+			]
+		},
+		{HoldComplete[first_], HoldComplete[next_], HoldComplete[count_], HoldComplete[type_]} :> HoldComplete[InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[iterationNumber, NonNegativeIntegers]}, type],
+			first,
+			Function[{Typed[iterationIndex, NonNegativeIntegers], Typed[iteratedValue, type]}, next],
+			count
+		]]
+	]
+)
+
+(* the body with each variable written as the term given for it, which nothing evaluates *)
+substitutedBody[body_HoldComplete, substitutions_List] := ReplaceAll[
+	body,
+	Map[Function[substitution, Replace[substitution, (HoldComplete[variable_] -> HoldComplete[term_]) :> (HoldPattern[variable] :> term)]], substitutions]
+]
+
+(* {{HoldComplete[x1], ...}, HoldComplete[body]}, a function of a number of variables applied to them:
+   Function[{x1, ...}, body], closed (Quote) or with the values of its locals (Interpret), a pure function with #1, #2
+   at iteratedValue and iterationElement, and a function's name f, as the call f[iteratedValue, ...] reads *)
+appliedFunction[coreForm["Quote"][held_HoldComplete], locals_, arity_Integer, name_String] := appliedFunction[coreForm["Interpret"][held, {}], locals, arity, name]
+appliedFunction[coreForm["Interpret"][HoldComplete[Function[variable_Symbol, body_]], bindings_List, ___], locals_, 1, _] :=
+	appliedFunction[coreForm["Interpret"][HoldComplete[Function[{variable}, body]], bindings], locals, 1, ""]
+appliedFunction[coreForm["Interpret"][HoldComplete[Function[variables : {__Symbol}, body_]], bindings_List, ___], locals_, arity_Integer, _] /; Length[Unevaluated[variables]] === arity := With[
+	{names = Map[HoldComplete, Unevaluated[variables]]},
+	{names, ReplaceAll[HoldComplete[body], Select[interpretedSubstitutions[bindings, locals], Function[rule, ! MemberQ[Map[Function[held, Replace[held, HoldComplete[symbol_] :> HoldPattern[symbol]]], names], First[rule]]]]]}
+]
+appliedFunction[coreForm["Interpret"][HoldComplete[Function[body_]], bindings_List, ___], locals_, arity_Integer, _] /; FreeQ[HoldComplete[body], Function] := {
+	Take[{HoldComplete[iteratedValue], HoldComplete[iterationElement]}, arity],
+	ReplaceAll[ReplaceAll[HoldComplete[body], interpretedSubstitutions[bindings, locals]], {Slot[1] -> iteratedValue, Slot[2] -> iterationElement}]
+}
+appliedFunction[coreForm["Global"][name : _String | _Symbol], locals_, arity_Integer, _] := With[
+	{callee = Replace[name, symbol_Symbol :> Context[symbol] <> SymbolName[symbol]], names = Take[{"iteratedValue", "iterationElement"}, arity]},
+	{
+		Take[{HoldComplete[iteratedValue], HoldComplete[iterationElement]}, arity],
+		translatedCore[coreForm["Call"][callee, Map[coreForm["Local"], names]], Join[locals, AssociationThread[names, Take[{HoldComplete[iteratedValue], HoldComplete[iterationElement]}, arity]]]]
+	}
+]
+appliedFunction[_, _, arity_Integer, name_String] :=
+	Throw[notRead["Form", "Its body has a " <> name <> " of a function that is no function of " <> If[arity === 1, "one variable", "two variables"] <> "."], untranslatable]
 
 rangeProposition[quantifier_, HoldComplete[k_], HoldComplete[type_], HoldComplete[l_], HoldComplete[m_], HoldComplete[body_]] := Replace[quantifier, {
 	AllTrue :> HoldComplete[ForAll[{Typed[k, type]}, Implies[l <= k && k <= m, body]]],

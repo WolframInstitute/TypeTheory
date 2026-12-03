@@ -779,3 +779,34 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Idioms-of-counting-and-rounding-read-as-the-sums-and-quotients-they-equal"
 ]
+
+(* Nest[f, x, n] is the recursion on n of f from x, and Fold[f, x, Range[n]] the one that folds in 1, ..., n, or 0, ..., n
+   for Range[0, n]; f is a named or a pure function or a name, as Times. Each computes as Wolfram does, of the natural
+   numbers where its parts are and else of the integers; a Fold over a Range from 2 is not read *)
+VerificationTest[
+	Block[{powerByNest, mersenneByNest, factorialByFold, squaresByFold, triangleFromZero, productFromTwo, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		powerByNest[a_Integer, n_Integer?NonNegative] := Nest[Function[x, a x], 1, n];
+		mersenneByNest[n_Integer?NonNegative] := Nest[2 # + 1 &, 0, n];
+		factorialByFold[n_Integer?NonNegative] := Fold[Times, 1, Range[n]];
+		squaresByFold[n_Integer?NonNegative] := Fold[Function[{acc, k}, acc + k^2], 0, Range[n]];
+		triangleFromZero[n_Integer?NonNegative] := Fold[#1 + #2 &, 0, Range[0, n]];
+		productFromTwo[n_Integer?NonNegative] := Fold[Times, 1, Range[2, n]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {powerByNest, mersenneByNest, factorialByFold, squaresByFold, triangleFromZero}]},
+				With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+					{
+						Map[Function[declarations, MatchQ[Last[declarations], _TypeTheoryDefinition]], reads],
+						MatchQ[TypeTheoryType[TypeTheoryTerm[powerByNest, read]], TypeTheoryTerm[HoldPattern[Integers -> NonNegativeIntegers -> Integers], _]],
+						NormalForm[TypeTheoryTerm[If[powerByNest[-2, 3] == -8, 1, 0], read]] === TypeTheoryTerm[1, read],
+						Map[Function[symbol, With[{value = symbol[5]}, NormalForm[TypeTheoryTerm[symbol[5], read]] === TypeTheoryTerm[value, read]]], {mersenneByNest, factorialByFold, squaresByFold, triangleFromZero}],
+						MatchQ[TypeTheoryFormalize[productFromTwo, numbers], {___, TypeTheoryAxiom[productFromTwo, __, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True, True}, True, True, {True, True, True, True}, True},
+	SameTest -> MatchQ,
+	TestID -> "Nest-and-Fold-over-a-Range-read-as-recursions"
+]

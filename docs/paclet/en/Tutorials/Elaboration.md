@@ -553,6 +553,15 @@ NormalForm[TypeTheoryTerm[divisorCount[12], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 6 -->
 
+[Nest]() of a function $n$ times, and [Fold]() of a function over `Range[n]`, are recursions on $n$. The product of $1, \ldots, 5$ folded with [Times]() is $5! = 120$:
+
+```wl
+productByFold[n_Integer?NonNegative] := Fold[Times, 1, Range[n]];
+NormalForm[TypeTheoryTerm[productByFold[5], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[productByFold, "NumberTheory"]]]]
+```
+
+<!-- => 120 -->
+
 That ends the examples on the integers. Make the prelude the default again:
 
 ```wl

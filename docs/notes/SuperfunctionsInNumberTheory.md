@@ -910,6 +910,17 @@ round were not read. `Boole`, `Floor` and `Ceiling` have no meaning in the envir
 named by a fresh symbol. The idioms are replaced as written (`HoldPattern[Verbatim[...]]`), since `Count`'s argument
 is a pattern itself. The divisor counts by `Boole`, `Select` and `Count`, Euler's totient by `Boole`, halving by
 `Floor` and `Ceiling`, sums by `Total[Table[...]]`, and the binary length by `Floor[n/2]`, read through fuel, compute
-as Wolfram does: 13 of the 22, the survey with those two forms added, read on wl-build4. Left: `Nest` and `Fold` (recursions the compiler lowers to loops), loops in `Module`, `IntegerDigits`,
+as Wolfram does: 13 of the 22, the survey with those two forms added, read on wl-build4. Left: `Nest` and `Fold` (recursions the compiler lowers to loops, read since; below), loops in `Module`, `IntegerDigits`,
 `PrimeQ` without a `Decidable` instance in a sum, `n/2` under `EvenQ` (exact only by a proof), and a recursion on one
 clause `n_Integer?Positive` whose conditions leave 0 to none (`oddPart`, the 2-adic valuation).
+
+Nest and Fold. `rangeQuantifiersInactive` gives the compiler `Nest[f, x, n]` and `Fold[f, x, Range[...]]` inactive
+(their rules under `HoldPattern`: `Fold[f_, x_, range_Range]` evaluated folds over the pattern itself), and
+`iteration` reads the inactive call as `InductiveRecursor` at the count, of a step of `iterationIndex` and
+`iteratedValue`: `f` of the value for `Nest`, `f` of the value and of `k + 1` for `Fold` over `Range[n]` or
+`Range[1, n]`, and of `k` with count `n + 1` over `Range[0, n]`. `appliedFunction` reads `f` of one or two variables:
+`Function` closed (`Quote`) or of locals (`Interpret`), a pure function with `#1` and `#2`, or a name (`Global`, a
+symbol here, as `Times`). The values are natural numbers where the initial value and the step are, and integers
+otherwise. On wl-build4 `Nest[Function[x, a x], 1, n]` of an integer `a` is `ℤ → ℕ → ℤ`, and `Nest[2 # + 1 &, 0, n]`,
+`Fold[Times, 1, Range[n]]`, `Fold[Function[{acc, k}, acc + k^2], 0, Range[n]]` and `Fold[#1 + #2 &, 0, Range[0, n]]`
+compute as Wolfram does; a `Fold` over `Range[2, n]` is "Form".
