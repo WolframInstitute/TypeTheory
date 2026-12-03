@@ -221,7 +221,9 @@ throughConclusion[steps_Association] := Replace[FirstPosition[Keys[steps], {"Con
 }]
 
 replayed[_, _, $Aborted] := replayFailure[$replayProver["Name"] <> " finds no proof in " <> ToString[$replayProver["TimeConstraint"]] <> " seconds"]
-replayed[_, _, failure_Failure] := replayFailure[$replayProver["Name"] <> " finds no proof: " <> ToString[Replace[Quiet[failure["Message"]], Except[_String] -> First[failure]]]]
+(* the prover's message ends no sentence: the tactic's message does *)
+replayed[_, _, failure_Failure] := replayFailure[$replayProver["Name"] <> " finds no proof: " <>
+	StringDelete[ToString[Replace[Quiet[failure["Message"]], Except[_String] -> First[failure]]], "." ~~ EndOfString]]
 replayed[_, _, other_] := replayFailure[$replayProver["Name"] <> " finds no proof, and gives " <> ToString[Short[other, 2]]]
 
 statementSides[HoldForm[Equal[left_, right_]]] := {left, right}
