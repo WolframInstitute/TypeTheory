@@ -207,6 +207,7 @@ exact equality `Names[[pos]] === name`.
 
 - **`Meta`** (WXF Association, SHA-256 verified against `header.metaSha256` on open):
   `"Format" -> "TypeTheoryEnvironment"`, `"FormatVersion" -> 3`, `"TypeTheoryVersion"`, `"KernelHash"`,
+  `"SoundnessEpoch"` (absent in files written before epochs, which read by `"KernelHash"` in `$legacyKernelHashes`),
   `"Host"`, `"Rules"`, `"Base"`, `"NaturalNumbers"`, `"RewriteRuleIndex"`, `"OverloadIndex"`,
   `"KindCounts"`, `"BlockSizes"` (`<|"RecordDir" -> ..., "NameBucket" -> ..., "Cubical" -> ...|>`),
   `"Hash"` (identical to Format 2 `environmentContentHash[env]`).

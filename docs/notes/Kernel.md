@@ -347,12 +347,37 @@ recursor's rule forged in a store or in a saved file is refused.
 **Reading a file without a check.** A saved file records `$kernelHash`, the hash of the trusted sources, listed once in
 `$trustedSources` (Checking/SavedEnvironments.wl): Terms/CoreTerms.wl and every file of Checking, the kernel and
 everything that decides what is accepted, the save and load format among them. The library, the tactics, elaboration
-and display are outside it: a changed lemma or tactic keeps saved environments readable, and a changed trusted source
-refuses them until they are read with `"Check" -> True`. So what only reads or shows what the kernel keeps lives outside Checking, which code that stays trusted never calls: the properties of terms, declarations, an environment's constants and rules (`object[property]`, `Information[object, property]`, Terms/Properties.wl), the summary boxes of environments and rules (Terms/Formatting.wl) and proof trees (Proofs/ProofTrees.wl); a term's "AxiomClosure" and "Holes", which audit it, `rules[setting]`, which the kernel reads, and `TypeTheoryExpression`, which `NormalForm` reads axioms' arguments with, stay. Changing a property or a display then leaves saved environments readable. A file also records the content hash of the base it was saved
+and display are outside it. The hash names the kernel for the record and gates nothing: a file also records
+`$soundnessEpoch`, and a kernel reads without a check the files of its own epoch, whatever kernel of the epoch wrote
+them. A file written before files recorded their epoch is of the epoch its kernel has in `$legacyKernelHashes`:
+481509d2 (0.65.0 to 0.72.0) and a3ac13e2 (from 0.73.0), both epoch 1. A file of another epoch, or of a kernel the list
+does not know, is refused until it is read with `"Check" -> True`.
+
+The epoch moves only when a file of the old epoch can no longer be taken on the old kernel's word, and then every
+saved file is checked again:
+
+- (a) Acceptance: a fix of a soundness bug, or a stricter rule, after which the old kernel may have accepted what this
+  one refuses.
+- (b) Representation: a change in what the records a file stores mean, its terms, recursor rules and indices. A change
+  of the format's schema moves `$formatVersion` instead.
+
+An edit of a trusted source that does neither (a wording, a signature's shape, a display, the loader's speed) moves no
+epoch, and every hosted file stays readable: RH's, grh-lean's and Mathlib's archives are not checked again for it.
+Every commit to a trusted source states in review whether it moves the epoch ("epoch: unchanged" or "epoch: bumped"),
+and a test pins the epoch and the list. The epoch is no signature, as the hash never was: a forged file can claim
+this epoch as easily as it could claim this kernel's hash, so the rule below, that only a file this checker wrote is
+read without a check, is unchanged. The library environments the release saves are read only by the kernel and the
+sources that saved them, by `$kernelHash` and `$pacletSourcesHash`, the hash of every source of the Kernel directory,
+whatever the epoch: the release saves them all again.
+
+Code outside the trusted sources moves neither the hash nor the epoch, so what only reads or shows what the kernel keeps lives outside Checking, which code that stays trusted never calls: the properties of terms, declarations, an environment's constants and rules (`object[property]`, `Information[object, property]`, Terms/Properties.wl), the summary boxes of environments and rules (Terms/Formatting.wl) and proof trees (Proofs/ProofTrees.wl); a term's "AxiomClosure" and "Holes", which audit it, `rules[setting]`, which the kernel reads, and `TypeTheoryExpression`, which `NormalForm` reads axioms' arguments with, stay. Changing a property or a display then leaves saved environments readable. A file also records the content hash of the base it was saved
 over, a hash of the base's declarations, and reading compares it with the base's hash now, so a file over a base whose
-declarations changed is refused in the same way. The tests (Tests/Checking/SavedEnvironments.wlt): every file of
+declarations changed is refused in the same way. The tests (Tests/Checking/SavedEnvironments.wlt and LazyEnvironments.wlt): every file of
 Checking is in the list, and nothing of the library, the proofs or elaboration; the kernel hash is the one made from
-those files; a file whose recorded base hash differs reads only with a check.
+those files; a file whose recorded base hash differs reads only with a check; a file of this epoch saved by another
+kernel reads without one, as do files saved before epochs by 481509d2 and a3ac13e2, and the statement-only files cut
+from them; a file of another epoch, or of an unknown kernel before epochs, reads only with a check; a forged file of
+this epoch is caught; a saved library changed under the same kernel is built again.
 
 **The content hash and the kept table.** A record's hash is a fingerprint of its terms' structure: each row of a
 term's table gets four residues modulo primes below 2^31, a Horner sum of its code and its parts, a part that is a row

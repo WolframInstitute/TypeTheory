@@ -433,6 +433,7 @@ tteMetaQ[meta_Association, header_Association] := And[
 	meta["Format"] === "TypeTheoryEnvironment",
 	meta["FormatVersion"] === 3,
 	StringQ[meta["KernelHash"]],
+	savedEpochQ[meta],
 	rulesQ[meta["Rules"]],
 	MatchQ[meta["Base"], None | KeyValuePattern[{"Name" -> _String, "Hash" -> _String}]],
 	inertQ[meta["NaturalNumbers"], 1],
@@ -526,13 +527,7 @@ loadTTEEnvironment[file_String, check_] := Module[
 	If[ ! AssociationQ[sectionDir],
 		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {file}]
 	];
-	If[ meta["KernelHash"] =!= $kernelHash && ! TrueQ[check],
-		kernelFailure[
-			"SavedByAnotherKernel",
-			"`1` was saved by TypeTheory `2`, whose kernel differs from this one; read it with \"Check\" -> True to check its `3` constants again.",
-			{file, Lookup[meta, "TypeTheoryVersion", "unknown"], header["ConstantCount"]}
-		]
-	];
+	requireSoundnessEpoch[file, meta, header["ConstantCount"], check];
 	loadBase = Replace[meta["Base"], {None :> emptyEnvironmentOf[meta["Rules"]], KeyValuePattern["Name" -> name_String] :> TypeTheoryEnvironment[name]}];
 	If[ ! environmentQ[loadBase] || environmentRules[loadBase] =!= meta["Rules"],
 		kernelFailure["SavedEnvironmentBase", "`1` extends the environment `2`, which this TypeTheory does not have.", {file, Lookup[Replace[meta["Base"], Except[_Association] -> <||>], "Name", None]}]
@@ -1531,6 +1526,7 @@ saveTTEEnvironment[file_String, environment : TypeTheoryEnvironment[store_Symbol
 			"FormatVersion" -> 3,
 			"TypeTheoryVersion" -> PacletObject[File[$pacletDirectory]]["Version"],
 			"KernelHash" -> $kernelHash,
+			"SoundnessEpoch" -> $soundnessEpoch,
 			"Host" -> <|"VersionNumber" -> $VersionNumber, "ReleaseNumber" -> $ReleaseNumber, "Version" -> $Version|>,
 			"Rules" -> environmentRules[environment],
 			"Base" -> Replace[saveBase, {None -> None, {name_, baseEnv_} :> <|"Name" -> name, "Hash" -> environmentContentHash[baseEnv]|>}],
@@ -2168,6 +2164,7 @@ closeTTEWriter[writer_Symbol] := catchKernelFailure @ Module[
 			"FormatVersion" -> 3,
 			"TypeTheoryVersion" -> PacletObject[File[$pacletDirectory]]["Version"],
 			"KernelHash" -> $kernelHash,
+			"SoundnessEpoch" -> $soundnessEpoch,
 			"Host" -> <|"VersionNumber" -> $VersionNumber, "ReleaseNumber" -> $ReleaseNumber, "Version" -> $Version|>,
 			"Rules" -> writer["Rules"],
 			"Base" -> Replace[baseEnv, {None -> None, env_ :> <|"Name" -> First[env]["LibraryName"], "Hash" -> environmentContentHash[env]|>}],

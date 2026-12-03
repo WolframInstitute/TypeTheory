@@ -21,7 +21,7 @@ TTE is the file format of TypeTheory's environments: one file holds an environme
 - A file has a header, its metadata, an index of the names in two levels, and blocks of terms. Statements and values are in blocks of their own and proofs in blocks at the end, so a file of statements alone can be cut from one with proofs.
 - Every block has a SHA-256 digest in a manifest that the header binds. A block is checked when it is first read, and a file whose header or blocks have changed is refused.
 - Reading is lazy: opening a file reads its header and indexes, and a constant's terms are read when a query needs them.
-- A file records the kernel of the TypeTheory that wrote it. A TypeTheory whose kernel differs reads it only with `"Check" -> True`, which checks every declaration again, so a saved environment is never taken on another kernel's word.
+- A file records the kernel of the TypeTheory that wrote it and the kernel's soundness epoch. A TypeTheory of the same epoch reads it without a check, so a file stays readable across releases. The epoch moves only when a release fixes a soundness bug or changes what saved records mean; a TypeTheory of another epoch reads the file only with `"Check" -> True`, which checks every declaration again.
 - An environment's content hash, <code>[Information]()[*env*, "Hash"]</code>, does not depend on the format that holds it.
 - The converters are the code of <code>[TypeTheoryEnvironment]()[[File]()["file.tte"]]</code> and of <code>[Export]()["file.tte", *env*]</code>; the format is another door to it.
 
@@ -46,7 +46,7 @@ TTE is the file format of TypeTheory's environments: one file holds an environme
 
 Import takes:
 
-| "Check" | False | whether to check every declaration again, as a file that a TypeTheory with another kernel wrote needs |
+| "Check" | False | whether to check every declaration again, as a file that a TypeTheory of another soundness epoch wrote needs |
 |---|---|---|
 
 Export takes:

@@ -12,7 +12,11 @@ records beyond the largest library environment it extends, its base, which it na
 	"Format"              "TypeTheoryEnvironment"
 	"FormatVersion"       2, or 1 for an environment with a cubical system, whose table is "Nodes"
 	"TypeTheoryVersion"   the version of the paclet that wrote the file
-	"KernelHash"          SHA-256 of the paclet's version and kernel sources: a file reads fast only into the kernel that wrote it
+	"KernelHash"          $kernelHash, the SHA-256 of the save format's version and the trusted sources, for the record
+	"SoundnessEpoch"      $soundnessEpoch of the kernel that wrote it: a file reads without a check into a kernel of the same
+	                      epoch, and one written before epochs, without the key, by its "KernelHash" in $legacyKernelHashes
+	"PacletSourcesHash"   SHA-256 of every source of the paclet's Kernel directory: a library environment the release saved
+	                      is read only by the sources that wrote it
 	"Host"                <|"VersionNumber", "ReleaseNumber", "Version"|> of the session that wrote it, for the record
 	"Rules"               the TypeTheoryRules
 	"Base"                None, or <|"Name" -> name, "Hash" -> content hash|> of the library environment it extends
@@ -36,7 +40,7 @@ records beyond the largest library environment it extends, its base, which it na
 
 Reading a file is a convenience, not a check: its records are taken as the file has them.
 TypeTheoryEnvironment[File[...], "Check" -> True] reads the file and then replays every declaration with
-TypeTheoryCheck, as lean4checker replays an environment, and it is how to read a file another kernel wrote. The
+TypeTheoryCheck, as lean4checker replays an environment, and it is how to read a file of another soundness epoch. The
 file is read held, with BinaryDeserialize[bytes, HoldComplete], and nothing in it evaluates before it is checked:
 every symbol it holds outside HoldComplete and HoldForm, keys included, must be one of those a saved environment is
 written with, its packed integer arrays aside, and then every row must name earlier rows only, every name must be a
@@ -45,8 +49,8 @@ code a file carries can run. A WXF file of "FormatVersion" 2 is one of tables: t
 and their terms built a depth at a time, where one of version 1, still read, has each row checked and built on its own.
 
 The paclet's own library environments are saved in its Environments directory when it is released, and read
-from there when they are first asked for if the kernel that wrote them is the one loading them; otherwise they
-are built and checked as before. The environment variable TYPETHEORY_SAVED_ENVIRONMENTS=0 makes a session build
+from there when they are first asked for if the kernel and the sources that wrote them are the ones loading them;
+otherwise they are built and checked as before. The environment variable TYPETHEORY_SAVED_ENVIRONMENTS=0 makes a session build
 them always, as scripts/environment_hashes.wls does to compare the files with what building gives.
 *)
 
@@ -83,6 +87,13 @@ PackageScoped[$pacletDirectory]
 PackageScoped[$kernelHash]
 PackageScoped[$trustedSources]
 PackageScoped[kernelSourcesHash]
+PackageScoped[$soundnessEpoch]
+PackageScoped[$legacyKernelHashes]
+PackageScoped[savedEpoch]
+PackageScoped[savedEpochQ]
+PackageScoped[requireSoundnessEpoch]
+PackageScoped[$pacletSourcesHash]
+PackageScoped[savedLibraryEnvironment]
 PackageScoped[termRef]
 
 
@@ -91,7 +102,7 @@ PackageScoped[termRef]
 
 
 libraryEnvironment::usage = "libraryEnvironment[name, base, build] gives the library environment name, read from the paclet's Environments \
-directory over the environment base if this kernel wrote the file there, and otherwise the value of build, marked as the library name."
+directory over the environment base if this kernel and these sources wrote the file there, and otherwise the value of build, marked as the library name if it is an environment."
 environmentProvenance::usage = "environmentProvenance[environment] gives where environment came from: its declarations, checked, or a file."
 saveEnvironment::usage = "saveEnvironment[file, environment] writes environment to file and gives File[file]."
 contentHashOf::usage = "contentHashOf[environment] gives the content hash of environment made again, which environmentContentHash keeps once made."
@@ -101,6 +112,13 @@ environmentContentHash::usage = "environmentContentHash[environment] gives the c
 $kernelHash::usage = "$kernelHash is the SHA-256 of the save format's version and the trusted sources, which a saved environment records."
 $trustedSources::usage = "$trustedSources is the list of the kernel sources that decide what is accepted, as paths under Kernel/, whose hash a saved environment records."
 kernelSourcesHash::usage = "kernelSourcesHash[label, {{path, hash}, ...}] gives the SHA-256, in hexadecimal digits, of the bytes of the label and a line for each source file, its hash and its path: the same string on every engine."
+$soundnessEpoch::usage = "$soundnessEpoch is the soundness epoch of this kernel: a saved environment of the same epoch is read without a check."
+$legacyKernelHashes::usage = "$legacyKernelHashes is <|kernelHash -> epoch, ...|>, the soundness epoch of each kernel that saved environments before files recorded their epoch."
+savedEpoch::usage = "savedEpoch[metadata] gives the soundness epoch of a saved environment's metadata: its \"SoundnessEpoch\", or the epoch of its \"KernelHash\" in $legacyKernelHashes, or None."
+savedEpochQ::usage = "savedEpochQ[metadata] gives True if metadata records no \"SoundnessEpoch\", or a non-negative integer."
+requireSoundnessEpoch::usage = "requireSoundnessEpoch[file, metadata, count, check] refuses the saved environment file of count constants, unless check is True, if its metadata is not of this kernel's soundness epoch."
+$pacletSourcesHash::usage = "$pacletSourcesHash is the SHA-256 of every source of the paclet's Kernel directory, which a saved library environment records and is read only under."
+savedLibraryEnvironment::usage = "savedLibraryEnvironment[name, base] gives the library environment name read over base from the paclet's Environments directory, or None if no file there was written by this kernel and these sources over base."
 termRef::usage = "termRef[row] stands in a saved environment for the term of a row of its table."
 tacticsDataQ::usage = "tacticsDataQ[tactics] gives True if tactics is None or the held list of TypeTheoryTactic objects, named by atomic strings or Automatic, that a theorem keeps, which reading back evaluates nothing."
 
@@ -144,6 +162,59 @@ kernelSourcesHash[version_String, files_List] := Hash[
 	"HexString"
 ]
 
+(* The soundness epoch. A saved environment records the epoch of the kernel that wrote it, and a kernel reads without a
+   check the files of its own epoch, whatever its trusted sources' hash: that hash names the kernel for the record and
+   gates nothing, so an edit of a trusted source that decides nothing new (a wording, a signature's shape, a display, the
+   loader's speed) keeps every hosted file readable. The epoch moves only when what a file of the old epoch says can no
+   longer be taken on the old kernel's word: (a) acceptance, a fix of a soundness bug or a stricter rule, after which the
+   old kernel may have accepted what this one refuses; (b) representation, a change in what the records a file stores
+   mean, the terms, recursor rules and indices. A change of the save format's schema moves $formatVersion instead. Every
+   commit to a trusted source states whether it moves the epoch, and a test pins its value, so moving it is an edit
+   seen in review. The epoch is no signature: a forged file can claim this epoch as easily as this kernel's hash could
+   be claimed before, and only a file this checker wrote is read without a check (docs/notes/Kernel.md). *)
+$soundnessEpoch = 1
+
+(* the kernels that saved environments before files recorded their epoch, by their full hash: 481509d2 from 0.65.0 to
+   0.72.0 and a3ac13e2 from 0.73.0 on, which differ by a theorem's signature leaving out its tactics and a success's
+   wording, both in epoch 1 *)
+$legacyKernelHashes = <|
+	"481509d2e7106ae8ff7c4cd91c5e89cc36ed768057f5cadd9941d18adf190967" -> 1,
+	"a3ac13e21c0e91f9244517ecedb865790e2f074589ef384d7bce094f75b06cfc" -> 1
+|>
+
+savedEpoch[metadata_Association] := Lookup[metadata, "SoundnessEpoch", Lookup[$legacyKernelHashes, Lookup[metadata, "KernelHash", None], None]]
+
+(* the epoch a file records, if it records one, is a count: 0 is an epoch no kernel reads unchecked *)
+savedEpochQ[metadata_Association] := With[{epoch = Lookup[metadata, "SoundnessEpoch", 0]}, IntegerQ[epoch] && epoch >= 0]
+
+requireSoundnessEpoch[file_String, metadata_Association, count_, check_] := If[ savedEpoch[metadata] =!= $soundnessEpoch && ! TrueQ[check],
+	kernelFailure[
+		"SavedByAnotherKernel",
+		"`1` was saved by TypeTheory `2` under `3`, and this kernel reads without a check only the files of soundness epoch `4`; read it with \"Check\" -> True to check its `5` constants again.",
+		{
+			file,
+			Lookup[metadata, "TypeTheoryVersion", "unknown"],
+			Replace[savedEpoch[metadata], {epoch_Integer :> "soundness epoch " <> ToString[epoch], _ -> "a kernel this one does not know"}],
+			$soundnessEpoch,
+			count
+		}
+	]
+]
+
+(* The sources a library environment is built by: its declarations, the elaboration that reads them and the kernel that
+   checks them, all of them in the paclet's Kernel directory. A library the release saved is read only by the sources that
+   saved it, so a library changed under the same kernel is built again, where its old file would be read as it was, as
+   0.66.0's NumberTheory once was, without Binomial. The paths are written with /, as the trusted sources' are. *)
+$pacletSourcesHash := $pacletSourcesHash = With[{kernelDirectory = FileNameJoin[{$pacletDirectory, "Kernel"}]},
+	kernelSourcesHash[
+		"sources",
+		Map[
+			Function[file, {StringRiffle[FileNameSplit[FileNameDrop[file, FileNameDepth[kernelDirectory]]], "/"], FileHash[file, "SHA256", All, "HexString"]}],
+			FileNames["*.wl", kernelDirectory, Infinity]
+		]
+	]
+]
+
 
 (* ::Subsection:: *)
 (*Writing*)
@@ -175,6 +246,8 @@ saveEnvironment[file_String, environment_] := catchKernelFailure @ Block[{saveBa
 				"FormatVersion" -> fileContents["FormatVersion"],
 				"TypeTheoryVersion" -> PacletObject[File[$pacletDirectory]]["Version"],
 				"KernelHash" -> $kernelHash,
+				"SoundnessEpoch" -> $soundnessEpoch,
+				"PacletSourcesHash" -> $pacletSourcesHash,
 				"Host" -> <|"VersionNumber" -> $VersionNumber, "ReleaseNumber" -> $ReleaseNumber, "Version" -> $Version|>,
 				"Base" -> Replace[saveBase, {None -> None, {name_, base_} :> <|"Name" -> name, "Hash" -> environmentContentHash[base]|>}]
 			|>,
@@ -563,13 +636,7 @@ TypeTheoryEnvironment[File[file_String], options : OptionsPattern[loadEnvironmen
 
 loadEnvironment[file_String, check_] /; tteFileQ[file] := loadTTEEnvironment[file, check]
 loadEnvironment[file_String, check_] := Block[{loadData = readEnvironmentFile[file], loadBase, loaded},
-	If[ loadData["KernelHash"] =!= $kernelHash && ! TrueQ[check],
-		kernelFailure[
-			"SavedByAnotherKernel",
-			"`1` was saved by TypeTheory `2`, whose kernel differs from this one; read it with \"Check\" -> True to check its `3` constants again.",
-			{file, loadData["TypeTheoryVersion"], Length[loadData["Names"]]}
-		]
-	];
+	requireSoundnessEpoch[file, loadData, Length[loadData["Names"]], check];
 	loadBase = Replace[loadData["Base"], {None :> emptyEnvironmentOf[loadData["Rules"]], KeyValuePattern["Name" -> name_String] :> TypeTheoryEnvironment[name]}];
 	If[ ! environmentQ[loadBase] || environmentRules[loadBase] =!= loadData["Rules"],
 		kernelFailure["SavedEnvironmentBase", "`1` extends the environment `2`, which this TypeTheory does not have.", {file, loadData["Base"]["Name"]}]
@@ -593,11 +660,12 @@ loadEnvironment[file_String, check_] := Block[{loadData = readEnvironmentFile[fi
 	loaded
 ]
 
-(* A library environment of the paclet: read over base from the file the release saved, if this kernel wrote it and
-   it extends base, and otherwise built; either way marked with its name, which the environments built on it record. *)
+(* A library environment of the paclet: read over base from the file the release saved, if this kernel and these sources
+   wrote it and it extends base, and otherwise built; either way marked with its name, which the environments built on
+   it record. A build that fails gives its Failure, unmarked. *)
 SetAttributes[libraryEnvironment, HoldRest]
 libraryEnvironment[name_String, base_, build_] := Block[{libraryResult = Replace[savedLibraryEnvironment[name, base], None :> build]},
-	With[{libraryStore = First[libraryResult]}, libraryStore["LibraryName"] = name];
+	Replace[libraryResult, TypeTheoryEnvironment[libraryStore_Symbol] :> (libraryStore["LibraryName"] = name)];
 	libraryResult
 ]
 
@@ -606,7 +674,8 @@ environmentProvenance[TypeTheoryEnvironment[store_Symbol]] := Replace[store["Pro
 savedLibraryEnvironment[name_String, base_] := Quiet @ Block[{libraryFile = FileNameJoin[{$pacletDirectory, "Environments", name <> ".wxf"}], libraryData},
 	If[ ! FileExistsQ[libraryFile] || Environment["TYPETHEORY_SAVED_ENVIRONMENTS"] === "0", Return[None, Block]];
 	libraryData = catchKernelFailure[readEnvironmentFile[libraryFile]];
-	If[ ! AssociationQ[libraryData] || libraryData["KernelHash"] =!= $kernelHash || libraryData["Rules"] =!= environmentRules[base], Return[None, Block]];
+	(* a library is read only by the kernel and the sources that saved it, whatever the epoch: the release saves them all again *)
+	If[ ! AssociationQ[libraryData] || libraryData["KernelHash"] =!= $kernelHash || libraryData["PacletSourcesHash"] =!= $pacletSourcesHash || libraryData["Rules"] =!= environmentRules[base], Return[None, Block]];
 	If[ Lookup[Replace[libraryData["Base"], None -> <||>], "Name", None] =!= Replace[First[base]["LibraryName"], Except[_String] -> None], Return[None, Block]];
 	If[ AssociationQ[libraryData["Base"]] && libraryData["Base"]["Hash"] =!= environmentContentHash[base], Return[None, Block]];
 	Replace[
@@ -672,6 +741,8 @@ savedDataQ[data_Association] := And[
 		]
 	],
 	data["Format"] === "TypeTheoryEnvironment",
+	savedEpochQ[data],
+	StringQ[Lookup[data, "PacletSourcesHash", ""]],
 	rulesQ[data["Rules"]],
 	MatchQ[data["Base"], None | KeyValuePattern[{"Name" -> _String, "Hash" -> _String}]],
 	If[ data["FormatVersion"] === 2,

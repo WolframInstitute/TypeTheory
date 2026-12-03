@@ -180,15 +180,136 @@ VerificationTest[
 	TestID -> "The-content-hash-is-the-same-for-the-same-declarations"
 ]
 
+(* the data of the arithmetic file with its metadata changed, written to a file of its own *)
+rewrittenFile[name_String, change_] := With[{file = savedFile[name]},
+	BinaryWrite[file, BinarySerialize[change[savedData["arithmetic"]]]];
+	Close[file];
+	file
+]
+
+(* A file records the soundness epoch of the kernel that wrote it, and the kernel's hash for the record: a file of this
+   epoch reads without a check whatever kernel of it saved the file, so an edit of a trusted source that moves no epoch
+   keeps every saved file readable *)
 VerificationTest[
-	Module[{data = savedData["arithmetic"], other = savedFile["other"]},
-		data["KernelHash"] = "another kernel";
-		BinaryWrite[other, BinarySerialize[data]];
-		Close[other];
-		{TypeTheoryEnvironment[File[other]]["Tag"], Keys[TypeTheoryEnvironment[File[other], "Check" -> True]] === Keys[arithmetic]}
+	Module[{data = savedData["arithmetic"], loaded},
+		loaded = TypeTheoryEnvironment[File[rewrittenFile["otherKernel", Function[old, Append[old, "KernelHash" -> StringRepeat["0", 64]]]]]];
+		{
+			data["SoundnessEpoch"],
+			data["PacletSourcesHash"] === WolframInstitute`TypeTheory`PackageScope`$pacletSourcesHash,
+			Keys[loaded] === Keys[arithmetic],
+			Lookup[Information[loaded, "Provenance"], "Checked", False]
+		}
 	],
-	{"SavedByAnotherKernel", True},
-	TestID -> "A-file-of-another-kernel-reads-only-with-a-check"
+	{1, True, True, False},
+	TestID -> "A-file-of-this-soundness-epoch-reads-without-a-check-whatever-kernel-of-it-saved-it"
+]
+
+(* a file saved before files recorded their epoch is of the epoch of its kernel in the list of those kernels, and one of
+   a kernel the list does not know reads only with a check *)
+VerificationTest[
+	Module[{beforeEpochs},
+		beforeEpochs = Function[{name, hash}, rewrittenFile[name, Function[old, Append[KeyDrop[old, {"SoundnessEpoch", "PacletSourcesHash"}], "KernelHash" -> hash]]]];
+		{
+			Head[TypeTheoryEnvironment[File[beforeEpochs["kernel481509d2", "481509d2e7106ae8ff7c4cd91c5e89cc36ed768057f5cadd9941d18adf190967"]]]],
+			Head[TypeTheoryEnvironment[File[beforeEpochs["kernela3ac13e2", "a3ac13e21c0e91f9244517ecedb865790e2f074589ef384d7bce094f75b06cfc"]]]],
+			TypeTheoryEnvironment[File[beforeEpochs["unknownKernel", "another kernel"]]]["Tag"],
+			StringContainsQ[TypeTheoryEnvironment[File[savedFile["unknownKernel"]]]["Message"], "a kernel this one does not know"],
+			Keys[TypeTheoryEnvironment[File[savedFile["unknownKernel"]], "Check" -> True]] === Keys[arithmetic]
+		}
+	],
+	{TypeTheoryEnvironment, TypeTheoryEnvironment, "SavedByAnotherKernel", True, True},
+	TestID -> "A-file-saved-before-epochs-reads-by-its-kernels-epoch-and-an-unknown-kernels-only-with-a-check"
+]
+
+(* a file of another epoch reads only with a check, and an epoch that is no count makes the file no saved environment *)
+VerificationTest[
+	Module[{epochFile = Function[{name, epoch}, rewrittenFile[name, Function[old, Append[old, "SoundnessEpoch" -> epoch]]]]},
+		epochFile["epoch0", 0];
+		epochFile["epoch2", 2];
+		{
+			TypeTheoryEnvironment[File[savedFile["epoch0"]]]["Tag"],
+			StringContainsQ[TypeTheoryEnvironment[File[savedFile["epoch0"]]]["Message"], "soundness epoch 0"],
+			TypeTheoryEnvironment[File[savedFile["epoch2"]]]["Tag"],
+			Keys[TypeTheoryEnvironment[File[savedFile["epoch0"]], "Check" -> True]] === Keys[arithmetic],
+			TypeTheoryEnvironment[File[epochFile["epochString", "1"]]]["Tag"],
+			TypeTheoryEnvironment[File[epochFile["epochNegative", -1]]]["Tag"]
+		}
+	],
+	{"SavedByAnotherKernel", True, "SavedByAnotherKernel", True, "SavedEnvironmentInvalid", "SavedEnvironmentInvalid"},
+	TestID -> "A-file-of-another-soundness-epoch-reads-only-with-a-check"
+]
+
+(* The epoch is no signature: a file of this epoch whose declarations were forged, each theorem given the other's
+   statement, fails its content hash when read without a check and its declarations when read with one *)
+VerificationTest[
+	Module[{forged = TypeTheoryEnvironment[prelude, {TypeTheoryTheorem[ForgedFour, 2 + 2 == 4, "equalityReflexivity"[4]], TypeTheoryTheorem[ForgedThree, 3 == 3, "equalityReflexivity"[3]]}], data, file = savedFile["forged"]},
+		Export[savedFile["forgedSource"], forged];
+		data = First[BinaryDeserialize[ReadByteArray[savedFile["forgedSource"]], HoldComplete]];
+		data["Records"] = Association[
+			HoldComplete[ForgedFour] -> Append[data["Records"][HoldComplete[ForgedFour]], "Type" -> data["Records"][HoldComplete[ForgedThree]]["Type"]],
+			HoldComplete[ForgedThree] -> Append[data["Records"][HoldComplete[ForgedThree]], "Type" -> data["Records"][HoldComplete[ForgedFour]]["Type"]]
+		];
+		data["KernelHash"] = StringRepeat["0", 64];
+		BinaryWrite[file, BinarySerialize[data]];
+		Close[file];
+		{data["SoundnessEpoch"], TypeTheoryEnvironment[File[file]]["Tag"], FailureQ[TypeTheoryEnvironment[File[file], "Check" -> True]]}
+	],
+	{1, "SavedEnvironmentInvalid", True},
+	TestID -> "A-forged-file-of-this-soundness-epoch-is-refused-and-caught-by-a-check"
+]
+
+(* The epoch and the kernels before epochs are pinned: moving the epoch is an edit a review sees *)
+VerificationTest[
+	{WolframInstitute`TypeTheory`PackageScope`$soundnessEpoch, WolframInstitute`TypeTheory`PackageScope`$legacyKernelHashes},
+	{
+		1,
+		<|
+			"481509d2e7106ae8ff7c4cd91c5e89cc36ed768057f5cadd9941d18adf190967" -> 1,
+			"a3ac13e21c0e91f9244517ecedb865790e2f074589ef384d7bce094f75b06cfc" -> 1
+		|>
+	},
+	TestID -> "The-soundness-epoch-and-the-kernels-before-epochs-are-pinned"
+]
+
+(* A library environment the release saved is read only by the kernel and the sources that saved it: a library changed
+   under the same kernel is built again, where its old file was once read as it was *)
+VerificationTest[
+	Module[{paclet = CreateDirectory[], libraryFile, libraryData, readLibrary, results},
+		(* made before the paclet's directory is changed: each is kept once made *)
+		WolframInstitute`TypeTheory`PackageScope`$kernelHash;
+		WolframInstitute`TypeTheory`PackageScope`$pacletSourcesHash;
+		libraryFile = FileNameJoin[{CreateDirectory[FileNameJoin[{paclet, "Environments"}]], "Constructive.wxf"}];
+		Export[libraryFile, TypeTheoryEnvironment["Constructive"]];
+		libraryData = First[BinaryDeserialize[ReadByteArray[libraryFile], HoldComplete]];
+		readLibrary = Function[change,
+			DeleteFile[libraryFile];
+			BinaryWrite[libraryFile, BinarySerialize[change[libraryData]]];
+			Close[libraryFile];
+			Block[{WolframInstitute`TypeTheory`PackageScope`$pacletDirectory = paclet},
+				Head[WolframInstitute`TypeTheory`PackageScope`savedLibraryEnvironment["Constructive", WolframInstitute`TypeTheory`PackageScope`$emptyEnvironment]]
+			]
+		];
+		results = {
+			readLibrary[Identity],
+			readLibrary[Function[data, Append[data, "PacletSourcesHash" -> StringRepeat["0", 64]]]],
+			readLibrary[Function[data, KeyDrop[data, "PacletSourcesHash"]]],
+			readLibrary[Function[data, Append[data, "KernelHash" -> StringRepeat["0", 64]]]]
+		};
+		DeleteDirectory[paclet, DeleteContents -> True];
+		results
+	],
+	{TypeTheoryEnvironment, Symbol, Symbol, Symbol},
+	TestID -> "A-saved-library-is-read-only-by-the-kernel-and-the-sources-that-saved-it"
+]
+
+(* a library whose build fails gives the failure, which is no environment to mark with the library's name *)
+VerificationTest[
+	Block[{WolframInstitute`TypeTheory`PackageScope`savedLibraryEnvironment},
+		WolframInstitute`TypeTheory`PackageScope`savedLibraryEnvironment[___] := None;
+		WolframInstitute`TypeTheory`PackageScope`libraryEnvironment["Broken", WolframInstitute`TypeTheory`PackageScope`$emptyEnvironment, Failure["BuildFailed", <||>]]
+	],
+	Failure["BuildFailed", <||>],
+	TestID -> "A-library-whose-build-fails-gives-the-failure-unmarked"
 ]
 
 (* whether a quotient is trusted is decided where the axiom closure asks, by its equations in the environment, so the

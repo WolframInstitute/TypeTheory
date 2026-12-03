@@ -588,18 +588,79 @@ VerificationTest[
 	TestID -> "Forged-DepBlocks-omitting-dependencies-is-rejected-by-TypeTheoryCheck"
 ]
 
-(* 9. Different KernelHash refused on Check -> False, accepted on Check -> True *)
+(* 9. A file saved before epochs by a kernel no list knows is refused on Check -> False, accepted on Check -> True *)
 VerificationTest[
 	Module[{bad = tteFile["other_kernel"], errUnchecked, okChecked},
 		rewriteTTEFile[tteFile["arith"], bad, Function[st,
-			Append[st, "Meta" -> Append[st["Meta"], "KernelHash" -> "0000000000000000000000000000000000000000000000000000000000000000"]]
+			Append[st, "Meta" -> Append[KeyDrop[st["Meta"], "SoundnessEpoch"], "KernelHash" -> "0000000000000000000000000000000000000000000000000000000000000000"]]
 		]];
 		errUnchecked = TypeTheoryEnvironment[File[bad]];
 		okChecked = TypeTheoryEnvironment[File[bad], "Check" -> True];
 		{FailureQ[errUnchecked], errUnchecked["Tag"], Head[okChecked], Information[okChecked, "Provenance"]["Checked"]}
 	],
 	{True, "SavedByAnotherKernel", TypeTheoryEnvironment, True},
-	TestID -> "Different-KernelHash-is-refused-unless-Check-is-True"
+	TestID -> "A-file-before-epochs-of-an-unknown-kernel-is-refused-unless-Check-is-True"
+]
+
+(* 9a. The soundness epoch decides, the kernel hash is for the record: a file of this epoch saved by another kernel of it
+   reads without a check, as does one saved before epochs by a kernel of this epoch; one of another epoch reads only
+   with a check, and an epoch that is no count makes the file no saved environment *)
+VerificationTest[
+	Module[{metaFile, unchecked},
+		metaFile = Function[{name, change}, With[{file = tteFile[name]}, rewriteTTEFile[tteFile["arith"], file, Function[st, Append[st, "Meta" -> change[st["Meta"]]]]]; file]];
+		unchecked = Function[file, With[{loaded = TypeTheoryEnvironment[File[file]]}, If[FailureQ[loaded], loaded["Tag"], {Keys[loaded] === Keys[arithmetic], Lookup[Information[loaded, "Provenance"], "Checked", False]}]]];
+		{
+			First[TypeTheoryEnvironment[File[tteFile["arith"]]]]["LazySource"]["Meta"]["SoundnessEpoch"],
+			unchecked[metaFile["epoch1_other_kernel", Function[meta, Append[meta, "KernelHash" -> StringRepeat["0", 64]]]]],
+			unchecked[metaFile["legacy_481509d2", Function[meta, Append[KeyDrop[meta, "SoundnessEpoch"], "KernelHash" -> "481509d2e7106ae8ff7c4cd91c5e89cc36ed768057f5cadd9941d18adf190967"]]]],
+			unchecked[metaFile["legacy_a3ac13e2", Function[meta, Append[KeyDrop[meta, "SoundnessEpoch"], "KernelHash" -> "a3ac13e21c0e91f9244517ecedb865790e2f074589ef384d7bce094f75b06cfc"]]]],
+			unchecked[metaFile["epoch0", Function[meta, Append[meta, "SoundnessEpoch" -> 0]]]],
+			Information[TypeTheoryEnvironment[File[tteFile["epoch0"]], "Check" -> True], "Provenance"]["Checked"],
+			unchecked[metaFile["epoch_string", Function[meta, Append[meta, "SoundnessEpoch" -> "1"]]]]
+		}
+	],
+	{1, {True, False}, {True, False}, {True, False}, "SavedByAnotherKernel", True, "SavedEnvironmentInvalid"},
+	TestID -> "The-soundness-epoch-decides-whether-a-TTE-file-reads-without-a-check"
+]
+
+(* 9b. The epoch is no signature: a forged index in a file of this epoch saved by another kernel is caught on fetch and
+   by TypeTheoryCheck, as in a file of this kernel *)
+VerificationTest[
+	Module[{bad = tteFile["bad_rw_index_epoch"], loaded, fetchErr, checkErr},
+		rewriteTTEFile[tteFile["arith"], bad, Function[st,
+			Append[st, "Meta" -> Append[st["Meta"], {"KernelHash" -> StringRepeat["0", 64], "RewriteRuleIndex" -> <|HoldComplete[TwoPlusTwo] -> {HoldComplete[TwoPlusTwo]}|>}]]
+		]];
+		loaded = TypeTheoryEnvironment[File[bad]];
+		fetchErr = sym["catchKernelFailure"][sym["rewriteRuleRecords"][loaded, HoldComplete[TwoPlusTwo]]];
+		checkErr = TypeTheoryCheck[loaded];
+		{Head[loaded], fetchErr["Tag"], checkErr["Tag"]}
+	],
+	{TypeTheoryEnvironment, "SavedEnvironmentInvalid", "DeclarationMismatch"},
+	TestID -> "A-forged-TTE-file-of-this-soundness-epoch-is-caught-on-fetch-and-by-TypeTheoryCheck"
+]
+
+(* 9c. A statement-only file cut from a file keeps the kernel and the epoch its source records, whose records it copies:
+   cut from a file saved before epochs or from one of this epoch by another kernel, it reads without a check *)
+VerificationTest[
+	Module[{cutMeta},
+		(* the theorems the cut leaves out: TwoPlusTwo, the one theorem beyond the prelude's, is an axiom of its statement *)
+		cutMeta = Function[{source, cut},
+			sym["cutTTEStatementFile"][tteFile[source], tteFile[cut]];
+			With[{loaded = TypeTheoryEnvironment[File[tteFile[cut]]]},
+				{
+					KeyTake[First[loaded]["LazySource"]["Meta"], {"KernelHash", "SoundnessEpoch"}],
+					Lookup[Information[TypeTheoryEnvironment[File[tteFile[source]]], "Kinds"], "Theorem", 0] - Lookup[Information[loaded, "Kinds"], "Theorem", 0],
+					MatchQ[TypeTheoryCheck[loaded], _Success]
+				}
+			]
+		];
+		{cutMeta["legacy_a3ac13e2", "legacy_a3ac13e2_cut"], cutMeta["epoch1_other_kernel", "epoch1_other_kernel_cut"]}
+	],
+	{
+		{<|"KernelHash" -> "a3ac13e21c0e91f9244517ecedb865790e2f074589ef384d7bce094f75b06cfc"|>, 1, True},
+		{<|"KernelHash" -> StringRepeat["0", 64], "SoundnessEpoch" -> 1|>, 1, True}
+	},
+	TestID -> "A-statement-only-cut-keeps-its-sources-kernel-and-epoch-and-reads-without-a-check"
 ]
 
 (* 10. File modified on disk after open -> detected on next lazy block read *)
