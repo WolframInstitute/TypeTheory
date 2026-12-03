@@ -1037,6 +1037,45 @@ VerificationTest[
 	TestID -> "The-digits-of-a-natural-number-read-as-the-loop-that-takes-them-from-the-last"
 ]
 
+(* the integer square root of a natural number, Floor[Sqrt[n]], is read as Newton's loop, whose test says that the
+   root falls, and whether n is a square, IntegerQ[Sqrt[n]], as whether that root squared is n; each computes as
+   Wolfram does, the root of 2026 the literal 45. Trial division up to the root reads as the proposition with the root
+   as its bound, neither Floor nor Sqrt left. The root of an integer not known natural stays *)
+VerificationTest[
+	Block[{rootOfNatural, squareByRoot, primeUpToRoot, rootOfAnInteger, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		rootOfNatural[n_Integer?NonNegative] := Floor[Sqrt[n]];
+		squareByRoot[n_Integer?NonNegative] := IntegerQ[Sqrt[n]];
+		primeUpToRoot[n_Integer?Positive] := n > 1 && AllTrue[Range[2, Floor[Sqrt[n]]], Function[d, Mod[n, d] != 0]];
+		rootOfAnInteger[n_Integer] := Floor[Sqrt[n]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {rootOfNatural, squareByRoot, primeUpToRoot}]},
+				{
+					Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition] && FreeQ[read, Sqrt | Floor]], reads],
+					With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+						{
+							AllTrue[
+								Tuples[{{rootOfNatural, squareByRoot}, {0, 1, 2, 15, 16, 99, 10000}}],
+								Apply[Function[{function, argument}, With[{value = function[argument]},
+									If[ BooleanQ[value],
+										First[NormalForm[TypeTheoryTerm[Decide[function[argument]], read]]] === If[value, "true", "false"],
+										First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"
+									]
+								]]]
+							],
+							First[NormalForm[TypeTheoryTerm[rootOfNatural[2026], read]]]
+						}
+					],
+					MatchQ[Last[TypeTheoryFormalize[rootOfAnInteger, numbers]], _TypeTheoryAxiom]
+				}
+			]
+		]
+	],
+	True | {{True, True, True}, {True, 45}, True},
+	SameTest -> MatchQ,
+	TestID -> "The-integer-square-root-reads-as-the-loop-of-Newton"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[2, n], the sums over 1 <= d <= n of the d that divide

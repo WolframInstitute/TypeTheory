@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as sums over 1 <= d <= n of the d that divide n; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as sums over 1 <= d <= n of the d that divide n; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as Newton's loop, and IntegerQ[Sqrt[e]] as whether its square is e; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -183,6 +183,7 @@ $idiom = HoldPattern[
 		(Total | Length | First | Last | Max)[IntegerDigits[_] | IntegerDigits[_, _Integer]] | Apply[Plus | Times, IntegerDigits[_] | IntegerDigits[_, _Integer]] |
 		FromDigits[Reverse[IntegerDigits[_]]] | FromDigits[Reverse[IntegerDigits[_, _Integer]], _Integer] |
 		(IntegerReverse | IntegerLength | IntegerExponent)[_] | (IntegerReverse | IntegerLength | IntegerExponent)[_, _Integer] |
+		Floor[Sqrt[_]] | IntegerQ[Sqrt[_]] |
 		Module[{__}, _CompoundExpression]
 ]
 
@@ -216,6 +217,11 @@ idiomRewritten[HoldComplete[DivisorSigma[power_Integer?NonNegative, n_Symbol]], 
    0. Others stay, as the digits of a number not known natural do *)
 idiomRewritten[held : HoldComplete[(Total | Apply | Length | First | Last | Max | FromDigits | IntegerReverse | IntegerLength | IntegerExponent)[__]], _] :=
 	With[{read = digitReading[held]}, read /; read =!= None]
+(* the integer square root of a natural number e, Floor[Sqrt[e]], as Newton's loop on the integers (squareRootLoop),
+   and whether e is a square, IntegerQ[Sqrt[e]], as whether that root squared is e *)
+idiomRewritten[HoldComplete[Floor[Sqrt[number_]]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] := squareRootLoop[HoldComplete[number]]
+idiomRewritten[HoldComplete[IntegerQ[Sqrt[number_]]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] :=
+	Replace[squareRootLoop[HoldComplete[number]], HoldComplete[root_] :> HoldComplete[root^2 == number]]
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[variable_Symbol | {variable_Symbol}, body_]]]], _] := HoldComplete[Sum[If[body, 1, 0], {variable, bounds}]]
 (* a pure function of #, its slot named by a symbol of its own *)
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[body_]]]], _] := With[{element = Unique[selectedElement]},
@@ -291,6 +297,17 @@ digitLoop[kind_String, HoldComplete[number_], base_Integer] /; kind =!= "Exponen
 		]
 	]
 digitLoop[_String, _HoldComplete, _Integer] := None
+
+(* Newton's loop for the integer square root of a natural number e: x from e and y from Quotient[e + 1, 2], and while
+   0 < y < x, x = y and y = Quotient[x + Quotient[e, x], 2]; x falls at each step by the test itself. The iterates stay
+   at least the root, so y is 0 only where e is, where the loop does not run, and 0 < y adds nothing to Wolfram's test
+   but lets the analysis prove that Quotient[e, x] divides by at least 1 *)
+squareRootLoop[HoldComplete[number_]] := With[{root = Unique[squareRoot], next = Unique[nextRoot]},
+	ReplaceAll[
+		HoldComplete[loopModule[{root = number, next = Quotient[number + 1, 2]}, While[0 < next && next < root, root = next; next = Quotient[root + Quotient[number, root], 2]]; root]],
+		loopModule -> Module
+	]
+]
 
 (* the loop's result with its local written as the loop's value, as With would give it and the reading reads, or
    $Failed where the result assigns or binds the local again *)

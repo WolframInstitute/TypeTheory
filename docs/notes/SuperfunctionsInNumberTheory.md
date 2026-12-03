@@ -1057,3 +1057,14 @@ loops, and lowers the statements without rewriting them again (`lowerRewritten`)
 read in 2.2 to 4.0 s each (`Last` in 0.01 s, as `Mod`), among them Harshad's `Divisible[n, Total[IntegerDigits[n]]]`
 and palindromes `IntegerReverse[n] == n`, their values Wolfram's at 0, 7, 38, 1200 and 1221 by `Decide`; the digits of
 an `n_Integer` and `IntegerExponent` of a natural number stay.
+
+The integer square root. `Floor[Sqrt[e]]` of a natural expression `e` is Newton's loop (`squareRootLoop`): `x` from
+`e`, `y` from `Quotient[e + 1, 2]`, and while `0 < y < x`, `x = y; y = Quotient[x + Quotient[e, x], 2]`. The test
+proves the decrease of `x` by itself. Its first form, `y < x` alone, was refused in 0.37 s: the analysis asks that every
+divisor of a call is at least 1 under the clause's hypotheses, and the sample `x = 1, y = 0` refutes `1 <= y`, a state
+no run reaches, since Newton's iterates stay at least the root, which is at least 1 where `e` is. `0 < y` adds nothing
+to Wolfram's test and gives the prover that hypothesis. `IntegerQ[Sqrt[e]]` is the root squared equal to `e`. On
+wl-build4 at 0.4 CPUs the root and the square test read in 1.7 and 1.5 s, their values Wolfram's at 0, 1, 2, 3, 4, 15,
+16, 17, 99, 100 and 10000 by `Decide` in 0.1 to 0.5 s each; trial division up to the root reads as the proposition
+whose bound is the loop, which `Decide` does not take by an instance, as no quantified proposition of a constant is.
+Left: `IntegerQ[Sqrt[n - a^2]]` inside a quantifier over `a <= Floor[Sqrt[n]]`, natural only under the bound.
