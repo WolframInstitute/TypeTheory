@@ -18,6 +18,10 @@ and proved, a lemma for all values of its variables, from the lemmas before it.
 	Hypothesis         the goal; the steps from it rewrite its sides until they are the same term
 	Conclusion         the goal with two sides that are the same term
 
+A rule is l -> r, or l <-> r for an equation the ordering leaves unoriented, as commutativity: a critical
+pair names the side of it that is matched, and a rewrite uses the side that matches; a variable only the
+other side has is a new variable of the equation derived.
+
 A lemma of the goal is no lemma for all values: its sides carry proofs of s, or t, equal to them, and
 the conclusion joins the two. The kernel checks the proof again, so a mistake makes it fail to check.
 
@@ -228,7 +232,11 @@ renamings[(head_)[arguments___], (head_)[goalArguments___]] /; Length[{arguments
 renamings[_, _] := Throw[None, $notRenamed]
 
 replayedStep["CriticalPairLemma", step_, lemmas_, _, _] := With[{facts = step["Proof"], sides = statementSides[step["Statement"]]},
-	lemmaFromEquation[sides, criticalPair[lemmas[stepKey[facts["Construct"]]], facts["Orientation"], facts["Rule"], lemmas[stepKey[facts["MatchingConstruct"]]], facts["MatchingOrientation"], facts["MatchingRule"], facts["Position"]]]
+	lemmaFromEquation[sides, criticalPair[
+		lemmas[stepKey[facts["Construct"]]], facts["Orientation"], orientedRule[facts["Rule"], Lookup[facts, "Side", 1]],
+		lemmas[stepKey[facts["MatchingConstruct"]]], facts["MatchingOrientation"], orientedRule[facts["MatchingRule"], Lookup[facts, "MatchingSide", 1]],
+		facts["Position"]
+	]]
 ]
 
 replayedStep[kind : "SubstitutionLemma" | "Conclusion", step_, lemmas_, _, _] := With[{facts = step["Proof"], sides = statementSides[step["Statement"]]},
@@ -293,19 +301,40 @@ lemmaOver[sides_List, body_] := With[{variables = statementVariables[sides]},
 instanceProof[lemma_Association, valueOf_Association, freeOf_Association] :=
 	makeApplication[lemma["Proof"], Function[variable, coreTerm[Lookup[valueOf, variable, variable], freeOf]] /@ lemma["Variables"]]
 
+(* the rule of a step as l -> r, its left side matched where it rewrites: an equation the ordering leaves
+   unoriented, as commutativity, is l <-> r with patterns on both sides, the side matched the side a critical
+   pair names, 1 or 2; either side may have variables the other lacks *)
+orientedRule[rule_Rule, _] := rule
+orientedRule[TwoWayRule[left_, right_], 1] := Rule[left, right /. Verbatim[Pattern][name_, Verbatim[Blank][]] :> name]
+orientedRule[TwoWayRule[left_, right_], 2] := Rule[right, left /. Verbatim[Pattern][name_, Verbatim[Blank][]] :> name]
+orientedRule[other_, _] := replayFailure["a step rewrites by no rule: " <> ToString[Short[other, 1]]]
+
+(* the rule of a substitution, which names no side: an unoriented equation is matched by the side that matches
+   the subterm it rewrites *)
+matchedRule[rule_Rule, _] := rule
+matchedRule[TwoWayRule[left_, right_], subterm_] := orientedRule[TwoWayRule[left, right], If[MatchQ[subterm, left], 1, 2]]
+matchedRule[other_, _] := orientedRule[other, 1]
+
 (* {l, r} of a rule, as Wolfram expressions, its patterns' names the variables; the rule names its
    variables in its own order, not the lemma's *)
 ruleSides[rule_Rule] := {First[rule] /. Verbatim[Pattern][name_, Verbatim[Blank][]] :> name, Last[rule]}
 
-ruleVariables[rule_Rule] := DeleteDuplicates @ Cases[First[rule], Verbatim[Pattern][name_, _] :> name, {0, Infinity}, Heads -> True]
+(* the variables of the left side, then those only the right side has *)
+ruleVariables[rule_Rule] := DeleteDuplicates @ Join[Cases[First[rule], Verbatim[Pattern][name_, _] :> name, {0, Infinity}, Heads -> True], statementVariables[{Last[rule]}]]
 
-(* a proof of left == right, an instance of the lemma turned as orientation says, the lemma's variables
-   found by matching its sides against the instance *)
-orientedInstanceProof[lemma_Association, orientation_Integer, {left_, right_}, freeOf_Association] := With[
+(* a proof of left == right, an instance of the lemma turned as orientation says, or else turned the other way,
+   as an unoriented equation matched by its second side is, the lemma's variables found by matching its sides
+   against the instance *)
+orientedInstanceProof[lemma_Association, orientation_Integer, pair_List, freeOf_Association] := Replace[
+	instanceUnder[lemma, orientation, pair, freeOf],
+	None :> Replace[instanceUnder[lemma, -orientation, pair, freeOf], None :> replayFailure["a rule is no instance of its lemma"]]
+]
+
+instanceUnder[lemma_Association, orientation_Integer, {left_, right_}, freeOf_Association] := With[
 	{oriented = If[orientation === 1, lemma["Sides"], Reverse[lemma["Sides"]]], variables = lemma["Variables"]},
 	{patterned = oriented /. Thread[variables -> (Pattern[#, Blank[]] & /@ variables)]},
 	If[ ! MatchQ[{left, right}, patterned],
-		replayFailure["a rule is no instance of its lemma"],
+		None,
 		(* the variables go into the rule as values, for its right side to name them *)
 		With[{proof = instanceProof[lemma, AssociationThread[variables, Replace[{left, right}, patterned :> variables]], freeOf]},
 			If[orientation === 1, proof, symmetricProof[coreTerm[right, freeOf], coreTerm[left, freeOf], proof]]
@@ -340,16 +369,18 @@ criticalPair[construct_Association, orientation_Integer, rule_Rule, matching_Ass
 		]]
 	|>
 ]
+criticalPair[___] := replayFailure["a critical pair cites what the replay does not read"]
 
 (* the step's input with side rewritten at the position by the rule *)
-substitution[input_Association, inputOrientation_Integer, side_Integer, position_List, construct_Association, orientation_Integer, rule_Rule] := Module[
-	{sides, rewritten, σ, result},
+substitution[input_Association, inputOrientation_Integer, side_Integer, position_List, construct_Association, orientation_Integer, stepRule_] := Module[
+	{sides, rule, rewritten, σ, result},
 	sides = If[inputOrientation === 1, input["Sides"], Reverse[input["Sides"]]];
+	rule = matchedRule[stepRule, subtermAt[If[side === 1, First[sides], Last[sides]], position]];
 	{rewritten, σ} = rewrittenAt[If[side === 1, First[sides], Last[sides]], position, rule];
 	result = If[side === 1, {rewritten, Last[sides]}, {First[sides], rewritten}];
 	<|
 		"Sides" -> result,
-		"Variables" -> input["Variables"],
+		"Variables" -> DeleteDuplicates[Join[input["Variables"], statementVariables[result]]],
 		"Proof" -> Function[{freeOf, local}, Module[{inputProof, stepProof, u, v},
 			{u, v} = Function[term, coreTerm[term, freeOf]] /@ sides;
 			inputProof = With[{proof = instanceProof[input, <||>, freeOf]}, If[inputOrientation === 1, proof, symmetricProof[v, u, proof]]];
@@ -362,12 +393,14 @@ substitution[input_Association, inputOrientation_Integer, side_Integer, position
 	|>
 ]
 
-(* {the term rewritten at the position by the rule, the substitution} *)
+(* {the term rewritten at the position by the rule, the substitution}; a variable only the right side of the
+   rule has is a new variable of the term, z1, z2, ..., names no step's statement uses *)
 rewrittenAt[term_, position_List, rule_Rule] := With[
 	{sub = subtermAt[term, position], patterned = First[rule], names = DeleteDuplicates @ Cases[First[rule], Verbatim[Pattern][name_, _] :> name, {0, Infinity}, Heads -> True]},
+	{newNames = Complement[ruleVariables[rule], names]},
 	If[ ! MatchQ[sub, patterned],
 		replayFailure["a rule does not apply where a step rewrites"],
-		With[{σ = AssociationThread[names, Replace[sub, patterned :> names]]},
+		With[{σ = Join[AssociationThread[names, Replace[sub, patterned :> names]], AssociationThread[newNames, Table[Symbol["TypeTheoryEquational`z" <> ToString[k]], {k, Length[newNames]}]]]},
 			{If[position === {}, Last[rule] /. σ, ReplacePart[term, position -> (Last[rule] /. σ)]], σ}
 		]
 	]
@@ -404,12 +437,13 @@ subtermAt[term_, position_List] := Extract[term, position]
 (* A lemma of the goal: <|"Sides" -> {u, v}, "Goal" -> True, "Origins" -> {i, j}, "Proofs" -> {proof of side i of the goal == u, proof of side j == v}|>.
    A step rewrites a side, and the conclusion, whose sides are the same, joins the proofs into one of
    the goal. *)
-goalSubstitution[kind_, sides_List, input_Association, inputOrientation_Integer, side_Integer, position_List, construct_Association, orientation_Integer, rule_Rule] := Module[
-	{oriented, origins, proofs, rewritten, σ, result, stepProof, original, newProofs},
+goalSubstitution[kind_, sides_List, input_Association, inputOrientation_Integer, side_Integer, position_List, construct_Association, orientation_Integer, stepRule_] := Module[
+	{oriented, origins, proofs, rule, rewritten, σ, result, stepProof, original, newProofs},
 	oriented = If[inputOrientation === 1, input["Sides"], Reverse[input["Sides"]]];
 	origins = If[inputOrientation === 1, input["Origins"], Reverse[input["Origins"]]];
 	proofs = If[inputOrientation === 1, input["Proofs"], Reverse[input["Proofs"]]];
 	original = If[side === 1, First[oriented], Last[oriented]];
+	rule = matchedRule[stepRule, subtermAt[original, position]];
 	{rewritten, σ} = rewrittenAt[original, position, rule];
 	result = If[side === 1, {rewritten, Last[oriented]}, {First[oriented], rewritten}];
 	stepProof = positionedProof[original, position, construct, orientation, ruleSides[rule], σ, $hypothesisConstants, $replayContext];

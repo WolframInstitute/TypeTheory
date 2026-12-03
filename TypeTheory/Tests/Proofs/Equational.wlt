@@ -69,6 +69,45 @@ VerificationTest[
 	TestID -> "FindEquationalProof-works-in-any-type"
 ]
 
+(* a ring: commutativity of add is an equation the completion leaves unoriented, a rule l <-> r, and its proofs
+   derive equations as mul[zero, zero] == mul[zero, x], with a variable on one side only *)
+SetAttributes[ringProof, HoldAll]
+ringProof[goal_, variables_List] := With[{introduce = TypeTheoryTactic @@ Join[{"Introduce", R, add, mul, neg, zero, h1, h2, h3, h4, h5, h6, h7}, variables]},
+	TypeTheoryProof[
+		ForAll[
+			{Typed[R, TypeUniverse[1]], Typed[add, TypeSpecifier[{R, R} -> R]], Typed[mul, TypeSpecifier[{R, R} -> R]], Typed[neg, TypeSpecifier[{R} -> R]], Typed[zero, R]},
+			Implies[ForAll[{Typed[a, R], Typed[b, R], Typed[c, R]}, add[add[a, b], c] == add[a, add[b, c]]],
+				Implies[ForAll[{Typed[a, R], Typed[b, R]}, add[a, b] == add[b, a]],
+					Implies[ForAll[{Typed[a, R]}, add[zero, a] == a],
+						Implies[ForAll[{Typed[a, R]}, add[neg[a], a] == zero],
+							Implies[ForAll[{Typed[a, R], Typed[b, R], Typed[c, R]}, mul[mul[a, b], c] == mul[a, mul[b, c]]],
+								Implies[ForAll[{Typed[a, R], Typed[b, R], Typed[c, R]}, mul[a, add[b, c]] == add[mul[a, b], mul[a, c]]],
+									Implies[ForAll[{Typed[a, R], Typed[b, R], Typed[c, R]}, mul[add[a, b], c] == add[mul[a, c], mul[b, c]]], goal]]]]]]]
+		],
+		prelude,
+		{introduce, TypeTheoryTactic["FindEquationalProof"]}
+	]
+]
+
+VerificationTest[
+	With[
+		{
+			timesZero = ringProof[ForAll[{Typed[x, R]}, mul[x, zero] == zero], {x}],
+			negationTimes = ringProof[ForAll[{Typed[x, R], Typed[y, R]}, mul[neg[x], y] == neg[mul[x, y]]], {x, y}]
+		},
+		{
+			timesZero["Goals"],
+			negationTimes["Goals"],
+			MatchQ[
+				TypeTheoryCheck[TypeTheoryEnvironment[prelude, {TypeTheoryTheorem[RingTimesZero, timesZero], TypeTheoryTheorem[RingNegationTimes, negationTimes]}]],
+				_Success
+			]
+		}
+	],
+	{{}, {}, True},
+	TestID -> "FindEquationalProof-replays-unoriented-equations"
+]
+
 VerificationTest[
 	First /@ {
 		TypeTheoryProof[ForAll[{Typed[G, TypeUniverse[1]], Typed[f, TypeSpecifier[{G} -> G]], Typed[g, TypeSpecifier[{G} -> G]], Typed[x, G]}, f[x] == g[x]], prelude, {
