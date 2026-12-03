@@ -939,6 +939,53 @@ VerificationTest[
 	TestID -> "A-loop-that-updates-several-locals-reads-as-the-Nest-or-Fold-of-their-tuple"
 ]
 
+(* a While loop whose test is no counter is the recursion on its locals that steps them while the test holds and gives
+   the result after, read through fuel where a natural number of them decreases at each step: the digit sum and the
+   reversed digits step m to Quotient[m, 10] while m > 0, Euclid's {x, y} = {y, Mod[x, y]} while y != 0, the leading
+   digit while m > 9, the remainder and the quotient by subtraction m -= 3 while m >= 3 and m -= d while m >= d, where
+   the test keeps m a natural number, and the sum of the negated digits takes a local below 0, which an integer holds;
+   each computes as Wolfram does. A loop that never ends stays *)
+VerificationTest[
+	Block[{digitSumByLoop, euclidByLoop, reversedDigitsByLoop, leadingDigitByLoop, remainderByLoop, quotientByLoop, negatedDigitSumByLoop, climbingByLoop, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		digitSumByLoop[n_Integer?NonNegative] := Module[{m = n, s = 0}, While[m > 0, s += Mod[m, 10]; m = Quotient[m, 10]]; s];
+		euclidByLoop[a_Integer?NonNegative, b_Integer?NonNegative] := Module[{x = a, y = b}, While[y != 0, {x, y} = {y, Mod[x, y]}]; x];
+		reversedDigitsByLoop[n_Integer?NonNegative] := Module[{m = n, r = 0}, While[m > 0, r = 10 r + Mod[m, 10]; m = Quotient[m, 10]]; r];
+		leadingDigitByLoop[n_Integer?NonNegative] := Module[{m = n}, While[m > 9, m = Quotient[m, 10]]; m];
+		remainderByLoop[n_Integer?NonNegative] := Module[{m = n}, While[m >= 3, m -= 3]; m];
+		quotientByLoop[n_Integer?NonNegative, d_Integer?Positive] := Module[{m = n, q = 0}, While[m >= d, m -= d; q++]; q];
+		negatedDigitSumByLoop[n_Integer?NonNegative] := Module[{m = n, s = 0}, While[m > 0, s -= Mod[m, 10]; m = Quotient[m, 10]]; s];
+		climbingByLoop[n_Integer?NonNegative] := Module[{m = n}, While[m > 0, m = m + 1]; m];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {digitSumByLoop, euclidByLoop, reversedDigitsByLoop, leadingDigitByLoop, remainderByLoop, quotientByLoop, negatedDigitSumByLoop}]},
+				{
+					Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+					With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+						And[
+							AllTrue[
+								Join[Tuples[{{digitSumByLoop, reversedDigitsByLoop, leadingDigitByLoop, negatedDigitSumByLoop}, {0, 7, 38, 1234}}], Tuples[{{remainderByLoop}, {0, 2, 3, 17}}]],
+								Apply[Function[{function, argument}, With[{value = function[argument]},
+									First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"
+								]]]
+							],
+							AllTrue[
+								Join[Map[Prepend[euclidByLoop], {{12, 18}, {7, 5}, {9, 0}, {0, 4}}], Map[Prepend[quotientByLoop], {{17, 5}, {4, 7}, {0, 3}, {12, 1}}]],
+								Apply[Function[{function, first, second}, With[{value = function[first, second]},
+									First[NormalForm[TypeTheoryTerm[Decide[function[first, second] == value], read]]] === "true"
+								]]]
+							]
+						]
+					],
+					MatchQ[Last[TypeTheoryFormalize[climbingByLoop, numbers]], _TypeTheoryAxiom]
+				}
+			]
+		]
+	],
+	True | {{True, True, True, True, True, True, True}, True, True},
+	SameTest -> MatchQ,
+	TestID -> "A-While-loop-with-a-condition-reads-as-the-recursion-on-its-locals-through-fuel"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[2, n], the sums over 1 <= d <= n of the d that divide

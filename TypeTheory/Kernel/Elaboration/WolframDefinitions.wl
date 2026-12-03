@@ -113,8 +113,11 @@ loadKernelCompiler[] := Which[
 SetAttributes[definitionStatements, HoldAllComplete]
 definitionStatements[symbol_Symbol] := Cases[DownValues[symbol], RuleDelayed[HoldPattern[lhs_], rhs_] :> HoldComplete[SetDelayed[lhs, rhs]]]
 
-lowerDefinitions[HoldComplete[symbol_Symbol]] := Replace[loadKernelCompiler[], {
-	True :> coreNormal[kernelCompilerSymbol["ToCore"][rangeQuantifiersInactive[idiomsRewritten[definitionStatements[symbol]]]]],
+lowerDefinitions[HoldComplete[symbol_Symbol]] := lowerStatements[definitionStatements[symbol]]
+
+(* the Core`Program of held statements, their idioms rewritten, or a Failure *)
+lowerStatements[statements_List] := Replace[loadKernelCompiler[], {
+	True :> coreNormal[kernelCompilerSymbol["ToCore"][rangeQuantifiersInactive[idiomsRewritten[statements]]]],
 	failure_Failure :> failure
 }]
 
@@ -615,13 +618,20 @@ SetAttributes[heldName, HoldAllComplete]
 heldName[symbol_Symbol] := SymbolName[Unevaluated[symbol]]
 heldName[other_] := ToString[Unevaluated[other], InputForm]
 
-formalize[environment_, held_HoldComplete, type_] := Block[{$formalizing = Append[$formalizing, held]},
-	Replace[lowerDefinitions[held], {
-		failure_Failure /; type =!= None :> {implementedAxiom[held, type, notRead["Lowering", failure["Message"]]]},
-		failure_Failure :> failure,
-		program_ :> formalizeProgram[environment, held, type, Cases[Lookup[First[program], fullName @@ held, {}], coreForm["Definition"][___]]]
-	}]
+(* the declarations read from a symbol's definitions, its loops with a condition read first (conditionalLoopsRead),
+   their values given to the reading as $loopValues *)
+formalize[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[{$formalizing = Append[$formalizing, held]},
+	Replace[conditionalLoopsRead[environment, definitionStatements[symbol]], {statements_List, values_Association} :> Block[{$loopValues = values},
+		Replace[lowerStatements[statements], {
+			failure_Failure /; type =!= None :> {implementedAxiom[held, type, notRead["Lowering", failure["Message"]]]},
+			failure_Failure :> failure,
+			program_ :> formalizeProgram[environment, held, type, Cases[Lookup[First[program], fullName @@ held, {}], coreForm["Definition"][___]]]
+		}]
+	]]
 ]
+
+(* the values of the loops with a condition read in the definitions being formalized, by the names of their recursions *)
+$loopValues = <||>
 
 SetAttributes[fullName, HoldAllComplete]
 fullName[symbol_Symbol] := Context[Unevaluated[symbol]] <> SymbolName[Unevaluated[symbol]]
@@ -1102,7 +1112,7 @@ fuelBodies[HoldComplete[arguments___], heldSymbol_HoldComplete, fuel_HoldComplet
 (* The fuel read by the readings of the symbol's own definitions, inlined at x_m + 1 and checked, with the declarations
    it calls; None where the fuel is no definition, or the inlined value has another form or does not type *)
 fuelDefinitions[environment_, held_, type_, fuel_HoldComplete, statements_List, measure_Integer] := Replace[
-	coreNormal[kernelCompilerSymbol["ToCore"][rangeQuantifiersInactive[idiomsRewritten[statements]]]],
+	lowerStatements[statements],
 	{
 		_Failure -> None,
 		program_ :> Replace[
@@ -1150,6 +1160,183 @@ fuelMeasureTerm[binders_HoldComplete, measure_Integer] := Replace[
 	Extract[binders, {measure}, HoldComplete],
 	{HoldComplete[Typed[x_Symbol, _]] | HoldComplete[x_Symbol] :> HoldComplete[x + 1], _ -> None}
 ]
+
+
+(* ::Subsection:: *)
+(*Loops with a condition*)
+
+
+(* A While that runs no count, Module[{locals}, While[test, body]; result], as Euclid's
+   Module[{x = a, y = b}, While[y != 0, {x, y} = {y, Mod[x, y]}]; x] or a sum of digits, is the recursion on its locals
+   loop[x_, y_] := If[test, loop[x', y'], result], with x' and y' the locals after a step as updatedValues gives them,
+   and the arguments of the definition that the loop reads as further arguments that stay. It is read through fuel, as
+   a recursion by a decreasing argument is, where TypeTheoryTermination's analysis proves that a local falls at every
+   step while the test holds, and the definition applies its value to the initial values and those arguments. A local
+   is a natural number of the recursion where its initial value is one and its updates keep it one while the test
+   holds, and an integer otherwise. A loop that the fuel does not read, or whose reading needs declarations of its own, stays, as every loop
+   does where $fuelReadings is False. The statements with each loop read written Inactive[loopApplied][name, values],
+   and the values by the names of their recursions, <|name -> HoldComplete[value]|> *)
+conditionalLoopsRead[environment_, statements_List] := If[ TrueQ[$fuelReadings],
+	Replace[
+		Reap[Map[Function[statement, conditionalLoopsIn[environment, statement]], statements], loopValue],
+		{{read_List, {values_List}} :> {read, Association[values]}, {read_List, _} :> {read, <||>}}
+	],
+	{statements, <||>}
+]
+
+conditionalLoopsIn[environment_, statement : HoldComplete[SetDelayed[lhs_, _]]] := ReplaceAll[
+	statement,
+	Map[
+		Function[loop, Replace[{loop, conditionalLoop[environment, loop, HoldComplete[lhs], DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]] :> HoldComplete[symbol], {0, Infinity}]]]}, {
+			{HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> new),
+			_ -> Nothing
+		}]],
+		DeleteDuplicates[Cases[statement, loop : HoldPattern[Module[{__}, CompoundExpression[___, _While, _]]] :> HoldComplete[loop], {0, Infinity}]]
+	]
+]
+conditionalLoopsIn[_, statement_] := statement
+
+(* the loop read, HoldComplete[Inactive[loopApplied][name, values]], or $Failed: its locals given initial values free
+   of the locals and of assignments, a While that is no loop over a counter (loopCount, of the names of the left side
+   that take integers), a result that assigns nothing, and neither the loop nor the result binds a local again *)
+conditionalLoop[environment_, HoldComplete[Module[{specifications__}, CompoundExpression[statements__]]], lhs_HoldComplete, integers_List] := With[
+	{parts = heldParts[HoldComplete[statements]]},
+	Replace[
+		initializedLocals[Map[localSpecification, heldParts[HoldComplete[specifications]]], Drop[parts, -2]],
+		{
+			initials : {{_HoldComplete, _HoldComplete} ..} /; With[{names = Map[localPattern, Map[First, initials]]},
+				And[
+					DuplicateFreeQ[names],
+					FreeQ[Map[Last, initials], Alternatives @@ names | $assignment],
+					FreeQ[Last[parts], $assignment],
+					FreeQ[Take[parts, -2], construct_ /; IntersectingQ[boundNames[HoldComplete[construct]], names]],
+					loopCount[Last[Most[parts]], Map[First, initials], Map[Last, initials], integers] === None
+				]
+			] :> conditionalLoopValue[environment, Map[First, initials], Map[Last, initials], Last[Most[parts]], Last[parts], lhs],
+			_ -> $Failed
+		}
+	]
+]
+
+conditionalLoopValue[environment_, locals_List, initials_List, HoldComplete[While[test_, body_]], HoldComplete[result_], lhs_HoldComplete] /;
+	FreeQ[HoldComplete[test], $assignment] := Replace[
+	updatedValues[HoldComplete[body], AssociationThread[locals, locals]],
+	after_Association :> With[
+		{
+			others = Select[
+				DeleteCases[Map[argumentPattern, lhsArguments[lhs]], None],
+				Function[argument, ! MemberQ[locals, First[argument]] && ! FreeQ[{HoldComplete[test], Values[after], HoldComplete[result]}, Replace[First[argument], HoldComplete[name_] :> HoldPattern[name]]]]
+			],
+			steps = Map[Function[local, Lookup[after, Key[local]]], locals]
+		},
+		With[
+			{
+				naturals = naturalLocals[locals, initials, steps, Map[First, Select[DeleteCases[Map[argumentPattern, lhsArguments[lhs]], None], Function[argument, naturalPatternPieceQ[Last[argument]]]]], HoldComplete[test]],
+				loop = Unique[whileLoop]
+			},
+			Replace[
+				{
+					Join @@ Join[Map[Function[local, localPatternPiece[local, MemberQ[naturals, local]]], locals], Map[Last, others]],
+					Join @@ Join[steps, Map[First, others]],
+					Join @@ Join[initials, Map[First, others]]
+				},
+				{HoldComplete[patterns___], HoldComplete[calls___], HoldComplete[values___]} :> Replace[
+					loopRecursionValue[environment, HoldComplete[loop], ReplaceAll[HoldComplete[loopDefinition[loop[patterns], If[test, loop[calls], result]]], loopDefinition -> SetDelayed]],
+					{
+						value_HoldComplete :> With[{name = fullName[loop]}, Sow[name -> value, loopValue]; HoldComplete[Inactive[loopApplied][name, values]]],
+						_ -> $Failed
+					}
+				]
+			]
+		]
+	]
+]
+conditionalLoopValue[___] := $Failed
+
+(* the value of the loop's recursion read through fuel, HoldComplete[Function[{x1, ...}, ...]], or None where no
+   decrease is proved, the fuel is not read, or its reading needs declarations of its own *)
+loopRecursionValue[environment_, held_HoldComplete, statement_HoldComplete] := Block[{$fuelReadings = False},
+	Replace[
+		Block[{$superfunctionDeadline = Min[$superfunctionDeadline, AbsoluteTime[] + $fuelAnalysisTime]},
+			Quiet[decreasingArgument[held, idiomsRewritten[{statement}], environment, {"Naturals"}]]
+		],
+		{
+			analysis_Association :> Replace[fuelStatements[held, analysis, environment], {
+				{fuel_HoldComplete, statements_List} :> Replace[fuelDefinitions[environment, held, None, fuel, statements, analysis["Measure"]], {
+					{definition_TypeTheoryDefinition} :> definitionValue[definition],
+					_ -> None
+				}],
+				_ -> None
+			}],
+			_ -> None
+		}
+	]
+]
+
+(* the argument patterns of a definition's left side, each held, through HoldPattern and Condition *)
+lhsArguments[HoldComplete[Verbatim[HoldPattern][lhs_]]] := lhsArguments[HoldComplete[lhs]]
+lhsArguments[HoldComplete[Verbatim[Condition][lhs_, _]]] := lhsArguments[HoldComplete[lhs]]
+lhsArguments[HoldComplete[_[arguments___]]] := heldParts[HoldComplete[arguments]]
+lhsArguments[_] := {}
+
+(* {HoldComplete[name], HoldComplete[pattern]} of an argument pattern of the definition with a name, or None *)
+argumentPattern[piece : HoldComplete[Verbatim[Pattern][name_Symbol, _] | Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, _], _]]] := {HoldComplete[name], piece}
+argumentPattern[_] := None
+
+(* whether an argument pattern takes natural numbers alone, n_Integer?NonNegative or n_Integer?Positive *)
+naturalPatternPieceQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], NonNegative | Positive]]] := True
+naturalPatternPieceQ[_] := False
+
+(* the pattern of a local in the loop's recursion, x_Integer?NonNegative for a natural number and x_Integer otherwise,
+   built with an inert head, since a Pattern of the definition's own pattern name is no right side *)
+localPatternPiece[HoldComplete[local_Symbol], natural_] := ReplaceAll[
+	If[natural, HoldComplete[PatternTest[patternOf[local, Blank[Integer]], NonNegative]], HoldComplete[patternOf[local, Blank[Integer]]]],
+	patternOf -> Pattern
+]
+
+(* the locals that are natural numbers: those whose initial values are, less each whose value after a step is not where
+   the locals still taken and the natural arguments are and the loop's test holds, until none is *)
+naturalLocals[locals_List, initials_List, steps_List, naturalArguments_List, test_HoldComplete] := FixedPoint[
+	Function[taken, Pick[locals, MapThread[Function[{local, step}, MemberQ[taken, local] && guardedNaturalQ[step, test, Join[naturalArguments, taken]]], {locals, steps}]]],
+	Pick[locals, Map[Function[initial, naturalExpressionQ[initial, naturalArguments]], initials]]
+]
+
+(* whether a step is a natural number where the names given are and the test holds: a difference x - e of such a name
+   and a natural e where a conjunct of the test bounds x below by e (boundedBelowQ), as While[m >= 3, m -= 3] steps m;
+   otherwise naturalExpressionQ *)
+guardedNaturalQ[HoldComplete[Plus[x_Symbol, negated_]], test_HoldComplete, naturals_List] /; MemberQ[naturals, HoldComplete[x]] && subtrahend[HoldComplete[negated]] =!= None :=
+	With[{subtracted = subtrahend[HoldComplete[negated]]},
+		naturalExpressionQ[subtracted, naturals] && AnyTrue[conjuncts[test], Function[conjunct, boundedBelowQ[conjunct, HoldComplete[x], subtracted]]]
+	]
+guardedNaturalQ[step_HoldComplete, _, naturals_List] := naturalExpressionQ[step, naturals]
+
+(* e of the negated term -e of a difference, held, or None *)
+subtrahend[HoldComplete[number_Integer?Negative]] := With[{positive = -number}, HoldComplete[positive]]
+subtrahend[HoldComplete[Times[-1, subtracted_]]] := HoldComplete[subtracted]
+subtrahend[_] := None
+
+(* the conjuncts of a held test *)
+conjuncts[HoldComplete[And[parts__]]] := Catenate[Map[conjuncts, heldParts[HoldComplete[parts]]]]
+conjuncts[held_HoldComplete] := {held}
+
+(* whether a conjunct of a test says that x is at least e: x >= c or x > c of literals, or x >= e or x > e *)
+boundedBelowQ[HoldComplete[GreaterEqual[x_, bound_Integer] | LessEqual[bound_Integer, x_]], HoldComplete[x_], HoldComplete[subtracted_Integer]] := bound >= subtracted
+boundedBelowQ[HoldComplete[Greater[x_, bound_Integer] | Less[bound_Integer, x_]], HoldComplete[x_], HoldComplete[subtracted_Integer]] := bound >= subtracted - 1
+boundedBelowQ[HoldComplete[GreaterEqual[x_, subtracted_] | LessEqual[subtracted_, x_] | Greater[x_, subtracted_] | Less[subtracted_, x_]], HoldComplete[x_], HoldComplete[subtracted_]] := True
+boundedBelowQ[___] := False
+
+(* whether a held Wolfram Language expression is a natural number where the names given are: a natural literal, such a
+   name, sums, products, Max, Quotient and If of those, a power of one to a natural literal, Mod by one, and Abs *)
+naturalExpressionQ[held_HoldComplete, naturals_List] := Replace[held, {
+	HoldComplete[number_Integer] :> number >= 0,
+	HoldComplete[name_Symbol] :> MemberQ[naturals, HoldComplete[name]],
+	HoldComplete[(Plus | Times | Max | Quotient)[arguments__]] :> AllTrue[heldParts[HoldComplete[arguments]], Function[argument, naturalExpressionQ[argument, naturals]]],
+	HoldComplete[Power[base_, _Integer?NonNegative]] :> naturalExpressionQ[HoldComplete[base], naturals],
+	HoldComplete[Mod[_, modulus_]] :> naturalExpressionQ[HoldComplete[modulus], naturals],
+	HoldComplete[If[_, then_, else_]] :> naturalExpressionQ[HoldComplete[then], naturals] && naturalExpressionQ[HoldComplete[else], naturals],
+	HoldComplete[Abs[_]] -> True,
+	_ -> False
+}]
 
 
 (* ::Subsection:: *)
@@ -2371,6 +2558,19 @@ translatedCore[coreForm["CallDynamic"][head_, {function_, tuple_}], locals_] /; 
 		),
 		_ :> Throw[notRead["Form", "Its body has a loop whose result is no function of its locals."], untranslatable]
 	}]
+(* a loop with a condition, read through fuel before the compiler lowered the definitions (conditionalLoopsRead): the
+   value of its recursion, a function of the locals and of the arguments the loop reads, applied to their initial values *)
+translatedCore[coreForm["CallDynamic"][head_, {name_, arguments__}], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[loopApplied]], ___]] :=
+	Replace[
+		{levelStripped[name], Map[Function[argument, translatedCore[levelStripped[argument], locals]], {arguments}]},
+		{
+			{coreForm["Constant"][key_String], values_List} /; KeyExistsQ[$loopValues, key] :> Replace[
+				{$loopValues[key], Join @@ values},
+				{HoldComplete[function_], HoldComplete[applied___]} :> HoldComplete[function[applied]]
+			],
+			_ :> Throw[notRead["Form", "Its body has a loop whose reading is not at hand."], untranslatable]
+		}
+	]
 translatedCore[form_, _] := Throw[notRead["Form", "Its body has " <> formDescription[form] <> ", which the reading does not translate."], untranslatable]
 
 (* the rules that write each pattern variable of an interpreted expression as its local translates, n as the binder n

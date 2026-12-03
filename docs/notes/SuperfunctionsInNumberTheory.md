@@ -1023,3 +1023,24 @@ loops with a condition (digit sums, Euclid, digit reversal; a measure, as the re
 `IntegerDigits`, `Floor[Sqrt[n]]`, `NestWhileList`, a `Sum` to `n - 1` of a positive `n` (no natural bound without the
 test), nested quantifiers over ranges, and exact quotients by `GCD` or factorials, whose divisibility needs a proof.
 Collatz's length stays an axiom, rightly: nothing proves it terminates.
+
+Loops with a condition. A `While` whose test is no counter needs a measure, which the fuel reading of a recursion has,
+so the loop is turned into a recursion before the compiler lowers it: `conditionalLoopsRead` (WolframDefinitions.wl),
+called by `formalize` on the definitions' statements, finds each `Module[{...}, ...; While[test, body]; result]` whose
+locals have initial values free of them, and `conditionalLoopValue` writes the recursion
+`loop[x1_, ..., xk_, others_] := If[test, loop[steps], result]` from `updatedValues`, the others being the
+arguments of the definition that the test, the steps or the result use. A local is tested `NonNegative` where its
+initial value and its step are natural (`naturalLocals`, a fixed point over `naturalExpressionQ`, with every natural
+argument of the left side, used in the loop or not, since `m = n` takes it), a step `m - e` where a conjunct of the
+test says `m >= e` or `m > e - 1` (`guardedNaturalQ`, `boundedBelowQ`). `loopRecursionValue` gives the recursion
+to `decreasingArgument`, `fuelStatements` and `fuelDefinitions` with the fuel readings off, as `fuelDeclarations`
+does, and the loop is replaced by `Inactive[loopApplied][name, initials]`, which the compiler lowers to a `CallDynamic`
+of an `Interpret`; `translatedCore` applies the value, kept in `$loopValues` by the recursion's name, to the initial
+values as a redex, so that no name of the locals is captured. `fuelDefinitions` now lowers through `lowerStatements`,
+which loads the compiler, since the loop is read before anything else is lowered. On wl-build4 at 0.4 CPUs the digit
+sum, Euclid's, the reversed digits, the leading digit and the sum of the negated digits read in 1.6 to 3.0 s each,
+their values those of Wolfram at 0, 7, 38 and 1234 (Euclid's at four pairs) by `Decide`; a loop that calls a function
+of the user's and one that never ends stay, and the Fibonacci `While` over a counter keeps its `Nest`. With the test
+read, the remainder `While[m >= 3, m -= 3]` and the quotient `While[m >= d, m -= d; q++]` by subtraction read in 2.1
+and 2.5 s, their values Wolfram's; `While[m > d - 1, m -= d]`, whose bound is no literal, and `While[m > 0, m -= 3]`,
+which takes `m` below 0, stay.

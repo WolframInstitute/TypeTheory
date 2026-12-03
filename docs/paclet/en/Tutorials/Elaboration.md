@@ -598,6 +598,15 @@ NormalForm[TypeTheoryTerm[fibonacciByPairs[10], TypeTheoryEnvironment["NumberThe
 
 <!-- => 55 -->
 
+A [While]() whose test is no counter runs until the test fails, which need not happen, so it is read as the recursion on its locals that steps them while the test holds and gives the result after. Where a natural number among the locals decreases at each step, as [TypeTheoryTermination]() proves, that recursion is read through fuel, and the loop is its value at the locals' initial values. The digit sum steps $m$ to $\lfloor m/10 \rfloor$ while $m > 0$; the digits of 2026 add up to 10:
+
+```wl
+digitSumByWhileLoop[n_Integer?NonNegative] := Module[{m = n, s = 0}, While[m > 0, s += Mod[m, 10]; m = Quotient[m, 10]]; s];
+NormalForm[TypeTheoryTerm[digitSumByWhileLoop[2026], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[digitSumByWhileLoop, "NumberTheory"]]]]
+```
+
+<!-- => 10 -->
+
 Whether a number is prime is decided by computation, by its divisors below its square root, so a count of primes written with [Boole]() and [PrimeQ]() is read as well. There are 10 primes up to 30:
 
 ```wl
@@ -711,7 +720,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Pattern matching | a match program, compiled to code that tests and binds the parts of the call | a term of the monad of matches, `Match[A]`, whose first result is the rule applied: a function's rules have type `Expressions -> Option[Expressions]` |
 | Conditions on arguments | a pattern test, `m_Integer?Positive`, run by the match program on each call; an argument that fails it is not matched | a type, `m ∶ {m ∶ ℕ /; m > 0}`, whose elements carry a proof of the condition; a literal gets its proof by deciding the condition, and nothing is tested when the function runs |
 | Subtraction | of machine integers, `n - 5` negative where `n < 5` | of the integers; the natural numbers' subtraction stops at 0, so [TypeTheoryFormalize]() reads `n - 5` of a natural number `n` in ℤ, unless a condition where it is written says `n >= 5` |
-| Loops | `Do`, `While`, `Nest` and `Fold`, lowered to a loop that updates variables in place | a recursion on a natural number; [TypeTheoryFormalize]() reads `Nest`, `Fold` over a range, and a `Do` loop, or a `While` over a counter, that updates locals of `Module` as one, several locals as the pairs of their values |
+| Loops | `Do`, `While`, `Nest` and `Fold`, lowered to a loop that updates variables in place | a recursion on a natural number; [TypeTheoryFormalize]() reads `Nest`, `Fold` over a range, and a `Do` loop, or a `While` over a counter, that updates locals of `Module` as one, several locals as the pairs of their values, and a `While` with another test as the recursion on its locals, through fuel where one of them decreases |
 
 [TypeHint]()`[e, type]` is how the compiler is told the type of an expression, and it evaluates to *e*, so code with type hints runs as it is. Elaboration reads it as *e* of that type where the type is one of the type theory, and as *e* alone where it is only the compiler's, as `"MachineInteger"`, which says how *e* is stored; [TypeTheoryFormalize]() reads it as *e*:
 
