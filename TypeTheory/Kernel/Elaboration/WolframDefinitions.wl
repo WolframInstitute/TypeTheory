@@ -15,8 +15,9 @@ TypeTheoryFormalize makes a symbol a constant, at the best of two tiers:
 	a definition       its definitions translate: arguments bound by plain, head-typed or tested patterns, conditions
 	                   and a catch-all read as a chain of If or, for a predicate, as a conjunction, a body of
 	                   arithmetic, connectives, calls of built-ins with a signature here and of other symbols,
-	                   formalized first, or a structural recursion on a list or a natural number; elaboration types
-	                   it, or checks it against the type the option "Type" gives
+	                   formalized first, a structural recursion on a list or a natural number, or a recursion by an
+	                   argument that every call decreases, as TypeTheoryTermination proves, read through fuel
+	                   (fuelDeclarations); elaboration types it, or checks it against the type the option "Type" gives
 	an axiom           otherwise, of the type "Type" gives, or of the type Expressions -> ... -> Expressions its
 	                   arguments take, with "Implementation" -> symbol: Wolfram computes it, the kernel never does;
 	                   its "Annotation" says why its definitions are not read (readingAnnotation)
@@ -46,6 +47,7 @@ PackageScoped[coreForm]
 PackageScoped[definitionStatements]
 PackageScoped[fullName]
 PackageScoped[missingDeclarations]
+PackageScoped[$fuelReadings]
 
 
 (* ::Section:: *)
@@ -61,6 +63,7 @@ definitionStatements::usage = "definitionStatements[symbol] gives the DownValues
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
+$fuelReadings::usage = "$fuelReadings is True where TypeTheoryFormalize may read a recursion by a decreasing argument through fuel, and False where it must not, as inside such a reading and where TypeTheoryTermination asks for a structural recursion."
 
 
 (* ::Section:: *)
@@ -203,10 +206,19 @@ formalize[environment_, held_HoldComplete, type_] := Block[{$formalizing = Appen
 SetAttributes[fullName, HoldAllComplete]
 fullName[symbol_Symbol] := Context[Unevaluated[symbol]] <> SymbolName[Unevaluated[symbol]]
 
+(* The declarations read; where they end in an axiom and the definitions call the symbol, the reading through fuel,
+   where it applies *)
+formalizeProgram[environment_, held_, type_, definitions_List] := With[{read = branchingProgram[environment, held, type, definitions]},
+	If[ MatchQ[read, {___, _TypeTheoryAxiom}] && TrueQ[$fuelReadings] && ! FreeQ[definitions, (coreForm["Call"] | coreForm["Continue"])[fullName @@ held, _]],
+		Replace[fuelDeclarations[environment, held, type], {declarations : {___, _TypeTheoryDefinition} :> declarations, _ :> read}],
+		read
+	]
+]
+
 (* The declarations read, Max, Min and Abs as the Ifs they choose by; where that reading is an axiom, as Abs[x] of an
    expression x, which has no order, the reading with the calls as they are, where that is a definition, as Abs of an
    expression is the signatures' *)
-formalizeProgram[environment_, held_, type_, definitions_List] := With[{read = formalizeProgramOnce[environment, held, type, definitions]},
+branchingProgram[environment_, held_, type_, definitions_List] := With[{read = formalizeProgramOnce[environment, held, type, definitions]},
 	If[ TrueQ[$branchingCallsAsCases] && MatchQ[read, {___, _TypeTheoryAxiom}] && ! FreeQ[definitions, coreForm["Call"]["System`Max" | "System`Min" | "System`Abs", _]],
 		Replace[
 			Block[{$branchingCallsAsCases = False}, formalizeProgramOnce[environment, held, type, definitions]],
@@ -329,6 +341,269 @@ calledDeclaration[environment_, held_, call_HoldComplete] := Which[
 
 SetAttributes[systemSymbolQ, HoldAllComplete]
 systemSymbolQ[symbol_Symbol] := Context[Unevaluated[symbol]] === "System`"
+
+
+(* ::Subsection:: *)
+(*Recursion by a decreasing argument*)
+
+
+(* A recursion that no reading translates, whose argument at a position m every call decreases, as the analysis of
+   TypeTheoryTermination proves in the environment over the natural numbers: the recursion on a natural number k, the
+   fuel, whose value at k + 1 is the clauses as a chain of conditions with each call the value at k, read at x_m + 1.
+   The measure falls by at least 1 at each call and stays a natural number, so from x_m a chain of calls is at most x_m
+   long and the fuel never runs out; its value at 0, a value of a clause that calls nothing, is never taken. The fuel
+   is inlined, so that the definition is the recursor at x_m + 1. gcd[a_, 0] := a; gcd[a_, b_] := gcd[b, Mod[a, b]] is
+   the fuel at b + 1 of fuel[0, a, b] = a and fuel[k + 1, a, b] = If[b == 0, a, fuel[k, b, Mod[a, b]]], a and b natural
+   numbers. None where no measure is proved or the fuel is not read. TypeTheoryTermination turns the reading off where
+   it asks for a structural recursion, as its own analysis of the decreasing argument follows *)
+$fuelReadings = True
+
+fuelDeclarations[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[{$fuelReadings = False},
+	Replace[
+		Block[{$superfunctionDeadline = Min[$superfunctionDeadline, AbsoluteTime[] + $fuelAnalysisTime]},
+			Quiet[decreasingArgument[held, definitionStatements[symbol], environment, {"Naturals"}]]
+		],
+		{
+			analysis_Association :> Replace[fuelStatements[held, analysis], {
+				{fuel_HoldComplete, statements_List} :> fuelDefinitions[environment, held, type, fuel, statements, analysis["Measure"]],
+				_ -> None
+			}],
+			_ -> None
+		}
+	]
+]
+
+(* the seconds the analysis has, the default TimeConstraint of TypeTheoryTermination *)
+$fuelAnalysisTime = 15
+
+(* The fuel and its statements, {HoldComplete[fuel], {HoldComplete[fuel[0, x1, ..., xn] := value], HoldComplete[fuel[k_Integer?Positive,
+   x1, ..., xn] := chain]}}. Each xq is the name that the last clause naming position q gives, tested NonNegative where
+   the measure depends on it, and else of the head Integer where every clause gives it that head. The chain takes the
+   clauses in order up to the first that matches every argument of the fuel's patterns, each under the condition of
+   its literals, tests and condition, leaving out a clause with a literal that no natural number is. None where a
+   position has no name, two positions have one, a clause gives the measure's argument the head Integer without the
+   test NonNegative or Positive, which the natural numbers would narrow, as stepTwo[x_Integer, n_Integer] takes n
+   below 0, a clause subtracts where natural numbers would stop at 0, a clause tests a head the fuel's pattern does
+   not, no clause matches every argument, or every value calls *)
+fuelStatements[held_HoldComplete, analysis_Association] := With[{names = fuelNames[analysis["Clauses"]], fuel = fuelSymbol[]},
+	If[ MemberQ[names, None] || ! DuplicateFreeQ[names] || integerMeasureQ[analysis] ||
+			AnyTrue[analysis["Clauses"], Function[clause, fuelSubtractsQ[clause, held, analysis["Positions"]]]],
+		None,
+		With[
+			{
+				naturals = Map[Function[position, MemberQ[analysis["Positions"], position]], Range[Length[names]]],
+				integers = Map[
+					Function[position, MemberQ[analysis["Positions"], position] || AllTrue[analysis["Clauses"], Function[clause, clause["Patterns"][position]["Integer"]]]],
+					Range[Length[names]]
+				]
+			},
+			With[{cases = Map[Function[clause, fuelCase[clause, names, naturals, integers, held, fuel]], analysis["Clauses"]]},
+				If[ MemberQ[cases, $Failed],
+					None,
+					fuelStatementsOf[fuel, MapThread[fuelPattern, {names, naturals, integers}], Take[cases, First[FirstPosition[cases, case_ /; case["Condition"] === None, {0}, {1}]]]]
+				]
+			]
+		]
+	]
+]
+
+(* whether a clause gives an argument the measure depends on the head Integer, with no literal and no test NonNegative
+   or Positive *)
+integerMeasureQ[analysis_Association] := AnyTrue[
+	analysis["Clauses"],
+	Function[clause, AnyTrue[
+		analysis["Positions"],
+		Function[position, With[{pattern = clause["Patterns"][position]},
+			pattern["Integer"] && pattern["Literal"] === None && ! MemberQ[{HoldComplete[NonNegative], HoldComplete[Positive]}, pattern["Test"]]
+		]]
+	]]
+]
+
+(* Whether a clause's body or condition subtracts from a measured argument or from a call's value, outside the calls'
+   arguments: those may be natural numbers, whose subtraction stops at 0 where Wolfram's goes below it, as n - 5 == 0 is
+   at n = 3. The analysis proves that the subtraction in a call's measured arguments does not stop *)
+fuelSubtractsQ[clause_Association, HoldComplete[symbol_Symbol], naturals_List] := With[
+	{
+		mentioned = Alternatives @@ Append[
+			Map[Function[name, Replace[name, HoldComplete[s_] :> HoldPattern[s]]], Keys[Select[clause["Positions"], Function[position, MemberQ[naturals, position]]]]],
+			HoldPattern[fuelCallValue]
+		]
+	},
+	! FreeQ[
+		ReplaceAll[{clause["Body"], clause["Condition"]}, HoldPattern[symbol[___]] -> fuelCallValue],
+		subtraction : $fuelSubtraction /; ! FreeQ[HoldComplete[subtraction], mentioned]
+	]
+]
+
+$fuelSubtraction = HoldPattern[Plus[___, (_Integer | _Rational)?Negative, ___] | Times[(_Integer | _Rational)?Negative, ___] | Subtract[__] | Minus[_]]
+
+(* a symbol no other names, removed when nothing refers to it *)
+fuelSymbol[] := With[{fuel = Unique[fuelFunction]}, HoldComplete[fuel]]
+
+(* the name of each position, from the last clause that names it, or None *)
+fuelNames[clauses_List] := Map[
+	Function[position, FirstCase[Reverse[clauses], clause_ /; clause["Patterns"][position]["Name"] =!= None :> clause["Patterns"][position]["Name"], None]],
+	Range[Length[First[clauses]["Patterns"]]]
+]
+
+(* the pattern is applied, not written, as a pattern of the name written on the right of := draws a message *)
+fuelPattern[HoldComplete[name_Symbol], natural_, integer_] := With[{blank = If[natural || integer, Blank[Integer], Blank[]]},
+	With[{pattern = Pattern @@ HoldComplete[name, blank]},
+		If[natural, HoldComplete[PatternTest[pattern, NonNegative]], HoldComplete[pattern]]
+	]
+]
+
+(* the statements of the chain of cases, the value at 0 the first value of the chain that does not call; None where no
+   clause matches every argument or each value calls *)
+fuelStatementsOf[_, _, {}] := None
+fuelStatementsOf[fuel_HoldComplete, patterns_List, cases_List] := Replace[
+	{
+		fuel,
+		$fuelCountPattern,
+		Join @@ Prepend[patterns, HoldComplete[]],
+		FirstCase[Catenate[Map[Function[case, bodyLeaves[case["Body"]]], cases]], leaf_ /; fuelFreeQ[leaf, fuel], None],
+		fuelChain[cases]
+	},
+	{
+		{HoldComplete[f_], HoldComplete[count_], HoldComplete[arguments___], HoldComplete[base_], HoldComplete[chain_]} :> {
+			fuel,
+			{HoldComplete[SetDelayed[HoldPattern[f[0, arguments]], base]], HoldComplete[SetDelayed[HoldPattern[f[count, arguments]], chain]]}
+		},
+		_ -> None
+	}
+]
+
+(* the pattern of the fuel's argument at a value k + 1 *)
+$fuelCountPattern = HoldComplete[PatternTest[Pattern[fuelCount, Blank[Integer]], Positive]]
+
+fuelFreeQ[held_, HoldComplete[fuel_]] := FreeQ[held, HoldPattern[fuel]]
+
+(* the values a body may take, the branches of its If and Which *)
+bodyLeaves[HoldComplete[If[_, then_, otherwise_]]] := Join[bodyLeaves[HoldComplete[then]], bodyLeaves[HoldComplete[otherwise]]]
+bodyLeaves[HoldComplete[If[_, then_]]] := bodyLeaves[HoldComplete[then]]
+bodyLeaves[HoldComplete[Which[cases___]]] := Catenate[Map[Function[pair, bodyLeaves[Last[pair]]], Partition[List @@ (HoldComplete /@ HoldComplete[cases]), 2]]]
+bodyLeaves[held_HoldComplete] := {held}
+
+(* If[c1, v1, If[c2, v2, ... vn]], the last case's condition None *)
+fuelChain[cases_List] := Fold[
+	Function[{rest, case}, Replace[{case["Condition"], case["Body"], rest}, {HoldComplete[c_], HoldComplete[v_], HoldComplete[r_]} :> HoldComplete[If[c, v, r]]]],
+	Last[cases]["Body"],
+	Reverse[Most[cases]]
+]
+
+(* A clause as a case of the chain: its condition, None where it matches every argument the fuel's patterns take, and
+   its body, each with the fuel's names and each call the fuel at k - 1; Nothing where a literal of it is no natural
+   number at a position that is one, $Failed where it tests a head the fuel's pattern does not *)
+fuelCase[clause_Association, names_List, naturals_List, integers_List, held_HoldComplete, fuel_HoldComplete] := With[
+	{
+		renaming = Association[KeyValueMap[Function[{name, position}, name -> Extract[names, position]], clause["Positions"]]],
+		parts = Map[
+			Function[position, fuelPatternCondition[clause["Patterns"][position], Extract[names, position], Extract[naturals, position], Extract[integers, position]]],
+			Range[Length[names]]
+		]
+	},
+	Which[
+		MemberQ[parts, $Failed],
+			$Failed,
+		MemberQ[parts, "Never"],
+			Nothing,
+		True,
+			<|
+				"Condition" -> fuelConjunction[Join[Catenate[parts], If[clause["Condition"] === None, {}, {fuelBody[clause["Condition"], held, fuel, renaming]}]]],
+				"Body" -> fuelBody[clause["Body"], held, fuel, renaming]
+			|>
+	]
+]
+
+(* the conditions an argument pattern sets at a position of the fuel, "Never" where no natural number at a position
+   that is one matches it, $Failed where it tests a head the fuel's pattern does not *)
+fuelPatternCondition[pattern_Association, name_HoldComplete, natural_, integer_] := Which[
+	IntegerQ[pattern["Literal"]] && natural && Negative[pattern["Literal"]],
+		"Never",
+	IntegerQ[pattern["Literal"]],
+		With[{literal = pattern["Literal"]}, {Replace[name, HoldComplete[x_] :> HoldComplete[x == literal]]}],
+	pattern["Integer"] && ! integer,
+		$Failed,
+	pattern["Test"] === None || MemberQ[If[natural, {HoldComplete[NonNegative], HoldComplete[IntegerQ]}, If[integer, {HoldComplete[IntegerQ]}, {}]], pattern["Test"]],
+		{},
+	True,
+		{Replace[{pattern["Test"], name}, {HoldComplete[test_], HoldComplete[x_]} :> HoldComplete[test[x]]]}
+]
+
+fuelConjunction[{}] := None
+fuelConjunction[{condition_HoldComplete}] := condition
+fuelConjunction[conditions_List] := Replace[Join @@ conditions, HoldComplete[parts___] :> HoldComplete[And[parts]]]
+
+(* held with each name renamed and each call of the symbol the fuel at k - 1, taken apart so that nothing of it
+   evaluates *)
+fuelBody[held_HoldComplete, heldSymbol : HoldComplete[symbol_Symbol], fuel_HoldComplete, renaming_Association] := Replace[held, {
+	HoldComplete[symbol[arguments___]] :> Replace[
+		{fuel, fuelBodies[HoldComplete[arguments], heldSymbol, fuel, renaming]},
+		{HoldComplete[f_], HoldComplete[parts___]} :> HoldComplete[f[fuelCount - 1, parts]]
+	],
+	HoldComplete[head_[arguments___]] :> Replace[
+		{fuelBody[HoldComplete[head], heldSymbol, fuel, renaming], fuelBodies[HoldComplete[arguments], heldSymbol, fuel, renaming]},
+		{HoldComplete[h_], HoldComplete[parts___]} :> HoldComplete[h[parts]]
+	],
+	name : HoldComplete[_Symbol] :> Lookup[renaming, name, name]
+}]
+
+fuelBodies[HoldComplete[arguments___], heldSymbol_HoldComplete, fuel_HoldComplete, renaming_Association] := Join @@ Prepend[
+	Map[Function[argument, fuelBody[argument, heldSymbol, fuel, renaming]], List @@ (HoldComplete /@ HoldComplete[arguments])],
+	HoldComplete[]
+]
+
+(* The fuel read by the readings of the symbol's own definitions, inlined at x_m + 1 and checked, with the declarations
+   it calls; None where the fuel is no definition, or the inlined value has another form or does not type *)
+fuelDefinitions[environment_, held_, type_, fuel_HoldComplete, statements_List, measure_Integer] := Replace[
+	coreNormal[kernelCompilerSymbol["ToCore"][rangeQuantifiersInactive[statements]]],
+	{
+		_Failure -> None,
+		program_ :> Replace[
+			Block[{$formalizing = Append[$formalizing, fuel]},
+				formalizeProgram[environment, fuel, fuelType[type], Cases[Lookup[First[program], fullName @@ fuel, {}], coreForm["Definition"][___]]]
+			],
+			{
+				{declarations___, definition_TypeTheoryDefinition} /; declarationName[definition] === fuel :> Replace[
+					fuelInlined[definitionValue[definition], measure],
+					value_HoldComplete :> With[{inlined = definitionOf[held, value, type]},
+						If[ FailureQ[Quiet[TypeTheoryEnvironment[TypeTheoryEnvironment[environment, {declarations}], {inlined}]]], None, {declarations, inlined} ]
+					]
+				],
+				_ -> None
+			}
+		]
+	}
+]
+
+fuelType[None] := None
+fuelType[HoldComplete[type_]] := HoldComplete[NonNegativeIntegers -> type]
+
+SetAttributes[definitionValue, HoldAllComplete]
+definitionValue[TypeTheoryDefinition[_, Typed[value_, _], ___]] := HoldComplete[value]
+definitionValue[TypeTheoryDefinition[_, value_, ___]] := HoldComplete[value]
+
+(* The definition's value from the fuel's, Function[{k, x1, ..., xn}, recursor[..., k][x1, ..., xn]], or the recursor
+   at k where the other arguments stay: the recursor at x_m + 1, k occurring nowhere else; None for another form *)
+fuelInlined[HoldComplete[Function[{Typed[count_Symbol, _] | count_Symbol, binders___}, body_]], measure_Integer] := Replace[
+	{HoldComplete[body], fuelMeasureTerm[HoldComplete[binders], measure]},
+	{
+		{HoldComplete[(recursor : InductiveRecursor[NonNegativeIntegers])[motive_, zero_, step_, count][arguments___]], HoldComplete[term_]} /;
+			FreeQ[HoldComplete[motive, zero, step, arguments], HoldPattern[count]] :>
+			HoldComplete[Function[{binders}, recursor[motive, zero, step, term][arguments]]],
+		{HoldComplete[(recursor : InductiveRecursor[NonNegativeIntegers])[motive_, zero_, step_, count]], HoldComplete[term_]} /;
+			FreeQ[HoldComplete[motive, zero, step], HoldPattern[count]] :>
+			HoldComplete[Function[{binders}, recursor[motive, zero, step, term]]],
+		_ -> None
+	}
+]
+fuelInlined[_, _] := None
+
+(* x_m + 1, from the binder of the measure's position *)
+fuelMeasureTerm[binders_HoldComplete, measure_Integer] := Replace[
+	Extract[binders, {measure}, HoldComplete],
+	{HoldComplete[Typed[x_Symbol, _]] | HoldComplete[x_Symbol] :> HoldComplete[x + 1], _ -> None}
+]
 
 
 (* ::Subsection:: *)
@@ -604,9 +879,12 @@ naturalRecursionTranslation[held_, definitions : {_, _}] := Catch[
 				zeroParts = clauseParts[DeleteCases[definitionInstructions[zero], coreForm["Same"][_, _]]],
 				instructions = definitionInstructions[successor]
 			},
-			With[{successorParts = clauseParts[DeleteCases[instructions, coreForm["Guard"][_]]]},
+			With[{successorParts = clauseParts[DeleteCases[instructions, coreForm["Guard"][test_ /; ! otherNaturalTestQ[test, instructions, position]]]]},
 				If[ zeroParts["Arity"] =!= successorParts["Arity"] || Keys[zeroParts["Locals"]] =!= DeleteCases[Range[successorParts["Arity"]], position] ||
-						! AllTrue[Cases[instructions, coreForm["Guard"][test_] :> test], Function[test, successorGuardQ[test, positionLocals[instructions, position], 1]]],
+						! AllTrue[
+							Cases[instructions, coreForm["Guard"][test_] :> test],
+							Function[test, successorGuardQ[test, positionLocals[instructions, position], 1] || otherNaturalTestQ[test, instructions, position]]
+						],
 					Throw[naturalRecursionReason, untranslatable]
 				];
 				naturalRecursionReading[held, position, successorParts, definitionBody[zero], zeroParts["Locals"], definitionBody[successor]]
@@ -628,9 +906,12 @@ conditionalRecursionTranslation[held_, definition_] := With[{body = levelStrippe
 	Replace[{body, FreeQ[body, coreForm["Call" | "Continue"][fullName @@ held, _]]}, {
 		{coreForm["If"][condition_, then_, otherwise_, ___], False} :> Replace[zeroTest[levelStripped[condition]], {
 			{local_String, sense_String} :> Catch[
-				With[{parts = clauseParts[DeleteCases[instructions, coreForm["Guard"][_]]]},
-					With[{position = FirstCase[Normal[parts["Locals"]], Verbatim[Rule][q_, local] :> q, Throw[naturalRecursionReason, untranslatable]]},
-						If[ ! AllTrue[Cases[instructions, coreForm["Guard"][test_] :> test], Function[test, naturalGuardQ[test, positionLocals[instructions, position]]]],
+				With[{position = FirstCase[Normal[clauseParts[DeleteCases[instructions, coreForm["Guard"][_]]]["Locals"]], Verbatim[Rule][q_, local] :> q, Throw[naturalRecursionReason, untranslatable]]},
+					With[{parts = clauseParts[DeleteCases[instructions, coreForm["Guard"][test_ /; ! otherNaturalTestQ[test, instructions, position]]]]},
+						If[ ! AllTrue[
+								Cases[instructions, coreForm["Guard"][test_] :> test],
+								Function[test, naturalGuardQ[test, positionLocals[instructions, position]] || otherNaturalTestQ[test, instructions, position]]
+							],
 							Throw[naturalRecursionReason, untranslatable]
 						];
 						If[ sense === "Zero",
@@ -698,17 +979,30 @@ successorReading[held_, parts_Association, position_Integer, others_List, binder
 ]
 
 (* the binders of a recursion on the natural number at a position, by position: that argument the natural number
-   naturalArgument, the others by their names and the types of their heads. Every argument is named, the one recurred
-   on of no head or the head Integer; the reason given where not *)
+   naturalArgument, the others by their names and the types of their heads, or the natural numbers where a pattern test
+   NonNegative of an integer gives them. Every argument is named, the one recurred on of no head or the head Integer; the
+   reason given where not *)
 recursionBinders[parts_Association, position_Integer, reason_notRead] := (
 	If[ Keys[parts["Locals"]] =!= Range[parts["Arity"]] || ! MemberQ[{None, "System`Integer"}, Lookup[parts["Heads"], position, None]],
 		Throw[reason, untranslatable]
 	];
 	Association[Function[q, q -> If[ q === position,
 		<|"Symbol" -> HoldComplete[naturalArgument], "Type" -> HoldComplete[NonNegativeIntegers]|>,
-		<|"Symbol" -> ToExpression[parts["Sources"][q], InputForm, HoldComplete], "Type" -> headType[Lookup[parts["Heads"], q, None]]|>
+		<|
+			"Symbol" -> ToExpression[parts["Sources"][q], InputForm, HoldComplete],
+			"Type" -> If[MemberQ[Lookup[parts, "Naturals", {}], q], HoldComplete[NonNegativeIntegers], headType[Lookup[parts["Heads"], q, None]]]
+		|>
 	]] /@ Range[parts["Arity"]]]
 )
+
+(* a pattern test NonNegative of an integer argument at a position other than the recursion's, as b_Integer?NonNegative
+   in gcdFuel[k_Integer?Positive, a_Integer?NonNegative, b_Integer?NonNegative]: it gives that argument the natural
+   numbers, the type of its binder *)
+otherNaturalTestQ[coreForm["Call"]["System`NonNegative", {coreForm["Local"][local_String]}], instructions_List, position_Integer] := AnyTrue[
+	Cases[instructions, coreForm["Bind"][None, local, {q_Integer}] :> q],
+	Function[q, q =!= position && MemberQ[instructions, coreForm["HeadIs"][{q}, "System`Integer"]]]
+]
+otherNaturalTestQ[_, _, _] := False
 
 (* Definitions f[0], ..., f[c - 1] of c >= 2 values and f[n_] calling f only on n - 1, ..., n - c with its other
    arguments as they are, as the Fibonacci numbers are defined: {"PreviousValuesRecursion", <|"Initial" ->

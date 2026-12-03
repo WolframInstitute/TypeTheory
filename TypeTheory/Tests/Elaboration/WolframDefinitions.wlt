@@ -579,3 +579,50 @@ VerificationTest[
 	{{TypeTheoryDefinition}, {TypeTheoryDefinition}, True},
 	TestID -> "A-type-given-with-Naturals-reads-as-with-NonNegativeIntegers"
 ]
+
+(* a recursion that no reading translates, whose argument every call decreases as TypeTheoryTermination proves in the
+   environment, is read through fuel: the recursion on a natural number k whose value at k + 1 is the clauses with each
+   call the value at k, at x + 1 for the decreasing argument x, which never runs out. Euclid's algorithm, repeated
+   squaring and halving compute as Wolfram does; trapped, whose decrease is not proved as n - 5 == 0 is no hypothesis
+   of natural numbers, stays an axiom, and so does countdown, whose decrease is proved, since its n - 5 would stop at 0
+   where Wolfram's goes below it *)
+VerificationTest[
+	Block[{euclidean, squaring, halving, trapped, countdown, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		euclidean[a_, 0] := a;
+		euclidean[a_, b_] := euclidean[b, Mod[a, b]];
+		squaring[a_, 0, m_] := Mod[1, m];
+		squaring[a_, n_, m_] := If[EvenQ[n], Mod[squaring[a, Quotient[n, 2], m]^2, m], Mod[a squaring[a, n - 1, m], m]];
+		halving[n_] := If[n <= 1, 0, halving[Quotient[n, 2]] + 1];
+		trapped[n_] := If[n - 5 == 0, 0, trapped[n - 1]];
+		countdown[n_] := If[n - 5 == 0, 0, If[n == 0, 1, countdown[n - 1]]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{euclideanRead = TypeTheoryFormalize[euclidean, numbers]},
+				With[
+					{
+						euclideans = TypeTheoryEnvironment[numbers, euclideanRead],
+						squarings = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[squaring, numbers]],
+						halvings = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[halving, numbers]]
+					},
+					{
+						MatchQ[euclideanRead, {___, TypeTheoryDefinition[euclidean, HoldPattern[Function[{Typed[_, NonNegativeIntegers], Typed[_, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][_, _, _, _ + 1][_, _]]]]}],
+						{TypeTheoryType[TypeTheoryTerm[euclidean, euclideans]], TypeTheoryType[TypeTheoryTerm[squaring, squarings]]} ===
+							{TypeTheoryTerm[NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers, euclideans], TypeTheoryTerm[Integers -> NonNegativeIntegers -> Integers -> Integers, squarings]},
+						Table[euclidean[x, y], {x, {0, 3, 12, 35}}, {y, {0, 4, 18, 21}}] ===
+							Table[With[{x = x, y = y}, Replace[NormalForm[TypeTheoryTerm[euclidean[x, y], euclideans]], TypeTheoryTerm[value_, _] :> value]], {x, {0, 3, 12, 35}}, {y, {0, 4, 18, 21}}],
+						AllTrue[
+							Flatten[Table[With[{x = x, y = y, z = z, value = squaring[x, y, z]}, NormalForm[TypeTheoryTerm[If[squaring[x, y, z] == value, 1, 0], squarings]]], {x, {2, 3}}, {y, {0, 5, 6, 9}}, {z, {7, 10}}]],
+							Function[value, value === TypeTheoryTerm[1, squarings]]
+						],
+						Table[halving[x], {x, 0, 9}] === Table[With[{x = x}, Replace[NormalForm[TypeTheoryTerm[halving[x], halvings]], TypeTheoryTerm[value_, _] :> value]], {x, 0, 9}],
+						Replace[Last[TypeTheoryFormalize[trapped, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation["NotRead"], _ -> None}],
+						Replace[Last[TypeTheoryFormalize[countdown, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation["NotRead"], _ -> None}]
+					}
+				]
+			]
+		]
+	],
+	True | {True, True, True, True, True, "Recursion", "Recursion"},
+	SameTest -> MatchQ,
+	TestID -> "A-recursion-by-a-decreasing-argument-is-read-through-fuel"
+]

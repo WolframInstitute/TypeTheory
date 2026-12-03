@@ -18,6 +18,7 @@ squaring its exponent.
 
 
 PackageScoped[decreasingArgumentTermination]
+PackageScoped[decreasingArgument]
 
 
 (* ::Section:: *)
@@ -25,6 +26,7 @@ PackageScoped[decreasingArgumentTermination]
 
 
 decreasingArgumentTermination::usage = "decreasingArgumentTermination[HoldComplete[f], definitions, environment] gives the termination result of f's definitions by an argument, a natural number, that every call of f in them decreases, each decrease proved by TypeTheoryDetermine in environment, or None."
+decreasingArgument::usage = "decreasingArgument[HoldComplete[f], definitions, environment, modes] gives the analysis of decreasingArgumentTermination, <|\"Result\" -> result, \"Clauses\" -> clauses, \"Measure\" -> position, \"Positions\" -> positions, \"Mode\" -> mode|>, the positions modeled in the first of modes, \"Integers\" or \"Naturals\", that proves the decrease, or None."
 
 
 (* ::Section:: *)
@@ -38,7 +40,14 @@ decreasingArgumentTermination::usage = "decreasingArgumentTermination[HoldComple
 (* None where the definitions take a form outside the model, or no argument's decrease is proved. The first build of
    "NumberTheory" in a kernel, 29 s on wl-build4 beside 0.7 s for Euclid's analysis, is not counted in the time budget:
    the budget is the analysis's *)
-decreasingArgumentTermination[heldSymbol : HoldComplete[symbol_Symbol], definitions_List, environmentSpec_] := With[
+decreasingArgumentTermination[heldSymbol_HoldComplete, definitions_List, environmentSpec_] := Replace[
+	decreasingArgument[heldSymbol, definitions, environmentSpec, {"Integers", "Naturals"}],
+	analysis_Association :> analysis["Result"]
+]
+
+(* The analysis, with the clauses, the measure's position, the positions it depends on and the numbers they are
+   modeled in, by which the fuel reading of TypeTheoryFormalize takes the recursion apart *)
+decreasingArgument[heldSymbol : HoldComplete[symbol_Symbol], definitions_List, environmentSpec_, modes_List] := With[
 	{clauses = recursionClauses[heldSymbol, unwrapHeldDefinition /@ definitions]},
 	If[ ! ListQ[clauses] || ! AnyTrue[clauses, Function[clause, clause["Calls"] =!= {}]],
 		None,
@@ -51,7 +60,7 @@ decreasingArgumentTermination[heldSymbol : HoldComplete[symbol_Symbol], definiti
 				Block[{$superfunctionDeadline = $superfunctionDeadline + First[loaded]},
 					FirstCase[
 						Range[Length[First[clauses]["Patterns"]]],
-						measure_ :> With[{result = measureResult[heldSymbol, clauses, measure, Last[loaded]]}, result /; AssociationQ[result]],
+						measure_ :> With[{result = measureResult[heldSymbol, clauses, measure, modes, Last[loaded]]}, result /; AssociationQ[result]],
 						None
 					]
 				]
@@ -60,17 +69,17 @@ decreasingArgumentTermination[heldSymbol : HoldComplete[symbol_Symbol], definiti
 	]
 ]
 
-(* The result of the measure at position measure: the positions it depends on, then the numbers they are stated in,
-   the integers first where every recursive clause types them as integers, and the natural numbers *)
-measureResult[heldSymbol_HoldComplete, clauses_List, measure_Integer, environment_] := With[
+(* The analysis of the measure at position measure: the positions it depends on, then the numbers of modes they are
+   stated in, the integers only where every recursive clause types them as integers *)
+measureResult[heldSymbol_HoldComplete, clauses_List, measure_Integer, modes_List, environment_] := With[
 	{
 		recursive = Select[clauses, Function[clause, clause["Calls"] =!= {}]],
 		positions = dependedPositions[clauses, measure]
 	},
 	FirstCase[
 		If[ AllTrue[recursive, Function[clause, AllTrue[positions, Function[position, clause["Patterns"][position]["Integer"]]]]],
-			{"Integers", "Naturals"},
-			{"Naturals"}
+			modes,
+			DeleteCases[modes, "Integers"]
 		],
 		mode_ :> With[{result = modeResult[heldSymbol, clauses, recursive, measure, positions, mode, environment]}, result /; AssociationQ[result]],
 		None
@@ -96,8 +105,8 @@ mentionedPositions[clause_Association, held_HoldComplete] := Lookup[
 	Nothing
 ]
 
-(* The result in mode: the obligations of every recursive clause, none refuted by a sample, each proved; None where
-   one cannot be stated, a sample refutes one, or one is not proved *)
+(* The analysis in mode, with the result: the obligations of every recursive clause, none refuted by a sample, each
+   proved; None where one cannot be stated, a sample refutes one, or one is not proved *)
 modeResult[HoldComplete[symbol_Symbol], clauses_List, recursive_List, measure_Integer, positions_List, mode_String, environment_] := With[
 	{
 		obligations = Map[
@@ -114,7 +123,7 @@ modeResult[HoldComplete[symbol_Symbol], clauses_List, recursive_List, measure_In
 				None,
 
 				With[{preconditions = If[mode === "Naturals", naturalPreconditions[recursive, positions], {}]},
-					Join[
+					<|"Result" -> Join[
 						<|
 							"Status" -> If[preconditions === {}, "Terminating", "ConditionallyTerminating"],
 							"Target" -> HoldForm[symbol],
@@ -127,7 +136,7 @@ modeResult[HoldComplete[symbol_Symbol], clauses_List, recursive_List, measure_In
 							"Method" -> "DecreasingArgument",
 							"Verified" -> True
 						|>
-					]
+					], "Clauses" -> clauses, "Measure" -> measure, "Positions" -> positions, "Mode" -> mode|>
 				]
 			]
 		]
@@ -218,6 +227,7 @@ recursionClauseOf[heldSymbol_HoldComplete, HoldComplete[patterns___], condition_
 						"Patterns" -> AssociationThread[Range[Length[argumentPatterns]], argumentPatterns],
 						"Positions" -> positions,
 						"Condition" -> condition,
+						"Body" -> body,
 						"Calls" -> calls
 					|>
 				]

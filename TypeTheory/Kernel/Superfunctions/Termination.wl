@@ -134,14 +134,15 @@ terminationSymbol[heldSym : HoldComplete[symbol_Symbol], environmentSpec_, Hold[
 	]
 ]
 
-(* Formalize symbol with "Meaning" -> "Function": if CIC accepts a TypeTheoryDefinition (not an opaque axiom), it is structurally terminating. *)
+(* Formalize symbol with "Meaning" -> "Function": if CIC accepts a TypeTheoryDefinition (not an opaque axiom), it is structurally terminating.
+   The reading through fuel is off: it rests on the analysis of the decreasing argument, which follows with its measure and proofs. *)
 terminationSymbolAsFunction[heldSym : HoldComplete[symbol_Symbol], environmentSpec_] := Module[{env, decls, extEnv, mainDecl},
 	reportProgress["Formalizing function for structural recursion check...", 0.35];
 	env = If[environmentSpec === Automatic, TypeTheoryEnvironment["Integers"], resolveEnvironmentArg[environmentSpec]];
 	If[ FailureQ[env],
 		env,
 
-		decls = Quiet @ catchKernelFailure[TypeTheoryFormalize[symbol, env, "Meaning" -> "Function"]];
+		decls = Block[{$fuelReadings = False}, Quiet @ catchKernelFailure[TypeTheoryFormalize[symbol, env, "Meaning" -> "Function"]]];
 		If[ FailureQ[decls] || ! ListQ[decls] || decls === {},
 			Failure["NotTotalDefinition", <||>],
 

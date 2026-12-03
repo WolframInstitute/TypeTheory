@@ -400,7 +400,7 @@ Information[TypeTheoryTerm[Later, later], "Holes"]
 
 ## Formalizing Wolfram Language Definitions
 
-[TypeTheoryFormalize]() applies elaboration to the definitions of a Wolfram Language function. The compiler of the WolframKernel project reads the definitions, their left sides as match programs and their right sides as Core, and each definition that fits a shape the type theory has becomes a term: a single definition, structural recursion on a list or on a natural number, conditions and [If](), literal arguments as the conditions that the arguments are those values, and the branching that is an [If]() in the type theory, [Which](), [Max](), [Min]() and [Abs](). Elaboration then types the term. The examples here are on the integers, so make them the default environment, the one [TypeTheoryFormalize]() reads a function in when it is given none:
+[TypeTheoryFormalize]() applies elaboration to the definitions of a Wolfram Language function. The compiler of the WolframKernel project reads the definitions, their left sides as match programs and their right sides as Core, and each definition that fits a shape the type theory has becomes a term: a single definition, structural recursion on a list or on a natural number, a recursion by an argument that decreases at every call, conditions and [If](), literal arguments as the conditions that the arguments are those values, and the branching that is an [If]() in the type theory, [Which](), [Max](), [Min]() and [Abs](). Elaboration then types the term. The examples here are on the integers, so make them the default environment, the one [TypeTheoryFormalize]() reads a function in when it is given none:
 
 ```wl
 SetTypeTheoryEnvironment["Integers"]
@@ -488,6 +488,16 @@ TypeTheoryFormalize[trialDivisionPrimeQ]
 ```
 
 <!-- => {definition trialDivisionPrimeQ := (n ∶ ℤ) ↦ (n > 1 ∧ ∀_{d∶ℤ} (2 ≤ d ∧ d ≤ n - 1) ⇒ Mod[n, d] ≠ 0)} -->
+
+A recursion of none of these shapes is read through fuel where an argument decreases at every call, as [TypeTheoryTermination]() proves in the environment. The fuel is a recursion on a natural number, taken at one more than that argument: each call lowers the argument by at least 1, so the fuel never runs out. Euclid's algorithm decreases its second argument, $a \bmod b < b$ where $b \ne 0$, which the number theory environment proves. Both arguments are then natural numbers:
+
+```wl
+gcdByRemainders[a_, 0] := a;
+gcdByRemainders[a_, b_] := gcdByRemainders[b, Mod[a, b]];
+TypeTheoryType[gcdByRemainders, TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[gcdByRemainders, "NumberTheory"]]]
+```
+
+<!-- => ℕ → ℕ → ℕ -->
 
 That ends the examples on the integers. Make the prelude the default again:
 
