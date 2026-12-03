@@ -1,0 +1,203 @@
+# First-order proof search for the superfunctions (design)
+
+The user asked on 2026-12-04: "can we design some superfunction based on @ATP FindProof? I want you both to research how
+conventional ATP techniques that solve TPTP problems help @Superfunctions to formalize and proof PureMath statements".
+Three sessions took part:
+
+- "ATP" owns thvm, the THVMLink paclet and its prover `TFindProof`, in the context `` WolframInstitute`THVMLink`ATP` ``.
+- "Superfunctions" owns `Kernel/Superfunctions/*.wl` and the failing corpus.
+- "TypeTheory" owns `Kernel/Proofs/*.wl`, the replay, and this note.
+
+The user then set the prover's course: "the plan for ATP was always to close the gap to Vampire and implement all its
+techniques in TFindProof, so this is a separate track we can assume will eventually come, maybe that's what @ATP should
+continue on, work with @DevOps running sandboxes with benchmarks, document new methods, expand to all TPTP categories,
+with a goal to be a powerful hammer for TypeTheory's superfunctions". So there are two tracks:
+
+1. **The prover (ATP).** `TFindProof` reaches the techniques and the coverage of Vampire, category by category, measured
+   in DevOps' sandboxes on the TPTP library and on TypeTheory's own goals.
+2. **The hammer (TypeTheory and Superfunctions).** It selects premises, translates goals, calls the prover and rebuilds a
+   proof the kernel checks. Its interface is designed for the whole TPTP language, and the routes open as the prover
+   covers each category.
+
+Everything here is untrusted: tactics and superfunctions build proof terms, and the kernel checks them again. No trusted
+file changes. THVMLink stays optional, and without it the hammer uses Wolfram's `FindEquationalProof`.
+
+
+## What a TPTP prover covers
+
+TPTP sorts problems along four axes. The **language** is CNF, FOF, TFF (TF0 monomorphic, TF1 polymorphic), TFA (TFF with
+`$int`, `$rat`, `$real`), TXF (formulas as terms, `let`, if-then-else), THF (TH0, TH1), DHF (dependently typed,
+2025) and the non-classical forms (v9). The **status** is the expected answer in the SZS ontology: Theorem,
+CounterSatisfiable, Unsatisfiable, Satisfiable. The **fragment** is the specialist problem class: propositional, EPR,
+Horn, unit equality, pure or some equality. The **domain** is one of about 50 (GRP, RNG, LAT, NUM, SET, SEU, ITP, ...).
+CASC's divisions cut along these: THF, TFA, FOF, FNT (non-theorems), UEQ, SLH (problems a hammer exports) and ICU.
+
+Where the superfunctions' goals fall, and what `TFindProof` does with them today:
+
+| Goals | TPTP | `TFindProof` today (THVMLink 0.2.6) |
+|---|---|---|
+| algebraic identities: groups, rings, lattices | UEQ | strongest: CASC-J13 4th of 10, 269/400; 281/300 on CASC-30 UEQ |
+| library lemmas glued by implications, quantifiers | FOF, LTB/SLH-like | clausified, then equationalized; 91/400 at J13, 108/400 since; SInE |
+| conjectures that are false | FNT | finite countermodels, 32/150 |
+| `Mod`, divisibility, orders of ℕ, ℤ, ℚ | TFA | not yet |
+| sums, recursors, functions as values | THF, DHF | not yet |
+| induction | none (the TIP benchmarks) | not yet; stays with Superfunctions |
+
+
+## What exists
+
+**The replay.** `TypeTheoryTactic["FindEquationalProof"]` (`Proofs/Equational.wl`) writes the goal and the context's
+universal equations of one type as Wolfram expressions, calls `FindEquationalProof`, and replays each step of its
+`ProofObject` (Axiom, CriticalPairLemma, SubstitutionLemma, Hypothesis, Conclusion) as a lemma for all values of its
+variables, the kernel checking the result. `TFindProof` gives its proofs in the same layout. A probe on 2026-12-04
+(THVMLink 0.2.5 on the Mac) ran eight goals through the tactic with each prover:
+
+| Goal | W15 `FindEquationalProof` | `TFindProof` |
+|---|---|---|
+| group: right identity, right inverse, inverse of a product, inverse of the inverse, cancellation | closed, 0.38-0.61 s each | closed, 0.06-0.24 s each |
+| a group of exponent 2 is commutative | closed, 0.43 s | closed, 0.07 s |
+| ring: `x·0 == 0` | rejected by the kernel, then fixed (dff3e7a): closed, 0.88 s | closed, 0.17 s |
+| ring: `(-x)·y == -(x·y)` | rejected by the kernel, then fixed (dff3e7a): closed, 0.73 s | closed, 0.39 s |
+
+The ring proofs use commutativity, which completion leaves unoriented. Wolfram writes such a rule `l <-> r`, matched by
+the side a critical pair names. The replay read only `l -> r` and built a term that the kernel rejected. Since dff3e7a
+the replay reads both forms. Every proof either prover gives on these goals now checks.
+
+**The prover.** `TFindProof[goal, axioms]` (C over LibraryLink, a Wolfram Language front end):
+
+- Calculus: unfailing completion that follows Waldmeister step for step, with associative-commutative completion; KBO,
+  LPO, RPO and WPO orderings; critical-pair selection learned by ENIGMA; discrimination trees and feature-vector
+  indexing.
+- First order: a clausal pre-pass with literal selection, set of support and AVATAR-like splitting; problems with
+  predicates are equationalized.
+- Ground problems: congruence closure and DPLL(T).
+- Premise selection: SInE (`"AxiomRelevance"`, `TRelevantAxioms`).
+- Results by spec: `"ProofObject"`, `"Counterexample"`, `"TPTP"` (an SZS refutation in TSTP form, each step checkable from
+  its premises), and `"UsedAxioms"` from thvm 7e3afa6e. `"UsedAxioms"` gives the axioms passed that the proof cites, in
+  the caller's form, also for problems with predicates.
+- `TAtpComplete` completes a theory once and answers `TAtpNormalForm` and `TAtpEqualQ` queries against it.
+
+**The superfunctions.** `TypeTheoryDetermine` decides and computes first. Then it runs the positive portfolio
+(`enhancedProveCore`: Automatic, induction, `lemmaSaturationProof` with forward and backward instances found by trigger
+subterms, cofactor search), then the counterexample search and the negation portfolio. On the library re-proof
+benchmark at `TimeConstraint -> 30`, each theorem proved in the environment of the declarations before it, the last
+recorded baseline is Integers 40/51, Rationals 80/135 and NumberTheory 20/30. Every theorem left has a hand proof that
+names the earlier theorems it uses.
+
+
+## Which techniques help, in order
+
+1. **Premise selection.** The bridge theorems of NumberTheory cite 4 to 7 earlier lemmas each. The trigger search finds
+   only lemmas whose conclusion heads occur in the goal, and misses those linked through hypotheses. SInE over the
+   environment's theorems comes first. A selector learned from the hand proofs' citations follows, since the corpus is
+   its training data, as are the premises of every proof the hammer finds (`"UsedAxioms"`).
+2. **Unification instead of trigger matching.** Euclid's lemma needs `"primeCancellation"` at `Mod[a, p]`, a term the
+   goal does not contain. The uniqueness of quotient and remainder needs the division identity at two representations.
+   Superposition finds such instances by unifying lemma with lemma.
+3. **Ordered rewriting of unoriented equations.** The transitivity of the rationals' order needed
+   `z - x == (y - x) + (z - y)`, whose right side has a variable the left lacks, and the integers' and rationals'
+   operations are associative and commutative. Unfailing completion rewrites with such equations; the trigger rewriting
+   cannot.
+4. **Goal-directed search.** With some 240 theorems as axioms, set of support and goal-directed selection keep the
+   search near the goal.
+5. **Splitting.** Case-splitting a disjunctive lemma conclusion once made the power laws of `Mod` go from 2 s to
+   undetermined. AVATAR's SAT-managed splitting does what the hand restriction does now.
+6. **Countermodels.** A finite model of the selected premises and the negated goal says the goal does not follow from
+   them. That is a reason to stop or to select more, not a refutation in the intended model.
+7. **Theories and induction.** Arithmetic is the Superfunctions' theory engine (`LinearArithmetic`,
+   `NonlinearArithmetic`, `PolynomialReduce`), and induction stays theirs too: they make the base and step goals, and
+   the hammer closes each. Both move into the prover as it reaches TFA and inductive reasoning in saturation; the
+   interface below does not change when they do.
+
+
+## The design
+
+### Routes by fragment
+
+A leaf goal, after `"Introduce"`, induction and case splits, is a core statement with a context. The hammer classifies
+it, with the premises selected for it:
+
+- **Unit equality.** Equations of one type, possibly under binders: the route that exists. The premises' universes
+  and type parameters are instantiated at the goal's, monomorphized. Where several types occur, each function symbol
+  takes its type as an argument (a tag encoding): a guard would turn the equation into a clause and leave the
+  unit-equality fragment. A definition that the goal applies contributes its equations, the iota rules, as
+  `definitionEquationTheorems` already gives them. The proof is replayed step by step.
+- **Horn and first order.** Premises `ForAll[xs, Implies[h1, ..., c]]` and goals with connectives: today the problem goes
+  as predicate input, and later as TFF once the prover reads it. The proof's `"UsedAxioms"` become the premise set of a
+  re-proof by the Superfunctions' own search, `lemmaSaturationProof` with exactly those premises, the CoqHammer route.
+  No resolution step is replayed in the calculus.
+- **Arithmetic and higher order.** These routes are closed until the prover reads TFA and THF. Then each goes as
+  typed TPTP and comes back by the step re-proof below.
+
+### Reconstruction that does not depend on the calculus
+
+A TSTP refutation is a list of inferences, each a small entailment `premises ⊢ conclusion`. Each is re-proved by
+TypeTheory's own tactics, under a small time limit: Automatic, `"FindEquationalProof"`, `"LinearArithmetic"`,
+`"Decide"`, the saturation with the step's premises only. The steps then compose into the proof of the goal, which
+the kernel checks. A new inference of the prover (a theory step, an induction step, a splitting step) then needs no
+new replay code, only a tactic strong enough for one small step. Clausification steps, Skolemization among them, stay
+outside: the steps are re-proved from the original premises, as the refutation's leaves cite them. The exact step
+replay stays for unit equality, where it is fastest and never fails a step it can read.
+
+### Where it runs
+
+- **A tactic,** `TypeTheoryTactic["FindProof"]`. It generalizes `"FindEquationalProof"` with premises from the
+  environment and the routes above, for scripts and proof locks.
+- **A stage of the positive portfolio,** in `enhancedProveCore` after `lemmaSaturationProof`, on every leaf goal. This is
+  where the corpus says it closes most.
+- **A Method of `TypeTheoryDetermine`,** for benchmarking the stage alone.
+
+THVMLink is loaded on first use, never as a declared dependency. `PacletFind["WolframInstitute/THVMLink"]` gives the
+newest installed version, which must be at least 0.2.7. That version reads axiom statements correctly on every proof
+path, has `"UsedAxioms"` and checks its proofs itself. `Needs` runs inside `Block[{$ContextPath = $ContextPath}, ...]`,
+and `TFindProof` is called by its full name. One cheap call confirms the native library loads, and its answer is
+cached. Otherwise, and on Windows, where no library ships yet, the hammer uses `FindEquationalProof`.
+
+### The public surface (the user's choice)
+
+There are two ways to put the hammer before users:
+
+- **No new symbol (recommended first).** The tactic `"FindProof"` and the stage in `TypeTheoryDetermine`, which is
+  already the superfunction that proves a statement in an environment. Its result's `"Method"` and certificate say when
+  the hammer proved it.
+- **A dedicated superfunction, `TypeTheoryFindProof[statement]`.** It would give the checked proof with the theorems
+  selected and the theorems used, or a Failure with the countermodel. It is the instrument for asking which library
+  theorems prove a statement.
+
+The first needs no new API and shows on the corpus what the stage is worth. The second can follow once the measures
+below show the stage works.
+
+
+## The benchmark both tracks share
+
+Superfunctions measures the corpus: one record per library theorem of Integers, Rationals and NumberTheory, with its
+statement, status, time, proof and the earlier theorems the hand proof cites. TypeTheory exports each record as a TPTP
+problem, in TFF where the prover reads it and in FOF meanwhile, in two variants:
+
+- **oracle:** the cited theorems only. A failure here is the prover's or the translation's.
+- **realistic:** every theorem before it. The difference between the two variants measures premise selection.
+
+The problems go to ATP for DevOps' sandboxes, beside the TPTP library. ATP's progress toward Vampire is then measured
+on the goals the hammer exists for. The superfunctions' measure stays the re-proof benchmark: theorems proved per
+library, at the same time limit, before and after each stage.
+
+
+## Phases
+
+| Phase | Work | Owner | Measure |
+|---|---|---|---|
+| 0, done | replay of unoriented rules (dff3e7a); the probe above | TypeTheory | 8/8 goals with each prover |
+| 1 | `"FindProof"` tactic: unit equality with the context and selected environment theorems, optional THVMLink | TypeTheory | Equational tests; corpus goals that are equations |
+| 2 | TPTP export of the corpus, oracle and realistic | TypeTheory, Superfunctions | problems ATP runs |
+| 3 | the stage in `enhancedProveCore`, SInE over the environment | Superfunctions | re-proof benchmark: Integers 40/51, Rationals 80/135, NumberTheory 20/30 before |
+| 4 | the first-order route by `"UsedAxioms"` and re-proof | TypeTheory, Superfunctions | Euclid's lemma, uniqueness, the bridge theorems |
+| 5 | step re-proof of TSTP refutations; TFA and THF routes as the prover reads them | TypeTheory | each new category on the corpus |
+| 6 | learned premise selection; proved results kept as lemmas | Superfunctions, ATP | realistic variant against oracle |
+| throughout | Vampire's techniques, every TPTP category, sandboxed benchmarks, documented methods | ATP, DevOps | CASC divisions; the corpus problems |
+
+
+## Related work
+
+Sledgehammer and its relevance filters MePo and MaSh, and the type encodings by Blanchette and others. CoqHammer, the
+first hammer for dependent type theory (Czajka and Kaliszyk, 2018), which re-proves from the used premises with its own
+automation. Induction in saturation, as in Vampire (Hozzová, 2024, and the work after it).
