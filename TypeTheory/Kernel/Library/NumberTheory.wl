@@ -13,7 +13,10 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                "integerDivisible" of integers, Divisible being overloaded as Mod is; each decidable, so that
 	                "Decide" settles a closed instance
 	EvenQ, OddQ     of integers, by the remainder by 2
-	PrimeQ          of natural numbers: at least 2, with no divisor but 1 and itself
+	PrimeQ          of natural numbers: at least 2, with no divisor but 1 and itself; decided, "primeDecidable", by the
+	                divisors below "squareRootBound"[p], one more than the square root by Newton's iteration, checked
+	                by computation, with "boundedForAllDecidable", the decision of ForAll[k, k < m \[Implies] property[k]]
+	                for any decidable property
 	PowerMod        PowerMod[a, n, m] of natural numbers, Mod[a^n, m], its exponent a natural number;
 	                "integerPowerMod" of an integer base and modulus
 	Binomial        Binomial[n, k] of natural numbers, by Pascal's rule, its rules "binomialZero",
@@ -32,7 +35,9 @@ The theorems the provers use, by tactic scripts:
 	division        "divisionIdentity", "remainderLess", "quotientUnique", "remainderUnique"
 	laws of Mod     "remainderAddition", "remainderMultiplication", "remainderIdempotent", "remainderBelow", "remainderAddMultiple",
 	                and at a divisor 0 "remainderZero", Mod[n, 0] == n, and "quotientZero", Quotient[n, 0] == 0
-	primes          "primeCancellation", a prime cancels from a product a unit below it, and "euclidLemma"
+	primes          "primeCancellation", a prime cancels from a product a unit below it, and "euclidLemma"; for the
+	                decision, "divisorsBelowSquareRoot", where p < s s the divisors below s that are 1 or p are all,
+	                and "successorSquareAbove", n < (n + 1) (n + 1)
 	the bridge      "divisibleOfEqualRemainders" and "equalRemaindersOfDivisible": for natural numbers x, y and
 	                1 <= m, Divisible[x - y, m] of the integers exactly where Mod[x, m] == Mod[y, m], the step from
 	                a congruence as PureMath writes CongruentQ to remainders; with "integerCases",
@@ -447,6 +452,141 @@ $numberTheoryDeclarations = {
 			"Change"[Mod[y, c + 1] == 0], "Rewrite"[m1, "RightToLeft"], "Exact"[s0]
 		}
 	],
+
+	(* A statement about every number below a bound is decidable where it is about each number: the decision of
+	   ForAll[k, k < m \[Implies] property[k]], by recursion on m, decides property[m] at m + 1 and stops where it
+	   fails, and otherwise takes the decision below m; a number below m + 1 is below m or m itself, by the cases of
+	   k <= m. The lemmas of the decision are proved where they are used, not declared, since a theorem whose
+	   conclusion is an order or a disjunction of variables, as d <= p, would be tried by the provers at every goal of
+	   that form. *)
+	TypeTheoryDefinition["boundedForAllDecidable", Typed[
+		Function[
+			{Typed[property, NonNegativeIntegers -> TypeUniverse[0]], Typed[decision, ForAll[{Typed[k, NonNegativeIntegers]}, Decidable[property[k]]]], Typed[m, NonNegativeIntegers]},
+			InductiveRecursor[NonNegativeIntegers][
+				Function[{Typed[j, NonNegativeIntegers]}, Decidable[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < j, property[k]]]]],
+				"decidableTrue"[Function[{Typed[k, NonNegativeIntegers], Typed[h, k < 0]}, Construct["falseElimination", property[k], "successorNotLessEqualZero"[k][h]]]],
+				Function[{Typed[j, NonNegativeIntegers], Typed[previous, Decidable[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < j, property[k]]]]]}, InductiveRecursor[Decidable][
+					Function[{Typed[t, Decidable[property[j]]]}, Decidable[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < j + 1, property[k]]]]],
+					Function[{Typed[g, Not[property[j]]]}, "decidableFalse"[
+						Function[{Typed[all, ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < j + 1, property[k]]]]}, g[all[j, "lessEqualReflexivity"]]]
+					]],
+					Function[{Typed[g, property[j]]}, InductiveRecursor[Decidable][
+						Function[{Typed[t, Decidable[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < j, property[k]]]]]}, Decidable[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < j + 1, property[k]]]]],
+						Function[{Typed[h, Not[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < j, property[k]]]]]}, "decidableFalse"[
+							Function[{Typed[all, ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < j + 1, property[k]]]]}, h[Function[{Typed[k, NonNegativeIntegers], Typed[below, k < j]}, all[k, "lessEqualStep"[below]]]]]
+						]],
+						Function[{Typed[h, ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < j, property[k]]]]}, "decidableTrue"[
+							Function[{Typed[k, NonNegativeIntegers], Typed[below, k < j + 1]}, InductiveRecursor[Or][
+								Function[{Typed[s, Or[k < j, k == j]]}, property[k]],
+								Function[{Typed[lower, k < j]}, h[k, lower]],
+								Function[{Typed[same, k == j]}, Construct["equalitySubstitution", NonNegativeIntegers, property, j, k, "equalitySymmetry"[same], g]],
+								InductiveRecursor[LessEqual][
+									Function[{Typed[i, NonNegativeIntegers], Typed[t, k <= i]}, Or[k < i, k == i]],
+									"orIntroductionRight"["equalityReflexivity"[k]],
+									Function[{Typed[i, NonNegativeIntegers], Typed[t, k <= i], Typed[r, Or[k < i, k == i]]}, "orIntroductionLeft"["lessEqualSuccessor"[t]]],
+									"lessEqualPredecessor"[below]
+								]
+							]]
+						]],
+						previous
+					]],
+					decision[j]
+				]],
+				m
+			]
+		],
+		ForAll[
+			{Typed[property, NonNegativeIntegers -> TypeUniverse[0]], Typed[decision, ForAll[{Typed[k, NonNegativeIntegers]}, Decidable[property[k]]]], Typed[m, NonNegativeIntegers]},
+			Decidable[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < m, property[k]]]]
+		]
+	]],
+	(* Where p < s s and the divisors below s are 1 and p, so are all the divisors: a divisor d at s or above has its
+	   cofactor Quotient[p, d] below s, since s s <= d Quotient[p, d] == p fails, so the cofactor is 1, and d is p, or
+	   p, which s <= d <= p excludes, d being at most p since the remainder of p by anything above it is p itself. *)
+	numberTheoryTheorem["divisorsBelowSquareRoot",
+		ForAll[{Typed[p, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[2 <= p, Implies[p < s s, Implies[
+			ForAll[{Typed[d, NonNegativeIntegers]}, Implies[d < s, Implies[Divisible[p, d], d == 1 || d == p]]],
+			ForAll[{Typed[d, NonNegativeIntegers]}, Implies[Divisible[p, d], d == 1 || d == p]]
+		]]]],
+		{
+			"Introduce"[p, s, two, square, small, d, divides],
+			"Cases"["lessEqualTotality"[s, d]],
+			"Introduce"[above],
+			"Have"[zero, Mod[p, d] == 0], "Exact"[divides],
+			"Have"[identity, p == d Quotient[p, d] + Mod[p, d]], "Exact"["divisionIdentity"[p, d]],
+			"Rewrite"[zero, "At" -> identity],
+			"Have"[positive, 1 <= p], "LinearArithmetic",
+			"Have"[bound, d <= p], "Cases"["lessEqualTotality"[d, p]], "Introduce"[c], "Assumption",
+			"Introduce"[c], "Have"[itself, Mod[p, d] == p], "Exact"["remainderBelow"[p, d, c]], "Rewrite"[zero, "At" -> itself], "LinearArithmetic",
+			"Cases"["lessEqualTotality"[s, Quotient[p, d]]],
+			"Introduce"[large], "Have"[absurd, Typed[False, TypeUniverse[0]]], "NonlinearArithmetic", "Exact"[InductiveRecursor[False][Function[{Typed[f, False]}, d == 1 || d == p], absurd]],
+			"Introduce"[below],
+			"Cases"["lessEqualTotality"[1, Quotient[p, d]]],
+			"Introduce"[nonzero],
+			"Have"[product, p == Quotient[p, d] d + 0], "LinearArithmetic",
+			"Have"[cofactor, Divisible[p, Quotient[p, d]]], "Exact"["remainderUnique"[p, Quotient[p, d], d, 0, nonzero, product]],
+			"Cases"[small[Quotient[p, d], below, cofactor]],
+			"Introduce"[one], "Rewrite"[one, "At" -> identity], "Apply"["orIntroductionRight"], "LinearArithmetic",
+			"Introduce"[same], "Have"[absurd, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"[InductiveRecursor[False][Function[{Typed[f, False]}, d == 1 || d == p], absurd]],
+			"Introduce"[nothing], "Have"[none, Quotient[p, d] == 0], "LinearArithmetic", "Rewrite"[none, "At" -> identity],
+			"Have"[absurd, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"[InductiveRecursor[False][Function[{Typed[f, False]}, d == 1 || d == p], absurd]],
+			"Introduce"[c], "Exact"[small[d, c, divides]]
+		}
+	],
+	numberTheoryTheorem["successorSquareAbove", ForAll[{Typed[n, NonNegativeIntegers]}, n < (n + 1) (n + 1)], {"Introduce"[n], Automatic}],
+	(* Whether a number is prime is decided by its divisors below a bound s with p < s s: 2 <= p first, then the divisors
+	   below s by "boundedForAllDecidable", each one 1 or p. The bound is 1 more than the square root, by Newton's
+	   iteration from p, x to Quotient[x + Quotient[p, x], 2], down to the first x with x x <= p; the decision checks
+	   p < s s by computation and takes p + 1 where it fails, so that it needs no proof of the iteration. The search
+	   goes about Sqrt[p] deep. *)
+	TypeTheoryDefinition["squareRootBound", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[x, NonNegativeIntegers]}, x + 1],
+			Function[{Typed[i, NonNegativeIntegers], Typed[iterate, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[x, NonNegativeIntegers]},
+				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], iterate[Quotient[x + Quotient[n, x], 2]], x + 1, "lessEqual"[x x, n]]
+			]],
+			n
+		][n]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["primeDecisionBelow", Typed[
+		Function[{Typed[p, NonNegativeIntegers], Typed[s, NonNegativeIntegers], Typed[two, 2 <= p], Typed[square, p < s s]}, InductiveRecursor[Decidable][
+			Function[{Typed[t, Decidable[ForAll[{Typed[d, NonNegativeIntegers]}, Implies[d < s, Implies[Divisible[p, d], d == 1 || d == p]]]]]}, Decidable[PrimeQ[p]]],
+			Function[{Typed[g, Not[ForAll[{Typed[d, NonNegativeIntegers]}, Implies[d < s, Implies[Divisible[p, d], d == 1 || d == p]]]]]}, "decidableFalse"[
+				Function[{Typed[prime, PrimeQ[p]]}, g[Function[{Typed[d, NonNegativeIntegers], Typed[below, d < s]}, "andEliminationRight"[prime][d]]]]
+			]],
+			Function[{Typed[g, ForAll[{Typed[d, NonNegativeIntegers]}, Implies[d < s, Implies[Divisible[p, d], d == 1 || d == p]]]]}, "decidableTrue"[
+				"andIntroduction"[two, "divisorsBelowSquareRoot"[p, s, two, square, g]]
+			]],
+			"boundedForAllDecidable"[
+				Function[{Typed[d, NonNegativeIntegers]}, Implies[Divisible[p, d], d == 1 || d == p]],
+				Function[{Typed[d, NonNegativeIntegers]}, Construct[
+					"impliesDecidable",
+					Divisible[p, d],
+					d == 1 || d == p,
+					"divisibleDecidable"[p, d],
+					Construct["orDecidable", d == 1, d == p, "naturalNumberEqualityDecidable"[d, 1], "naturalNumberEqualityDecidable"[d, p]]
+				]],
+				s
+			]
+		]],
+		ForAll[{Typed[p, NonNegativeIntegers], Typed[s, NonNegativeIntegers], Typed[two, 2 <= p], Typed[square, p < s s]}, Decidable[PrimeQ[p]]]
+	]],
+	TypeTheoryDefinition["primeDecidable", Typed[
+		Function[{Typed[p, NonNegativeIntegers]}, InductiveRecursor[Decidable][
+			Function[{Typed[t, Decidable[2 <= p]]}, Decidable[PrimeQ[p]]],
+			Function[{Typed[h, Not[2 <= p]]}, "decidableFalse"[Function[{Typed[prime, PrimeQ[p]]}, h["andEliminationLeft"[prime]]]]],
+			Function[{Typed[h, 2 <= p]}, InductiveRecursor[Decidable][
+				Function[{Typed[t, Decidable[p + 1 <= "squareRootBound"[p] "squareRootBound"[p]]]}, Decidable[PrimeQ[p]]],
+				Function[{Typed[g, Not[p + 1 <= "squareRootBound"[p] "squareRootBound"[p]]]}, "primeDecisionBelow"[p, p + 1, h, "successorSquareAbove"[p]]],
+				Function[{Typed[g, p + 1 <= "squareRootBound"[p] "squareRootBound"[p]]}, "primeDecisionBelow"[p, "squareRootBound"[p], h, g]],
+				"lessEqualDecidable"[p + 1, "squareRootBound"[p] "squareRootBound"[p]]
+			]],
+			"lessEqualDecidable"[2, p]
+		]],
+		ForAll[{Typed[p, NonNegativeIntegers]}, Decidable[PrimeQ[p]]]
+	], "Instance" -> True],
 
 	(* The greatest common divisor of natural numbers, by Euclid's algorithm, GCD[a, 0] = a and GCD[a, b] =
 	   GCD[b, Mod[a, b]], whose calls lower the second argument and recur on nothing structurally. "gcdFuel"[k, a, b] is

@@ -924,3 +924,19 @@ symbol here, as `Times`). The values are natural numbers where the initial value
 otherwise. On wl-build4 `Nest[Function[x, a x], 1, n]` of an integer `a` is `ℤ → ℕ → ℤ`, and `Nest[2 # + 1 &, 0, n]`,
 `Fold[Times, 1, Range[n]]`, `Fold[Function[{acc, k}, acc + k^2], 0, Range[n]]` and `Fold[#1 + #2 &, 0, Range[0, n]]`
 compute as Wolfram does; a `Fold` over `Range[2, n]` is "Form".
+
+Deciding primes. `PrimeQ` of `"NumberTheory"` had no `Decidable` instance: `TypeTheoryDetermine` left `PrimeQ[7]`
+undetermined (SearchExhausted), and `primeCountByBoole`, `Sum[Boole[PrimeQ[k]], {k, 1, n}]`, was "Type". The
+library now has `"boundedForAllDecidable"`, the decision of `ForAll[k, k < m \[Implies] property[k]]` by recursion on
+`m` for any property with decisions, which at `m + 1` decides `property[m]` first and stops where it fails; and `"primeDecidable"`, an instance, which decides `2 <= p` and then the divisors below a
+bound `s` with `p < s s`. A search up to `p` itself went deeper than the kernel recurses (8000 calls) from
+`PrimeQ[7919]` on, a composite `p` too, since the search stops only at its largest proper divisor. The bound is
+`"squareRootBound"`, Newton's iteration from `p` down to the first `x` with `x x <= p`, plus 1, its recursion on `p`
+taken lazily; the decision checks `p < s s` by computation and takes `p + 1` where it fails, so the iteration needs no
+proof. `"divisorsBelowSquareRoot"` gives all the divisors from those below `s`, each 1 or `p`: a divisor `d` at `s`
+or above has its cofactor `Quotient[p, d]` below `s` (else `s s <= d Quotient[p, d] == p`, by `"NonlinearArithmetic"`),
+so the cofactor is 1, and `d` is `p`, or `p`, which `s <= d <= p` excludes. Its two lemmas, `d <= p` for a divisor `d` of a positive `p` and the cases of
+`k < j + 1`, are proved where they are used: as theorems of the environment, whose conclusions are an order and a
+disjunction of variables, the provers would try them at every such goal. On wl-build4
+`Decide[PrimeQ[7919]]` takes 0.4 s, `PrimeQ[1000003]` 5 s and the composite 1000001 6.4 s; `TypeTheoryDetermine`
+proves `PrimeQ[997]` in 0.4 s by Decide, and `primeCount[30]` is 10.

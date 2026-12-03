@@ -344,3 +344,29 @@ VerificationTest[
 	{ConstantArray[{}, 4], {"Proved", "Proved", "Proved"}},
 	TestID -> "GCD-divides-its-arguments-and-every-common-divisor-divides-it"
 ]
+
+(* whether a number is prime is decided by its divisors below its square root, as PrimeQ computes it: "primeDecidable"
+   is an instance, whose computation proves a prime prime and proves nothing of a composite, and
+   "boundedForAllDecidable", the decision of a statement about every number below a bound it uses, is one any
+   decidable property has *)
+VerificationTest[
+	{
+		Table[With[{p = p}, decidedValue[PrimeQ[p]]], {p, 0, 30}] === Table[PrimeQ[p], {p, 0, 30}],
+		{decidedValue[PrimeQ[97]], decidedValue[PrimeQ[91]], decidedValue[PrimeQ[7919]], decidedValue[PrimeQ[7917]]},
+		FailureQ[TypeTheoryEnvironment[numbers, {TypeTheoryTheorem["primality", PrimeQ[97], Construct["decideSoundness", PrimeQ[97], "primeDecidable"[97], "equalityReflexivity"["true"]]]}]],
+		FailureQ[TypeTheoryEnvironment[numbers, {TypeTheoryTheorem["forgedPrimality", PrimeQ[91], Construct["decideSoundness", PrimeQ[91], "primeDecidable"[91], "equalityReflexivity"["true"]]]}]],
+		Map[
+			Function[bound, First[NormalForm[TypeTheoryTerm[
+				Construct[
+					Decide,
+					ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < bound, k k < 40]],
+					"boundedForAllDecidable"[Function[{Typed[k, NonNegativeIntegers]}, k k < 40], Function[{Typed[k, NonNegativeIntegers]}, "lessEqualDecidable"[k k + 1, 40]], bound]
+				],
+				numbers
+			]]]],
+			{0, 7, 8}
+		]
+	},
+	{True, {True, False, True, False}, False, True, {"true", "true", "false"}},
+	TestID -> "Primality-of-closed-instances-is-decided-by-the-divisors-below-the-square-root"
+]

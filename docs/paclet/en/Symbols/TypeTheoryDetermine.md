@@ -403,6 +403,15 @@ TypeTheoryDetermine[ForAll[{Typed[d, Integers]}, -3 <= d && d <= 3 \[Implies] d^
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_{d∶ℤ} (-3 ≤ d ∧ d ≤ 3) ⇒ d^2 ≤ 9, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
+In `TypeTheoryEnvironment["NumberTheory"]`, [PrimeQ]() is a definition whose closed instances are decided by computation: the divisors below $\lfloor \sqrt{p} \rfloor + 1$, here the numbers below $89$, are each $1$ or $p$, so the statement is proved by `"Decide"`:
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"];
+TypeTheoryDetermine[PrimeQ[7919], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> PrimeQ[7919], "Proof" -> Proof complete, ..., "Method" -> "Decide", ...|> -->
+
 Set the prelude back as the default:
 
 ```wl

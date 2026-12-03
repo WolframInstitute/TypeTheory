@@ -562,6 +562,15 @@ NormalForm[TypeTheoryTerm[productByFold[5], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 120 -->
 
+Whether a number is prime is decided by computation, by its divisors below its square root, so a count of primes written with [Boole]() and [PrimeQ]() is read as well. There are 10 primes up to 30:
+
+```wl
+primeCountUpTo[n_Integer?NonNegative] := Sum[Boole[PrimeQ[k]], {k, 1, n}];
+NormalForm[TypeTheoryTerm[primeCountUpTo[30], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[primeCountUpTo, "NumberTheory"]]]]
+```
+
+<!-- => 10 -->
+
 That ends the examples on the integers. Make the prelude the default again:
 
 ```wl
