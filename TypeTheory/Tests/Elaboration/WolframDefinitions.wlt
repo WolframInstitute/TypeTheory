@@ -893,6 +893,52 @@ VerificationTest[
 	TestID -> "A-loop-that-accumulates-a-local-reads-as-the-Fold-or-Nest-it-computes"
 ]
 
+(* a loop that updates several locals is read as the Nest or Fold of the tuple of their values: {a, b} = {b, a + b} of
+   the values before it, b = a + b; a = b - a in order, three locals, a conditional update of two that makes one
+   negative, and a While over a counter that one statement steps by 1, before or after the others: k < n from 0, k <= n
+   from 1, and i > 0 from n down; each computes as Wolfram does, compared by Decide since a reading in the integers has no literal normal
+   form. A loop that prints, a While whose test is no counter, Euclid's, and one whose counter steps by 2 stay *)
+VerificationTest[
+	Block[{fibonacciByDo, fibonacciByWhile, fibonacciBySteps, tribonacciByDo, evenExcessByDo, countUpByWhile, squaresByWhile, countDownByWhile, printingByDo, euclidByWhile, evenSumByWhile, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		fibonacciByDo[n_Integer?NonNegative] := Module[{a = 0, b = 1}, Do[{a, b} = {b, a + b}, {n}]; a];
+		fibonacciByWhile[n_Integer?NonNegative] := Module[{a = 0, b = 1, k = 0}, While[k < n, {a, b} = {b, a + b}; k++]; a];
+		fibonacciBySteps[n_Integer?NonNegative] := Module[{a, b}, a = 0; b = 1; Do[b = a + b; a = b - a, {n}]; a];
+		tribonacciByDo[n_Integer?NonNegative] := Module[{a = 0, b = 0, c = 1}, Do[{a, b, c} = {b, c, a + b + c}, {n}]; a];
+		evenExcessByDo[n_Integer?NonNegative] := Module[{s = 0, c = 0}, Do[If[EvenQ[k], s += k; c++, c--], {k, n}]; c - s];
+		countUpByWhile[n_Integer?NonNegative] := Module[{s = 0, k = 0}, While[k < n, k++; s += k]; s];
+		squaresByWhile[n_Integer?NonNegative] := Module[{k = 1, s = 0}, While[k <= n, s += k^2; k = k + 1]; s];
+		countDownByWhile[n_Integer?NonNegative] := Module[{i = n, s = 0}, While[i > 0, s += i; i--]; s];
+		printingByDo[n_Integer?NonNegative] := Module[{a = 0, b = 1}, Do[{a, b} = {b, a + b}; Print[a], {n}]; a];
+		euclidByWhile[x0_Integer?NonNegative, y0_Integer?NonNegative] := Module[{x = x0, y = y0}, While[y != 0, {x, y} = {y, Mod[x, y]}]; x];
+		evenSumByWhile[n_Integer?NonNegative] := Module[{s = 0, k = 0}, While[k < n, s += k; k += 2]; s];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {fibonacciByDo, fibonacciByWhile, fibonacciBySteps, tribonacciByDo, evenExcessByDo, countUpByWhile, squaresByWhile, countDownByWhile}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Tuples[{symbols, {0, 1, 7, 12}}],
+								Apply[Function[{function, argument}, With[{value = function[argument]},
+									First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"
+								]]]
+							]
+						],
+						Map[
+							Function[symbol, ! FreeQ[WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[WolframInstitute`TypeTheory`PackageScope`definitionStatements[symbol]], Do | While]],
+							{printingByDo, euclidByWhile, evenSumByWhile}
+						]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True, True, True, True, True}, True, {True, True, True}},
+	SameTest -> MatchQ,
+	TestID -> "A-loop-that-updates-several-locals-reads-as-the-Nest-or-Fold-of-their-tuple"
+]
+
 (* a recursion whose clauses take only the arguments their patterns bound from below, n_Integer?Positive at 1 and a
    literal by itself, reads through fuel where every call keeps its arguments there: the odd part and the 2-adic
    valuation call themselves at Quotient[n, 2] where n is even, at least 1, and the binary length from 1 where n is not

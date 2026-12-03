@@ -992,3 +992,22 @@ its declaration: on wl-build4 at 0.4 CPUs, without the compiled kernel, 31.1 s o
 in `"NumberTheory"`, 447 constants. The extension had already checked the new declaration, and the library's constants
 prove nothing about the function; the proof is now `definitionChecked`, the kernel's check of the definition's value
 against its type, a `Success` whose term is the recursor, and the same call takes 0.22 s.
+
+Loops over several locals. Fibonacci by `Module[{a = 0, b = 1}, Do[{a, b} = {b, a + b}, {n}]; a]` and its `While`
+twin with a counter were the survey's last loops. `updatedLocalsLoop` (WolframDefinitions.wl) takes a `Module` of two
+or more locals, initialized there or by the statements before the loop, and `updatedValues` threads an association,
+local to its value in terms of the step's start, through the statements of the body in order: `a = e` and the
+updates `stepValue` knows, `{a, b} = {e, f}` of the values before it, and `If` merged part by part. The locals at the
+start are parts of a fresh state, `state〚"second"〛〚"first"〛` as the recursion on the values before nests its pairs
+(`tupleProjection`), and the step is `"pair"[...]` of the values after; a `While` over a counter, a local that one
+statement steps by 1 and nothing else assigns, is the loop over the count its test and initial value give
+(`loopCount`, `counterCount`): `k < m` from 0 and `k <= m` from 1 count `m`, `k <= m` from 0 `m + 1`, and `k > 0` or
+`k >= 1` from `e` down count `e`, each a natural number without a subtraction. The rewritten term is
+`Inactive[localsResult][Function[state, result], Nest[Function[state, step], Inactive[localsTuple][inits], count]]`:
+`translatedCore` reads the inactive tuple as nested pairs and the result as its function at the iteration, and
+`iteratedType` gives the pairs' type part by part, the greatest set of parts that are natural numbers when the others
+are integers (`naturalParts`, a fixed point over `naturalTermQ` with the parts written 0 or -1). `calledHeads` skips
+named parts of a symbol at any depth (`namedPartQ`). On wl-build4 at 0.4 CPUs, seven loops read in 0.1 to 0.7 s each,
+among them `b = a + b; a = b - a`, three locals, and `If[EvenQ[k], s += k; c++, c--]` with a negative result; their
+values agree with Wolfram's at 0, 1, 2, 6, 7 and 12 by `Decide`. A loop that prints and Euclid's `While[y != 0, ...]`
+stay: the second needs a measure, the reading by fuel of a recursion, not a count.

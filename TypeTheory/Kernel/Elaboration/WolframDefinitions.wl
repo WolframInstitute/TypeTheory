@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] as Sum[body, iterator], and Length[Select[Range[...], p]] as a sum of If[..., 1, 0]; a Module whose Do loop accumulates its one local as the Fold or Nest it computes; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] as Sum[body, iterator], and Length[Select[Range[...], p]] as a sum of If[..., 1, 0]; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -159,7 +159,7 @@ idiomsRewrittenIn[statement_] := statement
 $idiom = HoldPattern[
 	Boole[_] | Floor[Times[_, Power[_, -1]]] | Ceiling[Times[_, Power[_Integer, -1]]] | Total[Table[_, _List]] |
 		Length[Select[Range[__], _Function]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]] |
-		Module[{_}, _CompoundExpression]
+		Module[{__}, _CompoundExpression]
 ]
 
 idiomRewritten[HoldComplete[Boole[condition_]], _] := HoldComplete[If[condition, 1, 0]]
@@ -186,6 +186,16 @@ idiomRewritten[held : HoldComplete[Module[{Set[local_Symbol, initial_]}, Compoun
 	Replace[accumulatedLoop[HoldComplete[local], HoldComplete[initial], HoldComplete[loop], HoldComplete[result], integers], $Failed -> held]
 idiomRewritten[held : HoldComplete[Module[{local_Symbol}, CompoundExpression[Set[local_Symbol, initial_], loop_, result_]]], integers_List] :=
 	Replace[accumulatedLoop[HoldComplete[local], HoldComplete[initial], HoldComplete[loop], HoldComplete[result], integers], $Failed -> held]
+(* A loop that updates several locals of a Module, Module[{a = 0, b = 1}, Do[{a, b} = {b, a + b}, {n}]; a], is the
+   Nest or the Fold of the tuple of their values, nested pairs as a recursion on the values before has them; a local
+   without an initial value gets it from the statements before the loop, Module[{a, b}, a = 0; b = 1; loop; result].
+   The statements of a step give the locals' values after it of their values before, in order: a = e, a += e, a -= e,
+   a *= e, a++ and a--, {a, b} = {e, f} of the values before it, and If of those. A While over a counter, a local
+   that one statement of the body steps by 1 and nothing else assigns, runs the steps its test and initial value say
+   (loopCount), as Do over their number does: Module[{a = 0, b = 1, k = 0}, While[k < n, {a, b} = {b, a + b}; k++]; a]
+   is the first of Nest over the triples of a, b and k, n times. The result is read of the locals' values after the loop, both inactive *)
+idiomRewritten[held : HoldComplete[Module[{_, __}, CompoundExpression[__]]], integers_List] :=
+	Replace[updatedLocalsLoop[held, integers], $Failed -> held]
 idiomRewritten[held_HoldComplete, _] := held
 
 (* the loop's result with its local written as the loop's value, as With would give it and the reading reads, or
@@ -226,6 +236,177 @@ $assignment = HoldPattern[(Set | SetDelayed | AddTo | SubtractFrom | TimesBy | D
 (* the Function of a loop's step, built with an inert head: a rule whose right side has Function of the local's
    pattern name renames it there, s to s$, and not where the update brings it in *)
 scopesMade[held_HoldComplete] := ReplaceAll[held, loopFunction -> Function]
+
+(* the result of a loop over several locals of the tuple of their values after it, inactive, or $Failed where the
+   Module is no such loop: its locals given initial values, by the Module or by the statements before the loop, free of
+   the locals and of assignments, and neither the loop nor the result binds a local again *)
+updatedLocalsLoop[HoldComplete[Module[{specifications__}, CompoundExpression[statements__]]], integers_List] := With[
+	{parts = heldParts[HoldComplete[statements]]},
+	Replace[
+		If[Length[parts] >= 2, initializedLocals[Map[localSpecification, heldParts[HoldComplete[specifications]]], Drop[parts, -2]], $Failed],
+		{
+			initials : {{_HoldComplete, _HoldComplete} ..} /; With[{names = Map[localPattern, Map[First, initials]]},
+				And[
+					DuplicateFreeQ[names],
+					FreeQ[Map[Last, initials], Alternatives @@ names | $assignment],
+					FreeQ[Last[parts], $assignment],
+					FreeQ[Take[parts, -2], construct_ /; IntersectingQ[boundNames[HoldComplete[construct]], names]]
+				]
+			] :> tupleLoop[Map[First, initials], Map[Last, initials], Last[Most[parts]], Last[parts], integers],
+			_ -> $Failed
+		}
+	]
+]
+
+(* {HoldComplete[local], HoldComplete[initial]} of a local of a Module, the initial value None where it has none *)
+localSpecification[HoldComplete[Set[local_Symbol, initial_]]] := {HoldComplete[local], HoldComplete[initial]}
+localSpecification[HoldComplete[local_Symbol]] := {HoldComplete[local], None}
+localSpecification[_] := $Failed
+
+localPattern[HoldComplete[local_Symbol]] := HoldPattern[local]
+
+(* the locals with their initial values, those the Module gives none from the statements before the loop, each
+   local = value of a local still without one; $Failed where a statement is another or a local stays without one *)
+initializedLocals[given_List, initializations_List] := Replace[
+	Fold[
+		Function[{locals, initialization}, Replace[{locals, initialization}, {
+			{_List, HoldComplete[Set[local_Symbol, initial_]]} /; MemberQ[locals, {HoldComplete[local], None}] :>
+				Replace[locals, {HoldComplete[local], None} :> {HoldComplete[local], HoldComplete[initial]}, {1}],
+			_ -> $Failed
+		}]],
+		If[MemberQ[given, $Failed], $Failed, given],
+		initializations
+	],
+	{locals_List /; FreeQ[locals, None] :> locals, _ -> $Failed}
+]
+
+(* The loop's result of the tuple after a Do over a count, a Do over {k, n} or {k, l, m} of integer bounds free of the
+   locals and of k, or a While over a counter, as Nest or Fold of the tuple's step, or $Failed *)
+tupleLoop[locals_List, initials_List, loop_HoldComplete, result_HoldComplete, integers_List] := With[
+	{state = Unique[loopState], names = Map[localPattern, locals]},
+	With[{before = AssociationThread[locals, Map[Function[index, tupleProjection[HoldComplete[state], Length[locals], index]], Range[Length[locals]]]]},
+		Replace[
+			{loop, loopCount[loop, locals, initials, integers]},
+			{
+				{HoldComplete[Do[body_, {element_Symbol, bounds__}]], _} /; And[
+					Length[HoldComplete[bounds]] <= 2,
+					AllTrue[heldParts[HoldComplete[bounds]], Function[bound, integerPolynomialQ[bound, integers]]],
+					FreeQ[HoldComplete[bounds], Alternatives @@ names | HoldPattern[element]]
+				] :> tupleIteration[HoldComplete[body], before, locals, initials, result, HoldComplete[state], HoldComplete[Fold, {element}, Range[bounds]]],
+				{HoldComplete[Do[body_, _] | While[_, body_]], HoldComplete[count_]} :>
+					tupleIteration[HoldComplete[body], before, locals, initials, result, HoldComplete[state], HoldComplete[Nest, {}, count]],
+				_ -> $Failed
+			}
+		]
+	]
+]
+
+(* the number of the steps of a Do over a count, an integer polynomial free of the locals, or of a While over a counter,
+   a local k that one statement of the body steps by 1 and no other assigns, so that k is its initial value moved by the
+   number of the steps before: k < m from 0 and k <= m from 1 take m steps, k <= m from 0 m + 1, up, and k > 0 or
+   k >= 1 from a value e take e, down; m and e such polynomials. None for another loop *)
+loopCount[HoldComplete[Do[_, {count_}]], locals_List, _, integers_List] /;
+	integerPolynomialQ[HoldComplete[count], integers] && FreeQ[HoldComplete[count], Alternatives @@ Map[localPattern, locals]] := HoldComplete[count]
+loopCount[HoldComplete[While[test_, body_]], locals_List, initials_List, integers_List] := Replace[
+	counterCount[HoldComplete[test], AssociationThread[locals, initials]],
+	{
+		{counter_HoldComplete, step_Integer, count_HoldComplete} /; And[
+			integerPolynomialQ[count, integers],
+			FreeQ[count, Alternatives @@ Map[localPattern, locals]],
+			counterStepQ[HoldComplete[body], counter, step]
+		] :> count,
+		_ -> None
+	}
+]
+loopCount[___] := None
+
+(* {HoldComplete[k], step, HoldComplete[count]} of a While's test over a local k of the initial value it has, or None *)
+counterCount[HoldComplete[Less[counter_Symbol, bound_]], initials_Association] /; Lookup[initials, Key[HoldComplete[counter]]] === HoldComplete[0] :=
+	{HoldComplete[counter], 1, HoldComplete[bound]}
+counterCount[HoldComplete[LessEqual[counter_Symbol, bound_]], initials_Association] /; Lookup[initials, Key[HoldComplete[counter]]] === HoldComplete[1] :=
+	{HoldComplete[counter], 1, HoldComplete[bound]}
+counterCount[HoldComplete[LessEqual[counter_Symbol, bound_]], initials_Association] /; Lookup[initials, Key[HoldComplete[counter]]] === HoldComplete[0] :=
+	{HoldComplete[counter], 1, HoldComplete[bound + 1]}
+counterCount[HoldComplete[Greater[counter_Symbol, 0] | GreaterEqual[counter_Symbol, 1]], initials_Association] /; KeyExistsQ[initials, HoldComplete[counter]] :=
+	{HoldComplete[counter], -1, Lookup[initials, Key[HoldComplete[counter]]]}
+counterCount[_, _] := None
+
+(* whether one statement of a loop's body steps the counter by step, k++ or k += 1 or k = k + 1 up and their
+   counterparts down, and no other statement assigns it *)
+counterStepQ[body_HoldComplete, counter_HoldComplete, step_Integer] := With[
+	{statements = Replace[body, {HoldComplete[CompoundExpression[parts___]] :> heldParts[HoldComplete[parts]], held_ :> {held}}]},
+	Count[statements, statement_ /; counterStepStatementQ[statement, counter, step]] === 1 &&
+		Count[statements, statement_ /; MemberQ[assignedLocals[statement], counter]] === 1
+]
+
+counterStepStatementQ[HoldComplete[(Increment | PreIncrement)[counter_Symbol] | AddTo[counter_Symbol, 1]], HoldComplete[counter_Symbol], 1] := True
+counterStepStatementQ[HoldComplete[Set[counter_Symbol, Plus[counter_Symbol, 1] | Plus[1, counter_Symbol]]], HoldComplete[counter_Symbol], 1] := True
+counterStepStatementQ[HoldComplete[(Decrement | PreDecrement)[counter_Symbol] | SubtractFrom[counter_Symbol, 1] | AddTo[counter_Symbol, -1]], HoldComplete[counter_Symbol], -1] := True
+counterStepStatementQ[HoldComplete[Set[counter_Symbol, Plus[counter_Symbol, -1] | Plus[-1, counter_Symbol]]], HoldComplete[counter_Symbol], -1] := True
+counterStepStatementQ[_, _, _] := False
+
+(* the names a statement assigns anywhere in it, each HoldComplete[name], both of {a, b} = {e, f} *)
+assignedLocals[held_HoldComplete] := Catenate[Cases[
+	held,
+	(Set | AddTo | SubtractFrom | TimesBy | DivideBy | Increment | Decrement | PreIncrement | PreDecrement | AppendTo | PrependTo | Unset)[target_, ___] :>
+		Replace[HoldComplete[target], {HoldComplete[List[targets___]] :> heldParts[HoldComplete[targets]], other_ :> {other}}],
+	{0, Infinity}
+]]
+
+(* Nest[Function[state, step], initial, count], or Fold over a Range with the iterator's name, of the tuple's step,
+   and the result as a function of the tuple after it *)
+tupleIteration[body_HoldComplete, before_Association, locals_List, initials_List, result_HoldComplete, HoldComplete[state_], HoldComplete[operation_, {element___}, range_]] := Replace[
+	updatedValues[body, before],
+	after_Association :> Replace[
+		{
+			nestedPairs[Map[Function[local, Lookup[after, Key[local]]], locals], "pair"],
+			Join @@ initials,
+			substitutedBody[result, Normal[before]]
+		},
+		{HoldComplete[step_], HoldComplete[values___], HoldComplete[value_]} :> scopesMade[HoldComplete[
+			Inactive[localsResult][loopFunction[state, value], operation[loopFunction[{state, element}, step], Inactive[localsTuple][values], range]]
+		]]
+	]
+]
+
+(* the part of index i, from 1, of count values as nested pairs, as previousValuePart takes it *)
+tupleProjection[state_HoldComplete, count_Integer, index_Integer] := Fold[
+	Function[{held, key}, Replace[held, HoldComplete[tuple_] :> HoldComplete[Part[tuple, key]]]],
+	state,
+	Join[ConstantArray["second", index - 1], If[index < count, {"first"}, {}]]
+]
+
+(* the locals' values after a statement, each HoldComplete[local] -> HoldComplete[value], of their values before, or
+   $Failed where the statement assigns anything but a local or in another way *)
+updatedValues[HoldComplete[CompoundExpression[statements___]], values_Association] := Fold[
+	Function[{current, statement}, If[current === $Failed, $Failed, updatedValues[statement, current]]],
+	values,
+	heldParts[HoldComplete[statements]]
+]
+updatedValues[HoldComplete[Set[List[targets__Symbol], List[new__]]], values_Association] /; And[
+	Length[HoldComplete[targets]] === Length[HoldComplete[new]],
+	DuplicateFreeQ[heldParts[HoldComplete[targets]]],
+	AllTrue[heldParts[HoldComplete[targets]], Function[target, KeyExistsQ[values, target]]],
+	FreeQ[HoldComplete[new], $assignment]
+] := Join[values, AssociationThread[heldParts[HoldComplete[targets]], Map[Function[value, substitutedBody[value, Normal[values]]], heldParts[HoldComplete[new]]]]]
+updatedValues[update : HoldComplete[(Set | AddTo | SubtractFrom | TimesBy | Increment | PreIncrement | Decrement | PreDecrement)[local_Symbol, ___]], values_Association] /;
+	KeyExistsQ[values, HoldComplete[local]] := Replace[
+	stepValue[update, HoldComplete[local]],
+	{value_HoldComplete :> Append[values, HoldComplete[local] -> substitutedBody[value, Normal[values]]], _ -> $Failed}
+]
+updatedValues[HoldComplete[If[condition_, update_]], values_Association] := updatedValues[HoldComplete[If[condition, update, Null]], values]
+updatedValues[HoldComplete[If[condition_, update_, otherwise_]], values_Association] /; FreeQ[HoldComplete[condition], $assignment] := Replace[
+	{updatedValues[HoldComplete[update], values], updatedValues[HoldComplete[otherwise], values], substitutedBody[HoldComplete[condition], Normal[values]]},
+	{
+		{taken_Association, other_Association, HoldComplete[test_]} :> Association[KeyValueMap[
+			Function[{local, value}, local -> If[value === Lookup[other, Key[local]], value, Replace[{value, Lookup[other, Key[local]]}, {HoldComplete[then_], HoldComplete[else_]} :> HoldComplete[If[test, then, else]]]]],
+			taken
+		]],
+		_ -> $Failed
+	}
+]
+updatedValues[HoldComplete[Null], values_Association] := values
+updatedValues[_, _] := $Failed
 
 (* whether a held term is an integer where its names are: integer numbers, names among the integers', and sums,
    products, differences and powers to natural numbers of those *)
@@ -2142,6 +2323,18 @@ translatedCore[coreForm["CallDynamic"][head_, arguments : {_, _}], locals_] /; M
    the element it folds in, or of k for Range[0, n], whose n + 1 elements start at 0 *)
 translatedCore[coreForm["CallDynamic"][head_, arguments : {_, _, _}], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[Nest | Fold]], ___]] :=
 	iteration[levelStripped[head], Map[levelStripped, arguments], locals]
+(* the initial values of a loop over several locals, which the reading gives the compiler inactive, as nested pairs, and
+   the loop's result, a function of the tuple after the loop, read at that tuple *)
+translatedCore[coreForm["CallDynamic"][head_, arguments : {_, __}], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[localsTuple]], ___]] :=
+	nestedPairs[Map[Function[argument, translatedCore[levelStripped[argument], locals]], arguments], "pair"]
+translatedCore[coreForm["CallDynamic"][head_, {function_, tuple_}], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[localsResult]], ___]] :=
+	Replace[appliedFunction[levelStripped[function], locals, 1, "loop"], {
+		{{variable_HoldComplete}, body_HoldComplete} :> (
+			Scan[Function[call, Sow[call, untranslatedCall]], calledHeads[body]];
+			substitutedBody[body, {variable -> translatedCore[levelStripped[tuple], locals]}]
+		),
+		_ :> Throw[notRead["Form", "Its body has a loop whose result is no function of its locals."], untranslatable]
+	}]
 translatedCore[form_, _] := Throw[notRead["Form", "Its body has " <> formDescription[form] <> ", which the reading does not translate."], untranslatable]
 
 (* the rules that write each pattern variable of an interpreted expression as its local translates, n as the binder n
@@ -2193,12 +2386,18 @@ integerBoundedRecursion[operation_, iterator_HoldComplete, start_Integer, summan
 $binderTypes = <||>
 
 (* the functions a held term calls that the surface does not read itself, as Binomial in Binomial[n, k] a^k; the natural
-   number of an element of a subtype, n〚"n"〛, is a part elaboration writes, no call *)
+   number of an element of a subtype, n〚"n"〛, and a part of a tuple of a loop's locals, s〚"second"〛〚"first"〛, are parts
+   elaboration writes, no calls *)
 calledHeads[held_HoldComplete] := DeleteDuplicates[Cases[
-	ReplaceAll[held, HoldPattern[Part[_Symbol, _String]] -> 0],
+	ReplaceAll[held, part : HoldPattern[Part[_, _String]] /; namedPartQ[HoldComplete[part]] -> 0],
 	(head_Symbol)[___] /; ! MemberQ[$surfaceHeads, fullName[head]] :> HoldComplete[head],
 	{1, Infinity}
 ]]
+
+(* whether a held term is a symbol's part named by strings, n〚"n"〛 or s〚"second"〛〚"first"〛 *)
+namedPartQ[HoldComplete[Part[inner_, _String]]] := namedPartQ[HoldComplete[inner]]
+namedPartQ[HoldComplete[_Symbol]] := True
+namedPartQ[_] := False
 
 iteratedRecursion[operation_, HoldComplete[iterator_], start_Integer, summand_HoldComplete, upper_HoldComplete, type_HoldComplete] := Replace[
 	{
@@ -2290,10 +2489,7 @@ iteratedApplication[name_String, start_HoldComplete, bound_HoldComplete, step_Ho
 			start,
 			step,
 			bound,
-			If[ naturalTermQ[start, HoldComplete[iteratedValue]] && naturalTermQ[ReplaceAll[step, HoldPattern[iterationIndex] -> 0], HoldComplete[iteratedValue]],
-				HoldComplete[NonNegativeIntegers],
-				HoldComplete[Integers]
-			]
+			iteratedType[start, step]
 		},
 		{HoldComplete[first_], HoldComplete[next_], HoldComplete[count_], HoldComplete[type_]} :> HoldComplete[InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[iterationNumber, NonNegativeIntegers]}, type],
@@ -2303,6 +2499,44 @@ iteratedApplication[name_String, start_HoldComplete, bound_HoldComplete, step_Ho
 		]]
 	]
 )
+
+(* The type of an iteration's values: the natural numbers where the initial value is one and the step is one where the
+   value before it is, and else the integers. Of nested pairs, as a loop over several locals has them, the pairs of the
+   types of their parts, each the natural numbers where its initial value is one and its step is one where the parts
+   taken as natural numbers are: the most parts that can be, from all those whose initial values are natural numbers *)
+iteratedType[start_HoldComplete, step_HoldComplete] := With[{starts = pairParts[start], steps = pairParts[step]},
+	If[ Length[starts] >= 2 && Length[starts] === Length[steps],
+		nestedPairs[Map[Function[natural, If[natural, HoldComplete[NonNegativeIntegers], HoldComplete[Integers]]], naturalParts[starts, steps]], CartesianProductType],
+		If[ naturalTermQ[start, HoldComplete[iteratedValue]] && naturalTermQ[ReplaceAll[step, HoldPattern[iterationIndex] -> 0], HoldComplete[iteratedValue]],
+			HoldComplete[NonNegativeIntegers],
+			HoldComplete[Integers]
+		]
+	]
+]
+
+(* the parts of nested pairs "pair"[x1, "pair"[x2, ...]], each held; a term that is no pair is its one part *)
+pairParts[HoldComplete["pair"[first_, rest_]]] := Prepend[pairParts[HoldComplete[rest]], HoldComplete[first]]
+pairParts[held_HoldComplete] := {held}
+
+(* for each part of a tuple, whether it is a natural number: dropped from the parts whose initial values are, a part
+   whose step is no natural number where the parts still taken as natural numbers are, until none is *)
+naturalParts[starts_List, steps_List] := FixedPoint[
+	Function[naturals, MapThread[
+		Function[{natural, stepPart}, natural && naturalTermQ[ReplaceAll[stepPart, partsTaken[naturals]], HoldComplete[iterationIndex]]],
+		{naturals, steps}
+	]],
+	Map[Function[startPart, naturalTermQ[startPart, HoldComplete[iterationIndex]]], starts]
+]
+
+(* the rules that write each part of the value before a step as 0 where it is taken as a natural number and as -1
+   where it is not, so that naturalTermQ reads what the parts are; the value itself, left, is no natural number *)
+partsTaken[naturals_List] := MapIndexed[
+	Function[{natural, position}, Replace[
+		tupleProjection[HoldComplete[iteratedValue], Length[naturals], First[position]],
+		HoldComplete[part_] :> (HoldPattern[part] -> If[natural, 0, -1])
+	]],
+	naturals
+]
 
 (* the body with each variable written as the term given for it, which nothing evaluates *)
 substitutedBody[body_HoldComplete, substitutions_List] := ReplaceAll[
