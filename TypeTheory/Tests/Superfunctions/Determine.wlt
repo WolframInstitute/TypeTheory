@@ -404,3 +404,27 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Determine-proves-a-statement-about-a-definition-equal-to-the-library's-with-the-library's-name"
 ]
+
+(* an equation that a first-order prover's completion proves and the saturation cannot: in a group given by a left
+   identity, left inverses and associativity, the identity is also a right identity, whose proof needs instances at
+   terms the goal does not show *)
+VerificationTest[
+	With[
+		{
+			groups = TypeTheoryEnvironment[{
+				TypeTheoryAxiom[groupElement, TypeUniverse[1]],
+				TypeTheoryAxiom[groupProduct, TypeSpecifier[{groupElement, groupElement} -> groupElement]],
+				TypeTheoryAxiom[groupUnit, groupElement],
+				TypeTheoryAxiom[groupInverse, TypeSpecifier[{groupElement} -> groupElement]],
+				TypeTheoryAxiom[groupAssociativity, ForAll[{Typed[a, groupElement], Typed[b, groupElement], Typed[c, groupElement]}, groupProduct[groupProduct[a, b], c] == groupProduct[a, groupProduct[b, c]]]],
+				TypeTheoryAxiom[groupLeftUnit, ForAll[{Typed[a, groupElement]}, groupProduct[groupUnit, a] == a]],
+				TypeTheoryAxiom[groupLeftInverse, ForAll[{Typed[a, groupElement]}, groupProduct[groupInverse[a], a] == groupUnit]]
+			}]
+		},
+		With[{result = TypeTheoryDetermine[ForAll[{Typed[a, groupElement]}, groupProduct[a, groupUnit] == a], groups, TimeConstraint -> 30, ProgressReporting -> False]},
+			{result["Status"], theoremAcceptedQ[groups, result["Proof"]]}
+		]
+	],
+	{"Proved", True},
+	TestID -> "Determine-proves-a-group's-right-identity-by-a-first-order-prover's-completion"
+]

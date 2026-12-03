@@ -27,6 +27,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - When `"Status"` is `"Undetermined"` in an environment without classical axioms (such as `"Constructive"`), `"Details"` reports `"ClassicallyProvable"` and `"RequiredAxioms"` if the proposition is provable in the prelude.
 - A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the *k* instances with values up to *b* that hold, which proves nothing.
 - Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient $q$ of $n = s q + r$, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
+- An equation of a type that is not a number type, which the instances at its subterms do not prove, is given to a first-order prover, as [TypeTheoryFindProof]() gives it, in a quarter of the time left, in an environment of at most 5000 constants: with the equations of the hypotheses and those of the environment's theorems that share its rarest constants, the prover completes equations that rewrite both ways, as associativity and commutativity, and finds instances at terms the equation does not show. Its proof is replayed step by step and checked by the kernel. The equations of the natural numbers, the integers and the rationals are left to the arithmetic tactics and the theorems' instances.
 - A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, $x \le y$ or $x < y$, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at $k + 1$.
 - A definition that recurses on a natural number and that no theorem of the environment is about, as a sum that [TypeTheoryFormalize]() reads from [Sum](), gives its equations, <code>*c*[*x*, 0] == *z*</code> and <code>*c*[*x*, *m* + 1] == *s*[*m*, *c*[*x*, *m*]]</code>, read off by unfolding the definition and proved by computation: the search has them as theorems, and the proof it finds has their proofs in their place, checked again in the environment. A definition from the *k* values before, as the Fibonacci numbers, gives its values at $0, \ldots, k - 1$ and its recurrence, <code>*c*[*m* + 2] == *c*[*m* + 1] + *c*[*m*]</code>; where the search with them fails in half of the time, the statement of *n* is proved together with its instances at $n + 1, \ldots, n + k - 1$ by induction, whose step then has the recurrence at hand. Where the definition is of one natural number and computed by a Wolfram Language function, the closed form a polynomial of degree at most 4 fits to its values, or else <code>1 <= *c*[*n*]</code>, is conjectured and proved first, by induction, and the search has it as a theorem too.
 - A definition the user wrote that is by computation a definition the theorems of the environment are about, of the same type, stands for it: [TypeTheoryDetermine]() proves the proposition with that definition's name in its place and gives the proof of *proposition*, checked by the kernel, since the two are equal by computation. Euclid's algorithm, `f[a_, 0] := a; f[a_, b_] := f[b, Mod[a, b]]`, which [TypeTheoryFormalize]() reads through fuel, is the [GCD]() of `"NumberTheory"`, and a factorial by its recursion is its [Factorial]().
@@ -150,6 +151,30 @@ TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers], Typed[z, Int
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℤ ∀_y∶ℤ ∀_z∶ℤ x <= y ∧ 0 <= z ⇒ x z <= y z, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+An equation whose proof needs instances at terms it does not show is proved by a first-order prover, as [TypeTheoryFindProof]() proves it. Extend the prelude by a group given by a left identity, left inverses and associativity:
+
+```wl
+SetTypeTheoryEnvironment[TypeTheoryEnvironment["Prelude", {
+	TypeTheoryAxiom[groupElement, TypeUniverse[1]],
+	TypeTheoryAxiom[groupProduct, TypeSpecifier[{groupElement, groupElement} -> groupElement]],
+	TypeTheoryAxiom[groupUnit, groupElement],
+	TypeTheoryAxiom[groupInverse, TypeSpecifier[{groupElement} -> groupElement]],
+	TypeTheoryAxiom[groupAssociativity, ForAll[{Typed[a, groupElement], Typed[b, groupElement], Typed[c, groupElement]}, groupProduct[groupProduct[a, b], c] == groupProduct[a, groupProduct[b, c]]]],
+	TypeTheoryAxiom[groupLeftUnit, ForAll[{Typed[a, groupElement]}, groupProduct[groupUnit, a] == a]],
+	TypeTheoryAxiom[groupLeftInverse, ForAll[{Typed[a, groupElement]}, groupProduct[groupInverse[a], a] == groupUnit]]
+}]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The identity is a right identity too, $a \cdot e = a$; the prover's completion finds the instances of the axioms the proof needs, and the kernel checks the proof replayed from it:
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[a, groupElement]}, groupProduct[a, groupUnit] == a]]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶groupElement groupProduct[a, groupUnit] == a, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 Set the prelude back as the default:
 

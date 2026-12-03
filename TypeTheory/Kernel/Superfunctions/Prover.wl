@@ -2,9 +2,9 @@
 
 (*
 enhancedProveCore, the untrusted prover every superfunction calls: Automatic, then the saturation by the
-environment's theorems, Boolean case splits, the specialized arithmetic tactics, witnesses, induction on a natural
-number and a split into positive cases, each strategy within its share of the time limit. What it proves is checked by
-the kernel.
+environment's theorems, a first-order prover's proof of an equation, Boolean case splits, the specialized arithmetic
+tactics, witnesses, induction on a natural number and a split into positive cases, each strategy within its share of
+the time limit. What it proves is checked by the kernel.
 *)
 
 
@@ -25,7 +25,7 @@ PackageScoped[proveFromCore]
 (*Usage Messages*)
 
 
-enhancedProveCore::usage = "enhancedProveCore[environment, coreStatement, universeParameters, timeLimit] attempts to build a kernel-checked TypeTheoryProof of coreStatement using Automatic plus untrusted induction, cancellation, subtraction, integer linear arithmetic and Boolean case-splitting heuristics."
+enhancedProveCore::usage = "enhancedProveCore[environment, coreStatement, universeParameters, timeLimit] attempts to build a kernel-checked TypeTheoryProof of coreStatement using Automatic plus the saturation by the environment's theorems, a first-order prover's proof of an equation (the tactic \"FindProof\"), and untrusted induction, cancellation, subtraction, integer linear arithmetic and Boolean case-splitting heuristics."
 
 closeAllGoalsWith::usage = "closeAllGoalsWith[proof, tactic] applies tactic, a function of proof states, until no goal is left, at most 40 times, giving a Failure where a step fails or changes nothing."
 closeContradictoryDisequalityInState::usage = "closeContradictoryDisequalityInState[proof] closes the first goal of proof where a hypothesis Not[P] has P provable by Reflexivity, Decide or LinearArithmetic, as 0 != 0, or gives a Failure."
@@ -985,6 +985,19 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 			result = Quiet @ catchKernelFailure[Block[{$saturationLocalLemmas = False}, lemmaSaturationProof[environment, coreStatement, universeParameters]]];
 			If[! FailureQ[result], result,
 
+			(* 1c. A first-order prover's proof of an equation from the hypotheses' equations and the environment's that SInE
+			   selects for it, replayed step by step and checked (the tactic "FindProof"), in a quarter of the time left: the
+			   prover completes unoriented equations, as associativity and commutativity, and finds instances at terms the
+			   goal does not show, which the saturation's patterns cannot. Only for an equation of a type that is no number
+			   type (firstOrderEquationQ) *)
+			result = If[ firstOrderEquationQ[environment, coreStatement],
+				verifyProofInKernel[environment, coreStatement, universeParameters,
+					Quiet @ catchKernelFailure[TypeTheoryTactic["FindProof", TimeConstraint -> Max[0.5, (timeLimit - (AbsoluteTime[] - started)) / 4]][state]]
+				],
+				Failure["NoFirstOrderEquation", <||>]
+			];
+			If[! FailureQ[result], result,
+
 			(* 2. Boolean domain universal/existential decision and Boolean counterexample *)
 			result = verifyProofInKernel[environment, coreStatement, universeParameters, Quiet @ catchKernelFailure[tryBooleanProof[state]]];
 			If[! FailureQ[result], result,
@@ -1043,7 +1056,7 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 				"MessageTemplate" -> "No kernel-verified proof was found for `1`.",
 				"MessageParameters" -> {coreToTypeTheoryTerm[environment, <||>, coreStatement]}
 			|>]
-			]]]]]]]]]]]]]]
+			]]]]]]]]]]]]]]]
 		],
 		timeLimit,
 		proofTimedOut[timeLimit]
@@ -1053,6 +1066,20 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 		Failure["Aborted", <|"MessageTemplate" -> "Proof search aborted.", "MessageParameters" -> {}|>]
 	]
 ]]
+
+(* whether the first-order prover may prove a statement: its conclusion, under its variables and hypotheses, is an
+   equation of a type that is no number type, in an environment of at most 5000 constants. The equations of the natural
+   numbers, the integers and the rationals are the arithmetic tactics' and the saturation's, and the tactic reads every
+   theorem of the environment for its premises, at every call, which the searches make many times: on "NumberTheory" the
+   reading alone took the time of the strategies after it *)
+firstOrderEquationQ[environment_, coreStatement_] := smallEnvironmentQ[environment] && MatchQ[
+	statementConclusion[coreStatement],
+	application[application[application[constantReference[HoldComplete[Equal], _], type_], _], _] /; ! MemberQ[{coreNaturals[], coreIntegers[], coreRationals[]}, type]
+]
+
+(* the conclusion of a statement under its variables and hypotheses *)
+statementConclusion[dependentFunctionType[_, _, codomain_, _]] := statementConclusion[codomain]
+statementConclusion[term_] := term
 
 proofTimedOut[timeLimit_] := Failure["TimedOut", <|"MessageTemplate" -> "Proof search timed out after `1` seconds.", "MessageParameters" -> {timeLimit}|>]
 
