@@ -16,8 +16,8 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	PrimeQ          of natural numbers: at least 2, with no divisor but 1 and itself; decided, "primeDecidable", by the
 	                divisors below "squareRootBound"[p], one more than the square root by Newton's iteration, checked
 	                by computation, with "boundedForAllDecidable", the decision of ForAll[k, k < m \[Implies] property[k]]
-	                for any decidable property
-	PowerMod        PowerMod[a, n, m] of natural numbers, Mod[a^n, m], its exponent a natural number;
+	                for any decidable property; "integerSquareRoot"[n], one less than the bound, is Floor[Sqrt[n]]
+	PowerMod      PowerMod[a, n, m] of natural numbers, Mod[a^n, m], its exponent a natural number;
 	                "integerPowerMod" of an integer base and modulus
 	Binomial        Binomial[n, k] of natural numbers, by Pascal's rule, its rules "binomialZero",
 	                "binomialZeroSuccessor" and "binomialPascal" holding by computation; "binomialVanishes" above n,
@@ -567,6 +567,13 @@ $numberTheoryDeclarations = {
 			]],
 			n
 		][n]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* The integer square root of n, the greatest r with r r <= n, which Floor[Sqrt[n]] computes: one less than the
+	   bound, since Newton's iterates from n stay at least the root and fall while their square is above n, so that the
+	   first whose square is at most n is the root, reached within n steps *)
+	TypeTheoryDefinition["integerSquareRoot", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, Subtract["squareRootBound"[n], 1]],
 		NonNegativeIntegers -> NonNegativeIntegers
 	]],
 	TypeTheoryDefinition["primeDecisionBelow", Typed[

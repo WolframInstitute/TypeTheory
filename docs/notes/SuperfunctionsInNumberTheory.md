@@ -1082,3 +1082,13 @@ reason, and `k` may be any natural expression. On wl-build4 at 0.4 CPUs, `Decide
 values (`k <= 2`, `n` in 1, 6, 7, 12, 28) in 1.5 s, six forms read in 0.01 to 0.54 s, their 32 values Wolfram's,
 `perfectNumberQ[n_Integer?Positive] := DivisorSigma[1, n] == 2 n` decides 6 and 28 perfect and 12 not, and
 `DivisorSigma[1, n]` of an `n_Integer?NonNegative` is an axiom whose annotation says why.
+
+The integer square root as a library constant. `"integerSquareRoot"[n]` is `Subtract["squareRootBound"[n], 1]`: the
+prime decision's bound is Newton's iteration from `n` stopped at the first `x` with `x x <= n`, plus 1, and that `x` is
+the root, since the iterates stay at least the root and fall while their square is above `n` (checked against
+`math.isqrt` up to 20000 before writing it). `formalize` sets `$squareRootConstant` where the environment declares the
+constant, and `Floor[Sqrt[e]]` is then `Inactive["integerSquareRoot"][e]`, which a generic rule of `translatedCore`
+reads as the call of a library constant named by a string, sowing the name so that `calledDeclaration` checks it is
+declared; elsewhere, as in `"Integers"`, where `Quotient` is but the constant is not, the root stays Newton's loop
+(`squareRootLoop`), which 0.77.0 releases, so that no environment loses the reading. A Prelude-only environment reads
+neither, having no `Quotient`.

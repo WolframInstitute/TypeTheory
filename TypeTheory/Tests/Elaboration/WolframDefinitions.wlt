@@ -1037,10 +1037,11 @@ VerificationTest[
 	TestID -> "The-digits-of-a-natural-number-read-as-the-loop-that-takes-them-from-the-last"
 ]
 
-(* the integer square root of a natural number, Floor[Sqrt[n]], is read as Newton's loop, whose test says that the
-   root falls, and whether n is a square, IntegerQ[Sqrt[n]], as whether that root squared is n; each computes as
-   Wolfram does, the root of 2026 the literal 45. Trial division up to the root reads as the proposition with the root
-   as its bound, neither Floor nor Sqrt left. The root of an integer not known natural stays *)
+(* the integer square root of a natural number, Floor[Sqrt[n]], is read as a call of "NumberTheory"'s
+   "integerSquareRoot", and whether n is a square, IntegerQ[Sqrt[n]], as whether that root squared is n; each computes
+   as Wolfram does, the root of 2026 the literal 45. Trial division up to the root reads as the proposition with the
+   root as its bound, neither Floor nor Sqrt left. The root of an integer not known natural stays. In "Integers", which
+   has no such constant, the root is read as Newton's loop, and computes the same *)
 VerificationTest[
 	Block[{rootOfNatural, squareByRoot, primeUpToRoot, rootOfAnInteger, numbers = TypeTheoryEnvironment["NumberTheory"]},
 		rootOfNatural[n_Integer?NonNegative] := Floor[Sqrt[n]];
@@ -1051,7 +1052,7 @@ VerificationTest[
 			True,
 			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {rootOfNatural, squareByRoot, primeUpToRoot}]},
 				{
-					Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition] && FreeQ[read, Sqrt | Floor]], reads],
+					Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition] && FreeQ[read, Sqrt | Floor] && ! FreeQ[read, "integerSquareRoot"]], reads],
 					With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
 						{
 							AllTrue[
@@ -1066,14 +1067,22 @@ VerificationTest[
 							First[NormalForm[TypeTheoryTerm[rootOfNatural[2026], read]]]
 						}
 					],
-					MatchQ[Last[TypeTheoryFormalize[rootOfAnInteger, numbers]], _TypeTheoryAxiom]
+					MatchQ[Last[TypeTheoryFormalize[rootOfAnInteger, numbers]], _TypeTheoryAxiom],
+					With[{integers = TypeTheoryEnvironment["Integers"]},
+						With[{read = TypeTheoryFormalize[rootOfNatural, integers]},
+							{
+								MatchQ[Last[read], _TypeTheoryDefinition] && FreeQ[read, "integerSquareRoot"],
+								First[NormalForm[TypeTheoryTerm[rootOfNatural[2026], TypeTheoryEnvironment[integers, read]]]]
+							}
+						]
+					]
 				}
 			]
 		]
 	],
-	True | {{True, True, True}, {True, 45}, True},
+	True | {{True, True, True}, {True, 45}, True, {True, 45}},
 	SameTest -> MatchQ,
-	TestID -> "The-integer-square-root-reads-as-the-loop-of-Newton"
+	TestID -> "The-integer-square-root-reads-as-a-call-of-the-library-constant"
 ]
 
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and

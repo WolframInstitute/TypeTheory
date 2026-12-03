@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD
-   and DivisorSigma, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   and DivisorSigma, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -321,6 +321,13 @@ VerificationTest[
 	},
 	{{True}, {}, True},
 	TestID -> "DivisorSigma-is-the-sum-of-the-powers-of-the-divisors-and-0-at-0"
+]
+
+(* "integerSquareRoot"[n] decides Floor[Sqrt[n]], 0 at 0, and its neighbours at the squares *)
+VerificationTest[
+	Union[Table[With[{n = n, value = Floor[Sqrt[n]]}, decidedValue["integerSquareRoot"[n] == value]], {n, {0, 1, 2, 3, 4, 15, 16, 17, 99, 100, 2026, 10000}}]],
+	{True},
+	TestID -> "The-integer-square-root-is-the-floor-of-the-square-root"
 ]
 
 (* GCD divides both its arguments and every common divisor divides it, theorems with the divisibility of natural numbers
