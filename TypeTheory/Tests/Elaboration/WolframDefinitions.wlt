@@ -567,6 +567,35 @@ VerificationTest[
 	TestID -> "AllTrue-AnyTrue-and-NoneTrue-over-a-Range-read-as-quantified-propositions"
 ]
 
+(* a quantifier over a Range inside the predicate of another reads as a proposition inside the other's: the inner
+   variable is natural where its range and its predicate are, the outer variable counted natural where the outer
+   quantifier is, so that two sums of squares from 0 are natural throughout, a range to n - 1 makes both integers, and
+   an inner quantifier whose predicate names an outer integer is one too *)
+VerificationTest[
+	Block[{twoSquaresQ, noProductQ, offsetQ, integers = TypeTheoryEnvironment["Integers"]},
+		twoSquaresQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], Function[a, AnyTrue[Range[a, n], Function[b, a^2 + b^2 == n]]]];
+		noProductQ[n_Integer] := AllTrue[Range[2, n - 1], Function[d, AllTrue[Range[2, n - 1], Function[e, d e != n]]]];
+		offsetQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], Function[a, a - 1 == 0 || NoneTrue[Range[n], Function[b, a b == n]]]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			{
+				TypeTheoryFormalize[twoSquaresQ, integers] === {TypeTheoryDefinition[twoSquaresQ, Function[{Typed[n, NonNegativeIntegers]},
+					Exists[{Typed[a, NonNegativeIntegers]}, 0 <= a && a <= n && Exists[{Typed[b, NonNegativeIntegers]}, a <= b && b <= n && a^2 + b^2 == n]]
+				]]},
+				TypeTheoryFormalize[noProductQ, integers] === {TypeTheoryDefinition[noProductQ, Function[{Typed[n, Integers]},
+					ForAll[{Typed[d, Integers]}, Implies[2 <= d && d <= n - 1, ForAll[{Typed[e, Integers]}, Implies[2 <= e && e <= n - 1, d e != n]]]]
+				]]},
+				TypeTheoryFormalize[offsetQ, integers] === {TypeTheoryDefinition[offsetQ, Function[{Typed[n, NonNegativeIntegers]},
+					Exists[{Typed[a, Integers]}, 0 <= a && a <= n && (a - 1 == 0 || ForAll[{Typed[b, Integers]}, Implies[1 <= b && b <= n, ! a b == n]])]
+				]]}
+			}
+		]
+	],
+	True | {True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "A-range-quantifier-inside-another's-predicate-reads-as-a-proposition-inside-the-other's"
+]
+
 (* Naturals, the exported name of NonNegativeIntegers, gives the same reading in a type given to TypeTheoryFormalize: a
    recursion on a natural number, where the type naming Naturals once made it an axiom *)
 VerificationTest[
@@ -1087,6 +1116,30 @@ VerificationTest[
 	True | {{True, True, True}, {True, 45}, True, {True, 45}},
 	SameTest -> MatchQ,
 	TestID -> "The-integer-square-root-reads-as-a-call-of-the-library-constant"
+]
+
+(* whether a difference of natural numbers is a square, IntegerQ[Sqrt[x - y]], reads as whether some r <= x has
+   r^2 + y == x, a quantifier over natural numbers that subtracts nothing: whether n is a sum of two squares, where
+   n - a^2 is negative past the root, is natural throughout, with the bound a^2 <= n and without it *)
+VerificationTest[
+	Block[{squarePlusSquareQ, boundedSquarePlusSquareQ, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		squarePlusSquareQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], Function[a, IntegerQ[Sqrt[n - a^2]]]];
+		boundedSquarePlusSquareQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], Function[a, a^2 <= n && IntegerQ[Sqrt[n - a^2]]]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			{
+				MatchQ[TypeTheoryFormalize[squarePlusSquareQ, numbers], {TypeTheoryDefinition[squarePlusSquareQ, Function[{Typed[n, NonNegativeIntegers]},
+					Exists[{Typed[a, NonNegativeIntegers]}, 0 <= a && a <= n && Exists[{Typed[r_, NonNegativeIntegers]}, 0 <= r_ && r_ <= n && r_^2 + a^2 == n]]
+				]]}],
+				MatchQ[TypeTheoryFormalize[boundedSquarePlusSquareQ, numbers], {TypeTheoryDefinition[boundedSquarePlusSquareQ, Function[{Typed[n, NonNegativeIntegers]},
+					Exists[{Typed[a, NonNegativeIntegers]}, 0 <= a && a <= n && (a^2 <= n && Exists[{Typed[r_, NonNegativeIntegers]}, 0 <= r_ && r_ <= n && r_^2 + a^2 == n])]
+				]]}]
+			}
+		]
+	],
+	True | {True, True},
+	SameTest -> MatchQ,
+	TestID -> "Whether-a-difference-of-natural-numbers-is-a-square-reads-as-a-quantifier-that-subtracts-nothing"
 ]
 
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and

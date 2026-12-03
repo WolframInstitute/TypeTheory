@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -246,6 +246,23 @@ idiomRewritten[held : HoldComplete[(Total | Apply | Length | First | Last | Max 
 idiomRewritten[HoldComplete[Floor[Sqrt[number_]]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] := integerSquareRootOf[HoldComplete[number]]
 idiomRewritten[HoldComplete[IntegerQ[Sqrt[number_]]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] :=
 	Replace[integerSquareRootOf[HoldComplete[number]], HoldComplete[root_] :> HoldComplete[root^2 == number]]
+(* whether a difference x - y of natural numbers is a square, IntegerQ[Sqrt[x - y]], as whether some r with 0 <= r <= x
+   has r^2 + y == x, a quantifier over a Range of natural numbers that subtracts nothing: where the difference is negative,
+   and its root no integer, none has, so the reading needs no bound that says y <= x. The root's name is the reading's own,
+   squareRoot, which no user's name is, and x and y, natural expressions, hold no other; the rule writes the predicate
+   with the inert head rootPredicate, as a rule would rename the variable of a Function on its right side *)
+idiomRewritten[HoldComplete[IntegerQ[Sqrt[Plus[terms__]]]], _] := With[
+	{
+		added = DeleteCases[HoldComplete[terms], $subtractedPart],
+		subtracted = Cases[HoldComplete[terms], part : $subtractedPart :> subtractedTerm[HoldComplete[part]]]
+	},
+	ReplaceAll[
+		Replace[{heldSum[added], heldSum[Apply[Join, subtracted]]}, {HoldComplete[x_], HoldComplete[y_]} :> HoldComplete[AnyTrue[Range[0, x], rootPredicate[squareRoot, squareRoot^2 + y == x]]]],
+		rootPredicate -> Function
+	] /;
+		subtracted =!= {} && added =!= HoldComplete[] &&
+		naturalExpressionQ[heldSum[added], $naturalNames] && naturalExpressionQ[heldSum[Apply[Join, subtracted]], $naturalNames]
+]
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[variable_Symbol | {variable_Symbol}, body_]]]], _] := HoldComplete[Sum[If[body, 1, 0], {variable, bounds}]]
 (* a pure function of #, its slot named by a symbol of its own *)
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[body_]]]], _] := With[{element = Unique[selectedElement]},
@@ -2733,12 +2750,21 @@ interpretedSubstitutions[bindings_List, locals_] := Map[
    binders of a subtype of them, as n〚"n"〛 of n_Integer?Positive, or a recursion's predecessor, and no subtraction,
    division or negative number in it, the integers' subtraction that a difference may read as among them *)
 naturalTermQ[held_HoldComplete, HoldComplete[iterator_]] := With[
-	{elementsTaken = ReplaceAll[held, HoldPattern[Part[symbol_Symbol, _String]] /; naturalSubtypeBinderQ[HoldComplete[symbol]] :> 0]},
+	{
+		elementsTaken = ReplaceAll[held, HoldPattern[Part[symbol_Symbol, _String]] /; naturalSubtypeBinderQ[HoldComplete[symbol]] :> 0],
+		(* the variables that a quantifier inside binds to the natural numbers, Exists[{Typed[b, NonNegativeIntegers]}, ...] *)
+		naturalBound = Cases[held, Typed[symbol_Symbol, NonNegativeIntegers] :> HoldComplete[symbol], {0, Infinity}]
+	},
 	And[
 		FreeQ[elementsTaken, Subtract | Minus | Divide | "integerSubtraction" | _Rational | _Real | _Integer?Negative],
 		AllTrue[
 			Cases[elementsTaken, symbol_Symbol /; ! systemSymbolQ[symbol] :> HoldComplete[symbol], {1, Infinity}, Heads -> False],
-			Function[variable, variable === HoldComplete[iterator] || variable === HoldComplete[predecessor] || Lookup[$binderTypes, Key[variable], None] === HoldComplete[NonNegativeIntegers]]
+			Function[variable, Or[
+				variable === HoldComplete[iterator],
+				variable === HoldComplete[predecessor],
+				MemberQ[naturalBound, variable],
+				Lookup[$binderTypes, Key[variable], None] === HoldComplete[NonNegativeIntegers]
+			]]
 		]
 	]
 ]
@@ -2775,12 +2801,15 @@ $binderTypes = <||>
    is called by it; DivisorSigma given it inactive is refused, as translatedCore refuses it *)
 termOfBody[held_HoldComplete] := (
 	If[! FreeQ[held, Inactive[DivisorSigma]], Throw[notRead["Call", $divisorSigmaRefusal], untranslatable]];
-	With[{term = ReplaceAll[held, Inactive[name_String] :> name]},
+	With[{quantified = heldRangeQuantifiers[held]},
 		Scan[
 			Function[call, Sow[call, untranslatedCall]],
-			Join[calledHeads[term], DeleteDuplicates[Cases[held, Inactive[name_String] :> HoldComplete[name], {0, Infinity}]]]
+			Join[
+				calledHeads[ReplaceAll[quantified, readProposition[_] -> True]],
+				DeleteDuplicates[Cases[held, Inactive[name_String] :> HoldComplete[name], {0, Infinity}]]
+			]
 		];
-		term
+		ReplaceAll[quantified, {readProposition[proposition_] :> proposition, Inactive[name_String] :> name}]
 	]
 )
 
@@ -2824,16 +2853,7 @@ rangeQuantifier[coreForm["Interpret"][HoldComplete[Inactive[quantifier_]], ___],
 		Map[Function[bound, translatedCore[bound, locals]], If[Length[bounds] === 1, Prepend[bounds, coreForm["Constant"][1]], bounds]],
 		appliedPredicate[predicate, locals, SymbolName[quantifier]]
 	},
-	{{lower_HoldComplete, upper_HoldComplete}, {variable_HoldComplete, predicateBody_HoldComplete}} :> With[{body = termOfBody[predicateBody]},
-		rangeProposition[
-			quantifier,
-			variable,
-			If[AllTrue[{lower, upper, body}, Function[part, naturalTermQ[part, variable]]], HoldComplete[NonNegativeIntegers], HoldComplete[Integers]],
-			lower,
-			upper,
-			body
-		]
-	]
+	{{lower_HoldComplete, upper_HoldComplete}, {variable_HoldComplete, predicateBody_HoldComplete}} :> rangeQuantifierProposition[quantifier, variable, lower, upper, predicateBody]
 ]
 rangeQuantifier[coreForm["Interpret"][HoldComplete[Inactive[quantifier_]], ___], _, _] :=
 	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " over a Range with a step."], untranslatable]
@@ -2854,6 +2874,48 @@ appliedPredicate[coreForm["Global"][name_String], locals_, _] :=
 (* a predicate that names no local, as Function[d, d >= 1 || d == 1], the compiler quotes rather than interprets *)
 appliedPredicate[coreForm["Quote"][held_HoldComplete], locals_, quantifier_String] := appliedPredicate[coreForm["Interpret"][held, {}], locals, quantifier]
 appliedPredicate[_, _, quantifier_String] := Throw[notRead["Form", "Its body has " <> quantifier <> " of a predicate that is no function of one variable."], untranslatable]
+
+(* the proposition of a quantifier over l <= k <= m whose predicate has the body body: k is a natural number where l, m
+   and the body are natural terms, and an integer otherwise. Where l and m are natural the body is read with k a natural
+   number, and again with k an integer where the body is not natural, so that a quantifier inside the body, which is read
+   with it (heldRangeQuantifiers), sees k as it is *)
+rangeQuantifierProposition[quantifier_, variable_HoldComplete, lower_HoldComplete, upper_HoldComplete, predicateBody_HoldComplete] := Replace[
+	If[ naturalTermQ[lower, variable] && naturalTermQ[upper, variable],
+		Block[{$binderTypes = Append[$binderTypes, variable -> HoldComplete[NonNegativeIntegers]]}, termOfBody[predicateBody]],
+		None
+	],
+	{
+		body_HoldComplete /; naturalTermQ[body, variable] :> rangeProposition[quantifier, variable, HoldComplete[NonNegativeIntegers], lower, upper, body],
+		_ :> rangeProposition[quantifier, variable, HoldComplete[Integers], lower, upper, Block[{$binderTypes = KeyDrop[$binderTypes, {variable}]}, termOfBody[predicateBody]]]
+	}
+]
+
+(* the range quantifiers of a held body as their propositions: the compiler leaves a predicate that names a local to the
+   evaluator, so a quantifier inside it, as AnyTrue[Range[n], Function[b, a^2 + b^2 == n]] inside the predicate of a
+   quantifier over a, comes held: active, since rangeQuantifiersInactive does not look inside the predicate it made
+   inactive, and inactive inside a sum. The outermost ones are replaced, each read with the quantifiers inside it, and
+   marked readProposition, since its calls were sown as its body was read and its binders are no calls *)
+heldRangeQuantifiers[held_HoldComplete] := With[
+	{positions = Position[held, Inactive[AllTrue | AnyTrue | NoneTrue][___] | (AllTrue | AnyTrue | NoneTrue)[_Range, _]]},
+	ReplaceAll[held, Map[
+		Function[quantified, Replace[{quantified, heldRangeQuantifier[quantified]}, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> readProposition[new])]],
+		DeleteDuplicates[Map[
+			Function[position, Extract[held, position, HoldComplete]],
+			Select[positions, Function[position, NoneTrue[positions, Function[other, Length[other] < Length[position] && Take[position, Length[other]] === other]]]]
+		]]
+	]]
+]
+
+(* one held range quantifier as its proposition, over Range[m] from 1 and over Range[l, m]; a Range with a step, or a
+   predicate not written as Function[k, body], is not read *)
+heldRangeQuantifier[HoldComplete[(quantifier : AllTrue | AnyTrue | NoneTrue)[range_Range, predicate_]]] := heldRangeQuantifier[HoldComplete[Inactive[quantifier][range, predicate]]]
+heldRangeQuantifier[HoldComplete[Inactive[quantifier_][Range[upper_], predicate_]]] := heldRangeQuantifier[HoldComplete[Inactive[quantifier][Range[1, upper], predicate]]]
+heldRangeQuantifier[HoldComplete[Inactive[quantifier_][Range[lower_, upper_], Function[variable_Symbol | {variable_Symbol}, body_]]]] :=
+	rangeQuantifierProposition[quantifier, HoldComplete[variable], HoldComplete[lower], HoldComplete[upper], HoldComplete[body]]
+heldRangeQuantifier[HoldComplete[Inactive[quantifier_][Range[_, _, __], _]]] :=
+	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " over a Range with a step."], untranslatable]
+heldRangeQuantifier[HoldComplete[Inactive[quantifier_][___]]] :=
+	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " of a predicate that is no function of one variable."], untranslatable]
 
 (* The iteration's recursion, InductiveRecursor at the count of a step of iterationIndex and iteratedValue, the value
    before it. Its values are natural numbers where the initial value is one, and the step is one where the value

@@ -506,6 +506,15 @@ TypeTheoryFormalize[trialDivisionPrimeQ]
 
 <!-- => {definition trialDivisionPrimeQ := (n ∶ ℤ) ↦ (n > 1 ∧ ∀_{d∶ℤ} (2 ≤ d ∧ d ≤ n - 1) ⇒ Mod[n, d] ≠ 0)} -->
 
+A quantifier inside the predicate of another is a proposition inside the other's. A number $n$ is a sum of two squares where some $a$ and $b$ with $0 \le a \le b \le n$ have $a^2 + b^2 = n$; both are natural numbers, since their ranges start at natural numbers and the predicates take no differences:
+
+```wl
+sumOfTwoSquaresQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], Function[a, AnyTrue[Range[a, n], Function[b, a^2 + b^2 == n]]]];
+TypeTheoryFormalize[sumOfTwoSquaresQ]
+```
+
+<!-- => {definition sumOfTwoSquaresQ := (n ∶ ℕ) ↦ ∃_{a∶ℕ} (0 ≤ a ∧ a ≤ n ∧ ∃_{b∶ℕ} (a ≤ b ∧ b ≤ n ∧ a^2 + b^2 = n))} -->
+
 A recursion of none of these shapes is read through fuel where an argument decreases at every call, as [TypeTheoryTermination]() proves in the environment. The fuel is a recursion on a natural number, taken at one more than that argument: each call lowers the argument by at least 1, so the fuel never runs out. Euclid's algorithm decreases its second argument, $a \bmod b < b$ where $b \ne 0$, which the number theory environment proves. Both arguments are then natural numbers:
 
 ```wl
