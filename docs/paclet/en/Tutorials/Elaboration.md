@@ -544,6 +544,15 @@ NormalForm[TypeTheoryTerm[divisorTotal[28], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 56 -->
 
+A count written with [Select](), [Count]() or [Boole]() is read as the sum it equals, the number of the elements of the range with the property, and [Floor]() of a quotient as [Quotient](). The divisors of 12 are 1, 2, 3, 4, 6 and 12:
+
+```wl
+divisorCount[n_Integer?Positive] := Length[Select[Range[n], Function[d, Divisible[n, d]]]];
+NormalForm[TypeTheoryTerm[divisorCount[12], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[divisorCount, "NumberTheory"]]]]
+```
+
+<!-- => 6 -->
+
 That ends the examples on the integers. Make the prelude the default again:
 
 ```wl

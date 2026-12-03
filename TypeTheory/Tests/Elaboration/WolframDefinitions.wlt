@@ -739,3 +739,43 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "A-sum-up-to-an-element-of-a-subtype-is-read-and-the-element-is-passed-to-a-function-on-the-subtype"
 ]
+
+(* idioms of counting and rounding are read as the forms they equal on the integers: Boole[c] as If[c, 1, 0],
+   Floor[n/2] as Quotient[n, 2], Ceiling[n/2] as Quotient[n + 1, 2], Total[Table[...]] as a Sum, and the number of the
+   elements of a Range with a property, by Length[Select[...]] with a named or a pure function or by Count, as a sum of
+   If[..., 1, 0]; a recursion on Floor[n/2] is read through fuel, and each computes as Wolfram does. Ceiling[x/2] of a
+   real number is no quotient of integers, and stays *)
+VerificationTest[
+	Block[{divisorCountByBoole, divisorCountBySelect, divisorCountBySlot, divisorCountByCount, halfDown, halfUp, cubesTotal, binaryDigits, realHalfUp, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		divisorCountByBoole[n_Integer?Positive] := Sum[Boole[Divisible[n, d]], {d, 1, n}];
+		divisorCountBySelect[n_Integer?Positive] := Length[Select[Range[n], Function[d, Divisible[n, d]]]];
+		divisorCountBySlot[n_Integer?Positive] := Length[Select[Range[n], Divisible[n, #] &]];
+		divisorCountByCount[n_Integer?Positive] := Count[Range[n], d_ /; Divisible[n, d]];
+		halfDown[n_Integer?NonNegative] := Floor[n/2];
+		halfUp[n_Integer?NonNegative] := Ceiling[n/2];
+		cubesTotal[n_Integer?NonNegative] := Total[Table[k^3, {k, n}]];
+		binaryDigits[0] = 0;
+		binaryDigits[n_Integer?Positive] := 1 + binaryDigits[Floor[n/2]];
+		realHalfUp[x_Real] := Ceiling[x/2];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {divisorCountByBoole, divisorCountBySelect, divisorCountBySlot, divisorCountByCount, halfDown, halfUp, cubesTotal, binaryDigits}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Tuples[{symbols, {1, 7, 12}}],
+								Apply[Function[{function, argument}, With[{value = function[argument]}, NormalForm[TypeTheoryTerm[function[argument], read]] === TypeTheoryTerm[value, read]]]]
+							]
+						],
+						FreeQ[WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[WolframInstitute`TypeTheory`PackageScope`definitionStatements[realHalfUp]], Quotient]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True, True, True, True, True}, True, True},
+	SameTest -> MatchQ,
+	TestID -> "Idioms-of-counting-and-rounding-read-as-the-sums-and-quotients-they-equal"
+]

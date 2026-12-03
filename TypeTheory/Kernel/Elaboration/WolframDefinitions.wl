@@ -45,6 +45,7 @@ PackageScoped[kernelCompilerSymbol]
 PackageScoped[coreNormal]
 PackageScoped[coreForm]
 PackageScoped[definitionStatements]
+PackageScoped[idiomsRewritten]
 PackageScoped[fullName]
 PackageScoped[missingDeclarations]
 PackageScoped[$fuelReadings]
@@ -60,6 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] as Sum[body, iterator], and Length[Select[Range[...], p]] as a sum of If[..., 1, 0]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -112,7 +114,7 @@ SetAttributes[definitionStatements, HoldAllComplete]
 definitionStatements[symbol_Symbol] := Cases[DownValues[symbol], RuleDelayed[HoldPattern[lhs_], rhs_] :> HoldComplete[SetDelayed[lhs, rhs]]]
 
 lowerDefinitions[HoldComplete[symbol_Symbol]] := Replace[loadKernelCompiler[], {
-	True :> coreNormal[kernelCompilerSymbol["ToCore"][rangeQuantifiersInactive[definitionStatements[symbol]]]],
+	True :> coreNormal[kernelCompilerSymbol["ToCore"][rangeQuantifiersInactive[idiomsRewritten[definitionStatements[symbol]]]]],
 	failure_Failure :> failure
 }]
 
@@ -122,6 +124,59 @@ rangeQuantifiersInactive[statements_List] := ReplaceAll[
 	statements,
 	(quantifier : AllTrue | AnyTrue | NoneTrue)[range_Range, predicate_] :> Inactive[quantifier][range, predicate]
 ]
+
+(* The statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom
+   on the integers: Boole[c] as If[c, 1, 0]; Floor[x/y] as Quotient[x, y], which is the floor of the quotient, and
+   Ceiling[x/k] for a positive number k and an integer x, a polynomial of arguments of the head Integer, as
+   Quotient[x + (k - 1), k]; Total[Table[body, iterator]] as
+   Sum[body, iterator]; and the number of the elements of a Range with a property, Length[Select[Range[...], p]] or
+   Count[Range[...], k_ /; condition], as the sum of If[..., 1, 0] over the range. The compiler would lower Table, Select
+   and Count to loops, and leaves Sum to the evaluator, where the reading sees it. An idiom inside another is rewritten
+   in the next round; each is replaced as it is written, Verbatim, since Count's argument is a pattern itself. *)
+idiomsRewritten[statements_List] := FixedPoint[idiomsRewrittenOnce, statements, 5]
+
+idiomsRewrittenOnce[statements_List] := Map[idiomsRewrittenIn, statements]
+
+(* a statement's idioms, with the names of its left side that take integers alone, n of n_Integer, n_Integer?Positive
+   or n_Integer /; condition, for the idioms equal to their forms on the integers alone *)
+idiomsRewrittenIn[statement : HoldComplete[SetDelayed[lhs_, _]]] := With[
+	{integers = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]] :> HoldComplete[symbol], {0, Infinity}]]},
+	ReplaceAll[statement, Map[
+		Function[idiom, Replace[{idiom, idiomRewritten[idiom, integers]}, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> new)]],
+		DeleteDuplicates[Cases[statement, idiom : $idiom :> HoldComplete[idiom], {0, Infinity}]]
+	]]
+]
+idiomsRewrittenIn[statement_] := statement
+
+$idiom = HoldPattern[
+	Boole[_] | Floor[Times[_, Power[_, -1]]] | Ceiling[Times[_, Power[_Integer, -1]]] | Total[Table[_, _List]] |
+		Length[Select[Range[__], _Function]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]]
+]
+
+idiomRewritten[HoldComplete[Boole[condition_]], _] := HoldComplete[If[condition, 1, 0]]
+(* Quotient[x, y] is Floor[x/y] for real numbers too *)
+idiomRewritten[HoldComplete[Floor[Times[x_, Power[y_, -1]]]], _] := HoldComplete[Quotient[x, y]]
+(* Ceiling[x/k] is Quotient[x + k - 1, k] for an integer x alone: a polynomial of names that take integers *)
+idiomRewritten[HoldComplete[Ceiling[Times[x_, Power[k_Integer, -1]]]], integers_List] /; k > 0 && integerPolynomialQ[HoldComplete[x], integers] :=
+	With[{less = k - 1}, HoldComplete[Quotient[x + less, k]]]
+idiomRewritten[HoldComplete[Total[Table[body_, iterator_List]]], _] := HoldComplete[Sum[body, iterator]]
+idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[variable_Symbol | {variable_Symbol}, body_]]]], _] := HoldComplete[Sum[If[body, 1, 0], {variable, bounds}]]
+(* a pure function of #, its slot named by a symbol of its own *)
+idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[body_]]]], _] := With[{element = Unique[selectedElement]},
+	Replace[ReplaceAll[HoldComplete[body], HoldPattern[Slot[1]] -> element], HoldComplete[property_] :> HoldComplete[Sum[If[property, 1, 0], {element, bounds}]]]
+]
+idiomRewritten[HoldComplete[Count[Range[bounds__], Verbatim[Condition][Verbatim[Pattern][variable_Symbol, Verbatim[Blank][]], condition_]]], _] := HoldComplete[Sum[If[condition, 1, 0], {variable, bounds}]]
+idiomRewritten[held_HoldComplete, _] := held
+
+(* whether a held term is an integer where its names are: integer numbers, names among the integers', and sums,
+   products, differences and powers to natural numbers of those *)
+integerPolynomialQ[held_HoldComplete, integers_List] := And[
+	FreeQ[held, _Real | _Rational | _Complex | _String],
+	FreeQ[held, HoldPattern[Power[_, exponent_]] /; ! MatchQ[Unevaluated[exponent], _Integer?NonNegative]],
+	SubsetQ[Join[integers, $integerPolynomialHeads], Cases[held, symbol_Symbol :> HoldComplete[symbol], {0, Infinity}, Heads -> True]]
+]
+
+$integerPolynomialHeads = HoldComplete /@ Unevaluated[{HoldComplete, Plus, Times, Subtract, Minus, Power}]
 
 (* the Core and Match forms by their names, coreForm["Call"], coreForm["Bind"], ..., whichever context they are in *)
 coreNormal[program_] := ReplaceAll[program, form_Symbol /; coreContextQ[form] :> coreForm[SymbolName[Unevaluated[form]]]]
@@ -408,7 +463,7 @@ $fuelReadings = True
 fuelDeclarations[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[{$fuelReadings = False},
 	Replace[
 		Block[{$superfunctionDeadline = Min[$superfunctionDeadline, AbsoluteTime[] + $fuelAnalysisTime]},
-			Quiet[decreasingArgument[held, definitionStatements[symbol], environment, {"Naturals"}]]
+			Quiet[decreasingArgument[held, idiomsRewritten[definitionStatements[symbol]], environment, {"Naturals"}]]
 		],
 		{
 			analysis_Association :> Replace[fuelStatements[held, analysis], {
@@ -658,7 +713,7 @@ fuelBodies[HoldComplete[arguments___], heldSymbol_HoldComplete, fuel_HoldComplet
 (* The fuel read by the readings of the symbol's own definitions, inlined at x_m + 1 and checked, with the declarations
    it calls; None where the fuel is no definition, or the inlined value has another form or does not type *)
 fuelDefinitions[environment_, held_, type_, fuel_HoldComplete, statements_List, measure_Integer] := Replace[
-	coreNormal[kernelCompilerSymbol["ToCore"][rangeQuantifiersInactive[statements]]],
+	coreNormal[kernelCompilerSymbol["ToCore"][rangeQuantifiersInactive[idiomsRewritten[statements]]]],
 	{
 		_Failure -> None,
 		program_ :> Replace[

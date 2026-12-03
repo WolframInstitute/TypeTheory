@@ -125,7 +125,7 @@ terminationSymbol[heldSym : HoldComplete[symbol_Symbol], environmentSpec_, Hold[
 					Replace[terminationSymbolAsFunction[heldSym, environmentSpec], {
 						result_Association /; result["Status"] === "Terminating" :> result,
 						_ :> Replace[
-							decreasingArgumentTermination[heldSym, dvs, environmentSpec],
+							decreasingArgumentTermination[heldSym, idiomsRewritten[dvs], environmentSpec],
 							None :> terminationSymbolAsRules[heldSym, environmentSpec, Hold[opts]]
 						]
 					}]

@@ -900,3 +900,16 @@ values of `formalizeProgramOnce`, `subtypeArgumentsPassed` passes the binder its
 a subtype, and the definition's check decides whether the subtypes agree, so `callsBelowTwo[n_Integer?Positive] :=
 belowTwo[n]` with `belowTwo[n_Integer /; n > 1]` stays "Type". `calledHeads` no longer declares `Part` an axiom for
 the part in a summand. `TypeTheoryDetermine` proves 6 and 28 perfect and refutes 12 on wl-build4.
+
+Idioms of counting and rounding. A second survey of 20 common definitions read 3: the forms people write to count and
+round were not read. `Boole`, `Floor` and `Ceiling` have no meaning in the environment, and the compiler lowers
+`Total[Table[...]]`, `Length[Select[Range[n], p]]` and `Count[Range[n], k_ /; c]` to loops (the "Steps" form of Core).
+`idiomsRewritten`, before `ToCore` in both readings and before the analysis of a decreasing argument (also in
+`TypeTheoryTermination`), writes each as the form it equals on the integers: `If[c, 1, 0]`, `Quotient[x, y]`,
+`Quotient[x + k - 1, k]` for `Ceiling[x/k]` with `k > 0`, `Sum`, and a sum of `If[..., 1, 0]`, a pure function's slot
+named by a fresh symbol. The idioms are replaced as written (`HoldPattern[Verbatim[...]]`), since `Count`'s argument
+is a pattern itself. The divisor counts by `Boole`, `Select` and `Count`, Euler's totient by `Boole`, halving by
+`Floor` and `Ceiling`, sums by `Total[Table[...]]`, and the binary length by `Floor[n/2]`, read through fuel, compute
+as Wolfram does: 13 of the 22, the survey with those two forms added, read on wl-build4. Left: `Nest` and `Fold` (recursions the compiler lowers to loops), loops in `Module`, `IntegerDigits`,
+`PrimeQ` without a `Decidable` instance in a sum, `n/2` under `EvenQ` (exact only by a proof), and a recursion on one
+clause `n_Integer?Positive` whose conditions leave 0 to none (`oddPart`, the 2-adic valuation).
