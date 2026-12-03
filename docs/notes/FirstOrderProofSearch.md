@@ -142,8 +142,12 @@ it, with the premises selected for it:
   equationalization cannot: `r[a]` from `p[x] || q[x]`, `p => r` and `q => r`, citing all three; the syllogism cites
   the rule and `man[socrates]`, not `man[plato]`; a non-theorem gives the `"noproof"` Failure. It needs a FindProof
   binary (`THVM_FINDPROOF`, `make wl-findproof` beside the paclet's library, or the `PATH`), which THVMLink bundles per
-  platform only from the release after 0.2.7; without one, `TFindProof::noclausal`. Phase 4 calls `Method -> "Clausal"`
-  where the binary answers and the default method otherwise.
+  platform only from the release after 0.2.7; without one, `Failure["TFindProof", <|..., "Tag" -> "noclausal"|>]` with
+  `TFindProof::noclausal`, no process started. ``WolframInstitute`THVMLink`ATP`$AtpClausalProver`` gives the binary's
+  path or `None`, looked up in `THVM_FINDPROOF`, the paclet's LibraryResources and the `PATH` without starting a process
+  (thvm main, after 0.2.7). Phase 4 calls `Method -> "Clausal"` where that symbol exists and holds a path, and the
+  default method otherwise: 0.2.7 has no such symbol, and `Symbol` of its name would make one with no value, which is
+  not `None` either, so the test is `NameQ` first, then a path.
 - **Arithmetic and higher order.** These routes are closed until the prover reads TFA and THF. Then each goes as
   typed TPTP and comes back by the step re-proof below.
 
