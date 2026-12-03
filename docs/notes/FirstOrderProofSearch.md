@@ -221,6 +221,27 @@ are left out, and so are definitions by recursion or on the quotient constructio
 theorems about them carry; a TFF oracle problem whose proof unfolds such a definition has no proof from its axioms, which
 `manifest.json` lets one tell from a weakness of the prover.
 
+ATP's first run (2026-12-04, the export at 4b64d2d): 60 s on one core per problem; Vampire 5.0.1 `--mode casc`, E
+`--auto-schedule`, and FindProof at thvm 11f8e44f with its default schedule. FindProof checks its own proofs
+(VerifiedGood) and abstains on the others'. The problems proved, of the 156 theorems `TypeTheoryDetermine` proves at
+`TimeConstraint -> 30` and of the 128 it leaves undetermined (FindProof's checked proofs in parentheses):
+
+| Variant | Proved: E | FindProof | Vampire | Undetermined: E | FindProof | Vampire |
+| --- | --- | --- | --- | --- | --- | --- |
+| tff/oracle | 55 | 52 (32) | 57 | 53 | 45 (15) | 53 |
+| tff/realistic | 91 | 50 (46) | 96 | 57 | 17 (17) | 66 |
+| tfa/oracle | 2 | 86 (79) | 102 | 4 | 45 (42) | 77 |
+| tfa/realistic | 0 | 80 (76) | 112 | 0 | 37 (33) | 75 |
+
+Some prover proves 85 of the 128 in some variant, Vampire 75 in tfa/realistic. FindProof proves no undetermined theorem
+that Vampire or E does not, and its realistic tff column is low because its clausal pre-pass spends the time on the large
+premise sets. E has no arithmetic, hence its tfa columns. Every CounterSatisfiable answer (188 of them) is in an oracle
+variant: the cited premises lack what the kernel did by computation. In 32 tfa/oracle problems Vampire's proof has a
+CounterSatisfiable tff twin and so owes something to the arithmetic, 9 of them undetermined (`integerSquareNonnegative`,
+`rationalDistributivity`, `positiveInverseProduct` and others). None of the realistic axiom sets was found inconsistent
+(Vampire, 300 s on the largest of each library: timeouts). The undetermined theorems Vampire proves are what phase 5 adds once its
+refutations are re-proved step by step, the arithmetic steps by `Decide` or by the library's ordered-ring theorems.
+
 The problems go to ATP for DevOps' sandboxes, beside the TPTP library. ATP's progress toward Vampire is then measured
 on the goals the hammer exists for. The superfunctions' measure stays the re-proof benchmark: theorems proved per
 library, at the same time limit, before and after each stage.
