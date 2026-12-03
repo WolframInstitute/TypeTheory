@@ -29,6 +29,7 @@ PackageScoped[localLemmas]
 PackageScoped[naturalNormalized]
 PackageScoped[numericOperationHeadQ]
 PackageScoped[$saturationLocalLemmas]
+PackageScoped[$saturationPremises]
 PackageScoped[$triggerEnvironment]
 PackageScoped[triggerHeadQ]
 PackageScoped[unnamedBinders]
@@ -59,6 +60,7 @@ localLemmas::usage = "localLemmas[environment, context, hypothesisIds, premises]
 naturalNormalized::usage = "naturalNormalized[term] gives term with its natural number terms in one form, equal by computation: 0 for \"zero\", x + 1 for a successor, sums of numbers folded and numbers outside, a power by a successor as the product it is defined as."
 numericOperationHeadQ::usage = "numericOperationHeadQ[name] gives True if name is an operation of the integers or the rationals named by a string, as \"rationalSubtraction\"."
 $saturationLocalLemmas::usage = "$saturationLocalLemmas is True where the hypotheses that are implications or universal statements are used as theorems; False in the provers' early saturation."
+$saturationPremises::usage = "$saturationPremises is All, where the saturation takes the environment's theorems its subterms find, or the list of the names of the theorems and propositional axioms it takes alone, each HoldComplete[name] or a string, the closed ones among them as hypotheses."
 $triggerEnvironment::usage = "$triggerEnvironment is the environment the saturation works in, whose definitions named by strings are heads that find lemmas, or None."
 triggerHeadQ::usage = "triggerHeadQ[head] gives True if the core constant head finds lemmas: not one of $arithmeticHeads, and where named by a string, a definition of $triggerEnvironment."
 unnamedBinders::usage = "unnamedBinders[type] gives the core type with the names of its binders dropped, so that two statements that differ only in them are the same."
@@ -217,14 +219,49 @@ naturalNormalized[term_] := ReplaceRepeated[term, {
 $environmentLemmas = <||>
 
 environmentLemmas[environment_] := Join[
-	Lookup[$environmentLemmas, Key[environment], With[{lemmas = lemmasOf[environment]},
-		$environmentLemmas = Append[Take[$environmentLemmas, -Min[15, Length[$environmentLemmas]]], environment -> lemmas];
-		lemmas
-	]],
+	theoremLemmas[environment, $saturationPremises],
 	(* and the hypotheses of the statement being saturated that are theorems themselves, an implication or a universal
 	   statement, as an induction hypothesis Implies[m < p, Mod[s[m], p] == 1] *)
 	$localLemmas
 ]
+
+theoremLemmas[environment_, All] := Lookup[$environmentLemmas, Key[environment], With[{lemmas = lemmasOf[environment]},
+	$environmentLemmas = Append[Take[$environmentLemmas, -Min[15, Length[$environmentLemmas]]], environment -> lemmas];
+	lemmas
+]]
+
+(* The theorems named, where the saturation is given the premises it may use, as a proof another prover found cites
+   them: each with the shape it has among all the theorems, a closed one too, which the saturation takes as a hypothesis
+   (saturationProofOf), and none that the environment does not declare as a theorem or an axiom that is a proposition.
+   An environment of more than 5000 constants has them too, whose theorems are too many to find by their patterns.
+   Remembered for the last 16 environments and lists. *)
+$premiseLemmas = <||>
+
+theoremLemmas[environment_, names_List] := Lookup[$premiseLemmas, Key[{environment, names}], With[{lemmas = premiseLemmasOf[environment, names]},
+	$premiseLemmas = Append[Take[$premiseLemmas, -Min[15, Length[$premiseLemmas]]], {environment, names} -> lemmas];
+	lemmas
+]]
+
+premiseLemmasOf[environment_, names_List] := Block[{$triggerEnvironment = environment}, DeleteCases[
+	Map[
+		Function[name, Replace[Quiet[catchKernelFailure[constantStatementRecord[environment, name]]], {
+			record_Association /; premiseRecordQ[environment, record] :> Replace[
+				Replace[lemmaShape[environment, name, record["Type"]], None :> lemmaShape[environment, name, record["Type"], <||>, True]],
+				shape_Association :> Append[shape, "Listed" -> True]
+			],
+			_ -> None
+		}]],
+		DeleteDuplicates[Map[Replace[name_String :> HoldComplete[name]], names]]
+	],
+	None
+]]
+
+$saturationPremises = All
+
+(* whether a constant's record is a premise the saturation takes: a theorem, or an axiom that is a proposition, of no
+   universe parameters *)
+premiseRecordQ[environment_, record_Association] := record["UniverseParameters"] === {} &&
+	(record["Kind"] === "Theorem" || record["Kind"] === "Axiom" && TrueQ[Quiet[propositionQ[environment, <||>, record["Type"]]]])
 
 (* The equations of the definitions that a statement applies and that recurse on a natural number argument, as a sum
    that TypeTheoryFormalize reads from Sum: c[x, 0] == z and c[x, m + 1] == s[m, c[x, m]], read off by unfolding c at

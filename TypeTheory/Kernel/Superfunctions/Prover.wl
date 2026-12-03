@@ -410,13 +410,14 @@ constantTypeOf[environment_, name_HoldComplete] := Replace[Quiet[catchKernelFail
 }]
 
 (* The vocabulary: the definitions the environment's theorems are about, named by a System symbol or a string, no
-   arithmetic, as Divisible, GCD and Factorial in "NumberTheory"; remembered for each environment *)
+   arithmetic, as Divisible, GCD and Factorial in "NumberTheory"; remembered for each environment, and of all its
+   theorems, also where a saturation is given its premises *)
 $libraryVocabularies = <||>
 
 libraryVocabulary[environment_] := Lookup[$libraryVocabularies, Key[environment], With[
 	{names = Select[
 		DeleteDuplicates[Cases[
-			Map[Function[lemma, {lemma["Premises"], lemma["Conclusion"]}], Block[{$triggerEnvironment = environment, $localLemmas = {}}, environmentLemmas[environment]]],
+			Map[Function[lemma, {lemma["Premises"], lemma["Conclusion"]}], Block[{$triggerEnvironment = environment, $localLemmas = {}, $saturationPremises = All}, environmentLemmas[environment]]],
 			constantReference[name_HoldComplete, {}] :> name,
 			{0, Infinity}
 		]],

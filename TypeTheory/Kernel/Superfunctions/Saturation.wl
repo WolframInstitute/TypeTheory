@@ -28,7 +28,8 @@ PackageScoped[triggerSites]
 
 contextFactProof::usage = "contextFactProof[environment, context, target, universeParameters] gives a closed term proving target from the hypotheses of context and arithmetic alone, or a Failure."
 lemmaSaturationInState::usage = "lemmaSaturationInState[proof] closes the first goal of proof by lemmaSaturationProof over its context, or gives a Failure."
-lemmaSaturationProof::usage = "lemmaSaturationProof[environment, coreStatement, universeParameters] proves coreStatement by its hypotheses, arithmetic and instances of the environment's theorems, splitting conjunctions, disjunctions and an order's cases, remembered per statement, or gives a Failure."
+lemmaSaturationProof::usage = "lemmaSaturationProof[environment, coreStatement, universeParameters] proves coreStatement by its hypotheses, arithmetic and instances of the environment's theorems, splitting conjunctions, disjunctions and an order's cases, remembered per statement, or gives a Failure.\n\
+lemmaSaturationProof[environment, coreStatement, universeParameters, premises] takes only the theorems and propositional axioms named in premises, as $saturationPremises does."
 positiveCasesInState::usage = "positiveCasesInState[proof] splits a natural variable of the first goal of proof into 0 and q + 1, where a definition or a power recurses on it, where it divides, or where the goal compares it with 0, and closes the cases, or gives a Failure."
 provedInstances::usage = "provedInstances[instances, prove] gives the instances whose premises all prove, each with \"PremiseProofs\", prove being a function of a premise that gives its proof or a Failure; an enumerated theorem's instances stop at the first proved."
 $saturationDepth::usage = "$saturationDepth is how deep the saturation is nested in the premises of another, 0 at the top."
@@ -54,10 +55,11 @@ triggerSites::usage = "triggerSites[term] gives the applications of heads that f
    theorems are in the natural numbers' one form (naturalNormalized). The proof is λ x h. P[x, h, instances], P a proof of the
    statement with the instances as hypotheses, checked by the kernel.
    A statement it fails on fails again at once: the provers try it on the statement and again on each goal they make of
-   it, and a store never changes; the last 64 failures are kept, by the statement with its binders' names left out. *)
+   it, and a store never changes; the last 64 failures are kept, by the statement with its binders' names left out
+   and the premises it was given. *)
 $saturationFailures = <||>
 
-lemmaSaturationProof[environment_, coreStatement_, universeParameters_List] := With[{key = {environment, universeParameters, $saturationDepth, TrueQ[$saturationNesting], TrueQ[$saturationLocalLemmas], namelessBinders[coreStatement]}},
+lemmaSaturationProof[environment_, coreStatement_, universeParameters_List] := With[{key = {environment, universeParameters, $saturationDepth, TrueQ[$saturationNesting], TrueQ[$saturationLocalLemmas], $saturationPremises, namelessBinders[coreStatement]}},
 	If[ KeyExistsQ[$saturationFailures, key],
 		$saturationFailures[key],
 		With[{result = Block[{$triggerEnvironment = environment}, Replace[
@@ -72,6 +74,18 @@ lemmaSaturationProof[environment_, coreStatement_, universeParameters_List] := W
 			result
 		]
 	]
+]
+
+(* The saturation with only the theorems named, as a proof another prover found cites them: the proof again in the
+   kernel's terms, from the instances of those theorems that the statement's subterms and target find *)
+lemmaSaturationProof[environment_, coreStatement_, universeParameters_List, premises_List] := Block[{$saturationPremises = premises},
+	lemmaSaturationProof[environment, coreStatement, universeParameters]
+]
+
+(* the instances of the closed theorems named where the saturation is given its premises, each its own instance *)
+listedClosedInstances[environment_] := Map[
+	Function[lemma, instanceOf[lemma, <||>]],
+	Select[environmentLemmas[environment], Function[lemma, TrueQ[Lookup[lemma, "Listed", False]] && lemma["Variables"] === {}]]
 ]
 
 (* By cases on a theorem's disjunctive conclusion, where the saturation alone fails: an instance at the statement's
@@ -553,6 +567,8 @@ saturationProofOf[environment_, coreStatement_, universeParameters_List, telesco
 	];
 	first = DeleteDuplicatesBy[
 		Join[
+			(* the closed theorems named where the saturation is given its premises, which no subterm finds *)
+			Select[listedClosedInstances[environment], Function[instance, usableConclusionQ[instance["Conclusion"], target]]],
 			Take[
 				Select[
 					lemmaInstances[environment, Join[{target}, premises, Catenate[Map[Function[instance, instance["Premises"]], backward]]]],

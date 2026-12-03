@@ -374,3 +374,29 @@ VerificationTest[
 	TestID -> "Determine-proves-an-order-by-induction-whose-step-the-rule-at-the-successor-rewrites"
 ]
 
+(* the saturation given the premises it may use, as a proof another prover found cites them: "remainderAddition" alone
+   proves again that a congruence respects sums, and no theorem, or "remainderUnique" alone, does not; a closed theorem
+   named, 3 <= "limit", which no subterm finds and the saturation of all the theorems leaves out, is a hypothesis *)
+VerificationTest[
+	With[
+		{
+			sums = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+				ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, Implies[1 <= s, Implies[Mod[a, s] == Mod[b, s], Mod[a + c, s] == Mod[b + c, s]]]],
+				congruences
+			],
+			limits = TypeTheoryEnvironment["NumberTheory", {TypeTheoryAxiom["limit", NonNegativeIntegers], TypeTheoryAxiom["limitBound", 3 <= "limit"]}]
+		},
+		With[{bound = WolframInstitute`TypeTheory`PackageScope`resolveProposition[ForAll[{Typed[n, NonNegativeIntegers]}, Implies[n == "limit", 3 <= n]], limits]},
+			{
+				theoremAcceptedQ[congruences, WolframInstitute`TypeTheory`PackageScope`lemmaSaturationProof[sums["Environment"], sums["CoreStatement"], sums["UniverseParameters"], {"remainderAddition"}]],
+				FailureQ[WolframInstitute`TypeTheory`PackageScope`lemmaSaturationProof[sums["Environment"], sums["CoreStatement"], sums["UniverseParameters"], {}]],
+				FailureQ[WolframInstitute`TypeTheory`PackageScope`lemmaSaturationProof[sums["Environment"], sums["CoreStatement"], sums["UniverseParameters"], {"remainderUnique"}]],
+				FailureQ[WolframInstitute`TypeTheory`PackageScope`lemmaSaturationProof[bound["Environment"], bound["CoreStatement"], bound["UniverseParameters"]]],
+				theoremAcceptedQ[limits, WolframInstitute`TypeTheory`PackageScope`lemmaSaturationProof[bound["Environment"], bound["CoreStatement"], bound["UniverseParameters"], {"limitBound"}]]
+			}
+		]
+	],
+	{True, True, True, True, True},
+	TestID -> "The-saturation-given-its-premises-proves-with-those-alone-and-takes-a-closed-one-as-a-hypothesis"
+]
+
