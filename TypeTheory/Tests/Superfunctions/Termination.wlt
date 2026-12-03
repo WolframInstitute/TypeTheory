@@ -125,3 +125,52 @@ VerificationTest[
 	{"Terminating", "StructuralRecursor", True},
 	TestID -> "Termination-certifies-total-formalized-function-by-structural-recursion"
 ]
+
+(* Recursion on several arguments terminates by an argument every call decreases: Euclid's second argument, Mod[a, b] < b
+   where b != 0, the exponent of repeated squaring, each decrease proved by TypeTheoryDetermine in "NumberTheory".
+   Arguments no pattern makes natural numbers need the precondition that they are; integer patterns state the
+   obligations in the integers (stepTwo). A condition whose reading over the natural numbers differs from Wolfram's,
+   n - 5 == 0, is no hypothesis: from n == 3 trapped never stops, and no decrease is claimed for it. *)
+VerificationTest[
+	Module[{euclidNatural, gcdByEuclid, powerBySquaring, stepTwo, trapped, climbing, natural, untyped, squaring, integer},
+		euclidNatural[a_Integer?NonNegative, 0] := a;
+		euclidNatural[a_Integer?NonNegative, b_Integer?NonNegative] := euclidNatural[b, Mod[a, b]];
+		gcdByEuclid[a_, 0] := a;
+		gcdByEuclid[a_, b_] := gcdByEuclid[b, Mod[a, b]];
+		powerBySquaring[a_, 0, m_] := Mod[1, m];
+		powerBySquaring[a_, n_, m_] := If[EvenQ[n], Mod[powerBySquaring[a, Quotient[n, 2], m]^2, m], Mod[a powerBySquaring[a, n - 1, m], m]];
+		stepTwo[x_Integer, n_Integer] := If[n <= 1, x, stepTwo[2 x, n - 2]];
+		trapped[n_] := If[n - 5 == 0, 0, trapped[n - 1]];
+		climbing[a_, 0] := a;
+		climbing[a_, b_] := climbing[a, b + 1];
+		natural = TypeTheoryTermination[euclidNatural, TimeConstraint -> 60, ProgressReporting -> False];
+		untyped = TypeTheoryTermination[gcdByEuclid, TimeConstraint -> 60, ProgressReporting -> False];
+		squaring = TypeTheoryTermination[powerBySquaring, TimeConstraint -> 60, ProgressReporting -> False];
+		integer = TypeTheoryTermination[stepTwo, TimeConstraint -> 60, ProgressReporting -> False];
+		{
+			Lookup[natural, {"Status", "Method", "Measure"}],
+			AllTrue[natural["Proofs"], Function[proof, theoremAcceptedQ[TypeTheoryEnvironment["NumberTheory"], proof]]],
+			Lookup[untyped, {"Status", "Measure", "Precondition"}],
+			Lookup[squaring, {"Status", "Measure", "Precondition"}],
+			Length[squaring["Proofs"]],
+			AllTrue[squaring["Proofs"], Function[proof, theoremAcceptedQ[TypeTheoryEnvironment["NumberTheory"], proof]]],
+			Lookup[integer, {"Status", "Method", "Measure"}],
+			KeyExistsQ[integer, "Precondition"],
+			TypeTheoryTermination[trapped, TimeConstraint -> 60, ProgressReporting -> False]["Method"] =!= "DecreasingArgument",
+			TypeTheoryTermination[climbing, TimeConstraint -> 60, ProgressReporting -> False]["Status"]
+		}
+	],
+	{
+		{"Terminating", "DecreasingArgument", "b"},
+		True,
+		{"ConditionallyTerminating", "b", "Element[a, NonNegativeIntegers] && Element[b, NonNegativeIntegers]"},
+		{"ConditionallyTerminating", "n", "Element[n, NonNegativeIntegers]"},
+		2,
+		True,
+		{"Terminating", "DecreasingArgument", "n"},
+		False,
+		True,
+		"Undetermined"
+	},
+	TestID -> "Termination-certifies-recursion-on-several-arguments-by-a-decreasing-argument"
+]

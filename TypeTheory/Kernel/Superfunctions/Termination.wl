@@ -116,19 +116,19 @@ terminationSymbol[heldSym : HoldComplete[symbol_Symbol], environmentSpec_, Hold[
 			True,
 				(* Check if it is a While-loop or integer-recursive function *)
 				loopSpec = extractIntegerLoopOrRecursion[heldSym, dvs];
-				Which[
-					AssociationQ[loopSpec],
-						analyzeIntegerLoopOrRecursion[heldSym, loopSpec, methodOpt, maxSteps, llmEval],
+				If[ AssociationQ[loopSpec],
+					analyzeIntegerLoopOrRecursion[heldSym, loopSpec, methodOpt, maxSteps, llmEval],
 
-					(* Otherwise try direct CIC Function formalization (total by structural recursion) *)
-					With[{fnRes = terminationSymbolAsFunction[heldSym, environmentSpec]},
-						AssociationQ[fnRes] && fnRes["Status"] === "Terminating"
-					],
-						terminationSymbolAsFunction[heldSym, environmentSpec],
-
-					(* Fall back to Rules analysis (polynomial weight / lasso / self-embedding divergence) *)
-					True,
-						terminationSymbolAsRules[heldSym, environmentSpec, Hold[opts]]
+					(* Otherwise a CIC Function formalization, total by structural recursion; then an argument every call
+					   decreases (RecursionTermination.wl); then the Rules analysis, polynomial weight, lasso and
+					   self-embedding divergence *)
+					Replace[terminationSymbolAsFunction[heldSym, environmentSpec], {
+						result_Association /; result["Status"] === "Terminating" :> result,
+						_ :> Replace[
+							decreasingArgumentTermination[heldSym, dvs, environmentSpec],
+							None :> terminationSymbolAsRules[heldSym, environmentSpec, Hold[opts]]
+						]
+					}]
 				]
 		]
 	]

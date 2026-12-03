@@ -30,6 +30,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, TheWolframLanguage, PatternsAn
   - **Unbounded divergence**: a kernel proof by induction of a self-embedding invariant showing every step produces another matching call (`"Method" -> "SelfEmbeddingDivergenceInvariant"`).
   - **Integer loops and recursive functions**: Farkas-synthesized affine ranking functions proved in `"Integers"` (`"Method" -> "FarkasAffineRankingFunction"`), or conditional termination with both a `"Precondition"`, a kernel-checked `"TerminationProof"`, a `"NonTerminationWitness"`, and a kernel-checked `"NonTerminationProof"`. A recursion `f[n_Integer] := body` is analyzed with an [If]() base test or with none, and with base cases on integer literals such as `f[0] := 0`, when its definitions call no other code. It is certified `"NonTerminating"` only when nothing around the recursive call holds or stops its evaluation.
   - **Structural recursion**: functions that [TypeTheoryFormalize]() translates directly into a total [TypeTheoryDefinition]() over an inductive recursor are total by construction (`"Method" -> "StructuralRecursor"`).
+  - **Recursion on several arguments**: an argument that every call decreases, a natural number below its value at the caller under what leads to the call: the conditions of the [If]() and [Which]() around it, the pattern tests and conditions of its definition, and that the definitions tried before it did not match (`"Method" -> "DecreasingArgument"`). Each decrease, and that the arguments it depends on stay natural numbers, is a statement that [TypeTheoryDetermine]() proves in `"NumberTheory"`, listed in `"Statements"` with its proof in `"Proofs"`. A condition whose reading in the natural numbers may differ from Wolfram's, as a subtraction, which stops at 0 there, is not used. Arguments that no pattern makes natural numbers give `"ConditionallyTerminating"` with the `"Precondition"` that they are. The definitions may apply arithmetic, comparisons and [If]() and [Which](), and call no other function. The first build of `"NumberTheory"` in a session is not counted in [TimeConstraint]().
 - The following options can be given:
 
 | Option | Default | Description |
@@ -104,6 +105,42 @@ TypeTheoryTermination[countToZero]
 ```
 
 <!-- => <|"Status" -> "ConditionallyTerminating", "Target" -> countToZero, "Precondition" -> "0 <= n", "Measure" -> "n", "TerminationProof" -> Proof complete, "Proof" -> Proof complete, "NonTerminationWitness" -> <|"n" -> -1|>, "DivergenceInvariant" -> n <= -1, "NonTerminationProof" -> Proof complete, "Method" -> "ConditionalRankingAndDivergence", "Verified" -> True|> -->
+
+### Recursion on Several Arguments
+
+Euclid's algorithm on natural numbers terminates since its second argument decreases, $a \bmod b < b$ where $b \ne 0$, the definition at $b = 0$ being tried first:
+
+```wl
+gcdOfNaturals[a_Integer?NonNegative, 0] := a;
+gcdOfNaturals[a_Integer?NonNegative, b_Integer?NonNegative] := gcdOfNaturals[b, Mod[a, b]];
+TypeTheoryTermination[gcdOfNaturals]
+```
+
+<!-- => <|"Status" -> "Terminating", "Target" -> gcdOfNaturals, "Measure" -> "b", "Statements" -> {∀ a ∶ ℕ ∀ b ∶ ℕ 1 ≤ b ⇒ Mod[a, b] < b}, "Proofs" -> {Proof complete}, "Method" -> "DecreasingArgument", "Verified" -> True|> -->
+
+---
+
+With patterns that take any argument, Euclid's algorithm terminates where its arguments are natural numbers: from $a = \pi$, $b = 1$, the remainders are never 0:
+
+```wl
+gcdOfAny[a_, 0] := a;
+gcdOfAny[a_, b_] := gcdOfAny[b, Mod[a, b]];
+TypeTheoryTermination[gcdOfAny]["Precondition"]
+```
+
+<!-- => "Element[a, NonNegativeIntegers] && Element[b, NonNegativeIntegers]" -->
+
+---
+
+Repeated squaring decreases its exponent at both of its calls, $\lfloor n/2 \rfloor < n$ where $n$ is even and $n - 1 < n$ where it is odd, each where $n \ne 0$:
+
+```wl
+modularPower[a_, 0, m_] := Mod[1, m];
+modularPower[a_, n_, m_] := If[EvenQ[n], Mod[modularPower[a, Quotient[n, 2], m]^2, m], Mod[a modularPower[a, n - 1, m], m]];
+TypeTheoryTermination[modularPower]["Statements"]
+```
+
+<!-- => {∀ n ∶ ℕ (1 ≤ n ∧ Mod[n, 2] == 0) ⇒ Quotient[n, 2] < n, ∀ n ∶ ℕ (1 ≤ n ∧ ¬ Mod[n, 2] == 0) ⇒ n < n + 1} -->
 
 ### Non-Termination Certificates
 

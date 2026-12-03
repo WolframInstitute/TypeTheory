@@ -542,7 +542,7 @@ TypeTheoryConsequences[
 
 ### How TypeTheoryTermination Works Under the Hood
 
-[TypeTheoryTermination]() dispatches across six specialized analyzers depending on whether the target is a pointwise expression, a global rewrite system, an integer loop or recursive function, or a total definition:
+[TypeTheoryTermination]() dispatches across seven specialized analyzers depending on whether the target is a pointwise expression, a global rewrite system, an integer loop or recursive function, a total definition, or a recursion on several arguments:
 
 1. **Pointwise rewrite execution (`"ConcreteExecution"`):** encodes the rules into an environment over [Expressions]() using `"Meaning" -> "Rules"`, defines an iteration combinator `iterateReplaceAll`, computes up to `"MaxSteps"`, and produces a kernel proof that step $k$ reaches a fixed point.
 2. **Global rewrite termination (`"PolynomialWeightInterpretation"`):** assigns positive polynomial head weights via [FindInstance]() (with a bounded grid search fallback for nonlinear constraints), defines `expressionWeight : Expressions -> ℕ` in an extended environment, and proves `expressionWeight[rhs] < expressionWeight[lhs]` for every rule in the kernel. Named blanks such as `x_Integer` are the rules' variables, and the weights apply only when the right sides are built from the rules' own symbols and from symbols with no values, so that evaluation does what the rules say.
@@ -550,6 +550,7 @@ TypeTheoryConsequences[
 4. **Unbounded self-embedding divergence (`"SelfEmbeddingDivergenceInvariant"`):** detects self-embedding rules such as `growFn[x_] := growFn[x + 1]` and proves by induction that `Exists[x, iterateDownValues[n, growFn[0]] == some[growFn[x]]]`, hence never `"none"`.
 5. **Farkas affine ranking functions and conditional termination (`"FarkasAffineRankingFunction"`, `"ConditionalRankingAndDivergence"`):** extracts `(Init, Guard, Step)` from integer [While]() loops and from recursive functions, with an [If]() base test or none and with base cases on integer literals, whose definitions call no other code, solves Farkas constraints for an affine measure $\mu(n, i)$, and proves $\mathit{guard} \Rightarrow 0 \le \mu \land \mu(\mathit{step}) < \mu$ in `"Integers"`. When some inputs terminate and others diverge, it synthesizes both the termination precondition with `"TerminationProof"` and a concrete `"NonTerminationWitness"` with an inductive `"NonTerminationProof"`; divergence is claimed only where the recursive call is always made.
 6. **Structural recursion totality (`"StructuralRecursor"`):** when [TypeTheoryFormalize]() translates a symbol directly into a kernel-checked [TypeTheoryDefinition]() over an inductive recursor, every input terminates by strong normalization of the type theory.
+7. **Decreasing argument (`"DecreasingArgument"`):** takes each call a recursion makes with what leads to it, the conditions of the [If]() and [Which]() around it, its definition's pattern tests and conditions, and that the definitions tried before did not match, and finds an argument that every call decreases as a natural number. [TypeTheoryDetermine]() proves each decrease in `"NumberTheory"`, $a \bmod b < b$ where $1 \le b$ for Euclid's algorithm, with the lemmas of the environment; a condition whose reading in the natural numbers may differ from Wolfram's, as a subtraction, is left out. Arguments that no pattern makes natural numbers give the `"Precondition"` that they are.
 
 ### Pointwise and Global Rewrite Termination
 
@@ -646,6 +647,16 @@ factRes = TypeTheoryTermination[factFn]
 ```
 
 <!-- => <|"Status" -> "ConditionallyTerminating", "Target" -> factFn, "Precondition" -> "0 <= n", "Measure" -> "n", "TerminationProof" -> Proof complete, "Proof" -> Proof complete, "NonTerminationWitness" -> <|"n" -> -1|>, "DivergenceInvariant" -> n <= -1, "NonTerminationProof" -> Proof complete, "Method" -> "ConditionalRankingAndDivergence", "Verified" -> True|> -->
+
+A recursion on two arguments that no single one of them bounds as a loop, as Euclid's algorithm, terminates by the argument every call decreases, here the second, where both are natural numbers:
+
+```wl
+euclidPair[a_, 0] := a;
+euclidPair[a_, b_] := euclidPair[b, Mod[a, b]];
+TypeTheoryTermination[euclidPair]
+```
+
+<!-- => <|"Status" -> "ConditionallyTerminating", "Target" -> euclidPair, "Measure" -> "b", "Precondition" -> "Element[a, NonNegativeIntegers] && Element[b, NonNegativeIntegers]", "Statements" -> {∀ a ∶ ℕ ∀ b ∶ ℕ 1 ≤ b ⇒ Mod[a, b] < b}, "Proofs" -> {Proof complete}, "Method" -> "DecreasingArgument", "Verified" -> True|> -->
 
 Finally, functions formalized directly as definitions over inductive recursors, both simple definitions and structural recursions like `triangular`, are total by construction. `"Meaning" -> "Function"` asks for that reading of the definitions:
 
