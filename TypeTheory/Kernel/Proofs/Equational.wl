@@ -2,7 +2,8 @@
 
 (*
 Equational: proofs of equations from equational hypotheses, by replaying a proof that Wolfram's
-FindEquationalProof finds.
+FindEquationalProof finds, or another prover that gives its ProofObject, THVMLink's TFindProof
+(FindProof.wl). A hypothesis is one of the context, or a theorem or axiom of the environment.
 
 The goal s == t and the hypotheses of the form ForAll[{x1, ...}, l == r], all equations of one type,
 are written as Wolfram expressions: each head, a constant or a variable of the context applied to
@@ -34,6 +35,9 @@ the conclusion joins the two. The kernel checks the proof again, so a mistake ma
 
 
 PackageScoped[equationalProof]
+PackageScoped[$equationalReport]
+PackageScoped[$wolframEquationalProver]
+PackageScoped[recordEquationalReport]
 
 
 (* ::Section:: *)
@@ -41,7 +45,14 @@ PackageScoped[equationalProof]
 
 
 equationalProof::usage = "equationalProof[environment, context, {type, left, right}, {{id, binderCount}, ...}] gives a core proof of left == right in type from the hypotheses id of \
-the context, each an equation of type for all values of its binderCount variables, by replaying a proof that Wolfram's FindEquationalProof finds; or a string that says why there is none."
+the context, each an equation of type for all values of its binderCount variables, by replaying a proof that Wolfram's FindEquationalProof finds; or a string that says why there is none. \
+A hypothesis {HoldComplete[name], binderCount} is the theorem or axiom name of the environment.\n\
+equationalProof[environment, context, {type, left, right}, hypotheses, prover] replays a proof that prover finds, <|\"Name\", \"Function\", \"TimeConstraint\"|>, \
+its function of the goal and the axioms giving a ProofObject."
+$equationalReport::usage = "$equationalReport is None, or, where a Block makes it an Association, the record of the last search: equationalProof sets its \"Prover\" and \
+\"ProofObject\", whatever the prover gives, and the tactic \"FindProof\" its \"Premises\"."
+recordEquationalReport::usage = "recordEquationalReport[key -> value, ...] adds the rules to $equationalReport where it is an Association."
+$wolframEquationalProver::usage = "$wolframEquationalProver is the prover equationalProof uses by default: Wolfram's FindEquationalProof for 30 seconds."
 
 
 (* ::Section:: *)
@@ -58,8 +69,14 @@ $symbolOfHead = <||>
 $headOfSymbol = <||>
 $goalSides = {}
 $hypothesisConstants = <||>
+$replayProver = None
+$equationalReport = None
 
-equationalProof[environment_, context_, {type_, left_, right_}, hypotheses_List] := Block[
+$wolframEquationalProver = <|"Name" -> "FindEquationalProof", "Function" -> FindEquationalProof, "TimeConstraint" -> 30|>
+
+equationalProof[environment_, context_, equation_List, hypotheses_List] := equationalProof[environment, context, equation, hypotheses, $wolframEquationalProver]
+
+equationalProof[environment_, context_, {type_, left_, right_}, hypotheses_List, prover_Association] := Block[
 	{
 		$replayEnvironment = environment,
 		$replayContext = context,
@@ -68,12 +85,16 @@ equationalProof[environment_, context_, {type_, left_, right_}, hypotheses_List]
 		$symbolOfHead = <||>,
 		$headOfSymbol = <||>,
 		$goalSides = {},
-		$hypothesisConstants = <||>
+		$hypothesisConstants = <||>,
+		$replayProver = prover
 	},
 	Catch[
 		$goalSides = {wolframTerm[left, <||>], wolframTerm[right, <||>]};
-		With[{axioms = DeleteCases[Function[hypothesis, hypothesisAxiom @@ hypothesis] /@ hypotheses, None]},
-			replayed[$goalSides, axioms, TimeConstrained[Quiet @ FindEquationalProof[Equal @@ $goalSides, Function[axiom, axiom["Axiom"]] /@ axioms], 30, $Aborted]]
+		With[{axioms = DeleteCases[MapIndexed[Function[{hypothesis, index}, hypothesisAxiom[hypothesis, First[index]]], hypotheses], None]},
+			With[{proofObject = TimeConstrained[Quiet @ prover["Function"][Equal @@ $goalSides, Function[axiom, axiom["Axiom"]] /@ axioms], prover["TimeConstraint"], $Aborted]},
+				recordEquationalReport["Prover" -> prover["Name"], "ProofObject" -> proofObject];
+				replayed[$goalSides, axioms, proofObject]
+			]
 		],
 		$replayFailure
 	]
@@ -81,14 +102,22 @@ equationalProof[environment_, context_, {type_, left_, right_}, hypotheses_List]
 
 replayFailure[reason_String] := Throw[reason, $replayFailure]
 
+recordEquationalReport[rules___Rule] := If[AssociationQ[$equationalReport], AssociateTo[$equationalReport, {rules}]]
+
 
 (* ::Subsection:: *)
 (*Translation*)
 
 
-(* <|"Id" -> id, "Variables" -> {variable, ...}, "Axiom" -> ForAll[...]|>, the hypothesis a lemma for all values of its variables;
-   None for one whose two sides are the same term, which says nothing *)
-hypothesisAxiom[id_, binderCount_Integer] := Module[{type = $replayContext[id]["Type"], ids = {}, variables},
+(* <|"Head" -> proof, "Variables" -> {variable, ...}, "Axiom" -> ForAll[...]|>, the hypothesis a lemma for all values of
+   its variables, its proof applied to them the proof of an instance: a hypothesis of the context by its id, or a theorem
+   or axiom of the environment, HoldComplete[name], at no universe levels; None for one whose two sides are the same term,
+   which says nothing. The index names its variables apart from those of the others. *)
+hypothesisAxiom[{name_HoldComplete, binderCount_Integer}, index_Integer] :=
+	axiomOf[constantReference[name, {}], constantStatementRecord[$replayEnvironment, name]["Type"], "c" <> ToString[index], binderCount]
+hypothesisAxiom[{id_, binderCount_Integer}, _] := axiomOf[freeVariable[id], $replayContext[id]["Type"], ToString[id], binderCount]
+
+axiomOf[head_, statement_, key_String, binderCount_Integer] := Module[{type = statement, ids = {}, variables},
 	Do[
 		type = Replace[type, {
 			dependentFunctionType[_, domain_, codomain_, _] :> With[{fresh = freshFreeVariable[]},
@@ -98,7 +127,7 @@ hypothesisAxiom[id_, binderCount_Integer] := Module[{type = $replayContext[id]["
 		}],
 		binderCount
 	];
-	variables = Table[Symbol["TypeTheoryEquational`x" <> ToString[id] <> "x" <> ToString[k]], {k, binderCount}];
+	variables = Table[Symbol["TypeTheoryEquational`x" <> key <> "x" <> ToString[k]], {k, binderCount}];
 	Replace[type, {
 		application[application[application[constantReference[HoldComplete[Equal], _], _], l_], r_] :> With[
 			{variableOf = AssociationThread[ids, variables]},
@@ -106,7 +135,7 @@ hypothesisAxiom[id_, binderCount_Integer] := Module[{type = $replayContext[id]["
 			If[ First[sides] === Last[sides],
 				None,
 				(* ForAll holds its arguments, so the variables and sides go in as values *)
-				<|"Id" -> id, "Variables" -> bound, "Axiom" -> If[bound === {}, Equal @@ sides, With[{equation = Equal @@ sides}, ForAll[bound, equation]]]|>
+				<|"Head" -> head, "Variables" -> bound, "Axiom" -> If[bound === {}, Equal @@ sides, With[{equation = Equal @@ sides}, ForAll[bound, equation]]]|>
 			]
 		],
 		_ :> replayFailure["a hypothesis is not an equation"]
@@ -173,7 +202,7 @@ congruenceProof[contextBody_, left_, right_, proof_, local_Association] := With[
 (*Replay*)
 
 
-replayed[goal_, axioms_List, proof_ProofObject] := Module[{lemmas = <||>, steps = Normal[proof["ProofDataset"]], conclusion = None},
+replayed[goal_, axioms_List, proof_ProofObject] := Module[{lemmas = <||>, steps = throughConclusion[Normal[proof["ProofDataset"]]], conclusion = None},
 	KeyValueMap[
 		Function[{key, step}, lemmas[key] = Replace[
 			Catch[replayedStep[First[key], step, lemmas, axioms, goal], $replayFailure, Function[{reason, tag}, {$replayFailure, reason}]],
@@ -184,8 +213,16 @@ replayed[goal_, axioms_List, proof_ProofObject] := Module[{lemmas = <||>, steps 
 	conclusion = SelectFirst[Keys[lemmas], Function[key, First[key] === "Conclusion"], None];
 	If[conclusion === None, replayFailure["the proof has no conclusion"], lemmas[conclusion]["GoalProof"]]
 ]
-replayed[_, _, $Aborted] := replayFailure["FindEquationalProof finds no proof in 30 seconds"]
-replayed[_, _, other_] := replayFailure["FindEquationalProof finds no proof, and gives " <> ToString[Short[other, 2]]]
+(* the steps up to the first conclusion, which proves the goal: FindEquationalProof may go on from it, rewriting the
+   conclusion, whose replay is the goal's proof and no lemma, to a second conclusion *)
+throughConclusion[steps_Association] := Replace[FirstPosition[Keys[steps], {"Conclusion", ___}, None, {1}], {
+	{index_Integer} :> Take[steps, index],
+	None :> steps
+}]
+
+replayed[_, _, $Aborted] := replayFailure[$replayProver["Name"] <> " finds no proof in " <> ToString[$replayProver["TimeConstraint"]] <> " seconds"]
+replayed[_, _, failure_Failure] := replayFailure[$replayProver["Name"] <> " finds no proof: " <> ToString[Replace[Quiet[failure["Message"]], Except[_String] -> First[failure]]]]
+replayed[_, _, other_] := replayFailure[$replayProver["Name"] <> " finds no proof, and gives " <> ToString[Short[other, 2]]]
 
 statementSides[HoldForm[Equal[left_, right_]]] := {left, right}
 statementSides[_] := replayFailure["a step states no equation"]
@@ -273,7 +310,7 @@ renamingMatch[sides_List, target_List, variables_List] := With[{pattern = target
 
 (* the lemma of an axiom: the hypothesis applied to the axiom's terms for its variables *)
 axiomLemma[sides_List, axiom_Association, {values_List, flipped_}] := lemmaOver[sides, Function[{freeOf, local},
-	With[{proof = makeApplication[freeVariable[axiom["Id"]], Function[value, coreTerm[value, freeOf]] /@ values]},
+	With[{proof = makeApplication[axiom["Head"], Function[value, coreTerm[value, freeOf]] /@ values]},
 		If[flipped, symmetricProof[coreTerm[Last[sides], freeOf], coreTerm[First[sides], freeOf], proof], proof]
 	]
 ]]

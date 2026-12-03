@@ -1,0 +1,154 @@
+(* ::Package:: *)
+
+(* Tests for Proofs/FindProof.wl: TypeTheoryFindProof and the tactic "FindProof" introduce the statement, select
+   premises among the environment's theorems and axioms, replay the prover's proof and give it checked by the kernel.
+   The tests fix Method -> "FindEquationalProof" where the premises a proof uses are compared, since TFindProof, where
+   it is installed, may find another proof. *)
+
+PacletDirectoryLoad[Directory[]]
+
+Needs["WolframInstitute`TypeTheory`"]
+
+integers = TypeTheoryEnvironment["Integers"]
+
+(* a group by environment axioms: a left identity and left inverses *)
+groupAxioms = TypeTheoryEnvironment[{
+	TypeTheoryAxiom[G, TypeUniverse[1]],
+	TypeTheoryAxiom[op, TypeSpecifier[{G, G} -> G]],
+	TypeTheoryAxiom[e, G],
+	TypeTheoryAxiom[inv, TypeSpecifier[{G} -> G]],
+	TypeTheoryAxiom[associativity, ForAll[{Typed[a, G], Typed[b, G], Typed[c, G]}, op[op[a, b], c] == op[a, op[b, c]]]],
+	TypeTheoryAxiom[leftIdentity, ForAll[{Typed[a, G]}, op[e, a] == a]],
+	TypeTheoryAxiom[leftInverse, ForAll[{Typed[a, G]}, op[inv[a], a] == e]]
+}]
+
+
+VerificationTest[
+	With[
+		{
+			result = TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)], integers,
+				Method -> "FindEquationalProof"]
+		},
+		{
+			result["Proof"]["Goals"],
+			result["Prover"],
+			Sort[result["UsedPremises"]],
+			SubsetQ[result["Premises"], result["UsedPremises"]],
+			Head[result["ProofObject"]],
+			MatchQ[TypeTheoryCheck[TypeTheoryEnvironment[integers, {TypeTheoryTheorem["findProofExchange", result["Proof"]]}]], _Success]
+		}
+	],
+	{{}, "FindEquationalProof", {"integerAdditionAssociativity", "integerAdditionCommutativity"}, True, ProofObject, True},
+	TestID -> "FindProof-selects-library-premises"
+]
+
+(* FindEquationalProof goes on past the conclusion of this proof to a second one, from the first *)
+VerificationTest[
+	Map[
+		Function[result, result["Proof"]["Goals"]],
+		{
+			TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, (0 + a) + b == b + a], integers, Method -> "FindEquationalProof"],
+			TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, Implies[a == b, a + b == b + b]], integers, Method -> "FindEquationalProof"]
+		}
+	],
+	{{}, {}},
+	TestID -> "FindProof-replays-to-the-first-conclusion-and-uses-hypotheses"
+]
+
+(* the inverse law's one rare constant, inv, is not in the goal of the identity law: SInE ranks, and a small theory
+   gives every premise *)
+VerificationTest[
+	With[
+		{
+			rightIdentity = TypeTheoryFindProof[ForAll[{Typed[x, G]}, op[x, e] == x], groupAxioms],
+			rightInverse = TypeTheoryFindProof[ForAll[{Typed[x, G]}, op[x, inv[x]] == e], groupAxioms],
+			inverseOfInverse = TypeTheoryFindProof[ForAll[{Typed[x, G]}, inv[inv[x]] == x], groupAxioms]
+		},
+		{
+			rightIdentity["Proof"]["Goals"],
+			rightInverse["Proof"]["Goals"],
+			inverseOfInverse["Proof"]["Goals"],
+			Sort[rightIdentity["Premises"]],
+			MatchQ[
+				TypeTheoryCheck[TypeTheoryEnvironment[groupAxioms, {
+					TypeTheoryTheorem[GroupRightIdentity, rightIdentity["Proof"]],
+					TypeTheoryTheorem[GroupRightInverse, rightInverse["Proof"]],
+					TypeTheoryTheorem[GroupInverseOfInverse, inverseOfInverse["Proof"]]
+				}]],
+				_Success
+			]
+		}
+	],
+	{{}, {}, {}, Sort[{HoldForm[associativity], HoldForm[leftIdentity], HoldForm[leftInverse]}], True},
+	TestID -> "FindProof-proves-from-environment-axioms"
+]
+
+VerificationTest[
+	With[
+		{
+			named = TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)], integers,
+				"Premises" -> {"integerAdditionCommutativity", "integerAdditionAssociativity"}],
+			all = TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, a + b == b + a], integers, "Premises" -> All],
+			used = TypeTheoryFindProof[ForAll[{Typed[x, G]}, op[x, inv[x]] == e], groupAxioms]
+		},
+		{
+			named["Premises"],
+			named["Proof"]["Goals"],
+			SubsetQ[all["Premises"], {"integerAdditionCommutativity", "integerAdditionZero", "integerDistributivity"}],
+			all["Proof"]["Goals"],
+			(* the names a result gives are premises again, a symbol in HoldForm *)
+			TypeTheoryFindProof[ForAll[{Typed[x, G]}, op[x, inv[x]] == e], groupAxioms, "Premises" -> used["UsedPremises"]]["Proof"]["Goals"],
+			TypeTheoryProof[ForAll[{Typed[x, G]}, op[x, e] == x], groupAxioms, {TypeTheoryTactic["FindProof", {associativity, leftIdentity, leftInverse}]}]["Goals"],
+			TypeTheoryProof[ForAll[{Typed[x, G]}, op[x, e] == x], groupAxioms, {TypeTheoryTactic["FindProof", TimeConstraint -> 10]}]["Tactics"]
+		}
+	],
+	{
+		{"integerAdditionCommutativity", "integerAdditionAssociativity"},
+		{},
+		True,
+		{},
+		{},
+		{},
+		{TypeTheoryTactic["FindProof", TimeConstraint -> 10]}
+	},
+	TestID -> "FindProof-takes-named-premises-and-all"
+]
+
+VerificationTest[
+	First /@ {
+		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a <= a], integers],
+		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, "Premises" -> {"integerLessEqual"}],
+		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, "Premises" -> "integerAdditionZero"],
+		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, Method -> "Superposition"],
+		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, TimeConstraint -> -1],
+		TypeTheoryProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, {TypeTheoryTactic["FindProof", Speed -> 3]}],
+		TypeTheoryFindProof[ForAll[{Typed[x, G], Typed[y, G]}, op[x, y] == op[y, x]], groupAxioms, TimeConstraint -> 2]
+	},
+	{"EquationExpected", "PremiseExpected", "InvalidPremises", "UnknownMethod", "InvalidTimeConstraint", "UnknownOption", "NoEquationalProof"},
+	TestID -> "FindProof-failures-say-why"
+]
+
+(* SInE from the goal's constant f: p is triggered by f, its rarest constant; g, which p brings, triggers nothing, since
+   r's rarest constant is k; the fill takes q and r after p, in their order *)
+VerificationTest[
+	With[
+		{
+			candidates = <|
+				HoldComplete["p"] -> {HoldComplete["f"], HoldComplete["g"]},
+				HoldComplete["q"] -> {HoldComplete["h"]},
+				HoldComplete["r"] -> {HoldComplete["g"], HoldComplete["k"]}
+			|>
+		},
+		{
+			WolframInstitute`TypeTheory`PackageScope`selectedPremises[candidates, {HoldComplete["f"]}, 5],
+			WolframInstitute`TypeTheory`PackageScope`selectedPremises[candidates, {HoldComplete["f"]}, 2],
+			WolframInstitute`TypeTheory`PackageScope`selectedPremises[candidates, {HoldComplete["f"]}, 5, "Fill" -> False]
+		}
+	],
+	{
+		{HoldComplete["p"], HoldComplete["q"], HoldComplete["r"]},
+		{HoldComplete["p"], HoldComplete["q"]},
+		{HoldComplete["p"]}
+	},
+	TestID -> "FindProof-SInE-ranks-and-fills"
+]

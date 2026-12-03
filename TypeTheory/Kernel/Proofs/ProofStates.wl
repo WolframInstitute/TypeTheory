@@ -80,6 +80,11 @@ The tactics:
 	                        of each, a k <= b k, so a product of inequalities follows linearly
 	"FindEquationalProof"   proves an equation from the hypotheses that are equations for all values, by replaying
 	                        a proof that Wolfram's FindEquationalProof finds (Equational.wl)
+	"FindProof"             introduces the goal's variables and hypotheses and proves the equation left from them and
+	                        from theorems and axioms of the environment that are equations for all values, selected by
+	                        SInE, by replaying a proof that THVMLink's TFindProof finds where it loads, else
+	                        FindEquationalProof (FindProof.wl); "FindProof", {name, ...} takes those premises, and
+	                        "FindProof", All every one; options Method, TimeConstraint and "MaxPremises" last
 	"SumOfSquares"          proves an inequality of the integers of TypeTheoryEnvironment["Integers"], or of natural
 	                        numbers there, whose larger side less the smaller is a sum of squares of polynomials up
 	                        to a positive factor, which Wolfram finds (SumsOfSquares.wl)
@@ -188,6 +193,11 @@ TypeTheoryTactic[\"NonlinearArithmetic\"] does the same from the inequalities am
 so that n <= m gives n n <= m m.\n\
 TypeTheoryTactic[\"FindEquationalProof\"] proves an equation from the hypotheses that are equations of its type for all values of their variables, \
 by replaying a proof that Wolfram's FindEquationalProof finds.\n\
+TypeTheoryTactic[\"FindProof\"] introduces the goal's variables and hypotheses and proves the equation left from the hypotheses and from premises, \
+theorems and axioms of the environment, that are equations of its type for all values of their variables, the premises selected for the goal by their \
+constants (SInE), by replaying a proof that a first-order prover finds: THVMLink's TFindProof where it is installed and loads, else Wolfram's FindEquationalProof. \
+TypeTheoryTactic[\"FindProof\", {name, ...}] takes the theorems and axioms name, ... as the premises, and TypeTheoryTactic[\"FindProof\", All] every one there is. \
+Options: Method -> Automatic, \"TFindProof\" or \"FindEquationalProof\"; TimeConstraint -> 30, the prover's seconds; \"MaxPremises\" -> 16, the most premises selected.\n\
 TypeTheoryTactic[\"SumOfSquares\"] proves an inequality of integers, or of natural numbers, in TypeTheoryEnvironment[\"Integers\"], such as 2 x y <= x x + y y, \
 by a sum of squares of polynomials that Wolfram finds, a positive multiple of its larger side less the smaller.\n\
 TypeTheoryTactic[Automatic] tries \"Assumption\", \"Decide\", \"Counterexample\" and \"Classical\" on the goal as stated, then introduces its variables and hypotheses, \
@@ -514,6 +524,11 @@ runTactic["PolynomialReduce", Hold[], data_, goal_] := polynomialReduce[data, go
 runTactic["LinearArithmetic", Hold[], data_, goal_] := linearArithmetic[data, goal]
 runTactic["NonlinearArithmetic", Hold[], data_, goal_] := Block[{$productInequalities = True}, linearArithmetic[data, goal]]
 runTactic["FindEquationalProof", Hold[], data_, goal_] := findEquationalProof[data, goal]
+(* premises named as TypeTheoryFindProof gives them, a symbol in HoldForm, are the names *)
+runTactic["FindProof", Hold[options___Rule], data_, goal_] := findProof[data, goal, Automatic, {options}]
+runTactic["FindProof", Hold[All, options___Rule], data_, goal_] := findProof[data, goal, All, {options}]
+runTactic["FindProof", Hold[{premises___}, options___Rule], data_, goal_] :=
+	findProof[data, goal, Replace[HoldComplete /@ Unevaluated[{premises}], HoldComplete[HoldForm[name_]] :> HoldComplete[name], {1}], {options}]
 runTactic["SumOfSquares", Hold[], data_, goal_] := sumOfSquares[data, goal]
 runTactic["Witness", Hold[], data_, goal_] := witnessTactic[data, goal, Automatic]
 runTactic["Witness", Hold[values__Integer], data_, goal_] := witnessTactic[data, goal, {values}]
@@ -1997,21 +2012,91 @@ inequalityHypotheses[environment_, context_] := Catenate @ KeyValueMap[
 
 (* "FindEquationalProof": an equation from the hypotheses that are equations of its type for all values
    of their variables, by replaying a proof that Wolfram's FindEquationalProof finds (Equational.wl) *)
-findEquationalProof[data_, goal_] := With[{current = currentGoal[data, goal], environment = data["Environment"]},
+findEquationalProof[data_, goal_] := equationalGoalProof[data, goal, {}, $wolframEquationalProver, 0]
+
+(* "FindProof": the same once the goal's variables and hypotheses are introduced, from the premises too, theorems and
+   axioms of the environment that are equations of its type for all values of their variables: those that SInE selects
+   for the goal (FindProof.wl), at most "MaxPremises" of them, all of them, or those named. The prover is THVMLink's
+   TFindProof where it loads, else Wolfram's FindEquationalProof *)
+findProof[data_, goal_, premises_, options_List] := With[
+	{
+		settings = findProofSettings[options],
+		introduced = introducedHypotheses[data, goal, 0]
+	},
+	equationalGoalProof[
+		introduced,
+		If[introduced === data, goal, First[introduced["Goals"]]],
+		premises,
+		equationalProver[settings[Method], settings[TimeConstraint]],
+		settings["MaxPremises"]
+	]
+]
+
+$findProofOptions = <|Method -> Automatic, TimeConstraint -> 30, "MaxPremises" -> 16|>
+
+findProofSettings[options_List] := With[{unknown = Complement[Keys[options], Keys[$findProofOptions]]},
+	If[ unknown =!= {},
+		kernelFailure["UnknownOption", "`1` is not an option of the tactic \"FindProof\", whose options are `2`.", {First[unknown], Keys[$findProofOptions]}]
+	];
+	Join[$findProofOptions, Association[options]]
+]
+
+equationalGoalProof[data_, goal_, premises_, prover_Association, premiseCount_] := With[{current = currentGoal[data, goal], environment = data["Environment"]},
 	Replace[weakHeadNormalForm[environment, current["Context"], current["Type"]], {
 		application[application[application[constantReference[HoldComplete[Equal], _], _], side_], side_] :> reflexivity[data, goal],
 		application[application[application[constantReference[HoldComplete[Equal], _], type_], left_], right_] :> With[
-			{hypotheses = equationalHypotheses[environment, current["Context"], type]},
+			{
+				hypotheses = Join[
+					equationalHypotheses[environment, current["Context"], type],
+					equationalPremises[data, goal, type, {left, right}, premises, premiseCount]
+				]
+			},
 			If[ hypotheses === {},
-				tacticFailure["NoEquationalHypotheses", "No hypothesis of the goal `1` is an equation of its type for all values of its variables.", data, goal]
+				tacticFailure["NoEquationalHypotheses", "No hypothesis of the goal `1`, and no premise, is an equation of its type for all values of its variables.", data, goal]
 			];
-			Replace[equationalProof[environment, current["Context"], {type, left, right}, hypotheses], {
-				reason_String :> tacticFailure["NoEquationalProof", "Wolfram's FindEquationalProof gives no proof of the goal `1` to replay: `2`.", data, goal, {reason}],
+			Replace[equationalProof[environment, current["Context"], {type, left, right}, hypotheses, prover], {
+				reason_String :> tacticFailure["NoEquationalProof", "No proof of the goal `1` is found to replay: `2`.", data, goal, {reason}],
 				proof_ :> solvedByCheckedProof[data, goal, current, proof]
 			}]
 		],
 		_ :> tacticFailure["EquationExpected", "The goal `1` is not an equation.", data, goal]
 	}]
+]
+
+(* {{HoldComplete[name], binderCount}, ...}: the premises, theorems and axioms of the environment at no universe levels,
+   each an equation of the type for all values of its binderCount variables; the standard axioms are no premises *)
+equationalPremises[data_, goal_, type_, sides_List, Automatic, count_Integer] := Module[
+	{candidates = equationalCandidates[data["Environment"], type], selected},
+	selected = selectedPremises[
+		Association[KeyValueMap[Function[{name, binders}, name -> termConstants[constantStatementRecord[data["Environment"], name]["Type"]]], candidates]],
+		termConstants[sides],
+		count
+	];
+	recordEquationalReport["Premises" -> selected];
+	Function[name, {name, candidates[name]}] /@ selected
+]
+equationalPremises[data_, goal_, type_, _, All, _] := With[{candidates = equationalCandidates[data["Environment"], type]},
+	recordEquationalReport["Premises" -> Keys[candidates]];
+	KeyValueMap[List, candidates]
+]
+equationalPremises[data_, goal_, type_, _, names_List, _] := (
+	recordEquationalReport["Premises" -> names];
+	Function[name, {name, Replace[premiseBinders[data["Environment"], type, name], None :> tacticFailure["PremiseExpected",
+		"`2` is no theorem or axiom of the environment that is an equation of the type of the goal `1` for all values of its variables.", data, goal, {premiseName[name]}]]}] /@ names
+)
+
+equationalCandidates[environment_, type_] := Association[
+	Function[name, Replace[premiseBinders[environment, type, name], {count_Integer :> name -> count, None :> Nothing}]] /@
+		DeleteCases[environmentNames[environment], Alternatives @@ $standardAxiomNames]
+]
+
+premiseBinders[environment_, type_, name_HoldComplete] := If[ constantDeclaredQ[environment, name],
+	Replace[constantStatementRecord[environment, name], {
+		record_Association /; MemberQ[{"Theorem", "Axiom"}, record["Kind"]] && record["UniverseParameters"] === {} :>
+			universalEquationBinders[environment, <||>, record["Type"], type, 0],
+		_ :> None
+	}],
+	None
 ]
 
 (* {{id, binderCount}, ...}: the hypotheses that are equations of the type for all values of their
