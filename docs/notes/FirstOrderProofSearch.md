@@ -126,6 +126,14 @@ it, with the premises selected for it:
   as predicate input, and later as TFF once the prover reads it. The proof's `"UsedAxioms"` become the premise set of a
   re-proof by the Superfunctions' own search, `lemmaSaturationProof` with exactly those premises, the CoqHammer route.
   No resolution step is replayed in the calculus.
+  The prover's side of this route, as ATP gives it (2026-12-04, THVMLink 0.2.7):
+  `TFindProof[goal, axioms, {"Status", "UsedAxioms"}, TimeConstraint -> t]` gives
+  `<|"Status" -> "Proved", "UsedAxioms" -> {...}|>`, the axioms passed that the proof cites, as passed and in their
+  order, turned around or renamed in the proof or not. A proposition with predicates comes back as itself, used where
+  its equationalization shares an equation with the proof, the Boolean algebra's own equations aside:
+  `mortal[socrates]` from `{ForAll[x, Implies[man[x], mortal[x]]], man[socrates], man[plato]}` gives the first two. No
+  proof gives `Failure["TFindProof", ...]`, tag `"noproof"`. Predicate goals are equationalized, which suits small
+  theories; the clausal engine reads only TPTP input so far (`bin/FindProof`), and its use from here is on ATP's roadmap.
 - **Arithmetic and higher order.** These routes are closed until the prover reads TFA and THF. Then each goes as
   typed TPTP and comes back by the step re-proof below.
 
