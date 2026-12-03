@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] as Sum[body, iterator], and Length[Select[Range[...], p]] as a sum of If[..., 1, 0]; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] as Sum[body, iterator], and Length[Select[Range[...], p]] as a sum of If[..., 1, 0]; a Module whose Do loop accumulates its one local as the Fold or Nest it computes; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -158,7 +158,8 @@ idiomsRewrittenIn[statement_] := statement
 
 $idiom = HoldPattern[
 	Boole[_] | Floor[Times[_, Power[_, -1]]] | Ceiling[Times[_, Power[_Integer, -1]]] | Total[Table[_, _List]] |
-		Length[Select[Range[__], _Function]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]]
+		Length[Select[Range[__], _Function]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]] |
+		Module[{_}, _CompoundExpression]
 ]
 
 idiomRewritten[HoldComplete[Boole[condition_]], _] := HoldComplete[If[condition, 1, 0]]
@@ -174,7 +175,57 @@ idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[body_]]]], _
 	Replace[ReplaceAll[HoldComplete[body], HoldPattern[Slot[1]] -> element], HoldComplete[property_] :> HoldComplete[Sum[If[property, 1, 0], {element, bounds}]]]
 ]
 idiomRewritten[HoldComplete[Count[Range[bounds__], Verbatim[Condition][Verbatim[Pattern][variable_Symbol, Verbatim[Blank][]], condition_]]], _] := HoldComplete[Sum[If[condition, 1, 0], {variable, bounds}]]
+(* A loop that accumulates the one local of a Module, Module[{s = init}, Do[update, iterator]; result] or Module[{s},
+   s = init; Do[update, iterator]; result], is the Fold or the Nest it computes: the update s = e, s += e, s -= e,
+   s *= e, s++ or s--, under If where it is conditional, gives the value of s after a step, of s and the iterator's
+   name k; Do over {k, n} or {k, l, m} of integers is Fold[Function[{s, k}, value], init, Range[...]], which does
+   nothing where the range is empty, as Do does, and over {n} Nest[Function[s, value], init, n]; the result is the
+   result with s written as that value. sumByDo[n_Integer?NonNegative] := Module[{s = 0}, Do[s += k, {k, n}]; s] is
+   Fold[Function[{s, k}, s + k], 0, Range[n]]. A loop of any other form, or whose update assigns anything else, stays. *)
+idiomRewritten[held : HoldComplete[Module[{Set[local_Symbol, initial_]}, CompoundExpression[loop_, result_]]], integers_List] :=
+	Replace[accumulatedLoop[HoldComplete[local], HoldComplete[initial], HoldComplete[loop], HoldComplete[result], integers], $Failed -> held]
+idiomRewritten[held : HoldComplete[Module[{local_Symbol}, CompoundExpression[Set[local_Symbol, initial_], loop_, result_]]], integers_List] :=
+	Replace[accumulatedLoop[HoldComplete[local], HoldComplete[initial], HoldComplete[loop], HoldComplete[result], integers], $Failed -> held]
 idiomRewritten[held_HoldComplete, _] := held
+
+(* the loop's result with its local written as the loop's value, as With would give it and the reading reads, or
+   $Failed where the result assigns or binds the local again *)
+accumulatedLoop[local : HoldComplete[name_Symbol], initial_HoldComplete, loop_HoldComplete, result_HoldComplete, integers_List] := Replace[
+	loopValue[local, initial, loop, integers],
+	{
+		value : HoldComplete[_] /; FreeQ[result, $assignment] && FreeQ[result, construct_ /; MemberQ[boundNames[HoldComplete[construct]], Verbatim[HoldPattern[name]]]] :>
+			substitutedBody[result, {local -> value}],
+		_ -> $Failed
+	}
+]
+
+(* the Fold or Nest of a Do loop over at most two bounds or a count, integer polynomials free of the local and the
+   iterator's name, or $Failed *)
+loopValue[HoldComplete[local_Symbol], HoldComplete[initial_], HoldComplete[Do[update_, {element_Symbol, bounds__}]], integers_List] /;
+	Length[HoldComplete[bounds]] <= 2 && AllTrue[heldParts[HoldComplete[bounds]], Function[bound, integerPolynomialQ[bound, integers]]] && FreeQ[HoldComplete[bounds], HoldPattern[local] | HoldPattern[element]] :=
+	Replace[stepValue[HoldComplete[update], HoldComplete[local]], HoldComplete[step_] :> scopesMade[HoldComplete[Fold[loopFunction[{local, element}, step], initial, Range[bounds]]]]]
+loopValue[HoldComplete[local_Symbol], HoldComplete[initial_], HoldComplete[Do[update_, {count_}]], integers_List] /; integerPolynomialQ[HoldComplete[count], integers] && FreeQ[HoldComplete[count], HoldPattern[local]] :=
+	Replace[stepValue[HoldComplete[update], HoldComplete[local]], HoldComplete[step_] :> scopesMade[HoldComplete[Nest[loopFunction[local, step], initial, count]]]]
+loopValue[___] := $Failed
+
+(* the local's value after an update, of its value before, or $Failed where the update assigns anything else *)
+stepValue[HoldComplete[Set[local_, value_]], HoldComplete[local_Symbol]] /; FreeQ[HoldComplete[value], $assignment] := HoldComplete[value]
+stepValue[HoldComplete[AddTo[local_, value_]], HoldComplete[local_Symbol]] /; FreeQ[HoldComplete[value], $assignment] := HoldComplete[local + value]
+stepValue[HoldComplete[SubtractFrom[local_, value_]], HoldComplete[local_Symbol]] /; FreeQ[HoldComplete[value], $assignment] := HoldComplete[local - value]
+stepValue[HoldComplete[TimesBy[local_, value_]], HoldComplete[local_Symbol]] /; FreeQ[HoldComplete[value], $assignment] := HoldComplete[local value]
+stepValue[HoldComplete[(Increment | PreIncrement)[local_]], HoldComplete[local_Symbol]] := HoldComplete[local + 1]
+stepValue[HoldComplete[(Decrement | PreDecrement)[local_]], HoldComplete[local_Symbol]] := HoldComplete[local - 1]
+stepValue[HoldComplete[If[condition_, update_]], held : HoldComplete[local_Symbol]] /; FreeQ[HoldComplete[condition], $assignment] :=
+	Replace[stepValue[HoldComplete[update], held], HoldComplete[step_] :> HoldComplete[If[condition, step, local]]]
+stepValue[HoldComplete[If[condition_, update_, otherwise_]], held_HoldComplete] /; FreeQ[HoldComplete[condition], $assignment] :=
+	Replace[{stepValue[HoldComplete[update], held], stepValue[HoldComplete[otherwise], held]}, {{HoldComplete[step_], HoldComplete[other_]} :> HoldComplete[If[condition, step, other]], _ -> $Failed}]
+stepValue[_, _] := $Failed
+
+$assignment = HoldPattern[(Set | SetDelayed | AddTo | SubtractFrom | TimesBy | DivideBy | Increment | Decrement | PreIncrement | PreDecrement | AppendTo | PrependTo | Unset)[___]]
+
+(* the Function of a loop's step, built with an inert head: a rule whose right side has Function of the local's
+   pattern name renames it there, s to s$, and not where the update brings it in *)
+scopesMade[held_HoldComplete] := ReplaceAll[held, loopFunction -> Function]
 
 (* whether a held term is an integer where its names are: integer numbers, names among the integers', and sums,
    products, differences and powers to natural numbers of those *)

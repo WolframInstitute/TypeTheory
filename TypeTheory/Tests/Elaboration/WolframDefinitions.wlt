@@ -851,3 +851,44 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "An-exact-quotient-reads-as-the-quotient-of-integers-it-equals-under-its-conditions"
 ]
+
+(* a Do loop that accumulates the one local of a Module is read as the Fold or Nest it computes: s += k, s *= k and a
+   conditional s++ over {k, n}, {k, 1, n} or {k, 0, n}, s = 2 s + 1 over {n} with a result s + 1, and an update with
+   idioms of its own, Boole and an exact quotient; each computes as Wolfram does. A loop over a list, one that assigns
+   another name, one whose result binds the local again, and one over a bound of no integer, stay *)
+VerificationTest[
+	Block[{sumByDo, factorialByDo, divisorCountByDo, doublingByDo, halvesByDo, listByDo, otherByDo, rebindByDo, realByDo, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		sumByDo[n_Integer?NonNegative] := Module[{s = 0}, Do[s += k, {k, n}]; s];
+		factorialByDo[n_Integer?NonNegative] := Module[{s}, s = 1; Do[s *= k, {k, 1, n}]; s];
+		divisorCountByDo[n_Integer?Positive] := Module[{s = 0}, Do[If[Divisible[n, k], s++], {k, n}]; s];
+		doublingByDo[n_Integer?NonNegative] := Module[{s = 1}, Do[s = 2 s + 1, {n}]; s + 1];
+		halvesByDo[n_Integer?NonNegative] := Module[{s = 0}, Do[If[EvenQ[k], s += k/2, s += Boole[k > 2]], {k, 0, n}]; s];
+		listByDo[n_Integer] := Module[{s = 0}, Do[s += k, {k, {1, 2, n}}]; s];
+		otherByDo[n_Integer] := Module[{s = 0}, Do[t = k; s += t, {k, n}]; s];
+		rebindByDo[n_Integer] := Module[{s = 0}, Do[s += k, {k, n}]; Table[s, {s, 2}]];
+		realByDo[x_Real] := Module[{s = 0}, Do[s += k, {k, x}]; s];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {sumByDo, factorialByDo, divisorCountByDo, doublingByDo, halvesByDo}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Tuples[{symbols, {1, 6, 7, 12}}],
+								Apply[Function[{function, argument}, With[{value = function[argument]}, NormalForm[TypeTheoryTerm[function[argument], read]] === TypeTheoryTerm[value, read]]]]
+							]
+						],
+						Map[
+							Function[symbol, ! FreeQ[WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[WolframInstitute`TypeTheory`PackageScope`definitionStatements[symbol]], Do]],
+							{listByDo, otherByDo, rebindByDo, realByDo}
+						]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True, True}, True, {True, True, True, True}},
+	SameTest -> MatchQ,
+	TestID -> "A-loop-that-accumulates-a-local-reads-as-the-Fold-or-Nest-it-computes"
+]

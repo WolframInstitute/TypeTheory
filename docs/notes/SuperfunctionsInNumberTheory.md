@@ -955,3 +955,16 @@ A statement whose quotients change is built as `rewrittenDefinition[lhs, rhs]` a
 whose right side has `SetDelayed[lhs, new]` renames the pattern names spliced into it, `n_` to `n$_`, and not the
 `n` of the body, which broke every definition in a first version; an unchanged statement is returned as it was, and
 an atom, a `Rational` a `With` put in a definition, is not taken apart as `head_[arguments___]` matches it.
+
+Loops. `Module[{s = 0}, Do[s += k, {k, n}]; s]` is how much Wolfram Language code sums, and the compiler lowers it
+to a loop that updates `s` in place, which the reading has no form for. `idiomRewritten` gives a `Module` of one local
+whose body is an initial assignment, a `Do` and a result the `Fold` or `Nest` it computes: `stepValue` writes the
+update as the local's value after one step (`s = e`, `s += e`, `s -= e`, `s *= e`, `s++`, `s--`, under `If[c, u]`
+as `If[c, step, s]` and `If[c, u, v]`), refusing an update that assigns anything else; `loopValue` makes
+`Fold[Function[{s, k}, step], init, Range[bounds]]` of a `Do` over `{k, n}` or `{k, l, m}` with integer polynomial
+bounds free of `s` and `k`, and `Nest[Function[s, step], init, n]` of `{n}`; and the result is the result with `s`
+written as that value (`substitutedBody`), where it neither assigns nor binds `s` again, since the reading does not
+read the `Let` that `With` becomes. The Function is built with an inert head for the reason above. Both sides do
+nothing on an empty range and bind `s` and `k` lexically, as the `Module` and the `Do` scope them, so the rewriting is
+an equality; the rewritten loop then meets the other idioms in the next round, `k/2` under `EvenQ[k]` becoming
+`Quotient[k, 2]`, and the reading of `Fold` and `Nest` as recursions (`iteration`) does the rest.
