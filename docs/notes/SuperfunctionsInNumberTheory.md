@@ -985,3 +985,10 @@ samples (so `stepDown` fails at `n = 2` before any proof) and proved by `TypeThe
 budget of about 10 s; `binaryLength`'s obligation becomes `2 <= n => 2 <= n`, a hypothesis, and is dropped. The obligation stays out of `TypeTheoryTermination`'s own result, since a call that leaves the
 domain does not stop termination. The value at 0 is then the catch-all's, as a single definition outside its
 conditions has its body's value, the design `singleTranslation` states.
+
+Structural termination's proof. `terminationSymbolAsFunction` (Termination.wl) gave as the `"Proof"` of a
+`"StructuralRecursor"` result `TypeTheoryCheck` of the whole extended environment, every constant checked again from
+its declaration: on wl-build4 at 0.4 CPUs, without the compiled kernel, 31.1 s of the 31.3 s a Fibonacci recursion took
+in `"NumberTheory"`, 447 constants. The extension had already checked the new declaration, and the library's constants
+prove nothing about the function; the proof is now `definitionChecked`, the kernel's check of the definition's value
+against its type, a `Success` whose term is the recursor, and the same call takes 0.22 s.

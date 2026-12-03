@@ -79,6 +79,10 @@ Versions 0.65.1 to 0.74.0.
 - **`"PolynomialReduce"` among many atoms stays within memory.** Where Wolfram's `PolynomialReduce` finds no cofactors, the tactic solves for cofactors of growing degree, and it listed their monomials as the tuples of exponents filtered by their total: (d + 1)^n tuples for n atoms, 4^15 at degree 3 among 15, which filled gigabytes in a fraction of a second on a goal with a dozen hypotheses. The monomials are now made degree by degree, C(n + d, d) of them, the search stops past 2000 unknowns, and a goal with no useful hypothesis no longer gives `Dot::dotsh` (`Proofs/Ring.wl`).
 - **`TypeTheoryTermination` shows a recursion's measure in the function's own names (0.67.0).** The measure and the divergence invariant read in the names of the function's parameter and the variable it steps, `n` and `n <= -1` for `f[n] -> f[n - 1]`, where they showed an internal `i` and nothing; `TypeTheoryAssumptions` computes the sums and products of numbers in an assumption it proposes, so a domain's bound reads `1 <= c` and not `0 + 1 <= c` (`Proofs/Superfunctions.wl`).
 
+### Performance
+
+- **`TypeTheoryTermination` proves a structural recursion by checking its one definition.** The proof of a `"StructuralRecursor"` result was the check of every constant of the extended environment again; it is now the kernel's check of the definition's value against its type, which is what makes the function total. A Fibonacci recursion in `"NumberTheory"`, 447 constants, takes 0.22 s instead of 31.3 s (`Superfunctions/Termination.wl`).
+
 ### Documentation
 
 - **The Mathlib tutorial's notation applies again (0.74.0).** Since 0.58.0 a term shows an instance argument that elaboration cannot find again by name, and the import does not declare Lean's instances as instances, so `a + b` showed as `HAdd.hAdd[a, b, self → instHAdd[...]]`, which the tutorial's two-argument `MakeBoxes` rules did not match: its terms and goals kept Lean's heads instead of `a + b`, `a^2` and `a | b`. The rules take what follows the explicit arguments with `___` now, and the tutorial says why the instance shows.

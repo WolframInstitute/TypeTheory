@@ -126,6 +126,20 @@ VerificationTest[
 	TestID -> "Termination-certifies-total-formalized-function-by-structural-recursion"
 ]
 
+(* a recursion that TypeTheoryFormalize reads by a recursor, as Fibonacci's on its two literals, is total; its proof is
+   the kernel's check of the definition's value against its type, not of every constant of the environment again *)
+VerificationTest[
+	Module[{fibonacciByRecursor, r},
+		fibonacciByRecursor[0] = 0;
+		fibonacciByRecursor[1] = 1;
+		fibonacciByRecursor[n_Integer?Positive] := fibonacciByRecursor[n - 1] + fibonacciByRecursor[n - 2];
+		r = TypeTheoryTermination[fibonacciByRecursor, TypeTheoryEnvironment["NumberTheory"]];
+		{r["Status"], r["Method"], MatchQ[r["Proof"], _Success], MatchQ[r["Definition"], _TypeTheoryDefinition]}
+	],
+	{"Terminating", "StructuralRecursor", True, True},
+	TestID -> "Termination-proves-a-structural-recursion-by-checking-its-definition"
+]
+
 (* Recursion on several arguments terminates by an argument every call decreases: Euclid's second argument, Mod[a, b] < b
    where b != 0, the exponent of repeated squaring, each decrease proved by TypeTheoryDetermine in "NumberTheory".
    Arguments no pattern makes natural numbers need the precondition that they are; integer patterns state the

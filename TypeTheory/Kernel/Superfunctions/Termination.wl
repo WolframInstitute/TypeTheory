@@ -135,7 +135,10 @@ terminationSymbol[heldSym : HoldComplete[symbol_Symbol], environmentSpec_, Hold[
 ]
 
 (* Formalize symbol with "Meaning" -> "Function": if CIC accepts a TypeTheoryDefinition (not an opaque axiom), it is structurally terminating.
-   The reading through fuel is off: it rests on the analysis of the decreasing argument, which follows with its measure and proofs. *)
+   The reading through fuel is off: it rests on the analysis of the decreasing argument, which follows with its measure and proofs.
+   The proof is the definition's value checked again against the constant's type, the one declaration whose recursor
+   makes the function total; checking the whole environment again took 31.1 s of 31.3 for a Fibonacci recursion in
+   "NumberTheory", 447 constants, on wl-build4. *)
 terminationSymbolAsFunction[heldSym : HoldComplete[symbol_Symbol], environmentSpec_] := Module[{env, decls, extEnv, mainDecl},
 	reportProgress["Formalizing function for structural recursion check...", 0.35];
 	env = If[environmentSpec === Automatic, TypeTheoryEnvironment["Integers"], resolveEnvironmentArg[environmentSpec]];
@@ -159,7 +162,7 @@ terminationSymbolAsFunction[heldSym : HoldComplete[symbol_Symbol], environmentSp
 							"Status" -> "Terminating",
 							"Target" -> HoldForm[symbol],
 							"Definition" -> mainDecl,
-							"Proof" -> TypeTheoryCheck[extEnv],
+							"Proof" -> definitionChecked[mainDecl, extEnv],
 							"Method" -> "StructuralRecursor",
 							"Verified" -> True
 						|>
@@ -169,6 +172,12 @@ terminationSymbolAsFunction[heldSym : HoldComplete[symbol_Symbol], environmentSp
 		]
 	]
 ]
+
+(* the Success of the kernel's check of a definition's value against its type in environment, or its Failure *)
+definitionChecked[definition_TypeTheoryDefinition, environment_] := Replace[definition, {
+	TypeTheoryDefinition[_, Typed[value_, type_], ___] :> TypeTheoryCheck[TypeTheoryTerm[value, environment], TypeTheoryTerm[type, environment]],
+	TypeTheoryDefinition[name_, value_, ___] :> TypeTheoryCheck[TypeTheoryTerm[value, environment], TypeTheoryType[TypeTheoryTerm[name, environment]]]
+}]
 
 (* Strip optional HoldPattern wrapper produced by definitionStatements around LHS *)
 unwrapHeldDefinition[HoldComplete[SetDelayed[Verbatim[HoldPattern][lhs_], rhs_]]] := HoldComplete[SetDelayed[lhs, rhs]]
