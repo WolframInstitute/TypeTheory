@@ -32,7 +32,7 @@ mathlibReady = DirectoryQ[FileNameJoin[{mathlibDir, ".lake", "build"}]]
 lean = If[mathlibReady, LeanImport["ProjectDir" -> mathlibDir, "Imports" -> {"Mathlib.Data.Nat.Init"}], <||>]
 ```
 
-<!-- => LeanEnvironment summary box: 97972 constants -->
+<!-- => LeanEnvironment summary box: 99788 constants -->
 
 This is one of its theorems, as Lean writes it:
 
