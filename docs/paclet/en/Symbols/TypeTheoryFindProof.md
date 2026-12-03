@@ -1,0 +1,347 @@
+---
+Template: Symbol
+Name: TypeTheoryFindProof
+Context: WolframInstitute`TypeTheory`
+Paclet: WolframInstitute/TypeTheory
+URI: WolframInstitute/TypeTheory/ref/TypeTheoryFindProof
+Keywords: [automated theorem proving, ATP, first-order prover, hammer, premise selection, SInE, relevance filter, FindEquationalProof, TFindProof, THVMLink, equational reasoning, completion, critical pairs, proof reconstruction, replay, used premises]
+SeeAlso: [TypeTheoryTactic, TypeTheoryProof, TypeTheoryDetermine, TypeTheoryAxiom, TypeTheoryTheorem, TypeTheoryAxiomClosure, FindEquationalProof, ProofObject]
+RelatedGuides: [Proofs, TypeTheory]
+---
+
+## Usage
+
+<code>[TypeTheoryFindProof]()[*statement*]</code> finds a proof of *statement* in the default environment, [$TypeTheoryEnvironment](), with a first-order prover: from the hypotheses of *statement* and from theorems and axioms of the environment that it selects, the proof replayed as a proof of the type theory and checked by the kernel.
+
+<code>[TypeTheoryFindProof]()[*statement*, *env*]</code> proves *statement* in the [TypeTheoryEnvironment]() *env*, or in the library environment named by *env*, such as `"Integers"`.
+
+## Details & Options
+
+- A first-order prover, the kind of program that solves the problems of the TPTP library, searches for proofs from axioms written in first-order logic. [TypeTheoryFindProof]() is the bridge from such a prover to a proof the kernel accepts. It runs four stages:
+
+| Stage | What it does |
+| --- | --- |
+| introduction | the variables and hypotheses of *statement* become the context of a goal, as `"Introduce"` makes them |
+| selection | the premises are chosen among the theorems and axioms of the environment that can serve the goal |
+| search | the prover gets the goal, the hypotheses and the premises as Wolfram Language equations, and gives a [ProofObject]() |
+| replay | each step of the [ProofObject]() becomes a proof of the type theory, and the kernel checks the whole |
+
+- The prover is untrusted, as every tactic is: the replay builds the proof term of each step again from the hypotheses and premises it cites, and the kernel checks the term. A step the replay cannot read makes the call fail; it never makes a false statement proved.
+- The goal is an equation, possibly under variables and hypotheses: <code>[ForAll]()[{*x1*, ...}, *h1* \[Implies] ... \[Implies] *l* == *r*]</code>. The hypotheses and premises it uses are equations of the same type for all values of their variables, <code>[ForAll]()[{[Typed]()[*y1*, *type*], ...}, *l* == *r*]</code>, the unit-equality fragment that provers solve by completion. Premises are theorems and axioms of the environment at no universe levels; the prelude's standard axioms are none.
+- Premises are selected by SInE (Hoder and Voronkov, 2011): a premise is triggered by its rarest constants, those that occur in hardly more premises than its rarest one. From the constants of the goal, each round takes the premises that the constants reached so far trigger, and adds their constants. SInE gives the order; the premises it does not reach follow in the order of the environment, up to `"MaxPremises"`, so a small theory gives all of its premises.
+- The prover is `TFindProof` of the THVMLink paclet where version 0.2.7 or later is installed and its library loads, and Wolfram's [FindEquationalProof]() otherwise. THVMLink is no dependency of TypeTheory: it is looked for on the first call and loaded then.
+- The result is an [Association]():
+
+| Key | Value |
+| --- | --- |
+| `"Statement"` | *statement*, a [TypeTheoryTerm]() |
+| `"Proof"` | the finished [TypeTheoryProof](), checked by the kernel |
+| `"Prover"` | `"TFindProof"` or `"FindEquationalProof"`, or [None]() where no search was needed |
+| `"Premises"` | the premises given to the prover, in the order of their selection |
+| `"UsedPremises"` | the premises the checked proof term cites |
+| `"ProofObject"` | the prover's [ProofObject]() |
+
+- A premise named by a string is the string, and one named by a symbol is the symbol in [HoldForm](); either is a premise again in `"Premises"`.
+- The tactic <code>[TypeTheoryTactic]()["FindProof"]</code> runs the same stages on a goal of a [TypeTheoryProof](): <code>[TypeTheoryTactic]()["FindProof", {*name*, ...}]</code> takes the premises named, and <code>[TypeTheoryTactic]()["FindProof", [All]()]</code> every one; [Method](), [TimeConstraint]() and `"MaxPremises"` follow as options.
+- [TypeTheoryFindProof]() has the [HoldFirst]() attribute, so [ForAll](), [Equal]() and [Plus]() in *statement* do not evaluate.
+- A failure says why, tagged `"EquationExpected"` where the goal is no equation, `"NoEquationalHypotheses"` where no hypothesis and no premise can serve, `"PremiseExpected"` for a premise that is no equation of the goal's type, `"ProverUnavailable"` where `Method -> "TFindProof"` and THVMLink does not load, and `"NoEquationalProof"` where the prover finds no proof in the time or the replay fails, with the prover's reason. A failure keeps `"Prover"`, `"Premises"` and `"ProofObject"`.
+- The following options can be given:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| [Method]() | [Automatic]() | `"TFindProof"` or `"FindEquationalProof"`; [Automatic]() takes `"TFindProof"` where it loads |
+| [TimeConstraint]() | `30` | seconds the prover may search |
+| `"Premises"` | [Automatic]() | the premises: [Automatic]() selects them, [All]() takes every one, and a list names them |
+| `"MaxPremises"` | `16` | the most premises selected |
+
+## Basic Examples
+
+In the integers, an exchange of terms that needs both the associativity and the commutativity of addition:
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+
+```wl
+findProofExchange = TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)]]
+```
+
+<!-- => <|"Statement" -> ∀_a∶ℤ ∀_b∶ℤ ∀_c∶ℤ (a + b) + c == b + (a + c), "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {"integerAdditionAssociativity", "integerAdditionCommutativity", "integerAdditionZero", "integerAdditionZeroLeft", "integerDistributivity", "integerDistributivityRight", "integerMultiplicationAssociativity", "integerMultiplicationCommutativity", "integerMultiplicationOne", "integerMultiplicationOneLeft", "integerMultiplicationZeroLeft", "integerMultiplicationZeroRight", "integerAdditionNegation", "integerSubtractionNegation", "integerNegationProduct", "integerPowerZero"}, "UsedPremises" -> {"integerAdditionAssociativity", "integerAdditionCommutativity"}, "ProofObject" -> ProofObject[...]|> -->
+
+Of the 16 premises selected, the proof cites two:
+
+```wl
+findProofExchange["UsedPremises"]
+```
+
+<!-- => {"integerAdditionAssociativity", "integerAdditionCommutativity"} -->
+
+The proof is a theorem of the environment:
+
+```wl
+TypeTheoryEnvironment[{TypeTheoryTheorem["additionExchange", findProofExchange["Proof"]]}]["additionExchange"]
+```
+
+<!-- => theorem additionExchange : ∀_a∶ℤ ∀_b∶ℤ ∀_c∶ℤ (a + b) + c == b + (a + c) := ... -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+A theory of your own: a group, given by a left identity and left inverses, as axioms of the environment:
+
+```wl
+SetTypeTheoryEnvironment[{
+    TypeTheoryAxiom[G, TypeUniverse[1]],
+    TypeTheoryAxiom[mul, TypeSpecifier[{G, G} -> G]],
+    TypeTheoryAxiom[one, G],
+    TypeTheoryAxiom[inv, TypeSpecifier[{G} -> G]],
+    TypeTheoryAxiom[mulAssociativity, ForAll[{Typed[x, G], Typed[y, G], Typed[z, G]}, mul[mul[x, y], z] == mul[x, mul[y, z]]]],
+    TypeTheoryAxiom[oneLeft, ForAll[{Typed[x, G]}, mul[one, x] == x]],
+    TypeTheoryAxiom[invLeft, ForAll[{Typed[x, G]}, mul[inv[x], x] == one]]
+}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 283 constants -->
+
+The identity is also a right identity, which the prover derives from all three axioms:
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[x, G]}, mul[x, one] == x]]
+```
+
+<!-- => <|"Statement" -> ∀_x∶G mul[x, one] == x, "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {mulAssociativity, oneLeft, invLeft}, "UsedPremises" -> {mulAssociativity, oneLeft, invLeft}, "ProofObject" -> ProofObject[...]|> -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+## Scope
+
+The premises can be named; the statement is proved from them alone:
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)], "Integers",
+    "Premises" -> {"integerAdditionCommutativity", "integerAdditionAssociativity"}]
+```
+
+<!-- => <|"Statement" -> ∀_a∶ℤ ∀_b∶ℤ ∀_c∶ℤ (a + b) + c == b + (a + c), "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {"integerAdditionCommutativity", "integerAdditionAssociativity"}, "UsedPremises" -> {"integerAdditionCommutativity", "integerAdditionAssociativity"}, "ProofObject" -> ProofObject[...]|> -->
+
+---
+
+A hypothesis of the statement that is an equation serves as a premise:
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, a == b \[Implies] a + b == b + b], "Integers"]["UsedPremises"]
+```
+
+<!-- => {"integerAdditionCommutativity"} -->
+
+---
+
+The tactic `"FindProof"` runs the same stages on a goal of a proof:
+
+```wl
+TypeTheoryProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, (0 + a) + b == b + a], "Integers", {TypeTheoryTactic["FindProof"]}]
+```
+
+<!-- => Proof complete -->
+
+With the premises named:
+
+```wl
+TypeTheoryProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, (0 + a) + b == b + a], "Integers",
+    {TypeTheoryTactic["FindProof", {"integerAdditionZeroLeft", "integerAdditionCommutativity"}]}]
+```
+
+<!-- => Proof complete -->
+
+---
+
+The prover's proof is a [ProofObject](), whose graph shows the axioms, critical pairs and substitutions the replay turned into the kernel's proof term:
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)], "Integers"]["ProofObject"]["ProofGraph"]
+```
+
+<!-- => a Graph of the proof's steps -->
+
+## Options
+
+### Premises
+
+`"Premises" -> All` gives the prover every equation of the integers' type among the theorems:
+
+```wl
+Length[TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, a + b == b + a], "Integers", "Premises" -> All]["Premises"]]
+```
+
+<!-- => 18 -->
+
+### MaxPremises
+
+`"MaxPremises"` bounds the selection, which keeps the premises SInE ranks first:
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)], "Integers", "MaxPremises" -> 4]["Premises"]
+```
+
+<!-- => {"integerAdditionAssociativity", "integerAdditionCommutativity", "integerAdditionZero", "integerAdditionZeroLeft"} -->
+
+### Method
+
+`Method -> "FindEquationalProof"` uses Wolfram's prover where THVMLink is installed too:
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, a + b == b + a], "Integers", Method -> "FindEquationalProof"]["Prover"]
+```
+
+<!-- => "FindEquationalProof" -->
+
+### TimeConstraint
+
+[TimeConstraint]() bounds the prover's search. A group need not be commutative, so no proof is found:
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[x, G], Typed[y, G]}, mul[x, y] == mul[y, x]],
+    TypeTheoryEnvironment[{
+        TypeTheoryAxiom[G, TypeUniverse[1]],
+        TypeTheoryAxiom[mul, TypeSpecifier[{G, G} -> G]],
+        TypeTheoryAxiom[one, G],
+        TypeTheoryAxiom[inv, TypeSpecifier[{G} -> G]],
+        TypeTheoryAxiom[mulAssociativity, ForAll[{Typed[x, G], Typed[y, G], Typed[z, G]}, mul[mul[x, y], z] == mul[x, mul[y, z]]]],
+        TypeTheoryAxiom[oneLeft, ForAll[{Typed[x, G]}, mul[one, x] == x]],
+        TypeTheoryAxiom[invLeft, ForAll[{Typed[x, G]}, mul[inv[x], x] == one]]
+    }],
+    TimeConstraint -> 5]
+```
+
+<!-- => Failure["NoEquationalProof", ...]: No proof of the goal x ∶ G, y ∶ G ⊢ mul[x, y] == mul[y, x] is found to replay: FindEquationalProof finds no proof in 5 seconds. -->
+
+## Applications
+
+Build a theory law by law: each law proved is a theorem, and a premise of the next. A group by its left laws:
+
+```wl
+SetTypeTheoryEnvironment[{
+    TypeTheoryAxiom[G, TypeUniverse[1]],
+    TypeTheoryAxiom[mul, TypeSpecifier[{G, G} -> G]],
+    TypeTheoryAxiom[one, G],
+    TypeTheoryAxiom[inv, TypeSpecifier[{G} -> G]],
+    TypeTheoryAxiom[mulAssociativity, ForAll[{Typed[x, G], Typed[y, G], Typed[z, G]}, mul[mul[x, y], z] == mul[x, mul[y, z]]]],
+    TypeTheoryAxiom[oneLeft, ForAll[{Typed[x, G]}, mul[one, x] == x]],
+    TypeTheoryAxiom[invLeft, ForAll[{Typed[x, G]}, mul[inv[x], x] == one]]
+}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 283 constants -->
+
+The right identity, as a theorem:
+
+```wl
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[mulOneRight, TypeTheoryFindProof[ForAll[{Typed[x, G]}, mul[x, one] == x]]["Proof"]]}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 284 constants -->
+
+The inverse of a product, from the axioms and the new theorem:
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[x, G], Typed[y, G]}, inv[mul[x, y]] == mul[inv[y], inv[x]]]]["UsedPremises"]
+```
+
+<!-- => {mulAssociativity, mulOneRight, oneLeft, invLeft} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+## Properties & Relations
+
+The axioms a proved theorem rests on, which [TypeTheoryAxiomClosure]() gives, are the axioms of its premises: the group's right identity rests on the three laws and the constants they state:
+
+```wl
+SetTypeTheoryEnvironment[{
+    TypeTheoryAxiom[G, TypeUniverse[1]],
+    TypeTheoryAxiom[mul, TypeSpecifier[{G, G} -> G]],
+    TypeTheoryAxiom[one, G],
+    TypeTheoryAxiom[inv, TypeSpecifier[{G} -> G]],
+    TypeTheoryAxiom[mulAssociativity, ForAll[{Typed[x, G], Typed[y, G], Typed[z, G]}, mul[mul[x, y], z] == mul[x, mul[y, z]]]],
+    TypeTheoryAxiom[oneLeft, ForAll[{Typed[x, G]}, mul[one, x] == x]],
+    TypeTheoryAxiom[invLeft, ForAll[{Typed[x, G]}, mul[inv[x], x] == one]]
+}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 283 constants -->
+
+```wl
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[mulOneRight, TypeTheoryFindProof[ForAll[{Typed[x, G]}, mul[x, one] == x]]["Proof"]]}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 284 constants -->
+
+```wl
+TypeTheoryAxiomClosure[TypeTheoryTerm[mulOneRight]]
+```
+
+<!-- => <|G -> "Signature", mul -> "Signature", one -> "Signature", inv -> "Signature", mulAssociativity -> "Proposition", invLeft -> "Proposition", oneLeft -> "Proposition"|> -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+[FindEquationalProof]() by itself proves equations of Wolfram Language expressions, giving a [ProofObject]() and no proof of the type theory:
+
+```wl
+FindEquationalProof[f[g[x], y] == f[y, g[x]], ForAll[{u, v}, f[u, v] == f[v, u]]]
+```
+
+<!-- => ProofObject[...] -->
+
+---
+
+The tactic `"FindEquationalProof"` uses the hypotheses of the goal alone; `"FindProof"` selects premises from the environment too, and introduces the goal first.
+
+## Possible Issues
+
+The goal must be an equation once its variables and hypotheses are introduced:
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a <= a + a a], "Integers"]
+```
+
+<!-- => Failure["EquationExpected", ...]: The goal a ∶ ℤ ⊢ a ≤ a + a a is not an equation. -->
+
+---
+
+A premise named must be an equation of the goal's type for all values of its variables:
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], "Integers", "Premises" -> {"integerLessEqualTotality"}]
+```
+
+<!-- => Failure["PremiseExpected", ...] -->
+
+---
+
+A proof needs every premise it uses: named premises that leave one out give none:
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, (0 + a) + b == b + a], "Integers", "Premises" -> {"integerAdditionCommutativity"}]
+```
+
+<!-- => Failure["NoEquationalProof", ...]: ... FindEquationalProof finds no proof: The proposition could not be reduced to True. -->

@@ -4,7 +4,7 @@ Name: TypeTheoryTactic
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/TypeTheoryTactic
-Keywords: [tactic, proof, introduce, exact, apply, reflexivity, induction, cases, generalize, constructor, assumption, rewrite, change, simplify, decide, classical, truth table, ring, FindInstance, PolynomialReduce, LinearArithmetic, linear arithmetic, linarith, NonlinearArithmetic, nonlinear arithmetic, nlinarith, FindEquationalProof, equational reasoning, SumOfSquares, sum of squares, SemidefiniteOptimization, witness, counterexample, refutation, Automatic, portfolio, automatic proof, hole, sorry, oracle]
+Keywords: [tactic, proof, introduce, exact, apply, reflexivity, induction, cases, generalize, constructor, assumption, rewrite, change, simplify, decide, classical, truth table, ring, FindInstance, PolynomialReduce, LinearArithmetic, linear arithmetic, linarith, NonlinearArithmetic, nonlinear arithmetic, nlinarith, FindEquationalProof, equational reasoning, FindProof, first-order prover, premise selection, hammer, SumOfSquares, sum of squares, SemidefiniteOptimization, witness, counterexample, refutation, Automatic, portfolio, automatic proof, hole, sorry, oracle]
 SeeAlso: [TypeTheoryProof, TypeTheoryTheorem, TypeTheoryHole, TypeTheoryTerm, Decidable, Decide, List]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
@@ -54,6 +54,8 @@ RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 | `"LinearArithmetic"` | proves an inequality, an equation or [False](), of natural numbers, or of rationals with strict inequalities too, from the inequalities and equations among the hypotheses, by a linear combination whose multipliers, the smallest, Wolfram's [Minimize]() finds, each monomial counted as a variable, so that a bound such as $2^{63}$ among the hypotheses gives a certificate the kernel checks at once |
 | `"NonlinearArithmetic"` | proves what `"LinearArithmetic"` proves from the inequalities among the hypotheses and their products: each inequality $a \le b$ times each side $k$ of each, $a k \le b k$, so that $n \le m$ gives $n^2 \le m^2$ |
 | `"FindEquationalProof"` | proves an equation from the hypotheses that are equations of its type for all values of their variables, by replaying the proof that Wolfram's [FindEquationalProof]() finds, step by step |
+| `"FindProof"` | introduces the goal's variables and hypotheses and proves the equation left as `"FindEquationalProof"` does, from premises too: theorems and axioms of the environment that are equations of its type for all values of their variables, selected for the goal by their constants (SInE), by the prover `TFindProof` of THVMLink where it loads, else [FindEquationalProof](), as [TypeTheoryFindProof]() does |
+| `"FindProof", {name, ...}` | does the same from the premises `name, ...`; `"FindProof", All` from every one; the options [Method](), [TimeConstraint]() and `"MaxPremises"` follow last |
 | `"SumOfSquares"` | in <code>[TypeTheoryEnvironment]()["Integers"]</code>, proves an inequality of integers or of natural numbers whose larger side less the smaller, times a positive integer, is a sum of squares of polynomials that Wolfram finds with exact linear algebra, linear inequalities and [SemidefiniteOptimization](); `"integerLessEqualOfMultiple"` takes the equation, which `"Ring"` proves, and the proof that the sum is at least 0 |
 | [Automatic]() | tries the tactics of a portfolio in turn until one closes the goal: `"Assumption"`, `"Decide"`, `"Counterexample"`, `"Intuitionistic"` and `"Classical"` on the goal as stated, then, with its variables and hypotheses introduced, `"Reflexivity"`, `"Assumption"`, `"Decide"`, `"Ring"`, `"LinearArithmetic"`, `"NonlinearArithmetic"`, `"PolynomialReduce"`, `"SumOfSquares"`, `"FindEquationalProof"`, `"Witness"`, `"Intuitionistic"` and `"Classical"` |
 
@@ -1002,6 +1004,16 @@ The proof that Wolfram finds, replayed with the hypothesis:
 
 ```wl
 TypeTheoryTactic["FindEquationalProof"][proof]
+```
+
+<!-- => Proof complete -->
+
+---
+
+`"FindProof"` takes its premises from the environment: the laws of the integers' addition it selects prove an exchange of terms:
+
+```wl
+TypeTheoryProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)], "Integers", {"FindProof"}]
 ```
 
 <!-- => Proof complete -->

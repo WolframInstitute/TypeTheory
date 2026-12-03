@@ -153,19 +153,25 @@ path, has `"UsedAxioms"` and checks its proofs itself. `Needs` runs inside `Bloc
 and `TFindProof` is called by its full name. One cheap call confirms the native library loads, and its answer is
 cached. Otherwise, and on Windows, where no library ships yet, the hammer uses `FindEquationalProof`.
 
-### The public surface (the user's choice)
+### The public surface: `TypeTheoryFindProof`
 
-There are two ways to put the hammer before users:
+The user chose a function of its own (2026-12-04): `TypeTheoryFindProof[statement, env]`, with a page whose examples
+explain the bridge from the prover to formal mathematics, stage by stage. It is in `Proofs/FindProof.wl` (4300081):
 
-- **No new symbol (recommended first).** The tactic `"FindProof"` and the stage in `TypeTheoryDetermine`, which is
-  already the superfunction that proves a statement in an environment. Its result's `"Method"` and certificate say when
-  the hammer proved it.
-- **A dedicated superfunction, `TypeTheoryFindProof[statement]`.** It would give the checked proof with the theorems
-  selected and the theorems used, or a Failure with the countermodel. It is the instrument for asking which library
-  theorems prove a statement.
+- **Introduction.** The tactic `"FindProof"` introduces the statement's variables and hypotheses itself.
+- **Selection.** SInE over the environment's theorems and axioms that are equations of the goal's type for all values of
+  their variables, at no universe levels and none of the standard axioms. SInE ranks; the premises it does not reach
+  follow in the environment's order up to `"MaxPremises" -> 16`. With SInE alone, a group's right identity lacked the
+  inverse law, whose one rare constant the goal does not contain. `selectedPremises[..., "Fill" -> False]` gives SInE's
+  premises alone, for the saturation in large environments.
+- **Search.** `TFindProof` where THVMLink 0.2.7 or later loads, `FindEquationalProof` otherwise; `Method` picks one.
+- **Replay.** `Equational.wl` reads theorems and axioms of the environment as well as hypotheses, takes any prover of the
+  `ProofObject` layout, and stops at the first conclusion row, since `FindEquationalProof` may continue past it.
+- **Result.** `<|"Statement", "Proof", "Prover", "Premises", "UsedPremises", "ProofObject"|>`. The used premises are the
+  selected ones that the checked proof term cites, not the ones the prover reports.
 
-The first needs no new API and shows on the corpus what the stage is worth. The second can follow once the measures
-below show the stage works.
+The tactic stays the interface for the stage in `enhancedProveCore` and for scripts: a caller in a `Block` on
+`$equationalReport` reads the premises, the prover and its `ProofObject`.
 
 
 ## The benchmark both tracks share
@@ -187,7 +193,7 @@ library, at the same time limit, before and after each stage.
 | Phase | Work | Owner | Measure |
 |---|---|---|---|
 | 0, done | replay of unoriented rules (dff3e7a); the probe above | TypeTheory | 8/8 goals with each prover |
-| 1 | `"FindProof"` tactic: unit equality with the context and selected environment theorems, optional THVMLink | TypeTheory | Equational tests; corpus goals that are equations |
+| 1, done | `TypeTheoryFindProof` and the tactic `"FindProof"`: unit equality with the context and environment theorems selected by SInE, optional THVMLink (4300081) | TypeTheory | FindProof tests 6/6; corpus goals that are equations |
 | 2 | TPTP export of the corpus, oracle and realistic | TypeTheory, Superfunctions | problems ATP runs |
 | 3 | the stage in `enhancedProveCore`, SInE over the environment | Superfunctions | re-proof benchmark: Integers 40/51, Rationals 80/135, NumberTheory 20/30 before |
 | 4 | the first-order route by `"UsedAxioms"` and re-proof | TypeTheory, Superfunctions | Euclid's lemma, uniqueness, the bridge theorems |
