@@ -2085,15 +2085,25 @@ equationalPremises[data_, goal_, type_, _, names_List, _] := (
 		"`2` is no theorem or axiom of the environment that is an equation of the type of the goal `1` for all values of its variables.", data, goal, {premiseName[name]}]]}] /@ names
 )
 
+(* the candidates depend on the environment and the type alone, and stores never change: they are remembered for the
+   last 16 of each, since a proof search asks at every goal, as Determine does at each case and induction step, and the
+   scan reads the statement of every constant *)
+$equationalCandidates = <||>
+
 equationalCandidates[data_, goal_, type_] := With[{environment = data["Environment"]},
 	If[ environmentCount[environment] > $premiseScanLimit,
 		tacticFailure["TooManyConstants", "The environment has `2` constants, more than the `3` whose statements premise selection reads, so it does not select \
 premises for the goal `1`: name them, as \"Premises\" -> {name, ...}.", data, goal, {environmentCount[environment], $premiseScanLimit}],
-		Association[
-			Function[name, Replace[premiseBinders[environment, type, name], {count_Integer :> name -> count, None :> Nothing}]] /@
-				DeleteCases[environmentNames[environment], Alternatives @@ $standardAxiomNames]
-		]
+		Lookup[$equationalCandidates, Key[{environment, type}], With[{candidates = scannedCandidates[environment, type]},
+			$equationalCandidates = Append[Take[$equationalCandidates, -Min[15, Length[$equationalCandidates]]], {environment, type} -> candidates];
+			candidates
+		]]
 	]
+]
+
+scannedCandidates[environment_, type_] := Association[
+	Function[name, Replace[premiseBinders[environment, type, name], {count_Integer :> name -> count, None :> Nothing}]] /@
+		DeleteCases[environmentNames[environment], Alternatives @@ $standardAxiomNames]
 ]
 
 premiseBinders[environment_, type_, name_HoldComplete] := If[ constantDeclaredQ[environment, name],
