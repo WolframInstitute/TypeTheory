@@ -856,5 +856,10 @@ by computation and `"gcdStep"`, `1 <= b \[Implies] GCD[a, b] == GCD[b, Mod[a, b]
 reducing at a successor, and the lemma at fuels `b` and `Mod[a, b] + 1`. This is the unfolding equation the E6
 paragraph left next, written once by hand for `GCD`; deriving it for every fuel reading is the general step. With the
 equations, `TypeTheoryDetermine` proves `n <= n!` and the step of the algorithm, and a definition that calls `GCD`,
-as `Quotient[a, GCD[a, b]]`, is read as a definition. Next: the divisibility theorems of `GCD` (it divides both, and
-every common divisor divides it), by strong induction on `b` through the fuel.
+as `Quotient[a, GCD[a, b]]`, is read as a definition. Its divisibility theorems are inductions on the fuel too, the
+strong induction on `b` a textbook takes: `"gcdFuelDivides"` (a conjunction, which the induction needs whole) and
+`"gcdFuelGreatest"`, the step at `b = c + 1` through the division identity, with the natural numbers'
+`"divisibleMultiple"`, `"divisibleAddition"` and `"divisibleCancellation"`, each splitting the divisor into 0 and a
+successor. The library states the conclusions one by one, `"gcdDividesFirst"` and `"gcdDividesSecond"`: the
+prover finds a theorem backward by its conclusion as a whole, so `Divisible[a, GCD[a, b]]` was undetermined in 29 s
+with the conjunction alone and is proved with its own theorem.

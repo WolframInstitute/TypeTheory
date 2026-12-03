@@ -24,7 +24,8 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	GCD             GCD[a, b] of natural numbers, by Euclid's algorithm with "gcdFuel"[k, a, b], its steps at most k, at
 	                k = b + 1, as TypeTheoryFormalize reads the algorithm; "gcdFuelAgree", any two fuels above b give the
 	                same value, and the algorithm's equations "gcdZero", GCD[a, 0] == a, and "gcdStep",
-	                1 <= b \[Implies] GCD[a, b] == GCD[b, Mod[a, b]]
+	                1 <= b \[Implies] GCD[a, b] == GCD[b, Mod[a, b]]; "gcdDividesFirst" and "gcdDividesSecond", it
+	                divides a and b, and "gcdGreatest", every common divisor of a and b divides it
 
 The theorems the provers use, by tactic scripts:
 
@@ -42,7 +43,9 @@ The theorems the provers use, by tactic scripts:
 	                "integerLessEqualAntisymmetry", x == y where x <= y and y <= x
 	no zero divisors "productZero" of natural numbers and "integerProductZero" of integers: x y == 0 only where
 	                x == 0 or y == 0
-	divisibility    "integerDivisibleAddition", a positive m divides the sum of two integers it divides, and
+	divisibility    of natural numbers "divisibleSelf", "divisibleMultiple", "divisibleAddition" and
+	                "divisibleCancellation", m divides the second of two whose sum and first it divides; of integers
+	                "integerDivisibleAddition", a positive m divides the sum of two integers it divides, and
 	                "evenAddition", the sum of two even integers is even
 
 Nothing here is an axiom: each declaration is a definition or a theorem, checked by the kernel.
@@ -380,6 +383,70 @@ $numberTheoryDeclarations = {
 			"Exact"["remainderUnique"[a + s b, s, Quotient[a, s] + b, Mod[a, s], "remainderLess"[a, s, positive], hn]]
 		}
 	],
+	(* Divisibility of natural numbers: every number divides itself, a multiple of a number m divides is one m divides,
+	   and m divides the sum of two it divides and the second of two whose sum and first it divides. Each splits m into 0,
+	   which divides 0 only (Mod[n, 0] == n), and a successor, where n == m q, the quotient written out, and the uniqueness
+	   of the remainder concludes; the second of a sum by the remainder of a multiple of m added *)
+	numberTheoryTheorem["divisibleSelf",
+		ForAll[{Typed[a, NonNegativeIntegers]}, Divisible[a, a]],
+		{
+			"Introduce"[a], "Cases"[a],
+			"Change"[Mod[0, 0] == 0], "Reflexivity",
+			"Introduce"[c], "Change"[Mod[c + 1, c + 1] == 0],
+			"Have"[lt, 0 < c + 1], "LinearArithmetic",
+			"Have"[e, c + 1 == (c + 1) 1 + 0], "LinearArithmetic",
+			"Exact"["remainderUnique"[c + 1, c + 1, 1, 0, lt, e]]
+		}
+	],
+	numberTheoryTheorem["divisibleMultiple",
+		ForAll[{Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[q, NonNegativeIntegers]}, Implies[Divisible[n, m], Divisible[n q, m]]],
+		{
+			"Introduce"[n, m, q], "Cases"[m],
+			"Introduce"[h], "Have"[h0, Mod[n, 0] == 0], "Exact"[h], "Rewrite"["remainderZero"[n], "At" -> h0],
+			"Change"[Mod[n q, 0] == 0], "Rewrite"["remainderZero"[n q]], "Rewrite"[h0], "NonlinearArithmetic",
+			"Introduce"[c, h], "Have"[h0, Mod[n, c + 1] == 0], "Exact"[h],
+			"Have"[i, n == (c + 1) Quotient[n, c + 1] + Mod[n, c + 1]], "Exact"["divisionIdentity"[n, c + 1]],
+			"Rewrite"[h0, "At" -> i],
+			"Have"[e, n q == (c + 1) (Quotient[n, c + 1] q) + 0], "PolynomialReduce",
+			"Have"[lt, 0 < c + 1], "LinearArithmetic",
+			"Change"[Mod[n q, c + 1] == 0],
+			"Exact"["remainderUnique"[n q, c + 1, Quotient[n, c + 1] q, 0, lt, e]]
+		}
+	],
+	numberTheoryTheorem["divisibleAddition",
+		ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[Divisible[x, m], Implies[Divisible[y, m], Divisible[x + y, m]]]],
+		{
+			"Introduce"[x, y, m], "Cases"[m],
+			"Introduce"[hx, hy], "Have"[x0, Mod[x, 0] == 0], "Exact"[hx], "Have"[y0, Mod[y, 0] == 0], "Exact"[hy],
+			"Rewrite"["remainderZero"[x], "At" -> x0], "Rewrite"["remainderZero"[y], "At" -> y0],
+			"Change"[Mod[x + y, 0] == 0], "Rewrite"["remainderZero"[x + y]], "LinearArithmetic",
+			"Introduce"[c, hx, hy], "Have"[x0, Mod[x, c + 1] == 0], "Exact"[hx], "Have"[y0, Mod[y, c + 1] == 0], "Exact"[hy],
+			"Have"[ix, x == (c + 1) Quotient[x, c + 1] + Mod[x, c + 1]], "Exact"["divisionIdentity"[x, c + 1]],
+			"Have"[iy, y == (c + 1) Quotient[y, c + 1] + Mod[y, c + 1]], "Exact"["divisionIdentity"[y, c + 1]],
+			"Rewrite"[x0, "At" -> ix], "Rewrite"[y0, "At" -> iy],
+			"Have"[e, x + y == (c + 1) (Quotient[x, c + 1] + Quotient[y, c + 1]) + 0], "PolynomialReduce",
+			"Have"[lt, 0 < c + 1], "LinearArithmetic",
+			"Change"[Mod[x + y, c + 1] == 0],
+			"Exact"["remainderUnique"[x + y, c + 1, Quotient[x, c + 1] + Quotient[y, c + 1], 0, lt, e]]
+		}
+	],
+	numberTheoryTheorem["divisibleCancellation",
+		ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[Divisible[x + y, m], Implies[Divisible[x, m], Divisible[y, m]]]],
+		{
+			"Introduce"[x, y, m], "Cases"[m],
+			"Introduce"[hs, hx], "Have"[s0, Mod[x + y, 0] == 0], "Exact"[hs], "Have"[x0, Mod[x, 0] == 0], "Exact"[hx],
+			"Rewrite"["remainderZero"[x + y], "At" -> s0], "Rewrite"["remainderZero"[x], "At" -> x0],
+			"Change"[Mod[y, 0] == 0], "Rewrite"["remainderZero"[y]], "LinearArithmetic",
+			"Introduce"[c, hs, hx], "Have"[s0, Mod[x + y, c + 1] == 0], "Exact"[hs], "Have"[x0, Mod[x, c + 1] == 0], "Exact"[hx],
+			"Have"[ix, x == (c + 1) Quotient[x, c + 1] + Mod[x, c + 1]], "Exact"["divisionIdentity"[x, c + 1]],
+			"Rewrite"[x0, "At" -> ix],
+			"Have"[p, 1 <= c + 1], "LinearArithmetic",
+			"Have"[m1, Mod[y + (c + 1) Quotient[x, c + 1], c + 1] == Mod[y, c + 1]], "Exact"["remainderAddMultiple"[y, Quotient[x, c + 1], c + 1, p]],
+			"Have"[e, y + (c + 1) Quotient[x, c + 1] == x + y], "PolynomialReduce",
+			"Rewrite"[e, "At" -> m1],
+			"Change"[Mod[y, c + 1] == 0], "Rewrite"[m1, "RightToLeft"], "Exact"[s0]
+		}
+	],
 
 	(* The greatest common divisor of natural numbers, by Euclid's algorithm, GCD[a, 0] = a and GCD[a, b] =
 	   GCD[b, Mod[a, b]], whose calls lower the second argument and recur on nothing structurally. "gcdFuel"[k, a, b] is
@@ -434,6 +501,70 @@ $numberTheoryDeclarations = {
 			"Change"["gcdFuel"[c + 1, c + 1, Mod[a, c + 1]] == "gcdFuel"[Mod[a, c + 1] + 1, c + 1, Mod[a, c + 1]]],
 			"Exact"["gcdFuelAgree"[c + 1, Mod[a, c + 1] + 1, c + 1, Mod[a, c + 1], r, s]]
 		}
+	],
+	(* GCD[a, b] divides a and b, and every common divisor of a and b divides it. Each by induction on the fuel for every
+	   a and b, the step at b = c + 1 through the division identity a == (c + 1) Quotient[a, c + 1] + Mod[a, c + 1]: a
+	   divisor of c + 1 and of the remainder divides a, and a divisor of a and of c + 1 divides the remainder *)
+	numberTheoryTheorem["gcdFuelDivides",
+		ForAll[{Typed[k, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]},
+			Implies[b < k, Divisible[a, "gcdFuel"[k, a, b]] && Divisible[b, "gcdFuel"[k, a, b]]]
+		],
+		{
+			"Introduce"[k], "Induction"[k],
+			"Introduce"[a, b, h], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[j, ih, a, b], "Cases"[b],
+			"Introduce"[h], "Have"[z, Divisible[0, a]], "Change"[Mod[0, a] == 0], "Reflexivity",
+			"Change"[Divisible[a, a] && Divisible[0, a]], "Exact"["andIntroduction"["divisibleSelf"[a], z]],
+			"Introduce"[c, h],
+			"Have"[p, 1 <= c + 1], "LinearArithmetic",
+			"Have"[r, Mod[a, c + 1] < c + 1], "Exact"["remainderLess"[a, c + 1, p]],
+			"Have"[rj, Mod[a, c + 1] < j], "LinearArithmetic",
+			"Have"[both, Divisible[c + 1, "gcdFuel"[j, c + 1, Mod[a, c + 1]]] && Divisible[Mod[a, c + 1], "gcdFuel"[j, c + 1, Mod[a, c + 1]]]], "Exact"[ih[c + 1, Mod[a, c + 1], rj]],
+			"Have"[dc, Divisible[c + 1, "gcdFuel"[j, c + 1, Mod[a, c + 1]]]], "Exact"["andEliminationLeft"[both]],
+			"Have"[dr, Divisible[Mod[a, c + 1], "gcdFuel"[j, c + 1, Mod[a, c + 1]]]], "Exact"["andEliminationRight"[both]],
+			"Have"[dq, Divisible[(c + 1) Quotient[a, c + 1], "gcdFuel"[j, c + 1, Mod[a, c + 1]]]], "Exact"["divisibleMultiple"[c + 1, "gcdFuel"[j, c + 1, Mod[a, c + 1]], Quotient[a, c + 1], dc]],
+			"Have"[ds, Divisible[(c + 1) Quotient[a, c + 1] + Mod[a, c + 1], "gcdFuel"[j, c + 1, Mod[a, c + 1]]]],
+			"Exact"["divisibleAddition"[(c + 1) Quotient[a, c + 1], Mod[a, c + 1], "gcdFuel"[j, c + 1, Mod[a, c + 1]], dq, dr]],
+			"Have"[i, a == (c + 1) Quotient[a, c + 1] + Mod[a, c + 1]], "Exact"["divisionIdentity"[a, c + 1]],
+			"Rewrite"[i, "RightToLeft", "At" -> ds],
+			"Change"[Divisible[a, "gcdFuel"[j, c + 1, Mod[a, c + 1]]] && Divisible[c + 1, "gcdFuel"[j, c + 1, Mod[a, c + 1]]]],
+			"Exact"["andIntroduction"[ds, dc]]
+		}
+	],
+	numberTheoryTheorem["gcdFuelGreatest",
+		ForAll[{Typed[k, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[d, NonNegativeIntegers]},
+			Implies[b < k, Implies[Divisible[a, d], Implies[Divisible[b, d], Divisible["gcdFuel"[k, a, b], d]]]]
+		],
+		{
+			"Introduce"[k], "Induction"[k],
+			"Introduce"[a, b, d, h], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[j, ih, a, b, d], "Cases"[b],
+			"Introduce"[h, ha, hb], "Change"[Divisible[a, d]], "Exact"[ha],
+			"Introduce"[c, h, ha, hb],
+			"Have"[p, 1 <= c + 1], "LinearArithmetic",
+			"Have"[r, Mod[a, c + 1] < c + 1], "Exact"["remainderLess"[a, c + 1, p]],
+			"Have"[rj, Mod[a, c + 1] < j], "LinearArithmetic",
+			"Have"[dq, Divisible[(c + 1) Quotient[a, c + 1], d]], "Exact"["divisibleMultiple"[c + 1, d, Quotient[a, c + 1], hb]],
+			"Have"[i, a == (c + 1) Quotient[a, c + 1] + Mod[a, c + 1]], "Exact"["divisionIdentity"[a, c + 1]],
+			"Have"[ds, Divisible[(c + 1) Quotient[a, c + 1] + Mod[a, c + 1], d]], "Rewrite"[i, "RightToLeft"], "Exact"[ha],
+			"Have"[dr, Divisible[Mod[a, c + 1], d]], "Exact"["divisibleCancellation"[(c + 1) Quotient[a, c + 1], Mod[a, c + 1], d, ds, dq]],
+			"Change"[Divisible["gcdFuel"[j, c + 1, Mod[a, c + 1]], d]],
+			"Exact"[ih[c + 1, Mod[a, c + 1], d, rj, hb, dr]]
+		}
+	],
+	numberTheoryTheorem["gcdDividesFirst",
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Divisible[a, GCD[a, b]]],
+		{"Introduce"[a, b], "Have"[lt, b < b + 1], "LinearArithmetic", "Exact"["andEliminationLeft"["gcdFuelDivides"[b + 1, a, b, lt]]]}
+	],
+	numberTheoryTheorem["gcdDividesSecond",
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Divisible[b, GCD[a, b]]],
+		{"Introduce"[a, b], "Have"[lt, b < b + 1], "LinearArithmetic", "Exact"["andEliminationRight"["gcdFuelDivides"[b + 1, a, b, lt]]]}
+	],
+	numberTheoryTheorem["gcdGreatest",
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[d, NonNegativeIntegers]},
+			Implies[Divisible[a, d], Implies[Divisible[b, d], Divisible[GCD[a, b], d]]]
+		],
+		{"Introduce"[a, b, d, ha, hb], "Have"[lt, b < b + 1], "LinearArithmetic", "Exact"["gcdFuelGreatest"[b + 1, a, b, d, lt, ha, hb]]}
 	],
 	(* A prime cancels from a product a unit below it, Euclid's lemma without the greatest common divisor: by strong
 	   induction on the unit c, as induction on a bound n; c is 1, or the remainder of p by c, below c and not 0 since p

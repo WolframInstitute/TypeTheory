@@ -310,3 +310,37 @@ VerificationTest[
 	{ConstantArray[{}, 4], {True}, {True}, {"Proved", "Proved"}, True},
 	TestID -> "Factorial-and-GCD-are-definitions-whose-equations-are-theorems"
 ]
+
+(* GCD divides both its arguments and every common divisor divides it, theorems with the divisibility of natural numbers
+   they rest on; the prover proves both from them, and a product's divisibility by GCD through a multiple *)
+VerificationTest[
+	{
+		Map[
+			Function[proof, proof["Goals"]],
+			{
+				TypeTheoryProof[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Divisible[a, GCD[a, b]]], numbers, {"Exact"["gcdDividesFirst"]}],
+				TypeTheoryProof[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Divisible[b, GCD[a, b]]], numbers, {"Exact"["gcdDividesSecond"]}],
+				TypeTheoryProof[
+					ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[d, NonNegativeIntegers]}, Implies[Divisible[a, d], Implies[Divisible[b, d], Divisible[GCD[a, b], d]]]],
+					numbers,
+					{"Exact"["gcdGreatest"]}
+				],
+				TypeTheoryProof[
+					ForAll[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[Divisible[x + y, m], Implies[Divisible[x, m], Divisible[y, m]]]],
+					numbers,
+					{"Exact"["divisibleCancellation"]}
+				]
+			}
+		],
+		Map[
+			Function[statement, TypeTheoryDetermine[statement, numbers, TimeConstraint -> 30, ProgressReporting -> False]["Status"], HoldFirst],
+			Unevaluated[{
+				ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Divisible[a, GCD[a, b]]],
+				ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[d, NonNegativeIntegers]}, Implies[Divisible[a, d] && Divisible[b, d], Divisible[GCD[a, b], d]]],
+				ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Divisible[a b, GCD[a, b]]]
+			}]
+		]
+	},
+	{ConstantArray[{}, 4], {"Proved", "Proved", "Proved"}},
+	TestID -> "GCD-divides-its-arguments-and-every-common-divisor-divides-it"
+]
