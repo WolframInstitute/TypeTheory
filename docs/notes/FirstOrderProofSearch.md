@@ -133,7 +133,17 @@ it, with the premises selected for it:
   its equationalization shares an equation with the proof, the Boolean algebra's own equations aside:
   `mortal[socrates]` from `{ForAll[x, Implies[man[x], mortal[x]]], man[socrates], man[plato]}` gives the first two. No
   proof gives `Failure["TFindProof", ...]`, tag `"noproof"`. Predicate goals are equationalized, which suits small
-  theories; the clausal engine reads only TPTP input so far (`bin/FindProof`), and its use from here is on ATP's roadmap.
+  theories but cannot split cases.
+  The clausal engine, as ATP gives it (2026-12-04, thvm dcddd7a9, after 0.2.7):
+  `TFindProof[goal, axioms, "UsedAxioms", Method -> "Clausal", TimeConstraint -> t]` writes the problem as TPTP `fof`
+  and runs FindProof's resolution and superposition as a process; the axioms the TSTP proof cites come back as passed,
+  in their order. It takes the specs `"Status"`, `"UsedAxioms"` and `"TPTP"` or a list of them, and no `ProofObject`
+  (`TFindProof::clausalspec`), so this route has no replay, only the re-proof. It proves the case split
+  equationalization cannot: `r[a]` from `p[x] || q[x]`, `p => r` and `q => r`, citing all three; the syllogism cites
+  the rule and `man[socrates]`, not `man[plato]`; a non-theorem gives the `"noproof"` Failure. It needs a FindProof
+  binary (`THVM_FINDPROOF`, `make wl-findproof` beside the paclet's library, or the `PATH`), which THVMLink bundles per
+  platform only from the release after 0.2.7; without one, `TFindProof::noclausal`. Phase 4 calls `Method -> "Clausal"`
+  where the binary answers and the default method otherwise.
 - **Arithmetic and higher order.** These routes are closed until the prover reads TFA and THF. Then each goes as
   typed TPTP and comes back by the step re-proof below.
 
