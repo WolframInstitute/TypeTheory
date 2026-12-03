@@ -19,6 +19,8 @@ first, by its number of occurrences, as MePo weighs constants by rarity: a goal 
 triggers before the arithmetic laws Plus triggers, which would otherwise fill a bound on the premises. SInE ranks; the
 premises it never reaches follow in the order of the environment, so that a small theory gives all of its premises, as a
 group's inverse law, whose one rare constant the goal of its identity law lacks.
+Selection reads the statement of every constant of the environment: over $premiseScanLimit constants, as in a lazy archive
+of a large library, which it would decode whole, only named premises are taken.
 
 THVMLink is no dependency of this paclet. It is looked for on first use, loaded with the context path restored, and
 called by its full name; a version before $minimumTHVMLinkVersion can state its axioms wrongly, and Windows has no
@@ -37,6 +39,7 @@ PackageExported[TypeTheoryFindProof]
 (*PackageScoped*)
 
 
+PackageScoped[$premiseScanLimit]
 PackageScoped[equationalProver]
 PackageScoped[premiseName]
 PackageScoped[selectedPremises]
@@ -53,6 +56,9 @@ the theorems and axioms there, the proof checked by the kernel; or a Failure.\n\
 TypeTheoryFindProof[statement, environment] proves statement in environment, a TypeTheoryEnvironment or the name of a library.\n\
 Options: Method -> Automatic (TFindProof where THVMLink 0.2.7 or later loads, else FindEquationalProof), \"TFindProof\" or \"FindEquationalProof\"; \
 TimeConstraint -> 30, the prover's seconds; \"Premises\" -> Automatic (selected by SInE), All or {name, ...}; \"MaxPremises\" -> 16, the most premises selected."
+
+$premiseScanLimit::usage = "$premiseScanLimit is the most constants an environment may have for premises \"Premises\" -> Automatic or All to be selected in it, \
+since selecting reads the statement of every constant: a lazy archive of a large library would be decoded whole. Named premises are read alone."
 
 equationalProver::usage = "equationalProver[method, seconds] gives the prover <|\"Name\", \"Function\", \"TimeConstraint\"|> that equationalProof calls: TFindProof where \
 method is Automatic or \"TFindProof\" and THVMLink loads, FindEquationalProof otherwise or where method is \"FindEquationalProof\"."
@@ -84,6 +90,8 @@ SetAttributes[TypeTheoryFindProof, HoldFirst]
 
 $minimumTHVMLinkVersion = "0.2.7"
 $premiseTolerance = 1.5
+
+$premiseScanLimit = 20000
 
 TypeTheoryFindProof[statement_, options : OptionsPattern[]] /; statementQ[Unevaluated[statement]] :=
 	catchKernelFailure[foundProof[HoldComplete[statement], Automatic, {options}]]

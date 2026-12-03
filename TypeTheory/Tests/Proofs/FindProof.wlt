@@ -176,3 +176,29 @@ VerificationTest[
 	},
 	TestID -> "FindProof-SInE-ranks-by-rarity"
 ]
+
+(* Selection reads every constant's statement, so over $premiseScanLimit constants, as in a lazy archive of a large
+   library, Automatic and All are refused before any is read; named premises still prove. The limit is lowered below
+   the integers' constants here *)
+VerificationTest[
+	Block[{WolframInstitute`TypeTheory`PackageScope`$premiseScanLimit = 100},
+		{
+			Replace[
+				TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)], "Integers"],
+				{failure : Failure[tag_, _] :> {tag, StringContainsQ[failure["Message"], "more than the 100"]}, other_ :> other}
+			],
+			Replace[
+				TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)], "Integers", "Premises" -> All],
+				{Failure[tag_, _] :> tag, other_ :> other}
+			],
+			TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)], "Integers",
+				"Premises" -> {"integerAdditionCommutativity", "integerAdditionAssociativity"}]["Proof"]["Goals"]
+		}
+	],
+	{
+		{"TooManyConstants", True},
+		"TooManyConstants",
+		{}
+	},
+	TestID -> "FindProof-large-environments-take-named-premises"
+]

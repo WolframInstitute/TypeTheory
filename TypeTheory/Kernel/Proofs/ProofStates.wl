@@ -2066,7 +2066,7 @@ equationalGoalProof[data_, goal_, premises_, prover_Association, premiseCount_] 
 (* {{HoldComplete[name], binderCount}, ...}: the premises, theorems and axioms of the environment at no universe levels,
    each an equation of the type for all values of its binderCount variables; the standard axioms are no premises *)
 equationalPremises[data_, goal_, type_, sides_List, Automatic, count_Integer] := Module[
-	{candidates = equationalCandidates[data["Environment"], type], selected},
+	{candidates = equationalCandidates[data, goal, type], selected},
 	selected = selectedPremises[
 		Association[KeyValueMap[Function[{name, binders}, name -> termConstants[constantStatementRecord[data["Environment"], name]["Type"]]], candidates]],
 		termConstants[sides],
@@ -2075,7 +2075,7 @@ equationalPremises[data_, goal_, type_, sides_List, Automatic, count_Integer] :=
 	recordEquationalReport["Premises" -> selected];
 	Function[name, {name, candidates[name]}] /@ selected
 ]
-equationalPremises[data_, goal_, type_, _, All, _] := With[{candidates = equationalCandidates[data["Environment"], type]},
+equationalPremises[data_, goal_, type_, _, All, _] := With[{candidates = equationalCandidates[data, goal, type]},
 	recordEquationalReport["Premises" -> Keys[candidates]];
 	KeyValueMap[List, candidates]
 ]
@@ -2085,9 +2085,15 @@ equationalPremises[data_, goal_, type_, _, names_List, _] := (
 		"`2` is no theorem or axiom of the environment that is an equation of the type of the goal `1` for all values of its variables.", data, goal, {premiseName[name]}]]}] /@ names
 )
 
-equationalCandidates[environment_, type_] := Association[
-	Function[name, Replace[premiseBinders[environment, type, name], {count_Integer :> name -> count, None :> Nothing}]] /@
-		DeleteCases[environmentNames[environment], Alternatives @@ $standardAxiomNames]
+equationalCandidates[data_, goal_, type_] := With[{environment = data["Environment"]},
+	If[ environmentCount[environment] > $premiseScanLimit,
+		tacticFailure["TooManyConstants", "The environment has `2` constants, more than the `3` whose statements premise selection reads, so it does not select \
+premises for the goal `1`: name them, as \"Premises\" -> {name, ...}.", data, goal, {environmentCount[environment], $premiseScanLimit}],
+		Association[
+			Function[name, Replace[premiseBinders[environment, type, name], {count_Integer :> name -> count, None :> Nothing}]] /@
+				DeleteCases[environmentNames[environment], Alternatives @@ $standardAxiomNames]
+		]
+	]
 ]
 
 premiseBinders[environment_, type_, name_HoldComplete] := If[ constantDeclaredQ[environment, name],
