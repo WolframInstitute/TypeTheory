@@ -29,6 +29,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient $q$ of $n = s q + r$, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
 - A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, $x \le y$ or $x < y$, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at $k + 1$.
 - A definition that recurses on a natural number and that no theorem of the environment is about, as a sum that [TypeTheoryFormalize]() reads from [Sum](), gives its equations, <code>*c*[*x*, 0] == *z*</code> and <code>*c*[*x*, *m* + 1] == *s*[*m*, *c*[*x*, *m*]]</code>, read off by unfolding the definition and proved by computation: the search has them as theorems, and the proof it finds has their proofs in their place, checked again in the environment. A definition from the *k* values before, as the Fibonacci numbers, gives its values at $0, \ldots, k - 1$ and its recurrence, <code>*c*[*m* + 2] == *c*[*m* + 1] + *c*[*m*]</code>; where the search with them fails in half of the time, the statement of *n* is proved together with its instances at $n + 1, \ldots, n + k - 1$ by induction, whose step then has the recurrence at hand. Where the definition is of one natural number and computed by a Wolfram Language function, the closed form a polynomial of degree at most 4 fits to its values, or else <code>1 <= *c*[*n*]</code>, is conjectured and proved first, by induction, and the search has it as a theorem too.
+- A definition the user wrote that is by computation a definition the theorems of the environment are about, of the same type, stands for it: [TypeTheoryDetermine]() proves the proposition with that definition's name in its place and gives the proof of *proposition*, checked by the kernel, since the two are equal by computation. Euclid's algorithm, `f[a_, 0] := a; f[a_, b_] := f[b, Mod[a, b]]`, which [TypeTheoryFormalize]() reads through fuel, is the [GCD]() of `"NumberTheory"`, and a factorial by its recursion is its [Factorial]().
 - A natural number is split into its cases $0$ and $q + 1$ where a definition or a power recurses on it, where it is the divisor of [Mod](), [Quotient]() or [Divisible](), whose theorems assume $1 \le s$, or where the target compares it with $0$. A predicate whose definition is an equation or an inequality, as <code>[Divisible]()[*n*, *m*]</code>, which is <code>[Mod]()[*n*, *m*] == 0</code>, is unfolded where the theorems do not meet it as written.
 - An [If]() whose condition the proposition leaves open, as <code>[If]()[x <= 3, x, 3]</code> in the definition that [TypeTheoryFormalize]() reads from `If[x <= 3, x, 3]`, computes to neither branch, so the proposition is split into two cases by the decision of the condition. The definition whose body holds the [If](), as its value or inside arithmetic as in `1 + If[x <= 3, x, 3]`, is unfolded first. Each case has the condition or its negation as a hypothesis and the [If]() as the branch it takes, and a case with another such [If]() is split again. A hypothesis that denies an order, $\lnot (a \le b)$ or $\lnot (a < b)$, is used as the reverse order, $b < a$ or $b \le a$, by the totality of the order, $m \le n \lor n < m$, and the arithmetic then uses it: the prelude's `"lessEqualTotality"` for natural numbers, and `"integerLessEqualTotality"` for the integers of `"NumberTheory"`. A case whose hypotheses contradict one another, as $-x < 0$ and $x < 0$ where both [If]()s of `absoluteValue[-x] == absoluteValue[x]` take their second branch, is proved from the contradiction that the arithmetic of the orders finds. An equation under orders is proved as its two orders, $a \le b$ and $b \le a$, by the antisymmetry of the order: the prelude's `"lessEqualAntisymmetry"` for natural numbers, `"integerLessEqualAntisymmetry"` for the integers of `"NumberTheory"` and `"rationalLessEqualAntisymmetry"` for the rationals, so that $-x = x$ where $0 \le -x$ and $0 \le x$.
 - A variable of a subtype, as `m` of <code>[Typed]()[m, [Subtype]()[k |-> k > 0]]</code>, which [TypeTheoryFormalize]() reads from `m_Integer?Positive`, is a natural number with its condition as a hypothesis: the proof takes the variable apart into its element and the proof of the condition, and the search of instances tries the elements that meet the condition, a counterexample giving the element.
@@ -321,6 +322,42 @@ TypeTheoryDetermine[ForAll[{n}, fibonacciTerm[n + 1] <= 2^n], TimeConstraint -> 
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ fibonacciTerm[n + 1] ≤ 2^n, "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+Set the prelude back as the default:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+Euclid's algorithm, as Wolfram Language code:
+
+```wl
+gcdByEuclid[a_, 0] := a;
+gcdByEuclid[a_, b_] := gcdByEuclid[b, Mod[a, b]];
+SetTypeTheoryEnvironment[TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[gcdByEuclid, "NumberTheory"]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+[TypeTheoryFormalize]() reads it through fuel, a recursion on a count of steps, which is by computation the [GCD]() of `"NumberTheory"`. No theorem is about `gcdByEuclid`, so [TypeTheoryDetermine]() proves a statement about it with [GCD]() in its place, where the theorems of `"NumberTheory"` apply: here, that it divides $a$:
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[a, Naturals], Typed[b, Naturals]}, Divisible[a, gcdByEuclid[a, b]]], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ Divisible[a, gcdByEuclid[a, b]], "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
+
+and that every common divisor of $a$ and $b$ divides it:
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[a, Naturals], Typed[b, Naturals], Typed[d, Naturals]}, Divisible[a, d] && Divisible[b, d] \[Implies] Divisible[gcdByEuclid[a, b], d]], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_d∶ℕ Divisible[a, d] ∧ Divisible[b, d] ⇒ Divisible[gcdByEuclid[a, b], d], "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
 Set the prelude back as the default:
 

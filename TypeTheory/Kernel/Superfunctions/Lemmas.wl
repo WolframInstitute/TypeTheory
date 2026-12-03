@@ -18,6 +18,7 @@ PackageScoped[definitionEquationTheorems]
 PackageScoped[conjecturedTheorems]
 PackageScoped[statementConjectures]
 PackageScoped[restatedProof]
+PackageScoped[environmentDefinitionQ]
 PackageScoped[environmentLemmas]
 PackageScoped[goalCandidates]
 PackageScoped[instanceOf]
@@ -30,6 +31,8 @@ PackageScoped[numericOperationHeadQ]
 PackageScoped[$saturationLocalLemmas]
 PackageScoped[$triggerEnvironment]
 PackageScoped[triggerHeadQ]
+PackageScoped[unnamedBinders]
+PackageScoped[userSymbolQ]
 
 
 (* ::Section:: *)
@@ -44,6 +47,7 @@ conjecturedTheorems::usage = "conjecturedTheorems[environment, conjectures, prov
 statementConjectures::usage = "statementConjectures[environment, statement] gives {name, {conjecture, case}} for each definition of one natural number that statement applies, that recurses and that a Wolfram Language function computes: the closed form a polynomial fits to its values, d c[n] == P[n], case \"ClosedForm\", or else 1 <= c[n] where every value is at least 1, case \"Positive\"."
 definitionEquationTheorems::usage = "definitionEquationTheorems[environment, statement] gives, for each definition c that statement applies and that recurses on a natural number argument, its equations c[..., 0, ...] == z and c[..., m + 1, ...] == s[m, c[..., m, ...]] as <|\"Name\" -> HoldComplete[name], \"Declaration\" -> TypeTheoryTheorem[name, proof], \"Term\" -> term|>, each proved by computation and checked by the kernel, under a name the environment does not declare; for a recursion on the k values before, as the Fibonacci numbers, the values at 0, ..., k - 1 and c[..., m + k, ...] == s[c[..., m, ...], ..., c[..., m + k - 1, ...]], whose record has \"Order\" -> k."
 restatedProof::usage = "restatedProof[environment, statement, term] gives the TypeTheoryProof of statement by the proof term term, checked by the kernel, or a Failure."
+environmentDefinitionQ::usage = "environmentDefinitionQ[environment, name] gives True if name is a definition of environment that is no coercion, remembered for each environment and name."
 environmentLemmas::usage = "environmentLemmas[environment] gives the shapes of the environment's theorems that the saturation uses, <|\"Name\", \"Variables\", \"Slots\", \"Premises\", \"Conclusion\", \"Patterns\", \"Rewrites\", ...|>, and of $localLemmas, computed once for each environment."
 goalCandidates::usage = "goalCandidates[environment, context, target, premises] gives the terms of a goal an unknown of a backward instance may stand for, six at most: the sums of a variable and a number in target, then its natural variables.\n\
 goalCandidates[environment, context, target] takes no premises."
@@ -57,6 +61,8 @@ numericOperationHeadQ::usage = "numericOperationHeadQ[name] gives True if name i
 $saturationLocalLemmas::usage = "$saturationLocalLemmas is True where the hypotheses that are implications or universal statements are used as theorems; False in the provers' early saturation."
 $triggerEnvironment::usage = "$triggerEnvironment is the environment the saturation works in, whose definitions named by strings are heads that find lemmas, or None."
 triggerHeadQ::usage = "triggerHeadQ[head] gives True if the core constant head finds lemmas: not one of $arithmeticHeads, and where named by a string, a definition of $triggerEnvironment."
+unnamedBinders::usage = "unnamedBinders[type] gives the core type with the names of its binders dropped, so that two statements that differ only in them are the same."
+userSymbolQ::usage = "userSymbolQ[name] gives True if name is HoldComplete of a symbol outside System`, a function the user wrote."
 
 
 (* ::Section:: *)

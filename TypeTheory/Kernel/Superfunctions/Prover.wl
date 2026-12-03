@@ -370,6 +370,62 @@ termProof[environment_, coreStatement_, universeParameters_List, term_] := With[
 	verifyProofInKernel[environment, coreStatement, universeParameters, proofState @ solveGoal[state, First[state["Goals"]], term, {}]]
 ]
 
+(* Synonyms. A definition the user wrote, a Wolfram Language function TypeTheoryFormalize read, may be by computation a
+   definition of the environment's vocabulary, which its theorems are about: Euclid's algorithm read through fuel is
+   "NumberTheory"'s GCD, each the recursion of "gcdFuel" at b + 1, and so is Divisible[a, euclidean[a, b]] the
+   Divisible[a, GCD[a, b]] of "gcdDividesFirst". The rules that put the vocabulary's name in place of each such
+   definition the statement applies; the two statements are equal by computation, so a proof of one is the other's. *)
+librarySynonyms[environment_, coreStatement_] := Map[
+	Function[name, constantReference[name, {}] -> constantReference[librarySynonym[environment, name], {}]],
+	Select[
+		DeleteDuplicates[Cases[coreStatement, constantReference[name_HoldComplete, {}] :> name, {0, Infinity}]],
+		Function[name, userSymbolQ[name] && environmentDefinitionQ[environment, name] && librarySynonym[environment, name] =!= None]
+	]
+]
+
+(* the definition of the vocabulary of the same type that the definition is equal to by computation, or None; remembered
+   for each environment and name, each comparison given two seconds *)
+$librarySynonyms = <||>
+
+librarySynonym[environment_, name_HoldComplete] := Lookup[$librarySynonyms, Key[{environment, name}], With[
+	{synonym = With[{type = constantTypeOf[environment, name]},
+		SelectFirst[
+			libraryVocabulary[environment],
+			Function[other, type =!= None && constantTypeOf[environment, other] === type && TrueQ[Quiet[TimeConstrained[
+				withKernelCaches[definitionallyEqualQ[environment, <||>, constantReference[name, {}], constantReference[other, {}]]],
+				2,
+				False
+			]]]],
+			None
+		]
+	]},
+	$librarySynonyms = Append[If[Length[$librarySynonyms] > 2000, <||>, $librarySynonyms], {environment, name} -> synonym];
+	synonym
+]]
+
+(* a constant's type with its binders unnamed, or None *)
+constantTypeOf[environment_, name_HoldComplete] := Replace[Quiet[catchKernelFailure[constantStatementRecord[environment, name]]], {
+	record_Association :> unnamedBinders[record["Type"]],
+	_ -> None
+}]
+
+(* The vocabulary: the definitions the environment's theorems are about, named by a System symbol or a string, no
+   arithmetic, as Divisible, GCD and Factorial in "NumberTheory"; remembered for each environment *)
+$libraryVocabularies = <||>
+
+libraryVocabulary[environment_] := Lookup[$libraryVocabularies, Key[environment], With[
+	{names = Select[
+		DeleteDuplicates[Cases[
+			Map[Function[lemma, {lemma["Premises"], lemma["Conclusion"]}], Block[{$triggerEnvironment = environment, $localLemmas = {}}, environmentLemmas[environment]]],
+			constantReference[name_HoldComplete, {}] :> name,
+			{0, Infinity}
+		]],
+		Function[name, ! userSymbolQ[name] && ! MemberQ[$arithmeticHeads, name] && environmentDefinitionQ[environment, name]]
+	]},
+	$libraryVocabularies = Append[Take[$libraryVocabularies, -Min[15, Length[$libraryVocabularies]]], environment -> names];
+	names
+]]
+
 (* The statement split on the decision of an If whose condition it leaves open, as clampAtThree[x] <= 3 is where
    clampAtThree[x] := If[x <= 3, x, 3]. Each If[c, a, b] of the decision d that elaboration found for c is b where Not[c]
    holds and a where c does, and the whole prover proves each case, the first in half of the time. An application of a
@@ -753,12 +809,23 @@ $predicatesUnfolded = False
    declare them. Read once for the whole search, its nested searches included. *)
 $definitionEquationsRead = False
 
-enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLimit_ : 5] /; ! $definitionEquationsRead := Block[{$definitionEquationsRead = True},
-	With[{equations = definitionEquationTheorems[environment, coreStatement]},
-		With[{extended = If[ equations === {}, None, Quiet[TypeTheoryEnvironment[environment, Map[Function[equation, equation["Declaration"]], equations]]]]},
-			If[ ! environmentQ[extended],
-				enhancedProveCore[environment, coreStatement, universeParameters, timeLimit],
-				lemmasFirstProof[environment, extended, coreStatement, universeParameters, equations, AbsoluteTime[] + timeLimit]
+enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLimit_ : 5] /; ! $definitionEquationsRead := With[
+	(* first the statement with the vocabulary's names in place of the user's definitions equal to them by computation,
+	   whose search enters here again and finds no synonym *)
+	{synonyms = Quiet[catchKernelFailure[librarySynonyms[environment, coreStatement]]]},
+	If[ ListQ[synonyms] && synonyms =!= {},
+		Replace[
+			enhancedProveCore[environment, ReplaceAll[coreStatement, synonyms], universeParameters, timeLimit],
+			proof_TypeTheoryProof :> convertedProof[environment, coreStatement, universeParameters, proof]
+		],
+		Block[{$definitionEquationsRead = True},
+			With[{equations = definitionEquationTheorems[environment, coreStatement]},
+				With[{extended = If[ equations === {}, None, Quiet[TypeTheoryEnvironment[environment, Map[Function[equation, equation["Declaration"]], equations]]]]},
+					If[ ! environmentQ[extended],
+						enhancedProveCore[environment, coreStatement, universeParameters, timeLimit],
+						lemmasFirstProof[environment, extended, coreStatement, universeParameters, equations, AbsoluteTime[] + timeLimit]
+					]
+				]
 			]
 		]
 	]

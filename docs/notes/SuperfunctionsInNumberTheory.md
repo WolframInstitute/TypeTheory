@@ -863,3 +863,17 @@ strong induction on `b` a textbook takes: `"gcdFuelDivides"` (a conjunction, whi
 successor. The library states the conclusions one by one, `"gcdDividesFirst"` and `"gcdDividesSecond"`: the
 prover finds a theorem backward by its conclusion as a whole, so `Divisible[a, GCD[a, b]]` was undetermined in 29 s
 with the conjunction alone and is proved with its own theorem.
+
+Stage 6 for Euclid's algorithm, by computation. `gcd[a_, 0] := a; gcd[a_, b_] := gcd[b, Mod[a, b]]`, read through fuel,
+and `gcdByIf[a_Integer?NonNegative, b_Integer?NonNegative] := If[b == 0, a, gcdByIf[b, Mod[a, b]]]` are each the recursor at `b + 1` with the step of
+`"gcdFuel"`, so `gcd[a, b] == GCD[a, b]` is `"Reflexivity"`: the theorem that identifies the algorithm with its
+meaning holds by computation, and `TypeTheoryDetermine` proves it in 0.4 s. The prover's lemmas meet the names in a
+theorem's conclusion, though, so `Divisible[a, gcd[a, b]]` found no theorem. Synonyms (`librarySynonyms` in
+`Superfunctions/Prover.wl`): at the top of a search, each definition of a user symbol that the statement applies is
+compared by `definitionallyEqualQ` with the definitions of the same type that the environment's theorems are about,
+named by a System symbol or a string (`libraryVocabulary`), and the statement is proved with the first equal one in its
+place; the proof is the original's by conversion (`convertedProof`). On wl-build4 `euclidean` finds `GCD` and
+`myFactorial[0] = 1; myFactorial[n_Integer?NonNegative] := n myFactorial[n - 1]` finds `Factorial`; `Divisible[a,
+euclidean[a, b]]`, the greatest law, the algorithm's step and `Divisible[a b, euclidean[a, b]]` are proved in 0.6 to
+0.7 s each. Repeated squaring is no synonym of `PowerMod`: it reads in the integers and computes otherwise, so its
+identification needs induction on the fuel, the open part of stage 6.

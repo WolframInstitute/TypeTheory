@@ -357,3 +357,37 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Determine-splits-the-outermost-If-first-and-keeps-an-application-that-holds-an-If-folded"
 ]
+
+VerificationTest[
+	(* Euclid's algorithm read through fuel is by computation the GCD of "NumberTheory", and a factorial by its recursion
+	   is Factorial: a statement about either is proved with the library's name in its place, where the library's
+	   theorems meet it, as "gcdDividesFirst" meets Divisible[a, euclideanOf[a, b]] *)
+	Block[{euclideanOf, factorialByRecursion},
+		euclideanOf[a_, 0] := a;
+		euclideanOf[a_, b_] := euclideanOf[b, Mod[a, b]];
+		factorialByRecursion[0] = 1;
+		factorialByRecursion[n_Integer?NonNegative] := n factorialByRecursion[n - 1];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[euclideanOf, "NumberTheory"], TypeTheoryFormalize[factorialByRecursion, "NumberTheory"]]]},
+				Map[
+					Function[{result}, {result["Status"], theoremAcceptedQ[First[result["Proof"]]["Environment"], result["Proof"]]}],
+					{
+						TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, euclideanOf[a, b] == GCD[a, b]], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Divisible[a, euclideanOf[a, b]]], read, TimeConstraint -> 30, ProgressReporting -> False],
+						TypeTheoryDetermine[
+							ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[d, NonNegativeIntegers]}, Implies[Divisible[a, d] && Divisible[b, d], Divisible[euclideanOf[a, b], d]]],
+							read,
+							TimeConstraint -> 30,
+							ProgressReporting -> False
+						],
+						TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, factorialByRecursion[n + 1] == (n + 1) Factorial[n]], read, TimeConstraint -> 30, ProgressReporting -> False]
+					}
+				]
+			]
+		]
+	],
+	True | {{"Proved", True}, {"Proved", True}, {"Proved", True}, {"Proved", True}},
+	SameTest -> MatchQ,
+	TestID -> "Determine-proves-a-statement-about-a-definition-equal-to-the-library's-with-the-library's-name"
+]
