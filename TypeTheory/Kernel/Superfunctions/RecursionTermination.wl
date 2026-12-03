@@ -9,7 +9,8 @@ depends on stay natural numbers, is stated over the natural numbers, or over the
 those arguments integers, and proved by TypeTheoryDetermine. A condition whose reading in those numbers may differ from
 Wolfram's, as a subtraction of natural numbers, which stops at 0, is left out of the hypotheses, which only makes an
 obligation stronger. Euclid's algorithm decreases its second argument, Mod[a, b] < b where b != 0, and repeated
-squaring its exponent.
+squaring its exponent. For the reading through fuel, callsWithinBounds proves in the same way that every call keeps
+its arguments at the bounds from below that the patterns set, as n_Integer?Positive sets 1.
 *)
 
 
@@ -19,6 +20,7 @@ squaring its exponent.
 
 PackageScoped[decreasingArgumentTermination]
 PackageScoped[decreasingArgument]
+PackageScoped[callsWithinBounds]
 
 
 (* ::Section:: *)
@@ -27,6 +29,7 @@ PackageScoped[decreasingArgument]
 
 decreasingArgumentTermination::usage = "decreasingArgumentTermination[HoldComplete[f], definitions, environment] gives the termination result of f's definitions by an argument, a natural number, that every call of f in them decreases, each decrease proved by TypeTheoryDetermine in environment, or None."
 decreasingArgument::usage = "decreasingArgument[HoldComplete[f], definitions, environment, modes] gives the analysis of decreasingArgumentTermination, <|\"Result\" -> result, \"Clauses\" -> clauses, \"Measure\" -> position, \"Positions\" -> positions, \"Mode\" -> mode|>, the positions modeled in the first of modes, \"Integers\" or \"Naturals\", that proves the decrease, or None."
+callsWithinBounds::usage = "callsWithinBounds[analysis, bounds, positions, environment] gives True where every call of the recursion that analysis, from decreasingArgument, takes apart keeps its argument at each position of bounds, an Association of positions to integers, at least the position's bound: under the call's hypotheses, with the names at positions natural numbers, each such obligation is refuted by no sample and proved by TypeTheoryDetermine in environment; False otherwise."
 
 
 (* ::Section:: *)
@@ -387,6 +390,100 @@ callObligations[call_Association, base_List, caller_HoldComplete, measure_Intege
 			]
 	]
 ]
+
+(* Whether every call stays where the clauses take their arguments, as far as bounds from below say it: oddPart[n_Integer?Positive]
+   := If[OddQ[n], n, oddPart[Quotient[n, 2]]] calls itself at Quotient[n, 2], at least 1 where n is at least 1 and not
+   odd. The hypotheses are those of the decrease, the clause's tests and condition, the negation of each clause before
+   it and the conditions of the call, the names at positions natural numbers; each obligation, that the argument is at
+   least its bound and, as for the decrease, that its subtraction does not stop at 0 and its divisors are at least 1, is
+   refuted by no sample and proved. A call the bounds do not hold of would leave Wolfram's value unevaluated, where a
+   reading that takes the bounds for the domain would give a value. False where an argument cannot be stated. *)
+callsWithinBounds[analysis_Association, bounds_Association, positions_List, environment_] := With[
+	{
+		obligations = Map[
+			Function[clause, boundObligations[clause, Take[analysis["Clauses"], clause["Index"] - 1], bounds, positions]],
+			Select[analysis["Clauses"], Function[clause, clause["Calls"] =!= {}]]
+		],
+		resolved = If[environment === Automatic, TypeTheoryEnvironment["NumberTheory"], resolveEnvironmentArg[environment]]
+	},
+	And[
+		! MemberQ[obligations, $Failed],
+		! FailureQ[resolved],
+		! AnyTrue[Catenate[obligations], Function[obligation, refutedObligationQ[obligation, "Naturals"]]],
+		provedObligations[Catenate[obligations], "Naturals", resolved] =!= $Failed
+	]
+]
+
+boundObligations[clause_Association, before_List, bounds_Association, positions_List] := With[
+	{variables = DeleteCases[Map[Function[position, clause["Patterns"][position]["Name"]], positions], None]},
+	With[
+		{
+			base = Join[
+				Catenate[Map[Function[position, testHypotheses[clause["Patterns"][position], variables, "Naturals"]], positions]],
+				If[clause["Condition"] === None, {}, hypothesesOf[clause["Condition"], variables, "Naturals"]],
+				Catenate[Map[Function[earlier, exclusionHypotheses[earlier, clause, positions, variables, "Naturals"]], before]]
+			]
+		},
+		joinedCalls[Map[Function[call, callBoundObligations[call, base, bounds, variables]], clause["Calls"]]]
+	]
+]
+
+callBoundObligations[call_Association, base_List, bounds_Association, variables_List] := With[
+	{
+		hypotheses = strengthenedHypotheses[DeleteDuplicates[Join[base, Catenate[Map[Function[condition, hypothesesOf[condition, variables, "Naturals"]], call["Path"]]]]]],
+		arguments = AssociationMap[Function[position, callArgument[call["Arguments"][position], variables, "Naturals"]], Keys[bounds]]
+	},
+	Which[
+		MemberQ[arguments, None],
+			$Failed,
+
+		MemberQ[hypotheses, HoldComplete[False]],
+			{},
+
+		True,
+			Map[
+				Function[conclusion, <|
+					"Variables" -> Select[variables, Function[variable, ! FreeQ[{hypotheses, conclusion}, Replace[variable, HoldComplete[name_] :> HoldPattern[name]]]]],
+					"Hypotheses" -> hypotheses,
+					"Conclusion" -> conclusion
+				|>],
+				DeleteCases[
+					DeleteDuplicates[Join[
+						KeyValueMap[Function[{position, bound}, boundConclusion[arguments[position], bound]], bounds],
+						Catenate[Map[naturalConclusions, Values[arguments]]]
+					]],
+					Alternatives @@ Append[hypotheses, HoldComplete[True]]
+				]
+			]
+	]
+]
+
+(* The hypotheses with each pair b <= x and x != b, of an integer b, as b + 1 <= x, until no pair is left: the clause
+   before n_Integer?Positive that takes 1 leaves 1 <= n and n != 1, which are 2 <= n, and TypeTheoryDetermine proves an
+   obligation from the one inequality in a third of the time it takes for the two *)
+strengthenedHypotheses[hypotheses_List] := FixedPoint[strengthenedOnce, hypotheses]
+
+strengthenedOnce[hypotheses_List] := Replace[
+	FirstCase[
+		hypotheses,
+		lower : HoldComplete[LessEqual[bound_Integer, x_]] /; MemberQ[hypotheses, HoldComplete[Unequal[x, bound] | Unequal[bound, x]]] :> {lower, HoldComplete[x], bound},
+		None
+	],
+	{
+		None -> hypotheses,
+		{lower_, HoldComplete[x_], bound_} :> With[{next = bound + 1},
+			Append[DeleteCases[hypotheses, lower | HoldComplete[Unequal[x, bound] | Unequal[bound, x]]], HoldComplete[LessEqual[next, x]]]
+		]
+	}
+]
+
+(* The argument Positive - Negative at least bound: bound + Negative <= Positive, and a quotient by a positive literal
+   k, Quotient[t, k], at least bound where bound k <= t, as the floor of t/k is, which states no quotient *)
+boundConclusion[argument_Association, bound_Integer] := Replace[{argument["Positive"], argument["Negative"]}, {
+	{HoldComplete[Quotient[dividend_, divisor_Integer /; divisor >= 1]], None} :> With[{product = bound divisor}, HoldComplete[product <= dividend]],
+	{HoldComplete[positive_], None} :> HoldComplete[bound <= positive],
+	{HoldComplete[positive_], HoldComplete[negative_]} :> HoldComplete[bound + negative <= positive]
+}]
 
 (* the argument Positive - Negative below the caller's value: Positive < value + Negative, so that no subtraction of
    natural numbers is stated *)

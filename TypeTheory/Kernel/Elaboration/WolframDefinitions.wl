@@ -607,7 +607,7 @@ fuelDeclarations[environment_, held : HoldComplete[symbol_Symbol], type_] := Blo
 			Quiet[decreasingArgument[held, idiomsRewritten[definitionStatements[symbol]], environment, {"Naturals"}]]
 		],
 		{
-			analysis_Association :> Replace[fuelStatements[held, analysis], {
+			analysis_Association :> Replace[fuelStatements[held, analysis, environment], {
 				{fuel_HoldComplete, statements_List} :> fuelDefinitions[environment, held, type, fuel, statements, analysis["Measure"]],
 				_ -> None
 			}],
@@ -631,7 +631,7 @@ $fuelAnalysisTime = 15
    test NonNegative or Positive, which the natural numbers would narrow, as stepTwo[x_Integer, n_Integer] takes n
    below 0, a clause tests a head the fuel's pattern does not, no clause matches every argument, or every value calls.
    A difference in the chain is read as any other, in the integers where it may be negative *)
-fuelStatements[held_HoldComplete, analysis_Association] := With[{names = fuelNames[analysis["Clauses"]], fuel = fuelSymbol[]},
+fuelStatements[held_HoldComplete, analysis_Association, environment_] := With[{names = fuelNames[analysis["Clauses"]], fuel = fuelSymbol[]},
 	If[ MemberQ[names, None] || ! DuplicateFreeQ[names] || integerMeasureQ[analysis],
 		None,
 		With[
@@ -648,7 +648,7 @@ fuelStatements[held_HoldComplete, analysis_Association] := With[{names = fuelNam
 			With[{cases = Map[Function[clause, fuelCase[clause, names, naturals, integers, held, fuel]], analysis["Clauses"]]},
 				If[ MemberQ[cases, $Failed],
 					None,
-					With[{covering = coveringCases[cases, names, naturals, integers, fuel]},
+					With[{covering = coveringCases[cases, names, naturals, integers, fuel, analysis, environment]},
 						fuelStatementsOf[fuel, MapThread[fuelPattern, {names, naturals, integers}], Take[covering, First[FirstPosition[covering, case_ /; case["Condition"] === None, {0}, {1}]]]]
 					]
 				]
@@ -669,17 +669,48 @@ naturalPatternQ[pattern_Association] := Or[
    argument the fuel's patterns take: the last is never taken, so its value is any value of the chain that does not
    call the fuel, a number or a name first, and each case keeps its condition, under which its body is read, as the
    n - 1 of Pascal's rule under Positive[n] && Positive[k]. digitSum[0] = 0; digitSum[n_Integer?Positive] := ... has
-   the conditions n == 0 and Positive[n], which cover the natural numbers. The cases as they are otherwise. *)
-coveringCases[cases_List, names_List, naturals_List, integers_List, fuel_HoldComplete] := With[
+   the conditions n == 0 and Positive[n], which cover the natural numbers. Where they cover only the arguments the
+   patterns bound from below, a literal by itself and n_Integer?Positive by 1, and every call keeps its arguments there,
+   as callsWithinBounds proves, the last case too is never taken from an argument a clause takes: oddPart[n_Integer?Positive]
+   := If[OddQ[n], n, oddPart[Quotient[n, 2]]] calls itself at Quotient[n, 2], at least 1. Its value at an argument no
+   clause takes, as oddPart[0], which Wolfram leaves unevaluated, is that case's, as a single definition's value is its
+   body outside its conditions. The cases as they are otherwise. *)
+coveringCases[cases_List, names_List, naturals_List, integers_List, fuel_HoldComplete, analysis_Association, environment_] := With[
 	{base = With[{leaves = Select[Catenate[Map[Function[case, bodyLeaves[case["Body"]]], cases]], Function[leaf, fuelFreeQ[leaf, fuel]]]},
 		FirstCase[leaves, HoldComplete[_Integer | _Symbol], FirstCase[leaves, _HoldComplete, None]]
 	]},
 	If[
 		cases === {} || base === None || AnyTrue[cases, Function[case, case["Condition"] === None]] ||
-			! conditionsCoverQ[Map[Function[case, case["Condition"]], cases], names, naturals, integers],
+			! casesCoverQ[Map[Function[case, case["Condition"]], cases], names, naturals, integers, analysis, environment],
 		cases,
 		Append[cases, <|"Condition" -> None, "Body" -> base|>]
 	]
+]
+
+(* whether the conditions cover every argument of the fuel's patterns, or every one at the bounds from below the
+   clauses' patterns set at natural positions, each call keeping its arguments at those bounds *)
+casesCoverQ[conditions_List, names_List, naturals_List, integers_List, analysis_Association, environment_] := Or[
+	conditionsCoverQ[conditions, names, naturals, integers, ConstantArray[0, Length[names]]],
+	With[
+		{bounds = MapThread[
+			Function[{natural, position}, If[natural, Min[Map[Function[clause, patternLowerBound[clause["Patterns"][position]]], analysis["Clauses"]]], 0]],
+			{naturals, Range[Length[names]]}
+		]},
+		And[
+			Max[bounds] >= 1,
+			conditionsCoverQ[conditions, names, naturals, integers, bounds],
+			Quiet[Block[{$superfunctionDeadline = Min[$superfunctionDeadline, AbsoluteTime[] + $fuelAnalysisTime]},
+				callsWithinBounds[analysis, Association[Select[Thread[Range[Length[names]] -> bounds], Function[rule, Last[rule] >= 1]]], Pick[Range[Length[names]], naturals], environment]
+			]]
+		]
+	]
+]
+
+(* the least argument a pattern takes at a natural position: its literal, 1 for the test Positive, and 0 otherwise *)
+patternLowerBound[pattern_Association] := Which[
+	IntegerQ[pattern["Literal"]], pattern["Literal"],
+	pattern["Test"] === HoldComplete[Positive], 1,
+	True, 0
 ]
 
 (* Whether the disjunction of the held conditions holds of every natural number at a natural position and every integer
@@ -688,7 +719,7 @@ coveringCases[cases_List, names_List, naturals_List, integers_List, fuel_HoldCom
    other, for a condition on a position of neither, or where Resolve takes over a second. The positions are renamed to
    symbols of their own and the conditions checked to hold nothing else before anything of them evaluates, so that a
    value a name has in the session plays no part. *)
-conditionsCoverQ[conditions_List, names_List, naturals_List, integers_List] := With[
+conditionsCoverQ[conditions_List, names_List, naturals_List, integers_List, bounds_List] := With[
 	{variables = Table[Unique[coveredArgument], Length[names]], quantified = MapThread[Or, {naturals, integers}]},
 	With[
 		{renamed = ReplaceAll[
@@ -702,7 +733,7 @@ conditionsCoverQ[conditions_List, names_List, naturals_List, integers_List] := W
 				Resolve[
 					ForAll[
 						Evaluate[Pick[variables, quantified]],
-						Implies[And @@ Pick[Map[Function[variable, variable >= 0], variables], naturals], ReleaseHold[ReplaceAll[renamed, $signTests]]]
+						Implies[And @@ Pick[MapThread[Function[{variable, bound}, variable >= bound], {variables, bounds}], naturals], ReleaseHold[ReplaceAll[renamed, $signTests]]]
 					],
 					Integers
 				],

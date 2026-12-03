@@ -968,3 +968,20 @@ read the `Let` that `With` becomes. The Function is built with an inert head for
 nothing on an empty range and bind `s` and `k` lexically, as the `Module` and the `Do` scope them, so the rewriting is
 an equality; the rewritten loop then meets the other idioms in the next round, `k/2` under `EvenQ[k]` becoming
 `Quotient[k, 2]`, and the reading of `Fold` and `Nest` as recursions (`iteration`) does the rest.
+
+Recursions on the positive numbers. `oddPart[n_Integer?Positive] := If[OddQ[n], n, oddPart[Quotient[n, 2]]]` and
+the 2-adic valuation were axioms ("Recursion") although `TypeTheoryTermination` proved them in 2.5 s: the fuel's chain
+needs a last case that is never taken, and `coveringCases` adds it only where the conditions cover every natural
+number, which `Positive[n]` does not at 0. Covering less is safe only where no call leaves what the definitions take:
+`stepDown[n_Integer?Positive] := If[n == 1, 0, 1 + stepDown[n - 2]]` reaches `stepDown[0]`, unevaluated in Wolfram,
+where a catch-all would give a number. So `casesCoverQ` tries the natural numbers first, then the bounds from below
+the clauses' patterns set at natural positions (`patternLowerBound`: a literal, 1 for `Positive`, else 0, the least
+over the clauses), where `conditionsCoverQ` decides the cover from `x >= b`, and `callsWithinBounds`
+(RecursionTermination.wl) proves `b <= argument` at every call under the hypotheses of the decrease, refuted first by
+samples (so `stepDown` fails at `n = 2` before any proof) and proved by `TypeTheoryDetermine` within
+`$fuelAnalysisTime`. Two equivalences shape the obligations first: hypotheses `b <= x` and `x != b` are `b + 1 <= x`
+(`strengthenedHypotheses`), and a conclusion `b <= Quotient[t, k]` of a literal `k >= 1` is `b k <= t`. On wl-build4 at
+0.4 CPUs, `1 <= n && n != 1 => 1 <= Quotient[n, 2]` took 37.9 s and `2 <= n => 1 <= Quotient[n, 2]` 10.9 s, against a
+budget of about 10 s; `binaryLength`'s obligation becomes `2 <= n => 2 <= n`, a hypothesis, and is dropped. The obligation stays out of `TypeTheoryTermination`'s own result, since a call that leaves the
+domain does not stop termination. The value at 0 is then the catch-all's, as a single definition outside its
+conditions has its body's value, the design `singleTranslation` states.

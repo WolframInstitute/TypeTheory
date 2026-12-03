@@ -892,3 +892,38 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "A-loop-that-accumulates-a-local-reads-as-the-Fold-or-Nest-it-computes"
 ]
+
+(* a recursion whose clauses take only the arguments their patterns bound from below, n_Integer?Positive at 1 and a
+   literal by itself, reads through fuel where every call keeps its arguments there: the odd part and the 2-adic
+   valuation call themselves at Quotient[n, 2] where n is even, at least 1, and the binary length from 1 where n is not
+   1; each computes as Wolfram does. stepDown reaches stepDown[0], which no clause takes and Wolfram leaves
+   unevaluated, so it is no definition *)
+VerificationTest[
+	Block[{oddPart, twoAdicValuation, binaryLengthFromOne, stepDown, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		oddPart[n_Integer?Positive] := If[OddQ[n], n, oddPart[Quotient[n, 2]]];
+		twoAdicValuation[n_Integer?Positive] := If[OddQ[n], 0, 1 + twoAdicValuation[Quotient[n, 2]]];
+		binaryLengthFromOne[1] = 1;
+		binaryLengthFromOne[n_Integer?Positive] := 1 + binaryLengthFromOne[Quotient[n, 2]];
+		stepDown[n_Integer?Positive] := If[n == 1, 0, 1 + stepDown[n - 2]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {oddPart, twoAdicValuation, binaryLengthFromOne}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Tuples[{symbols, {1, 6, 7, 12}}],
+								Apply[Function[{function, argument}, With[{value = function[argument]}, First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"]]]
+							]
+						],
+						MatchQ[Last[TypeTheoryFormalize[stepDown, numbers]], _TypeTheoryAxiom]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True}, True, True},
+	SameTest -> MatchQ,
+	TestID -> "A-recursion-whose-calls-stay-at-the-bounds-of-its-patterns-reads-through-fuel"
+]

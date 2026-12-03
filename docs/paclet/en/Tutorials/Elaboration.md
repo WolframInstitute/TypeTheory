@@ -526,6 +526,15 @@ NormalForm[TypeTheoryTerm[digitTotal[1234], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 10 -->
 
+The definitions may take only the positive numbers, where every call keeps its argument positive. The 2-adic valuation, the exponent of 2 in $n$, calls itself at $\lfloor n/2 \rfloor$ where $n$ is even, which is at least 1 there, as the environment proves; $2^3$ divides 24 and $2^4$ does not:
+
+```wl
+twoAdicValuation[n_Integer?Positive] := If[OddQ[n], 0, 1 + twoAdicValuation[Quotient[n, 2]]];
+NormalForm[TypeTheoryTerm[twoAdicValuation[24], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[twoAdicValuation, "NumberTheory"]]]]
+```
+
+<!-- => 3 -->
+
 A sum may run up to the natural number of a positive argument, as the sum of the divisors $\sum_{d \mid n} d$ does. A function of a positive argument passes the argument itself to a function of the same subtype, as the test of a perfect number, whose divisors sum to $2 n$, passes $n$ to the sum:
 
 ```wl
