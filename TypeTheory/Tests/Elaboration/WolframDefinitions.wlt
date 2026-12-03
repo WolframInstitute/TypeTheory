@@ -1142,6 +1142,34 @@ VerificationTest[
 	TestID -> "Whether-a-difference-of-natural-numbers-is-a-square-reads-as-a-quantifier-that-subtracts-nothing"
 ]
 
+(* NestWhile[f, x, test], and the number and the last of the values of NestWhileList[f, x, test], read as the While
+   loops that compute them, through fuel where the value falls at every step: the number of decimal digits, the number
+   of halvings to 1, the remainder by threes and the last value of a halving above 5 compute as Wolfram does *)
+VerificationTest[
+	Block[{decimalLength, halvings, remainderByThrees, lastHalving, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		decimalLength[n_Integer?Positive] := Length[NestWhileList[Quotient[#, 10] &, n, # > 0 &]] - 1;
+		halvings[n_Integer?Positive] := Length[NestWhileList[Quotient[#, 2] &, n, # > 1 &]];
+		remainderByThrees[n_Integer?NonNegative] := NestWhile[# - 3 &, n, # >= 3 &];
+		lastHalving[n_Integer?NonNegative] := Last[NestWhileList[Function[m, Quotient[m, 2]], n, Function[m, m > 5]]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Map[
+				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+					MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+						AllTrue[{1, 2, 7, 10, 64, 99, 1000}, Function[argument, With[{value = symbol[argument]},
+							First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+						]]]
+					]
+				]],
+				{decimalLength, halvings, remainderByThrees, lastHalving}
+			]
+		]
+	],
+	True | {True, True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "NestWhile-and-the-number-and-last-of-the-values-of-NestWhileList-read-as-the-loops-that-compute-them"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of

@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -204,6 +204,7 @@ $idiom = HoldPattern[
 		FromDigits[Reverse[IntegerDigits[_]]] | FromDigits[Reverse[IntegerDigits[_, _Integer]], _Integer] |
 		(IntegerReverse | IntegerLength | IntegerExponent)[_] | (IntegerReverse | IntegerLength | IntegerExponent)[_, _Integer] |
 		Floor[Sqrt[_]] | IntegerQ[Sqrt[_]] |
+		NestWhile[_, _, _] | (Length | Last)[NestWhileList[_, _, _]] |
 		Module[{__}, _CompoundExpression]
 ]
 
@@ -263,6 +264,14 @@ idiomRewritten[HoldComplete[IntegerQ[Sqrt[Plus[terms__]]]], _] := With[
 		subtracted =!= {} && added =!= HoldComplete[] &&
 		naturalExpressionQ[heldSum[added], $naturalNames] && naturalExpressionQ[heldSum[Apply[Join, subtracted]], $naturalNames]
 ]
+(* NestWhile[f, x, test], f applied from x while test holds, and of the list of its values NestWhileList[f, x, test]
+   the number of the values, Length, and the last, Last, as the While loop that steps a local of its own from x, and
+   counts the values from 1 for Length (nestWhileLoop); the reading reads the loop through fuel where a local falls at
+   every step. A function or a test that is no function of one variable stays *)
+idiomRewritten[HoldComplete[NestWhile[function_, initial_, test_] | Last[NestWhileList[function_, initial_, test_]]], _] :=
+	With[{loop = nestWhileLoop["Last", HoldComplete[function], HoldComplete[initial], HoldComplete[test]]}, loop /; loop =!= None]
+idiomRewritten[HoldComplete[Length[NestWhileList[function_, initial_, test_]]], _] :=
+	With[{loop = nestWhileLoop["Length", HoldComplete[function], HoldComplete[initial], HoldComplete[test]]}, loop /; loop =!= None]
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[variable_Symbol | {variable_Symbol}, body_]]]], _] := HoldComplete[Sum[If[body, 1, 0], {variable, bounds}]]
 (* a pure function of #, its slot named by a symbol of its own *)
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[body_]]]], _] := With[{element = Unique[selectedElement]},
@@ -297,6 +306,34 @@ digitReading[held_HoldComplete] := Replace[digitIdiom[held], {
 	{kind_String, digits_HoldComplete} :> Replace[digitsOf[digits], {{number_HoldComplete, base_Integer} :> digitLoop[kind, number, base], _ -> None}],
 	_ -> None
 }]
+
+(* the loop of NestWhile, "Last", or of the number of the values of NestWhileList, "Length", with locals of its own,
+   the value and the count: Module[{v = x}, While[test[v], v = f[v]]; v] and Module[{v = x, c = 1}, While[test[v],
+   v = f[v]; c = c + 1]; c], written loopModule until the rule is done, as a rule would rename the locals of a Module on
+   its right side; None where the function or the test is no function of one variable *)
+nestWhileLoop[kind_String, function_HoldComplete, HoldComplete[initial_], test_HoldComplete] := With[
+	{value = Unique[nestedValue], count = Unique[nestCount]},
+	Replace[
+		{heldApplication[test, value], heldApplication[function, value]},
+		{
+			{HoldComplete[holds_], HoldComplete[step_]} :> ReplaceAll[
+				If[ kind === "Length",
+					HoldComplete[loopModule[{value = initial, count = 1}, While[holds, value = step; count = count + 1]; count]],
+					HoldComplete[loopModule[{value = initial}, While[holds, value = step]; value]]
+				],
+				loopModule -> Module
+			],
+			_ :> None
+		}
+	]
+]
+
+(* a held function of one variable applied to a symbol, held: Function[v, body] or Function[{v}, body] with v the
+   symbol, a pure function of # with # the symbol, and a function's name called at it; None for any other *)
+heldApplication[HoldComplete[Function[variable_Symbol | {variable_Symbol}, body_]], argument_Symbol] := ReplaceAll[HoldComplete[body], HoldPattern[variable] -> argument]
+heldApplication[HoldComplete[Function[body_]], argument_Symbol] /; FreeQ[HoldComplete[body], Function] := ReplaceAll[HoldComplete[body], HoldPattern[Slot[1]] -> argument]
+heldApplication[HoldComplete[name_Symbol], argument_Symbol] := HoldComplete[name[argument]]
+heldApplication[_, _] := None
 
 (* {kind, HoldComplete[IntegerDigits[...]]} of an idiom of digits, or None *)
 digitIdiom[HoldComplete[Total[digits_] | Apply[Plus, digits_]]] := {"Total", HoldComplete[digits]}

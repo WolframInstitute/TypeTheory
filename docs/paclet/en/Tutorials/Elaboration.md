@@ -634,6 +634,15 @@ NormalForm[TypeTheoryTerm[integerReversed[2026], TypeTheoryEnvironment["NumberTh
 
 <!-- => 6202 -->
 
+[NestWhile]() applies a function while a test holds, as such a loop steps its local, and the number of the values of [NestWhileList]() counts those steps from 1. Halving 1000 down to 1 passes through 10 values, 1000, 500, 250, 125, 62, 31, 15, 7, 3 and 1:
+
+```wl
+halvingCount[n_Integer?Positive] := Length[NestWhileList[Quotient[#, 2] &, n, # > 1 &]];
+NormalForm[TypeTheoryTerm[halvingCount[1000], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[halvingCount, "NumberTheory"]]]]
+```
+
+<!-- => 10 -->
+
 [Floor]()`[Sqrt[n]]`, the integer square root, is read as a call of `"integerSquareRoot"`, which <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines by Newton's iteration: from $x = n$, $x$ steps to $\lfloor (x + \lfloor n/x \rfloor)/2 \rfloor$ until $x^2 \le n$. In an environment without it, the iteration is read as a loop. $45^2 = 2025 \le 2026 < 46^2$:
 
 ```wl
@@ -764,7 +773,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Pattern matching | a match program, compiled to code that tests and binds the parts of the call | a term of the monad of matches, `Match[A]`, whose first result is the rule applied: a function's rules have type `Expressions -> Option[Expressions]` |
 | Conditions on arguments | a pattern test, `m_Integer?Positive`, run by the match program on each call; an argument that fails it is not matched | a type, `m ∶ {m ∶ ℕ /; m > 0}`, whose elements carry a proof of the condition; a literal gets its proof by deciding the condition, and nothing is tested when the function runs |
 | Subtraction | of machine integers, `n - 5` negative where `n < 5` | of the integers; the natural numbers' subtraction stops at 0, so [TypeTheoryFormalize]() reads `n - 5` of a natural number `n` in ℤ, unless a condition where it is written says `n >= 5` |
-| Loops | `Do`, `While`, `Nest` and `Fold`, lowered to a loop that updates variables in place | a recursion on a natural number; [TypeTheoryFormalize]() reads `Nest`, `Fold` over a range, and a `Do` loop, or a `While` over a counter, that updates locals of `Module` as one, several locals as the pairs of their values, and a `While` with another test as the recursion on its locals, through fuel where one of them decreases; the digits of a natural number, `IntegerDigits` summed or counted, `IntegerReverse` and `IntegerLength`, as such a loop |
+| Loops | `Do`, `While`, `Nest` and `Fold`, lowered to a loop that updates variables in place | a recursion on a natural number; [TypeTheoryFormalize]() reads `Nest`, `Fold` over a range, and a `Do` loop, or a `While` over a counter, that updates locals of `Module` as one, several locals as the pairs of their values, and a `While` with another test as the recursion on its locals, through fuel where one of them decreases; the digits of a natural number, `IntegerDigits` summed or counted, `IntegerReverse` and `IntegerLength`, and `NestWhile` and the number and last of the values of `NestWhileList`, as such a loop |
 | Built-in functions | compiled where the compiler has their types, and otherwise called in the evaluator | definitions of an environment: <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines [Divisible](), [PrimeQ](), [GCD](), [DivisorSigma]() and `"integerSquareRoot"`, the meaning of `Floor[Sqrt[n]]`; a reading calls them, and a closed instance computes |
 
 [TypeHint]()`[e, type]` is how the compiler is told the type of an expression, and it evaluates to *e*, so code with type hints runs as it is. Elaboration reads it as *e* of that type where the type is one of the type theory, and as *e* alone where it is only the compiler's, as `"MachineInteger"`, which says how *e* is stored; [TypeTheoryFormalize]() reads it as *e*:
