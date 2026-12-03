@@ -584,8 +584,8 @@ VerificationTest[
    environment, is read through fuel: the recursion on a natural number k whose value at k + 1 is the clauses with each
    call the value at k, at x + 1 for the decreasing argument x, which never runs out. Euclid's algorithm, repeated
    squaring and halving compute as Wolfram does; trapped, whose decrease is not proved as n - 5 == 0 is no hypothesis
-   of natural numbers, stays an axiom, and so does countdown, whose decrease is proved, since its n - 5 would stop at 0
-   where Wolfram's goes below it *)
+   of natural numbers, stays an axiom; countdown, whose decrease is proved, computes as Wolfram does too, its n - 5
+   read in the integers, where the natural numbers' subtraction would stop at 0 *)
 VerificationTest[
 	Block[{euclidean, squaring, halving, trapped, countdown, numbers = TypeTheoryEnvironment["NumberTheory"]},
 		euclidean[a_, 0] := a;
@@ -602,7 +602,8 @@ VerificationTest[
 					{
 						euclideans = TypeTheoryEnvironment[numbers, euclideanRead],
 						squarings = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[squaring, numbers]],
-						halvings = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[halving, numbers]]
+						halvings = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[halving, numbers]],
+						countdowns = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[countdown, numbers]]
 					},
 					{
 						MatchQ[euclideanRead, {___, TypeTheoryDefinition[euclidean, HoldPattern[Function[{Typed[_, NonNegativeIntegers], Typed[_, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][_, _, _, _ + 1][_, _]]]]}],
@@ -616,13 +617,46 @@ VerificationTest[
 						],
 						Table[halving[x], {x, 0, 9}] === Table[With[{x = x}, Replace[NormalForm[TypeTheoryTerm[halving[x], halvings]], TypeTheoryTerm[value_, _] :> value]], {x, 0, 9}],
 						Replace[Last[TypeTheoryFormalize[trapped, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation["NotRead"], _ -> None}],
-						Replace[Last[TypeTheoryFormalize[countdown, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation["NotRead"], _ -> None}]
+						Table[countdown[x], {x, 0, 8}] === Table[With[{x = x}, Replace[NormalForm[TypeTheoryTerm[countdown[x], countdowns]], TypeTheoryTerm[value_, _] :> value]], {x, 0, 8}]
 					}
 				]
 			]
 		]
 	],
-	True | {True, True, True, True, True, "Recursion", "Recursion"},
+	True | {True, True, True, True, True, "Recursion", True},
 	SameTest -> MatchQ,
 	TestID -> "A-recursion-by-a-decreasing-argument-is-read-through-fuel"
+]
+
+
+(* a difference of natural numbers that may be negative is read in the integers, as Wolfram computes it: fiveAway's
+   n - 5 == 0 is false at 3, where the natural numbers' subtraction would give 0 == 0. A difference known not to be
+   negative stays the natural numbers': y - x where x <= y, n - 1 after below[0] and m - 1 for m_Integer?Positive, so
+   that the values stay natural numbers; where the environment declares no integers, a difference that may be
+   negative is not read *)
+VerificationTest[
+	Block[{fiveAway, gap, below, decrement, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		fiveAway[n_Integer?NonNegative] := If[n - 5 == 0, 0, 1];
+		gap[x_Integer?NonNegative, y_Integer?NonNegative] := If[x <= y, y - x, x - y];
+		below[0] := 0;
+		below[n_Integer?NonNegative] := n - 1;
+		decrement[m_Integer?Positive] := m - 1;
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryEnvironment[numbers, Join @@ Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {fiveAway, gap, below, decrement}]]},
+				{
+					Table[fiveAway[n], {n, 0, 7}] === Table[With[{n = n}, Replace[NormalForm[TypeTheoryTerm[fiveAway[n], read]], TypeTheoryTerm[value_, _] :> value]], {n, 0, 7}],
+					Table[gap[x, y], {x, 0, 3}, {y, 0, 3}] === Table[With[{x = x, y = y}, Replace[NormalForm[TypeTheoryTerm[gap[x, y], read]], TypeTheoryTerm[value_, _] :> value]], {x, 0, 3}, {y, 0, 3}],
+					Table[below[n], {n, 0, 4}] === Table[With[{n = n}, Replace[NormalForm[TypeTheoryTerm[below[n], read]], TypeTheoryTerm[value_, _] :> value]], {n, 0, 4}],
+					Map[Function[symbol, TypeTheoryType[TypeTheoryTerm[symbol, read]]], {fiveAway, gap, below}] ===
+						Map[Function[type, TypeTheoryTerm[type, read]], {NonNegativeIntegers -> NonNegativeIntegers, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers, NonNegativeIntegers -> NonNegativeIntegers}],
+					MatchQ[TypeTheoryType[TypeTheoryTerm[decrement, read]], TypeTheoryTerm[HoldPattern[Subtype[_] -> NonNegativeIntegers], _]],
+					Replace[Last[TypeTheoryFormalize[fiveAway, "Prelude"]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation["NotRead"], _ -> None}]
+				}
+			]
+		]
+	],
+	True | {True, True, True, True, True, "Form"},
+	SameTest -> MatchQ,
+	TestID -> "A-difference-of-natural-numbers-that-may-be-negative-is-read-in-the-integers"
 ]

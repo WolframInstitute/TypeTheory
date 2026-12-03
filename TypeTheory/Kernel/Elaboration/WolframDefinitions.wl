@@ -157,7 +157,14 @@ TypeTheoryFormalize[symbol_Symbol, environment_, options : OptionsPattern[]] /; 
    "Rules", its rules as a rewriting of expressions *)
 $codedStrings = False
 
-formalizeMeaning[environment_, held_, options_Hold] := Block[{$codedStrings = constantDeclaredQ[environment, HoldComplete["string"]]}, formalizeMeaningIn[environment, held, options]]
+(* whether the environment declares the integers' subtraction, in which the reading takes a difference of natural
+   numbers that may be negative, as Wolfram computes it *)
+$integerDifferences = False
+
+formalizeMeaning[environment_, held_, options_Hold] := Block[
+	{$codedStrings = constantDeclaredQ[environment, HoldComplete["string"]], $integerDifferences = constantDeclaredQ[environment, HoldComplete["integerSubtraction"]]},
+	formalizeMeaningIn[environment, held, options]
+]
 formalizeMeaningIn[environment_, held_, options_Hold] := Replace[Cases[options, HoldPattern["Meaning" -> meaning_] :> meaning, {1}], {
 	(* in an environment of the machine integers, a function means what its compiled code computes *)
 	{} /; machineEnvironmentQ[environment] :> compiledDeclarations[environment, held, formalizeType[options]],
@@ -383,11 +390,10 @@ $fuelAnalysisTime = 15
    its literals, tests and condition, leaving out a clause with a literal that no natural number is. None where a
    position has no name, two positions have one, a clause gives the measure's argument the head Integer without the
    test NonNegative or Positive, which the natural numbers would narrow, as stepTwo[x_Integer, n_Integer] takes n
-   below 0, a clause subtracts where natural numbers would stop at 0, a clause tests a head the fuel's pattern does
-   not, no clause matches every argument, or every value calls *)
+   below 0, a clause tests a head the fuel's pattern does not, no clause matches every argument, or every value calls.
+   A difference in the chain is read as any other, in the integers where it may be negative *)
 fuelStatements[held_HoldComplete, analysis_Association] := With[{names = fuelNames[analysis["Clauses"]], fuel = fuelSymbol[]},
-	If[ MemberQ[names, None] || ! DuplicateFreeQ[names] || integerMeasureQ[analysis] ||
-			AnyTrue[analysis["Clauses"], Function[clause, fuelSubtractsQ[clause, held, analysis["Positions"]]]],
+	If[ MemberQ[names, None] || ! DuplicateFreeQ[names] || integerMeasureQ[analysis],
 		None,
 		With[
 			{
@@ -418,24 +424,6 @@ integerMeasureQ[analysis_Association] := AnyTrue[
 		]]
 	]]
 ]
-
-(* Whether a clause's body or condition subtracts from a measured argument or from a call's value, outside the calls'
-   arguments: those may be natural numbers, whose subtraction stops at 0 where Wolfram's goes below it, as n - 5 == 0 is
-   at n = 3. The analysis proves that the subtraction in a call's measured arguments does not stop *)
-fuelSubtractsQ[clause_Association, HoldComplete[symbol_Symbol], naturals_List] := With[
-	{
-		mentioned = Alternatives @@ Append[
-			Map[Function[name, Replace[name, HoldComplete[s_] :> HoldPattern[s]]], Keys[Select[clause["Positions"], Function[position, MemberQ[naturals, position]]]]],
-			HoldPattern[fuelCallValue]
-		]
-	},
-	! FreeQ[
-		ReplaceAll[{clause["Body"], clause["Condition"]}, HoldPattern[symbol[___]] -> fuelCallValue],
-		subtraction : $fuelSubtraction /; ! FreeQ[HoldComplete[subtraction], mentioned]
-	]
-]
-
-$fuelSubtraction = HoldPattern[Plus[___, (_Integer | _Rational)?Negative, ___] | Times[(_Integer | _Rational)?Negative, ___] | Subtract[__] | Minus[_]]
 
 (* a symbol no other names, removed when nothing refers to it *)
 fuelSymbol[] := With[{fuel = Unique[fuelFunction]}, HoldComplete[fuel]]
@@ -752,7 +740,7 @@ singleTranslation[definition_, otherwise_] := Catch[
 			Replace[
 				Reap[
 					Block[{$binderTypes = Association[Map[Function[binder, binder["Symbol"] -> binder["Type"]], binders]]}, With[{locals = clauseLocals[clause, binders]},
-						With[{body = translatedCore[definitionBody[definition], locals]},
+						With[{body = translatedUnder[If[clause["Guard"] === None, {}, {guardCondition[clause, locals]}], definitionBody[definition], locals]},
 							Which[
 								clause["Guard"] === None, {body},
 								otherwise =!= None, {conditional[translatedCore[clause["Guard"], locals], body, otherwise]},
@@ -1400,18 +1388,26 @@ chainTranslation[definitions_List, otherwise_] := Catch[
 			]
 		];
 		With[{binders = chainBinders[clauses]},
-			Replace[
-				Reap[
-					Fold[
-						Function[{rest, clauseAndBody}, With[{locals = clauseLocals[First[clauseAndBody], binders]},
-							conditional[translatedCore[First[clauseAndBody]["Guard"], locals], translatedCore[Last[clauseAndBody], locals], rest]
-						]],
-						lastValue[Last[clauses], definitionBody[Last[definitions]], binders, otherwise],
-						Reverse[Transpose[{Most[clauses], Map[definitionBody, Most[definitions]]}]]
+			With[{guards = Map[Function[clause, guardCondition[clause, clauseLocals[clause, binders]]], Most[clauses]]},
+				Replace[
+					Reap[
+						Fold[
+							Function[{rest, entry}, Replace[entry, {clause_, body_, conditions_} :> With[{locals = clauseLocals[clause, binders]},
+								conditional[translatedCore[clause["Guard"], locals], translatedUnder[conditions, body, locals], rest]
+							]]],
+							Block[{$branchConditions = Join[$branchConditions, Map[negatedCondition, guards]]},
+								lastValue[Last[clauses], definitionBody[Last[definitions]], binders, otherwise]
+							],
+							Reverse[Transpose[{
+								Most[clauses],
+								Map[definitionBody, Most[definitions]],
+								Map[Function[position, Join[Map[negatedCondition, Take[guards, position - 1]], Take[guards, {position}]]], Range[Length[guards]]]
+							}]]
+						],
+						untranslatedCall
 					],
-					untranslatedCall
-				],
-				{value_HoldComplete, calls_} :> {"Values", {functionOfBinders[binders][value]}, Catenate[calls]}
+					{value_HoldComplete, calls_} :> {"Values", {functionOfBinders[binders][value]}, Catenate[calls]}
+				]
 			]
 		]
 	],
@@ -1424,7 +1420,7 @@ guardedQ[clause_Association] := clause["Guard"] =!= None
 (* the last definition's value, under its condition where a catch-all's value follows it *)
 lastValue[clause_, body_, binders_, otherwise_] := With[{locals = clauseLocals[clause, binders]},
 	If[ guardedQ[clause],
-		conditional[translatedCore[clause["Guard"], locals], translatedCore[body, locals], otherwise],
+		conditional[translatedCore[clause["Guard"], locals], translatedUnder[{guardCondition[clause, locals]}, body, locals], otherwise],
 		translatedCore[body, locals]
 	]
 ]
@@ -1555,6 +1551,124 @@ binderSyntax[binder_] := Replace[{binder["Symbol"], binder["Type"]}, {
 $surfaceHeads = {"System`Plus", "System`Times", "System`Power", "System`Subtract", "System`Minus", "System`Equal", "System`Unequal", "System`Less",
 	"System`LessEqual", "System`Greater", "System`GreaterEqual", "System`And", "System`Or", "System`Not", "System`List"}
 
+(* Differences. Wolfram's a - b is the integers', negative where b > a, and the natural numbers' subtraction stops at
+   0. A difference of natural numbers is read as theirs where a >= b is known: b is 0, a is a sum with a number at
+   least b in it, or a condition that holds where the difference is says so, as y - x where x <= y, n - 1 after
+   f[0], or m - 1 for an m of the subtype m > 0. Where a >= b is not known it is read in the integers, as Wolfram
+   computes it, and it is not read where the environment declares no integers. A difference with a variable of the
+   integers or the rationals, or a number other than an integer, is left as it is: elaboration reads it in their
+   arithmetic *)
+
+(* the held conditions that hold where the term being translated is: the guard of its definition, those of the
+   definitions before it negated, and the condition of each If around it, negated in its second branch *)
+$branchConditions = {}
+
+(* a core term translated where held conditions hold, besides those around it *)
+translatedUnder[conditions_List, core_, locals_] := Block[{$branchConditions = Join[$branchConditions, conditions]}, translatedCore[core, locals]]
+
+negatedCondition[HoldComplete[condition_]] := HoldComplete[! condition]
+
+(* the condition a definition's guard reads as, to read its body under; the calls in it are reaped where the guard
+   is read as part of the value *)
+guardCondition[clause_Association, locals_] := First[Reap[translatedCore[clause["Guard"], locals], untranslatedCall]]
+
+(* a + -k, a + -1 b and a + -k b, as Wolfram parses a - k, a - b and a - k b, and Subtract[a, b] *)
+translatedCore[coreForm["Call"][callee : "System`Plus" | "System`Subtract", arguments : {_, __}], locals_] := differenceRead[
+	Replace[
+		Join @@ Map[Function[argument, translatedCore[argument, locals]], arguments],
+		HoldComplete[parts___] :> If[callee === "System`Plus", HoldComplete[Plus[parts]], HoldComplete[Subtract[parts]]]
+	]
+]
+
+differenceRead[held : HoldComplete[Subtract[minuend_, subtrahend_]]] := differenceOf[held, HoldComplete[minuend], HoldComplete[subtrahend]]
+differenceRead[held : HoldComplete[Plus[parts__]]] := With[
+	{
+		subtracted = Apply[Join, Prepend[Map[subtractedTerm, Cases[HoldComplete[parts], part : $subtractedPart :> HoldComplete[part], {1}]], HoldComplete[]]],
+		added = DeleteCases[HoldComplete[parts], $subtractedPart, {1}]
+	},
+	If[ subtracted === HoldComplete[] || added === HoldComplete[],
+		held,
+		differenceOf[held, heldSum[added], heldSum[subtracted]]
+	]
+]
+differenceRead[held_HoldComplete] := held
+
+(* a part of a sum that subtracts: a negative number, or a product whose number is negative *)
+$subtractedPart = (k_Integer /; k < 0) | HoldPattern[Times[k_Integer /; k < 0, __]]
+
+(* what a part of a sum subtracts *)
+subtractedTerm[HoldComplete[k_Integer]] := With[{amount = -k}, HoldComplete[amount]]
+subtractedTerm[HoldComplete[Times[-1, factor_]]] := HoldComplete[factor]
+subtractedTerm[HoldComplete[Times[-1, factors__]]] := HoldComplete[Times[factors]]
+subtractedTerm[HoldComplete[Times[k_Integer, factors__]]] := With[{amount = -k}, HoldComplete[Times[amount, factors]]]
+
+heldSum[HoldComplete[term_]] := HoldComplete[term]
+heldSum[HoldComplete[terms__]] := HoldComplete[Plus[terms]]
+
+differenceOf[held_HoldComplete, minuend_HoldComplete, subtrahend_HoldComplete] := Which[
+	! naturalDifferenceQ[held] || knownAtLeastQ[minuend, subtrahend], held,
+	TrueQ[$integerDifferences], Replace[{minuend, subtrahend}, {HoldComplete[a_], HoldComplete[b_]} :> HoldComplete["integerSubtraction"[a, b]]],
+	True, Throw[
+		notRead["Form", "It subtracts natural numbers where the difference may be negative, which the natural numbers' subtraction would make 0, and the environment declares no integers, in which Wolfram's difference is."],
+		untranslatable
+	]
+]
+
+(* whether a difference may be one of natural numbers: no variable in it a binder of the integers or the rationals,
+   and no number but an integer *)
+naturalDifferenceQ[held_HoldComplete] := FreeQ[held, _Rational | _Real | Divide] && NoneTrue[
+	Cases[held, symbol_Symbol /; ! systemSymbolQ[symbol] :> HoldComplete[symbol], {1, Infinity}, Heads -> False],
+	Function[variable, MatchQ[Lookup[$binderTypes, Key[variable], None], HoldComplete[Integers | Rationals]]]
+]
+
+(* whether a >= b is known where a - b is read *)
+knownAtLeastQ[_HoldComplete, HoldComplete[0]] := True
+knownAtLeastQ[HoldComplete[j_Integer], HoldComplete[k_Integer]] := j >= k
+knownAtLeastQ[HoldComplete[Plus[___, j_Integer, ___]], HoldComplete[k_Integer]] /; j >= k := True
+knownAtLeastQ[minuend_HoldComplete, subtrahend_HoldComplete] := AnyTrue[
+	Join[Catenate[Map[differenceBounds, Catenate[Map[conditionBounds, $branchConditions]]]], subtypeBounds[minuend]],
+	Function[bound, boundSaysQ[bound, minuend, subtrahend]]
+]
+
+(* a bound and what it says of a difference read in the integers: x - k >= c says x >= k + c, and x - y >= c for
+   c >= 0 says x >= y, as the else branch of Max[n - 3, 0], If[n - 3 <= 0, 0, n - 3], has n >= 4 *)
+differenceBounds[bound : {HoldComplete["integerSubtraction"[x_, k_Integer]], HoldComplete[c_Integer]}] := With[{sum = k + c}, {bound, {HoldComplete[x], HoldComplete[sum]}}]
+differenceBounds[bound : {HoldComplete["integerSubtraction"[x_, y_]], HoldComplete[c_Integer]}] /; c >= 0 := {bound, {HoldComplete[x], HoldComplete[y]}}
+differenceBounds[bound_List] := {bound}
+
+(* {x, y} for each x >= y a held condition says, its conjuncts' too; x != 0 says x >= 1, as x is a natural number
+   where a bound is asked *)
+conditionBounds[HoldComplete[And[conditions__]]] := Catenate[Map[conditionBounds, List @@ Map[HoldComplete, HoldComplete[conditions]]]]
+conditionBounds[HoldComplete[GreaterEqual[x_, y_]]] := {{HoldComplete[x], HoldComplete[y]}}
+conditionBounds[HoldComplete[LessEqual[y_, x_]]] := {{HoldComplete[x], HoldComplete[y]}}
+conditionBounds[HoldComplete[Greater[x_, y_]]] := {{HoldComplete[x], successorBound[HoldComplete[y]]}}
+conditionBounds[HoldComplete[Less[y_, x_]]] := {{HoldComplete[x], successorBound[HoldComplete[y]]}}
+conditionBounds[HoldComplete[Equal[x_, k_Integer]]] := {{HoldComplete[x], HoldComplete[k]}}
+conditionBounds[HoldComplete[Equal[k_Integer, x_]]] := {{HoldComplete[x], HoldComplete[k]}}
+conditionBounds[HoldComplete[Not[Less[x_, y_]]]] := conditionBounds[HoldComplete[GreaterEqual[x, y]]]
+conditionBounds[HoldComplete[Not[LessEqual[x_, y_]]]] := conditionBounds[HoldComplete[Greater[x, y]]]
+conditionBounds[HoldComplete[Not[Greater[x_, y_]]]] := conditionBounds[HoldComplete[LessEqual[x, y]]]
+conditionBounds[HoldComplete[Not[GreaterEqual[x_, y_]]]] := conditionBounds[HoldComplete[Less[x, y]]]
+conditionBounds[HoldComplete[Not[Equal[x_, 0] | Equal[0, x_]] | Unequal[x_, 0] | Unequal[0, x_]]] := {{HoldComplete[x], HoldComplete[1]}}
+conditionBounds[_HoldComplete] := {}
+
+(* x > y as a bound: x >= k + 1 for a number k, x >= y for any other y *)
+successorBound[HoldComplete[k_Integer]] := With[{next = k + 1}, HoldComplete[next]]
+successorBound[held_HoldComplete] := held
+
+(* the bounds the subtype of a binder gives the natural number its element holds, as m〚"m"〛 >= 1 for
+   m ∶ {m ∶ ℕ /; m > 0} *)
+subtypeBounds[element : HoldComplete[Part[symbol_Symbol, _String]]] := Replace[Lookup[$binderTypes, Key[HoldComplete[symbol]], None], {
+	HoldComplete[Subtype[Function[{Typed[variable_Symbol, NonNegativeIntegers]}, condition_]]] :>
+		Cases[conditionBounds[HoldComplete[condition]], {HoldComplete[variable], bound_} :> {element, bound}],
+	_ -> {}
+}]
+subtypeBounds[_HoldComplete] := {}
+
+(* whether a bound x >= y says a >= b: x is a, and y is b or a number at least b *)
+boundSaysQ[{bounded_HoldComplete, bound_HoldComplete}, minuend_HoldComplete, subtrahend_HoldComplete] :=
+	bounded === minuend && (bound === subtrahend || MatchQ[{bound, subtrahend}, {HoldComplete[j_Integer], HoldComplete[k_Integer]} /; j >= k])
+
 (* under a recursion on a list, f[{rest}] is the recursion's result and {rest} the rest of the list; rest alone is a
    sequence, which has no counterpart *)
 translatedCore[coreForm["Call"][self_String, {coreForm["Call"]["System`List", {coreForm["Local"][rest_String]}]}], _] /; self === $recursion["Self"] && rest === $recursion["Rest"] :=
@@ -1602,10 +1716,11 @@ translatedCore[coreForm["Call"][extremum : "System`Max" | "System`Min", {first_,
 	translatedCore[coreForm["Call"][extremum, {coreForm["Call"][extremum, {first, second}], rest}], locals]
 translatedCore[coreForm["Call"]["System`Abs", {value_}], locals_] /; $branchingCallsAsCases :=
 	translatedCore[coreForm["If"][coreForm["Call"]["System`GreaterEqual", {value, coreForm["Constant"][0]}], value, coreForm["Call"]["System`Minus", {value}]], locals]
-(* If in a body, its branches the last value of their steps; && and || lower to it, with True and False as branches *)
-translatedCore[coreForm["If"][condition_, then_, otherwise_, ___], locals_] := Replace[
-	Function[part, translatedCore[part, locals]] /@ {condition, then, otherwise},
-	{c_HoldComplete, a_HoldComplete, b_HoldComplete} :> conditional[c, a, b]
+(* If in a body, its branches the last value of their steps; && and || lower to it, with True and False as branches.
+   Each branch is read where it is taken, the first where the condition holds and the second where it does not, which
+   a difference in it may need *)
+translatedCore[coreForm["If"][condition_, then_, otherwise_, ___], locals_] := With[{test = translatedCore[condition, locals]},
+	conditional[test, translatedUnder[{test}, then, locals], translatedUnder[{negatedCondition[test]}, otherwise, locals]]
 ]
 translatedCore[coreForm["Global"]["System`True"], _] := HoldComplete[True]
 translatedCore[coreForm["Global"]["System`False"], _] := HoldComplete[False]
@@ -1693,9 +1808,10 @@ interpretedSubstitutions[bindings_List, locals_] := Map[
 ]
 
 (* whether a held term is a natural number: its variables, the iterator aside, binders of natural numbers or a
-   recursion's predecessor, and no subtraction, division or negative number in it *)
+   recursion's predecessor, and no subtraction, division or negative number in it, the integers' subtraction that a
+   difference may read as among them *)
 naturalTermQ[held_HoldComplete, HoldComplete[iterator_]] := And[
-	FreeQ[held, Subtract | Minus | Divide | _Rational | _Real | _Integer?Negative],
+	FreeQ[held, Subtract | Minus | Divide | "integerSubtraction" | _Rational | _Real | _Integer?Negative],
 	AllTrue[
 		Cases[held, symbol_Symbol /; ! systemSymbolQ[symbol] :> HoldComplete[symbol], {1, Infinity}, Heads -> False],
 		Function[variable, variable === HoldComplete[iterator] || variable === HoldComplete[predecessor] || Lookup[$binderTypes, Key[variable], None] === HoldComplete[NonNegativeIntegers]]

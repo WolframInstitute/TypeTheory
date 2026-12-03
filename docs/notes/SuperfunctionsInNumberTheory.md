@@ -818,11 +818,11 @@ positions and `_Integer` where every clause gives that head. ToCore lowers the s
 them: the natural recursion with "Varying" arguments (`otherNaturalTestQ` lets the recursion's other arguments be tested
 `NonNegative` and typed natural numbers). The fuel's value `Function[{k, x1, ..., xn}, recursor[..., k][x1, ..., xn]]` is
 inlined at `x_m + 1` and checked, so that the definition is one constant. Faithful because the measure falls by at least 1
-at each call and stays a natural number: from `x_m` a chain of calls is at most `x_m` long. A clause that subtracts from
-a measured argument or a call's value outside the calls' arguments is refused (`fuelSubtractsQ`): the reading types those
-natural numbers, whose subtraction stops at 0, and `countdown[n_] := If[n - 5 == 0, 0, If[n == 0, 1, countdown[n - 1]]]`
-would read 0 at 3 where Wolfram gives 1. That is the reader's own fault, older than E6: `f[n_Integer?NonNegative] :=
-If[n - 5 == 0, 0, 1]` reads 0 at 0 and 3 (task: read a subtraction of natural numbers in the integers). On wl-build4:
+at each call and stays a natural number: from `x_m` a chain of calls is at most `x_m` long. The first version refused a
+clause that subtracts from a measured argument or a call's value outside the calls' arguments: the reader read every
+difference of natural numbers in them, stopping at 0, so `countdown[n_] := If[n - 5 == 0, 0, If[n == 0, 1,
+countdown[n - 1]]]` would read 0 at 3 where Wolfram gives 1, as `f[n_Integer?NonNegative] := If[n - 5 == 0, 0, 1]` did
+before E6. Differences (below) fixed that, and countdown reads through fuel. On wl-build4:
 `gcdByEuclid` 1.1 s, `powerModBySquaring` 1.8 s, `gcdByIf` 0.6 s, `halvingSteps` 0.9 s, each a definition whose values
 agree with Wolfram's (16, 16, 9, 6 samples); `trapped` stays an axiom at once. `stepTwo[x_Integer, n_Integer]` read as a
 definition too, 1.5 s, but over natural numbers `n`, where Wolfram's takes `n` below 0: a measured argument with the head
@@ -830,3 +830,18 @@ definition too, 1.5 s, but over natural numbers `n`, where Wolfram's takes `n` b
 mode and a fuel of `max(n, 0) + 1`. TypeTheoryTermination formalizes with `$fuelReadings = False`, so that it reports
 S6's measure and proofs and not a structural recursion that rests on them. Next: the unfolding equation, `gcd[a, b] == If[b == 0, a, gcd[b, Mod[a, b]]]`,
 proved from the fuel's lemma that more fuel gives the same value.
+
+Differences. The reader read `a - b` of natural numbers as the natural numbers' subtraction, which stops at 0: elaboration
+takes the meaning of `Subtract` that fits without a coercion first. `translatedCore` now reads `Plus` with a negative
+part, and `Subtract`, through `differenceRead`. A difference is left as it is where a variable in it is a binder of the
+integers or the rationals, or a number in it is no integer: elaboration takes their subtraction. It is also left as it is
+where `a >= b` is known (`knownAtLeastQ`): b is 0, a is a sum with a number at least b in it, or a bound says so.
+The bounds come from `$branchConditions`, the conditions that hold where the term is, and from a subtype argument's
+condition (`subtypeBounds`). `$branchConditions` holds the If branches around the term, the guard of its definition
+and the negated guards of the definitions before it in a chain. `differenceBounds` reads a bound on an integer
+difference, as `Not[n - 3 <= 0]` in `Max[n - 3, 0]`. Anywhere else the difference is `"integerSubtraction"[a, b]`,
+and the reading fails with "Form" where the environment does not declare it (`$integerDifferences`). On wl-build4
+`fiveAway`, `gap` (still ℕ → ℕ → ℕ), `below`, `countdown`, `stepDown` (`n - 2` under `Not[n <= 1]`), `clipped`
+and Pascal's rule compute as Wolfram does. `Abs[n - 3]` of a natural `n` is an axiom now: its If has a natural first
+branch and an integer second, and elaboration types an If by its first branch. Lifting the first branch is
+elaboration's to do (TypeTheory's `Elaboration.wl`).

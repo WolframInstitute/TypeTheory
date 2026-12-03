@@ -462,6 +462,15 @@ TypeTheoryFormalize[squared]
 
 <!-- => {definition squared := (n ∶ ℕ) ↦ n^2} -->
 
+A difference of natural numbers is their subtraction, which stops at 0, only where a condition around it says that it is not negative, as $y - x$ where $x \le y$. Anywhere else it is the integers' difference, as Wolfram computes it, so that $n - 5 = 0$ is false at 3:
+
+```wl
+offByFive[n_Integer?NonNegative] := If[n - 5 == 0, 0, 1];
+WeakHeadNormalForm[TypeTheoryTerm[offByFive[3], TypeTheoryEnvironment[TypeTheoryFormalize[offByFive]]]]
+```
+
+<!-- => 1 -->
+
 A recursion on a natural number is a definition by the recursor of the natural numbers. It may be written as two definitions, `f[0]` and `f[n_]` calling `f` on `n - 1`, or as one whose body is an [If]() on whether $n$ is 0, as here; a body `f[n] = value`, which remembers the value it computes, is read as the value. Values at $0, \ldots, c - 1$ and a definition from the $c$ values before, as the Fibonacci numbers are defined, are the recursion of $c$ consecutive values, kept as pairs. A call on $n - 1$ that changes the other arguments, as Pascal's rule $\binom{n}{k} = \binom{n - 1}{k - 1} + \binom{n - 1}{k}$ does, makes the value at each $n$ a function of them, and a literal at another argument is a condition of its case, as in Pascal's rule commonly written, `b[n_, 0] := 1` before `b[0, k_] := 0`. The kernel computes the definition, $\sum_{k=1}^{10} k = 55$:
 
 ```wl
@@ -593,6 +602,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Arrays | `"PackedArray"::["Integer64", 1]`, memory of a rank and an element type, whose parts are checked as they are read; a matrix, `"PackedArray"::["Integer64", 2]`, made inside a function by `Partition`, rows times columns in one block | lists `{A}` of any length; in [TypeTheoryEnvironment]()`["Machine"]`, `"PackedArray"[A, 1]`, the lists a machine holds, and `"PackedArray"[A, 2]`, its columns and its rows, each as long as the columns; a part that is not there is the value `Failure["PartRange", <||>]` |
 | Pattern matching | a match program, compiled to code that tests and binds the parts of the call | a term of the monad of matches, `Match[A]`, whose first result is the rule applied: a function's rules have type `Expressions -> Option[Expressions]` |
 | Conditions on arguments | a pattern test, `m_Integer?Positive`, run by the match program on each call; an argument that fails it is not matched | a type, `m ∶ {m ∶ ℕ /; m > 0}`, whose elements carry a proof of the condition; a literal gets its proof by deciding the condition, and nothing is tested when the function runs |
+| Subtraction | of machine integers, `n - 5` negative where `n < 5` | of the integers; the natural numbers' subtraction stops at 0, so [TypeTheoryFormalize]() reads `n - 5` of a natural number `n` in ℤ, unless a condition where it is written says `n >= 5` |
 
 [TypeHint]()`[e, type]` is how the compiler is told the type of an expression, and it evaluates to *e*, so code with type hints runs as it is. Elaboration reads it as *e* of that type where the type is one of the type theory, and as *e* alone where it is only the compiler's, as `"MachineInteger"`, which says how *e* is stored; [TypeTheoryFormalize]() reads it as *e*:
 
