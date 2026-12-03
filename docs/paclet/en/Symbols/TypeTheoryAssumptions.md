@@ -147,10 +147,10 @@ SetTypeTheoryEnvironment[{
 
 <!-- => TypeTheoryEnvironment summary box -->
 
-[TypeTheoryAssumptions]() discovers that commutativity and associativity make $(x \cdot y) \cdot z = x \cdot (z \cdot y)$ provable:
+[TypeTheoryAssumptions]() discovers that commutativity and associativity make $(x \cdot y) \cdot z = x \cdot (z \cdot y)$ provable. The proof rewrites by both laws and takes longer than the first share of the default budget, so [TimeConstraint]() `-> 60` gives it a minute, which leaves room on a busy machine too:
 
 ```wl
-TypeTheoryAssumptions[ForAll[{Typed[x, algCarrier], Typed[y, algCarrier], Typed[z, algCarrier]}, algOp[algOp[x, y], z] == algOp[x, algOp[z, y]]]]
+TypeTheoryAssumptions[ForAll[{Typed[x, algCarrier], Typed[y, algCarrier], Typed[z, algCarrier]}, algOp[algOp[x, y], z] == algOp[x, algOp[z, y]]], TimeConstraint -> 60]
 ```
 
 <!-- => {<|"Assumption" -> (∀_x∶algCarrier ∀_y∶algCarrier algOp[x, y] == algOp[y, x]) ∧ (∀_x∶algCarrier ∀_y∶algCarrier ∀_z∶algCarrier algOp[algOp[x, y], z] == algOp[x, algOp[y, z]]), ..., "Method" -> "AlgebraicCatalog", "Verified" -> True|>} -->
