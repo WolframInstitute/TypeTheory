@@ -940,3 +940,18 @@ so the cofactor is 1, and `d` is `p`, or `p`, which `s <= d <= p` excludes. Its 
 disjunction of variables, the provers would try them at every such goal. On wl-build4
 `Decide[PrimeQ[7919]]` takes 0.4 s, `PrimeQ[1000003]` 5 s and the composite 1000001 6.4 s; `TypeTheoryDetermine`
 proves `PrimeQ[997]` in 0.4 s by Decide, and `primeCount[30]` is 10.
+
+Exact quotients. `n/2` is a rational number, and `collatzStep[n_Integer?Positive] := If[EvenQ[n], n/2, 3 n + 1]`
+was "Type". `exactQuotientsRewritten`, the last step of `idiomsRewrittenIn`, writes `x/k` as `Quotient[x, k]` where the
+conditions it is under say that `k` divides `x`: `conditionDivisors` reads them from a condition that holds (`EvenQ[x]`,
+`Divisible[x, k]`, `Mod[x, k] == 0`, `OddQ[x]` for `x - 1` and `x + 1`, conjunctions) or fails (`OddQ[x]`, `EvenQ[x]`
+for `x - 1` and `x + 1`, `Mod[x, k] != 0`, disjunctions), and `exactQuotientsIn` carries them into the branches of
+`If` and `Which` and a right side's condition, from a left side's `x_?EvenQ` and condition. A failing `OddQ[x]` says
+`x` is even only for an integer (`OddQ[2.5]` is `False`), so `x` must be a polynomial of the left side's `_Integer`
+names there; and a divisor is forgotten inside `Function`, `Module`, `With`, `Block`, `Table`, `Sum`, `Product` or
+`Do` binding a name of `x`. The analysis of a decreasing argument sees the quotient too, so
+`halvingSteps[n_Integer?Positive] := If[EvenQ[n], 1 + halvingSteps[n/2], 1 + halvingSteps[n - 1]]` reads through fuel.
+A statement whose quotients change is built as `rewrittenDefinition[lhs, rhs]` and given `SetDelayed` after: a rule
+whose right side has `SetDelayed[lhs, new]` renames the pattern names spliced into it, `n_` to `n$_`, and not the
+`n` of the body, which broke every definition in a first version; an unchanged statement is returned as it was, and
+an atom, a `Rational` a `With` put in a definition, is not taken apart as `head_[arguments___]` matches it.

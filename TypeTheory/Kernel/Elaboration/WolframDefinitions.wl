@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] as Sum[body, iterator], and Length[Select[Range[...], p]] as a sum of If[..., 1, 0]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] as Sum[body, iterator], and Length[Select[Range[...], p]] as a sum of If[..., 1, 0]; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -143,13 +143,16 @@ idiomsRewritten[statements_List] := FixedPoint[idiomsRewrittenOnce, statements, 
 idiomsRewrittenOnce[statements_List] := Map[idiomsRewrittenIn, statements]
 
 (* a statement's idioms, with the names of its left side that take integers alone, n of n_Integer, n_Integer?Positive
-   or n_Integer /; condition, for the idioms equal to their forms on the integers alone *)
+   or n_Integer /; condition, for the idioms equal to their forms on the integers alone; then its exact quotients *)
 idiomsRewrittenIn[statement : HoldComplete[SetDelayed[lhs_, _]]] := With[
 	{integers = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]] :> HoldComplete[symbol], {0, Infinity}]]},
-	ReplaceAll[statement, Map[
-		Function[idiom, Replace[{idiom, idiomRewritten[idiom, integers]}, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> new)]],
-		DeleteDuplicates[Cases[statement, idiom : $idiom :> HoldComplete[idiom], {0, Infinity}]]
-	]]
+	exactQuotientsRewritten[
+		ReplaceAll[statement, Map[
+			Function[idiom, Replace[{idiom, idiomRewritten[idiom, integers]}, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> new)]],
+			DeleteDuplicates[Cases[statement, idiom : $idiom :> HoldComplete[idiom], {0, Infinity}]]
+		]],
+		integers
+	]
 ]
 idiomsRewrittenIn[statement_] := statement
 
@@ -182,6 +185,88 @@ integerPolynomialQ[held_HoldComplete, integers_List] := And[
 ]
 
 $integerPolynomialHeads = HoldComplete /@ Unevaluated[{HoldComplete, Plus, Times, Subtract, Minus, Power}]
+
+(* An exact quotient x/k by a positive number k, under conditions that say k divides x, written Quotient[x, k], which
+   it equals there: the conditions are those of the branches of If and Which it is in, a pattern x_?EvenQ and the
+   condition of the left side, and say that k divides x with EvenQ[x], OddQ[x] false, Divisible[x, k], Mod[x, k] == 0,
+   or for x - 1 and x + 1 with OddQ[x] or EvenQ[x] false, x an integer where the condition alone does not say so.
+   collatzStep[n_Integer?Positive] := If[EvenQ[n], n/2, 3 n + 1] is If[EvenQ[n], Quotient[n, 2], 3 n + 1], an
+   integer where n/2 would be a rational. A divisor of x is forgotten inside a construct that binds a name of x. A
+   statement whose quotients change is built with an inert head and given SetDelayed after: a rule whose right side
+   has SetDelayed of the left side's pattern names renames them there, n_ to n$_, and not in the body. *)
+exactQuotientsRewritten[statement : HoldComplete[SetDelayed[lhs_, rhs_]], integers_List] := Replace[
+	exactQuotientsIn[
+		HoldComplete[rhs],
+		Join[
+			Cases[HoldComplete[lhs], Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, _], EvenQ] :> {HoldComplete[symbol], 2}, {0, Infinity}],
+			Replace[HoldComplete[lhs], {HoldComplete[Verbatim[Condition][_, condition_]] :> conditionDivisors[HoldComplete[condition], True, integers], _ -> {}}]
+		],
+		integers
+	],
+	{
+		Verbatim[HoldComplete[rhs]] :> statement,
+		HoldComplete[new_] :> ReplaceAll[HoldComplete[rewrittenDefinition[lhs, new]], rewrittenDefinition -> SetDelayed]
+	}
+]
+exactQuotientsRewritten[statement_, _] := statement
+
+(* the pairs {HoldComplete[x], k} of the divisors k of x a held condition says, where it holds (True) or fails (False) *)
+conditionDivisors[HoldComplete[EvenQ[x_]], True, _] := {{HoldComplete[x], 2}}
+conditionDivisors[HoldComplete[OddQ[x_]], True, _] := neighborDivisors[HoldComplete[x]]
+conditionDivisors[HoldComplete[Divisible[x_, k_Integer]], True, _] /; k > 0 := {{HoldComplete[x], k}}
+conditionDivisors[HoldComplete[Equal[Mod[x_, k_Integer], 0]], True, integers_] /; k > 0 && integerPolynomialQ[HoldComplete[x], integers] := {{HoldComplete[x], k}}
+conditionDivisors[HoldComplete[OddQ[x_]], False, integers_] /; integerPolynomialQ[HoldComplete[x], integers] := {{HoldComplete[x], 2}}
+conditionDivisors[HoldComplete[EvenQ[x_]], False, integers_] /; integerPolynomialQ[HoldComplete[x], integers] := neighborDivisors[HoldComplete[x]]
+conditionDivisors[HoldComplete[Unequal[Mod[x_, k_Integer], 0]], False, integers_] /; k > 0 && integerPolynomialQ[HoldComplete[x], integers] := {{HoldComplete[x], k}}
+conditionDivisors[HoldComplete[Not[condition_]], holds_, integers_] := conditionDivisors[HoldComplete[condition], ! holds, integers]
+conditionDivisors[HoldComplete[And[conditions___]], True, integers_] := Catenate[Map[Function[condition, conditionDivisors[condition, True, integers]], heldParts[HoldComplete[conditions]]]]
+conditionDivisors[HoldComplete[Or[conditions___]], False, integers_] := Catenate[Map[Function[condition, conditionDivisors[condition, False, integers]], heldParts[HoldComplete[conditions]]]]
+conditionDivisors[_HoldComplete, _, _] := {}
+
+(* 2 divides x - 1 and x + 1 of an odd x *)
+neighborDivisors[HoldComplete[x_]] := {{HoldComplete[x - 1], 2}, {HoldComplete[x + 1], 2}}
+
+(* the held parts of a held sequence, each in HoldComplete *)
+heldParts[held_HoldComplete] := Apply[List, Map[HoldComplete, held]]
+
+(* the held term with its exact quotients written as quotients, given the divisors its context says; an atom such as
+   the Rational 1/2 a With puts in a definition matches head_[arguments___] and stays itself *)
+exactQuotientsIn[HoldComplete[If[condition_, then_, else_]], divisors_List, integers_List] := Replace[
+	{
+		exactQuotientsIn[HoldComplete[condition], divisors, integers],
+		exactQuotientsIn[HoldComplete[then], Join[divisors, conditionDivisors[HoldComplete[condition], True, integers]], integers],
+		exactQuotientsIn[HoldComplete[else], Join[divisors, conditionDivisors[HoldComplete[condition], False, integers]], integers]
+	},
+	{HoldComplete[newCondition_], HoldComplete[newThen_], HoldComplete[newElse_]} :> HoldComplete[If[newCondition, newThen, newElse]]
+]
+exactQuotientsIn[HoldComplete[Which[condition_, value_, rest___]], divisors_List, integers_List] := Replace[
+	{
+		exactQuotientsIn[HoldComplete[condition], divisors, integers],
+		exactQuotientsIn[HoldComplete[value], Join[divisors, conditionDivisors[HoldComplete[condition], True, integers]], integers],
+		exactQuotientsIn[HoldComplete[Which[rest]], Join[divisors, conditionDivisors[HoldComplete[condition], False, integers]], integers]
+	},
+	{HoldComplete[newCondition_], HoldComplete[newValue_], HoldComplete[Which[newRest___]]} :> HoldComplete[Which[newCondition, newValue, newRest]]
+]
+exactQuotientsIn[HoldComplete[Verbatim[Condition][body_, condition_]], divisors_List, integers_List] := Replace[
+	{exactQuotientsIn[HoldComplete[body], Join[divisors, conditionDivisors[HoldComplete[condition], True, integers]], integers], exactQuotientsIn[HoldComplete[condition], divisors, integers]},
+	{HoldComplete[newBody_], HoldComplete[newCondition_]} :> HoldComplete[Condition[newBody, newCondition]]
+]
+exactQuotientsIn[HoldComplete[(Times[x_, Power[k_Integer, -1]] | Times[Power[k_Integer, -1], x_] | Times[Rational[1, k_Integer], x_])], divisors_List, integers_List] /;
+	MemberQ[divisors, {HoldComplete[x], k}] := Replace[exactQuotientsIn[HoldComplete[x], divisors, integers], HoldComplete[dividend_] :> HoldComplete[Quotient[dividend, k]]]
+exactQuotientsIn[held : HoldComplete[head_[arguments___]], divisors_List, integers_List] /; Replace[held, HoldComplete[expression_] :> ! AtomQ[Unevaluated[expression]]] := With[
+	{kept = Select[divisors, Function[divisor, FreeQ[First[divisor], Alternatives @@ boundNames[held]]]]},
+	Replace[
+		{exactQuotientsIn[HoldComplete[head], kept, integers], Map[Function[argument, exactQuotientsIn[argument, kept, integers]], heldParts[HoldComplete[arguments]]]},
+		{HoldComplete[newHead_], newArguments_List} :> Replace[Join @@ Prepend[newArguments, HoldComplete[]], HoldComplete[parts___] :> HoldComplete[newHead[parts]]]
+	]
+]
+exactQuotientsIn[held_HoldComplete, _List, _List] := held
+
+(* the names a construct binds: a Function's parameters, the local names of Module, With and Block, the iterators of
+   Table, Sum, Product and Do *)
+boundNames[HoldComplete[(Function | Module | With | Block)[names_, ___]]] := Cases[HoldComplete[names], symbol_Symbol :> HoldPattern[symbol], {0, Infinity}]
+boundNames[HoldComplete[(Table | Sum | Product | Do)[_, iterators___]]] := Cases[HoldComplete[iterators], {symbol_Symbol, ___} :> HoldPattern[symbol]]
+boundNames[_HoldComplete] := {}
 
 (* the Core and Match forms by their names, coreForm["Call"], coreForm["Bind"], ..., whichever context they are in *)
 coreNormal[program_] := ReplaceAll[program, form_Symbol /; coreContextQ[form] :> coreForm[SymbolName[Unevaluated[form]]]]

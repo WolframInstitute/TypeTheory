@@ -571,6 +571,15 @@ NormalForm[TypeTheoryTerm[primeCountUpTo[30], TypeTheoryEnvironment["NumberTheor
 
 <!-- => 10 -->
 
+A quotient $n/2$ is a rational number, but where the conditions it is under say that 2 divides $n$, as [EvenQ]()`[n]` does, it is the integer [Quotient]()`[n, 2]`, and it is read so. The Collatz step takes 6 to 3:
+
+```wl
+collatzStep[n_Integer?Positive] := If[EvenQ[n], n/2, 3 n + 1];
+NormalForm[TypeTheoryTerm[collatzStep[6], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[collatzStep, "NumberTheory"]]]]
+```
+
+<!-- => 3 -->
+
 That ends the examples on the integers. Make the prelude the default again:
 
 ```wl

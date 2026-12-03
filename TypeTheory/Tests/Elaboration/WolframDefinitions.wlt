@@ -810,3 +810,44 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Nest-and-Fold-over-a-Range-read-as-recursions"
 ]
+
+(* an exact quotient, x/k where the conditions it is under say that k divides x, is read as Quotient[x, k], which it
+   equals there: n/2 under EvenQ[n] and where OddQ[n] fails, (n - 1)/2 where OddQ[n] holds, n/3 under Divisible[n, 3],
+   and a recursion on n/2 under EvenQ, read through fuel; each computes as Wolfram does, which Decide of the equation
+   checks, as halvesByWhich is read in the integers, where n - 1 is, and an integer's normal form is no literal. n/2
+   under no condition, and x/2 of a real number x where OddQ[x] fails, are no quotients of integers, and stay *)
+VerificationTest[
+	Block[{collatzStep, collatzByOddQ, halvesByWhich, thirdOfMultiple, halvingSteps, halfOfAny, realHalf, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		collatzStep[n_Integer?Positive] := If[EvenQ[n], n/2, 3 n + 1];
+		collatzByOddQ[n_Integer?Positive] := If[OddQ[n], 3 n + 1, n/2];
+		halvesByWhich[n_Integer?NonNegative] := Which[OddQ[n], (n - 1)/2, True, n/2];
+		thirdOfMultiple[n_Integer?NonNegative] := If[Divisible[n, 3], n/3, n];
+		halvingSteps[0] = 0;
+		halvingSteps[n_Integer?Positive] := If[EvenQ[n], 1 + halvingSteps[n/2], 1 + halvingSteps[n - 1]];
+		halfOfAny[n_Integer] := n/2;
+		realHalf[x_Real] := If[OddQ[x], 0, x/2];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {collatzStep, collatzByOddQ, halvesByWhich, thirdOfMultiple, halvingSteps}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Tuples[{symbols, {1, 6, 7, 12}}],
+								Apply[Function[{function, argument}, With[{value = function[argument]}, First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"]]]
+							]
+						],
+						Map[
+							Function[symbol, FreeQ[WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[WolframInstitute`TypeTheory`PackageScope`definitionStatements[symbol]], Quotient]],
+							{halfOfAny, realHalf}
+						]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True, True}, True, {True, True}},
+	SameTest -> MatchQ,
+	TestID -> "An-exact-quotient-reads-as-the-quotient-of-integers-it-equals-under-its-conditions"
+]
