@@ -209,11 +209,17 @@ The tactic stays the interface for the stage in `enhancedProveCore` and for scri
 ## The benchmark both tracks share
 
 Superfunctions measures the corpus: one record per library theorem of Integers, Rationals and NumberTheory, with its
-statement, status, time, proof and the earlier theorems the hand proof cites. TypeTheory exports each record as a TPTP
-problem, in TFF where the prover reads it and in FOF meanwhile, in two variants:
+statement, status, time, proof and the earlier theorems the hand proof cites. TypeTheory exports each theorem as a TPTP
+problem (`scripts/export_tptp.wls`, by the translation of `Proofs/TPTP.wl`), in TFF with every symbol uninterpreted and
+in TFA with ℕ and ℤ as `$int` and ℚ as `$rat`, in two variants:
 
 - **oracle:** the cited theorems only. A failure here is the prover's or the translation's.
 - **realistic:** every theorem before it. The difference between the two variants measures premise selection.
+
+All 284 statements are first order. Premises that are not (the Prelude's laws of equality, which quantify over types)
+are left out, and so are definitions by recursion or on the quotient constructions of ℤ and ℚ, whose meaning the
+theorems about them carry; a TFF oracle problem whose proof unfolds such a definition has no proof from its axioms, which
+`manifest.json` lets one tell from a weakness of the prover.
 
 The problems go to ATP for DevOps' sandboxes, beside the TPTP library. ATP's progress toward Vampire is then measured
 on the goals the hammer exists for. The superfunctions' measure stays the re-proof benchmark: theorems proved per
@@ -226,7 +232,7 @@ library, at the same time limit, before and after each stage.
 |---|---|---|---|
 | 0, done | replay of unoriented rules (dff3e7a); the probe above | TypeTheory | 8/8 goals with each prover |
 | 1, done | `TypeTheoryFindProof` and the tactic `"FindProof"`: unit equality with the context and environment theorems selected by SInE, optional THVMLink (4300081) | TypeTheory | FindProof tests 6/6; corpus goals that are equations |
-| 2 | TPTP export of the corpus, oracle and realistic | TypeTheory, Superfunctions | problems ATP runs |
+| 2, done | TPTP export of the corpus, oracle and realistic, TFF and TFA | TypeTheory | problems ATP runs |
 | 3 | the stage in `enhancedProveCore`, SInE over the environment | Superfunctions | re-proof benchmark: Integers 40/51, Rationals 80/135, NumberTheory 20/30 before |
 | 4 | the first-order route by `"UsedAxioms"` and re-proof | TypeTheory, Superfunctions | Euclid's lemma, uniqueness, the bridge theorems |
 | 5 | step re-proof of TSTP refutations; TFA and THF routes as the prover reads them | TypeTheory | each new category on the corpus |
