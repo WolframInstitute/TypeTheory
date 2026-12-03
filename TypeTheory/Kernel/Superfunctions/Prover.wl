@@ -660,8 +660,11 @@ reversalProof[environment_, context_, id_, totality_, {left_, right_}, denied_] 
    theorem of the order's antisymmetry the environment declares, x <= y \[Implies] y <= x \[Implies] x == y of the
    natural numbers, the integers or the rationals: the arithmetic proves orders of the integers that follow from the
    hypotheses, -x <= x where 0 <= -x and 0 <= x, but not the equation. Each order has the whole prover in half of the
-   time; the orders' own proofs try no antisymmetry again. A Failure where the statement is no such equation or an
-   order is not proved. *)
+   time; the orders' own proofs try no antisymmetry again. Each side is arithmetic, as the arithmetic decides orders of
+   such terms: that Mod[Binomial[p, k + 1], p] is at most 0 is the equation Mod[Binomial[p, k + 1], p] == 0 again,
+   whose two orders took 12 s of the 48 s slice of that step of Fermat's little theorem at TimeConstraint -> 120 on
+   wl-build4, and the theorems that prove it ran out. A Failure where the statement is no such equation or an order is
+   not proved. *)
 antisymmetryProof[environment_, coreStatement_, universeParameters_List, timeLimit_] := With[
 	{
 		opened = bindersOpened[coreStatement, Function[{context, domain}, True]],
@@ -671,7 +674,7 @@ antisymmetryProof[environment_, coreStatement_, universeParameters_List, timeLim
 		{
 			instance = If[ $antisymmetryDepth == 0 && AnyTrue[Values[opened["Context"]], Function[entry, orderQ[environment, entry["Type"]]]],
 				Replace[opened["Remainder"], {
-					equation : application[application[application[constantReference[HoldComplete[Equal], _], _], left_], right_] :> SelectFirst[
+					equation : application[application[application[constantReference[HoldComplete[Equal], _], _], left_], right_] /; arithmeticSideQ[left] && arithmeticSideQ[right] :> SelectFirst[
 						Map[
 							Function[name, Prepend[Replace[antisymmetryInstance[environment, name, {left, right}], None -> {None, None, None}], name]],
 							Select[$antisymmetryTheorems, Function[name, constantDeclaredQ[environment, name]]]
@@ -707,6 +710,13 @@ antisymmetryProof[environment_, coreStatement_, universeParameters_List, timeLim
 			]
 		]
 	]
+]
+
+(* whether a term's constants are all arithmetic, the operations of the natural numbers, the integers and the
+   rationals and their literals and casts *)
+arithmeticSideQ[term_] := AllTrue[
+	Cases[term, constantReference[name_, _] :> name, {0, Infinity}],
+	Function[name, MatchQ[name, HoldComplete[Plus | Times | Power | Subtract | Minus]] || numericOperationHeadQ[name]]
 ]
 
 (* whether type is an order of numbers, as written or one definition deep, as x >= 0 of the integers is 0 <= x *)
