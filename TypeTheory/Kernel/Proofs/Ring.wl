@@ -44,6 +44,15 @@ finds the smallest natural multipliers yi of r + 1 <= l and the hypotheses with 
 positive constant c, small also where the hypotheses hold a large literal. The inequalities, multiplied by "multiplicationMonotonicity" and added by "additionMonotonicity",
 give A <= B, where B + c == A holds in every commutative semiring, so B + c <= B, which is
 (B + (c - 1)) + 1 <= B + (c - 1) after B <= B + (c - 1), and "lessIrreflexivity" refutes it.
+
+A prover's certificate refutes facts step by step, each fact p >= 0, p > 0 or p = 0 for a polynomial p of the integers
+that is the difference of two natural numbers: a <= b states b - a >= 0, a < b, which is a + 1 <= b, states b - a > 0,
+and a == b states a - b = 0. A cut with divisor 1 is its combination with one fact > 0 taken as a + 1 <= b, so that it
+states the combination minus 1; a product of two inequalities a1 <= b1 and a2 <= b2 is a1 b2 + b1 a2 <= a1 a2 + b1 b2,
+by induction on the proof of a2 <= b2; a product with an equation is the equation "equalityCongruence" carries; a square
+(p - n)^2 >= 0 is the square of n <= p or of p <= n, which "lessEqualTotality" decides; antisymmetry is
+"lessEqualAntisymmetry", the reverse inequality refuted linearly. The last sum is a linear contradiction of the facts, an
+equation counted as a <= b or b <= a by its multiplier's sign.
 *)
 
 
@@ -57,6 +66,7 @@ PackageScoped[ringCombinationProof]
 PackageScoped[ringLinearProof]
 PackageScoped[ringContradictionProof]
 PackageScoped[ringContradictionCertificate]
+PackageScoped[ringCertificateContradiction]
 PackageScoped[ringEquationInequalities]
 PackageScoped[integerRingEquationProof]
 PackageScoped[integerRingAvailableQ]
@@ -88,6 +98,10 @@ each other linearly, or None."
 ringContradictionCertificate::usage = "ringContradictionCertificate[{{a, b, proof}, ...}, {m1, ...}] gives the proof of False that the natural multipliers make \
 from proofs of inequalities a <= b of natural numbers, where m1 (a1 - b1) + ... is a positive constant, or None: the multipliers of a certificate found elsewhere, \
 checked by normalizing, not searched for."
+ringCertificateContradiction::usage = "ringCertificateContradiction[facts, steps] gives the proof of False that a prover's arithmetic certificate makes \
+from facts of natural numbers, or None where a step does not follow: facts is <|name -> {\"LessEqual\", a, b, proof}, ...|>, with \"Less\" for a proof \
+of a < b, \"Equal\" of a == b and \"Unequal\" of a != b, or {\"Holds\", p, proof} and {\"Fails\", p, proof} for a proposition and its negation; steps \
+are the certificate's as tstpDerivation reads them, each term a pair {p, n} of natural numbers that stands for p - n."
 integerRingEquationProof::usage = "integerRingEquationProof[left, right] gives a proof of left == right for core terms of the integers of TypeTheoryEnvironment[\"Integers\"] \
 with the same normal form, from the integers' laws, or None."
 integerRingAvailableQ::usage = "integerRingAvailableQ[environment] gives True if environment declares the integers and the laws their normal forms are built from."
@@ -461,6 +475,273 @@ transported[a_, b_, equation_, predicate_, proof_] := makeApplication[constantRe
 	b,
 	equation
 }]
+
+
+(* ::Subsection:: *)
+(*Certificates*)
+
+
+(* a prover's certificate, its steps each a fact from earlier ones and its last step the contradiction; a step that does
+   not follow, or that the facts cannot state, gives None *)
+ringCertificateContradiction[facts_Association, steps : {__List}] := With[
+	{derived = Fold[certificateStep, Map[certificateFact, facts], Most[steps]]},
+	If[AssociationQ[derived], certificateConclusion[derived, Last[steps]], None]
+]
+ringCertificateContradiction[_, _] := None
+
+(* a fact {kind, a, b, proof}: "LessEqual" a proof of a <= b, which states p >= 0 for p = b - a; "Less" a proof of a <= b,
+   which states p > 0 for p = b - a + 1, so that a < b, which is a + 1 <= b, states b - a > 0; "Equal" a proof of a == b,
+   which states p = 0 for p = a - b; "Unequal" a proof of a != b; "Holds" and "Fails" a proof of the proposition a and of
+   its negation, with b None *)
+certificateFact[{"Less", a_, b_, proof_}] := {"Less", plus[a, literal[1]], b, proof}
+certificateFact[fact : {"LessEqual" | "Equal" | "Unequal", _, _, _}] := fact
+certificateFact[{kind : "Holds" | "Fails", proposition_, proof_}] := {kind, proposition, None, proof}
+certificateFact[_] := None
+
+certificateStep[None, _] := None
+certificateStep[derived_Association, step_List] := Replace[stepFact[derived, step], {
+	{name_String, fact_List} :> Append[derived, name -> fact],
+	_ -> None
+}]
+
+(* a cut with divisor 1 is its combination with a fact > 0 taken as p - 1 >= 0 once *)
+stepFact[derived_, {"Cut", name_String, items_List, 1}] := Replace[combinationInequalities[derived, items, "Cut"], {
+	{inequalities_List, multipliers_List} :> Replace[summedInequality[inequalities, multipliers], {
+		{a_, b_, proof_} :> {name, {"LessEqual", a, b, proof}},
+		_ -> None
+	}],
+	_ -> None
+}]
+stepFact[derived_, {"Product", name_String, first_, second_}] := Replace[
+	productFact[certificateFactor[derived, first], certificateFactor[derived, second]],
+	fact_List :> {name, fact}
+]
+stepFact[_, {"Square", name_String, {positive_, negative_}}] := {name, squareFact[positive, negative]}
+stepFact[derived_, {"Antisymmetry", name_String, first_String, second_String}] := Replace[
+	antisymmetryFact[Lookup[derived, first, None], Lookup[derived, second, None]],
+	fact_List :> {name, fact}
+]
+stepFact[___] := None
+
+(* a term of the certificate is a pair {p, n} of natural numbers, standing for p - n *)
+certificateFactor[derived_, name_String] := Lookup[derived, name, None]
+certificateFactor[_, {"Term", {positive_, negative_}}] := {"Term", positive, negative}
+certificateFactor[___] := None
+
+(* {x, y} with y - x the polynomial the fact or term states *)
+polynomialSides[{"LessEqual", a_, b_, _}] := {a, b}
+polynomialSides[{"Less", a_, b_, _}] := {a, plus[b, literal[1]]}
+polynomialSides[{"Equal", a_, b_, _}] := {b, a}
+polynomialSides[{"Term", positive_, negative_}] := {negative, positive}
+
+(* the inequality whose difference is p, for p >= 0, p > 0 or p = 0; its difference -p, for p = 0; and p - 1, for p > 0 *)
+atLeastZero[{"LessEqual", a_, b_, proof_}] := {a, b, proof}
+atLeastZero[{"Less", a_, b_, proof_}] := {
+	a,
+	plus[b, literal[1]],
+	makeApplication[constantReference[HoldComplete["lessEqualTransitivity"], {}], {
+		a,
+		b,
+		plus[b, literal[1]],
+		proof,
+		makeApplication[constantReference[HoldComplete["lessEqualAddition"], {}], {b, literal[1]}]
+	}]
+}
+atLeastZero[{"Equal", a_, b_, proof_}] := Last[ringEquationInequalities[a, b, proof]]
+atLeastZero[_] := None
+
+atMostZero[{"Equal", a_, b_, proof_}] := First[ringEquationInequalities[a, b, proof]]
+atMostZero[_] := None
+
+atLeastOne[{"Less", a_, b_, proof_}] := {a, b, proof}
+atLeastOne[_] := None
+
+(* {inequalities, multipliers}, natural multipliers whose sum of the inequalities' differences is the combination's
+   m1 p1 + ...: an equation is a <= b or b <= a by its multiplier's sign, and a fact > 0 is p - 1 >= 0 in a sum, where the
+   slack only helps, and once in a cut, which states the combination minus 1 *)
+combinationInequalities[derived_Association, items_List, mode : "Sum" | "Cut"] := With[
+	{
+		unit = If[ mode === "Cut",
+			FirstPosition[items, {name_, multiplier_Integer} /; multiplier > 0 && MatchQ[Lookup[derived, name, None], {"Less", ___}], {None}, {1}, Heads -> False],
+			{None}
+		]
+	},
+	If[ mode === "Cut" && unit === {None},
+		None,
+		With[
+			{
+				pairs = Catenate[MapIndexed[
+					Function[{item, position}, combinationPairs[
+						Lookup[derived, First[item], None],
+						Last[item],
+						Which[position === unit, "Unit", mode === "Sum", "Slack", True, "Plain"]
+					]],
+					items
+				]]
+			},
+			If[MemberQ[pairs, {None, _}], None, Transpose[pairs]]
+		]
+	]
+]
+
+combinationPairs[_, 0, _] := {}
+combinationPairs[fact : {"Less", ___}, multiplier_Integer, "Unit"] /; multiplier > 0 := {{atLeastOne[fact], 1}, {atLeastZero[fact], multiplier - 1}}
+combinationPairs[fact : {"Less", ___}, multiplier_Integer, "Slack"] /; multiplier > 0 := {{atLeastOne[fact], multiplier}}
+combinationPairs[fact : {"LessEqual" | "Less" | "Equal", ___}, multiplier_Integer, _] /; multiplier > 0 := {{atLeastZero[fact], multiplier}}
+combinationPairs[fact : {"Equal", ___}, multiplier_Integer, _] /; multiplier < 0 := {{atMostZero[fact], - multiplier}}
+combinationPairs[___] := {{None, 0}}
+
+(* the sum of the inequalities, each times its natural multiplier, or None where every multiplier is 0 *)
+summedInequality[inequalities_List, multipliers_List] := Replace[DeleteCases[MapThread[scaledInequality, {inequalities, multipliers}], None], {
+	{} -> None,
+	scaled_ :> Fold[Function[{accumulated, inequality}, addedInequalities[inequality, accumulated]], Last[scaled], Reverse[Most[scaled]]]
+}]
+
+(* the product of two facts: with an equation an equation, of two facts > 0 one > 0, of two inequalities one >= 0; a term
+   times an inequality has no sign the prover knows *)
+productFact[{"Equal", a_, b_, proof_}, other : {"LessEqual" | "Less" | "Equal" | "Term", ___}] := equationProduct[{a, b, proof}, polynomialSides[other]]
+productFact[other : {"LessEqual" | "Less" | "Term", ___}, equation : {"Equal", ___}] := productFact[equation, other]
+productFact[first : {"Less", ___}, second : {"Less", ___}] := With[{firstSlack = atLeastOne[first], secondSlack = atLeastOne[second]},
+	Replace[inequalityProduct[firstSlack, secondSlack], product_List :> Prepend[addedInequalities[addedInequalities[product, firstSlack], secondSlack], "Less"]]
+]
+productFact[first : {"LessEqual" | "Less", ___}, second : {"LessEqual" | "Less", ___}] :=
+	Replace[inequalityProduct[atLeastZero[first], atLeastZero[second]], product_List :> Prepend[product, "LessEqual"]]
+productFact[___] := None
+
+(* a y + b x == a x + b y, (a - b) (y - x) = 0, from a == b carried into the two sums *)
+equationProduct[equation : {a_, b_, _}, {x_, y_}] := Replace[ringEquation[plus[times[b, y], times[b, x]], plus[times[b, x], times[b, y]]], {
+	middle_List :> Prepend[
+		chain[
+			congruent[Function[hole, plus[times[hole, y], times[b, x]]], equation],
+			middle,
+			symmetric[congruent[Function[hole, plus[times[hole, x], times[b, y]]], equation]]
+		],
+		"Equal"
+	],
+	_ -> None
+}]
+
+(* a1 b2 + b1 a2 <= a1 a2 + b1 b2, (b1 - a1) (b2 - a2) >= 0, from a1 <= b1 and a2 <= b2: by induction on the proof of
+   a2 <= b2, a1 j + b1 a2 <= a1 a2 + b1 j for each j from a2 up, its step the sum with a1 <= b1 *)
+inequalityProduct[{a1_, b1_, firstProof_}, {a2_, b2_, secondProof_}] := Module[{index, order, hypothesis, sides, context, step},
+	{index, order, hypothesis} = Table[freshFreeVariable[], 3];
+	sides = Function[j, {plus[times[a1, j], times[b1, a2]], plus[times[a1, a2], times[b1, j]]}];
+	context = <|
+		index -> <|"Name" -> HoldComplete["j"], "Type" -> $naturals, "Binder" -> "Explicit"|>,
+		order -> <|"Name" -> HoldComplete["t"], "Type" -> lessEqual[a2, freeVariable[index]], "Binder" -> "Explicit"|>,
+		hypothesis -> <|"Name" -> HoldComplete["ih"], "Type" -> lessEqual @@ sides[freeVariable[index]], "Binder" -> "Explicit"|>
+	|>;
+	step = rewrittenInequality[
+		addedInequalities[Append[sides[freeVariable[index]], freeVariable[hypothesis]], {a1, b1, firstProof}],
+		Sequence @@ sides[application[constantReference[HoldComplete["successor"], {}], freeVariable[index]]]
+	];
+	If[ step === None,
+		None,
+		Append[sides[b2], makeApplication[constantReference[recursorName[HoldComplete[LessEqual]], {}], {
+			a2,
+			makeLambda[context, {index, order}, lessEqual @@ sides[freeVariable[index]]],
+			application[constantReference[HoldComplete["lessEqualReflexivity"], {}], First[sides[a2]]],
+			makeLambda[context, {index, order, hypothesis}, Last[step]],
+			b2,
+			secondProof
+		}]]
+	]
+]
+inequalityProduct[___] := None
+
+(* left <= right from a <= b, where left and a, and right and b, have one normal form *)
+rewrittenInequality[{a_, b_, proof_}, left_, right_] := Replace[{ringEquation[a, left], ringEquation[b, right]}, {
+	{{_, _, first_}, {_, _, second_}} :> {
+		left,
+		right,
+		transported[b, right, second, Function[side, lessEqual[left, side]], transported[a, left, first, Function[side, lessEqual[side, b]], proof]]
+	},
+	_ -> None
+}]
+rewrittenInequality[___] := None
+
+(* (p - n)^2 >= 0: p p >= 0 where n is 0, and otherwise n p + p n <= n n + p p, the square of n <= p or of p <= n, which
+   "lessEqualTotality" decides *)
+squareFact[positive_, negative_] /; negative === literal[0] :=
+	{"LessEqual", literal[0], times[positive, positive], makeApplication[constantReference[HoldComplete["lessEqualZero"], {}], {times[positive, positive]}]}
+squareFact[positive_, negative_] := With[{above = freshFreeVariable[], below = freshFreeVariable[]},
+	With[
+		{
+			sides = {plus[times[negative, positive], times[positive, negative]], plus[times[negative, negative], times[positive, positive]]},
+			order = makeApplication[constantReference[HoldComplete["lessEqualTransitivity"], {}], {
+				positive,
+				plus[positive, literal[1]],
+				negative,
+				makeApplication[constantReference[HoldComplete["lessEqualAddition"], {}], {positive, literal[1]}],
+				freeVariable[below]
+			}]
+		},
+		Replace[
+			{
+				inequalityProduct[{negative, positive, freeVariable[above]}, {negative, positive, freeVariable[above]}],
+				rewrittenInequality[inequalityProduct[{positive, negative, order}, {positive, negative, order}], Sequence @@ sides]
+			},
+			{
+				{{_, _, abovePart_}, {_, _, belowPart_}} :> Join[{"LessEqual"}, sides, {totalityCases[negative, positive, lessEqual @@ sides, {above, abovePart}, {below, belowPart}]}],
+				_ -> None
+			}
+		]
+	]
+]
+
+(* p = 0 from p >= 0 and -p >= 0: b == a for the first's a <= b, with b <= a refuted linearly by the second *)
+antisymmetryFact[first_List, second_List] := Replace[{atLeastZero[first], atLeastZero[second]}, {
+	{{a_, b_, proof_}, other_List} :> Replace[inequalityByCertificate[b, a, {other}, {1}], {
+		reverse_ /; reverse =!= None :> {"Equal", b, a, makeApplication[constantReference[HoldComplete["lessEqualAntisymmetry"], {}], {b, a, reverse, proof}]}
+	}],
+	_ -> None
+}]
+antisymmetryFact[___] := None
+
+(* goal from a <= b or b < a: the proofs of goal from each, which hold free variables for them *)
+totalityCases[a_, b_, goal_, {first_Integer, lessEqualCase_}, {second_Integer, lessCase_}] := makeApplication[constantReference[recursorName[HoldComplete[Or]], {}], {
+	lessEqual[a, b],
+	less[b, a],
+	Construct[lambdaAbstraction, HoldComplete["t"], or[lessEqual[a, b], less[b, a]], goal, "Explicit"],
+	Construct[lambdaAbstraction, HoldComplete["h"], lessEqual[a, b], abstractFreeVariable[lessEqualCase, first], "Explicit"],
+	Construct[lambdaAbstraction, HoldComplete["g"], less[b, a], abstractFreeVariable[lessCase, second], "Explicit"],
+	makeApplication[constantReference[HoldComplete["lessEqualTotality"], {}], {a, b}]
+}]
+
+(* left <= right from inequalities whose natural multipliers, with 1 for right + 1 <= left, make a contradiction *)
+inequalityByCertificate[left_, right_, inequalities_List, multipliers_List] := With[{first = freshFreeVariable[], second = freshFreeVariable[]},
+	Replace[ringContradictionCertificate[Prepend[inequalities, {plus[right, literal[1]], left, freeVariable[second]}], Prepend[multipliers, 1]], {
+		None -> None,
+		contradiction_ :> totalityCases[
+			left,
+			right,
+			lessEqual[left, right],
+			{first, freeVariable[first]},
+			{second, makeApplication[constantReference[HoldComplete["falseElimination"], {}], {lessEqual[left, right], contradiction}]}
+		]
+	}]
+]
+
+(* the last step: the sum, a linear contradiction; an equation whose sides are one polynomial, refuting its negation; or
+   two facts of one atom with opposite signs *)
+certificateConclusion[derived_, {"Sum", items_List, _}] := Replace[combinationInequalities[derived, items, "Sum"], {
+	{inequalities_List, multipliers_List} :> ringContradictionCertificate[inequalities, multipliers],
+	_ -> None
+}]
+certificateConclusion[derived_, {"Identity", name_String}] := Replace[Lookup[derived, name, None], {
+	{"Unequal", a_, b_, refutation_} :> Replace[ringEquation[a, b], {{_, _, equation_} :> application[refutation, equation], _ -> None}],
+	_ -> None
+}]
+certificateConclusion[derived_, {"Complementary", first_String, second_String}] := complementaryContradiction[Lookup[derived, first, None], Lookup[derived, second, None]]
+certificateConclusion[___] := None
+
+complementaryContradiction[{"Holds", proposition_, None, proof_}, {"Fails", proposition_, None, refutation_}] := application[refutation, proof]
+complementaryContradiction[{"Unequal", a_, b_, refutation_}, {"Equal", c_, d_, proof_}] :=
+	Replace[ringCombinationProof[a, b, {{c, d, proof}}], {None -> None, equation_ :> application[refutation, equation]}]
+complementaryContradiction[first : {"LessEqual" | "Less", ___}, second : {"LessEqual" | "Less", ___}] :=
+	certificateConclusion[<|"first" -> first, "second" -> second|>, {"Sum", {{"first", 1}, {"second", 1}}, 0}]
+complementaryContradiction[first : {"Fails" | "Equal" | "Less" | "LessEqual", ___}, second : {"Holds" | "Unequal", ___}] := complementaryContradiction[second, first]
+complementaryContradiction[___] := None
 
 
 

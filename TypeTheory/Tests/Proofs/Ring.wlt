@@ -342,3 +342,193 @@ VerificationTest[
 	{True, None, None, None},
 	TestID -> "LinearArithmetic-checks-the-multipliers-of-a-given-certificate"
 ]
+
+
+(* a prover's certificate: the natural numbers and the facts are free variables v1, v2, ... of a context, and the
+   certificate checks where the proof it gives has the type False there *)
+certificateNaturals = WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[NonNegativeIntegers], {}]
+certificateVariable[k_Integer] := WolframInstitute`TypeTheory`PackageScope`freeVariable[9300 + k]
+certificateLiteral[n_Integer] := WolframInstitute`TypeTheory`PackageScope`naturalLiteral[n]
+certificateApply[name_HoldComplete, arguments_List] :=
+	WolframInstitute`TypeTheory`PackageScope`makeApplication[WolframInstitute`TypeTheory`PackageScope`constantReference[name, {}], arguments]
+certificateEquation[a_, b_] := WolframInstitute`TypeTheory`PackageScope`makeApplication[
+	WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[Equal], {1}],
+	{certificateNaturals, a, b}
+]
+certificateRefutesQ[types_Association, facts_Association, steps_List] := With[
+	{
+		proof = WolframInstitute`TypeTheory`PackageScope`ringCertificateContradiction[facts, steps],
+		context = Association[KeyValueMap[
+			Function[{k, type}, 9300 + k -> <|"Name" -> HoldComplete["v" <> IntegerString[k]], "Type" -> type, "Binder" -> "Explicit"|>],
+			types
+		]]
+	},
+	proof =!= None && TrueQ[WolframInstitute`TypeTheory`PackageScope`catchKernelFailure[WolframInstitute`TypeTheory`PackageScope`definitionallyEqualQ[
+		prelude,
+		context,
+		WolframInstitute`TypeTheory`PackageScope`inferType[prelude, context, proof],
+		WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[False], {}]
+	]]]
+]
+
+(* ATP's certificates of two lemmas, read from the TSTP text: the shifted lemma, -z > 0 cut to -z - 1 >= 0 and added to
+   y - 1 >= 0 and z + 1 - y = 0, and power_monotone's, whose product of B >= 0 and C - 1 >= 0 is the product of two
+   inequalities, by induction on the proof of the second *)
+VerificationTest[
+	With[
+		{
+			z = certificateVariable[1],
+			y = certificateVariable[2],
+			a = certificateVariable[11],
+			b = certificateVariable[12],
+			c = certificateVariable[13],
+			certificate = Function[text, First[WolframInstitute`TypeTheory`PackageScope`tstpDerivation[text]]["Certificate"]]
+		},
+		{
+			certificateRefutesQ[
+				<|
+					1 -> certificateNaturals,
+					2 -> certificateNaturals,
+					3 -> certificateApply[HoldComplete[Less], {z, certificateLiteral[0]}],
+					4 -> certificateApply[HoldComplete[LessEqual], {certificateLiteral[1], y}],
+					5 -> certificateEquation[certificateApply[HoldComplete[Plus], {z, certificateLiteral[1]}], y]
+				|>,
+				<|
+					"h1" -> {"Less", z, certificateLiteral[0], certificateVariable[3]},
+					"h2" -> {"LessEqual", certificateLiteral[1], y, certificateVariable[4]},
+					"h3" -> {"Equal", certificateApply[HoldComplete[Plus], {z, certificateLiteral[1]}], y, certificateVariable[5]}
+				|>,
+				certificate["tff(tv3, plain, (~ $less(g(f(sk_Y)), 0) | $less(sk_Y, 1) | $sum(g(f(sk_Y)), 1) != sk_Y), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h1:1], 1), sum([c1:1, h2:1, h3:1], -1)])]))."]
+			],
+			certificateRefutesQ[
+				<|
+					11 -> certificateNaturals,
+					12 -> certificateNaturals,
+					13 -> certificateNaturals,
+					14 -> certificateApply[HoldComplete[Less], {a, b}],
+					15 -> certificateApply[HoldComplete[LessEqual], {certificateLiteral[0], b}],
+					16 -> certificateEquation[a, certificateApply[HoldComplete[Times], {b, c}]],
+					17 -> certificateApply[HoldComplete[LessEqual], {certificateLiteral[1], c}]
+				|>,
+				<|
+					"h1" -> {"Less", a, b, certificateVariable[14]},
+					"h2" -> {"LessEqual", certificateLiteral[0], b, certificateVariable[15]},
+					"h3" -> {"Equal", a, certificateApply[HoldComplete[Times], {b, c}], certificateVariable[16]},
+					"h4" -> {"LessEqual", certificateLiteral[1], c, certificateVariable[17]}
+				|>,
+				certificate["tff(tv3, plain, (~ $less(pw(2, sk_Y), pw(2, sk_X)) | $less(pw(2, sk_X), 0) | pw(2, sk_Y) != $product(pw(2, sk_X), pw(2, $sum($uminus(sk_X), sk_Y))) | $less(pw(2, $sum($uminus(sk_X), sk_Y)), 1)), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h1:1], 1), product(p1, h2, h4), sum([c1:1, h3:1, p1:1], -1)])]))."]
+			]
+		}
+	],
+	{True, True},
+	TestID -> "Certificate-checks-the-lemmas-of-ATP's-proofs-read-from-TSTP"
+]
+
+(* antisymmetry gives b == a from a <= b and b <= a, and its product with t the equation (b - a) t = 0 that refutes
+   a t < b t; (x - y)^2 >= 0, the square of y <= x or of x <= y, refutes x^2 + y^2 < 2 x y; and the product of a < b and
+   c < d is > 0, which refutes (b - a) (d - c) <= 0 *)
+VerificationTest[
+	With[
+		{
+			a = certificateVariable[1],
+			b = certificateVariable[2],
+			t = certificateVariable[3],
+			x = certificateVariable[11],
+			y = certificateVariable[12],
+			c = certificateVariable[23],
+			d = certificateVariable[24],
+			times = Function[{p, q}, certificateApply[HoldComplete[Times], {p, q}]],
+			plus = Function[{p, q}, certificateApply[HoldComplete[Plus], {p, q}]]
+		},
+		{
+			certificateRefutesQ[
+				<|
+					1 -> certificateNaturals,
+					2 -> certificateNaturals,
+					3 -> certificateNaturals,
+					4 -> certificateApply[HoldComplete[LessEqual], {a, b}],
+					5 -> certificateApply[HoldComplete[LessEqual], {b, a}],
+					6 -> certificateApply[HoldComplete[Less], {times[a, t], times[b, t]}]
+				|>,
+				<|
+					"h1" -> {"LessEqual", a, b, certificateVariable[4]},
+					"h2" -> {"LessEqual", b, a, certificateVariable[5]},
+					"h3" -> {"Less", times[a, t], times[b, t], certificateVariable[6]}
+				|>,
+				{{"Antisymmetry", "a1", "h1", "h2"}, {"Product", "q1", "a1", {"Term", {t, certificateLiteral[0]}}}, {"Sum", {{"h3", 1}, {"q1", -1}}, 0}}
+			],
+			certificateRefutesQ[
+				<|
+					11 -> certificateNaturals,
+					12 -> certificateNaturals,
+					13 -> certificateApply[HoldComplete[Less], {plus[times[x, x], times[y, y]], times[certificateLiteral[2], times[x, y]]}]
+				|>,
+				<|"h1" -> {"Less", plus[times[x, x], times[y, y]], times[certificateLiteral[2], times[x, y]], certificateVariable[13]}|>,
+				{{"Square", "s1", {x, y}}, {"Sum", {{"s1", 1}, {"h1", 1}}, 0}}
+			],
+			certificateRefutesQ[
+				<|
+					1 -> certificateNaturals,
+					2 -> certificateNaturals,
+					23 -> certificateNaturals,
+					24 -> certificateNaturals,
+					25 -> certificateApply[HoldComplete[Less], {a, b}],
+					26 -> certificateApply[HoldComplete[Less], {c, d}],
+					27 -> certificateApply[HoldComplete[LessEqual], {plus[times[b, d], times[a, c]], plus[times[a, d], times[b, c]]}]
+				|>,
+				<|
+					"h1" -> {"Less", a, b, certificateVariable[25]},
+					"h2" -> {"Less", c, d, certificateVariable[26]},
+					"h3" -> {"LessEqual", plus[times[b, d], times[a, c]], plus[times[a, d], times[b, c]], certificateVariable[27]}
+				|>,
+				{{"Product", "p1", "h1", "h2"}, {"Sum", {{"p1", 1}, {"h3", 1}}, 0}}
+			]
+		}
+	],
+	{True, True, True},
+	TestID -> "Certificate-checks-antisymmetry-squares-and-products"
+]
+
+(* identity and complementary literals are whole certificates; a sum that leaves a variable, a cut of a fact >= 0, a
+   term times an inequality and an identity of two polynomials give none *)
+VerificationTest[
+	With[
+		{
+			x = certificateVariable[1],
+			y = certificateVariable[2],
+			plus = Function[{p, q}, certificateApply[HoldComplete[Plus], {p, q}]],
+			order = certificateApply[HoldComplete[LessEqual], {certificateVariable[1], certificateVariable[2]}]
+		},
+		{
+			types = <|
+				1 -> certificateNaturals,
+				2 -> certificateNaturals,
+				3 -> certificateApply[HoldComplete[Not], {certificateEquation[plus[x, y], plus[y, x]]}],
+				4 -> order,
+				5 -> certificateApply[HoldComplete[Not], {order}],
+				6 -> certificateApply[HoldComplete[Less], {x, y}],
+				7 -> certificateApply[HoldComplete[LessEqual], {y, x}],
+				8 -> certificateApply[HoldComplete[Not], {certificateEquation[plus[x, certificateLiteral[1]], x]}]
+			|>,
+			facts = <|
+				"h1" -> {"Unequal", plus[x, y], plus[y, x], certificateVariable[3]},
+				"h2" -> {"Holds", order, certificateVariable[4]},
+				"h3" -> {"Fails", order, certificateVariable[5]},
+				"h4" -> {"Less", x, y, certificateVariable[6]},
+				"h5" -> {"LessEqual", y, x, certificateVariable[7]},
+				"h6" -> {"Unequal", plus[x, certificateLiteral[1]], x, certificateVariable[8]}
+			|>
+		},
+		{
+			certificateRefutesQ[types, facts, {{"Identity", "h1"}}],
+			certificateRefutesQ[types, facts, {{"Complementary", "h3", "h2"}}],
+			certificateRefutesQ[types, facts, {{"Complementary", "h4", "h5"}}],
+			certificateRefutesQ[types, facts, {{"Sum", {{"h4", 1}, {"h5", 2}}, -1}}],
+			certificateRefutesQ[types, facts, {{"Cut", "c1", {{"h5", 1}}, 1}, {"Sum", {{"c1", 1}, {"h4", 1}}, -1}}],
+			certificateRefutesQ[types, facts, {{"Product", "p1", "h5", {"Term", {x, certificateLiteral[0]}}}, {"Sum", {{"p1", 1}}, -1}}],
+			certificateRefutesQ[types, facts, {{"Identity", "h6"}}]
+		}
+	],
+	{True, True, True, False, False, False, False},
+	TestID -> "Certificate-checks-whole-certificates-and-refuses-steps-that-do-not-follow"
+]
