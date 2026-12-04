@@ -51,6 +51,9 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	SquareFreeQ     of natural numbers: 1 <= n and PrimeOmega[n] == PrimeNu[n], decided by "squareFreeDecidable";
 	                MoebiusMu[n], an integer, 0 where n is not square-free and (-1)^PrimeNu[n] where it is; each
 	                Wolfram's value at every natural number
+	JacobiSymbol    JacobiSymbol[a, n] of integers, Kronecker's symbol, which KroneckerSymbol is too: the Jacobi symbol
+	                of the odd part of |n| by reciprocity, "jacobiWithin", times (a/2) for each 2 in n and (a/-1) for a
+	                negative n; Wolfram's at every pair of integers
 	PrimePowerQ     of natural numbers: PrimeNu[n] == 1, a power p^k of a prime with k >= 1, decided by
 	                "primePowerDecidable"; Wolfram's value at every natural number, false at 0 and 1
 	IntegerExponent IntegerExponent[n, b] of natural numbers, the number of times b divides n, "exponentWithin"[n, b, n]
@@ -61,9 +64,9 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                0 at 0
 	CatalanNumber   CatalanNumber[n] of a natural number, Quotient[Binomial[2 n, n], n + 1]
 	Factorial2      n!! of a natural number, "factorial2From"[n, 0, 1, 1], the pair (i!!, (i + 1)!!) stepped n times
-	Prime           Prime[n], "nextPrime" n times from 1, the least prime above p by a search among p + 2 candidates,
-	                which hold one by Bertrand's postulate; Wolfram's value at a positive n, and 1 at 0, where Wolfram's is
-	                unevaluated
+	Prime           Prime[n], "nextPrime" n times from 1, the least prime above p, NextPrime[p], by a search among
+	                p + 2 candidates, which hold one by Bertrand's postulate; Wolfram's value at a positive n, and 1 at 0,
+	                where Wolfram's is unevaluated
 	PartitionsP     PartitionsP[n], "partitionsBelow"[n, n], the partitions of m into parts at most k by recursion on k,
 	                summed over the number of the parts k; PartitionsQ[n], "distinctPartitionsBelow"[n, n], the
 	                partitions of m into distinct parts at most k by recursion on k
@@ -75,8 +78,9 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	Subfactorial    Subfactorial[n], the derangements of n things, "subfactorialFrom"[n, 0, 1, 0], the pair
 	                (!i, !(i + 1)) stepped n times by !(i + 2) = (i + 1) (!(i + 1) + !i)
 	StirlingS2      StirlingS2[n, k] of natural numbers, the partitions of n things into k blocks, by recursion on n of
-	                the function of k; BellB[n], the sum of StirlingS2[n, k] over 0 <= k <= n; each Wolfram's at every
-	                natural number
+	                the function of k; BellB[n], the sum of StirlingS2[n, k] over 0 <= k <= n; StirlingS1[n, k], an
+	                integer, (-1)^(n + k) "stirlingCycles"[n, k], the permutations of n things with k cycles by the same
+	                recursion; each Wolfram's at every natural number
 	CarmichaelLambda CarmichaelLambda[n], the exponent of the units modulo n, by Carmichael's theorem the LCM over the
 	                prime powers p^e that divide n of "unitExponentOfPrimePower"[p, e], p^(e - 1) (p - 1), and 2^(e - 2)
 	                for 2^e with e >= 3; Wolfram's at every natural number, 0 at 0
@@ -1247,6 +1251,92 @@ $numberTheoryDeclarations = {
 		]],
 		NonNegativeIntegers -> Integers
 	]],
+	(* The Jacobi symbol (r/m) of an odd m and a natural r < m: "jacobiWithin"[t, r, m], by recursion on a count of steps
+	   t, is 0 at t = 0, and at t + 1 1 or 0 where r is 0, as m is 1 or not; (2/m) (Quotient[r, 2]/m) where r is even,
+	   (2/m) being -1 where m is 3 or 5 modulo 8; and (Mod[m, r]/r) where r is odd, by reciprocity, negated where r and m
+	   are both 3 modulo 4. Each step lowers r + m, which is below 2 m, so t = 2 m steps are enough. "jacobiSign"[b] is
+	   -1 where b holds and 1 where it does not *)
+	TypeTheoryDefinition["jacobiSign", Typed[
+		Function[{Typed[b, Booleans]}, InductiveRecursor[Booleans][
+			Function[{Typed[c, Booleans]}, Integers],
+			"integerOfNatural"[1],
+			"integerNegation"["integerOfNatural"[1]],
+			b
+		]],
+		Booleans -> Integers
+	]],
+	TypeTheoryDefinition["jacobiWithin", Typed[
+		Function[{Typed[t, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[s, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> Integers],
+			Function[{Typed[r, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, "integerOfNatural"[0]],
+			Function[{Typed[j, NonNegativeIntegers], Typed[within, NonNegativeIntegers -> NonNegativeIntegers -> Integers]},
+				Function[{Typed[r, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, InductiveRecursor[Booleans][
+					Function[{Typed[c, Booleans]}, Integers],
+					InductiveRecursor[Booleans][
+						Function[{Typed[c, Booleans]}, Integers],
+						"integerMultiplication"["jacobiSign"["equal"[Mod[r, 4] + Mod[m, 4], 6]], within[Mod[m, r], r]],
+						"integerMultiplication"["jacobiSign"["or"["equal"[Mod[m, 8], 3], "equal"[Mod[m, 8], 5]]], within[Quotient[r, 2], m]],
+						"equal"[Mod[r, 2], 0]
+					],
+					InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, Integers], "integerOfNatural"[0], "integerOfNatural"[1], "equal"[m, 1]],
+					"equal"[r, 0]
+				]]
+			],
+			t
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> Integers
+	]],
+	(* Kronecker's symbol (a/N) of an integer a and a natural N: 1 or 0 at N = 0, as a is 1 or -1 or not, and else
+	   (a/2)^e (a/m) of N = 2^e m, m odd, where (a/m) is "jacobiWithin" of the residue of a modulo m, and (a/2)^e,
+	   "kroneckerOfTwo"[r, e] of the residue r of a modulo 8, is 1 at e = 0, 0 for an even a, and -1 for an odd e and
+	   a = ±3 modulo 8, else 1. JacobiSymbol[a, n] of integers is (a/-1) (a/|n|), (a/-1) -1 where a and n are both
+	   negative and else 1: Wolfram's at every pair of integers, Kronecker's symbol, which KroneckerSymbol is too *)
+	TypeTheoryDefinition["kroneckerOfTwo", Typed[
+		Function[{Typed[r, NonNegativeIntegers], Typed[e, NonNegativeIntegers]}, InductiveRecursor[Booleans][
+			Function[{Typed[c, Booleans]}, Integers],
+			InductiveRecursor[Booleans][
+				Function[{Typed[c, Booleans]}, Integers],
+				"jacobiSign"["and"["equal"[Mod[e, 2], 1], "or"["equal"[r, 3], "equal"[r, 5]]]],
+				"integerOfNatural"[0],
+				"equal"[Mod[r, 2], 0]
+			],
+			"integerOfNatural"[1],
+			"equal"[e, 0]
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> Integers
+	]],
+	TypeTheoryDefinition["kroneckerOfNatural", Typed[
+		Function[{Typed[a, Integers], Typed[n, NonNegativeIntegers]}, InductiveRecursor[Booleans][
+			Function[{Typed[c, Booleans]}, Integers],
+			"integerMultiplication"[
+				"kroneckerOfTwo"["integerNormalPair"["integerMod"[a, "integerOfNatural"[8]]][[1]], IntegerExponent[n, 2]],
+				"jacobiWithin"[
+					2 Quotient[n, 2^IntegerExponent[n, 2]],
+					"integerNormalPair"["integerMod"[a, "integerOfNatural"[Quotient[n, 2^IntegerExponent[n, 2]]]]][[1]],
+					Quotient[n, 2^IntegerExponent[n, 2]]
+				]
+			],
+			InductiveRecursor[Booleans][
+				Function[{Typed[c, Booleans]}, Integers],
+				"integerOfNatural"[0],
+				"integerOfNatural"[1],
+				"equal"["integerNormalPair"[a][[1]] + "integerNormalPair"[a][[2]], 1]
+			],
+			"equal"[n, 0]
+		]],
+		Integers -> NonNegativeIntegers -> Integers
+	]],
+	TypeTheoryDefinition[JacobiSymbol, Typed[
+		Function[{Typed[a, Integers], Typed[n, Integers]}, "integerMultiplication"[
+			"jacobiSign"["and"["not"["equal"["integerNormalPair"[n][[2]], 0]], "not"["equal"["integerNormalPair"[a][[2]], 0]]]],
+			"kroneckerOfNatural"[a, "integerNormalPair"[n][[1]] + "integerNormalPair"[n][[2]]]
+		]],
+		Integers -> Integers -> Integers
+	]],
+	TypeTheoryDefinition[KroneckerSymbol, Typed[
+		Function[{Typed[a, Integers], Typed[n, Integers]}, JacobiSymbol[a, n]],
+		Integers -> Integers -> Integers
+	]],
 	(* The Catalan numbers, the central binomial coefficient over n + 1, which divides it *)
 	TypeTheoryDefinition[CatalanNumber, Typed[
 		Function[{Typed[n, NonNegativeIntegers]}, Quotient[Binomial[2 n, n], n + 1]],
@@ -1284,6 +1374,7 @@ $numberTheoryDeclarations = {
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
 	TypeTheoryDefinition["nextPrime", Typed[Function[{Typed[p, NonNegativeIntegers]}, "primeSearch"[p + 2, p + 1]], NonNegativeIntegers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[NextPrime, Typed[Function[{Typed[n, NonNegativeIntegers]}, "nextPrime"[n]], NonNegativeIntegers -> NonNegativeIntegers]],
 	TypeTheoryDefinition[Prime, Typed[
 		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
@@ -1427,6 +1518,34 @@ $numberTheoryDeclarations = {
 			n
 		]],
 		NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* The Stirling numbers of the first kind: the number of the permutations of n things with k cycles,
+	   "stirlingCycles"[n, k], by recursion on n of the function of k as StirlingS2: at n = 0, 1 at k = 0 and 0 elsewhere;
+	   at n + 1, 0 at k = 0 and at k + 1, where the thing n + 1 is a cycle of its own or follows one of the n others in
+	   theirs, c(n, k) + n c(n, k + 1). StirlingS1[n, k], an integer, is (-1)^(n + k) c(n, k), Wolfram's signed number at
+	   every pair of natural numbers, 0 above n *)
+	TypeTheoryDefinition["stirlingCycles", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[k, NonNegativeIntegers]}, InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], 0, 1, "equal"[k, 0]]],
+			Function[{Typed[j, NonNegativeIntegers], Typed[row, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[k, NonNegativeIntegers]},
+				InductiveRecursor[NonNegativeIntegers][
+					Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+					0,
+					Function[{Typed[i, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, row[i] + j row[i + 1]],
+					k
+				]
+			]],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[StirlingS1, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, "integerMultiplication"[
+			"integerPower"["integerNegation"["integerOfNatural"[1]], n + k],
+			"integerOfNatural"["stirlingCycles"[n, k]]
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> Integers
 	]],
 	(* Carmichael's function, the exponent of the units modulo n, the least m >= 1 with a^m leaving the remainder of 1 by
 	   n for every a prime to n, by Carmichael's theorem the least common multiple over the prime powers p^e that divide

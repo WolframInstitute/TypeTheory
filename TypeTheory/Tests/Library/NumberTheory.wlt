@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -724,6 +724,64 @@ VerificationTest[
 	{{True}, True | {True, True, True, True}},
 	SameTest -> MatchQ,
 	TestID -> "BitAnd-BitOr-and-BitXor-are-Wolfram-s-and-the-Gray-code-and-shifts-read-as-them"
+]
+
+(* NextPrime of a natural number, StirlingS1 of natural numbers, and JacobiSymbol and KroneckerSymbol of integers decide
+   Wolfram's values, Jacobi's at even, zero and negative moduli too; the Jacobi symbol modulo an odd number, whether a
+   positive number is a perfect power by the GCD of its exponents, the LCM of the exponents, the Mersenne numbers
+   2^n - 1 and whether one is prime, the Lah numbers (n - 1) n!/2 and Binomial[n - 1, 1] n!/2 of a positive n and
+   (n - 1)!/2 of an n >= 3 read as definitions and compute as Wolfram's, and 2^n - 1 is read as a difference of natural
+   numbers *)
+VerificationTest[
+	Block[{oddJacobiOf, perfectPowerQ, exponentsLCMOf, mersenneNumberOf, mersennePrimeQ, lahOf, lahBinomialOf, roundTablesOf},
+		oddJacobiOf[a_Integer?NonNegative, n_Integer?NonNegative] := JacobiSymbol[a, 2 n + 1];
+		perfectPowerQ[n_Integer?Positive] := n > 1 && GCD @@ FactorInteger[n][[All, 2]] > 1;
+		exponentsLCMOf[n_Integer?Positive] := LCM @@ (Last /@ FactorInteger[n]);
+		mersenneNumberOf[n_Integer?NonNegative] := 2^n - 1;
+		mersennePrimeQ[n_Integer?Positive] := PrimeQ[2^n - 1];
+		lahOf[n_Integer?Positive] := (n - 1) n!/2;
+		lahBinomialOf[n_Integer?Positive] := Binomial[n - 1, 1] n!/2;
+		roundTablesOf[n_Integer /; n >= 3] := (n - 1)!/2;
+		{
+			Union[Table[With[{n = n, value = NextPrime[n]}, decidedValue[NextPrime[n] == value]], {n, {0, 1, 2, 7, 13, 20}}]],
+			Union[Flatten[Table[With[{n = n, k = k, value = StirlingS1[n, k]}, decidedValue[StirlingS1[n, k] == value]], {n, {0, 3, 5}}, {k, {0, 1, 2, 5}}]]],
+			Union[Flatten[{
+				Table[With[{a = a, n = n, value = JacobiSymbol[a, n]}, decidedValue[JacobiSymbol[a, n] == value]], {a, {-3, -1, 0, 2, 7}}, {n, {-5, 0, 2, 6, 15}}],
+				Table[With[{a = First[pair], n = Last[pair], value = KroneckerSymbol @@ pair}, decidedValue[KroneckerSymbol[a, n] == value]], {pair, {{-1, -3}, {5, 8}, {6, 9}}}]
+			}]],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				Append[
+					Map[
+						Function[entry, With[{function = First[entry]}, With[{read = TypeTheoryFormalize[function, numbers]},
+							MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+								AllTrue[Last[entry], Function[arguments, Replace[arguments, {parts___} :> With[{value = function[parts]},
+									If[ BooleanQ[value],
+										First[NormalForm[TypeTheoryTerm[Decide[function[parts]], environment]]] === If[value, "true", "false"],
+										First[NormalForm[TypeTheoryTerm[Decide[function[parts] == value], environment]]] === "true"
+									]
+								]]]]
+							]
+						]]],
+						{
+							{oddJacobiOf, {{0, 1}, {2, 3}, {5, 6}, {7, 10}}},
+							{perfectPowerQ, {{1}, {7}, {8}, {12}, {36}}},
+							{exponentsLCMOf, {{1}, {12}, {72}}},
+							{mersenneNumberOf, {{0}, {1}, {5}}},
+							{mersennePrimeQ, {{1}, {2}, {7}, {11}}},
+							{lahOf, {{1}, {2}, {5}}},
+							{lahBinomialOf, {{1}, {4}}},
+							{roundTablesOf, {{3}, {6}}}
+						}
+					],
+					FreeQ[TypeTheoryFormalize[mersenneNumberOf, numbers], "integerSubtraction"]
+				]
+			]
+		}
+	],
+	{{True}, {True}, {True}, True | {True, True, True, True, True, True, True, True, True}},
+	SameTest -> MatchQ,
+	TestID -> "NextPrime-StirlingS1-and-JacobiSymbol-are-Wolfram-s-and-perfect-powers-Mersenne-and-Lah-numbers-read-as-them"
 ]
 
 (* PrimePowerQ[n] decides Wolfram's value at every natural number, false at 0 and 1, and a function that calls it, as

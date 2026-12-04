@@ -1179,3 +1179,21 @@ the 31 (the multinomial of three numbers added) agree; `BitXor`, of the Gray cod
 `BitXor` of natural numbers are then `"bitwiseWithin"[a + b, f, a, b]`, the bit `f` of the last binary digits plus
 twice the same of the quotients by 2, by recursion on a count of steps that stops where `a + b` is 0, and the shifts
 read as quotients and products by powers of 2, so the Gray code `BitXor[n, BitShiftRight[n]]` reads.
+
+Survey 6 took 30 more: sums over the divisors, the Jacobi symbol modulo an odd number, the order of 2, emirps, Stirling
+numbers of the first kind, perfect powers, Lah numbers, Mersenne primes and the next prime among them. On wl-build4 23
+agreed at first. The library gained `NextPrime` ("nextPrime" by its name), `StirlingS1` (an integer, `(-1)^(n + k)`
+times the permutations with `k` cycles, by the recursion of `StirlingS2` with the step `row[i] + j row[i + 1]`), and
+`JacobiSymbol` and `KroneckerSymbol` of integers, which Wolfram computes alike at every pair, even, zero and negative
+moduli too: the Jacobi symbol of the odd part of `|n|` by reciprocity, "jacobiWithin", whose steps lower `r + m`, so
+`2 m` of them are enough, times `(a/2)` for each factor 2 of `n`, by the residue of `a` modulo 8, and `(a/-1)` for a
+negative `n`. The reading gained `GCD @@` and `LCM @@` of what is taken of each pair of `FactorInteger[n]`, the fold
+over the prime divisors from 0 and from 1, so `GCD @@ FactorInteger[n][[All, 2]] > 1` of a perfect power reads; `a - 1`
+of an `a` known positive, a power of a positive base, a factorial or a product of such, is the natural numbers'
+difference, so `PrimeQ[2^n - 1]` is a call of `PrimeQ` on a natural number; and a product with a factorial `(n + j)!`
+over a literal `c` is `Quotient` where `c` divides it at every `n` the left side allows, by the lower bounds of the left
+side (`$lowerBounds`): from Kempner's number of `c`, the least `m` with `c` dividing `m!`, on, `c` divides the factorial,
+and the values below are computed, so the Lah numbers `(n - 1) n!/2` of a positive `n` and `(n - 1)!/2` of an `n >= 3`
+read. With these 29 of the 30 agree. `MultiplicativeOrder[2, 2 n + 1]` stays: Wolfram leaves `MultiplicativeOrder[k, n]`
+unevaluated where `k` and `n` share a factor, so a library constant would agree with it only where they are known
+coprime, which needs the reading to see why, here that `2 n + 1` is odd.
