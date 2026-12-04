@@ -60,6 +60,12 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                unevaluated
 	PartitionsP     PartitionsP[n], "partitionsBelow"[n, n], the partitions of m into parts at most k by recursion on k,
 	                summed over the number of the parts k
+	StirlingS2      StirlingS2[n, k] of natural numbers, the partitions of n things into k blocks, by recursion on n of
+	                the function of k; BellB[n], the sum of StirlingS2[n, k] over 0 <= k <= n; each Wolfram's at every
+	                natural number
+	CarmichaelLambda CarmichaelLambda[n], the exponent of the units modulo n, by Carmichael's theorem the LCM over the
+	                prime powers p^e that divide n of "unitExponentOfPrimePower"[p, e], p^(e - 1) (p - 1), and 2^(e - 2)
+	                for 2^e with e >= 3; Wolfram's at every natural number, 0 at 0
 
 The theorems the provers use, by tactic scripts:
 
@@ -1011,6 +1017,78 @@ $numberTheoryDeclarations = {
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
 	TypeTheoryDefinition[PartitionsP, Typed[Function[{Typed[n, NonNegativeIntegers]}, "partitionsBelow"[n, n]], NonNegativeIntegers -> NonNegativeIntegers]],
+	(* The Stirling numbers of the second kind, the number of the partitions of n things into k blocks, by recursion on n of
+	   the function of k: at n = 0, 1 at k = 0 and 0 elsewhere; at n + 1, 0 at k = 0 and at k + 1, where the thing n + 1 is
+	   a block of its own or joins one of k + 1 blocks, S(n, k) + (k + 1) S(n, k + 1); Wolfram's StirlingS2[n, k] at every
+	   pair of natural numbers, 0 above n. BellB[n], the number of all the partitions of n things, is the sum of S(n, k)
+	   over 0 <= k <= n, by recursion on k, Wolfram's at every natural number *)
+	TypeTheoryDefinition[StirlingS2, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[k, NonNegativeIntegers]}, InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], 0, 1, "equal"[k, 0]]],
+			Function[{Typed[j, NonNegativeIntegers], Typed[row, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[k, NonNegativeIntegers]},
+				InductiveRecursor[NonNegativeIntegers][
+					Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+					0,
+					Function[{Typed[i, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, row[i] + (i + 1) row[i + 1]],
+					k
+				]
+			]],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[BellB, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			StirlingS2[n, 0],
+			Function[{Typed[k, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, s + StirlingS2[n, k + 1]],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* Carmichael's function, the exponent of the units modulo n, the least m >= 1 with a^m leaving the remainder of 1 by
+	   n for every a prime to n, by Carmichael's theorem the least common multiple over the prime powers p^e that divide
+	   n of the exponent modulo p^e: "unitExponentOfPrimePower"[p, e], Euler's totient p^(e - 1) (p - 1) of p^e, and
+	   2^(e - 2) for 2^e with e >= 3; CarmichaelLambda[n], the Fold of LCM over the candidates 1 <= d <= n from 1, taking
+	   the exponent of each prime d that divides n with e = IntegerExponent[n, d], 1 at 1 and 0 at 0. A closed instance
+	   decides a divisibility at each candidate and primality at each divisor, and it is Wolfram's at every natural
+	   number *)
+	TypeTheoryDefinition["unitExponentOfPrimePower", Typed[
+		Function[{Typed[p, NonNegativeIntegers], Typed[e, NonNegativeIntegers]}, InductiveRecursor[Booleans][
+			Function[{Typed[b, Booleans]}, NonNegativeIntegers],
+			p^Subtract[e, 1] Subtract[p, 1],
+			InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], p^Subtract[e, 1] Subtract[p, 1], 2^Subtract[e, 2], Decide[3 <= e]],
+			"equal"[p, 2]
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[CarmichaelLambda, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[Booleans][
+			Function[{Typed[b, Booleans]}, NonNegativeIntegers],
+			InductiveRecursor[NonNegativeIntegers][
+				Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+				1,
+				Function[{Typed[d, NonNegativeIntegers], Typed[s, NonNegativeIntegers]},
+					InductiveRecursor[Booleans][
+						Function[{Typed[c, Booleans]}, NonNegativeIntegers],
+						s,
+						InductiveRecursor[Booleans][
+							Function[{Typed[c, Booleans]}, NonNegativeIntegers],
+							s,
+							LCM[s, "unitExponentOfPrimePower"[d + 1, IntegerExponent[n, d + 1]]],
+							Decide[PrimeQ[d + 1]]
+						],
+						Decide[Divisible[n, d + 1]]
+					]
+				],
+				n
+			],
+			0,
+			"equal"[n, 0]
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
 	(* A prime cancels from a product a unit below it, Euclid's lemma without the greatest common divisor: by strong
 	   induction on the unit c, as induction on a bound n; c is 1, or the remainder of p by c, below c and not 0 since p
 	   is prime, is a smaller unit whose product with b p divides, Mod[p, c] b == p b - Quotient[p, c] (c b) *)

@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP and IntegerExponent, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, StirlingS2, BellB, CarmichaelLambda and IntegerExponent, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -508,6 +508,40 @@ VerificationTest[
 	{{True}, True | {{True, True}, {True, True}}},
 	SameTest -> MatchQ,
 	TestID -> "IntegerExponent-is-Wolfram-s-and-a-call-of-a-positive-number-reads-as-it"
+]
+
+(* StirlingS2[n, k] and BellB[n] decide Wolfram's numbers of the partitions of n things into k blocks and in all at
+   every pair of natural numbers, 0 above n, and CarmichaelLambda[n] Wolfram's exponent of the units modulo n at every
+   natural number, 0 at 0; functions that call them read and compute as Wolfram's *)
+VerificationTest[
+	Block[{setPartitionsOf, partitionsInThreeBlocks, unitExponent},
+		setPartitionsOf[n_Integer?NonNegative] := BellB[n];
+		partitionsInThreeBlocks[n_Integer?NonNegative] := StirlingS2[n, 3];
+		unitExponent[n_Integer?Positive] := CarmichaelLambda[n];
+		{
+			Union[Flatten[{
+				Table[With[{n = n, k = k, value = StirlingS2[n, k]}, decidedValue[StirlingS2[n, k] == value]], {n, 0, 6}, {k, 0, 7}],
+				Table[With[{n = n, value = BellB[n]}, decidedValue[BellB[n] == value]], {n, 0, 7}],
+				Table[With[{n = n, value = CarmichaelLambda[n]}, decidedValue[CarmichaelLambda[n] == value]], {n, {0, 1, 2, 8, 9, 15, 16, 24, 35}}]
+			}]],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				Map[
+					Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+						MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[{1, 4, 6}, Function[argument, With[{value = symbol[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+							]]]
+						]
+					]],
+					{setPartitionsOf, partitionsInThreeBlocks, unitExponent}
+				]
+			]
+		}
+	],
+	{{True}, True | {True, True, True}},
+	SameTest -> MatchQ,
+	TestID -> "StirlingS2-BellB-and-CarmichaelLambda-are-Wolfram-s-and-calls-read-as-them"
 ]
 
 (* "integerSquareRoot"[n] decides Floor[Sqrt[n]], 0 at 0, and its neighbours at the squares *)
