@@ -50,6 +50,9 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                Wolfram's value at every natural number
 	PrimePowerQ     of natural numbers: PrimeNu[n] == 1, a power p^k of a prime with k >= 1, decided by
 	                "primePowerDecidable"; Wolfram's value at every natural number, false at 0 and 1
+	IntegerExponent IntegerExponent[n, b] of natural numbers, the number of times b divides n, "exponentWithin"[n, b, n]
+	                by recursion on a count of steps; Wolfram's at every positive n and b >= 2, and 0 at n = 0, where
+	                Wolfram's is Infinity
 	CatalanNumber   CatalanNumber[n] of a natural number, Quotient[Binomial[2 n, n], n + 1]
 	Factorial2      n!! of a natural number, "factorial2From"[n, 0, 1, 1], the pair (i!!, (i + 1)!!) stepped n times
 	Prime           Prime[n], "nextPrime" n times from 1, the least prime above p by a search among p + 2 candidates,
@@ -911,6 +914,26 @@ $numberTheoryDeclarations = {
 		Function[{Typed[n, NonNegativeIntegers]}, "naturalNumberEqualityDecidable"[PrimeNu[n], 1]],
 		ForAll[{Typed[n, NonNegativeIntegers]}, Decidable[PrimePowerQ[n]]]
 	], "Instance" -> True],
+	(* The number of times b divides n: "exponentWithin"[t, b, m], by recursion on t of the function of m, 0 at t = 0, and
+	   at t + 1 one more than at Quotient[m, b] where b divides m and 0 where it does not, so that a closed call stops at
+	   the first remainder that is not 0; for b >= 2 each step at least halves m, so t = n steps are enough from m = n, and
+	   IntegerExponent[n, b] is "exponentWithin"[n, b, n], Wolfram's at every positive n and b >= 2. Its value at n = 0
+	   is 0, where Wolfram's is Infinity *)
+	TypeTheoryDefinition["exponentWithin", Typed[
+		Function[{Typed[t, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[s, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[m, NonNegativeIntegers]}, 0],
+			Function[{Typed[j, NonNegativeIntegers], Typed[within, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[m, NonNegativeIntegers]},
+				InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], 0, within[Quotient[m, b]] + 1, "equal"[Mod[m, b], 0]]
+			]],
+			t
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[IntegerExponent, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "exponentWithin"[n, b, n]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
 	TypeTheoryDefinition[MoebiusMu, Typed[
 		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[Booleans][
 			Function[{Typed[b, Booleans]}, Integers],

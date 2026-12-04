@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime and PartitionsP, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP and IntegerExponent, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -474,6 +474,40 @@ VerificationTest[
 	],
 	{True, True},
 	TestID -> "PrimePowerQ-is-Wolfram-s-and-a-call-reads-as-it"
+]
+
+(* IntegerExponent[n, b] decides Wolfram's value at every positive n and base b of at least 2, and a function that takes
+   it of a positive expression and a literal base reads as a call of it and computes as Wolfram's; of a natural number,
+   whose Wolfram's is Infinity at 0, or of a base that may be 1, where Wolfram's does not evaluate, it stays an axiom *)
+VerificationTest[
+	Block[{twosOfPositive, zerosOfDouble, twosOfNaturalNumber, exponentInBase},
+		twosOfPositive[n_Integer?Positive] := IntegerExponent[n, 2];
+		zerosOfDouble[n_Integer?Positive] := IntegerExponent[2 n];
+		twosOfNaturalNumber[n_Integer?NonNegative] := IntegerExponent[n, 2];
+		exponentInBase[n_Integer?Positive, b_Integer?Positive] := IntegerExponent[n, b];
+		{
+			Union[Flatten[Table[With[{n = n, b = b, value = IntegerExponent[n, b]}, decidedValue[IntegerExponent[n, b] == value]], {n, {1, 2, 12, 40, 81, 1000, 1024}}, {b, {2, 3, 10}}]]],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				{
+					Map[
+						Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+							MatchQ[Last[read], _TypeTheoryDefinition] && ! FreeQ[read, IntegerExponent] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+								AllTrue[{1, 8, 12, 96, 500}, Function[argument, With[{value = symbol[argument]},
+									First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+								]]]
+							]
+						]],
+						{twosOfPositive, zerosOfDouble}
+					],
+					Map[Function[symbol, MatchQ[Last[TypeTheoryFormalize[symbol, numbers]], _TypeTheoryAxiom]], {twosOfNaturalNumber, exponentInBase}]
+				}
+			]
+		}
+	],
+	{{True}, True | {{True, True}, {True, True}}},
+	SameTest -> MatchQ,
+	TestID -> "IntegerExponent-is-Wolfram-s-and-a-call-of-a-positive-number-reads-as-it"
 ]
 
 (* "integerSquareRoot"[n] decides Floor[Sqrt[n]], 0 at 0, and its neighbours at the squares *)
