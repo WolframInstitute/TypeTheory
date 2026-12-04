@@ -1208,7 +1208,7 @@ VerificationTest[
 
 (* the digits of a natural number are read as the loop that takes them from the last, which ends as the remaining
    number decreases: their sum in base 10 and in base 2, their product, 0 at 0, their number, 1 at 0, and
-   IntegerLength, 0 at 0, the number reversed, the leading and the greatest digit, the exponent of 10 in a positive
+   IntegerLength, 0 at 0, here the environment's own, the number reversed, the leading and the greatest digit, the exponent of 10 in a positive
    number, and the digit sum as a divisor, Harshad's numbers; each computes as Wolfram does. The digits of an integer
    not known natural, and the exponent of a number that may be 0, stay *)
 VerificationTest[
@@ -1299,6 +1299,52 @@ VerificationTest[
 	True | {ConstantArray[True, 7], True, {True, True}},
 	SameTest -> MatchQ,
 	TestID -> "The-number-of-a-digit-and-the-sum-of-powers-of-the-digits-read-as-loops"
+]
+
+(* a function of one variable summed or multiplied over the digits, Total[f /@ IntegerDigits[n, b]], Plus @@ and
+   Times @@, f[0] at 0, whose digits are {0}, the least digit, Min[IntegerDigits[n, b]], 0 at 0, and the palindromes,
+   PalindromeQ[n], which Wolfram defines as IntegerReverse[n] == n, PalindromeQ[IntegerDigits[n, b]] and
+   IntegerDigits[n, b] == Reverse[IntegerDigits[n, b]], read as loops: the factorions, the sum of the factorials of the
+   digits, the product of the digits plus 1, the least digit, the decimal and binary palindromes and the palindromes in
+   both compute as Wolfram does. The palindrome of an integer not known natural stays *)
+VerificationTest[
+	Block[{factorionQ, digitFactorials, digitSuccessorProduct, binaryOddTotal, leastDigit, palindromeNumberQ, binaryPalindromeQ, ternaryMirrorQ, doublePalindromeQ, integerPalindromeQ, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		factorionQ[n_Integer?Positive] := Total[Factorial /@ IntegerDigits[n]] == n;
+		digitFactorials[n_Integer?NonNegative] := Total[Map[Factorial, IntegerDigits[n]]];
+		digitSuccessorProduct[n_Integer?NonNegative] := Times @@ (# + 1 & /@ IntegerDigits[n]);
+		binaryOddTotal[n_Integer?NonNegative] := Plus @@ Map[Function[d, 2 d + 1], IntegerDigits[n, 2]];
+		leastDigit[n_Integer?NonNegative] := Min[IntegerDigits[n]];
+		palindromeNumberQ[n_Integer?NonNegative] := PalindromeQ[n];
+		binaryPalindromeQ[n_Integer?NonNegative] := PalindromeQ[IntegerDigits[n, 2]];
+		ternaryMirrorQ[n_Integer?NonNegative] := Reverse[IntegerDigits[n, 3]] === IntegerDigits[n, 3];
+		doublePalindromeQ[n_Integer?NonNegative] := PalindromeQ[n] && IntegerDigits[n, 2] == Reverse[IntegerDigits[n, 2]];
+		integerPalindromeQ[x_Integer] := PalindromeQ[x];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {factorionQ, digitFactorials, digitSuccessorProduct, binaryOddTotal, leastDigit, palindromeNumberQ, binaryPalindromeQ, ternaryMirrorQ, doublePalindromeQ}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Join[Tuples[{{factorionQ}, {1, 2, 10, 145, 146}}], Tuples[{Rest[symbols], {0, 7, 10, 121, 145, 585, 2026}}]],
+								Apply[Function[{function, argument}, With[{value = function[argument]},
+									If[ BooleanQ[value],
+										First[NormalForm[TypeTheoryTerm[Decide[function[argument]], read]]] === If[value, "true", "false"],
+										First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"
+									]
+								]]]
+							]
+						],
+						MatchQ[Last[TypeTheoryFormalize[integerPalindromeQ, numbers]], _TypeTheoryAxiom]
+					}
+				]
+			]
+		]
+	],
+	True | {ConstantArray[True, 9], True, True},
+	SameTest -> MatchQ,
+	TestID -> "Functions-over-the-digits-the-least-digit-and-palindromes-read-as-loops"
 ]
 
 (* a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum with
@@ -1433,6 +1479,35 @@ VerificationTest[
 	True | {{True, True, True}, {True, 45}, True, {True, 45}},
 	SameTest -> MatchQ,
 	TestID -> "The-integer-square-root-reads-as-a-call-of-the-library-constant"
+]
+
+(* the integer square root of n - k^2 where k is at most Floor[Sqrt[n]], by the iterator of a sum, is the root of a
+   natural number: the lattice points of the disc of radius Sqrt[n] in a quadrant and in all, by Gauss's count
+   1 + 4 Floor[Sqrt[n]] + 4 Sum[Floor[Sqrt[n - k^2]], {k, 1, Floor[Sqrt[n]]}], compute as Wolfram does. A sum whose k
+   passes the root, where Wolfram's root of n - k^2 is complex, stays *)
+VerificationTest[
+	Block[{quadrantPoints, discPoints, pastTheRoot, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		quadrantPoints[n_Integer?NonNegative] := Sum[Floor[Sqrt[n - k^2]], {k, 0, Floor[Sqrt[n]]}];
+		discPoints[n_Integer?NonNegative] := 1 + 4 Floor[Sqrt[n]] + 4 Sum[Floor[Sqrt[n - k^2]], {k, 1, Floor[Sqrt[n]]}];
+		pastTheRoot[n_Integer?NonNegative] := Sum[Floor[Sqrt[n - k^2]], {k, 0, n}];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {quadrantPoints, discPoints}]},
+				{
+					Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition] && FreeQ[read, Sqrt | Floor]], reads],
+					With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+						AllTrue[Tuples[{{quadrantPoints, discPoints}, {0, 1, 2, 5, 10, 25}}], Apply[Function[{function, argument}, With[{value = function[argument]},
+							First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"
+						]]]]
+					],
+					MatchQ[Last[TypeTheoryFormalize[pastTheRoot, numbers]], _TypeTheoryAxiom]
+				}
+			]
+		]
+	],
+	True | {{True, True}, True, True},
+	SameTest -> MatchQ,
+	TestID -> "The-root-of-n-minus-k-squared-under-k-at-most-the-root-of-n-reads-as-one-of-a-natural-number"
 ]
 
 (* whether a difference of natural numbers is a square, IntegerQ[Sqrt[x - y]], reads as whether some r <= x has

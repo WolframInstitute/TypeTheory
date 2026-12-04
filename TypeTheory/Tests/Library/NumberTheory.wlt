@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, StirlingS2, BellB, CarmichaelLambda and IntegerExponent, the integer square root and the Fibonacci and Lucas polynomials, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -677,6 +677,45 @@ VerificationTest[
 	{{True}, True | {{True, True}, {True, True}}},
 	SameTest -> MatchQ,
 	TestID -> "IntegerExponent-is-Wolfram-s-and-a-call-of-a-positive-number-reads-as-it"
+]
+
+(* IntegerLength[n, b] decides Wolfram's number of digits at every natural n and base b of at least 2, 0 at 0, and a
+   function that takes it of a natural number reads as a call of it and computes as Wolfram's, inside a loop's body too:
+   the sum of the digits to the power of their number, whose fixed points, as 153, 370 and 1634, are the Armstrong
+   numbers; of an integer, whose sign Wolfram's ignores, it stays an axiom *)
+VerificationTest[
+	Block[{decimalLength, binaryLength, armstrongTotal, armstrongQ, integerLength},
+		decimalLength[n_Integer?NonNegative] := IntegerLength[n];
+		binaryLength[n_Integer?NonNegative] := IntegerLength[n, 2];
+		armstrongTotal[n_Integer?Positive] := Total[IntegerDigits[n]^IntegerLength[n]];
+		armstrongQ[n_Integer?Positive] := Total[IntegerDigits[n]^IntegerLength[n]] == n;
+		integerLength[x_Integer] := IntegerLength[x];
+		{
+			Union[Flatten[Table[With[{n = n, b = b, value = IntegerLength[n, b]}, decidedValue[IntegerLength[n, b] == value]], {n, {0, 1, 2, 9, 10, 99, 100, 1023, 1024}}, {b, {2, 3, 10}}]]],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				{
+					Map[
+						Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+							MatchQ[Last[read], _TypeTheoryDefinition] && ! FreeQ[read, IntegerLength] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+								AllTrue[{1, 9, 10, 153, 370, 371, 1634}, Function[argument, With[{value = symbol[argument]},
+									If[ BooleanQ[value],
+										First[NormalForm[TypeTheoryTerm[Decide[symbol[argument]], environment]]] === If[value, "true", "false"],
+										First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+									]
+								]]]
+							]
+						]],
+						{decimalLength, binaryLength, armstrongTotal, armstrongQ}
+					],
+					MatchQ[Last[TypeTheoryFormalize[integerLength, numbers]], _TypeTheoryAxiom]
+				}
+			]
+		}
+	],
+	{{True}, True | {{True, True, True, True}, True}},
+	SameTest -> MatchQ,
+	TestID -> "IntegerLength-is-Wolfram-s-and-a-call-of-a-natural-number-reads-as-it"
 ]
 
 (* StirlingS2[n, k] and BellB[n] decide Wolfram's numbers of the partitions of n things into k blocks and in all at

@@ -735,7 +735,7 @@ NormalForm[TypeTheoryTerm[digitSumByWhileLoop[2026], TypeTheoryEnvironment["Numb
 
 <!-- => 10 -->
 
-The digits of a natural number are taken by such a loop, so [IntegerDigits]() summed, multiplied or counted, its first, last or greatest digit, the number of a digit in it, [DigitCount](), the sum of the squares of its digits, [IntegerReverse](), [IntegerLength](), [IntegerExponent]() and the digits read in another base, `FromDigits[IntegerDigits[n, 2]]`, are read as the loops that compute them. 2026 reversed is 6202:
+The digits of a natural number are taken by such a loop, so [IntegerDigits]() summed, multiplied or counted, its first, last, greatest or least digit, the number of a digit in it, [DigitCount](), the sum of the squares of its digits, or of a function at each, as `Total[Factorial /@ IntegerDigits[n]]`, [IntegerReverse]() and the palindromes it finds, [PalindromeQ](), [IntegerLength](), [IntegerExponent]() and the digits read in another base, `FromDigits[IntegerDigits[n, 2]]`, are read as the loops that compute them. 2026 reversed is 6202:
 
 ```wl
 integerReversed[n_Integer?NonNegative] := IntegerReverse[n];
@@ -743,6 +743,15 @@ NormalForm[TypeTheoryTerm[integerReversed[2026], TypeTheoryEnvironment["NumberTh
 ```
 
 <!-- => 6202 -->
+
+The factorials of the digits of 145 add up to 145 itself, $1! + 4! + 5! = 1 + 24 + 120$, one of the four numbers that do:
+
+```wl
+digitFactorialTotal[n_Integer?NonNegative] := Total[Factorial /@ IntegerDigits[n]];
+NormalForm[TypeTheoryTerm[digitFactorialTotal[145], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[digitFactorialTotal, "NumberTheory"]]]]
+```
+
+<!-- => 145 -->
 
 [NestWhile]() applies a function while a test holds, as such a loop steps its local, and the number of the values of [NestWhileList]() counts those steps from 1. Halving 1000 down to 1 passes through 10 values, 1000, 500, 250, 125, 62, 31, 15, 7, 3 and 1:
 
@@ -929,7 +938,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Conditions on arguments | a pattern test, `m_Integer?Positive`, run by the match program on each call; an argument that fails it is not matched | a type, `m ∶ {m ∶ ℕ /; m > 0}`, whose elements carry a proof of the condition; a literal gets its proof by deciding the condition, and nothing is tested when the function runs; a condition that names an argument before it, `k_Integer /; k <= n`, is a condition of the whole definition |
 | Subtraction | of machine integers, `n - 5` negative where `n < 5` | of the integers; the natural numbers' subtraction stops at 0, so [TypeTheoryFormalize]() reads `n - 5` of a natural number `n` in ℤ, unless a condition where it is written says `n >= 5`, and a sum to `n - 5` as the sum from 5 of the body at `k - 5` |
 | Loops | `Do`, `While`, `Nest` and `Fold`, lowered to a loop that updates variables in place; `Sum` and `Product`, left to the evaluator | a recursion on a natural number; [TypeTheoryFormalize]() reads `Sum` and `Product` as the recursion on their bound, one inside another as a recursion inside a recursion, `Nest`, `Fold` over a range, and a `Do` loop, or a `While` over a counter, that updates locals of `Module` as one, several locals as the pairs of their values, and a `While` with another test as the recursion on its locals, through fuel where one of them decreases, with the locals that stay positive at least 1 and a local that counts down beside a counter that counts up to an argument its test stops at; the digits of a natural number, `IntegerDigits` summed or counted, `DigitCount`, `IntegerReverse` and `IntegerLength`, and `NestWhile` and the number and last of the values of `NestWhileList`, as such a loop |
-| Built-in functions | compiled where the compiler has their types, and otherwise called in the evaluator | definitions of an environment: <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines [Divisible](), [PrimeQ](), [GCD](), [LCM](), [DivisorSigma](), [EulerPhi](), [PrimePi](), [Fibonacci](), [LucasL](), [PrimeNu](), [PrimeOmega](), [SquareFreeQ](), [PrimePowerQ](), [MoebiusMu](), [CatalanNumber](), [Factorial2](), [Prime](), [PartitionsP](), [StirlingS2](), [BellB](), [CarmichaelLambda](), [IntegerExponent](), `"integerSquareRoot"`, the meaning of `Floor[Sqrt[n]]`, and `"fibonacciPolynomial"` and `"lucasPolynomial"`, the meanings of `Fibonacci[n, x]` and `LucasL[n, x]`; a reading calls them, and a closed instance computes |
+| Built-in functions | compiled where the compiler has their types, and otherwise called in the evaluator | definitions of an environment: <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines [Divisible](), [PrimeQ](), [GCD](), [LCM](), [DivisorSigma](), [EulerPhi](), [PrimePi](), [Fibonacci](), [LucasL](), [PrimeNu](), [PrimeOmega](), [SquareFreeQ](), [PrimePowerQ](), [MoebiusMu](), [CatalanNumber](), [Factorial2](), [Prime](), [PartitionsP](), [StirlingS2](), [BellB](), [CarmichaelLambda](), [IntegerExponent](), [IntegerLength](), `"integerSquareRoot"`, the meaning of `Floor[Sqrt[n]]`, and `"fibonacciPolynomial"` and `"lucasPolynomial"`, the meanings of `Fibonacci[n, x]` and `LucasL[n, x]`; a reading calls them, and a closed instance computes |
 
 [TypeHint]()`[e, type]` is how the compiler is told the type of an expression, and it evaluates to *e*, so code with type hints runs as it is. Elaboration reads it as *e* of that type where the type is one of the type theory, and as *e* alone where it is only the compiler's, as `"MachineInteger"`, which says how *e* is stored; [TypeTheoryFormalize]() reads it as *e*:
 

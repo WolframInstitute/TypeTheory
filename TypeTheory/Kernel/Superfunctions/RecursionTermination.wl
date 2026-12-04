@@ -285,12 +285,16 @@ recursionArgumentPattern[_] := $Failed
 $recursionArgumentTests = HoldComplete /@ {NonNegative, Positive, Negative, NonPositive, EvenQ, OddQ, IntegerQ, PrimeQ}
 
 (* The operations a clause's body may apply: each evaluates its arguments, calls no code but its own and stops; If and
-   Which, which choose what they evaluate, are taken apart by recursionCalls *)
+   Which, which choose what they evaluate, are taken apart by recursionCalls. The functions of number theory on the
+   second line stop on every integer too, computing a value or staying unevaluated, as Prime[0] does, so that a loop
+   whose body calls one, as the sum of the digits to the power IntegerLength[n], is analyzed as any other *)
 $recursionOperations = HoldComplete /@ {
 	And, Or, Not, Xor, Equal, Unequal, Less, LessEqual, Greater, GreaterEqual, SameQ, UnsameQ,
 	EvenQ, OddQ, IntegerQ, PrimeQ, Positive, Negative, NonNegative, NonPositive, Divisible, CoprimeQ,
 	Plus, Times, Power, Subtract, Minus, Divide, Mod, Quotient, Max, Min, Abs, Sign, Floor, Ceiling, Round,
-	GCD, LCM, PowerMod, Binomial, Factorial, Boole, Sqrt, List
+	GCD, LCM, PowerMod, Binomial, Factorial, Boole, Sqrt, List,
+	IntegerLength, IntegerExponent, IntegerReverse, PrimePi, Prime, EulerPhi, DivisorSigma, PrimeNu, PrimeOmega, MoebiusMu,
+	CarmichaelLambda, SquareFreeQ, PrimePowerQ, Fibonacci, LucasL, CatalanNumber, Factorial2, StirlingS2, BellB
 }
 
 (* The calls of symbol in held, each with its arguments by position and the conditions of the If and Which under which

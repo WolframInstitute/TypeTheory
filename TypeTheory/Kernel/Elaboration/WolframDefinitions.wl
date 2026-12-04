@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, GCD @@ Range[...] and GCD @@ Table[...] as the Fold of GCD over the range from 0, and LCM @@ Range[...] and LCM @@ Table[...] of a range not empty, as Range[n] of a positive n, as the Fold of LCM from 1, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], Total[Select[Range[...], p]], Plus @@ and Times @@ of it, and Sum and Product over Select[Range[...], p] or Select[Divisors[n], p] of a positive n, as the Sum or Product over the range of If[p[k], ..., 0] or If[p[k], ..., 1], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n], of the k <= n coprime to n as EulerPhi[n] and of the prime divisors of a positive n as PrimeNu[n] where the environment declares them, FactorInteger[e] of a positive e by the number of its primes, the sum of its exponents, the sum and the product of its primes and the greatest and the least of them, Length, Total[Last /@ ...], Total[First /@ ...], Times @@ First /@ ..., FactorInteger[e][[-1, 1]] and First[First[...]], as the count, the call of PrimeOmega, the sum, the product and the folds over the k <= e they equal, 1 at e = 1 as Wolfram's, and where the environment declares IntegerExponent any other Total, Plus @@, Times @@, Max or Min of f /@ FactorInteger[e] or g @@@ FactorInteger[e] as the Sum, Product or Fold over the primes p <= e that divide e of the function at p and IntegerExponent[e, p], and at (1, 1) for e = 1, e/b^IntegerExponent[e, b] and Quotient[e, b^IntegerExponent[e, b]] of a positive e and a literal b >= 2 as the While loop that divides by b while b divides, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], Binomial[2 n, n]/(n + 1) and (2 n)!/(n! (n + 1)!) of a natural n as CatalanNumber[n] where the environment declares it, PrimeNu, PrimeOmega and Prime of an n not known positive inactive, since Wolfram leaves them unevaluated at 0, and Total[Divisors[n]], Length[Divisors[n]], Total[Divisors[n]^k] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum, Total[f /@ Divisors[n]], Length[Select[Divisors[n], p]] and Count[Divisors[n], ...], as the one over 1 <= d <= n where d divides n, and such a sum of d^k as DivisorSigma[k, n] where the environment declares it, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1, and an integer argument is natural in the parts of the right side that the conditions of If, && and || before them bound it below by a natural number; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, the number of those that are a digit d, Count and DigitCount, and the sum of their k-th powers, Total[IntegerDigits[e, b]^k], IntegerReverse, IntegerLength and IntegerExponent of a positive e, and FromDigits[IntegerDigits[e, b], c] of a literal c >= 2, the digits read in the base c, as the While loops that take the digits from the last, IntegerExponent[e, b] of a positive e as the environment's IntegerExponent where it declares it, and of another e or base inactive; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, MemberQ[{k1, ..., km}, x] of m >= 1 integer literals and an integer x, a polynomial of integer names or Mod or Quotient of one by a literal other than 0, as x == k1 || ... || x == km, n!/k! in the body of a Sum, Product or Table whose iterator k runs up to n as Quotient[n!, k!], n!/(k! (n - 2 k)! 2^k) as Binomial[n, 2 k] Quotient[(2 k)!, k! 2^k], and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x, Min and Max of integers as the Ifs that pick one, a sum, product or table over several iterators as the one over the first of the one over the others, a quantifier's predicate written with # as the pure function of rangeElement, a chain of comparisons, a <= b <= c, as a <= b && b <= c, a sum or product from a literal l >= 2 as the one from 0 of If[k >= l, body, 0] or 1, and one to e - c of a natural e and a literal c as the one from c of the body at k - c, where a condition of an argument that names an argument before it is one of the whole definition, and the conditions of the left side bound its names in the right side as those of If do in its branches, n!/k! being Quotient[n!, k!] where they say k <= n; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, GCD @@ Range[...] and GCD @@ Table[...] as the Fold of GCD over the range from 0, and LCM @@ Range[...] and LCM @@ Table[...] of a range not empty, as Range[n] of a positive n, as the Fold of LCM from 1, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], Total[Select[Range[...], p]], Plus @@ and Times @@ of it, and Sum and Product over Select[Range[...], p] or Select[Divisors[n], p] of a positive n, as the Sum or Product over the range of If[p[k], ..., 0] or If[p[k], ..., 1], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n], of the k <= n coprime to n as EulerPhi[n] and of the prime divisors of a positive n as PrimeNu[n] where the environment declares them, FactorInteger[e] of a positive e by the number of its primes, the sum of its exponents, the sum and the product of its primes and the greatest and the least of them, Length, Total[Last /@ ...], Total[First /@ ...], Times @@ First /@ ..., FactorInteger[e][[-1, 1]] and First[First[...]], as the count, the call of PrimeOmega, the sum, the product and the folds over the k <= e they equal, 1 at e = 1 as Wolfram's, and where the environment declares IntegerExponent any other Total, Plus @@, Times @@, Max or Min of f /@ FactorInteger[e] or g @@@ FactorInteger[e] as the Sum, Product or Fold over the primes p <= e that divide e of the function at p and IntegerExponent[e, p], and at (1, 1) for e = 1, e/b^IntegerExponent[e, b] and Quotient[e, b^IntegerExponent[e, b]] of a positive e and a literal b >= 2 as the While loop that divides by b while b divides, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], Binomial[2 n, n]/(n + 1) and (2 n)!/(n! (n + 1)!) of a natural n as CatalanNumber[n] where the environment declares it, PrimeNu, PrimeOmega and Prime of an n not known positive inactive, since Wolfram leaves them unevaluated at 0, and Total[Divisors[n]], Length[Divisors[n]], Total[Divisors[n]^k] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum, Total[f /@ Divisors[n]], Length[Select[Divisors[n], p]] and Count[Divisors[n], ...], as the one over 1 <= d <= n where d divides n, and such a sum of d^k as DivisorSigma[k, n] where the environment declares it, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1, and an integer argument is natural in the parts of the right side that the conditions of If, && and || before them bound it below by a natural number; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last, greatest and least of the digits IntegerDigits[e, b] of a natural number e in a literal base b, the number of those that are a digit d, Count and DigitCount, the sum of their k-th powers, Total[IntegerDigits[e, b]^k], and the sum and product of a function f at each, Total[f /@ IntegerDigits[e, b]] and Times @@ (f /@ IntegerDigits[e, b]), IntegerReverse, IntegerLength and IntegerExponent of a positive e, and FromDigits[IntegerDigits[e, b], c] of a literal c >= 2, the digits read in the base c, as the While loops that take the digits from the last, IntegerExponent[e, b] of a positive e as the environment's IntegerExponent where it declares it, and of another e or base inactive; PalindromeQ[e] of a natural e, and PalindromeQ[IntegerDigits[e, b]] and IntegerDigits[e, b] == Reverse[IntegerDigits[e, b]], as IntegerReverse[e, b] == e; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, MemberQ[{k1, ..., km}, x] of m >= 1 integer literals and an integer x, a polynomial of integer names or Mod or Quotient of one by a literal other than 0, as x == k1 || ... || x == km, n!/k! in the body of a Sum, Product or Table whose iterator k runs up to n as Quotient[n!, k!], n!/(k! (n - 2 k)! 2^k) as Binomial[n, 2 k] Quotient[(2 k)!, k! 2^k], and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x, Min and Max of integers as the Ifs that pick one, a sum, product or table over several iterators as the one over the first of the one over the others, a quantifier's predicate written with # as the pure function of rangeElement, a chain of comparisons, a <= b <= c, as a <= b && b <= c, a sum or product from a literal l >= 2 as the one from 0 of If[k >= l, body, 0] or 1, and one to e - c of a natural e and a literal c as the one from c of the body at k - c, where a condition of an argument that names an argument before it is one of the whole definition, and the conditions of the left side bound its names in the right side as those of If do in its branches, n!/k! being Quotient[n!, k!] where they say k <= n; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -399,7 +399,10 @@ $idiom = HoldPattern[
 		Quotient[_, Power[_Integer, IntegerExponent[_, _Integer]]] |
 		(Sum | Product)[_, {_Symbol, Divisors[_]}] | DivisorSum[_, _] | DivisorSum[_, _, _] | Total[Map[_, Divisors[_]] | Power[Divisors[_], _]] |
 		Length[Select[Divisors[_], _]] | Count[Divisors[_], _] | Sum[If[Divisible[_, _Symbol], _, 0], {_Symbol, __}] |
-		(Total | Length | First | Last | Max)[IntegerDigits[_] | IntegerDigits[_, _Integer]] | Apply[Plus | Times, IntegerDigits[_] | IntegerDigits[_, _Integer]] |
+		(Total | Length | First | Last | Max | Min)[IntegerDigits[_] | IntegerDigits[_, _Integer]] | Apply[Plus | Times, IntegerDigits[_] | IntegerDigits[_, _Integer]] |
+		Total[Map[_, IntegerDigits[_] | IntegerDigits[_, _Integer]]] | Apply[Plus | Times, Map[_, IntegerDigits[_] | IntegerDigits[_, _Integer]]] | PalindromeQ[_] |
+		(Equal | SameQ)[IntegerDigits[_] | IntegerDigits[_, _Integer], Reverse[IntegerDigits[_] | IntegerDigits[_, _Integer]]] |
+		(Equal | SameQ)[Reverse[IntegerDigits[_] | IntegerDigits[_, _Integer]], IntegerDigits[_] | IntegerDigits[_, _Integer]] |
 		Total[Power[IntegerDigits[_] | IntegerDigits[_, _Integer], _]] | Count[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] | DigitCount[_, _Integer, _Integer] |
 		FromDigits[Reverse[IntegerDigits[_]]] | FromDigits[Reverse[IntegerDigits[_, _Integer]], _Integer] |
 		FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer]] | FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] |
@@ -472,6 +475,14 @@ idiomRewritten[held : HoldComplete[IntegerExponent[number_, base_]], _] /;
 	MemberQ[$countingConstants, HoldComplete[IntegerExponent]] && atLeastTwoQ[HoldComplete[base]] && positiveExpressionQ[HoldComplete[number]] := held
 idiomRewritten[HoldComplete[IntegerExponent[arguments___]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerExponent]] :=
 	HoldComplete[Inactive[IntegerExponent][arguments]]
+(* the number of digits of a natural e in a base b known at least 2, IntegerLength[e, b], and IntegerLength[e] of b = 10,
+   as the library's IntegerLength where the environment declares it, 0 at 0 as Wolfram's, so that one constant stands
+   for the function and the body of a loop may call it, as the sum of the digits to the power of their number does;
+   elsewhere, and of another e or base, the idioms of digits read it as a loop or leave it *)
+idiomRewritten[HoldComplete[IntegerLength[number_]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerLength]] && naturalExpressionQ[HoldComplete[number], $naturalNames] :=
+	HoldComplete[IntegerLength[number, 10]]
+idiomRewritten[held : HoldComplete[IntegerLength[number_, base_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[IntegerLength]] && atLeastTwoQ[HoldComplete[base]] && naturalExpressionQ[HoldComplete[number], $naturalNames] := held
 (* the Fibonacci and the Lucas polynomials, Fibonacci[n, x] and LucasL[n, x], as Fibonacci[n, 2] gives the Pell numbers:
    calls of the environment's "fibonacciPolynomial" and "lucasPolynomial", given the compiler inactive by their names,
    where it declares them, each call typed as any call of the environment's constants *)
@@ -670,14 +681,25 @@ idiomRewritten[HoldComplete[Sum[If[Divisible[number_, divisor_Symbol], Power[div
    Total[IntegerDigits[e, b]] and Plus @@ IntegerDigits[e, b] are the sum of the digits, Times @@ their product, 0 at 0,
    whose digits are {0}, Length their number, 1 at 0, and IntegerLength[e, b] the same but 0 at 0; IntegerReverse[e, b]
    and FromDigits[Reverse[IntegerDigits[e, b]], b] the number of the digits reversed; First the leading digit, Last the
-   last, Mod[e, b], and Max the greatest; IntegerExponent[e, b] of a positive e the number of its last digits that are
-   0; Count[IntegerDigits[e, b], d] of a literal d, and DigitCount[e, b, d] of a digit d, the number of the digits that
-   are d, as Wolfram's, 1 of d = 0 at 0, whose digits are {0}; Total[IntegerDigits[e, b]^k] of a positive k the sum
-   of the k-th powers of the digits; and FromDigits[IntegerDigits[e, b], c] of a literal c of at least 2, 10 where none
-   is given, the digits read in the base c, as the binary digits of n read as a decimal number, e itself where c is b.
-   Others stay, as the digits of a number not known natural do *)
-idiomRewritten[held : HoldComplete[(Total | Apply | Length | First | Last | Max | FromDigits | IntegerReverse | IntegerLength | IntegerExponent | Count | DigitCount)[__]], _] :=
+   last, Mod[e, b], Max the greatest and Min the least, 0 at 0; IntegerExponent[e, b] of a positive e the number of its
+   last digits that are 0; Count[IntegerDigits[e, b], d] of a literal d, and DigitCount[e, b, d] of a digit d, the
+   number of the digits that are d, as Wolfram's, 1 of d = 0 at 0, whose digits are {0}; Total[IntegerDigits[e, b]^k] of
+   a positive k the sum of the k-th powers of the digits; Total[f /@ IntegerDigits[e, b]] and Plus @@ the sum of f at
+   each digit, and Times @@ the product, of f a function of one variable, f[0] at 0; and FromDigits[IntegerDigits[e, b], c]
+   of a literal c of at least 2, 10 where none is given, the digits read in the base c, as the binary digits of n read as
+   a decimal number, e itself where c is b. Others stay, as the digits of a number not known natural do *)
+idiomRewritten[held : HoldComplete[(Total | Apply | Length | First | Last | Max | Min | FromDigits | IntegerReverse | IntegerLength | IntegerExponent | Count | DigitCount)[__]], _] :=
 	With[{read = digitReading[held]}, read /; read =!= None]
+(* whether a natural number e is a palindrome in a base b, 10 where none is given: PalindromeQ[e], which Wolfram defines
+   as IntegerReverse[e] == e, and PalindromeQ[IntegerDigits[e, b]] and IntegerDigits[e, b] == Reverse[IntegerDigits[e, b]],
+   by SameQ too, whether the digits read backwards are the same, which is IntegerReverse[e, b] == e, since the leading
+   digit of e is not 0 where e is not, so that no reversed number drops a digit *)
+idiomRewritten[HoldComplete[PalindromeQ[number_]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] := HoldComplete[IntegerReverse[number] == number]
+idiomRewritten[HoldComplete[
+	PalindromeQ[IntegerDigits[number_, base___Integer]] |
+		(Equal | SameQ)[IntegerDigits[number_, base___Integer], Reverse[IntegerDigits[number_, base___Integer]]] |
+		(Equal | SameQ)[Reverse[IntegerDigits[number_, base___Integer]], IntegerDigits[number_, base___Integer]]
+], _] /; Length[{base}] <= 1 && naturalExpressionQ[HoldComplete[number], $naturalNames] := HoldComplete[IntegerReverse[number, base] == number]
 (* whether an integer x is one of the integers listed, MemberQ[{k1, ..., km}, x] of m >= 1, as x == k1 || ... || x == km:
    MemberQ compares by SameQ, which on integers is Equal; x is an integer by its form (integerFormQ). Of an empty list
    it stays MemberQ, as the proposition False, Typed[False, TypeUniverse[0]], does not pass the compiler and a bare
@@ -743,6 +765,14 @@ idiomRewritten[HoldComplete[(quantifier : AllTrue | AnyTrue | NoneTrue)[range_Ra
 (* the integer square root of a natural number e, Floor[Sqrt[e]] (integerSquareRootOf), and whether e is a square,
    IntegerQ[Sqrt[e]], as whether that root squared is e *)
 idiomRewritten[HoldComplete[Floor[Sqrt[number_]]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] := integerSquareRootOf[HoldComplete[number]]
+(* the integer square root of x - k^2 of a natural x and a natural k at most Floor[Sqrt[x]], by an iterator or a
+   condition ($upperBounds), as in the lattice points of a disc, Sum[Floor[Sqrt[n - k^2]], {k, 0, Floor[Sqrt[n]]}]: k^2
+   is at most x there, so the difference is a natural number, and the root is read under the condition k^2 <= x, which
+   holds wherever it is evaluated and makes the reading's subtraction that of natural numbers *)
+idiomRewritten[HoldComplete[Floor[Sqrt[Plus[whole_, Times[-1, Power[name_Symbol, 2]]] | Plus[Times[-1, Power[name_Symbol, 2]], whole_]]]], _] /;
+	naturalExpressionQ[HoldComplete[whole], $naturalNames] && MemberQ[$naturalNames, HoldComplete[name]] &&
+		MemberQ[Lookup[$upperBounds, HoldComplete[name], {}], HoldComplete[Floor[Sqrt[whole]]]] :=
+	Replace[integerSquareRootOf[HoldComplete[whole - name^2]], HoldComplete[root_] :> HoldComplete[If[name^2 <= whole, root, 0]]]
 idiomRewritten[HoldComplete[IntegerQ[Sqrt[number_]]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] :=
 	Replace[integerSquareRootOf[HoldComplete[number]], HoldComplete[root_] :> HoldComplete[root^2 == number]]
 (* whether a difference x - y of natural numbers is a square, IntegerQ[Sqrt[x - y]], as whether some r with 0 <= r <= x
@@ -892,8 +922,11 @@ selectionReduced[operation_, predicate_HoldComplete, HoldComplete[bounds__], {el
 ]
 
 (* {kind, HoldComplete[IntegerDigits[...]]} of an idiom of digits, or None: the kind a name, or {"PowerTotal", k} of
-   the power k, {"Count", d} of the digit d and {"FromDigits", c} of the base c the digits are read in *)
+   the power k, {"MapTotal", f} and {"MapProduct", f} of the function f at each digit, {"Count", d} of the digit d and
+   {"FromDigits", c} of the base c the digits are read in *)
 digitIdiom[HoldComplete[Total[Power[digits_, power_]]]] := {{"PowerTotal", HoldComplete[power]}, HoldComplete[digits]}
+digitIdiom[HoldComplete[Total[Map[function_, digits_]] | Apply[Plus, Map[function_, digits_]]]] := {{"MapTotal", HoldComplete[function]}, HoldComplete[digits]}
+digitIdiom[HoldComplete[Apply[Times, Map[function_, digits_]]]] := {{"MapProduct", HoldComplete[function]}, HoldComplete[digits]}
 digitIdiom[HoldComplete[Count[digits_, digit_Integer]]] := {{"Count", digit}, HoldComplete[digits]}
 digitIdiom[HoldComplete[DigitCount[number_, base_Integer, digit_Integer]]] /; 0 <= digit < base := {{"Count", digit}, HoldComplete[IntegerDigits[number, base]]}
 digitIdiom[HoldComplete[Total[digits_] | Apply[Plus, digits_]]] := {"Total", HoldComplete[digits]}
@@ -902,6 +935,7 @@ digitIdiom[HoldComplete[Length[digits_]]] := {"Length", HoldComplete[digits]}
 digitIdiom[HoldComplete[First[digits_]]] := {"First", HoldComplete[digits]}
 digitIdiom[HoldComplete[Last[digits_]]] := {"Last", HoldComplete[digits]}
 digitIdiom[HoldComplete[Max[digits_]]] := {"Max", HoldComplete[digits]}
+digitIdiom[HoldComplete[Min[digits_]]] := {"Min", HoldComplete[digits]}
 digitIdiom[HoldComplete[FromDigits[Reverse[digits : IntegerDigits[_]]]]] := {"Reverse", HoldComplete[digits]}
 digitIdiom[HoldComplete[FromDigits[Reverse[digits : IntegerDigits[_, base_]], base_]]] := {"Reverse", HoldComplete[digits]}
 digitIdiom[HoldComplete[FromDigits[digits : IntegerDigits[__]]]] := {{"FromDigits", 10}, HoldComplete[digits]}
@@ -927,6 +961,25 @@ digitLoop[{"PowerTotal", HoldComplete[power_]}, HoldComplete[number_], base_Inte
 			loopModule -> Module
 		]
 	]
+(* the loop of a function of one variable at each digit, summed or multiplied, its value at 0 where the number is 0,
+   whose digits are {0}: the function applied to a name for the digit, 0 there and the last digit of the remaining
+   number in the loop; None where it is no function of one variable *)
+digitLoop[{kind : "MapTotal" | "MapProduct", function_HoldComplete}, HoldComplete[number_], base_Integer] :=
+	With[{remaining = Unique[remainingNumber], value = Unique[digitValue], digit = Unique[mappedDigit]},
+		Replace[heldApplication[function, digit], {
+			applied_HoldComplete :> Replace[
+				{ReplaceAll[applied, HoldPattern[digit] -> 0], ReplaceAll[applied, HoldPattern[digit] :> Mod[remaining, base]]},
+				{HoldComplete[atZero_], HoldComplete[term_]} :> ReplaceAll[
+					If[ kind === "MapTotal",
+						HoldComplete[If[number == 0, atZero, loopModule[{remaining = number, value = 0}, While[remaining > 0, value = value + term; remaining = Quotient[remaining, base]]; value]]],
+						HoldComplete[If[number == 0, atZero, loopModule[{remaining = number, value = 1}, While[remaining > 0, value = value term; remaining = Quotient[remaining, base]]; value]]]
+					],
+					loopModule -> Module
+				]
+			],
+			_ -> None
+		}]
+	]
 digitLoop[{"Count", digit_Integer}, HoldComplete[number_], base_Integer] :=
 	With[{remaining = Unique[remainingNumber], value = Unique[digitValue], atZero = If[digit == 0, 1, 0]},
 		ReplaceAll[
@@ -943,7 +996,7 @@ digitLoop[{"FromDigits", radix_Integer}, HoldComplete[number_], base_Integer] :=
 		]
 	]
 digitLoop[kind_String, HoldComplete[number_], base_Integer] /; kind =!= "Exponent" || positiveExpressionQ[HoldComplete[number]] :=
-	With[{remaining = Unique[remainingNumber], value = Unique[digitValue]},
+	With[{remaining = Unique[remainingNumber], value = Unique[digitValue], largest = base - 1},
 		ReplaceAll[
 			Replace[kind, {
 				"Total" :> HoldComplete[loopModule[{remaining = number, value = 0}, While[remaining > 0, value = value + Mod[remaining, base]; remaining = Quotient[remaining, base]]; value]],
@@ -954,6 +1007,7 @@ digitLoop[kind_String, HoldComplete[number_], base_Integer] /; kind =!= "Exponen
 				"First" :> HoldComplete[loopModule[{remaining = number}, While[remaining >= base, remaining = Quotient[remaining, base]]; remaining]],
 				"Last" :> HoldComplete[Mod[number, base]],
 				"Max" :> HoldComplete[loopModule[{remaining = number, value = 0}, While[remaining > 0, value = Max[value, Mod[remaining, base]]; remaining = Quotient[remaining, base]]; value]],
+				"Min" :> HoldComplete[If[number == 0, 0, loopModule[{remaining = number, value = largest}, While[remaining > 0, value = Min[value, Mod[remaining, base]]; remaining = Quotient[remaining, base]]; value]]],
 				"Exponent" :> HoldComplete[loopModule[{remaining = number, value = 0}, While[remaining > 0 && Mod[remaining, base] == 0, value = value + 1; remaining = Quotient[remaining, base]]; value]]
 			}],
 			loopModule -> Module
@@ -1268,7 +1322,7 @@ rangeOperation[operation_, HoldComplete[bounds__]] := With[{element = Unique[ran
 
 (* whether a held Wolfram Language expression is a positive integer where the statement's names that take positive and
    natural numbers are: a positive literal, such a name, a sum of natural numbers one of which is positive, a product of
-   positive ones, and a power of one to a natural literal *)
+   positive ones, a power of one to a natural literal, and the number of digits of one in a base of at least 2 *)
 positiveExpressionQ[held_HoldComplete] := Replace[held, {
 	HoldComplete[number_Integer] :> number > 0,
 	HoldComplete[name_Symbol] :> MemberQ[$positiveNames, HoldComplete[name]],
@@ -1277,6 +1331,7 @@ positiveExpressionQ[held_HoldComplete] := Replace[held, {
 	],
 	HoldComplete[Times[arguments__]] :> AllTrue[heldParts[HoldComplete[arguments]], positiveExpressionQ],
 	HoldComplete[Power[base_, _Integer?NonNegative]] :> positiveExpressionQ[HoldComplete[base]],
+	HoldComplete[IntegerLength[number_] | IntegerLength[number_, base_Integer /; base >= 2]] :> positiveExpressionQ[HoldComplete[number]],
 	_ -> False
 }]
 
@@ -1676,7 +1731,7 @@ heldName[other_] := ToString[Unevaluated[other], InputForm]
 formalize[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[
 	{
 		$formalizing = Append[$formalizing, held], $squareRootConstant = constantDeclaredQ[environment, HoldComplete["integerSquareRoot"]],
-		$countingConstants = Select[{HoldComplete[PrimePi], HoldComplete[EulerPhi], HoldComplete[DivisorSigma], HoldComplete[CatalanNumber], HoldComplete[PrimeNu], HoldComplete[IntegerExponent], HoldComplete["fibonacciPolynomial"], HoldComplete["lucasPolynomial"]}, Function[name, constantDeclaredQ[environment, name]]]
+		$countingConstants = Select[{HoldComplete[PrimePi], HoldComplete[EulerPhi], HoldComplete[DivisorSigma], HoldComplete[CatalanNumber], HoldComplete[PrimeNu], HoldComplete[IntegerExponent], HoldComplete[IntegerLength], HoldComplete["fibonacciPolynomial"], HoldComplete["lucasPolynomial"]}, Function[name, constantDeclaredQ[environment, name]]]
 	},
 	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},
 		Replace[lowerRewritten[statements], {
@@ -2738,12 +2793,17 @@ boundedBelowQ[HoldComplete[GreaterEqual[x_, subtracted_] | LessEqual[subtracted_
 boundedBelowQ[___] := False
 
 (* whether a held Wolfram Language expression is a natural number where the names given are: a natural literal, such a
-   name, sums, products, Max, Quotient and If of those, a power of one to a natural literal, Mod by one, and Abs *)
+   name, sums, products, Max, Min, Quotient, Factorial, Binomial, GCD, LCM and If of those, a power of one to a natural
+   literal, or to a natural exponent where the base or the exponent is positive (positiveExpressionQ), since 0^0 is
+   Indeterminate, the number of digits of one in a base of at least 2, Mod by one, and Abs *)
 naturalExpressionQ[held_HoldComplete, naturals_List] := Replace[held, {
 	HoldComplete[number_Integer] :> number >= 0,
 	HoldComplete[name_Symbol] :> MemberQ[naturals, HoldComplete[name]],
-	HoldComplete[(Plus | Times | Max | Quotient)[arguments__]] :> AllTrue[heldParts[HoldComplete[arguments]], Function[argument, naturalExpressionQ[argument, naturals]]],
+	HoldComplete[(Plus | Times | Max | Min | Quotient | Factorial | Binomial | GCD | LCM)[arguments__]] :> AllTrue[heldParts[HoldComplete[arguments]], Function[argument, naturalExpressionQ[argument, naturals]]],
 	HoldComplete[Power[base_, _Integer?NonNegative]] :> naturalExpressionQ[HoldComplete[base], naturals],
+	HoldComplete[Power[base_, exponent_]] :> naturalExpressionQ[HoldComplete[base], naturals] && naturalExpressionQ[HoldComplete[exponent], naturals] &&
+		(positiveExpressionQ[HoldComplete[base]] || positiveExpressionQ[HoldComplete[exponent]]),
+	HoldComplete[IntegerLength[number_] | IntegerLength[number_, base_Integer /; base >= 2]] :> naturalExpressionQ[HoldComplete[number], naturals],
 	HoldComplete[Mod[_, modulus_]] :> naturalExpressionQ[HoldComplete[modulus], naturals],
 	HoldComplete[If[_, then_, else_]] :> naturalExpressionQ[HoldComplete[then], naturals] && naturalExpressionQ[HoldComplete[else], naturals],
 	HoldComplete[Abs[_]] -> True,
@@ -3967,13 +4027,16 @@ translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[bo
 
 (* the recursion of a sum or product over start <= k <= m, start 0 or 1, of a held body and bound whose variables are
    the reading's: the body is read with k a natural number, as it is wherever the recursion takes it, and a sum or
-   product inside it one level deeper, whose recursion's binders are its own (recursionNames) *)
-iteratedTerm[operation_, iterator_HoldComplete, start_Integer, body_HoldComplete, upper_HoldComplete] := With[
+   product inside it one level deeper, whose recursion's binders are its own (recursionNames); the bound is read as a
+   term too, outside the scope of k, so that a library constant in it, Floor[Sqrt[n]] as "integerSquareRoot"[n], is
+   called *)
+iteratedTerm[operation_, iterator_HoldComplete, start_Integer, body_HoldComplete, written_HoldComplete] := With[
 	{
 		summand = Block[
 			{$binderTypes = Append[$binderTypes, iterator -> HoldComplete[NonNegativeIntegers]], $iterationDepth = $iterationDepth + 1},
 			termOfBody[body]
-		]
+		],
+		upper = termOfBody[written]
 	},
 	If[ ! naturalBoundQ[upper, iterator] && ! integerBoundQ[upper],
 		Throw[notRead["Form", "Its body has a " <> SymbolName[operation] <> " whose bound is no natural number."], untranslatable]
@@ -4229,12 +4292,12 @@ heldRangeQuantifiers[held_HoldComplete] := With[
 	]]
 ]
 
-(* one held range quantifier as its proposition, over Range[m] from 1 and over Range[l, m]; a Range with a step, or a
-   predicate not written as Function[k, body], is not read *)
+(* one held range quantifier as its proposition, over Range[m] from 1 and over Range[l, m], its bounds read as terms
+   (termOfBody); a Range with a step, or a predicate not written as Function[k, body], is not read *)
 heldRangeQuantifier[HoldComplete[(quantifier : AllTrue | AnyTrue | NoneTrue)[range_Range, predicate_]]] := heldRangeQuantifier[HoldComplete[Inactive[quantifier][range, predicate]]]
 heldRangeQuantifier[HoldComplete[Inactive[quantifier_][Range[upper_], predicate_]]] := heldRangeQuantifier[HoldComplete[Inactive[quantifier][Range[1, upper], predicate]]]
 heldRangeQuantifier[HoldComplete[Inactive[quantifier_][Range[lower_, upper_], Function[variable_Symbol | {variable_Symbol}, body_]]]] :=
-	rangeQuantifierProposition[quantifier, HoldComplete[variable], HoldComplete[lower], HoldComplete[upper], HoldComplete[body]]
+	rangeQuantifierProposition[quantifier, HoldComplete[variable], termOfBody[HoldComplete[lower]], termOfBody[HoldComplete[upper]], HoldComplete[body]]
 heldRangeQuantifier[HoldComplete[Inactive[quantifier_][Range[_, _, __], _]]] :=
 	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " over a Range with a step."], untranslatable]
 heldRangeQuantifier[HoldComplete[Inactive[quantifier_][___]]] :=

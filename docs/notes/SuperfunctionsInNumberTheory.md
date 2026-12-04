@@ -1142,3 +1142,20 @@ n` holds on every state of a run, as `p` starts at most `n` and the test fails a
 local `r` that counts down from `n` as `p` counts up, with `r > 2` in its test (`boundedCounters`, `boundedLoop`), so
 that `r` is the measure, and the loop's reading takes an argument with a condition (`argumentLowerBounds`). With
 `PartitionsP` defined and this search read, on wl-build4, the survey reads all 39, every value Wolfram's.
+
+Survey 4 took 36 classic shapes of number theory and combinatorics, among them digital roots, Harshad numbers, the
+Armstrong numbers and the factorions, Pillai's function, Wilson's test, the numbers of Delannoy, Lah and Narayana, the
+sums of two squares, the lattice points of a disc, the left factorial and the coprime pairs. The first run read 25, and
+its eleven stays named the next readings: a sum inside a sum and over several iterators, `Min` in a bound, a condition
+`1 <= k <= n` on `k` that names the `n` before it, a predicate written with `#`, a sum to `n - 1` of a natural `n`, the
+root `Floor[Sqrt[n - k^2]]` under `k <= Floor[Sqrt[n]]`, `Min` and `Factorial` of natural numbers natural, so that the
+factorials of the digits sum natural numbers, and `IntegerLength` in the body of a loop, which the termination model
+refused as a call of other code until the functions of number theory that stop on every integer joined its operations.
+With these, on wl-build4, the survey reads 33 of the 36. 31 decide as Wolfram computes them at every argument tried,
+each call put into the held `Decide` (the first runs evaluated the call before it, so that they compared each value with
+itself); the quadratic residues and the sums of two squares read as bounded existentials, which `Decide` has no decision
+for, so their values are not compared. Three stay: the happy numbers, whose `NestWhile` reaches 1 or the cycle through 4
+by a bound on the sum of the squares of the digits that the analysis does not find; Narayana's `Binomial[n, k]
+Binomial[n, k - 1]/n`, whose quotient by `n` is exact by a theorem and by no form the idioms see; and the twin primes,
+whose `PrimeQ[p - 2]` of an integer Wolfram answers as `PrimeQ` of its absolute value, which waits on the choice about
+`PrimeQ` of the integers.

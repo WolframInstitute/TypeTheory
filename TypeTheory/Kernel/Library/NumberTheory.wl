@@ -56,6 +56,9 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	IntegerExponent IntegerExponent[n, b] of natural numbers, the number of times b divides n, "exponentWithin"[n, b, n]
 	                by recursion on a count of steps; Wolfram's at every positive n and b >= 2, and 0 at n = 0, where
 	                Wolfram's is Infinity
+	IntegerLength   IntegerLength[n, b] of natural numbers, the number of digits of n in the base b,
+	                "lengthWithin"[n, b, n] by recursion on a count of steps; Wolfram's at every natural n and b >= 2,
+	                0 at 0
 	CatalanNumber   CatalanNumber[n] of a natural number, Quotient[Binomial[2 n, n], n + 1]
 	Factorial2      n!! of a natural number, "factorial2From"[n, 0, 1, 1], the pair (i!!, (i + 1)!!) stepped n times
 	Prime           Prime[n], "nextPrime" n times from 1, the least prime above p by a search among p + 2 candidates,
@@ -987,6 +990,25 @@ $numberTheoryDeclarations = {
 	]],
 	TypeTheoryDefinition[IntegerExponent, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "exponentWithin"[n, b, n]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* The number of digits of n in the base b: "lengthWithin"[t, b, m], by recursion on t of the function of m, 0 at
+	   t = 0, and at t + 1 0 where m is 0 and else one more than at Quotient[m, b], so that a closed call stops at the
+	   first quotient that is 0; for b >= 2 each step at least halves m, so t = n steps are enough from m = n, and
+	   IntegerLength[n, b] is "lengthWithin"[n, b, n], Wolfram's at every natural n and b >= 2, 0 at 0 *)
+	TypeTheoryDefinition["lengthWithin", Typed[
+		Function[{Typed[t, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[s, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[m, NonNegativeIntegers]}, 0],
+			Function[{Typed[j, NonNegativeIntegers], Typed[within, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[m, NonNegativeIntegers]},
+				InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], within[Quotient[m, b]] + 1, 0, "equal"[m, 0]]
+			]],
+			t
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[IntegerLength, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "lengthWithin"[n, b, n]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
 	TypeTheoryDefinition[MoebiusMu, Typed[
