@@ -1113,3 +1113,12 @@ and the totient and the number of primes by `Select`, the numeric ones with Wolf
 12 or at three pairs. Left: Collatz's length, rightly; the digital root, `NestWhile[Total[IntegerDigits[#]] &, n, # >=
 10 &]`, whose decrease needs the digit sum below every `m >= 10`; and the number of prime factors by trial division,
 `While[m > 1, If[Divisible[m, p], m = m/p; c++, p++]]`, whose measure needs `p <= m`, an invariant of the loop.
+
+Quotients that divide everywhere. Beyond the survey, closed forms divide under no condition: `n (n + 1)/2` is an
+integer at every integer, though no condition says so. For a polynomial `P` with integer coefficients and a literal
+`k`, `P(n + k e)` and `P(n)` are congruent mod `k` for every unit vector `e`, so `k` divides `P` everywhere where it
+divides `P` at each tuple of residues `1..k` of its variables: a finite check, with no prover (`polynomialQuotient`,
+`residuesDivisibleQ`, at most 4096 tuples). The iterator of a `Sum`, `Product`, `Table` or `Do` that steps by 1 from an
+integer is an integer inside it (`scopedIntegers`), and a name a construct binds is not, so the tetrahedral numbers as
+`Sum[k (k + 1)/2, {k, n}]` read. `Floor` and `Ceiling` of a quotient read by the factors of the product too
+(`quotientParts`), as the parser holds `3 n/4` as `3 (n/4)`.

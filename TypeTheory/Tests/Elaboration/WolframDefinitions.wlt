@@ -885,6 +885,68 @@ VerificationTest[
 	TestID -> "An-exact-quotient-reads-as-the-quotient-of-integers-it-equals-under-its-conditions"
 ]
 
+(* a polynomial of integers over a literal k that divides it at every integer, as k does at every tuple of residues,
+   is read as the quotient under no condition: the triangular numbers, the sums of the squares, the pairs of n, an
+   integer, (n^3 - n)/6 and a b (a + b)/2 of two integers, and the triangular numbers summed over an iterator from 1,
+   which is an integer inside its sum; Floor and Ceiling of a product over a literal, Floor[3 n/4], held 3 (n/4), and
+   Ceiling[2 n/3], read by its factors too; each computes as Wolfram does. n (n + 2)/2, odd at 1, and a quotient of a
+   real number stay *)
+VerificationTest[
+	Block[{triangularNumber, squaresSummed, pairsOf, cubeLessSelf, pairProduct, tetrahedralNumber, threeQuartersDown, twoThirdsUp, notAlwaysEven, realTriangular, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		triangularNumber[n_Integer?NonNegative] := n (n + 1)/2;
+		squaresSummed[n_Integer?NonNegative] := n (n + 1) (2 n + 1)/6;
+		pairsOf[n_Integer] := n (n - 1)/2;
+		cubeLessSelf[n_Integer] := (n^3 - n)/6;
+		pairProduct[a_Integer, b_Integer] := a b (a + b)/2;
+		tetrahedralNumber[n_Integer?NonNegative] := Sum[k (k + 1)/2, {k, n}];
+		threeQuartersDown[n_Integer?NonNegative] := Floor[3 n/4];
+		twoThirdsUp[n_Integer?NonNegative] := Ceiling[2 n/3];
+		notAlwaysEven[n_Integer] := n (n + 2)/2;
+		realTriangular[x_Real] := x (x + 1)/2;
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[
+				{
+					cases = {
+						{triangularNumber, {{0}, {1}, {7}, {12}}},
+						{squaresSummed, {{0}, {1}, {7}, {12}}},
+						{pairsOf, {{-3}, {0}, {1}, {8}}},
+						{cubeLessSelf, {{-4}, {0}, {5}, {11}}},
+						{pairProduct, {{-3, 5}, {1, 1}, {2, 7}, {6, -6}}},
+						{tetrahedralNumber, {{0}, {1}, {4}, {9}}},
+						{threeQuartersDown, {{0}, {3}, {7}, {13}}},
+						{twoThirdsUp, {{0}, {1}, {5}, {12}}}
+					}
+				},
+				With[{reads = Map[Function[entry, With[{symbol = First[entry]}, TypeTheoryFormalize[symbol, numbers]]], cases]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition] && ! FreeQ[read, Quotient]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							Map[
+								Apply[Function[{function, argumentsList},
+									AllTrue[argumentsList, Function[arguments,
+										With[{value = function @@ arguments},
+											Replace[arguments, {parts___} :> First[NormalForm[TypeTheoryTerm[Decide[function[parts] == value], read]]]] === "true"
+										]
+									]]
+								]],
+								cases
+							]
+						],
+						Map[
+							Function[symbol, FreeQ[WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[WolframInstitute`TypeTheory`PackageScope`definitionStatements[symbol]], Quotient]],
+							{notAlwaysEven, realTriangular}
+						]
+					}
+				]
+			]
+		]
+	],
+	True | {ConstantArray[True, 8], ConstantArray[True, 8], {True, True}},
+	SameTest -> MatchQ,
+	TestID -> "A-polynomial-over-a-literal-that-divides-it-at-every-integer-reads-as-a-quotient"
+]
+
 (* a Do loop that accumulates the one local of a Module is read as the Fold or Nest it computes: s += k, s *= k and a
    conditional s++ over {k, n}, {k, 1, n} or {k, 0, n}, s = 2 s + 1 over {n} with a result s + 1, and an update with
    idioms of its own, Boole and an exact quotient; each computes as Wolfram does. A loop over a list, one that assigns

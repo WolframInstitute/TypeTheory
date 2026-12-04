@@ -706,6 +706,15 @@ NormalForm[TypeTheoryTerm[collatzStep[6], TypeTheoryEnvironment["NumberTheory", 
 
 <!-- => 3 -->
 
+A polynomial over a number that divides it at every integer is a quotient of integers under no condition, as 6 divides $n (n + 1) (2 n + 1)$. Whether $k$ divides $P(n)$ depends on $n$ modulo $k$ alone, as $P(n + k) \equiv P(n) \pmod{k}$, so the residues $1, \ldots, k$ decide it. The sum of the squares up to 12 is 650:
+
+```wl
+squareSumUpTo[n_Integer?NonNegative] := n (n + 1) (2 n + 1)/6;
+NormalForm[TypeTheoryTerm[squareSumUpTo[12], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[squareSumUpTo, "NumberTheory"]]]]
+```
+
+<!-- => 650 -->
+
 That ends the examples on the integers. Make the prelude the default again:
 
 ```wl
