@@ -225,10 +225,10 @@ When a proposition *P* is unprovable, finding *any* assumption $A$ such that $A 
 
 ### Arithmetic Domain Guards and Counterexample Refinement
 
-Recall that $n^2 \le 2^n$ failed only at $n = 3$. [TypeTheoryAssumptions]() discovers both the symbolic tail bound $4 \le n$ and the exact counterexample exclusion $n \ne 3$:
+Recall that $n^2 \le 2^n$ failed only at $n = 3$. [TypeTheoryAssumptions]() discovers both the symbolic tail bound $4 \le n$ and the exact counterexample exclusion $n \ne 3$. The proof under $4 \le n$ is by induction and takes longer than its share of the default budget, so [TimeConstraint]() `-> 60` gives the search a minute:
 
 ```wl
-boundAssumptions = TypeTheoryAssumptions[ForAll[{n}, n^2 <= 2^n]]
+boundAssumptions = TypeTheoryAssumptions[ForAll[{n}, n^2 <= 2^n], TimeConstraint -> 60]
 ```
 
 <!-- => {<|"Assumption" -> 4 <= n, "Statement" -> ∀_n∶ℕ 4 <= n ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 5|>, "Verified" -> True|>, ..., <|"Assumption" -> ¬(n == 3), "Statement" -> ∀_n∶ℕ ¬(n == 3) ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 0|>, "Verified" -> True|>} -->
