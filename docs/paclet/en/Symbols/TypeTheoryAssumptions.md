@@ -44,10 +44,10 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 
 ## Basic Examples
 
-Find the missing guards for $n^2 \le 2^n$ on the natural numbers, which fails only at $n = 3$:
+Find the missing guards for $n^2 \le 2^n$ on the natural numbers, which fails only at $n = 3$. The proof under $4 \le n$ is by induction and takes longer than its share of the default budget, so [TimeConstraint]() `-> 60` gives the search a minute:
 
 ```wl
-assumptions = TypeTheoryAssumptions[ForAll[{n}, n^2 <= 2^n]]
+assumptions = TypeTheoryAssumptions[ForAll[{n}, n^2 <= 2^n], TimeConstraint -> 60]
 ```
 
 <!-- => {<|"Assumption" -> 4 <= n, "Statement" -> ∀_n∶ℕ 4 <= n ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 5|>, "Verified" -> True|>, ..., <|"Assumption" -> ¬(n == 3), "Statement" -> ∀_n∶ℕ ¬(n == 3) ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 0|>, "Verified" -> True|>} -->
