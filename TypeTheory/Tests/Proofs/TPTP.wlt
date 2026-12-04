@@ -383,9 +383,11 @@ VerificationTest[
 ]
 
 (* ATP's lemmas whose certificates rewrite by equations: a bound that solves sk_X = 0, a sum solved for sk_X as 3 - b,
-   which reads as Subtract[3, b], a witness rewritten twice, the second time by the first rewriting, and two lemmas of
-   divisibleAddition, which rewrite inside mod and quotient, mod(0 + mod(y, n), n) read as mod(mod(y, n), n); the
-   problems' symbols are Skolem symbols here, free variables of the lemmas' context *)
+   which reads as Subtract[3, b], a witness rewritten twice, the second time by the first rewriting, two lemmas of
+   divisibleAddition, which rewrite inside mod and quotient, mod(0 + mod(y, n), n) read as mod(mod(y, n), n), and three
+   of divisibleMultiple, which end in a sum with a rewritten equation, a complementary pair and an identity after
+   equations by combinations with negative coefficients; the problems' symbols are Skolem symbols here, free variables
+   of the lemmas' context *)
 tptpCongruenceDerivation = WolframInstitute`TypeTheory`PackageScope`tstpDerivation[StringRiffle[{
 	"tff(sk_X_type, type, sk_X: $int).",
 	"tff(b_type, type, b: $int).",
@@ -404,7 +406,10 @@ tptpCongruenceDerivation = WolframInstitute`TypeTheory`PackageScope`tstpDerivati
 	"tff(quotient_type, type, quotient: ($int * $int) > $int).",
 	"tff(divisible_type, type, divisible: ($int * $int) > $o).",
 	"tff(remainder, plain, (mod(sk_X0, sk_X2) != 0 | mod(sk_X1, sk_X2) != 0 | mod($sum(sk_X0, sk_X1), sk_X2) = 0 | mod($sum(sk_X0, sk_X1), sk_X2) != mod($sum(mod(sk_X0, sk_X2), mod(sk_X1, sk_X2)), sk_X2) | mod(mod(sk_X0, sk_X2), sk_X2) != mod(sk_X0, sk_X2)), introduced(tautology, [arithmetic_lemma, certificate([congruence(g1, h1, h4), congruence(g2, h1, h5), congruence(g3, h2, g1), equation(e1, [g3:1], 1, $fot(mod($sum(sk_X0, sk_X1), sk_X2)), $fot(mod(0, sk_X2))), congruence(g4, e1, h3), congruence(g5, g2, g4), identity(g5)])])).",
-	"tff(divisor, plain, ($less(sk_X2, 0) | ~ divisible(sk_X1, sk_X2) | divisible($sum(sk_X0, sk_X1), sk_X2) | mod(sk_X0, sk_X2) != 0 | sk_X0 != $sum($product(sk_X2, quotient(sk_X0, sk_X2)), mod(sk_X0, sk_X2)) | ~ $less(sk_X2, 1)), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h6:1], 1), antisymmetry(a1, h1, c1), equation(e1, [a1:1], 1, $fot(sk_X2), $fot(0)), congruence(g1, h4, h5), congruence(g2, e1, h2), congruence(g3, e1, h3), congruence(g4, e1, g1), equation(e2, [g4:1], 1, $fot(sk_X0), $fot(0)), congruence(g5, e2, g3), complementary(g2, g5)])]))."
+	"tff(divisor, plain, ($less(sk_X2, 0) | ~ divisible(sk_X1, sk_X2) | divisible($sum(sk_X0, sk_X1), sk_X2) | mod(sk_X0, sk_X2) != 0 | sk_X0 != $sum($product(sk_X2, quotient(sk_X0, sk_X2)), mod(sk_X0, sk_X2)) | ~ $less(sk_X2, 1)), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h6:1], 1), antisymmetry(a1, h1, c1), equation(e1, [a1:1], 1, $fot(sk_X2), $fot(0)), congruence(g1, h4, h5), congruence(g2, e1, h2), congruence(g3, e1, h3), congruence(g4, e1, g1), equation(e2, [g4:1], 1, $fot(sk_X0), $fot(0)), congruence(g5, e2, g3), complementary(g2, g5)])])).",
+	"tff(multipleSum, plain, ($less(sk_X1, 0) | mod(sk_X0, sk_X1) != 0 | mod($product(sk_X0, sk_X2), sk_X1) = 0 | sk_X0 != $sum($product(sk_X1, quotient(sk_X0, sk_X1)), mod(sk_X0, sk_X1)) | ~ $less(sk_X1, 1) | ~ $less(0, mod(0, 0))), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h5:1], 1), antisymmetry(a1, h1, c1), equation(e1, [a1:1], 1, $fot(sk_X1), $fot(0)), congruence(g1, h2, h4), congruence(g2, e1, h2), congruence(g3, e1, g1), equation(e2, [g3:1], 1, $fot(sk_X0), $fot(0)), congruence(g4, e2, g2), cut(c2, [h6:1], 1), sum([g4:-1, c2:1], -1)])])).",
+	"tff(multipleComplement, plain, ($less(sk_X1, 0) | mod(sk_X0, sk_X1) != 0 | mod($product(sk_X0, sk_X2), sk_X1) = 0 | sk_X0 != $sum($product(sk_X1, quotient(sk_X0, sk_X1)), mod(sk_X0, sk_X1)) | ~ $less(sk_X1, 1) | 0 != mod(0, 0)), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h5:1], 1), antisymmetry(a1, h1, c1), equation(e1, [a1:1], 1, $fot(sk_X1), $fot(0)), congruence(g1, h2, h4), congruence(g2, e1, h3), congruence(g3, e1, g1), equation(e2, [g3:1], 1, $fot(sk_X0), $fot(0)), congruence(g4, e2, g2), complementary(g4, h6)])])).",
+	"tff(multipleRemainder, plain, (mod(sk_X0, sk_X1) != 0 | mod($product(sk_X0, sk_X2), sk_X1) = 0 | mod($product(sk_X0, sk_X2), sk_X1) != mod($product(mod(sk_X0, sk_X1), mod(sk_X2, sk_X1)), sk_X1) | mod($product(sk_X0, 1), sk_X1) != mod($product(mod(sk_X0, sk_X1), mod(1, sk_X1)), sk_X1)), introduced(tautology, [arithmetic_lemma, certificate([congruence(g1, h1, h3), equation(e1, [h4:1], 1, $fot(mod(sk_X0, sk_X1)), $fot(mod($product(mod(1, sk_X1), mod(sk_X0, sk_X1)), sk_X1))), congruence(g2, h1, e1), equation(e2, [g1:1], 1, $fot(mod($product(sk_X0, sk_X2), sk_X1)), $fot(mod(0, sk_X1))), congruence(g3, e2, h2), equation(e3, [g2:-1], 1, $fot(mod(0, sk_X1)), $fot(0)), congruence(g4, e3, g3), identity(g4)])]))."
 }, "\n"]]
 
 tptpCongruenceRecord[name_String] := SelectFirst[tptpCongruenceDerivation, #["Name"] === name &]
@@ -436,7 +441,7 @@ VerificationTest[
 		{table = WolframInstitute`TypeTheory`PackageScope`derivationTable[tptpPowerTable, tptpCongruenceDerivation]},
 		{
 			tptpLemmaProvedQ[tptpCongruenceContext, WolframInstitute`TypeTheory`PackageScope`certificateLemmaProof[tptpPrelude, table, tptpCongruenceRecord[#]["Formula"], tptpCongruenceRecord[#]["Certificate"]]] & /@
-				{"bound", "solved", "witness", "remainder", "divisor"},
+				{"bound", "solved", "witness", "remainder", "divisor", "multipleSum", "multipleComplement", "multipleRemainder"},
 			WolframInstitute`TypeTheory`PackageScope`certificateLemmaProof[tptpPrelude, table, tptpCongruenceRecord["solved"]["Formula"], {
 				{"Equation", "e1", {{"h1", 1}}, 1, {"Apply", "sk_X", {}}, {"Apply", "$sum", {{"Apply", "$uminus", {{"Apply", "b", {}}}}, {"Integer", 4}}}},
 				{"Congruence", "g1", "e1", "h2"},
@@ -444,6 +449,6 @@ VerificationTest[
 			}]
 		}
 	],
-	{{True, True, True, True, True}, None},
+	{{True, True, True, True, True, True, True, True}, None},
 	TestID -> "TPTP-CongruenceCertificates"
 ]
