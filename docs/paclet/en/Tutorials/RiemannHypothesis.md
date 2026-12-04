@@ -184,26 +184,30 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ## How the Archive Was Made
 
-The archive was produced from the exported Lean 4 proof stream (`solution.ndjson.zst`, 1,065,214,335 expression DAG nodes) without running Lean in the checking path, using [LeanLink](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink) and TypeTheory's compiled kernel:
+To inspect or build on the verified Riemann Hypothesis library, you do not need Lean, `LeanLink` or the command line: `Import[rhFile, "TTE"]` loads the archive directly in Wolfram Language using `` WolframInstitute`TypeTheory` `` alone.
 
-1. **Export and index the Lean 4 proof stream.** `lean4export` writes the Lean environment to `solution.ndjson.zst`, and LeanLink's standalone C tool `leanexport` indexes it into binary tables and slices the dependency cone of `riemannHypothesis` into 649 self-contained WXF shards (each carrying proof terms only for its target theorems, with earlier theorems axiomatized):
+Reproducing the archive from scratch starts from a public `lean4export` kernel stream (such as `solution.ndjson.zst` for the original release, with 1,065,214,335 expression DAG nodes, or `readable-solution.ndjson.zst` at [math.mit.edu/~drew/shortgrh](https://math.mit.edu/~drew/shortgrh/) for `grh-lean`). Using [LeanLink](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink)'s in-process export library (available in LeanLink development builds past 1.3.0), the entire pipeline runs inside Wolfram Language with no Lean executable, no shell commands and no external `zstd` binary:
 
-```wl
-#| eval: false
-(* Shell step: index solution.ndjson.zst and cut 649 shards via LeanLink's leanexport *)
-(* leanexport convert tables < solution.ndjson                                        *)
-(* leanexport cone tables cone-rh.tsv riemannHypothesis                               *)
-(* leanexport slice-batch tables manifest.txt                                         *)
-```
-
-2. **Translate and check every cone in TypeTheory's compiled kernel.** For each shard, [LeanLink](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink) translates the WXF slice into TypeTheory core declarations (`LeanToTypeTheory` / `importExportSlice`) and checks them with `Method -> "Compiled"`, verifying zero holes and zero rewrite rules, and writing each shard's signature, as [TypeTheorySignature]() gives it, as its receipt. Across all 649 shards (1,246,092 theorems), checking and fingerprinting took 86.82 CPU-hours on Linux x86-64 with a peak single-shard memory of 14.28 GiB:
+1. **Index the `lean4export` stream and cut self-contained `.wxf` shards.** For a small export, `LeanToTypeTheory[File[exportPath], "riemannHypothesis"]` indexes and checks in one call. For a large multi-shard library, build a reusable on-disk index with `LeanExportIndex`, extract the dependency cone of `riemannHypothesis` with `LeanExportCone`, and cut each batch of ~2,000 target theorems into a `.wxf` shard file (`shards/reg-000.wxf`, a serialized Wolfram Language `Association` holding one slice's transitive dependency cone with proof terms attached only to its `"ProofsFor"` targets and earlier theorems kept as axioms via `"AxiomatizeTheorems" -> True`):
 
 ```wl
 #| eval: false
 Needs["Wolfram`LeanLink`"];
 Needs["WolframInstitute`TypeTheory`"];
 
-env = LeanToTypeTheory[shardFile, Method -> "Compiled"];
+index = LeanExportIndex["solution.ndjson.zst", "tables"];
+cone = LeanExportCone[index, "riemannHypothesis"];
+theorems = Cases[cone, KeyValuePattern[{"Name" -> name_, "Kind" -> "theorem"}] :> name];
+batch = Take[theorems, UpTo[2000]];
+shard = LeanExportSlice[index, batch, "shards/reg-000.wxf",
+	"AxiomatizeTheorems" -> True, "ProofsFor" -> batch];
+```
+
+2. **Check each `.wxf` shard in TypeTheory's compiled kernel.** `LeanToTypeTheory[shard]` imports the `File` returned by `LeanExportSlice` directly into TypeTheory's compiled kernel (`Method -> "Compiled"` is supplied internally whenever the native library is available) without loading Lean, verifies zero holes and zero rewrite rules, and computes the shard's structural [TypeTheorySignature]() receipt. Across all 649 shards of the original release (1,246,092 theorems), checking and fingerprinting took 86.82 CPU-hours on Linux x86-64 with a peak single-shard memory of 14.28 GiB:
+
+```wl
+#| eval: false
+env = LeanToTypeTheory[shard];
 Information[env, "Holes"]        (* <||> *)
 Information[env, "RewriteRules"] (* {}   *)
 sig = TypeTheorySignature[env];
