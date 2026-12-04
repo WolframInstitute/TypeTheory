@@ -218,7 +218,7 @@ $idiom = HoldPattern[
 		FromDigits[Reverse[IntegerDigits[_]]] | FromDigits[Reverse[IntegerDigits[_, _Integer]], _Integer] |
 		FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer]] | FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] |
 		(IntegerReverse | IntegerLength | IntegerExponent)[_] | (IntegerReverse | IntegerLength | IntegerExponent)[_, _Integer] | IntegerExponent[_, _] |
-		Floor[Sqrt[_]] | IntegerQ[Sqrt[_]] |
+		Floor[Sqrt[_]] | IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] |
 		NestWhile[_, _, _] | (Length | Last)[NestWhileList[_, _, _]] |
 		Module[{__}, _CompoundExpression]
 ]
@@ -284,6 +284,13 @@ idiomRewritten[held : HoldComplete[IntegerExponent[number_, base_]], _] /;
 	MemberQ[$countingConstants, HoldComplete[IntegerExponent]] && atLeastTwoQ[HoldComplete[base]] && positiveExpressionQ[HoldComplete[number]] := held
 idiomRewritten[HoldComplete[IntegerExponent[arguments___]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerExponent]] :=
 	HoldComplete[Inactive[IntegerExponent][arguments]]
+(* the Fibonacci and the Lucas polynomials, Fibonacci[n, x] and LucasL[n, x], as Fibonacci[n, 2] gives the Pell numbers:
+   calls of the environment's "fibonacciPolynomial" and "lucasPolynomial", given the compiler inactive by their names,
+   where it declares them, each call typed as any call of the environment's constants *)
+idiomRewritten[HoldComplete[Fibonacci[n_, x_]], _] /; MemberQ[$countingConstants, HoldComplete["fibonacciPolynomial"]] :=
+	HoldComplete[Inactive["fibonacciPolynomial"][n, x]]
+idiomRewritten[HoldComplete[LucasL[n_, x_]], _] /; MemberQ[$countingConstants, HoldComplete["lucasPolynomial"]] :=
+	HoldComplete[Inactive["lucasPolynomial"][n, x]]
 (* the factorization of a positive e, FactorInteger[e], which lists the primes that divide e, in order, with their
    exponents, and {{1, 1}} for e = 1: the number of the primes, Length of it or of its primes or exponents, as
    If[e == 1, 1, ...] of the count of the k <= e that divide e and are prime, which the next round reads as PrimeNu[e];
@@ -1065,8 +1072,9 @@ divisorSummed[HoldComplete[number_], function_HoldComplete, condition_] := With[
 	]
 ]
 
-(* the counting constants the environment being read declares, of PrimePi, EulerPhi, DivisorSigma, CatalanNumber and
-   PrimeNu, each HoldComplete[name]: set by formalize, none elsewhere *)
+(* the counting constants the environment being read declares, of PrimePi, EulerPhi, DivisorSigma, CatalanNumber,
+   PrimeNu, IntegerExponent and the Fibonacci and Lucas polynomials, each HoldComplete[name]: set by formalize, none
+   elsewhere *)
 $countingConstants = {}
 
 (* whether a held product has a quotient by a greatest common divisor or by a factorial among its factors, or a
@@ -1389,7 +1397,7 @@ heldName[other_] := ToString[Unevaluated[other], InputForm]
 formalize[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[
 	{
 		$formalizing = Append[$formalizing, held], $squareRootConstant = constantDeclaredQ[environment, HoldComplete["integerSquareRoot"]],
-		$countingConstants = Select[{HoldComplete[PrimePi], HoldComplete[EulerPhi], HoldComplete[DivisorSigma], HoldComplete[CatalanNumber], HoldComplete[PrimeNu], HoldComplete[IntegerExponent]}, Function[name, constantDeclaredQ[environment, name]]]
+		$countingConstants = Select[{HoldComplete[PrimePi], HoldComplete[EulerPhi], HoldComplete[DivisorSigma], HoldComplete[CatalanNumber], HoldComplete[PrimeNu], HoldComplete[IntegerExponent], HoldComplete["fibonacciPolynomial"], HoldComplete["lucasPolynomial"]}, Function[name, constantDeclaredQ[environment, name]]]
 	},
 	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},
 		Replace[lowerRewritten[statements], {

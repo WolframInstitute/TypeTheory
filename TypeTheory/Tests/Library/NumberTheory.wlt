@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, StirlingS2, BellB, CarmichaelLambda and IntegerExponent, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, StirlingS2, BellB, CarmichaelLambda and IntegerExponent, the integer square root and the Fibonacci and Lucas polynomials, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -358,6 +358,43 @@ VerificationTest[
 	],
 	{{True}, {True}, {True, True}, True},
 	TestID -> "Fibonacci-and-LucasL-are-Wolfram-s-at-every-natural-number-and-their-recurrences-are-theorems"
+]
+
+(* "fibonacciPolynomial"[n, x] and "lucasPolynomial"[n, x] decide Wolfram's Fibonacci[n, x] and LucasL[n, x] at natural
+   numbers, at x = 1 the Fibonacci numbers by a theorem; a function that calls Fibonacci[n, 2], the Pell numbers, or
+   LucasL[n, x] of natural numbers reads as a call of them and computes as Wolfram's *)
+VerificationTest[
+	Block[{pellNumber, lucasPolynomialValue},
+		pellNumber[n_Integer?NonNegative] := Fibonacci[n, 2];
+		lucasPolynomialValue[n_Integer?NonNegative, x_Integer?NonNegative] := LucasL[n, x];
+		{
+			Union[Flatten[Table[With[{n = n, x = x, value = Fibonacci[n, x]}, decidedValue["fibonacciPolynomial"[n, x] == value]], {n, {0, 1, 2, 3, 10}}, {x, {0, 1, 2, 5}}]]],
+			Union[Flatten[Table[With[{n = n, x = x, value = LucasL[n, x]}, decidedValue["lucasPolynomial"[n, x] == value]], {n, {0, 1, 2, 3, 10}}, {x, {0, 1, 2, 5}}]]],
+			KeyExistsQ[numbers, "fibonacciPolynomialOne"],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				{
+					With[{read = TypeTheoryFormalize[pellNumber, numbers]},
+						MatchQ[Last[read], _TypeTheoryDefinition] && ! FreeQ[read, "fibonacciPolynomial"] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[{0, 1, 2, 7, 20}, Function[argument, With[{value = pellNumber[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[pellNumber[argument] == value], environment]]] === "true"
+							]]]
+						]
+					],
+					With[{read = TypeTheoryFormalize[lucasPolynomialValue, numbers]},
+						MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[{{0, 3}, {4, 0}, {5, 3}}, Apply[Function[{n, x}, With[{value = lucasPolynomialValue[n, x]},
+								First[NormalForm[TypeTheoryTerm[Decide[lucasPolynomialValue[n, x] == value], environment]]] === "true"
+							]]]]
+						]
+					]
+				}
+			]
+		}
+	],
+	{{True}, {True}, True, True | {True, True}},
+	SameTest -> MatchQ,
+	TestID -> "Fibonacci-and-Lucas-polynomials-are-Wolfram-s-at-natural-numbers-and-calls-read-as-them"
 ]
 
 (* PrimeNu[n] and PrimeOmega[n] decide Wolfram's values at a positive n, SquareFreeQ[n] and MoebiusMu[n] at every natural

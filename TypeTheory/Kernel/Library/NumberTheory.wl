@@ -40,7 +40,10 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	Fibonacci       Fibonacci[n] and LucasL[n] of a natural number, "fibonacciFrom"[n, a, b] from (0, 1) and from (2, 1),
 	                the term n of the sequence that steps (a, b) to (b, a + b), by recursion on n, in n steps; Wolfram's
 	                values at every natural number, with "fibonacciRecurrence" and "lucasRecurrence", F(n + 2) ==
-	                F(n + 1) + F(n), by "fibonacciFromAddition", the sequence of a sum of starts is the sum of theirs
+	                F(n + 1) + F(n), by "fibonacciFromAddition", the sequence of a sum of starts is the sum of theirs;
+	                "fibonacciPolynomial"[n, x] and "lucasPolynomial"[n, x], Wolfram's Fibonacci[n, x] and LucasL[n, x]
+	                at a natural x, the sequence that steps (a, b) to (b, x b + a), "fibonacciPolynomialOne", at x = 1
+	                the Fibonacci numbers
 	PrimeNu         PrimeNu[n] and PrimeOmega[n] of a natural number, the number of the primes that divide n, distinct
 	                and with their multiplicity, counts over the candidates 1 <= d <= n, PrimeOmega's by
 	                "exponentOf"[n, p], the number of 1 <= k <= n with p^k dividing n; Wolfram's values at a positive n,
@@ -842,6 +845,52 @@ $numberTheoryDeclarations = {
 			"Introduce"[n],
 			"Change"["fibonacciFrom"[n, 3, 4] == "fibonacciFrom"[n, 1, 3] + "fibonacciFrom"[n, 2, 1]],
 			"Exact"["fibonacciFromAddition"[n, 1, 3, 2, 1]]
+		}
+	],
+	(* The Fibonacci and the Lucas polynomials at a natural number x, Wolfram's Fibonacci[n, x] and LucasL[n, x]: the
+	   terms of the sequence that steps a pair (a, b) to (b, x b + a), from (0, 1) and from (2, x),
+	   "fibonacciPolynomialFrom"[n, x, a, b] by recursion on n of the function of the pair, so that a closed term computes
+	   in n steps; at x = 2 the Pell and the Pell-Lucas numbers, and at x = 1 the Fibonacci numbers, by induction on n for
+	   every pair, as x b + a is a + b there *)
+	TypeTheoryDefinition["fibonacciPolynomialFrom", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[x, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, a],
+			Function[{Typed[j, NonNegativeIntegers], Typed[r, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]},
+				Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, r[b, x b + a]]
+			],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["fibonacciPolynomial", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[x, NonNegativeIntegers]}, "fibonacciPolynomialFrom"[n, x, 0, 1]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["lucasPolynomial", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[x, NonNegativeIntegers]}, "fibonacciPolynomialFrom"[n, x, 2, x]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	numberTheoryTheorem["fibonacciPolynomialFromOne",
+		ForAll[{Typed[n, NonNegativeIntegers]}, ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]},
+			"fibonacciPolynomialFrom"[n, 1, a, b] == "fibonacciFrom"[n, a, b]
+		]],
+		{
+			"Introduce"[n], "Induction"[n],
+			"Introduce"[a, b], "Reflexivity",
+			"Introduce"[j, ih, a, b],
+			"Change"["fibonacciPolynomialFrom"[j, 1, b, 1 b + a] == "fibonacciFrom"[j, b, a + b]],
+			"Have"[sum, 1 b + a == a + b], "Ring",
+			"Rewrite"[sum],
+			"Exact"[ih[b, a + b]]
+		}
+	],
+	numberTheoryTheorem["fibonacciPolynomialOne",
+		ForAll[{Typed[n, NonNegativeIntegers]}, "fibonacciPolynomial"[n, 1] == Fibonacci[n]],
+		{
+			"Introduce"[n],
+			"Change"["fibonacciPolynomialFrom"[n, 1, 0, 1] == "fibonacciFrom"[n, 0, 1]],
+			"Exact"["fibonacciPolynomialFromOne"[n, 0, 1]]
 		}
 	],
 	(* The number of the primes that divide n, distinct and counted with their multiplicity, PrimeNu[n] and
