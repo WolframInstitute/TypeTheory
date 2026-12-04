@@ -1662,9 +1662,11 @@ VerificationTest[
    literal by itself, reads through fuel where every call keeps its arguments there: the odd part and the 2-adic
    valuation call themselves at Quotient[n, 2] where n is even, at least 1, and the binary length from 1 where n is not
    1; each computes as Wolfram does. stepDown reaches stepDown[0], which no clause takes and Wolfram leaves
-   unevaluated, so it is no definition *)
+   unevaluated, so it is no definition. The analyses have four times their time limits, which are of the wall clock,
+   since a loaded machine at a fraction of a CPU missed them (wl-build4 at 0.4 CPU, 2026-12-04) *)
 VerificationTest[
-	Block[{oddPart, twoAdicValuation, binaryLengthFromOne, stepDown, numbers = TypeTheoryEnvironment["NumberTheory"]},
+	Block[
+		{oddPart, twoAdicValuation, binaryLengthFromOne, stepDown, numbers = TypeTheoryEnvironment["NumberTheory"], WolframInstitute`TypeTheory`PackageScope`$superfunctionScale = 4},
 		oddPart[n_Integer?Positive] := If[OddQ[n], n, oddPart[Quotient[n, 2]]];
 		twoAdicValuation[n_Integer?Positive] := If[OddQ[n], 0, 1 + twoAdicValuation[Quotient[n, 2]]];
 		binaryLengthFromOne[1] = 1;

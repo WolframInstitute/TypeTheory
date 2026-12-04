@@ -1329,7 +1329,7 @@ $fuelReadings = True
 
 fuelDeclarations[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[{$fuelReadings = False},
 	Replace[
-		Block[{$superfunctionDeadline = Min[$superfunctionDeadline, AbsoluteTime[] + $fuelAnalysisTime]},
+		Block[{$superfunctionDeadline = Min[$superfunctionDeadline, AbsoluteTime[] + budgetScaled[$fuelAnalysisTime]]},
 			Quiet[decreasingArgument[held, idiomsRewritten[definitionStatements[symbol]], environment, {"Naturals"}]]
 		],
 		{
@@ -1342,7 +1342,9 @@ fuelDeclarations[environment_, held : HoldComplete[symbol_Symbol], type_] := Blo
 	]
 ]
 
-(* the seconds the analysis has, the default TimeConstraint of TypeTheoryTermination *)
+(* the seconds the analysis has, the default TimeConstraint of TypeTheoryTermination, scaled as the time limits of
+   its steps are (budgetScaled), so that a caller that gives the steps more time, as a test on a slow machine does, gives
+   the analysis as much more *)
 $fuelAnalysisTime = 15
 
 (* The fuel and its statements, {HoldComplete[fuel], {HoldComplete[fuel[0, x1, ..., xn] := value], HoldComplete[fuel[k_Integer?Positive,
@@ -1425,7 +1427,7 @@ casesCoverQ[conditions_List, names_List, naturals_List, integers_List, analysis_
 		And[
 			Max[bounds] >= 1,
 			conditionsCoverQ[conditions, names, naturals, integers, bounds],
-			Quiet[Block[{$superfunctionDeadline = Min[$superfunctionDeadline, AbsoluteTime[] + $fuelAnalysisTime]},
+			Quiet[Block[{$superfunctionDeadline = Min[$superfunctionDeadline, AbsoluteTime[] + budgetScaled[$fuelAnalysisTime]]},
 				callsWithinBounds[analysis, Association[Select[Thread[Range[Length[names]] -> bounds], Function[rule, Last[rule] >= 1]]], Pick[Range[Length[names]], naturals], environment]
 			]]
 		]
@@ -1807,7 +1809,7 @@ guardedPositiveQ[step_HoldComplete, _HoldComplete, positives_List, naturalNames_
    decrease is proved, the fuel is not read, or its reading needs declarations of its own *)
 loopRecursionValue[environment_, held_HoldComplete, statement_HoldComplete] := Block[{$fuelReadings = False},
 	Replace[
-		Block[{$superfunctionDeadline = Min[$superfunctionDeadline, AbsoluteTime[] + $fuelAnalysisTime]},
+		Block[{$superfunctionDeadline = Min[$superfunctionDeadline, AbsoluteTime[] + budgetScaled[$fuelAnalysisTime]]},
 			Quiet[decreasingArgument[held, idiomsRewritten[{statement}], environment, {"Naturals"}]]
 		],
 		{
