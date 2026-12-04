@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], CoprimeQ[a, b] as GCD[a, b] == 1, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n] and of the k <= n coprime to n as EulerPhi[n] where the environment declares them, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -198,7 +198,7 @@ idiomsRewrittenIn[statement_] := statement
 $idiom = HoldPattern[
 	Boole[_] | Floor[Times[_, Power[_, -1]]] | Ceiling[Times[_, Power[_Integer, -1]]] | Total[Table[_, _List]] |
 		Length[Select[Range[__], _Function | _Symbol]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]] |
-		Count[Range[__], Verbatim[PatternTest][Verbatim[Blank][], _Symbol]] | CoprimeQ[_, _] | (product_Times /; namedQuotientQ[HoldComplete[product]]) |
+		Count[Range[__], Verbatim[PatternTest][Verbatim[Blank][], _Symbol]] | CoprimeQ[_, _] | (product_Times /; namedQuotientQ[HoldComplete[product]]) | Sum[If[_, 1, 0], {_Symbol, __}] |
 		Total[Range[__]] | Apply[Plus | Times, Range[__] | Table[_, _List]] |
 		(Total | Length)[Divisors[_]] | Apply[Plus, Divisors[_]] | DivisorSigma[_, _] |
 		(Total | Length | First | Last | Max)[IntegerDigits[_] | IntegerDigits[_, _Integer]] | Apply[Plus | Times, IntegerDigits[_] | IntegerDigits[_, _Integer]] |
@@ -285,6 +285,10 @@ idiomRewritten[HoldComplete[Length[Select[Range[bounds__], name_Symbol]] | Count
 	With[{element = Unique[selectedElement]}, HoldComplete[Sum[If[name[element], 1, 0], {element, bounds}]]]
 (* CoprimeQ[a, b], which Wolfram defines as GCD[a, b] == 1, CoprimeQ[0, 0] false *)
 idiomRewritten[HoldComplete[CoprimeQ[a_, b_]], _] := HoldComplete[GCD[a, b] == 1]
+(* a count over a range, Sum[If[c, 1, 0], {k, ...}], however it was written, with Select, Count, Boole or Sum, as the
+   environment's constant it equals (countedConstant) *)
+idiomRewritten[HoldComplete[Sum[If[condition_, 1, 0], {element_Symbol, bounds__}]], _] :=
+	With[{named = countedConstant[HoldComplete[condition], HoldComplete[element], HoldComplete[bounds]]}, named /; named =!= None]
 (* a quotient whose factors (productFactors), in any order and grouping, are those of the least common multiple or of a
    binomial coefficient, as the environment's function it equals (factorsRewritten) *)
 idiomRewritten[held : HoldComplete[_Times], _] := With[{named = factorsRewritten[productFactors[held]]}, named /; named =!= None]
@@ -697,6 +701,23 @@ factorsRewritten[{OrderlessPatternSequence[
 ]}] /; naturalExpressionQ[HoldComplete[n], $naturalNames] && naturalExpressionQ[HoldComplete[k], $naturalNames] := HoldComplete[Binomial[n, k]]
 factorsRewritten[_List] := None
 
+(* the call of the environment's constant that a count of the k in a range with a property equals, None where there is
+   none: of the primes up to a natural number n, from 0, 1 or 2, as 0 and 1 are not prime, PrimePi[n]; and of the k
+   coprime to n, GCD[k, n] == 1 or CoprimeQ[k, n], from 1, EulerPhi[n], where a count from 0 would take 0 at n = 1, as
+   GCD[0, 1] is 1; each where the environment declares the constant ($countingConstants) *)
+countedConstant[HoldComplete[PrimeQ[element_]], HoldComplete[element_], HoldComplete[upper_] | HoldComplete[0 | 1 | 2, upper_]] /;
+	MemberQ[$countingConstants, HoldComplete[PrimePi]] && naturalExpressionQ[HoldComplete[upper], $naturalNames] := HoldComplete[PrimePi[upper]]
+countedConstant[
+	HoldComplete[(CoprimeQ[element_, upper_] | CoprimeQ[upper_, element_]) | (Equal[GCD[element_, upper_] | GCD[upper_, element_], 1] | Equal[1, GCD[element_, upper_] | GCD[upper_, element_]])],
+	HoldComplete[element_],
+	HoldComplete[upper_] | HoldComplete[1, upper_]
+] /; MemberQ[$countingConstants, HoldComplete[EulerPhi]] && naturalExpressionQ[HoldComplete[upper], $naturalNames] := HoldComplete[EulerPhi[upper]]
+countedConstant[_HoldComplete, _HoldComplete, _HoldComplete] := None
+
+(* the counting constants the environment being read declares, of PrimePi and EulerPhi, each HoldComplete[name]: set by
+   formalize, none elsewhere *)
+$countingConstants = {}
+
 (* whether a held product has a quotient by a greatest common divisor or by a factorial among its factors, wherever
    the parser put it, as a candidate of factorsRewritten *)
 namedQuotientQ[held_HoldComplete] := MemberQ[productFactors[held], HoldComplete[Power[GCD[_, _] | Factorial[_], -1]]]
@@ -872,9 +893,13 @@ heldName[other_] := ToString[Unevaluated[other], InputForm]
 
 (* the declarations read from a symbol's definitions, their idioms rewritten and then their loops with a condition read
    (conditionalLoopsRead), so that the loops the idioms of digits write are read too, the loops' values given to the
-   reading as $loopValues; the integer square root a call of the environment's constant where it declares one *)
+   reading as $loopValues; the integer square root, and the counts of primes and of coprime numbers, calls of the
+   environment's constants where it declares them *)
 formalize[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[
-	{$formalizing = Append[$formalizing, held], $squareRootConstant = constantDeclaredQ[environment, HoldComplete["integerSquareRoot"]]},
+	{
+		$formalizing = Append[$formalizing, held], $squareRootConstant = constantDeclaredQ[environment, HoldComplete["integerSquareRoot"]],
+		$countingConstants = Select[{HoldComplete[PrimePi], HoldComplete[EulerPhi]}, Function[name, constantDeclaredQ[environment, name]]]
+	},
 	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},
 		Replace[lowerRewritten[statements], {
 			failure_Failure /; type =!= None :> {implementedAxiom[held, type, notRead["Lowering", failure["Message"]]]},

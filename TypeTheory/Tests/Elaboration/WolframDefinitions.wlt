@@ -1334,6 +1334,43 @@ VerificationTest[
 	TestID -> "A-quotient-of-factorials-of-natural-numbers-reads-as-Binomial"
 ]
 
+(* a count of the primes up to n, or of the k <= n coprime to n, however it is written, with Select, Count, Boole or
+   Sum, is a call of the environment's PrimePi[n] or EulerPhi[n], with Wolfram's values; a count of the coprime k from
+   0 is not EulerPhi, as GCD[0, 1] is 1, and stays a sum *)
+VerificationTest[
+	Block[{primesBySelect, primesFromTwo, primesByBoole, totientBySelectedCoprimes, totientByCountedGcd, coprimesFromZero, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		primesBySelect[n_Integer?NonNegative] := Length[Select[Range[n], PrimeQ]];
+		primesFromTwo[n_Integer?NonNegative] := Count[Range[2, n], _?PrimeQ];
+		primesByBoole[n_Integer?NonNegative] := Sum[Boole[PrimeQ[k]], {k, n}];
+		totientBySelectedCoprimes[n_Integer?Positive] := Length[Select[Range[n], CoprimeQ[#, n] &]];
+		totientByCountedGcd[n_Integer?Positive] := Count[Range[n], k_ /; GCD[n, k] == 1];
+		coprimesFromZero[n_Integer?Positive] := Count[Range[0, n], k_ /; GCD[k, n] == 1];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Apply[
+				Function[{symbol, constant, calls}, With[{read = TypeTheoryFormalize[symbol, numbers]},
+					{
+						MatchQ[read, {___, _TypeTheoryDefinition}] && (! FreeQ[read, constant]) === calls,
+						MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[{1, 2, 7, 12, 30}, Function[argument, With[{value = symbol[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+							]]]
+						]
+					}
+				]],
+				{
+					{primesBySelect, PrimePi, True}, {primesFromTwo, PrimePi, True}, {primesByBoole, PrimePi, True},
+					{totientBySelectedCoprimes, EulerPhi, True}, {totientByCountedGcd, EulerPhi, True}, {coprimesFromZero, EulerPhi, False}
+				},
+				{1}
+			]
+		]
+	],
+	True | ConstantArray[{True, True}, 6],
+	SameTest -> MatchQ,
+	TestID -> "A-count-of-primes-or-of-coprime-numbers-reads-as-PrimePi-or-EulerPhi"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of
