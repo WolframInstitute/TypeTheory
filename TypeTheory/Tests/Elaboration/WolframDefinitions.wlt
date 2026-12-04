@@ -1706,6 +1706,37 @@ VerificationTest[
 	TestID -> "Sums-and-products-over-a-selection-the-part-free-of-a-base-and-the-sum-of-the-primes-read"
 ]
 
+(* the digits of a natural number in one base read in another, FromDigits[IntegerDigits[n, b], c], as the loop that takes
+   them from the last with the place value of each, computes as Wolfram's: the binary digits read as a decimal number, 0
+   at 0, whose digits are {0}, and the ternary digits read in base 5; read in their own base they are n itself, with no
+   loop *)
+VerificationTest[
+	Block[{binaryAsDecimal, ternaryInFive, septenaryInSeven, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		binaryAsDecimal[n_Integer?NonNegative] := FromDigits[IntegerDigits[n, 2]];
+		ternaryInFive[n_Integer?NonNegative] := FromDigits[IntegerDigits[n, 3], 5];
+		septenaryInSeven[n_Integer?NonNegative] := FromDigits[IntegerDigits[n, 7], 7];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Append[
+				Map[
+					Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+						MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[{0, 1, 2, 5, 10, 13}, Function[argument, With[{value = symbol[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+							]]]
+						]
+					]],
+					{binaryAsDecimal, ternaryInFive, septenaryInSeven}
+				],
+				FreeQ[TypeTheoryFormalize[septenaryInSeven, numbers], _TypeTheoryAxiom | InductiveRecursor]
+			]
+		]
+	],
+	True | ConstantArray[True, 4],
+	SameTest -> MatchQ,
+	TestID -> "The-digits-in-one-base-read-in-another-compute-as-Wolfram-s"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of

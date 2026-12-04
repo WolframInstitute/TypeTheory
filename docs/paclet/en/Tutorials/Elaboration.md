@@ -661,7 +661,7 @@ NormalForm[TypeTheoryTerm[digitSumByWhileLoop[2026], TypeTheoryEnvironment["Numb
 
 <!-- => 10 -->
 
-The digits of a natural number are taken by such a loop, so [IntegerDigits]() summed, multiplied or counted, its first, last or greatest digit, the number of a digit in it, [DigitCount](), the sum of the squares of its digits, [IntegerReverse](), [IntegerLength]() and [IntegerExponent]() are read as the loops that compute them. 2026 reversed is 6202:
+The digits of a natural number are taken by such a loop, so [IntegerDigits]() summed, multiplied or counted, its first, last or greatest digit, the number of a digit in it, [DigitCount](), the sum of the squares of its digits, [IntegerReverse](), [IntegerLength](), [IntegerExponent]() and the digits read in another base, `FromDigits[IntegerDigits[n, 2]]`, are read as the loops that compute them. 2026 reversed is 6202:
 
 ```wl
 integerReversed[n_Integer?NonNegative] := IntegerReverse[n];
