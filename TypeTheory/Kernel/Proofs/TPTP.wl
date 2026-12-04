@@ -47,6 +47,7 @@ Nothing here is trusted: the translation states problems for a prover, and decid
 
 PackageScoped[firstOrderFormula]
 PackageScoped[firstOrderConstant]
+PackageScoped[firstOrderProposition]
 PackageScoped[tptpNames]
 PackageScoped[tptpProblem]
 PackageScoped[tptpSymbolTable]
@@ -63,6 +64,10 @@ firstOrderFormula::usage = "firstOrderFormula[environment, proposition] gives th
 
 firstOrderConstant::usage = "firstOrderConstant[environment, HoldComplete[name]] gives the first-order formula the theorem or axiom name states, \
 or the equation of the definition name, or Failure[\"Untranslatable\", ...]."
+
+firstOrderProposition::usage = "firstOrderProposition[environment, formula] gives the proposition, a core term, that the first-order \
+formula states: the inverse of firstOrderFormula, for reading back a formula a prover gives in the sorts and symbols of the problem, \
+a constant at the universe levels that its type arguments give it, or a Failure \"Unreadable\"."
 
 tptpNames::usage = "tptpNames[{HoldComplete[name], ...}] gives <|HoldComplete[name] -> word, ...|>, a distinct TPTP word for each name: \
 a Wolfram symbol's name with its first letter lowered, a string as it is, other characters as _, a later name that would repeat a word numbered."
@@ -384,6 +389,90 @@ symbolWord[symbol_Association, words_] := StringRiffle[Prepend[sortWord[#, words
 
 symbolBase[{"Projection", index_Integer}, _] := "proj" <> IntegerString[index]
 symbolBase[name_, words_] := Lookup[words, Key[name], baseWord[name]]
+
+
+(* ::Subsection:: *)
+(*Reading back*)
+
+
+(* the proposition a formula states, with a free variable for each quantified variable until its quantifier binds it;
+   what a reading gets wrong the kernel refuses where the proposition is used, so a reading is no trusted step *)
+firstOrderProposition[environment_, formula_] := catchKernelFailure[propositionOf[environment, formula]]
+
+unreadable[template_String, parameters_List] := kernelFailure["Unreadable", template, parameters]
+
+readingIdentifier[variable_String] := "firstOrderReading" <> variable
+
+$readConnectives = <|"And" -> HoldComplete[And], "Or" -> HoldComplete[Or], "Equivalent" -> HoldComplete[Equivalent]|>
+
+propositionOf[environment_, {quantifier : "ForAll" | "Exists", variable_String, sort_, body_}] := With[{type = sortTerm[environment, sort]},
+	With[{abstracted = abstractFreeVariable[propositionOf[environment, body], readingIdentifier[variable]]},
+		If[ quantifier === "ForAll",
+			dependentFunctionType[HoldComplete[variable], type, abstracted, "Explicit"],
+			makeApplication[
+				constantReference[HoldComplete[Exists], {typeLevel[environment, type]}],
+				{type, lambdaAbstraction[HoldComplete[variable], type, abstracted, "Explicit"]}
+			]
+		]
+	]
+]
+propositionOf[environment_, {"Implies", left_, right_}] :=
+	dependentFunctionType[HoldComplete["hypothesis"], propositionOf[environment, left], propositionOf[environment, right], "Explicit"]
+propositionOf[environment_, {connective : "And" | "Or" | "Equivalent", left_, right_}] :=
+	makeApplication[constantReference[$readConnectives[connective], {}], {propositionOf[environment, left], propositionOf[environment, right]}]
+propositionOf[environment_, {"Not", formula_}] := application[constantReference[HoldComplete[Not], {}], propositionOf[environment, formula]]
+propositionOf[_, {"True"}] := constantReference[HoldComplete[True], {}]
+propositionOf[_, {"False"}] := constantReference[HoldComplete[False], {}]
+propositionOf[environment_, {"Equal", sort_, left_, right_}] := With[{type = sortTerm[environment, sort]},
+	makeApplication[constantReference[HoldComplete[Equal], {typeLevel[environment, type]}], {type, termFrom[environment, left], termFrom[environment, right]}]
+]
+propositionOf[environment_, {"Atom", symbol_Association, arguments_List}] := symbolApplication[environment, symbol, arguments]
+propositionOf[_, formula_] := unreadable["`1` is no first-order formula.", {Short[formula]}]
+
+termFrom[_, {"Variable", variable_String}] := freeVariable[readingIdentifier[variable]]
+termFrom[_, {"Literal", n_Integer}] /; n >= 0 := naturalLiteral[n]
+termFrom[environment_, {"Apply", symbol_Association, arguments_List}] := symbolApplication[environment, symbol, arguments]
+termFrom[_, term_] := unreadable["`1` is no first-order term.", {Short[term]}]
+
+symbolApplication[environment_, symbol_Association, arguments_List] := Replace[symbol["Name"], {
+	{"Projection", index : 0 | 1} :> Replace[arguments, {
+		{pair_} :> projection[HoldComplete[CartesianProductType], index, termFrom[environment, pair]],
+		_ :> unreadable["A projection of a pair takes one argument.", {}]
+	}],
+	name_HoldComplete :> constantApplication[environment, name, sortTerm[environment, #] & /@ symbol["TypeArguments"], termFrom[environment, #] & /@ arguments],
+	name_ :> unreadable["`1` names no constant.", {name}]
+}]
+
+sortTerm[environment_, {name_HoldComplete, arguments_List}] := constantApplication[environment, name, sortTerm[environment, #] & /@ arguments, {}]
+sortTerm[_, sort_] := unreadable["`1` is no sort.", {Short[sort]}]
+
+typeLevel[environment_, type_] := Replace[inferType[environment, <||>, type], {
+	universeSort[level_] :> normalizeLevel[level],
+	_ :> unreadable["A sort of the formula is no type.", {}]
+}]
+
+(* a constant applied to its type arguments where its type takes a type and to its terms elsewhere, at the levels that
+   the universes of its type arguments give its universe parameters *)
+constantApplication[environment_, name_HoldComplete, types_List, terms_List] := With[{record = constantRecord[environment, name]},
+	Replace[argumentOrder[environment, record["Type"], types, terms, {}, <||>], {
+		{arguments_List, solved_Association} /; SubsetQ[Keys[solved], record["UniverseParameters"]] :>
+			makeApplication[constantReference[name, Lookup[solved, record["UniverseParameters"]]], arguments],
+		None :> unreadable["`1` takes other arguments than the formula gives it.", {HoldForm @@ name}],
+		_ :> unreadable["The universe levels of `1` do not follow from its type arguments.", {HoldForm @@ name}]
+	}]
+]
+
+argumentOrder[environment_, dependentFunctionType[_, universeSort[level_], codomain_, _], {type_, types___}, terms_List, arguments_List, solved_Association] :=
+	argumentOrder[environment, codomain, {types}, terms, Append[arguments, type], Join[solved, levelSolution[level, typeLevel[environment, type]]]]
+argumentOrder[environment_, dependentFunctionType[_, domain_, codomain_, _], types_List, {term_, rest___}, arguments_List, solved_Association] /;
+	! MatchQ[domain, _universeSort] := argumentOrder[environment, codomain, types, {rest}, Append[arguments, term], solved]
+argumentOrder[_, _, {}, {}, arguments_List, solved_Association] := {arguments, solved}
+argumentOrder[___] := None
+
+(* the value of a universe parameter that a binder's universe takes, given the universe of the type it is applied to *)
+levelSolution[levelParameter[parameter_], level_Integer] := <|parameter -> level|>
+levelSolution[levelSuccessor[levelParameter[parameter_], k_Integer], level_Integer] /; level >= k := <|parameter -> level - k|>
+levelSolution[_, _] := <||>
 
 
 (* ::Subsection:: *)

@@ -175,6 +175,39 @@ VerificationTest[
 	TestID -> "TPTP-SymbolTable"
 ]
 
+tptpPairs = {HoldComplete[CartesianProductType], {tptpNaturals, tptpNaturals}}
+
+(* a formula read back states what it was translated from: a theorem's statement again, up to computation; a
+   definition with an existential quantifier, a Boolean and a pair of naturals, whose levels the reader works out, are
+   propositions; a symbol the environment does not declare is refused *)
+VerificationTest[
+	{
+		Function[name, WolframInstitute`TypeTheory`PackageScope`definitionallyEqualQ[
+			tptpPrelude,
+			<||>,
+			WolframInstitute`TypeTheory`PackageScope`firstOrderProposition[tptpPrelude, WolframInstitute`TypeTheory`PackageScope`firstOrderConstant[tptpPrelude, name]],
+			WolframInstitute`TypeTheory`PackageScope`constantRecord[tptpPrelude, name]["Type"]
+		]] /@ {HoldComplete["additionCommutativity"], HoldComplete["lessEqualTotality"]},
+		Function[{environment, formula}, Replace[
+			WolframInstitute`TypeTheory`PackageScope`inferType[environment, <||>, WolframInstitute`TypeTheory`PackageScope`firstOrderProposition[environment, formula]],
+			WolframInstitute`TypeTheory`PackageScope`universeSort[level_] :>
+				WolframInstitute`TypeTheory`PackageScope`universeSort[WolframInstitute`TypeTheory`PackageScope`normalizeLevel[level]]
+		]] @@@ {
+			{tptpIntegers, WolframInstitute`TypeTheory`PackageScope`firstOrderConstant[tptpIntegers, HoldComplete["integerLessEqual"]]},
+			{tptpPrelude, tptpSomeFalse},
+			{tptpPrelude, {"ForAll", "X0", tptpPairs, {"Equal", tptpPairs, {"Variable", "X0"}, {"Variable", "X0"}}}}
+		},
+		Head[WolframInstitute`TypeTheory`PackageScope`firstOrderProposition[tptpPrelude,
+			{"Atom", <|"Name" -> HoldComplete["noSuchConstant"], "TypeArguments" -> {}, "Domains" -> {}, "Range" -> "Prop"|>, {}}]]
+	},
+	{
+		{True, True},
+		ConstantArray[WolframInstitute`TypeTheory`PackageScope`universeSort[0], 3],
+		Failure
+	},
+	TestID -> "TPTP-ReadingBack"
+]
+
 (* in TFF the numbers up to the largest a problem uses are defined from the ones before *)
 VerificationTest[
 	WolframInstitute`TypeTheory`PackageScope`tptpProblem[{"two", {"Equal", tptpNaturals, {"Literal", 2}, {"Literal", 2}}}, {}, "TFF", <||>],
