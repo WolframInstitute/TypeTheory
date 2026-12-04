@@ -48,6 +48,7 @@ Nothing here is trusted: the translation states problems for a prover, and decid
 PackageScoped[firstOrderFormula]
 PackageScoped[firstOrderConstant]
 PackageScoped[firstOrderProposition]
+PackageScoped[naturalComparison]
 PackageScoped[tptpNames]
 PackageScoped[tptpProblem]
 PackageScoped[tptpSymbolTable]
@@ -68,6 +69,11 @@ or the equation of the definition name, or Failure[\"Untranslatable\", ...]."
 firstOrderProposition::usage = "firstOrderProposition[environment, formula] gives the proposition, a core term, that the first-order \
 formula states: the inverse of firstOrderFormula, for reading back a formula a prover gives in the sorts and symbols of the problem, \
 a constant at the universe levels that its type arguments give it, or a Failure \"Unreadable\"."
+
+naturalComparison::usage = "naturalComparison[relation, left, right] gives the first-order formula over ℕ that states the comparison \
+relation, \"LessEqual\", \"Less\" or \"Equal\", of two integer expressions whose atoms are naturals, {\"Sum\", a, b}, {\"Difference\", a, b}, \
+{\"Product\", a, b}, {\"Negation\", a} and {\"Integer\", n} over first-order terms of sort ℕ: each side a polynomial with nonnegative \
+coefficients, the negative terms of the difference moved to the other side, so that it means in ℕ what the comparison means in ℤ."
 
 tptpNames::usage = "tptpNames[{HoldComplete[name], ...}] gives <|HoldComplete[name] -> word, ...|>, a distinct TPTP word for each name: \
 a Wolfram symbol's name with its first letter lowered, a string as it is, other characters as _, a later name that would repeat a word numbered."
@@ -468,6 +474,53 @@ argumentOrder[environment_, dependentFunctionType[_, domain_, codomain_, _], typ
 	! MatchQ[domain, _universeSort] := argumentOrder[environment, codomain, types, {rest}, Append[arguments, term], solved]
 argumentOrder[_, _, {}, {}, arguments_List, solved_Association] := {arguments, solved}
 argumentOrder[___] := None
+
+(* a comparison of integers whose atoms are naturals, as the prover's arithmetic over $int states it, over ℕ: the
+   difference of its sides with its positive terms on the left and its negative terms on the right, which in ℕ means
+   the same and has the same difference *)
+naturalComparison[relation : "LessEqual" | "Less" | "Equal", left_, right_] := Module[{atoms, variables, rules, sides},
+	atoms = DeleteDuplicates[Join[integerAtoms[left], integerAtoms[right]]];
+	variables = AssociationThread[atoms, Array[readingAtom, Length[atoms]]];
+	rules = Select[CoefficientRules[Expand[integerPolynomial[left, variables] - integerPolynomial[right, variables]], Values[variables]], Last[#] =!= 0 &];
+	sides = {
+		naturalPolynomialTerm[Select[rules, Last[#] > 0 &], atoms],
+		naturalPolynomialTerm[Replace[Select[rules, Last[#] < 0 &], (exponents_ -> coefficient_) :> exponents -> - coefficient, {1}], atoms]
+	};
+	Replace[relation, {
+		"LessEqual" :> {"Atom", $naturalLessEqual, sides},
+		"Less" :> {"Atom", $naturalLess, sides},
+		"Equal" :> {"Equal", $naturalSort, First[sides], Last[sides]}
+	}]
+]
+
+integerAtoms[{"Sum" | "Difference" | "Product", a_, b_}] := Join[integerAtoms[a], integerAtoms[b]]
+integerAtoms[{"Negation", a_}] := integerAtoms[a]
+integerAtoms[{"Integer" | "Literal", _Integer}] := {}
+integerAtoms[term_] := {term}
+
+integerPolynomial[{"Sum", a_, b_}, variables_] := integerPolynomial[a, variables] + integerPolynomial[b, variables]
+integerPolynomial[{"Difference", a_, b_}, variables_] := integerPolynomial[a, variables] - integerPolynomial[b, variables]
+integerPolynomial[{"Product", a_, b_}, variables_] := integerPolynomial[a, variables] integerPolynomial[b, variables]
+integerPolynomial[{"Negation", a_}, variables_] := - integerPolynomial[a, variables]
+integerPolynomial[{"Integer" | "Literal", n_Integer}, _] := n
+integerPolynomial[term_, variables_] := Lookup[variables, Key[term]]
+
+naturalPolynomialTerm[{}, _] := {"Literal", 0}
+naturalPolynomialTerm[rules_List, atoms_List] := Fold[{"Apply", $naturalAddition, {#1, #2}} &, naturalMonomialTerm[#, atoms] & /@ rules]
+
+naturalMonomialTerm[exponents_List -> coefficient_Integer, atoms_List] := With[{factors = Catenate[MapThread[ConstantArray, {atoms, exponents}]]},
+	Which[
+		factors === {}, {"Literal", coefficient},
+		coefficient === 1, Fold[{"Apply", $naturalMultiplication, {#1, #2}} &, factors],
+		True, {"Apply", $naturalMultiplication, {{"Literal", coefficient}, Fold[{"Apply", $naturalMultiplication, {#1, #2}} &, factors]}}
+	]
+]
+
+$naturalMultiplication = <|"Name" -> HoldComplete[Times], "TypeArguments" -> {}, "Domains" -> {$naturalSort, $naturalSort}, "Range" -> $naturalSort|>
+
+$naturalLessEqual = <|"Name" -> HoldComplete[LessEqual], "TypeArguments" -> {}, "Domains" -> {$naturalSort, $naturalSort}, "Range" -> "Prop"|>
+
+$naturalLess = <|"Name" -> HoldComplete[Less], "TypeArguments" -> {}, "Domains" -> {$naturalSort, $naturalSort}, "Range" -> "Prop"|>
 
 (* the value of a universe parameter that a binder's universe takes, given the universe of the type it is applied to *)
 levelSolution[levelParameter[parameter_], level_Integer] := <|parameter -> level|>

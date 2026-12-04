@@ -208,6 +208,34 @@ VerificationTest[
 	TestID -> "TPTP-ReadingBack"
 ]
 
+tptpComparison[relation_Symbol] :=<|"Name" -> HoldComplete[relation], "TypeArguments" -> {}, "Domains" -> {tptpNaturals, tptpNaturals}, "Range" -> "Prop"|>
+
+(* the prover's comparisons over $int of naturals, read over ℕ with the negative terms moved across: x - 1 <= y as
+   x <= y + 1, x y < x (y + 1) as 0 < x, -x = 0 as 0 = x; read back, the first is a proposition *)
+VerificationTest[
+	With[{x = {"Variable", "X0"}, y = {"Variable", "X1"}},
+		{
+			WolframInstitute`TypeTheory`PackageScope`naturalComparison["LessEqual", {"Difference", x, {"Integer", 1}}, y],
+			WolframInstitute`TypeTheory`PackageScope`naturalComparison["Less", {"Product", x, y}, {"Product", x, {"Sum", y, {"Integer", 1}}}],
+			WolframInstitute`TypeTheory`PackageScope`naturalComparison["Equal", {"Negation", x}, {"Integer", 0}],
+			Replace[
+				WolframInstitute`TypeTheory`PackageScope`inferType[tptpPrelude, <||>, WolframInstitute`TypeTheory`PackageScope`firstOrderProposition[tptpPrelude,
+					{"ForAll", "X0", tptpNaturals, {"ForAll", "X1", tptpNaturals,
+						WolframInstitute`TypeTheory`PackageScope`naturalComparison["LessEqual", {"Difference", x, {"Integer", 1}}, y]}}]],
+				WolframInstitute`TypeTheory`PackageScope`universeSort[level_] :>
+					WolframInstitute`TypeTheory`PackageScope`universeSort[WolframInstitute`TypeTheory`PackageScope`normalizeLevel[level]]
+			]
+		}
+	],
+	{
+		{"Atom", tptpComparison[LessEqual], {{"Variable", "X0"}, {"Apply", tptpPlus, {{"Variable", "X1"}, {"Literal", 1}}}}},
+		{"Atom", tptpComparison[Less], {{"Literal", 0}, {"Variable", "X0"}}},
+		{"Equal", tptpNaturals, {"Literal", 0}, {"Variable", "X0"}},
+		WolframInstitute`TypeTheory`PackageScope`universeSort[0]
+	},
+	TestID -> "TPTP-NaturalComparison"
+]
+
 (* in TFF the numbers up to the largest a problem uses are defined from the ones before *)
 VerificationTest[
 	WolframInstitute`TypeTheory`PackageScope`tptpProblem[{"two", {"Equal", tptpNaturals, {"Literal", 2}, {"Literal", 2}}}, {}, "TFF", <||>],
