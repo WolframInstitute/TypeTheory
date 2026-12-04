@@ -32,6 +32,8 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                same value, and the algorithm's equations "gcdZero", GCD[a, 0] == a, and "gcdStep",
 	                1 <= b \[Implies] GCD[a, b] == GCD[b, Mod[a, b]]; "gcdDividesFirst" and "gcdDividesSecond", it
 	                divides a and b, and "gcdGreatest", every common divisor of a and b divides it
+	LCM             LCM[a, b] of natural numbers, Quotient[a b, GCD[a, b]]: Wolfram's value at every pair, 0 where a or b
+	                is 0, and at 0, 0 by "quotientZero"
 
 The theorems the provers use, by tactic scripts:
 
@@ -732,6 +734,12 @@ $numberTheoryDeclarations = {
 		],
 		{"Introduce"[a, b, d, ha, hb], "Have"[lt, b < b + 1], "LinearArithmetic", "Exact"["gcdFuelGreatest"[b + 1, a, b, d, lt, ha, hb]]}
 	],
+	(* The least common multiple of natural numbers, their product over their greatest common divisor, which divides it:
+	   Wolfram's LCM at every pair, 0 where a or b is 0, at 0 and 0 too, as Quotient[n, 0] is 0 ("quotientZero") *)
+	TypeTheoryDefinition[LCM, Typed[
+		Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Quotient[a b, GCD[a, b]]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
 	(* A prime cancels from a product a unit below it, Euclid's lemma without the greatest common divisor: by strong
 	   induction on the unit c, as induction on a bound n; c is 1, or the remainder of p by c, below c and not 0 since p
 	   is prime, is a smaller unit whose product with b p divides, Mod[p, c] b == p b - Quotient[p, c] (c b) *)

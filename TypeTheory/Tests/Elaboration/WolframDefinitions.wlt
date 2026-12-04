@@ -1268,6 +1268,72 @@ VerificationTest[
 	TestID -> "A-sum-or-product-up-to-n-minus-1-of-a-positive-n-has-a-natural-bound"
 ]
 
+(* the environment's LCM is Wolfram's at every pair of natural numbers, LCM[0, 0] == 0 too, and a b / GCD[a, b], in any
+   order of its factors, of natural numbers one of which is positive reads as it; where both may be 0, as Wolfram's
+   0/0 is Indeterminate, it stays an axiom *)
+VerificationTest[
+	Block[{lcmByGcd, lcmByProduct, lcmOfNatural, ratioOfNaturals, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		lcmByGcd[a_Integer?Positive, b_Integer?Positive] := a b / GCD[a, b];
+		lcmByProduct[a_Integer?Positive, b_Integer?Positive] := a*b/GCD[b, a];
+		lcmOfNatural[a_Integer?NonNegative, b_Integer?Positive] := a b / GCD[a, b];
+		ratioOfNaturals[a_Integer?NonNegative, b_Integer?NonNegative] := a b / GCD[a, b];
+		{
+			Apply[
+				Function[{a, b}, With[{value = LCM[a, b]}, First[NormalForm[TypeTheoryTerm[Decide[LCM[a, b] == value], numbers]]]]],
+				{{0, 0}, {0, 5}, {4, 6}, {12, 18}, {7, 5}},
+				{1}
+			],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				Append[
+					Apply[
+						Function[{symbol, pairs}, With[{read = TypeTheoryFormalize[symbol, numbers]},
+							MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+								AllTrue[pairs, Apply[Function[{a, b}, With[{value = symbol[a, b]},
+									First[NormalForm[TypeTheoryTerm[Decide[symbol[a, b] == value], environment]]] === "true"
+								]]]]
+							]
+						]],
+						{{lcmByGcd, {{1, 1}, {4, 6}, {12, 18}, {7, 5}}}, {lcmByProduct, {{4, 6}, {12, 18}}}, {lcmOfNatural, {{0, 3}, {4, 6}}}},
+						{1}
+					],
+					MatchQ[Last[TypeTheoryFormalize[ratioOfNaturals, numbers]], _TypeTheoryAxiom]
+				]
+			]
+		}
+	],
+	{{"true", "true", "true", "true", "true"}, True | {True, True, True, True}},
+	SameTest -> MatchQ,
+	TestID -> "LCM-is-Wolfram-s-on-the-natural-numbers-and-a-product-over-the-greatest-common-divisor-reads-as-it"
+]
+
+(* n!/(k! (n - k)!) of natural numbers, under k <= n or alone, in any order of the factors of its divisor or as two
+   quotients, is the environment's Binomial[n, k], whose value it is at every pair: where k > n, Wolfram's (n - k)! is
+   ComplexInfinity and the quotient 0 *)
+VerificationTest[
+	Block[{binomialByFactorials, chooseByFactorials, chooseInSteps, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		binomialByFactorials[n_Integer?NonNegative, k_Integer?NonNegative] := If[k <= n, n!/(k! (n - k)!), 0];
+		chooseByFactorials[n_Integer?NonNegative, k_Integer?NonNegative] := n!/((n - k)! k!);
+		chooseInSteps[n_Integer?NonNegative, k_Integer?NonNegative] := n!/k!/(n - k)!;
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Map[
+				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+					MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+						AllTrue[{{0, 0}, {5, 2}, {6, 0}, {6, 6}, {3, 5}, {10, 4}}, Apply[Function[{n, k}, With[{value = symbol[n, k]},
+							First[NormalForm[TypeTheoryTerm[Decide[symbol[n, k] == value], environment]]] === "true"
+						]]]]
+					]
+				]],
+				{binomialByFactorials, chooseByFactorials, chooseInSteps}
+			]
+		]
+	],
+	True | {True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "A-quotient-of-factorials-of-natural-numbers-reads-as-Binomial"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of
