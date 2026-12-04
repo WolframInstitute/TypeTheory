@@ -988,11 +988,13 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 			(* 1c. A first-order prover's proof of an equation from the hypotheses' equations and the environment's that SInE
 			   selects for it, replayed step by step and checked (the tactic "FindProof"), in a quarter of the time left: the
 			   prover completes unoriented equations, as associativity and commutativity, and finds instances at terms the
-			   goal does not show, which the saturation's patterns cannot. Only for an equation of a type that is no number
-			   type (firstOrderEquationQ) *)
+			   goal does not show, which the saturation's patterns cannot. Where THVMLink's clausal prover runs
+			   (clausalProver), an equation the equational route does not prove goes to it next, with the hypotheses that are
+			   no equations, each route given the time constraint, so each has an eighth. Only for an equation of a type that
+			   is no number type (firstOrderEquationQ) *)
 			result = If[ firstOrderEquationQ[environment, coreStatement],
 				verifyProofInKernel[environment, coreStatement, universeParameters,
-					Quiet @ catchKernelFailure[TypeTheoryTactic["FindProof", TimeConstraint -> Max[0.5, (timeLimit - (AbsoluteTime[] - started)) / 4]][state]]
+					Quiet @ catchKernelFailure[TypeTheoryTactic["FindProof", TimeConstraint -> Max[0.5, (timeLimit - (AbsoluteTime[] - started)) / If[clausalProver[] === None, 4, 8]]][state]]
 				],
 				Failure["NoFirstOrderEquation", <||>]
 			];
