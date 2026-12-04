@@ -85,9 +85,9 @@ The tactics:
 	                        SInE, by replaying a proof that THVMLink's TFindProof finds where it loads, else
 	                        FindEquationalProof (FindProof.wl); "FindProof", {name, ...} takes those premises, and
 	                        "FindProof", All every one; options Method, TimeConstraint and "MaxPremises" last. A goal
-	                        that is no equation, or an equation the equational route does not prove, goes to THVMLink's
-	                        clausal prover as TPTP, where it runs, and the saturation proves it again from the premises
-	                        the prover's proof cites
+	                        that is no equation, or an equation the equational route does not prove, goes as TPTP to a
+	                        prover in the kernel's process, where there is one (THVMLink's FindProof program, another
+	                        process, is not run), and the saturation proves it again from the premises its proof cites
 	"SumOfSquares"          proves an inequality of the integers of TypeTheoryEnvironment["Integers"], or of natural
 	                        numbers there, whose larger side less the smaller is a sum of squares of polynomials up
 	                        to a positive factor, which Wolfram finds (SumsOfSquares.wl)
@@ -201,8 +201,9 @@ theorems and axioms of the environment, that are equations of its type for all v
 constants (SInE), by replaying a proof that a first-order prover finds: THVMLink's TFindProof where it is installed and loads, else Wolfram's FindEquationalProof. \
 TypeTheoryTactic[\"FindProof\", {name, ...}] takes the theorems and axioms name, ... as the premises, and TypeTheoryTactic[\"FindProof\", All] every one there is. \
 Options: Method -> Automatic, \"TFindProof\" or \"FindEquationalProof\"; TimeConstraint -> 30, the prover's seconds; \"MaxPremises\" -> 16, the most premises selected. \
-A goal that is no equation, where THVMLink 0.2.8 or later has its clausal prover, goes to it as a TPTP problem with premises among the theorems, axioms and definitions \
-that state first-order formulas, and the saturation proves the goal again from the premises the prover's proof cites.\n\
+A goal that is no equation, where THVMLink proves TPTP problems in the kernel's process (its ATP`$TPTPInProcess), goes to it as a TPTP problem with premises among the theorems, axioms \
+and definitions that state first-order formulas, and the saturation proves the goal again from the premises the prover's proof cites; THVMLink's FindProof program, \
+another process, is not run.\n\
 TypeTheoryTactic[\"SumOfSquares\"] proves an inequality of integers, or of natural numbers, in TypeTheoryEnvironment[\"Integers\"], such as 2 x y <= x x + y y, \
 by a sum of squares of polynomials that Wolfram finds, a positive multiple of its larger side less the smaller.\n\
 TypeTheoryTactic[Automatic] tries \"Assumption\", \"Decide\", \"Counterexample\" and \"Classical\" on the goal as stated, then introduces its variables and hypotheses, \
@@ -2022,9 +2023,9 @@ findEquationalProof[data_, goal_] := equationalGoalProof[data, goal, {}, $wolfra
 (* "FindProof": the same once the goal's variables and hypotheses are introduced, from the premises too, theorems and
    axioms of the environment that are equations of its type for all values of their variables: those that SInE selects
    for the goal (FindProof.wl), at most "MaxPremises" of them, all of them, or those named. The prover is THVMLink's
-   TFindProof where it loads, else Wolfram's FindEquationalProof. Where THVMLink's clausal prover runs, a goal that is
-   no equation takes the first-order route, and an equation does after the equational route fails, each route's
-   prover given the TimeConstraint *)
+   TFindProof where it loads, in the kernel's process, else Wolfram's FindEquationalProof. Where a prover of TPTP
+   problems runs in the kernel's process (clausalProver), a goal that is no equation takes the first-order route, and
+   an equation does after the equational route fails, each route's prover given the TimeConstraint *)
 findProof[data_, goal_, premises_, options_List] := With[
 	{
 		settings = findProofSettings[options],

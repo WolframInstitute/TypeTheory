@@ -362,3 +362,32 @@ VerificationTest[
 	{"NoFirstOrderProof", "NoEquationalHypotheses"},
 	TestID -> "FindProof-fallback-failures-say-why"
 ]
+
+(* THVMLink's TFindProof proves TPTP text only where its ATP`$TPTPInProcess is True, in the kernel's process; its
+   FindProof program, another process, is never run: without THVMLink, or with the symbol not True, there is no
+   clausal prover, and with it True the prover is TFindProof; a symbol stands for it *)
+VerificationTest[
+	Block[{WolframInstitute`TypeTheory`PackageScope`$clausalProver = Automatic, WolframInstitute`TypeTheory`PackageScope`$theoremProver = None},
+		{
+			WolframInstitute`TypeTheory`PackageScope`clausalProver[],
+			Block[
+				{
+					WolframInstitute`TypeTheory`PackageScope`$clausalProver = Automatic,
+					WolframInstitute`TypeTheory`PackageScope`$theoremProver = findProofStandIn,
+					WolframInstitute`THVMLink`ATP`$TPTPInProcess = False
+				},
+				WolframInstitute`TypeTheory`PackageScope`clausalProver[]
+			],
+			Block[
+				{
+					WolframInstitute`TypeTheory`PackageScope`$clausalProver = Automatic,
+					WolframInstitute`TypeTheory`PackageScope`$theoremProver = findProofStandIn,
+					WolframInstitute`THVMLink`ATP`$TPTPInProcess = True
+				},
+				WolframInstitute`TypeTheory`PackageScope`clausalProver[]
+			]
+		}
+	],
+	{None, None, findProofStandIn},
+	TestID -> "FindProof-clausal-prover-only-in-process"
+]

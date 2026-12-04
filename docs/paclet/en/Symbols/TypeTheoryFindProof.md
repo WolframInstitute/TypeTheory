@@ -30,12 +30,12 @@ RelatedGuides: [Proofs, TypeTheory]
 - The goal is an equation, possibly under variables and hypotheses: <code>[ForAll]()[{*x1*, ...}, *h1* \[Implies] ... \[Implies] *l* == *r*]</code>. The hypotheses and premises it uses are equations of the same type for all values of their variables, <code>[ForAll]()[{[Typed]()[*y1*, *type*], ...}, *l* == *r*]</code>, the unit-equality fragment that provers solve by completion. Premises are theorems and axioms of the environment at no universe levels; the prelude's standard axioms are none.
 - Premises are selected by SInE (Hoder and Voronkov, 2011): a premise is triggered by its rarest constants, those that occur in hardly more premises than its rarest one. From the constants of the goal, each round takes the premises that the constants reached so far trigger, and adds their constants. In a round, a premise triggered by a rarer constant comes first, so a goal with `Mod` and `Plus` takes the theorems about `Mod` before the laws of `Plus`. SInE gives the order; the premises it does not reach follow in the order of the environment, up to `"MaxPremises"`, so a small theory gives all of its premises. Selecting reads the statement of every constant, so in an environment of more than 20,000 constants, as a lazy archive of a large library, `"Premises"` -> [Automatic]() and [All]() give `Failure["TooManyConstants", ...]` at once, and the premises are named instead.
 - The prover is `TFindProof` of the THVMLink paclet where version 0.2.7 or later is installed and its library loads, and Wolfram's [FindEquationalProof]() otherwise. THVMLink is no dependency of TypeTheory: it is looked for on the first call and loaded then.
-- A goal that is no equation, such as a divisibility, a disjunction or an inequality, takes the first-order route where THVMLink has its clausal prover, from version 0.2.8 on:
+- A goal that is no equation, such as a divisibility, a disjunction or an inequality, takes the first-order route where THVMLink's clausal prover runs in the kernel's own process:
   - The goal is closed over its variables and hypotheses and written as a problem of TPTP's typed first-order language with arithmetic (TFA), with ℕ and ℤ as the prover's integers.
   - The premises are selected the same way among the theorems, axioms and definitions that state first-order formulas.
   - The prover's proof is not replayed step by step. The premises it cites are the only theorems from which the saturation of [TypeTheoryDetermine]() proves the goal again, and the kernel checks that proof.
   - An equation that the equational route does not prove takes the first-order route next, which also reads the hypotheses and premises that are no equations, as `h : PrimeQ[p]` or <code>[ForAll]()[{*x*}, *p*[*x*] \[Implies] *f*[*x*] == *c*]</code>. Each route's prover gets the [TimeConstraint]().
-  - Without the clausal prover, such a goal fails as before.
+  - Without the clausal prover in the kernel's process, such a goal fails as before. TypeTheory never runs THVMLink's FindProof program, another process.
 - The result is an [Association]():
 
 | Key | Value |
@@ -353,7 +353,7 @@ The tactic `"FindEquationalProof"` uses the hypotheses of the goal alone; `"Find
 
 ## Possible Issues
 
-Where THVMLink has no clausal prover, the goal must be an equation once its variables and hypotheses are introduced:
+Where THVMLink has no clausal prover in the kernel's process, the goal must be an equation once its variables and hypotheses are introduced:
 
 ```wl
 TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a <= a + a a], "Integers"]

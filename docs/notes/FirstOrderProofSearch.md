@@ -167,10 +167,16 @@ it, with the premises selected for it:
   The tactic `"FindProof"` takes this route for a goal that is no equation once introduced. The goal is closed over
   its context and written in TFA by `tptpProblem`, with the premises SInE selects among `firstOrderCandidates`, the
   environment's theorems, axioms and definitions that `firstOrderConstant` translates. The cited words map back to
-  names, and `lemmaSaturationProof` with exactly those premises proves the goal again for the kernel. The prover is
-  looked for by `NameQ` of ``WolframInstitute`THVMLink`ATP`$AtpClausalProver``, then a path. 0.2.7 has no such
-  symbol, and `Symbol` of its name would make one with no value. A version test would not do either, since ATP's
-  c506ddb2 bundle still says 0.2.7. Without the prover, such a goal fails with `"EquationExpected"` as before.
+  names, and `lemmaSaturationProof` with exactly those premises proves the goal again for the kernel.
+  TypeTheory never runs the FindProof program, as the user ruled on 2026-12-04: only a prover in the kernel's
+  process. 0.81.0 and 0.82.0 called `TFindProof["TPTP" -> text]` wherever ``WolframInstitute`THVMLink`ATP`$AtpClausalProver``
+  named a binary, and so started that process. kernel-next calls it only where
+  ``WolframInstitute`THVMLink`ATP`$TPTPInProcess`` is `True`. ATP is adding that symbol together with an in-process
+  LibraryLink entry: the TFF reader, the TFA decision with certificates and the clausal lanes. With the entry, the
+  text input proves inside the kernel and gives `"Status"`, `"UsedAxioms"` and the TSTP text, and where the entry is
+  unavailable it returns a Failure, with no executable fallback. The name is asked for by `NameQ` first, since
+  `Symbol` of a name with no symbol would make one. Without the symbol such a goal fails with `"EquationExpected"`
+  as before.
   The first probe of NumberTheory's targets (2026-12-04, bc6e881) proved none of six. Five were equations once
   reduced, which the route then never saw: the unit-equality route took them, and it reads only the hypotheses and premises that are
   equations, so `h : PrimeQ[p]` or a conditional law was lost, and it failed after its time. So an equation the
@@ -300,8 +306,8 @@ it at the negated conjecture's witnesses, each constant at the witness of the va
 in a context that has neither the Skolem constants nor the Skolemized conjecture. Bindings that rotate the constants
 are refused. A Skolem function would need choice; a step that introduces one is not eliminated.
 
-What remains is to call this from TypeTheoryFindProof on TFindProof's TSTP output, in place of replaying the proof
-by the premises it cites.
+What remains is to call this from TypeTheoryFindProof on the TSTP text of the in-process prover
+(``WolframInstitute`THVMLink`ATP`$TPTPInProcess``), in place of proving the goal again by the premises it cites.
 
 ### Where it runs
 

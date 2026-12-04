@@ -22,12 +22,13 @@ group's inverse law, whose one rare constant the goal of its identity law lacks.
 Selection reads the statement of every constant of the environment: over $premiseScanLimit constants, as in a lazy archive
 of a large library, which it would decode whole, only named premises are taken.
 
-A goal that is no equation once introduced takes the first-order route, the one CoqHammer takes, where THVMLink's
-clausal prover runs (0.2.8 on, with a FindProof binary): the goal closed over its context is a formula of TFA (TPTP.wl),
-and the premises are those SInE selects among the environment's theorems, axioms and definitions that state first-order
-formulas. TFindProof proves the problem as text; the premises its proof cites are then the only theorems from which
-lemmaSaturationProof proves the goal again, in the kernel's terms. No step of the prover's proof is replayed. Without
-the clausal prover such a goal fails as before.
+A goal that is no equation once introduced takes the first-order route, the one CoqHammer takes, where a prover of TPTP
+problems runs in the kernel's process: the goal closed over its context is a formula of TFA (TPTP.wl), and the premises
+are those SInE selects among the environment's theorems, axioms and definitions that state first-order formulas. The
+prover proves the problem as text; the premises its proof cites are then the only theorems from which
+lemmaSaturationProof proves the goal again, in the kernel's terms. The prover is THVMLink's TFindProof where its
+ATP`$TPTPInProcess says that TPTP text is proved in the kernel's process (clausalProver). TypeTheory never runs THVMLink's
+FindProof program, another process: without the in-process prover such a goal fails as before.
 
 THVMLink is no dependency of this paclet. It is looked for on first use, loaded with the context path restored, and
 called by its full name; a version before $minimumTHVMLinkVersion can state its axioms wrongly, and Windows has no
@@ -48,6 +49,7 @@ PackageExported[TypeTheoryFindProof]
 
 PackageScoped[$clausalProver]
 PackageScoped[$premiseScanLimit]
+PackageScoped[$theoremProver]
 PackageScoped[clausalProver]
 PackageScoped[equationalProver]
 PackageScoped[firstOrderCandidates]
@@ -69,15 +71,19 @@ the theorems and axioms there, the proof checked by the kernel; or a Failure.\n\
 TypeTheoryFindProof[statement, environment] proves statement in environment, a TypeTheoryEnvironment or the name of a library.\n\
 Options: Method -> Automatic (TFindProof where THVMLink 0.2.7 or later loads, else FindEquationalProof), \"TFindProof\" or \"FindEquationalProof\"; \
 TimeConstraint -> 30, the prover's seconds; \"Premises\" -> Automatic (selected by SInE), All or {name, ...}; \"MaxPremises\" -> 16, the most premises selected.\n\
-A statement that is no equation once introduced is proved where THVMLink 0.2.8 or later has its clausal prover: the prover gets it as a TPTP problem, \
-and the saturation proves it again from the premises the prover's proof cites; \"ProofObject\" is then None."
+A statement that is no equation once introduced is proved where THVMLink proves TPTP problems in the kernel's process, as its ATP`$TPTPInProcess says: \
+the prover gets it as a TPTP problem, and the saturation proves it again from the premises the prover's proof cites; \"ProofObject\" is then None. \
+THVMLink's FindProof program, another process, is never run."
 
 $premiseScanLimit::usage = "$premiseScanLimit is the most constants an environment may have for premises \"Premises\" -> Automatic or All to be selected in it, \
 since selecting reads the statement of every constant: a lazy archive of a large library would be decoded whole. Named premises are read alone."
 
-$clausalProver::usage = "$clausalProver is Automatic until the clausal prover is first looked for, then THVMLink's TFindProof where it takes a TPTP problem, \
-or None; a test may set it to a function of the same arguments."
-clausalProver::usage = "clausalProver[] gives THVMLink's TFindProof where it loads and has a FindProof binary to prove TPTP problems with, 0.2.8 on, or None; looked for once."
+$theoremProver::usage = "$theoremProver is Automatic until TFindProof is first looked for, then THVMLink's TFindProof where it loads and proves an equation \
+from itself, or None; a test may set it."
+$clausalProver::usage = "$clausalProver is Automatic until the clausal prover is first looked for, then the prover of TPTP problems in the kernel's process, \
+or None; a test may set it to a function of the same arguments as TFindProof[\"TPTP\" -> text, specs, TimeConstraint -> seconds]."
+clausalProver::usage = "clausalProver[] gives THVMLink's TFindProof where it loads and its ATP`$TPTPInProcess is True, proving TPTP problems in the kernel's process, \
+or None; THVMLink's FindProof program, another process, is never used; looked for once."
 firstOrderCandidates::usage = "firstOrderCandidates[environment] gives <|HoldComplete[name] -> formula, ...|>, the theorems, axioms and definitions of the environment \
 at no universe levels that state first-order formulas, the standard axioms aside, each with its formula; remembered for the last 16 environments."
 firstOrderPremise::usage = "firstOrderPremise[environment, HoldComplete[name]] gives the first-order formula name states, a theorem, an axiom or a definition at no universe levels, or None."
@@ -257,19 +263,20 @@ answeringProver[prover_Symbol] := Module[{a, b},
 (*First-order route*)
 
 
-(* TFindProof proves a TPTP problem given as text where THVMLink has a FindProof binary, which ATP`$AtpClausalProver
-   gives the path of. THVMLink 0.2.7 has no such symbol, and Symbol of its name would make one with no value, so the
-   name is asked for first *)
+(* The prover of a TPTP problem given as text, in the kernel's process: THVMLink's TFindProof where its
+   ATP`$TPTPInProcess is True, for then TFindProof["TPTP" -> text] proves in the kernel and fails where it cannot,
+   running no other program. TypeTheory never runs THVMLink's FindProof program, another process: a THVMLink without
+   the symbol has no clausal prover here. The name is asked for first, since Symbol of a name that has no symbol would
+   make one. A test sets $clausalProver to a function of the same arguments *)
 $clausalProver = Automatic
 
 clausalProver[] := If[$clausalProver === Automatic, $clausalProver = loadedClausalProver[], $clausalProver]
 
 loadedClausalProver[] := If[
-	theoremProver[] === None || ! NameQ["WolframInstitute`THVMLink`ATP`$AtpClausalProver"],
-	None,
-	With[{binary = Symbol["WolframInstitute`THVMLink`ATP`$AtpClausalProver"]},
-		If[StringQ[binary] && FileExistsQ[binary], Symbol["WolframInstitute`THVMLink`ATP`TFindProof"], None]
-	]
+	theoremProver[] =!= None && NameQ["WolframInstitute`THVMLink`ATP`$TPTPInProcess"] &&
+		TrueQ[Symbol["WolframInstitute`THVMLink`ATP`$TPTPInProcess"]],
+	theoremProver[],
+	None
 ]
 
 (* the candidates depend on the environment alone, whose store never changes; the scan translates every constant *)
