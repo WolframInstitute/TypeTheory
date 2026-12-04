@@ -164,6 +164,37 @@ VerificationTest[
 	TestID -> "A-predicate-of-an-integer-whose-condition-makes-it-natural-before-a-call-is-a-definition-of-the-integers"
 ]
 
+(* MemberQ of a list of integer literals and an integer by its form, a polynomial of integer arguments or Mod of one by a
+   literal, is a disjunction of equalities, which decides as Wolfram's MemberQ does, at negative integers and under a
+   condition too; of an argument of no type it stays MemberQ *)
+VerificationTest[
+	Block[{discriminantGuarded, residueListed, negativeListed, anyListed},
+		discriminantGuarded[d_Integer] := d > 0 && MemberQ[{0, 1}, Mod[d, 4]] && ! IntegerQ[Sqrt[d]];
+		residueListed[n_Integer] := MemberQ[{1, 3}, Mod[n, 8]];
+		negativeListed[n_Integer] := MemberQ[{-2, 0, 7}, 2 n - 4];
+		anyListed[x_] := MemberQ[{0, 1}, x];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {discriminantGuarded, residueListed, negativeListed}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[read, {___, _TypeTheoryDefinition}] && FreeQ[read, MemberQ]], reads],
+						With[{environment = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[Tuples[{symbols, {-9, -7, -1, 0, 1, 2, 3, 5, 8, 9, 12, 13}}], Apply[Function[{function, argument},
+								First[NormalForm[TypeTheoryTerm[Decide[function[argument]], environment]]] === If[function[argument], "true", "false"]
+							]]]
+						],
+						! FreeQ[TypeTheoryFormalize[anyListed, numbers], MemberQ]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True}, True, True},
+	SameTest -> MatchQ,
+	TestID -> "MemberQ-of-integer-literals-and-an-integer-is-a-disjunction-of-equalities"
+]
+
 (* division with remainder: the division identity, and the remainder below a divisor other than 0, theorems resting on
    the prelude's axioms at most *)
 VerificationTest[

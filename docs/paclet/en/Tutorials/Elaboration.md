@@ -753,6 +753,23 @@ NormalForm[TypeTheoryTerm[primeCountUpTo[30], TypeTheoryEnvironment["NumberTheor
 
 <!-- => 10 -->
 
+[MemberQ]() of a list of integers and an integer is read as a disjunction of equalities, since `MemberQ` compares by sameness, which on integers is equality. A sum of two squares is 0, 1 or 2 modulo 4:
+
+```wl
+squareSumResidueQ[n_Integer] := MemberQ[{0, 1, 2}, Mod[n, 4]];
+TypeTheoryFormalize[squareSumResidueQ, "NumberTheory"]
+```
+
+<!-- => {definition squareSumResidueQ := (n ∶ ℤ) ↦ (Mod[n, 4] == 0 ∨ Mod[n, 4] == 1 ∨ Mod[n, 4] == 2)} -->
+
+The kernel decides it as Wolfram's `MemberQ` does, false at $-1$, which is 3 modulo 4:
+
+```wl
+NormalForm[TypeTheoryTerm[Decide[squareSumResidueQ[-1]], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[squareSumResidueQ, "NumberTheory"]]]]
+```
+
+<!-- => false -->
+
 A quotient $n/2$ is a rational number, but where the conditions it is under say that 2 divides $n$, as [EvenQ]()`[n]` does, it is the integer [Quotient]()`[n, 2]`, and it is read so. The Collatz step takes 6 to 3:
 
 ```wl
