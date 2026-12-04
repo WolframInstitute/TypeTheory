@@ -82,32 +82,24 @@ A constant keeps its Lean name, as a string. The statement of `Nat.sq_sub_sq`, a
 TypeTheoryType["Nat.sq_sub_sq"]
 ```
 
-<!-- => ∀_a∶Nat ∀_b∶Nat Eq[HSub.hSub[HPow.hPow[a, OfNat.ofNat[2, self → instOfNatNat[2]], self → instHPow[inst → instPowNat[...]]], ...], HMul.hMul[...]] -->
+<!-- => ∀_a∶Nat ∀_b∶Nat a^2 - b^2 == (a + b) (a - b) -->
 
 ## Notation
 
-A term shows a constant applied to its explicit arguments, and to an implicit one only where elaboration could not find it again. Lean's `a + b` is `HAdd.hAdd` applied to two implicit types, an implicit result type, an instance that says how to add, and `a` and `b`. Elaboration finds the types again from `a` and `b`, but not the instance, since the import does not declare Lean's instances as instances of the environment, so `a + b` shows as `HAdd.hAdd[a, b, self → instHAdd[inst → instAddNat]]`, with the instance as a named argument. Definitions of [MakeBoxes]() give each of Lean's operators its notation back, here with the Wolfram Language's own operators; `___` takes the instance after the explicit arguments of an operator that has one:
+LeanLink shows a term imported from Lean in the Wolfram Language's notation while [`$LeanNotation`](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink#ref/$LeanNotation) is [True](), as it is unless set otherwise. Underneath, a term is a constant applied to its explicit arguments, and to an implicit one only where elaboration could not find it again. Lean's `a + b` is `HAdd.hAdd` applied to two implicit types, an implicit result type, an instance that says how to add, and `a` and `b`. Elaboration finds the types again from `a` and `b`, but not the instance, since the import does not declare Lean's instances as instances of the environment, so without the notation `a + b` shows as `HAdd.hAdd[a, b, self → instHAdd[inst → instAddNat]]`, with the instance as a named argument:
 
 ```wl
-MakeBoxes["Eq"[a_, b_], form_] := MakeBoxes[a == b, form];
-MakeBoxes["Ne"[a_, b_], form_] := MakeBoxes[a != b, form];
-MakeBoxes["Iff"[a_, b_], form_] := MakeBoxes[a \[Equivalent] b, form];
-MakeBoxes["And"[a_, b_], form_] := MakeBoxes[a && b, form];
-MakeBoxes["LE.le"[a_, b_, ___], form_] := MakeBoxes[a <= b, form];
-MakeBoxes["HAdd.hAdd"[a_, b_, ___], form_] := MakeBoxes[a + b, form];
-MakeBoxes["HSub.hSub"[a_, b_, ___], form_] := MakeBoxes[a - b, form];
-MakeBoxes["HMul.hMul"[a_, b_, ___], form_] := MakeBoxes[a * b, form];
-MakeBoxes["HPow.hPow"[a_, b_, ___], form_] := MakeBoxes[a^b, form];
-MakeBoxes["Dvd.dvd"[a_, b_, ___], form_] := MakeBoxes[a \[VerticalBar] b, form];
-MakeBoxes["OfNat.ofNat"[n_, ___], form_] := MakeBoxes[n, form];
+$LeanNotation = False;
 TypeTheoryType["Nat.sq_sub_sq"]
 ```
 
-<!-- => ∀_a∶Nat ∀_b∶Nat a^2 - b^2 == (a + b) (a - b) -->
+<!-- => ∀_a∶Nat ∀_b∶Nat Eq[HSub.hSub[HPow.hPow[a, OfNat.ofNat[2, self → instOfNatNat[2]], self → instHPow[inst → instPowNat[...]]], ...], HMul.hMul[...]] -->
 
-The notation holds wherever a term shows, as in this theorem of divisibility:
+The notation covers Lean's arithmetic, orders and logic. A definition of [MakeBoxes]() gives another operator its notation, here divisibility, with `___` for the instance after the operator's explicit arguments; the notation holds wherever a term shows, as in this theorem:
 
 ```wl
+$LeanNotation = True;
+MakeBoxes["Dvd.dvd"[a_, b_, ___], form_] := MakeBoxes[a \[VerticalBar] b, form];
 TypeTheoryType["Nat.dvd_add_self_right"]
 ```
 
