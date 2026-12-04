@@ -37,7 +37,16 @@ constructors are all its elements and are distinct, cases_bool and distinct_bool
 enumeratedSorts finds for tptpProblem. Induction stays out: a proof that analyses an element by its cases is first
 order with these axioms.
 
-Nothing here is trusted: the translation states problems for a prover, and decides nothing.
+A proof the prover gives back reads in the same words. tstpDerivation (Proofs/TSTP.wl) gives its formulas as trees of
+words; derivationFormula reads one, and derivationClause a clause, its variables and its literals, as first-order formulas
+of the problem, through the table tptpSymbolTable gives, which derivationTable extends with the Skolem constants the
+derivation declares, read as variables. In TFA $int is ℕ, the prover's comparisons and equations of $int are
+naturalComparison's, and an argument of ℕ that is a polynomial with negative terms N reads as Subtract[P, N].
+certificateLemmaProof proves a lemma of the derivation, a clause with a certificate of its arithmetic, by
+certificateClauseProof (Proofs/Ring.wl).
+
+Nothing here is trusted: the translation states problems for a prover, and decides nothing; what reads back is checked
+again by the kernel where it is used.
 *)
 
 
@@ -54,6 +63,10 @@ PackageScoped[tptpProblem]
 PackageScoped[tptpSymbolTable]
 PackageScoped[enumeratedSorts]
 PackageScoped[$numeralChainLimit]
+PackageScoped[derivationTable]
+PackageScoped[derivationFormula]
+PackageScoped[derivationClause]
+PackageScoped[certificateLemmaProof]
 
 
 (* ::Section:: *)
@@ -92,6 +105,20 @@ enumeratedSorts::usage = "enumeratedSorts[environment, {formula, ...}] gives <|s
 the formulas use that is an enumerated type: no parameters, indices or universe parameters, and constructors without fields."
 
 $numeralChainLimit::usage = "$numeralChainLimit is the largest number whose definition from the numbers before it a problem in \"TFF\" states."
+
+derivationTable::usage = "derivationTable[table, derivation] gives the table of a problem's words, as tptpSymbolTable gives it, with \
+\"Constants\" -> <|word -> sort, ...|>: the Skolem constants that the records of role type of the derivation, as tstpDerivation reads it, declare."
+
+derivationFormula::usage = "derivationFormula[table, formula] gives the first-order formula that a formula of a derivation, in the words \
+of the problem the table names, states: $int read as ℕ, its comparisons and equations by naturalComparison, a Skolem constant as a variable; \
+or a Failure \"Unreadable\"."
+
+derivationClause::usage = "derivationClause[table, formula] gives {{{variable, sort}, ...}, {literal, ...}}, the variables a clause of a \
+derivation quantifies and its literals as first-order formulas, free in the variables; $false has no literals."
+
+certificateLemmaProof::usage = "certificateLemmaProof[environment, table, formula, steps] gives <|\"Proposition\" -> proposition, \"Proof\" -> proof|>, \
+the clause formula of a derivation closed over its variables, the Skolem constants left free, and its proof from the certificate steps, \
+or None where the certificate does not refute the negations of its literals, or a Failure \"Unreadable\"."
 
 
 (* ::Section:: *)
@@ -478,19 +505,24 @@ argumentOrder[___] := None
 (* a comparison of integers whose atoms are naturals, as the prover's arithmetic over $int states it, over ℕ: the
    difference of its sides with its positive terms on the left and its negative terms on the right, which in ℕ means
    the same and has the same difference *)
-naturalComparison[relation : "LessEqual" | "Less" | "Equal", left_, right_] := Module[{atoms, variables, rules, sides},
-	atoms = DeleteDuplicates[Join[integerAtoms[left], integerAtoms[right]]];
-	variables = AssociationThread[atoms, Array[readingAtom, Length[atoms]]];
-	rules = Select[CoefficientRules[Expand[integerPolynomial[left, variables] - integerPolynomial[right, variables]], Values[variables]], Last[#] =!= 0 &];
-	sides = {
-		naturalPolynomialTerm[Select[rules, Last[#] > 0 &], atoms],
-		naturalPolynomialTerm[Replace[Select[rules, Last[#] < 0 &], (exponents_ -> coefficient_) :> exponents -> - coefficient, {1}], atoms]
-	};
+naturalComparison[relation : "LessEqual" | "Less" | "Equal", left_, right_] := With[{sides = naturalSides[left, right]},
 	Replace[relation, {
 		"LessEqual" :> {"Atom", $naturalLessEqual, sides},
 		"Less" :> {"Atom", $naturalLess, sides},
 		"Equal" :> {"Equal", $naturalSort, First[sides], Last[sides]}
 	}]
+]
+
+(* the terms of ℕ whose difference is left - right, the positive terms of the polynomial and the negative ones; its
+   atoms in canonical order, so that one polynomial, however the prover writes it, reads as one pair of terms *)
+naturalSides[left_, right_] := Module[{atoms, variables, rules},
+	atoms = Sort[DeleteDuplicates[Join[integerAtoms[left], integerAtoms[right]]]];
+	variables = AssociationThread[atoms, Array[readingAtom, Length[atoms]]];
+	rules = Select[CoefficientRules[Expand[integerPolynomial[left, variables] - integerPolynomial[right, variables]], Values[variables]], Last[#] =!= 0 &];
+	{
+		naturalPolynomialTerm[Select[rules, Last[#] > 0 &], atoms],
+		naturalPolynomialTerm[Replace[Select[rules, Last[#] < 0 &], (exponents_ -> coefficient_) :> exponents -> - coefficient, {1}], atoms]
+	}
 ]
 
 integerAtoms[{"Sum" | "Difference" | "Product", a_, b_}] := Join[integerAtoms[a], integerAtoms[b]]
@@ -526,6 +558,154 @@ $naturalLess = <|"Name" -> HoldComplete[Less], "TypeArguments" -> {}, "Domains" 
 levelSolution[levelParameter[parameter_], level_Integer] := <|parameter -> level|>
 levelSolution[levelSuccessor[levelParameter[parameter_], k_Integer], level_Integer] /; level >= k := <|parameter -> level - k|>
 levelSolution[_, _] := <||>
+
+
+(* ::Subsection:: *)
+(*Derivations*)
+
+
+(* the words of a problem's table with the constants a derivation introduces: each word its records of role type give a
+   sort, a Skolem constant, which reads as a variable; a word of a function type stays unknown *)
+derivationTable[table_Association, derivation_List] := Append[
+	table,
+	"Constants" -> Association[Cases[
+		derivation,
+		KeyValuePattern[{"Role" -> "type", "Formula" -> {"Type", word_String, type_String}}] /;
+			! KeyExistsQ[table["Symbols"], word] && (type === "$int" || KeyExistsQ[table["Sorts"], type]) :> word -> derivationSort[table, type]
+	]]
+]
+
+derivationFormula[table_Association, formula_] := catchKernelFailure[formulaReading[table, <||>, formula]]
+
+derivationClause[table_Association, formula_] := catchKernelFailure[clauseOf[table, <||>, {}, formula]]
+
+clauseOf[table_, sorts_, variables_, {"ForAll", bound_List, body_}] := With[{read = {First[#], derivationSort[table, Last[#]]} & /@ bound},
+	clauseOf[table, Join[sorts, Association[Rule @@@ read]], Join[variables, read], body]
+]
+clauseOf[_, _, variables_, {"False"}] := {variables, {}}
+clauseOf[table_, sorts_, variables_, {"Or", literals_List}] := {variables, formulaReading[table, sorts, #] & /@ literals}
+clauseOf[table_, sorts_, variables_, literal_] := {variables, {formulaReading[table, sorts, literal]}}
+
+(* $int is ℕ: the problems are an environment's statements, whose numbers in TFA are the naturals *)
+derivationSort[_, "$int"] := $naturalSort
+derivationSort[table_, word_String] /; KeyExistsQ[table["Sorts"], word] := table["Sorts"][word]
+derivationSort[_, type_] := unreadable["`1` is no sort of the problem.", {Short[type]}]
+
+formulaReading[table_, sorts_, {quantifier : "ForAll" | "Exists", bound_List, body_}] := With[{read = {First[#], derivationSort[table, Last[#]]} & /@ bound},
+	Fold[
+		Function[{formula, variable}, {quantifier, First[variable], Last[variable], formula}],
+		formulaReading[table, Join[sorts, Association[Rule @@@ read]], body],
+		Reverse[read]
+	]
+]
+formulaReading[table_, sorts_, {"Not", formula_}] := {"Not", formulaReading[table, sorts, formula]}
+formulaReading[table_, sorts_, {connective : "And" | "Or", formulas_List}] := Replace[formulaReading[table, sorts, #] & /@ formulas, {
+	{} :> If[connective === "And", {"True"}, {"False"}],
+	read_List :> Fold[{connective, #2, #1} &, Reverse[read]]
+}]
+formulaReading[table_, sorts_, {connective : "Implies" | "Equivalent", left_, right_}] := {connective, formulaReading[table, sorts, left], formulaReading[table, sorts, right]}
+formulaReading[_, _, {"True"}] := {"True"}
+formulaReading[_, _, {"False"}] := {"False"}
+formulaReading[table_, sorts_, {"Atom", "$less", {left_, right_}}] := derivationComparison[table, sorts, "Less", left, right]
+formulaReading[table_, sorts_, {"Atom", "$lesseq", {left_, right_}}] := derivationComparison[table, sorts, "LessEqual", left, right]
+formulaReading[table_, sorts_, {"Atom", "$greater", {left_, right_}}] := derivationComparison[table, sorts, "Less", right, left]
+formulaReading[table_, sorts_, {"Atom", "$greatereq", {left_, right_}}] := derivationComparison[table, sorts, "LessEqual", right, left]
+formulaReading[table_, sorts_, {"Equal", left_, right_}] := With[{sort = derivationTermSort[table, sorts, left]},
+	If[ sort === $naturalSort,
+		derivationComparison[table, sorts, "Equal", left, right],
+		{"Equal", sort, derivationTerm[table, sorts, left, sort], derivationTerm[table, sorts, right, sort]}
+	]
+]
+formulaReading[table_, sorts_, {"Atom", word_String, arguments_List}] := With[{symbol = problemSymbol[table, word]},
+	If[ symbol["Range"] === "Prop" && Length[symbol["Domains"]] === Length[arguments],
+		{"Atom", symbol, MapThread[derivationTerm[table, sorts, #1, #2] &, {arguments, symbol["Domains"]}]},
+		unreadable["`1` is no predicate of `2` arguments.", {word, Length[arguments]}]
+	]
+]
+formulaReading[_, _, formula_] := unreadable["`1` is no formula of the problem.", {Short[formula]}]
+
+derivationComparison[table_, sorts_, relation_String, left_, right_] :=
+	naturalComparison[relation, integerExpression[table, sorts, left], integerExpression[table, sorts, right]]
+
+(* a term of ℕ reads as the polynomial it is, P or, where it has negative terms N, Subtract[P, N]: the prover's integer,
+   when it is at least 0, and in every literal one term of ℕ for one polynomial *)
+derivationTerm[table_, sorts_, term_, sort_] /; sort === $naturalSort := Replace[naturalSides[integerExpression[table, sorts, term], {"Integer", 0}], {
+	{positive_, {"Literal", 0}} :> positive,
+	{positive_, negative_} :> {"Apply", $naturalSubtraction, {positive, negative}}
+}]
+derivationTerm[table_, sorts_, term_, sort_] := atomReading[table, sorts, term, sort]
+
+integerExpression[table_, sorts_, {"Apply", "$sum", {a_, b_}}] := {"Sum", integerExpression[table, sorts, a], integerExpression[table, sorts, b]}
+integerExpression[table_, sorts_, {"Apply", "$difference", {a_, b_}}] := {"Difference", integerExpression[table, sorts, a], integerExpression[table, sorts, b]}
+integerExpression[table_, sorts_, {"Apply", "$product", {a_, b_}}] := {"Product", integerExpression[table, sorts, a], integerExpression[table, sorts, b]}
+integerExpression[table_, sorts_, {"Apply", "$uminus", {a_}}] := {"Negation", integerExpression[table, sorts, a]}
+integerExpression[_, _, {"Integer", n_Integer}] := {"Integer", n}
+integerExpression[table_, sorts_, term_] := atomReading[table, sorts, term, $naturalSort]
+
+(* a term that is no operation of the prover's arithmetic: a variable, a Skolem constant, TFF's numeral n_k or a symbol
+   of the problem applied to its arguments, of the sort its place takes *)
+atomReading[_, sorts_, {"Variable", variable_String}, sort_] := If[ KeyExistsQ[sorts, variable],
+	sortChecked[{"Variable", variable}, sorts[variable], sort],
+	unreadable["The variable `1` is not bound.", {variable}]
+]
+atomReading[table_, _, {"Apply", word_String, {}}, sort_] /; KeyExistsQ[Lookup[table, "Constants", <||>], word] :=
+	sortChecked[{"Variable", word}, table["Constants"][word], sort]
+atomReading[table_, _, {"Apply", word_String, {}}, sort_] /; ! KeyExistsQ[table["Symbols"], word] && StringMatchQ[word, "n_" ~~ DigitCharacter ..] :=
+	sortChecked[{"Literal", FromDigits[StringDrop[word, 2]]}, $naturalSort, sort]
+atomReading[table_, sorts_, {"Apply", word_String, arguments_List}, sort_] := With[{symbol = problemSymbol[table, word]},
+	If[ Length[symbol["Domains"]] === Length[arguments],
+		sortChecked[{"Apply", symbol, MapThread[derivationTerm[table, sorts, #1, #2] &, {arguments, symbol["Domains"]}]}, symbol["Range"], sort],
+		unreadable["`1` takes `2` arguments, not `3`.", {word, Length[symbol["Domains"]], Length[arguments]}]
+	]
+]
+atomReading[_, _, term_, _] := unreadable["`1` is no term of the problem.", {Short[term]}]
+
+sortChecked[term_, actual_, expected_] := If[actual === expected, term, unreadable["`1` is of the sort `2`, not `3`.", {Short[term], actual, expected}]]
+
+problemSymbol[table_, word_String] := Replace[Lookup[table["Symbols"], word, None], None :> unreadable["`1` names no symbol of the problem.", {word}]]
+
+derivationTermSort[_, sorts_, {"Variable", variable_String}] := Replace[Lookup[sorts, variable, None], None :> unreadable["The variable `1` is not bound.", {variable}]]
+derivationTermSort[_, _, {"Integer", _Integer}] := $naturalSort
+derivationTermSort[_, _, {"Apply", "$sum" | "$difference" | "$product" | "$uminus", _List}] := $naturalSort
+derivationTermSort[table_, _, {"Apply", word_String, {}}] /; KeyExistsQ[Lookup[table, "Constants", <||>], word] := table["Constants"][word]
+derivationTermSort[table_, _, {"Apply", word_String, {}}] /; ! KeyExistsQ[table["Symbols"], word] && StringMatchQ[word, "n_" ~~ DigitCharacter ..] := $naturalSort
+derivationTermSort[table_, _, {"Apply", word_String, _List}] := Replace[problemSymbol[table, word]["Range"], "Prop" :> unreadable["`1` is a predicate, not a term.", {word}]]
+derivationTermSort[_, _, term_] := unreadable["`1` is no term of the problem.", {Short[term]}]
+
+$naturalSubtraction = <|"Name" -> HoldComplete[Subtract], "TypeArguments" -> {}, "Domains" -> {$naturalSort, $naturalSort}, "Range" -> $naturalSort|>
+
+(* the proof of a lemma of a derivation from its certificate: the clause's literals read in the problem's words, the terms
+   of the certificate's products and squares read as polynomials, and the clause closed over its variables; its Skolem
+   constants stay free, as freeVariable[readingIdentifier[word]] *)
+certificateLemmaProof[environment_, table_Association, formula_, steps_List] := catchKernelFailure[Module[{clause, sorts, literals, proof},
+	clause = clauseOf[table, <||>, {}, formula];
+	sorts = Association[Rule @@@ First[clause]];
+	literals = propositionOf[environment, #] & /@ Last[clause];
+	proof = certificateClauseProof[literals, certificateTerms[environment, table, sorts, steps]];
+	If[ proof === None,
+		None,
+		<|
+			"Proposition" -> propositionOf[environment, Fold[{"ForAll", First[#2], Last[#2], #1} &, clauseFormula[Last[clause]], Reverse[First[clause]]]],
+			"Proof" -> Fold[closedProof[environment, #1, #2] &, proof, Reverse[First[clause]]]
+		|>
+	]
+]]
+
+clauseFormula[{}] := {"False"}
+clauseFormula[literals_List] := Fold[{"Or", #2, #1} &, Reverse[literals]]
+
+closedProof[environment_, proof_, {variable_String, sort_}] :=
+	lambdaAbstraction[HoldComplete[variable], sortTerm[environment, sort], abstractFreeVariable[proof, readingIdentifier[variable]], "Explicit"]
+
+certificateTerms[environment_, table_, sorts_, steps_List] := Replace[steps, {
+	{"Square", name_String, term_} :> {"Square", name, certificateSides[environment, table, sorts, term]},
+	{"Product", name_String, first_, second_} :> {"Product", name, certificateFactorSides[environment, table, sorts, first], certificateFactorSides[environment, table, sorts, second]}
+}, {1}]
+
+certificateFactorSides[environment_, table_, sorts_, {"Term", term_}] := {"Term", certificateSides[environment, table, sorts, term]}
+certificateFactorSides[_, _, _, factor_] := factor
+
+certificateSides[environment_, table_, sorts_, term_] := termFrom[environment, #] & /@ naturalSides[integerExpression[table, sorts, term], {"Integer", 0}]
 
 
 (* ::Subsection:: *)

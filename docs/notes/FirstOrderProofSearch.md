@@ -232,10 +232,13 @@ variable and the axiom `range_f` on every symbol of range ℕ. In a problem of n
 natural (a Skolem constant, a symbol of range ℕ, a guarded variable), so a linear or polynomial literal over `$int`
 reads back over ℕ with its negative terms moved to the other side, `a - b <= c` as `a <= c + b`, which in ℕ means the
 same; the difference of its sides, and so the prover's multipliers, stay as they were. The guards and `range_f` read
-as facts every natural has. A term at an argument of sort ℕ, or a binding of a guarded variable, reads back only when
-it is built from naturals by `$sum`, `$product` and literals; anything else (a `$difference` at a natural argument) is
-`"NoReproof"` until a clamp from ℤ to ℕ is worth its definition, and a problem of integers reads over ℤ by the same
-rule with a checker for ℤ. The arithmetic steps carry their certificate: integer multipliers, one per parent literal, and the
+as facts every natural has. A term at an argument of sort ℕ is the polynomial it is, `P`, or with negative terms `N`
+the Prelude's truncated `Subtract[P, N]`, its atoms in canonical order so that one polynomial reads as one term
+(`derivationClause` in `Proofs/TPTP.wl`, with `derivationTable` for the Skolem constants, which read as variables).
+Where the prover's integer is negative the reading is 0, so a step whose truth depends on it fails in the kernel, never
+silently; a problem of integers would read over ℤ by the same rule with a checker for ℤ.
+`certificateLemmaProof` proves a lemma clause from its certificate this way: ATP's power_monotone lemma, with
+`Subtract[sk_Y, sk_X]` in an argument, checks. The arithmetic steps carry their certificate: integer multipliers, one per parent literal, and the
 constant they give. The checker of given multipliers, `ringContradictionCertificate` for ℕ (3179f91) and
 `rationalLinearCertificate` for ℚ, normalizes the combination, accepts it only when it is a positive constant, and
 builds the proof the kernel checks, so a wrong certificate costs a refusal and never a theorem. A product of two

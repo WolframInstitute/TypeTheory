@@ -265,3 +265,114 @@ VerificationTest[
 		HoldComplete["a b"] -> "a_b", HoldComplete["2x"] -> "c_2x"|>,
 	TestID -> "TPTP-Words"
 ]
+
+tptpPower = <|"Name" -> HoldComplete[Power], "TypeArguments" -> {}, "Domains" -> {tptpNaturals, tptpNaturals}, "Range" -> tptpNaturals|>
+
+tptpTimes = <|"Name" -> HoldComplete[Times], "TypeArguments" -> {}, "Domains" -> {tptpNaturals, tptpNaturals}, "Range" -> tptpNaturals|>
+
+tptpSubtract = <|"Name" -> HoldComplete[Subtract], "TypeArguments" -> {}, "Domains" -> {tptpNaturals, tptpNaturals}, "Range" -> tptpNaturals|>
+
+(* the words of a problem in TFA about powers of 2, and a derivation in them: two Skolem constants and a Skolem function,
+   ATP's lemma of power_monotone with its certificate, the shifted lemma and a square closed over their variables, and
+   a clause of an axiom *)
+tptpPowerTable = WolframInstitute`TypeTheory`PackageScope`tptpSymbolTable[
+	{"powerPositive", {"ForAll", "X0", tptpNaturals, {"Atom", tptpComparison[Less], {{"Literal", 0}, {"Apply", tptpPower, {{"Literal", 2}, {"Variable", "X0"}}}}}}},
+	{},
+	"TFA",
+	tptpPreludeWords,
+	<||>
+]
+
+tptpLemmaDerivation = WolframInstitute`TypeTheory`PackageScope`tstpDerivation[StringReplace[
+	StringRiffle[{
+		"tff(sk_X_type, type, sk_X: $int).",
+		"tff(sk_Y_type, type, sk_Y: $int).",
+		"tff(sk_F_type, type, sk_F: $int > $int).",
+		"tff(monotone, plain, (~ $less(pw(2, sk_Y), pw(2, sk_X)) | $less(pw(2, sk_X), 0) | pw(2, sk_Y) != $product(pw(2, sk_X), pw(2, $sum($uminus(sk_X), sk_Y))) | $less(pw(2, $sum($uminus(sk_X), sk_Y)), 1)), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h1:1], 1), product(p1, h2, h4), sum([c1:1, h3:1, p1:1], -1)])])).",
+		"tff(shifted, plain, ! [X: $int, Y: $int] : (~ $less(X, 0) | $less(Y, 1) | $sum(X, 1) != Y), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h1:1], 1), sum([c1:1, h2:1, h3:1], -1)])])).",
+		"tff(square, plain, ! [X: $int, Y: $int] : $lesseq($product(2, $product(X, Y)), $sum($product(X, X), $product(Y, Y))), introduced(tautology, [arithmetic_lemma, certificate([square(s1, $fot($difference(X, Y))), sum([s1:1, h1:1], 0)])])).",
+		"tff(doubling, axiom, ! [X: $int] : ($less(X, 0) | pw(2, $sum(X, 1)) = $product(2, pw(2, X))), file('powers.p', doubling))."
+	}, "\n"],
+	"pw(" -> tptpPreludeWords[HoldComplete[Power]] <> "("
+]]
+
+tptpRecord[name_String] := SelectFirst[tptpLemmaDerivation, #["Name"] === name &]
+
+(* a derivation's clauses read in the problem's words: the Skolem constants of sort $int as variables of ℕ, the Skolem
+   function left unknown; -x + y as an argument of ℕ is Subtract[y, x], x + 1 is Plus[x, 1], and an equation of $int is
+   naturalComparison's; a sort, a word and a variable the problem does not have are refused *)
+VerificationTest[
+	With[
+		{table = WolframInstitute`TypeTheory`PackageScope`derivationTable[tptpPowerTable, tptpLemmaDerivation]},
+		{
+			table["Constants"],
+			Last[Last[WolframInstitute`TypeTheory`PackageScope`derivationClause[table, tptpRecord["monotone"]["Formula"]]]],
+			WolframInstitute`TypeTheory`PackageScope`derivationClause[table, tptpRecord["doubling"]["Formula"]],
+			Replace[WolframInstitute`TypeTheory`PackageScope`derivationFormula[table, #], failure_Failure :> First[failure]] & /@ {
+				{"ForAll", {{"Q", "$rat"}}, {"True"}},
+				{"Atom", "noSuchWord", {}},
+				{"Equal", {"Apply", "sk_F", {{"Integer", 1}}}, {"Integer", 1}},
+				{"Equal", {"Variable", "Z"}, {"Integer", 0}}
+			}
+		}
+	],
+	{
+		<|"sk_X" -> tptpNaturals, "sk_Y" -> tptpNaturals|>,
+		{"Atom", tptpComparison[Less], {{"Apply", tptpPower, {{"Literal", 2}, {"Apply", tptpSubtract, {{"Variable", "sk_Y"}, {"Variable", "sk_X"}}}}}, {"Literal", 1}}},
+		{
+			{{"X", tptpNaturals}},
+			{
+				{"Atom", tptpComparison[Less], {{"Variable", "X"}, {"Literal", 0}}},
+				{"Equal", tptpNaturals,
+					{"Apply", tptpPower, {{"Literal", 2}, {"Apply", tptpPlus, {{"Variable", "X"}, {"Literal", 1}}}}},
+					{"Apply", tptpTimes, {{"Literal", 2}, {"Apply", tptpPower, {{"Literal", 2}, {"Variable", "X"}}}}}
+				}
+			}
+		},
+		{"Unreadable", "Unreadable", "Unreadable", "Unreadable"}
+	},
+	TestID -> "TPTP-DerivationClause"
+]
+
+tptpCoreNaturals = WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[NonNegativeIntegers], {}]
+
+tptpLemmaProvedQ[context_Association, lemma_] := AssociationQ[lemma] && TrueQ[WolframInstitute`TypeTheory`PackageScope`catchKernelFailure[
+	WolframInstitute`TypeTheory`PackageScope`definitionallyEqualQ[
+		tptpPrelude,
+		context,
+		WolframInstitute`TypeTheory`PackageScope`inferType[tptpPrelude, context, lemma["Proof"]],
+		lemma["Proposition"]
+	]
+]]
+
+tptpLemma[table_Association, name_String] :=
+	WolframInstitute`TypeTheory`PackageScope`certificateLemmaProof[tptpPrelude, table, tptpRecord[name]["Formula"], tptpRecord[name]["Certificate"]]
+
+(* a lemma of the derivation proved from its certificate: power_monotone's in the context of its Skolem constants, the
+   shifted lemma and the square of x - y closed over their variables; a certificate that does not refute the negations of
+   the literals proves nothing; and an axiom's clause read back is a proposition *)
+VerificationTest[
+	With[
+		{
+			table = WolframInstitute`TypeTheory`PackageScope`derivationTable[tptpPowerTable, tptpLemmaDerivation],
+			skolems = <|
+				"firstOrderReadingsk_X" -> <|"Name" -> HoldComplete["sk_X"], "Type" -> tptpCoreNaturals, "Binder" -> "Explicit"|>,
+				"firstOrderReadingsk_Y" -> <|"Name" -> HoldComplete["sk_Y"], "Type" -> tptpCoreNaturals, "Binder" -> "Explicit"|>
+			|>
+		},
+		{
+			tptpLemmaProvedQ[skolems, tptpLemma[table, "monotone"]],
+			tptpLemmaProvedQ[<||>, tptpLemma[table, "shifted"]],
+			tptpLemmaProvedQ[<||>, tptpLemma[table, "square"]],
+			WolframInstitute`TypeTheory`PackageScope`certificateLemmaProof[tptpPrelude, table, tptpRecord["shifted"]["Formula"], {{"Cut", "c1", {{"h1", 1}}, 1}, {"Sum", {{"c1", 1}, {"h2", 1}}, -1}}],
+			Replace[
+				WolframInstitute`TypeTheory`PackageScope`inferType[tptpPrelude, <||>, WolframInstitute`TypeTheory`PackageScope`firstOrderProposition[tptpPrelude,
+					WolframInstitute`TypeTheory`PackageScope`derivationFormula[table, tptpRecord["doubling"]["Formula"]]]],
+				WolframInstitute`TypeTheory`PackageScope`universeSort[level_] :>
+					WolframInstitute`TypeTheory`PackageScope`universeSort[WolframInstitute`TypeTheory`PackageScope`normalizeLevel[level]]
+			]
+		}
+	],
+	{True, True, True, None, WolframInstitute`TypeTheory`PackageScope`universeSort[0]},
+	TestID -> "TPTP-CertificateLemmaProof"
+]
