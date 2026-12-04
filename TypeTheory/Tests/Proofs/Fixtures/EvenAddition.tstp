@@ -1,0 +1,19 @@
+% SZS output start Proof for input
+tff(sk_X0_type, type, sk_X0: $int).
+tff(sk_X1_type, type, sk_X1: $int).
+tff(tv0, conjecture, ! [X0: $int] : ! [X1: $int] : (~ (evenQ(X0)) | (~ (evenQ(X1)) | evenQ($sum(X0, X1)))), file('input', conjecture)).
+tff(tv1, negated_conjecture, ~ (! [X0: $int] : ! [X1: $int] : (~ (evenQ(X0)) | (~ (evenQ(X1)) | evenQ($sum(X0, X1))))), inference(negated_conjecture, [status(cth)], [tv0])).
+tff(tv2, axiom, ! [X0: $int] : (evenQ(X0) <=> integerDivisible(X0, 2)), file('input', definition_evenQ)).
+tff(tv3, axiom, ! [X0: $int] : ! [X1: $int] : (integerDivisible(X0, X1) <=> integerMod(X0, X1) = 0), file('input', definition_integerDivisible)).
+tff(tv4, plain, (integerMod(sk_X0, 2) = 0 & (integerMod(sk_X1, 2) = 0 & integerMod($sum(sk_X0, sk_X1), 2) != 0)), inference(skolemize, [status(esa), new_symbols(skolem, [sk_X0, sk_X1]), bind(X0, sk_X0), bind(X1, sk_X1)], [tv1, tv2, tv3])).
+tff(tv5, axiom, ! [X0: $int] : ($less(X0, 0) | ! [X1: $int] : ! [X2: $int] : (~ (integerDivisible(X1, $sum(X0, 1))) | (~ (integerDivisible(X2, $sum(X0, 1))) | integerDivisible($sum(X1, X2), $sum(X0, 1))))), file('input', integerDivisibleAddition)).
+tff(tv6, plain, ! [X0: $int, X1: $int, X2: $int] : ($less(X0, 0) | ~ integerDivisible(X1, $sum(X0, 1)) | ~ integerDivisible(X2, $sum(X0, 1)) | integerDivisible($sum(X1, X2), $sum(X0, 1))), inference(clausify, [status(thm)], [tv5])).
+tff(tv7, plain, ($less(1, 0) | ~ integerDivisible(sk_X0, $sum(1, 1)) | ~ integerDivisible(sk_X1, $sum(1, 1)) | integerDivisible($sum(sk_X0, sk_X1), $sum(1, 1))), inference(instantiation, [status(thm), bind(X0, 1), bind(X1, sk_X0), bind(X2, sk_X1)], [tv6])).
+tff(tv8, plain, (integerMod(sk_X0, 2) != 0 | integerMod(sk_X1, 2) != 0 | integerMod($sum(sk_X0, sk_X1), 2) = 0), inference(theory_normalization, [status(thm)], [tv7, tv3])).
+tff(tv9, plain, integerMod($sum(sk_X0, sk_X1), 2) != 0, inference(clausify, [status(thm)], [tv4])).
+tff(tv10, plain, (integerMod(sk_X0, 2) != 0 | integerMod(sk_X1, 2) != 0), inference(resolution, [status(thm)], [tv8, tv9])).
+tff(tv11, plain, integerMod(sk_X1, 2) = 0, inference(clausify, [status(thm)], [tv4])).
+tff(tv12, plain, integerMod(sk_X0, 2) != 0, inference(resolution, [status(thm)], [tv10, tv11])).
+tff(tv13, plain, integerMod(sk_X0, 2) = 0, inference(clausify, [status(thm)], [tv4])).
+tff(tv14, plain, $false, inference(resolution, [status(thm)], [tv12, tv13])).
+% SZS output end Proof for input

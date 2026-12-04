@@ -401,7 +401,10 @@ findProofMultipleText = ReadString[FileNameJoin[{"TypeTheory", "Tests", "Proofs"
 
 findProofNumberTheory = TypeTheoryEnvironment["NumberTheory"]
 
-findProofMultiple[text_String] := Module[{specifications = {}},
+(* the goal's proof by the prover's proof text alone, the axioms it cites used, and the specifications the prover gets *)
+SetAttributes[findProofReplay, HoldFirst]
+
+findProofReplay[goal_, premises_List, used_List, text_String] := Module[{specifications = {}},
 	With[
 		{
 			result = Block[
@@ -410,18 +413,21 @@ findProofMultiple[text_String] := Module[{specifications = {}},
 					WolframInstitute`TypeTheory`PackageScope`lemmaSaturationProof = Function[Null, Failure["SaturationUnused", <||>]],
 					WolframInstitute`TypeTheory`PackageScope`$clausalProver = Function[{problem, specs, option},
 						AppendTo[specifications, specs];
-						<|"Status" -> "Theorem", "UsedAxioms" -> {"definition_divisible", "divisionIdentity", "remainderMultiplication"}, "TPTP" -> text|>
+						<|"Status" -> "Theorem", "UsedAxioms" -> used, "TPTP" -> text|>
 					]
 				},
-				TypeTheoryFindProof[
-					ForAll[{Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[q, NonNegativeIntegers]}, Implies[Divisible[n, m], Divisible[n q, m]]],
-					findProofNumberTheory,
-					"Premises" -> {Divisible, "divisionIdentity", "remainderMultiplication"}
-				]
+				TypeTheoryFindProof[goal, findProofNumberTheory, "Premises" -> premises]
 			]
 		},
 		{If[FailureQ[result], result["Tag"], result["Proof"]["Goals"]], specifications}
 	]
+]
+
+findProofMultiple[text_String] := findProofReplay[
+	ForAll[{Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[q, NonNegativeIntegers]}, Implies[Divisible[n, m], Divisible[n q, m]]],
+	{Divisible, "divisionIdentity", "remainderMultiplication"},
+	{"definition_divisible", "divisionIdentity", "remainderMultiplication"},
+	text
 ]
 
 VerificationTest[
@@ -434,4 +440,29 @@ VerificationTest[
 		"NoReproof"
 	},
 	TestID -> "FindProof-first-order-route-proves-by-the-prover's-steps"
+]
+
+(* the same over the integers: evenAddition by the proof THVMLink's prover printed for it (Fixtures/EvenAddition.tstp),
+   where $int is ℤ at every place an integer symbol of the problem takes, a Skolemization unfolds the definitions of
+   EvenQ and integerDivisible, its other parents, at the sum of the Skolem constants, and a normalization follows from
+   two parents. A proof whose Skolemization states another sum is not proved so *)
+findProofEvenText = ReadString[FileNameJoin[{"TypeTheory", "Tests", "Proofs", "Fixtures", "EvenAddition.tstp"}]]
+
+findProofEven[text_String] := findProofReplay[
+	ForAll[{Typed[a, Integers], Typed[b, Integers]}, Implies[EvenQ[a], Implies[EvenQ[b], EvenQ[a + b]]]],
+	{EvenQ, "integerDivisible", "integerDivisibleAddition"},
+	{"definition_evenQ", "definition_integerDivisible", "integerDivisibleAddition"},
+	text
+]
+
+VerificationTest[
+	{
+		findProofEven[findProofEvenText],
+		First[findProofEven[StringReplace[findProofEvenText, "integerMod($sum(sk_X0, sk_X1), 2)" -> "integerMod($sum(sk_X0, sk_X0), 2)"]]]
+	},
+	{
+		{{}, {{"Status", "UsedAxioms", "TPTP"}}},
+		"NoReproof"
+	},
+	TestID -> "FindProof-first-order-route-proves-over-the-integers"
 ]

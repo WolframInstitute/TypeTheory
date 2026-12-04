@@ -68,6 +68,7 @@ PackageScoped[derivationFormula]
 PackageScoped[derivationClause]
 PackageScoped[certificateLemmaProof]
 PackageScoped[derivationSort]
+PackageScoped[derivationPlaceSort]
 PackageScoped[derivationTerm]
 PackageScoped[firstOrderTerm]
 PackageScoped[closedClauseProof]
@@ -126,8 +127,13 @@ or None where the certificate does not refute the negations of its literals, or 
 
 derivationSort::usage = "derivationSort[table, type] gives the sort of a type of a derivation, $int as ℕ, or throws the kernel failure \"Unreadable\"."
 
+derivationPlaceSort::usage = "derivationPlaceSort[table, formulas, atom, type] gives the sort of atom, a variable or a Skolem constant of the type type \
+in the formulas of a derivation: $int as ℤ where atom is an argument of a symbol of the problem in a place of ℤ or a side of an equation whose other \
+side is a value of ℤ, and as ℕ otherwise; another type as derivationSort gives it."
+
 derivationTerm::usage = "derivationTerm[table, sorts, term, sort] gives the first-order term a term of a derivation reads as at sort, its variables' \
-sorts in sorts, a term of ℕ as its polynomial, or throws the kernel failure \"Unreadable\"."
+sorts in sorts, a term of ℕ as its polynomial, a term of ℤ with the integers' operations and \"integerOfNatural\" of each part of ℕ, or throws \
+the kernel failure \"Unreadable\"."
 
 firstOrderTerm::usage = "firstOrderTerm[environment, term] gives the core term of a first-order term, its variables free as in firstOrderProposition, \
 or a Failure \"Unreadable\"."
@@ -147,6 +153,8 @@ closedClauseProof::usage = "closedClauseProof[environment, {{{variable, sort}, .
 $numeralChainLimit = 64
 
 $naturalSort = {HoldComplete[NonNegativeIntegers], {}}
+
+$integerSort = {HoldComplete[Integers], {}}
 
 untranslatable[template_String, parameters_List] := kernelFailure["Untranslatable", template, parameters]
 
@@ -585,15 +593,17 @@ levelSolution[_, _] := <||>
 
 
 (* the words of a problem's table with the constants a derivation introduces: each word its records of role type give a
-   sort, a Skolem constant, which reads as a variable, and each they give a function type of sorts, a Skolem function or
-   predicate, which reads as a variable applied to its arguments *)
+   sort, a Skolem constant, which reads as a variable, of ℤ where the derivation's formulas use it as an integer, and
+   each they give a function type of sorts, a Skolem function or predicate, which reads as a variable applied to its
+   arguments *)
 derivationTable[table_Association, derivation_List] := Join[
 	table,
 	<|
 		"Constants" -> Association[Cases[
 			derivation,
 			KeyValuePattern[{"Role" -> "type", "Formula" -> {"Type", word_String, type_String}}] /;
-				! KeyExistsQ[table["Symbols"], word] && derivationSortQ[table, type] :> word -> derivationSort[table, type]
+				! KeyExistsQ[table["Symbols"], word] && derivationSortQ[table, type] :>
+				word -> derivationPlaceSort[table, Cases[derivation, KeyValuePattern["Formula" -> formula_] :> formula], {"Apply", word, {}}, type]
 		]],
 		"Functions" -> Association[Cases[
 			derivation,
@@ -615,19 +625,42 @@ derivationFormula[table_Association, formula_] := catchKernelFailure[formulaRead
 
 derivationClause[table_Association, formula_] := catchKernelFailure[clauseOf[table, <||>, {}, formula]]
 
-clauseOf[table_, sorts_, variables_, {"ForAll", bound_List, body_}] := With[{read = {First[#], derivationSort[table, Last[#]]} & /@ bound},
+clauseOf[table_, sorts_, variables_, {"ForAll", bound_List, body_}] := With[{read = boundSorts[table, body, bound]},
 	clauseOf[table, Join[sorts, Association[Rule @@@ read]], Join[variables, read], body]
 ]
 clauseOf[_, _, variables_, {"False"}] := {variables, {}}
 clauseOf[table_, sorts_, variables_, {"Or", literals_List}] := {variables, formulaReading[table, sorts, #] & /@ literals}
 clauseOf[table_, sorts_, variables_, literal_] := {variables, {formulaReading[table, sorts, literal]}}
 
-(* $int is ℕ: the problems are an environment's statements, whose numbers in TFA are the naturals *)
+(* $int is ℕ where nothing says it is ℤ: the problems print both as $int, a quantifier over ℕ with a guard *)
 derivationSort[_, "$int"] := $naturalSort
 derivationSort[table_, word_String] /; KeyExistsQ[table["Sorts"], word] := table["Sorts"][word]
 derivationSort[_, type_] := unreadable["`1` is no sort of the problem.", {Short[type]}]
 
-formulaReading[table_, sorts_, {quantifier : "ForAll" | "Exists", bound_List, body_}] := With[{read = {First[#], derivationSort[table, Last[#]]} & /@ bound},
+(* a variable or Skolem constant of $int is an integer where the formulas give it a place of ℤ: an argument of a symbol of
+   the problem whose domain there is ℤ, or a side of an equation whose other side is a symbol's value of ℤ. A place of
+   ℤ that the prover's arithmetic fills, as $sum(X, 1) in it, says nothing of X, which the problems print so where a
+   natural number stands for an integer, "integerOfNatural"[k + 1] *)
+derivationPlaceSort[table_, formulas_, atom_, "$int"] := If[integerPlaceQ[table, formulas, atom], $integerSort, $naturalSort]
+derivationPlaceSort[table_, _, _, type_] := derivationSort[table, type]
+
+integerPlaceQ[table_, formulas_, atom_] := Or[
+	! FreeQ[formulas, {"Apply" | "Atom", word_String, arguments_List} /; integerArgumentQ[table, word, arguments, atom]],
+	! FreeQ[formulas, {"Equal", atom, other_} /; integerValueQ[table, other]],
+	! FreeQ[formulas, {"Equal", other_, atom} /; integerValueQ[table, other]]
+]
+
+integerArgumentQ[table_, word_, arguments_, atom_] := With[{symbol = Lookup[Join[table["Symbols"], Lookup[table, "Functions", <||>]], word, None]},
+	AssociationQ[symbol] && Length[symbol["Domains"]] === Length[arguments] && MemberQ[Transpose[{arguments, symbol["Domains"]}], {atom, $integerSort}]
+]
+
+integerValueQ[table_, {"Apply", word_String, _List}] := MatchQ[Lookup[table["Symbols"], word, None], KeyValuePattern["Range" -> $integerSort]]
+integerValueQ[_, _] := False
+
+(* the variables of a quantifier, each {variable, sort} by its places in the body *)
+boundSorts[table_, body_, bound_List] := Function[variable, {First[variable], derivationPlaceSort[table, body, {"Variable", First[variable]}, Last[variable]]}] /@ bound
+
+formulaReading[table_, sorts_, {quantifier : "ForAll" | "Exists", bound_List, body_}] := With[{read = boundSorts[table, body, bound]},
 	Fold[
 		Function[{formula, variable}, {quantifier, First[variable], Last[variable], formula}],
 		formulaReading[table, Join[sorts, Association[Rule @@@ read]], body],
@@ -646,7 +679,7 @@ formulaReading[table_, sorts_, {"Atom", "$less", {left_, right_}}] := derivation
 formulaReading[table_, sorts_, {"Atom", "$lesseq", {left_, right_}}] := derivationComparison[table, sorts, "LessEqual", left, right]
 formulaReading[table_, sorts_, {"Atom", "$greater", {left_, right_}}] := derivationComparison[table, sorts, "Less", right, left]
 formulaReading[table_, sorts_, {"Atom", "$greatereq", {left_, right_}}] := derivationComparison[table, sorts, "LessEqual", right, left]
-formulaReading[table_, sorts_, {"Equal", left_, right_}] := With[{sort = derivationTermSort[table, sorts, left]},
+formulaReading[table_, sorts_, {"Equal", left_, right_}] := With[{sort = equationSort[table, sorts, left, right]},
 	If[ sort === $naturalSort,
 		derivationComparison[table, sorts, "Equal", left, right],
 		{"Equal", sort, derivationTerm[table, sorts, left, sort], derivationTerm[table, sorts, right, sort]}
@@ -660,8 +693,21 @@ formulaReading[table_, sorts_, {"Atom", word_String, arguments_List}] := With[{s
 ]
 formulaReading[_, _, formula_] := unreadable["`1` is no formula of the problem.", {Short[formula]}]
 
-derivationComparison[table_, sorts_, relation_String, left_, right_] :=
+(* the sort of an equation: ℤ where a side is of ℤ, the other side then read as an integer too, else its left side's *)
+equationSort[table_, sorts_, left_, right_] := With[{sides = {derivationTermSort[table, sorts, left], derivationTermSort[table, sorts, right]}},
+	If[MemberQ[sides, $integerSort], $integerSort, First[sides]]
+]
+
+(* a comparison of terms of ℕ as naturalComparison normalizes it; one with a side of ℤ as the integers' relation *)
+derivationComparison[table_, sorts_, relation_String, left_, right_] := If[
+	equationSort[table, sorts, left, right] === $integerSort,
+	integerComparison[relation, integerReading[table, sorts, left], integerReading[table, sorts, right]],
 	naturalComparison[relation, integerExpression[table, sorts, left], integerExpression[table, sorts, right]]
+]
+
+integerComparison["Equal", left_, right_] := {"Equal", $integerSort, left, right}
+integerComparison["Less", left_, right_] := {"Atom", $integerLess, {left, right}}
+integerComparison["LessEqual", left_, right_] := {"Atom", $integerLessEqual, {left, right}}
 
 (* a term of ℕ reads as the polynomial it is, P or, where it has negative terms N, Subtract[P, N]: the prover's integer,
    when it is at least 0, and in every literal one term of ℕ for one polynomial *)
@@ -669,7 +715,37 @@ derivationTerm[table_, sorts_, term_, sort_] /; sort === $naturalSort := Replace
 	{positive_, {"Literal", 0}} :> positive,
 	{positive_, negative_} :> {"Apply", $naturalSubtraction, {positive, negative}}
 }]
+derivationTerm[table_, sorts_, term_, sort_] /; sort === $integerSort := integerReading[table, sorts, term]
 derivationTerm[table_, sorts_, term_, sort_] := atomReading[table, sorts, term, sort]
+
+(* a term at ℤ: a term of ℕ with no subtraction and no negative number, as $sum(X, 1) of a variable X of ℕ, is that
+   natural number as an integer, "integerOfNatural" of its polynomial, as the problems print "integerOfNatural"[k + 1];
+   the prover's operations otherwise the integers', a negative number the negation of its absolute value, and an atom
+   of ℤ itself *)
+integerReading[_, _, {"Integer", n_Integer}] /; n < 0 := {"Apply", $integerNegation, {{"Apply", $integerOfNatural, {{"Literal", -n}}}}}
+integerReading[table_, sorts_, term_] /; naturalOperationsQ[term] && derivationTermSort[table, sorts, term] === $naturalSort :=
+	{"Apply", $integerOfNatural, {derivationTerm[table, sorts, term, $naturalSort]}}
+integerReading[table_, sorts_, {"Apply", operation : "$sum" | "$difference" | "$product", {left_, right_}}] :=
+	{"Apply", $integerOperations[operation], {integerReading[table, sorts, left], integerReading[table, sorts, right]}}
+integerReading[table_, sorts_, {"Apply", "$uminus", {argument_}}] := {"Apply", $integerNegation, {integerReading[table, sorts, argument]}}
+integerReading[table_, sorts_, term_] := atomReading[table, sorts, term, $integerSort]
+
+naturalOperationsQ[term_] := FreeQ[term, {"Apply", "$difference" | "$uminus", _List} | {"Integer", _Integer?Negative}]
+
+$integerOfNatural = <|"Name" -> HoldComplete["integerOfNatural"], "TypeArguments" -> {}, "Domains" -> {$naturalSort}, "Range" -> $integerSort|>
+
+$integerNegation = <|"Name" -> HoldComplete["integerNegation"], "TypeArguments" -> {}, "Domains" -> {$integerSort}, "Range" -> $integerSort|>
+
+$integerOperations = Association[Function[pair, First[pair] -> <|
+	"Name" -> HoldComplete @@ {Last[pair]},
+	"TypeArguments" -> {},
+	"Domains" -> {$integerSort, $integerSort},
+	"Range" -> $integerSort
+|>] /@ {{"$sum", "integerAddition"}, {"$difference", "integerSubtraction"}, {"$product", "integerMultiplication"}}]
+
+$integerLess = <|"Name" -> HoldComplete["integerLess"], "TypeArguments" -> {}, "Domains" -> {$integerSort, $integerSort}, "Range" -> "Prop"|>
+
+$integerLessEqual = <|"Name" -> HoldComplete["integerLessEqual"], "TypeArguments" -> {}, "Domains" -> {$integerSort, $integerSort}, "Range" -> "Prop"|>
 
 integerExpression[table_, sorts_, {"Apply", "$sum", {a_, b_}}] := {"Sum", integerExpression[table, sorts, a], integerExpression[table, sorts, b]}
 integerExpression[table_, sorts_, {"Apply", "$difference", {a_, b_}}] := {"Difference", integerExpression[table, sorts, a], integerExpression[table, sorts, b]}
@@ -705,7 +781,8 @@ problemSymbol[table_, word_String] := Replace[
 
 derivationTermSort[_, sorts_, {"Variable", variable_String}] := Replace[Lookup[sorts, variable, None], None :> unreadable["The variable `1` is not bound.", {variable}]]
 derivationTermSort[_, _, {"Integer", _Integer}] := $naturalSort
-derivationTermSort[_, _, {"Apply", "$sum" | "$difference" | "$product" | "$uminus", _List}] := $naturalSort
+derivationTermSort[table_, sorts_, {"Apply", "$sum" | "$difference" | "$product" | "$uminus", arguments_List}] :=
+	If[AnyTrue[arguments, derivationTermSort[table, sorts, #] === $integerSort &], $integerSort, $naturalSort]
 derivationTermSort[table_, _, {"Apply", word_String, {}}] /; KeyExistsQ[Lookup[table, "Constants", <||>], word] := table["Constants"][word]
 derivationTermSort[table_, _, {"Apply", word_String, {}}] /; ! KeyExistsQ[table["Symbols"], word] && StringMatchQ[word, "n_" ~~ DigitCharacter ..] := $naturalSort
 derivationTermSort[table_, _, {"Apply", word_String, _List}] := Replace[problemSymbol[table, word]["Range"], "Prop" :> unreadable["`1` is a predicate, not a term.", {word}]]

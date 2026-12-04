@@ -143,22 +143,23 @@ renamedApart[{variables_List, literals_List}, k_Integer] := With[
 	}
 ]
 
-(* the parent's literals and its proof at the terms substitution gives its variables, read in the problem's words;
-   step holds the table, the conclusion's variables and their sorts, and the types of all the parents' variables *)
+(* the parent's literals and its proof at the terms substitution gives its variables, each read at the sort the
+   parent's clause reads that variable at, in the problem's words; step holds the table, the conclusion's variables and
+   their sorts, and the types of all the parents' variables *)
 parentInstance[environment_, step_Association, {formula_, proof_}, {renamed_List, _}, substitution_] := With[
-	{
-		clause = readClause[step["Table"], formula],
-		terms = Function[variable, derivationTerm[
-			step["Table"],
-			step["Sorts"],
-			instanceTerm[step, substitution, First[variable]],
-			derivationSort[step["Table"], Last[variable]]
-		]] /@ renamed
-	},
-	{
-		readProposition[environment, #] & /@ (Last[clause] /. Dispatch[MapThread[Rule, {{"Variable", First[#]} & /@ First[clause], terms}]]),
-		If[terms === {}, proof, makeApplication[proof, readTerm[environment, #] & /@ terms]]
-	}
+	{clause = readClause[step["Table"], formula]},
+	With[
+		{
+			terms = MapThread[
+				Function[{variable, read}, derivationTerm[step["Table"], step["Sorts"], instanceTerm[step, substitution, First[variable]], Last[read]]],
+				{renamed, First[clause]}
+			]
+		},
+		{
+			readProposition[environment, #] & /@ (Last[clause] /. Dispatch[MapThread[Rule, {{"Variable", First[#]} & /@ First[clause], terms}]]),
+			If[terms === {}, proof, makeApplication[proof, readTerm[environment, #] & /@ terms]]
+		}
+	]
 ]
 
 (* the term in the conclusion's variables that substitution gives a parent's variable, each variable it leaves open
@@ -316,7 +317,7 @@ stepProof[environment_, table_, records_, record_, proved_] /; Lookup[record, "P
 		Replace[derivationStepProof[environment, table, record["Formula"], parents], _Failure -> None],
 		None :> If[ MatchQ[parents, {_}],
 			Replace[catchKernelFailure[formulaClauseProof[environment, table, First[parents], record["Formula"]]], _Failure -> None],
-			None
+			Replace[catchKernelFailure[formulasClauseProof[environment, table, parents, record["Formula"]]], _Failure -> None]
 		]
 	]
 ]
@@ -358,7 +359,7 @@ formulaClauseProof[environment_, table_, {parent_, proof_}, formula_] := Module[
 			table,
 			step["Sorts"],
 			instanceTerm[step, substitution, First[binder]],
-			derivationSort[table, Last[binder]]
+			derivationPlaceSort[table, parent, {"Variable", First[binder]}, Last[binder]]
 		]]}] /@ binders];
 		ids = Table[freshFreeVariable[], Length[literals]];
 		Replace[
@@ -375,6 +376,77 @@ formulaClauseProof[environment_, table_, {parent_, proof_}, formula_] := Module[
 			}
 		]
 	]
+]
+
+(* the clause formula, closed over its variables, from several parents, first-order formulas each with a proof of its
+   proposition, as a theory normalization gives it from a clause and the definitions it unfolds: each universal variable
+   of a parent takes every term under which an atom of that parent is an atom of the clause or a ground atom of another
+   parent, which unification finds with the clause's variables held fixed, as a definition unfolds at each of its uses,
+   and the tableau of the parents and the negations of the clause's literals closes *)
+formulasClauseProof[environment_, table_, parents_List, formula_] := Module[
+	{read, literals, sorts, targets, instances, ids},
+	read = readClause[table, formula];
+	literals = readProposition[environment, #] & /@ Last[read];
+	sorts = Association[Rule @@@ First[read]];
+	targets = instanceTargets[First /@ parents, formulaAtoms[formula] /. {"Variable", variable_String} :> {"Frozen", variable}];
+	instances = Merge[parentFormulaInstances[environment, table, sorts, First[#], targets, Identity] & /@ parents, Composition[DeleteDuplicates, Catenate]];
+	ids = Table[freshFreeVariable[], Length[literals]];
+	Replace[
+		formulaRefutation[
+			Join[
+				Catenate[MapThread[negatedConclusionFacts, {literals, freeVariable /@ ids}]],
+				Function[parent, {readProposition[environment, thrownFailure[derivationFormula[table, First[parent]]]], Last[parent]}] /@ parents
+			],
+			instances
+		],
+		{
+			None -> None,
+			refutation_ :> closedClauseProof[environment, read, If[literals === {}, refutation, clauseByContradiction[literals, ids, refutation]]]
+		}
+	]
+]
+
+(* the ground atoms the parents' atoms unify with: the targets, and all of a parent's atoms at each substitution that
+   unifies one of them with a ground atom found so far, those it makes ground, as a definition's other side at the
+   instance its one side takes, which another definition's atom then unifies with; three rounds at most *)
+instanceTargets[parents_List, targets_List] := FixedPoint[
+	Function[found, Union[found, Catenate[Function[parent, groundInstances[parent, found]] /@ parents]]],
+	Union[targets, Select[Catenate[formulaAtoms /@ parents], FreeQ[#, {"Variable", _}] &]],
+	3
+]
+
+groundInstances[parent_, targets_List] := With[{atoms = formulaAtoms[parent]},
+	Select[
+		Catenate[Function[unifier, substitutedTerm[#, unifier] & /@ atoms] /@ Catenate[Catenate[Outer[literalUnifiers[#1, #2, <||>] &, atoms, targets, 1]]]],
+		FreeQ[#, {"Variable", _}] &
+	]
+]
+
+(* <|binder -> {term, ...}|>: the terms each universal variable of a parent takes where an atom of the parent unifies
+   with a target, each read at the sort the parent's reading gives the variable and given to transform; a term
+   unification leaves a variable of the parent in, or that does not read at that sort, is none *)
+parentFormulaInstances[environment_, table_, sorts_, parent_, targets_List, transform_] := With[
+	{
+		binders = Catenate[Cases[{parent}, {"ForAll" | "Exists", bound_List, _} :> bound, Infinity]],
+		unifiers = Catenate[Catenate[Outer[literalUnifiers[#1, #2, <||>] &, formulaAtoms[parent], targets, 1]]]
+	},
+	Association[Function[binder, variableBinder[First[binder]] -> DeleteDuplicates[Cases[
+		Function[unifier, With[{term = substitutedTerm[{"Variable", First[binder]}, unifier]},
+			If[ FreeQ[term, {"Variable", _}],
+				Replace[
+					catchKernelFailure[readTerm[environment, derivationTerm[
+						table,
+						sorts,
+						term /. {"Frozen", name_String} :> {"Variable", name},
+						derivationPlaceSort[table, parent, {"Variable", First[binder]}, Last[binder]]
+					]]],
+					read : Except[_Failure] :> transform[read]
+				],
+				None
+			]
+		]] /@ unifiers,
+		Except[None | _Failure]
+	]]] /@ binders]
 ]
 
 (* the atoms of a formula of the derivation, its predicates applied and its equations *)
@@ -517,11 +589,11 @@ tableauStep[facts_, {proposition_, proof_}, rest_, instances_] := With[{continue
 	}]
 ]
 
-(* the terms a universal's variable, its binder HoldComplete[name], takes: those instances gives its name, and a witness
-   that a binder of instances stands for as {"Witness", binder} *)
-instanceTerms[instances_, binder_HoldComplete] := DeleteCases[
-	Replace[Lookup[instances, Key[binder], {}], {"Witness", witness_HoldComplete} :> Lookup[instances, Key[{"Witness", witness}], None], {1}],
-	None
+(* the terms a universal's variable, its binder HoldComplete[name], takes: those instances gives its name, a witness
+   that a binder of instances stands for as {"Witness", binder}, in them too, and none whose witness is not found yet;
+   the witnesses found are rules with evaluated values, since a term's application holds what is spliced into it *)
+instanceTerms[instances_, binder_HoldComplete] := With[{witnesses = Normal[KeySelect[instances, MatchQ[{"Witness", _HoldComplete}]]]},
+	Select[ReplaceAll[witnesses] /@ Lookup[instances, Key[binder], {}], FreeQ[#, {"Witness", _HoldComplete}] &]
 ]
 instanceTerms[_, _] := {}
 
@@ -635,23 +707,29 @@ quantifiedBinders[_] := {}
 
 (* refutation with the Skolemization record eliminated, its assumption the free variable assumption: abstracted over
    the step's formula and its Skolem constants, the refutation proves the universal c1, ... (formula => False), which
-   the tableau instantiates, with the step's one parent, at the parent's witnesses, each constant at the witness of the
-   variable that the step binds to it; a step that introduces anything else, a Skolem function, is not eliminated *)
+   the tableau instantiates, with the step's first parent, at that parent's witnesses, each constant at the witness of
+   the variable that the step binds to it, and with the step's other parents, the definitions it unfolds; a step that
+   introduces anything else, a Skolem function, is not eliminated *)
 skolemElimination[environment_, table_, records_, proofs_, refutation_, record_, assumption_] := Module[
-	{constants, parent, formula, universal},
+	{constants, parent, others, formula, universal, witnesses, targets},
 	constants = Cases[
 		Normal[Lookup[record, "Bindings", <||>]],
 		(variable_String -> {"Apply", word_String, {}}) /; KeyExistsQ[Lookup[table, "Constants", <||>], word] :> {variable, word}
 	];
-	If[ Sort[Last /@ constants] =!= Sort[record["NewSymbols"]] || Length[Lookup[record, "Parents", {}]] =!= 1,
-		kernelFailure["Unproved", "The Skolemization `1` introduces symbols that are no constants bound to variables of one parent.", {record["Name"]}]
+	If[ Sort[Last /@ constants] =!= Sort[record["NewSymbols"]] || Lookup[record, "Parents", {}] === {},
+		kernelFailure["Unproved", "The Skolemization `1` introduces symbols that are no constants bound to variables of its first parent.", {record["Name"]}]
 	];
 	parent = First[record["Parents"]];
+	(* the other parents, as the definitions the prover unfolds while it Skolemizes, are facts of the tableau at the
+	   terms their atoms unify with, a Skolem constant in them the witness it is bound to *)
+	others = Rest[record["Parents"]];
 	formula = thrownFailure[derivationFormula[table, record["Formula"]]];
 	universal = readProposition[environment, Fold[{"ForAll", Last[#2], table["Constants"][Last[#2]], #1} &, {"Implies", formula, {"False"}}, Reverse[constants]]];
+	witnesses = Function[constant, freeVariable[constantIdentifier[environment, Last[constant]]] -> {"Witness", variableBinder[First[constant]]}] /@ constants;
+	targets = instanceTargets[records[#]["Formula"] & /@ others, formulaAtoms[record["Formula"]]];
 	Replace[
 		formulaRefutation[
-			{
+			Join[{
 				{readProposition[environment, thrownFailure[derivationFormula[table, records[parent]["Formula"]]]], proofs[parent]},
 				{universal, Fold[
 					Function[{proof, constant}, Construct[
@@ -664,8 +742,14 @@ skolemElimination[environment_, table_, records_, proofs_, refutation_, record_,
 					Construct[lambdaAbstraction, HoldComplete["s"], readProposition[environment, formula], abstractFreeVariable[refutation, assumption], "Explicit"],
 					Reverse[MapThread[List, {Last /@ constants, binderDomains[universal, Length[constants]]}]]
 				]}
-			},
-			Association[Function[constant, variableBinder[Last[constant]] -> {{"Witness", variableBinder[First[constant]]}}] /@ constants]
+			}, Function[other, {readProposition[environment, thrownFailure[derivationFormula[table, records[other]["Formula"]]]], proofs[other]}] /@ others],
+			Join[
+				Merge[
+					parentFormulaInstances[environment, table, <||>, records[#]["Formula"], targets, ReplaceAll[witnesses]] & /@ others,
+					Composition[DeleteDuplicates, Catenate]
+				],
+				Association[Function[constant, variableBinder[Last[constant]] -> {{"Witness", variableBinder[First[constant]]}}] /@ constants]
+			]
 		],
 		None :> kernelFailure["Unproved", "The Skolemization `1` does not follow from `2` at the witnesses its bindings name.", {record["Name"], parent}]
 	]

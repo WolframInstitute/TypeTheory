@@ -244,7 +244,7 @@ the Prelude's truncated `Subtract[P, N]`, its atoms in canonical order so that o
 (`derivationClause` in `Proofs/TPTP.wl`, with `derivationTable` for the Skolem constants, which read as variables, and
 the Skolem functions and predicates, which read as variables applied to their arguments).
 Where the prover's integer is negative the reading is 0, so a step whose truth depends on it fails in the kernel, never
-silently; a problem of integers would read over ℤ by the same rule with a checker for ℤ.
+silently. A problem of integers reads over ℤ where its symbols say so (below, "Over the integers").
 `certificateLemmaProof` proves a lemma clause from its certificate this way: ATP's power_monotone lemma, with
 `Subtract[sk_Y, sk_X]` in an argument, checks. The arithmetic steps carry their certificate: integer multipliers, one per parent literal, and the
 constant they give. The checker of given multipliers, `ringContradictionCertificate` for ℕ (3179f91) and
@@ -325,6 +325,26 @@ saturation blocked, and refuses the same proof with its conjecture forged.
 
 `scripts/replay_tstp.wls LIBRARY THEOREM FILE [PREMISE ...]` runs the same re-proof on a TSTP file for a library
 theorem, for a prover's gate: it prints `proved` or `not proved` with the step that is not, and exits 0 or 1.
+
+**Over the integers.** `$int` read as ℕ everywhere refused ATP's proof of evenAddition (THVMLink 0.2.8): its Skolem
+constants and variables are arguments of `evenQ` and `integerMod`, whose domains are ℤ. `derivationPlaceSort` now reads
+an atom at `$int` as ℤ where a symbol of the problem takes ℤ at its place, or an equation sets it equal to a term of
+range ℤ, and as ℕ elsewhere. A term at ℤ maps `$sum`, `$difference`, `$product` and `$uminus` to the integers'
+operations, a negative literal to the negation of its `integerOfNatural`, and a subterm with no difference that reads
+over ℕ to its `integerOfNatural`; a comparison with a side of ℤ is `integerLess`, `integerLessEqual` or an equation in
+ℤ. Two steps of that proof needed more than the reading:
+- The Skolemization `tv4` names three parents, the negated conjecture and the definitions of `evenQ` and
+  `integerDivisible` that the prover unfolded while it Skolemized. `skolemElimination` takes the others as facts of
+  its tableau, their universals instantiated at the ground terms their atoms unify with, found to a fixed point from the
+  step's atoms (`instanceTargets`), each Skolem constant in them standing for the witness its binding names. The
+  witnesses inside a compound term, as `sk_X0 + sk_X1`, are substituted as evaluated rules, since a core application
+  holds whatever a rule splices into it.
+- The normalization `tv8` follows from two parents, an instance of integerDivisibleAddition and the definition of
+  `integerDivisible`, which no unification of literals proves. `formulasClauseProof` refutes the negated step with the
+  readings of all the parents, their universals instantiated the same way.
+
+The proof of evenAddition, 17 records, then checks in 0.7 s on a Prime worker (`Tests/Proofs/Fixtures/EvenAddition.tstp`,
+with a forged sum refused in `FindProof.wlt`).
 
 ### Where it runs
 
