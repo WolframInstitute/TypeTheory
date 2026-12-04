@@ -177,7 +177,10 @@ it, with the premises selected for it:
   equational route does not prove (`"NoEquationalProof"`, `"NoEquationalHypotheses"`, or a named premise that is no
   equation) takes this route next, each prover with the whole `TimeConstraint`. A shared budget would leave nothing
   here exactly where the equational prover ran out its time. Where the goal is no first-order formula, the equational
-  failure stands.
+  failure stands. With the fallback (818799c, the same bundle, 30 s a route, 32 premises) all six reach the clausal
+  prover with their hypotheses, and it proves none: `"Timeout"` for the two uniqueness theorems and Euclid's lemma,
+  `"GaveUp"` for the cancellation by a prime and the two bridges between remainders and divisibility. The misses are
+  now the prover's, on the TFA problems as sent, which went to ATP.
 - **Arithmetic and higher order.** The TFA route is the one above. THF waits for a reason to send higher-order
   goals, and comes back by the step re-proof below.
 
