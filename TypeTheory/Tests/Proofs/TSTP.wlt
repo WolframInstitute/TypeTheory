@@ -117,20 +117,28 @@ tff(l1, plain, ($less(a, 0) | a = b), introduced(tautology, [arithmetic_lemma, c
 	TestID -> "TSTP-TypesAndProducts"
 ]
 
-(* a square (ATP's lemma of integerSquareNonnegative), the whole certificates identity and complementary, and the steps
-   antisymmetry and congruence *)
+(* a square (ATP's lemma of integerSquareNonnegative), the whole certificates identity and complementary, the steps
+   antisymmetry and congruence, and ATP's lemma of bound_congruence, whose equation solves sk_X = 0 *)
 VerificationTest[
 	Lookup[WolframInstitute`TypeTheory`PackageScope`tstpDerivation["
 tff(tv4, plain, (~ $less($product(sk_X0, sk_X0), 0) | ~ $less(sk_X0, 0)), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h1:1], 1), square(s1, $fot(sk_X0)), sum([c1:1, s1:1], -1)])])).
 tff(l2, plain, ($sum(a, b) = $sum(b, a)), introduced(tautology, [arithmetic_lemma, certificate([identity(h1)])])).
 tff(l3, plain, ($less(a, b) | ~ $less(a, b)), introduced(tautology, [arithmetic_lemma, certificate([complementary(h1, h2)])])).
 tff(l4, plain, (q(a) | ~ $less(a, 0) | $less(a, 1) | a != b | ~ q(b)), introduced(tautology, [arithmetic_lemma, certificate([antisymmetry(e1, h2, h3), congruence(e2, h4, h5), sum([e1:1], 0)])])).
+tff(tv3, plain, ($less(sk_X, 0) | ~ $less(sk_X, 1) | ~ p(f(0)) | p(f(sk_X))), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h2:1], 1), antisymmetry(a1, h1, c1), equation(e1, [a1:1], 1, $fot(sk_X), $fot(0)), congruence(g1, e1, h4), complementary(h3, g1)])])).
 "], "Certificate"],
 	{
 		{{"Cut", "c1", {{"h1", 1}}, 1}, {"Square", "s1", {"Apply", "sk_X0", {}}}, {"Sum", {{"c1", 1}, {"s1", 1}}, -1}},
 		{{"Identity", "h1"}},
 		{{"Complementary", "h1", "h2"}},
-		{{"Antisymmetry", "e1", "h2", "h3"}, {"Congruence", "e2", "h4", "h5"}, {"Sum", {{"e1", 1}}, 0}}
+		{{"Antisymmetry", "e1", "h2", "h3"}, {"Congruence", "e2", "h4", "h5"}, {"Sum", {{"e1", 1}}, 0}},
+		{
+			{"Cut", "c1", {{"h2", 1}}, 1},
+			{"Antisymmetry", "a1", "h1", "c1"},
+			{"Equation", "e1", {{"a1", 1}}, 1, {"Apply", "sk_X", {}}, {"Integer", 0}},
+			{"Congruence", "g1", "e1", "h4"},
+			{"Complementary", "h3", "g1"}
+		}
 	},
 	TestID -> "TSTP-SquaresAndWholeCertificates"
 ]
