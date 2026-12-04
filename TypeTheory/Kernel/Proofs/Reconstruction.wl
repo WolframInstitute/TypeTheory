@@ -10,8 +10,8 @@ closed over theirs, in three parts:
 - Instances. Each parent's variables, renamed apart, get the terms under which every literal of the parent is a
   literal of the conclusion, whose variables are held fixed, or the complement of a literal of another parent: the
   unification of the prover's terms finds them, an equation unified either way round. This covers resolution,
-  factoring and instantiation without reading their rules. A variable that nothing fixes takes 0 in ℕ, or a variable
-  of the conclusion of its sort.
+  factoring and instantiation without reading their rules. A literal that unifies with nothing is left to the case
+  analysis, and a variable that nothing fixes takes 0 in ℕ, or a variable of the conclusion of its sort.
 - Reading. The parents and the conclusion read in the problem's words (derivationClause, Proofs/TPTP.wl), each
   parent's proof applied to the readings of its terms, and each literal of an instance the parent's literal with
   those readings in place of its variables.
@@ -19,11 +19,19 @@ closed over theirs, in three parts:
   literal is a fact, and the parents' instances, taken apart case by case, end every case in a literal that
   contradicts a fact: its negation, an equation reversed, or, for comparisons and equations of ℕ, two facts whose
   sum or combination is a contradiction (the complementary certificates of Proofs/Ring.wl), which absorbs a
-  difference in how the prover's arithmetic is normalized at the top of a literal.
+  difference in how the prover's arithmetic is normalized at the top of a literal, or one comparison that is false
+  alone, 1 < 0, which a normalization drops. Inside an argument, a literal takes the atoms of the facts whose
+  arguments of ℕ have the same normal forms as its own (alignedProposition, Proofs/Ring.wl): an instance at 1 reads
+  x * 1 where the prover's conclusion reads x.
 
 A step whose reading changes the prover's arithmetic inside an argument, or that needs a theory (a normalization, an
 instantiation of a variable of ℕ by an integer that may be negative), gives None: nothing is assumed in its place.
-Nothing here is trusted: the kernel checks every proof where it is used.
+
+refutationProof composes the steps into the proof of False from the derivation's step $false: each step it depends
+on, in the derivation's order, an arithmetic lemma by its certificate, a trichotomy a < b || a == b || b < a by the
+antisymmetry of the negated comparisons, any other inference by derivationStepProof from its parents; the steps that
+the calculus does not re-prove one by one, the clauses of the premises and of the Skolemized negated conjecture, come
+with their proofs. Nothing here is trusted: the kernel checks every proof where it is used.
 *)
 
 
@@ -33,6 +41,7 @@ Nothing here is trusted: the kernel checks every proof where it is used.
 
 PackageScoped[clauseEntailment]
 PackageScoped[derivationStepProof]
+PackageScoped[refutationProof]
 
 
 (* ::Section:: *)
@@ -47,6 +56,12 @@ derivationStepProof::usage = "derivationStepProof[environment, table, formula, {
 \"Proof\" -> proof|>, the clause formula of a derivation closed over its variables and its proof from the parents' clauses, each formula \
 with a proof of its closed proposition, by instances that unification finds and case analysis; or None where the step does not follow so, \
 or a Failure \"Unreadable\"."
+
+refutationProof::usage = "refutationProof[environment, table, derivation, <|name -> proof, ...|>] gives <|\"Proposition\" -> False, \
+\"Proof\" -> proof|>, the proof of False from the derivation's step $false, each step it depends on proved again from its parents: an \
+arithmetic lemma by its certificate, a trichotomy by antisymmetry, another inference by derivationStepProof, and each step the association \
+names by the proof it gives, of the step's clause closed over its variables; or a Failure \"Unproved\" that names the first step that does \
+not follow."
 
 
 (* ::Section:: *)
@@ -140,20 +155,80 @@ thrownFailure[value_] := value
 
 
 (* ::Subsection:: *)
+(*Refutations*)
+
+
+refutationProof[environment_, table_Association, derivation_List, leaves_Association] := catchKernelFailure[Module[
+	{records, last, needed, proofs},
+	records = Association[Function[record, record["Name"] -> record] /@ Select[derivation, KeyExistsQ[#, "Formula"] && #["Role"] =!= "type" &]];
+	last = Replace[SelectFirst[Values[records], #["Formula"] === {"False"} &], _Missing :> kernelFailure["Unproved", "The derivation has no step $false.", {}]];
+	needed = neededSteps[records, leaves, last["Name"]];
+	proofs = Fold[
+		Function[{proved, name}, Append[proved, name -> provedStep[environment, table, records, records[name], proved]]],
+		leaves,
+		Select[Keys[records], MemberQ[needed, #] && ! KeyExistsQ[leaves, #] &]
+	];
+	<|"Proposition" -> constantReference[HoldComplete[False], {}], "Proof" -> proofs[last["Name"]]|>
+]]
+
+(* the names of the steps the step last depends on, through the parents of each step that is no leaf *)
+neededSteps[records_Association, leaves_Association, last_String] := FixedPoint[
+	Function[names, Union[names, Catenate[Function[name, If[KeyExistsQ[leaves, name], {}, Lookup[Lookup[records, name, <||>], "Parents", {}]]] /@ names]]],
+	{last}
+]
+
+(* the proof of a step's clause, closed over its variables, from the proofs of the steps before it *)
+provedStep[environment_, table_, records_, record_Association, proved_Association] := With[
+	{missing = Select[Lookup[record, "Parents", {}], ! KeyExistsQ[proved, #] &]},
+	If[ missing =!= {},
+		kernelFailure["Unproved", "The step `1` cites `2`, which is no step proved before it.", {record["Name"], First[missing]}],
+		Replace[stepProof[environment, table, records, record, proved], {
+			step_Association :> step["Proof"],
+			_ :> kernelFailure["Unproved", "The step `1` does not follow from its parents.", {record["Name"]}]
+		}]
+	]
+]
+
+stepProof[environment_, table_, _, record_, _] /; KeyExistsQ[record, "Certificate"] :=
+	certificateLemmaProof[environment, table, record["Formula"], record["Certificate"]]
+stepProof[environment_, table_, _, record_, _] /; Lookup[record, "Rule", None] === "trichotomy" := trichotomyProof[environment, table, record["Formula"]]
+stepProof[environment_, table_, records_, record_, proved_] /; Lookup[record, "Parents", {}] =!= {} := Replace[
+	derivationStepProof[environment, table, record["Formula"], Function[parent, {Lookup[Lookup[records, parent, <||>], "Formula", None], proved[parent]}] /@ record["Parents"]],
+	_Failure -> None
+]
+stepProof[___] := None
+
+(* a < b || a == b || b < a, its literals in any order and either way round: the negations of the two comparisons give
+   an equation by antisymmetry, which the negation of the third contradicts *)
+trichotomyProof[environment_, table_, formula_] := FirstCase[
+	Permutations[{"h1", "h2", "h3"}],
+	{first_, second_, third_} :> With[
+		{proof = certificateLemmaProof[environment, table, formula, {{"Antisymmetry", "a1", first, second}, {"Complementary", "a1", third}}]},
+		proof /; AssociationQ[proof]
+	],
+	None
+]
+
+
+(* ::Subsection:: *)
 (*Instances*)
 
 
 (* a substitution under which each {k, literal} of the parents is a literal of the conclusion or the complement of a
-   literal of another parent, found by unification, the first that the search meets, or None *)
-assignedSubstitution[items_List, conclusion_List] := assignedSubstitution[items, items, conclusion, <||>]
+   literal of another parent, found by unification, the first that the search meets, or None; a literal that unifies
+   with none under any substitution, as 1 < 0 that a normalization drops, is left to the case analysis *)
+assignedSubstitution[items_List, conclusion_List] :=
+	assignedSubstitution[Select[items, literalCandidates[#, items, conclusion, <||>] =!= {} &], items, conclusion, <||>]
 assignedSubstitution[{}, _, _, substitution_] := substitution
-assignedSubstitution[{{k_, literal_}, rest___}, items_, conclusion_, substitution_] := FirstCase[
-	Join[
-		Catenate[literalUnifiers[literal, #, substitution] & /@ conclusion],
-		Catenate[literalUnifiers[literal, complementLiteral[Last[#]], substitution] & /@ Select[items, First[#] =!= k &]]
-	],
+assignedSubstitution[{item_, rest___}, items_, conclusion_, substitution_] := FirstCase[
+	literalCandidates[item, items, conclusion, substitution],
 	candidate_Association :> With[{found = assignedSubstitution[{rest}, items, conclusion, candidate]}, found /; found =!= None],
 	None
+]
+
+literalCandidates[{k_, literal_}, items_, conclusion_, substitution_] := Join[
+	Catenate[literalUnifiers[literal, #, substitution] & /@ conclusion],
+	Catenate[literalUnifiers[literal, complementLiteral[Last[#]], substitution] & /@ Select[items, First[#] =!= k &]]
 ]
 
 literalUnifiers[literal_, target_, substitution_] :=
@@ -227,7 +302,8 @@ equalitySymmetryProof[levels_, type_, a_, b_, proof_] := makeApplication[constan
 
 (* False from the facts and the clauses {{literal, ...}, proof}: a clause that holds a fact is dropped, the one with
    fewest literals that no fact contradicts is taken apart, and each case ends in a contradiction or goes on with its
-   literal as a fact *)
+   literal as a fact; the literal first takes the facts' atoms where its arguments of ℕ differ from theirs only by the
+   laws of the ring, as an instance at 1 gives x * 1 where the prover reads x *)
 clauseRefutation[facts_List, clauses_List] := With[
 	{remaining = Select[clauses, Function[clause, ! IntersectingQ[First[clause], First /@ facts]]]},
 	If[ remaining === {},
@@ -235,7 +311,9 @@ clauseRefutation[facts_List, clauses_List] := With[
 		With[{index = First[Ordering[Length[openLiterals[First[#], facts]] & /@ remaining, 1]]},
 			With[{chosen = First[Take[remaining, {index}]], others = Drop[remaining, {index}]},
 				clauseCases[First[chosen], Last[chosen], Function[{literal, proof},
-					Replace[literalConflict[{literal, proof}, facts], None :> clauseRefutation[Join[facts, factVariants[{literal, proof}]], others]]
+					With[{aligned = alignedProposition[literal, proof, First /@ facts]},
+						Replace[literalConflict[aligned, facts], None :> clauseRefutation[Join[facts, factVariants[aligned]], others]]
+					]
 				]]
 			]
 		]
@@ -277,11 +355,11 @@ literalConflict[{literal_, proof_}, facts_List] := Replace[
 	None :> arithmeticConflict[{literal, proof}, facts]
 ]
 
-(* two comparisons or equations of ℕ that contradict each other however each side is normalized: their sum, or the
-   combination of an equation and its negation *)
+(* a comparison or equation of ℕ false alone, 1 < 0, or two that contradict each other however each side is normalized:
+   their sum, or the combination of an equation and its negation *)
 arithmeticConflict[{literal_, proof_}, facts_List] := With[{fact = literalFact[literal, proof]},
 	If[ arithmeticFactQ[fact],
-		FirstCase[
+		Replace[ringCertificateContradiction[<|"h1" -> fact|>, {{"Sum", {{"h1", 1}}, 0}}], None :> FirstCase[
 			facts,
 			{other_, otherProof_} :> With[
 				{
@@ -295,7 +373,7 @@ arithmeticConflict[{literal_, proof_}, facts_List] := With[{fact = literalFact[l
 				contradiction /; contradiction =!= None
 			],
 			None
-		],
+		]],
 		None
 	]
 ]

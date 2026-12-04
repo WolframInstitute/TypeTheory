@@ -258,7 +258,30 @@ reads as `Subtract[P, N]`, from `L + N = P` and the cancellation of `N`. The ite
 its proposition with `L` as the hole. The prover reads atom arguments in the ring's normal form, so the rewritten
 `mod(mod(x, n) + y, n)` under `mod(x, n) = 0` is `mod(y, n)`, where the core term is `mod(0 + y, n)`: each argument
 that differs from the reading of the rewritten words is carried to it by its own ring equation. ATP's TFA samples
-(bound_congruence, solved_congruence, witness, with the Skolem function `sK0`) and two lemmas of divisibleAddition check.
+(bound_congruence, solved_congruence, witness, with the Skolem function `sK0`), two lemmas of divisibleAddition and the
+five of divisibleMultiple check.
+
+`refutationProof` (`Proofs/Reconstruction.wl`) composes the steps into the proof of False from the step `$false`. It
+proves each step that one depends on, in the derivation's order:
+- an arithmetic lemma by its certificate;
+- a trichotomy `a < b | a = b | b < a` by the antisymmetry of the negated comparisons, which the negated equation
+  contradicts;
+- any other inference (resolution, factoring, instantiation, a theory normalization) by `derivationStepProof` from its
+  parents' proofs.
+
+The leaves come with their proofs: the clauses of the premises and of the Skolemized negated conjecture, the steps that
+are re-proved from the original premises and not one by one. Two readings made the instantiations and normalizations
+of real proofs check:
+- A literal that unifies with nothing under any substitution, such as the `1 < 0` that a normalization drops, is left
+  to the case analysis, which refutes a comparison false alone.
+- An instance at 1 reads `x * 1` where the prover's conclusion reads `x`. Each literal therefore takes the facts' atoms
+  whose ℕ arguments have the same normal forms (`alignedProposition`, the same transport as a congruence's canonical
+  atoms).
+
+ATP's whole refutation of divisibleMultiple, 46 steps from 9 leaves, checks as one proof of False (Reconstruction.wlt
+runs in 41 s on a Prime worker). What
+remains is to prove the leaves themselves: clausify by propositional reasoning from the premise, skolemize by
+eliminating the existentials of the negated conjecture.
 
 ### Where it runs
 

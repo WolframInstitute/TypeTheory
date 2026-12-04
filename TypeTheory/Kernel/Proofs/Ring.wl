@@ -71,6 +71,7 @@ PackageScoped[certificateClauseProof]
 PackageScoped[clauseByContradiction]
 PackageScoped[clauseProposition]
 PackageScoped[literalFact]
+PackageScoped[alignedProposition]
 PackageScoped[ringEquationInequalities]
 PackageScoped[integerRingEquationProof]
 PackageScoped[integerRingAvailableQ]
@@ -114,6 +115,9 @@ or negates such a comparison or equation, is a fact of the certificate's arithme
 clauseByContradiction::usage = "clauseByContradiction[{l1, l2, ...}, {id1, id2, ...}, refutation] gives a proof of the clause l1 || (l2 || ...) \
 from a proof of False whose free variables id1, id2, ... are proofs of the negations of the literals, by double negation."
 clauseProposition::usage = "clauseProposition[{l1, l2, ...}] gives the disjunction l1 || (l2 || ...) of core propositions."
+alignedProposition::usage = "alignedProposition[proposition, proof, target] gives {aligned, alignedProof}: the proposition with each atom that target \
+does not hold replaced by the atom of the same head in target whose arguments of natural numbers have the same normal forms, and a proof of it from \
+the proof of the proposition, each argument carried along its ring equation; the proposition and its proof where no atom differs so."
 literalFact::usage = "literalFact[literal, proof] gives the fact of ringCertificateContradiction that a proof of the literal, a core proposition, \
 gives: {\"Less\", a, b, proof} for a < b of natural numbers, b <= a for not (a < b), {\"Unequal\", a, b, proof} for not (a == b), \
 {\"Holds\", p, proof} or {\"Fails\", p, proof} for another proposition or its negation."
@@ -640,21 +644,17 @@ factSides[___] := None
    is carried, one argument of an atom at a time, to the atoms of the target, the literal the rewritten words read as;
    an atom of no counterpart there stays, and so do the fact's sides, whose arithmetic is all a later step uses. *)
 canonicalFact[fact_, None] := fact
-canonicalFact[{kind_String, a_, b_, proof_}, target_] := With[
-	{
-		proposition = factProposition[kind, a, b],
-		atoms = Cases[target, application[_, _], {0, Infinity}]
-	},
-	Replace[
-		Fold[
-			Function[{state, pair}, Replace[pair, {position_List, q_, t_, equation_} :> With[{current = First[state]},
-				{ReplacePart[current, position -> t], typedTransported[$naturals, q, t, equation, Function[side, ReplacePart[current, position -> side]], Last[state]]}
-			]]],
-			{proposition, proof},
-			canonicalPairs[proposition, {}, atoms]
-		],
-		{canonical_, canonicalProof_} :> Replace[factSides[kind, canonical], {{x_, y_} :> {kind, x, y, canonicalProof}, _ -> {kind, a, b, proof}}]
-	]
+canonicalFact[{kind_String, a_, b_, proof_}, target_] := Replace[
+	alignedProposition[factProposition[kind, a, b], proof, target],
+	{canonical_, canonicalProof_} :> Replace[factSides[kind, canonical], {{x_, y_} :> {kind, x, y, canonicalProof}, _ -> {kind, a, b, proof}}]
+]
+
+alignedProposition[proposition_, proof_, target_] := Fold[
+	Function[{state, pair}, Replace[pair, {position_List, q_, t_, equation_} :> With[{current = First[state]},
+		{ReplacePart[current, position -> t], typedTransported[$naturals, q, t, equation, Function[side, ReplacePart[current, position -> side]], Last[state]]}
+	]]],
+	{proposition, proof},
+	canonicalPairs[proposition, {}, Cases[target, application[_, _], {0, Infinity}]]
 ]
 
 (* {position, q, t, proof} for each argument q of an atom of term not among the atoms whose counterpart t, in the atom of
