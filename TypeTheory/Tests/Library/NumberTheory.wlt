@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, MoebiusMu, CatalanNumber, Factorial2, Prime and PartitionsP, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime and PartitionsP, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -450,6 +450,30 @@ VerificationTest[
 	],
 	{{True}, True},
 	TestID -> "PartitionsP-is-Wolfram-s-and-a-call-reads-as-it"
+]
+
+(* PrimePowerQ[n] decides Wolfram's value at every natural number, false at 0 and 1, and a function that calls it, as
+   the exponential of Mangoldt's function by If[PrimePowerQ[n], FactorInteger[n][[1, 1]], 1], reads and computes as
+   Wolfram's *)
+VerificationTest[
+	Block[{mangoldtExponential},
+		mangoldtExponential[n_Integer?Positive] := If[PrimePowerQ[n], FactorInteger[n][[1, 1]], 1];
+		{
+			Table[With[{n = n}, decidedValue[PrimePowerQ[n]]], {n, {0, 1, 2, 4, 6, 8, 12, 25, 27, 30}}] === Map[PrimePowerQ, {0, 1, 2, 4, 6, 8, 12, 25, 27, 30}],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				With[{read = TypeTheoryFormalize[mangoldtExponential, numbers]},
+					MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+						AllTrue[{1, 4, 6, 9}, Function[argument, With[{value = mangoldtExponential[argument]},
+							First[NormalForm[TypeTheoryTerm[Decide[mangoldtExponential[argument] == value], environment]]] === "true"
+						]]]
+					]
+				]
+			]
+		}
+	],
+	{True, True},
+	TestID -> "PrimePowerQ-is-Wolfram-s-and-a-call-reads-as-it"
 ]
 
 (* "integerSquareRoot"[n] decides Floor[Sqrt[n]], 0 at 0, and its neighbours at the squares *)

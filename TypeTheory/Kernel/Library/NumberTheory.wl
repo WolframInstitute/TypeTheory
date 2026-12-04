@@ -48,6 +48,8 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	SquareFreeQ     of natural numbers: 1 <= n and PrimeOmega[n] == PrimeNu[n], decided by "squareFreeDecidable";
 	                MoebiusMu[n], an integer, 0 where n is not square-free and (-1)^PrimeNu[n] where it is; each
 	                Wolfram's value at every natural number
+	PrimePowerQ     of natural numbers: PrimeNu[n] == 1, a power p^k of a prime with k >= 1, decided by
+	                "primePowerDecidable"; Wolfram's value at every natural number, false at 0 and 1
 	CatalanNumber   CatalanNumber[n] of a natural number, Quotient[Binomial[2 n, n], n + 1]
 	Factorial2      n!! of a natural number, "factorial2From"[n, 0, 1, 1], the pair (i!!, (i + 1)!!) stepped n times
 	Prime           Prime[n], "nextPrime" n times from 1, the least prime above p by a search among p + 2 candidates,
@@ -898,6 +900,16 @@ $numberTheoryDeclarations = {
 			"naturalNumberEqualityDecidable"[PrimeOmega[n], PrimeNu[n]]
 		]],
 		ForAll[{Typed[n, NonNegativeIntegers]}, Decidable[SquareFreeQ[n]]]
+	], "Instance" -> True],
+	(* Whether n is a power p^k of a prime with k >= 1: exactly one prime divides it, so false at 0 and at 1, as
+	   Wolfram's PrimePowerQ is, and decided by the equality of natural numbers *)
+	TypeTheoryDefinition[PrimePowerQ, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, PrimeNu[n] == 1],
+		NonNegativeIntegers -> TypeUniverse[0]
+	]],
+	TypeTheoryDefinition["primePowerDecidable", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, "naturalNumberEqualityDecidable"[PrimeNu[n], 1]],
+		ForAll[{Typed[n, NonNegativeIntegers]}, Decidable[PrimePowerQ[n]]]
 	], "Instance" -> True],
 	TypeTheoryDefinition[MoebiusMu, Typed[
 		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[Booleans][
