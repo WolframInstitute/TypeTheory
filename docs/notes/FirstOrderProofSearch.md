@@ -190,9 +190,16 @@ it, with the premises selected for it:
   `0 <= Mod[a, p]` give `1 <= Mod[a, p]`, with `p >= 2`. FindProof gives up on it: it does not check the split
   components against the arithmetic, which ATP takes up after its AVATAR work, and its decision would need a third
   round of instantiation (`remainderMultiplication`, then `primeCancellation` at the remainders, then
-  `remainderIdempotent`), where it stops after two. The other three time out in Vampire too. Whether the kernel's
-  re-proof (`lemmaSaturationProof` with the cited premises) closes the uniqueness theorems waits for a run with a
-  bundle at c7ae08a6 or later.
+  `remainderIdempotent`), where it stops after two. The other three time out in Vampire too.
+  The probe again with ATP's c7ae08a6 bundle (05032e4, 30 s a route, 32 premises) proves `remainderUnique` through
+  the route, the first theorem it closes: the prover cites `remainderLess`, `divisionIdentity` and `quotientUnique`,
+  and the saturation proves it again from them with the arithmetic laws it adds, 31 s in all, 30 of them the
+  equational route's time. For `quotientUnique` the prover cites `quotientLessEqual`, `divisionIdentity` and
+  `remainderLess` and the saturation does not prove it again (`"NoReproof"`): from `n == s q + r`, `r < s` and
+  `n == s Quotient[n, s] + Mod[n, s]` it has to compare `s q` with `s Quotient[n, s]`, a step of products that the
+  prover's arithmetic decision takes and the saturation does not, and the axioms that `Mod` and `Quotient` give
+  naturals map to no premise. That is the case for re-proving the prover's steps one by one, below. The other four
+  give up as on ATP's run.
 - **Arithmetic and higher order.** The TFA route is the one above. THF waits for a reason to send higher-order
   goals, and comes back by the step re-proof below.
 
@@ -273,7 +280,9 @@ is no longer left out (e3e6db8): `"not"`, `"and"` and `"or"` give an equation fo
 `booleanNotFalse` without `not`'s definition. The export at e3e6db8 against 818799c's (287 theorems, 1148 problems
 each) differs in 583 files: `not_2` is in 582 problems instead of 182, since every realistic problem carries the three
 definitions, and the definitions left out drop from 1114 entries to 1110. The proof of these, and of `booleanCases`,
-still analyses `b` by its cases, which is induction: no axiom says that every Boolean is `false` or `true`.
+analyses `b` by its cases, so since 05032e4 a problem states for each enumerated sort it uses that the constructors
+are all its elements and are distinct (`cases_bool`, `distinct_bool`), at ATP's request: the exhaust and distinct
+facts hammers export for a datatype, theorems of the type theory as the guard `0 <= X` on ℕ is. Induction stays out.
 
 ATP's first run (2026-12-04, the export at 4b64d2d): 60 s on one core per problem; Vampire 5.0.1 `--mode casc`, E
 `--auto-schedule`, and FindProof at thvm 11f8e44f with its default schedule. FindProof checks its own proofs
