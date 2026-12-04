@@ -1737,6 +1737,46 @@ VerificationTest[
 	TestID -> "The-digits-in-one-base-read-in-another-compute-as-Wolfram-s"
 ]
 
+(* a total, a product, the greatest or the least of what a function takes of each pair {p, x} of FactorInteger[n] of a
+   positive n reads as the sum, the product or the fold over the primes p <= n that divide n of the function at p and
+   IntegerExponent[n, p], and at (1, 1) for n = 1, and computes as Wolfram's: the sum of the prime factors with their
+   multiplicity, the greatest, the least and the product of the exponents, the sum of the prime powers p^x, and a pure
+   function of the pair; of a natural n, where Wolfram's FactorInteger[0] is {{0, 1}}, it stays an axiom *)
+VerificationTest[
+	Block[
+		{
+			primeFactorTotal, greatestExponentOf, leastExponentOf, exponentProductOf, primePowerTotal, weightedExponentTotal, primeFactorTotalOfNatural,
+			numbers = TypeTheoryEnvironment["NumberTheory"]
+		},
+		primeFactorTotal[n_Integer?Positive] := Total[Times @@@ FactorInteger[n]];
+		greatestExponentOf[n_Integer?Positive] := Max[Last /@ FactorInteger[n]];
+		leastExponentOf[n_Integer?Positive] := Min[Last /@ FactorInteger[n]];
+		exponentProductOf[n_Integer?Positive] := Times @@ Last /@ FactorInteger[n];
+		primePowerTotal[n_Integer?Positive] := Total[Power @@@ FactorInteger[n]];
+		weightedExponentTotal[n_Integer?Positive] := Total[Map[(#[[1]] + 1) #[[2]] &, FactorInteger[n]]];
+		primeFactorTotalOfNatural[n_Integer?NonNegative] := Total[Times @@@ FactorInteger[n]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Append[
+				Map[
+					Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+						MatchQ[read, {___, _TypeTheoryDefinition}] && ! FreeQ[read, IntegerExponent] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[{1, 2, 12, 30, 49}, Function[argument, With[{value = symbol[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+							]]]
+						]
+					]],
+					{primeFactorTotal, greatestExponentOf, leastExponentOf, exponentProductOf, primePowerTotal, weightedExponentTotal}
+				],
+				MatchQ[Last[TypeTheoryFormalize[primeFactorTotalOfNatural, numbers]], _TypeTheoryAxiom]
+			]
+		]
+	],
+	True | ConstantArray[True, 7],
+	SameTest -> MatchQ,
+	TestID -> "Totals-products-and-extremes-over-the-pairs-of-FactorInteger-read-with-IntegerExponent"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of

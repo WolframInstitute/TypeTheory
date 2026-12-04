@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, GCD @@ Range[...] and GCD @@ Table[...] as the Fold of GCD over the range from 0, and LCM @@ Range[...] and LCM @@ Table[...] of a range not empty, as Range[n] of a positive n, as the Fold of LCM from 1, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], Total[Select[Range[...], p]], Plus @@ and Times @@ of it, and Sum and Product over Select[Range[...], p] or Select[Divisors[n], p] of a positive n, as the Sum or Product over the range of If[p[k], ..., 0] or If[p[k], ..., 1], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n], of the k <= n coprime to n as EulerPhi[n] and of the prime divisors of a positive n as PrimeNu[n] where the environment declares them, FactorInteger[e] of a positive e by the number of its primes, the sum of its exponents, the sum and the product of its primes and the greatest and the least of them, Length, Total[Last /@ ...], Total[First /@ ...], Times @@ First /@ ..., FactorInteger[e][[-1, 1]] and First[First[...]], as the count, the call of PrimeOmega, the sum, the product and the folds over the k <= e they equal, 1 at e = 1 as Wolfram's, e/b^IntegerExponent[e, b] and Quotient[e, b^IntegerExponent[e, b]] of a positive e and a literal b >= 2 as the While loop that divides by b while b divides, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], Binomial[2 n, n]/(n + 1) and (2 n)!/(n! (n + 1)!) of a natural n as CatalanNumber[n] where the environment declares it, PrimeNu, PrimeOmega and Prime of an n not known positive inactive, since Wolfram leaves them unevaluated at 0, and Total[Divisors[n]], Length[Divisors[n]], Total[Divisors[n]^k] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum, Total[f /@ Divisors[n]], Length[Select[Divisors[n], p]] and Count[Divisors[n], ...], as the one over 1 <= d <= n where d divides n, and such a sum of d^k as DivisorSigma[k, n] where the environment declares it, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, the number of those that are a digit d, Count and DigitCount, and the sum of their k-th powers, Total[IntegerDigits[e, b]^k], IntegerReverse, IntegerLength and IntegerExponent of a positive e, and FromDigits[IntegerDigits[e, b], c] of a literal c >= 2, the digits read in the base c, as the While loops that take the digits from the last, IntegerExponent[e, b] of a positive e as the environment's IntegerExponent where it declares it, and of another e or base inactive; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, GCD @@ Range[...] and GCD @@ Table[...] as the Fold of GCD over the range from 0, and LCM @@ Range[...] and LCM @@ Table[...] of a range not empty, as Range[n] of a positive n, as the Fold of LCM from 1, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], Total[Select[Range[...], p]], Plus @@ and Times @@ of it, and Sum and Product over Select[Range[...], p] or Select[Divisors[n], p] of a positive n, as the Sum or Product over the range of If[p[k], ..., 0] or If[p[k], ..., 1], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n], of the k <= n coprime to n as EulerPhi[n] and of the prime divisors of a positive n as PrimeNu[n] where the environment declares them, FactorInteger[e] of a positive e by the number of its primes, the sum of its exponents, the sum and the product of its primes and the greatest and the least of them, Length, Total[Last /@ ...], Total[First /@ ...], Times @@ First /@ ..., FactorInteger[e][[-1, 1]] and First[First[...]], as the count, the call of PrimeOmega, the sum, the product and the folds over the k <= e they equal, 1 at e = 1 as Wolfram's, and where the environment declares IntegerExponent any other Total, Plus @@, Times @@, Max or Min of f /@ FactorInteger[e] or g @@@ FactorInteger[e] as the Sum, Product or Fold over the primes p <= e that divide e of the function at p and IntegerExponent[e, p], and at (1, 1) for e = 1, e/b^IntegerExponent[e, b] and Quotient[e, b^IntegerExponent[e, b]] of a positive e and a literal b >= 2 as the While loop that divides by b while b divides, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], Binomial[2 n, n]/(n + 1) and (2 n)!/(n! (n + 1)!) of a natural n as CatalanNumber[n] where the environment declares it, PrimeNu, PrimeOmega and Prime of an n not known positive inactive, since Wolfram leaves them unevaluated at 0, and Total[Divisors[n]], Length[Divisors[n]], Total[Divisors[n]^k] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum, Total[f /@ Divisors[n]], Length[Select[Divisors[n], p]] and Count[Divisors[n], ...], as the one over 1 <= d <= n where d divides n, and such a sum of d^k as DivisorSigma[k, n] where the environment declares it, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, the number of those that are a digit d, Count and DigitCount, and the sum of their k-th powers, Total[IntegerDigits[e, b]^k], IntegerReverse, IntegerLength and IntegerExponent of a positive e, and FromDigits[IntegerDigits[e, b], c] of a literal c >= 2, the digits read in the base c, as the While loops that take the digits from the last, IntegerExponent[e, b] of a positive e as the environment's IntegerExponent where it declares it, and of another e or base inactive; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -207,6 +207,8 @@ $idiom = HoldPattern[
 		(Length | Total | Max | Min | First | Last)[FactorInteger[_] | Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
 		Apply[Plus | Times, Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
 		Part[FactorInteger[_], 1 | -1, 1] | First[(First | Last)[FactorInteger[_]]] | Part[(First | Last)[FactorInteger[_]], 1] |
+		(Total | Max | Min)[Map[_, FactorInteger[_]] | MapApply[_, FactorInteger[_]] | Apply[_, FactorInteger[_], {1}]] |
+		Apply[Plus | Times, Map[_, FactorInteger[_]] | MapApply[_, FactorInteger[_]] | Apply[_, FactorInteger[_], {1}]] |
 		Times[_, Power[Power[_Integer, IntegerExponent[_, _Integer]], -1]] | Times[Power[Power[_Integer, IntegerExponent[_, _Integer]], -1], _] |
 		Quotient[_, Power[_Integer, IntegerExponent[_, _Integer]]] |
 		(Sum | Product)[_, {_Symbol, Divisors[_]}] | DivisorSum[_, _] | DivisorSum[_, _, _] | Total[Map[_, Divisors[_]] | Power[Divisors[_], _]] |
@@ -269,15 +271,17 @@ idiomRewritten[HoldComplete[DivisorSigma[arguments__]], _] := HoldComplete[Inact
    inactive, and not read, since Wolfram leaves them unevaluated at 0, where the library's are 0, 0 and 1 *)
 idiomRewritten[held : HoldComplete[(PrimeNu | PrimeOmega | Prime)[number_]], _] /; positiveExpressionQ[HoldComplete[number]] := held
 idiomRewritten[HoldComplete[(operation : PrimeNu | PrimeOmega | Prime)[number_]], _] := HoldComplete[Inactive[operation][number]]
-(* the number of times a literal b of at least 2 divides a positive e, IntegerExponent[e, b], and IntegerExponent[e] of
+(* the number of times a base b known at least 2 divides a positive e, IntegerExponent[e, b], and IntegerExponent[e] of
    b = 10, as the library's IntegerExponent where the environment declares it, so that one constant stands for the
    function, and IntegerExponent of an e not known positive or of another base given the compiler inactive, and not
    read, since Wolfram's is Infinity at 0 and unevaluated at a base below 2, where the library's is 0 and a count of
-   steps; where the environment does not declare it, the idioms of digits read it as a loop *)
+   steps; where the environment does not declare it, the idioms of digits read it as a loop. b is a literal of at least
+   2 or If[x >= 2, x, k] of one (atLeastTwoQ), as the idioms of FactorInteger write the exponent of a prime p,
+   IntegerExponent[e, If[p >= 2, p, 2]], so that a second round keeps it *)
 idiomRewritten[HoldComplete[IntegerExponent[number_]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerExponent]] && positiveExpressionQ[HoldComplete[number]] :=
 	HoldComplete[IntegerExponent[number, 10]]
-idiomRewritten[held : HoldComplete[IntegerExponent[number_, base_Integer]], _] /;
-	MemberQ[$countingConstants, HoldComplete[IntegerExponent]] && base >= 2 && positiveExpressionQ[HoldComplete[number]] := held
+idiomRewritten[held : HoldComplete[IntegerExponent[number_, base_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[IntegerExponent]] && atLeastTwoQ[HoldComplete[base]] && positiveExpressionQ[HoldComplete[number]] := held
 idiomRewritten[HoldComplete[IntegerExponent[arguments___]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerExponent]] :=
 	HoldComplete[Inactive[IntegerExponent][arguments]]
 (* the factorization of a positive e, FactorInteger[e], which lists the primes that divide e, in order, with their
@@ -309,6 +313,15 @@ idiomRewritten[HoldComplete[(Max | Last)[list_]], _] /; MatchQ[factorList[HoldCo
 	Replace[factorList[HoldComplete[list]], {_, number_HoldComplete} :> factorFold["Greatest", number]]
 idiomRewritten[HoldComplete[(Min | First)[list_]], _] /; MatchQ[factorList[HoldComplete[list]], {"Primes", number_HoldComplete} /; positiveExpressionQ[number]] :=
 	Replace[factorList[HoldComplete[list]], {_, number_HoldComplete} :> factorFold["Least", number]]
+(* any other total, product, greatest or least of what a function takes of each pair {p, x} of FactorInteger[e] of a
+   positive e, f /@ FactorInteger[e] of a function of the pair or g @@@ FactorInteger[e] of a function of the prime and
+   its exponent, and of its exponents, as Total[Times @@@ FactorInteger[n]], the sum of the prime factors with their
+   multiplicity, Max[Last /@ FactorInteger[n]], the greatest exponent, and Times @@ Last /@ FactorInteger[n], the
+   product of the exponents, where the environment declares IntegerExponent: the Sum, the Product or the Fold over the
+   primes p <= e that divide e of the function at p and IntegerExponent[e, p], and the function at (1, 1) for e = 1, as
+   Wolfram's FactorInteger[1] is {{1, 1}} (factorPairs, factorAggregate) *)
+idiomRewritten[HoldComplete[(aggregate : Total | Max | Min)[list_] | Apply[aggregate : Plus | Times, list_]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerExponent]] :=
+	With[{read = factorAggregate[aggregate, factorPairs[HoldComplete[list]]]}, read /; read =!= None]
 (* the part of a positive e free of a base b of at least 2, e/b^IntegerExponent[e, b] or Quotient[e, b^IntegerExponent[e,
    b]], as the odd part n/2^IntegerExponent[n, 2], as the loop that divides by b while b divides the local, which the
    reading reads through fuel, the local positive in its test; the loop's Module is written loopModule until the rule
@@ -343,6 +356,93 @@ factorFold["Greatest", HoldComplete[number_]] := With[{value = Unique[foldValue]
 factorFold["Least", HoldComplete[number_]] := With[{value = Unique[foldValue], divisor = Unique[divisorElement]},
 	scopesMade[HoldComplete[Fold[loopFunction[{value, divisor}, If[value == 1 && divisor >= 2 && Divisible[number, divisor], divisor, value]], 1, Range[number]]]]
 ]
+
+(* whether a held base is known at least 2: a literal of at least 2, or If[x >= 2, x, k] of one, the greater of x and k,
+   as Max, which the environment does not declare, would be *)
+atLeastTwoQ[HoldComplete[base_Integer]] := base >= 2
+atLeastTwoQ[HoldComplete[If[GreaterEqual[value_, 2], value_, bound_Integer]]] := bound >= 2
+atLeastTwoQ[HoldComplete[If[Greater[value_, 1], value_, bound_Integer]]] := bound >= 2
+atLeastTwoQ[_HoldComplete] := False
+
+(* {HoldComplete[e], p, x, HoldComplete[body]} of a list of what a function takes of each pair of FactorInteger[e] of a
+   positive e, body the function at the prime p and its exponent x, symbols of its own: of f /@ FactorInteger[e] f a
+   function of the pair, First, Last, or a function whose variable or slot is taken only by its parts 1 and 2, by
+   First and Last or by Apply, of g @@@ FactorInteger[e] a function of two variables or slots or a name, and of the
+   primes and the exponents (factorList) p and x; None of another list *)
+factorPairs[HoldComplete[Map[function_, FactorInteger[number_]]]] := pairFunction["Pair", HoldComplete[function], HoldComplete[number]]
+factorPairs[HoldComplete[MapApply[function_, FactorInteger[number_]] | Apply[function_, FactorInteger[number_], {1}]]] :=
+	pairFunction["Arguments", HoldComplete[function], HoldComplete[number]]
+factorPairs[held_HoldComplete] := Replace[factorList[held], {
+	{"Primes", number_HoldComplete} :> pairFunction["Arguments", HoldComplete[#1 &], number],
+	{"Exponents", number_HoldComplete} :> pairFunction["Arguments", HoldComplete[#2 &], number],
+	_ -> None
+}]
+
+pairFunction[kind_String, function_HoldComplete, number_HoldComplete] /; positiveExpressionQ[number] := With[
+	{prime = Unique[factorPrime], exponent = Unique[factorExponent]},
+	Replace[pairBody[kind, function, prime, exponent], body_HoldComplete :> {number, prime, exponent, body}]
+]
+pairFunction[___] := None
+
+(* the held body of a function of a pair, "Pair", or of a prime and its exponent, "Arguments", at the symbols p and x,
+   or None *)
+pairBody["Pair", HoldComplete[First], prime_Symbol, _Symbol] := HoldComplete[prime]
+pairBody["Pair", HoldComplete[Last], _Symbol, exponent_Symbol] := HoldComplete[exponent]
+pairBody["Pair", HoldComplete[Function[variable_Symbol | {variable_Symbol}, body_]], prime_Symbol, exponent_Symbol] :=
+	pairSubstituted[HoldComplete[body], HoldComplete[variable], prime, exponent]
+pairBody["Pair", HoldComplete[Function[body_]], prime_Symbol, exponent_Symbol] /; FreeQ[HoldComplete[body], _Function] :=
+	pairSubstituted[HoldComplete[body], HoldComplete[Slot[1]], prime, exponent]
+pairBody["Arguments", HoldComplete[function_Symbol], prime_Symbol, exponent_Symbol] := HoldComplete[function[prime, exponent]]
+pairBody["Arguments", HoldComplete[Function[{first_Symbol, second_Symbol}, body_]], prime_Symbol, exponent_Symbol] :=
+	ReplaceAll[HoldComplete[body], {HoldPattern[first] :> prime, HoldPattern[second] :> exponent}]
+pairBody["Arguments", HoldComplete[Function[body_]], prime_Symbol, exponent_Symbol] /; FreeQ[HoldComplete[body], _Function] := With[
+	{substituted = ReplaceAll[HoldComplete[body], {HoldPattern[Slot[1]] :> prime, HoldPattern[Slot[2]] :> exponent}]},
+	If[FreeQ[substituted, _Slot | _SlotSequence], substituted, None]
+]
+pairBody[___] := None
+
+(* the body with the parts of the pair, pair[[1]], First[pair], pair[[2]] and Last[pair], and g @@ pair, written of
+   the prime and the exponent, or None where the pair is taken otherwise *)
+pairSubstituted[HoldComplete[body_], HoldComplete[pair_], prime_Symbol, exponent_Symbol] := With[
+	{substituted = ReplaceAll[HoldComplete[body], {
+		HoldPattern[Part[pair, 1] | First[pair]] :> prime,
+		HoldPattern[Part[pair, 2] | Last[pair]] :> exponent,
+		HoldPattern[Apply[function_, pair]] :> function[prime, exponent]
+	}]},
+	If[FreeQ[substituted, HoldPattern[pair]], substituted, None]
+]
+
+(* the total, product, greatest or least over the primes p that divide a positive e of a function of p and its exponent
+   (factorPairs), the exponent IntegerExponent[e, If[p >= 2, p, 2]], which is IntegerExponent[e, p] at a prime and which
+   the next rounds keep (atLeastTwoQ), and the function at (1, 1) for e = 1: Total and Plus @@ the Sum over
+   1 <= p <= e, Times @@ the Product, of 0 or 1 where p does not divide e or is not prime, and Max and Min the Fold over
+   Range[e] that keeps the greater or the lesser value from the value at the least prime that divides e (factorFold),
+   that Fold given the compiler inactive, as the reading takes the outer one, since it does not look inside the Fold
+   it makes inactive; None where there is no such function *)
+factorAggregate[aggregate_Symbol, {HoldComplete[number_], prime_Symbol, exponent_Symbol, body_HoldComplete}] := With[
+	{divisor = Unique[divisorElement], value = Unique[foldValue]},
+	Replace[
+		{
+			ReplaceAll[body, {HoldPattern[prime] :> 1, HoldPattern[exponent] :> 1}],
+			ReplaceAll[body, {HoldPattern[prime] :> divisor, HoldPattern[exponent] :> IntegerExponent[number, If[divisor >= 2, divisor, 2]]}],
+			Replace[
+				factorFold["Least", HoldComplete[number]],
+				HoldComplete[Fold[arguments___]] :> ReplaceAll[body, {
+					HoldPattern[prime] :> Inactive[Fold][arguments],
+					HoldPattern[exponent] :> IntegerExponent[number, If[Inactive[Fold][arguments] >= 2, Inactive[Fold][arguments], 2]]
+				}]
+			]
+		},
+		{HoldComplete[atOne_], HoldComplete[atDivisor_], HoldComplete[atLeast_]} :> Replace[aggregate, {
+			Total | Plus :> HoldComplete[If[number == 1, atOne, Sum[If[Divisible[number, divisor] && PrimeQ[divisor], atDivisor, 0], {divisor, 1, number}]]],
+			Times :> HoldComplete[If[number == 1, atOne, Product[If[Divisible[number, divisor] && PrimeQ[divisor], atDivisor, 1], {divisor, 1, number}]]],
+			Max :> scopesMade[HoldComplete[If[number == 1, atOne, Fold[loopFunction[{value, divisor}, If[Divisible[number, divisor] && PrimeQ[divisor] && atDivisor > value, atDivisor, value]], atLeast, Range[number]]]]],
+			Min :> scopesMade[HoldComplete[If[number == 1, atOne, Fold[loopFunction[{value, divisor}, If[Divisible[number, divisor] && PrimeQ[divisor] && atDivisor < value, atDivisor, value]], atLeast, Range[number]]]]],
+			_ -> None
+		}]
+	]
+]
+factorAggregate[_, _] := None
 (* a sum or a product over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product[body, {d, Divisors[n]}],
    DivisorSum[n, f] and DivisorSum[n, f, condition] and Total[f /@ Divisors[n]], and the number of the divisors with a
    property, Length[Select[Divisors[n], p]] and Count[Divisors[n], pattern], as the sum or the product over 1 <= d <= n
