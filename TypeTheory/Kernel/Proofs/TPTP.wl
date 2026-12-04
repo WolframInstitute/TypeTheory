@@ -18,7 +18,9 @@ A sort is {HoldComplete[name], {sort, ...}}: a constant whose type is a universe
 parameters take, as {HoldComplete[CartesianProductType], {ℕ, ℕ}}. A symbol is <|"Name", "TypeArguments", "Domains",
 "Range"|>: a constant, the sorts its type arguments are, which its name in TPTP carries (pair_nat_nat), the sorts of
 its arguments, and its range, a sort or "Prop". A definition whose value is a function of sorts gives the equation of
-its constant applied to variables, an equivalence for a predicate.
+its constant applied to variables, an equivalence for a predicate. A value by cases on an argument of an enumerated type,
+the recursor of a type whose constructors take no arguments, as "not" on the Booleans, gives an equation for each
+constructor instead: not(false) = true and not(true) = false.
 
 tptpProblem prints a conjecture and its axioms as a problem:
 
@@ -89,10 +91,11 @@ firstOrderConstant[environment_, name_HoldComplete] := catchKernelFailure[With[{
 ]]
 
 (* the variables of a formula are X0, X1, ... by the depth of their quantifier; context maps the free variable that
-   stands for each to its name and sort *)
+   stands for each to its name and sort. The free variable's identifier is a string, since a list would be a list of
+   keys where the kernel looks a variable up, as reduction does in a definition by cases *)
 variableName[context_Association] := "X" <> IntegerString[Length[context]]
 
-boundContext[context_Association, sort_] := With[{identifier = {"firstOrder", Length[context]}},
+boundContext[context_Association, sort_] := With[{identifier = "firstOrder" <> IntegerString[Length[context]]},
 	{freeVariable[identifier], Append[context, identifier -> <|"Variable" -> variableName[context], "Sort" -> sort|>]}
 ]
 
@@ -217,7 +220,9 @@ sortFrom[environment_, name_, dependentFunctionType[_, _universeSort, codomain_,
 sortFrom[_, name_, universeSort[level_], {}, sorts_] /; levelNeverZeroQ[level] := {name, sorts}
 sortFrom[___] := None
 
-(* a definition of a function of sorts: its constant applied to variables equals its value, or is equivalent to it *)
+(* a definition of a function of sorts: its constant applied to variables equals its value, or is equivalent to it;
+   a value that analyses one of the variables by the recursor of an enumerated type gives one equation for each of the
+   type's constructors, the variable that constructor and the value reduced *)
 definitionFormula[environment_, name_, record_] := If[ record["UniverseParameters"] =!= {},
 	untranslatable["`1` is universe polymorphic.", {HoldForm @@ name}],
 	definitionFrom[environment, name, betaNormalize[record["Type"]], betaNormalize[record["Value"]], <||>, {}]
@@ -231,7 +236,37 @@ definitionFrom[environment_, name_, dependentFunctionType[_, domain_, codomain_,
 		]
 	]
 ]
-definitionFrom[environment_, name_, type_, value_, context_, variables_] := With[{applied = makeApplication[constantReference[name, {}], variables]},
+definitionFrom[environment_, name_, type_, value_, context_, variables_] := definitionCases[environment, name, type, value, context, variables, {}]
+
+(* the equation, or else the equations of the cases of the variable the value analyses; instantiated are the variables a
+   constructor stands for, which the equation does not quantify *)
+definitionCases[environment_, name_, type_, value_, context_, variables_, instantiated_] := Replace[
+	catchKernelFailure[definitionEquation[environment, name, type, value, context, variables, Values[KeyDrop[context, instantiated]]]],
+	{
+		failure : Failure["Untranslatable", _] :> Replace[analysedVariable[environment, value, context], {
+			{identifier_, constructors_} :> conjunction[
+				constructorCase[environment, name, type, value, context, variables, instantiated, identifier, constantReference[#, {}]] & /@ constructors
+			],
+			None :> throwFailure[failure]
+		}],
+		failure_Failure :> throwFailure[failure]
+	}
+]
+
+constructorCase[environment_, name_, type_, value_, context_, variables_, instantiated_, identifier_, constructor_] := definitionCases[
+	environment,
+	name,
+	type,
+	reducedHeadWithoutUnfolding[environment, <||>, instantiateBoundVariable[abstractFreeVariable[value, identifier], constructor]],
+	context,
+	Replace[variables, freeVariable[identifier] -> constructor, {1}],
+	Append[instantiated, identifier]
+]
+
+conjunction[{formula_}] := formula
+conjunction[{formula_, rest__}] := {"And", formula, conjunction[{rest}]}
+
+definitionEquation[environment_, name_, type_, value_, context_, variables_, bindings_] := With[{applied = makeApplication[constantReference[name, {}], variables]},
 	Fold[
 		Function[{formula, binding}, {"ForAll", binding["Variable"], binding["Sort"], formula}],
 		Which[
@@ -242,7 +277,33 @@ definitionFrom[environment_, name_, type_, value_, context_, variables_] := With
 			True,
 				untranslatable["`1` defines a type, or a function that is not given as a function of its arguments.", {HoldForm @@ name}]
 		],
-		Reverse[Values[context]]
+		Reverse[bindings]
+	]
+]
+
+(* {identifier, constructors}: the variable of the context that the value analyses by the recursor of its sort, an
+   enumerated type, and the type's constructors; None if the value is no such analysis *)
+analysedVariable[environment_, value_, context_] := Replace[applicationSpine[value], {
+	{constantReference[recursor_, _], arguments_} /; constantDeclaredQ[environment, recursor] && constantRecord[environment, recursor]["Kind"] === "Recursor" :>
+		With[{record = constantRecord[environment, recursor]},
+			With[{before = record["NumberOfParameters"] + record["NumberOfMotives"] + record["NumberOfMinors"] + record["NumberOfIndices"]},
+				analysedMajor[environment, If[Length[arguments] > before, Drop[arguments, before], {}], record["InductiveType"], context]
+			]
+		],
+	_ -> None
+}]
+
+analysedMajor[environment_, {freeVariable[identifier_], ___}, inductive_, context_] /; Lookup[Lookup[context, Key[identifier], <||>], "Sort", None] === {inductive, {}} :=
+	Replace[enumeratedConstructors[environment, inductive], constructors_List :> {identifier, constructors}]
+analysedMajor[___] := None
+
+(* the constructors of an enumerated type: no parameters, indices or universe parameters, and constructors without
+   fields; None for any other type *)
+enumeratedConstructors[environment_, inductive_] := With[{record = constantRecord[environment, inductive]},
+	If[ MatchQ[record, KeyValuePattern[{"Kind" -> "InductiveType", "NumberOfParameters" -> 0, "NumberOfIndices" -> 0, "UniverseParameters" -> {}, "Constructors" -> {__}}]] &&
+			AllTrue[record["Constructors"], constantRecord[environment, #]["NumberOfFields"] === 0 &],
+		record["Constructors"],
+		None
 	]
 ]
 

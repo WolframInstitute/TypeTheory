@@ -45,6 +45,29 @@ VerificationTest[
 	TestID -> "TPTP-Refusals"
 ]
 
+tptpBooleans = {HoldComplete[Booleans], {}}
+
+tptpBoolean[name_String, arity_Integer] := <|"Name" -> HoldComplete[name], "TypeArguments" -> {}, "Domains" -> ConstantArray[tptpBooleans, arity], "Range" -> tptpBooleans|>
+
+tptpBooleanConstant[name_String] := {"Apply", tptpBoolean[name, 0], {}}
+
+(* a definition by cases on a Boolean, "not" and "and" by the recursor of the Booleans on their first argument: an
+   equation for each constructor, false before true, the other argument quantified *)
+VerificationTest[
+	WolframInstitute`TypeTheory`PackageScope`firstOrderConstant[tptpPrelude, HoldComplete[#]] & /@ {"not", "and"},
+	{
+		{"And",
+			{"Equal", tptpBooleans, {"Apply", tptpBoolean["not", 1], {tptpBooleanConstant["false"]}}, tptpBooleanConstant["true"]},
+			{"Equal", tptpBooleans, {"Apply", tptpBoolean["not", 1], {tptpBooleanConstant["true"]}}, tptpBooleanConstant["false"]}
+		},
+		{"And",
+			{"ForAll", "X1", tptpBooleans, {"Equal", tptpBooleans, {"Apply", tptpBoolean["and", 2], {tptpBooleanConstant["false"], {"Variable", "X1"}}}, tptpBooleanConstant["false"]}},
+			{"ForAll", "X1", tptpBooleans, {"Equal", tptpBooleans, {"Apply", tptpBoolean["and", 2], {tptpBooleanConstant["true"], {"Variable", "X1"}}}, {"Variable", "X1"}}}
+		}
+	},
+	TestID -> "TPTP-DefinitionByCases"
+]
+
 (* each constant of a library translates or is refused for a reason, and fails no other way *)
 VerificationTest[
 	Union[Replace[WolframInstitute`TypeTheory`PackageScope`firstOrderConstant[tptpIntegers, #], {failure_Failure :> First[failure], _ -> "Translated"}] & /@
