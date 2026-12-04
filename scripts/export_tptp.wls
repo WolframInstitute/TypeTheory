@@ -89,7 +89,12 @@ header[name_, library_, variant_, encoding_, count_] := StringRiffle[{
 
 writeProblem[name_, library_, variant_, encoding_, axioms_] := With[
 	{file = FileNameJoin[{directory, ToLowerCase[encoding], variant, words[name] <> ".p"}]},
-	Export[file, header[name, library, variant, encoding, Length[axioms]] <> tptpProblem[{words[name], translations[name]}, axioms, encoding, words], "Text"]
+	Export[
+		file,
+		header[name, library, variant, encoding, Length[axioms]] <>
+			tptpProblem[{words[name], translations[name]}, axioms, encoding, words, enumeratedSorts[environments[library], Append[Last /@ axioms, translations[name]]]],
+		"Text"
+	]
 ]
 
 (* the theorems of each library beyond the Prelude and the libraries before it, each with the names declared before it *)
@@ -199,9 +204,14 @@ Export[FileNameJoin[{directory, "README.md"}], StringRiffle[{
 	"  natural numbers has the axiom `range_f` that they are at least 0. Truncated subtraction of ℕ, `mod`, `quotient`,",
 	"  `power` and the inverse of ℚ stay uninterpreted, since their values at 0 or below 0 are not TPTP's.",
 	"",
+	"In both, a sort that is an enumerated type, whose constructors take no arguments, has the axioms that they are all",
+	"its elements and are distinct: `cases_bool`, `! [X0: bool] : ((X0 = false_2) | (X0 = true_2))`, and `distinct_bool`.",
+	"A proof by cases on such an element is first order with them; induction is left out.",
+	"",
 	"A definition becomes the equation `definition_f`, `f(X0, ...) = value`, or an equivalence for a predicate, where its",
-	"value is first order; definitions by recursion or on the quotient constructions of ℤ and ℚ are left out, and the",
-	"theorems about them carry their meaning.",
+	"value is first order, or one equation for each constructor where it is by cases on an argument of an enumerated type,",
+	"as `not`; definitions by recursion or on the quotient constructions of ℤ and ℚ are left out, and the theorems about",
+	"them carry their meaning.",
 	""
 }, "\n"], "Text"]
 

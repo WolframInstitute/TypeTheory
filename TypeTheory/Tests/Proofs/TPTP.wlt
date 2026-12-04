@@ -68,6 +68,28 @@ VerificationTest[
 	TestID -> "TPTP-DefinitionByCases"
 ]
 
+tptpPreludeWords = WolframInstitute`TypeTheory`PackageScope`tptpNames[WolframInstitute`TypeTheory`PackageScope`environmentNames[tptpPrelude]]
+
+tptpSomeFalse = {"Exists", "X0", tptpBooleans, {"Equal", tptpBooleans, {"Variable", "X0"}, tptpBooleanConstant["false"]}}
+
+(* an enumerated sort of a problem: its constructors are all its elements and are distinct, both declared where the
+   conjecture names one; a problem given no enumerations states neither *)
+VerificationTest[
+	With[{enumerations = WolframInstitute`TypeTheory`PackageScope`enumeratedSorts[tptpPrelude, {tptpSomeFalse}]},
+		{
+			Keys[enumerations],
+			StringContainsQ[WolframInstitute`TypeTheory`PackageScope`tptpProblem[{"someFalse", tptpSomeFalse}, {}, "TFF", tptpPreludeWords, enumerations], #] & /@ {
+				"tff(type_" <> tptpPreludeWords[HoldComplete["true"]] <> ", type,",
+				"tff(cases_bool, axiom,\n    ! [X0: bool] : ((X0 = " <> tptpPreludeWords[HoldComplete["false"]] <> ") | (X0 = " <> tptpPreludeWords[HoldComplete["true"]] <> "))).",
+				"tff(distinct_bool, axiom,\n    ~ ((" <> tptpPreludeWords[HoldComplete["false"]] <> " = " <> tptpPreludeWords[HoldComplete["true"]] <> ")))."
+			},
+			StringContainsQ[WolframInstitute`TypeTheory`PackageScope`tptpProblem[{"someFalse", tptpSomeFalse}, {}, "TFF", tptpPreludeWords], "_bool, axiom"]
+		}
+	],
+	{{tptpBooleans}, {True, True, True}, False},
+	TestID -> "TPTP-EnumeratedSorts"
+]
+
 (* each constant of a library translates or is refused for a reason, and fails no other way *)
 VerificationTest[
 	Union[Replace[WolframInstitute`TypeTheory`PackageScope`firstOrderConstant[tptpIntegers, #], {failure_Failure :> First[failure], _ -> "Translated"}] & /@

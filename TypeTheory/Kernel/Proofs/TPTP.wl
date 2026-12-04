@@ -32,6 +32,11 @@ tptpProblem prints a conjecture and its axioms as a problem:
 	         subtraction, Mod, Quotient, powers and the inverse of ℚ stay uninterpreted: their values at 0, or below 0,
 	         are not TPTP's.
 
+In both, a sort that is an enumerated type, one whose constructors take no arguments, has the axioms that its
+constructors are all its elements and are distinct, cases_bool and distinct_bool for the Booleans, which
+enumeratedSorts finds for tptpProblem. Induction stays out: a proof that analyses an element by its cases is first
+order with these axioms.
+
 Nothing here is trusted: the translation states problems for a prover, and decides nothing.
 *)
 
@@ -44,6 +49,7 @@ PackageScoped[firstOrderFormula]
 PackageScoped[firstOrderConstant]
 PackageScoped[tptpNames]
 PackageScoped[tptpProblem]
+PackageScoped[enumeratedSorts]
 PackageScoped[$numeralChainLimit]
 
 
@@ -61,7 +67,12 @@ tptpNames::usage = "tptpNames[{HoldComplete[name], ...}] gives <|HoldComplete[na
 a Wolfram symbol's name with its first letter lowered, a string as it is, other characters as _, a later name that would repeat a word numbered."
 
 tptpProblem::usage = "tptpProblem[{name, conjecture}, {{name, axiom}, ...}, encoding, words] gives the TPTP problem of the first-order formula conjecture \
-from the axioms, as a string, encoding \"TFF\" or \"TFA\", each constant named by words, an association tptpNames gives."
+from the axioms, as a string, encoding \"TFF\" or \"TFA\", each constant named by words, an association tptpNames gives. \
+tptpProblem[{name, conjecture}, axioms, encoding, words, enumerations] also states, for each sort of the problem that enumerations gives \
+constructors, that they are its elements and are distinct."
+
+enumeratedSorts::usage = "enumeratedSorts[environment, {formula, ...}] gives <|sort -> {symbol, ...}, ...|>, the constructors as symbols of each sort \
+the formulas use that is an enumerated type: no parameters, indices or universe parameters, and constructors without fields."
 
 $numeralChainLimit::usage = "$numeralChainLimit is the largest number whose definition from the numbers before it a problem in \"TFF\" states."
 
@@ -244,7 +255,8 @@ definitionCases[environment_, name_, type_, value_, context_, variables_, instan
 	catchKernelFailure[definitionEquation[environment, name, type, value, context, variables, Values[KeyDrop[context, instantiated]]]],
 	{
 		failure : Failure["Untranslatable", _] :> Replace[analysedVariable[environment, value, context], {
-			{identifier_, constructors_} :> conjunction[
+			{identifier_, constructors_} :> connectiveChain[
+				"And",
 				constructorCase[environment, name, type, value, context, variables, instantiated, identifier, constantReference[#, {}]] & /@ constructors
 			],
 			None :> throwFailure[failure]
@@ -263,8 +275,9 @@ constructorCase[environment_, name_, type_, value_, context_, variables_, instan
 	Append[instantiated, identifier]
 ]
 
-conjunction[{formula_}] := formula
-conjunction[{formula_, rest__}] := {"And", formula, conjunction[{rest}]}
+(* formulas joined by "And" or "Or", the last innermost *)
+connectiveChain[_String, {formula_}] := formula
+connectiveChain[connective_String, {formula_, rest__}] := {connective, formula, connectiveChain[connective, {rest}]}
 
 definitionEquation[environment_, name_, type_, value_, context_, variables_, bindings_] := With[{applied = makeApplication[constantReference[name, {}], variables]},
 	Fold[
@@ -306,6 +319,22 @@ enumeratedConstructors[environment_, inductive_] := With[{record = constantRecor
 		None
 	]
 ]
+
+enumeratedSorts[environment_, formulas_List] := Association[Replace[
+	DeleteDuplicates[Join[
+		Cases[formulas, {"ForAll" | "Exists", _String, sort_, _} | {"Equal", sort_, _, _} :> sort, Infinity],
+		Cases[formulas, {"Apply" | "Atom", symbol_Association, _List} :> symbol["Range"], Infinity],
+		Catenate[Cases[formulas, {"Apply" | "Atom", symbol_Association, _List} :> symbol["Domains"], Infinity]]
+	]],
+	{
+		sort : {inductive_HoldComplete, {}} /; constantDeclaredQ[environment, inductive] :> Replace[enumeratedConstructors[environment, inductive], {
+			constructors_List :> sort -> Map[<|"Name" -> #, "TypeArguments" -> {}, "Domains" -> {}, "Range" -> sort|> &, constructors],
+			None -> Nothing
+		}],
+		_ -> Nothing
+	},
+	{1}
+]]
 
 
 (* ::Subsection:: *)
@@ -416,7 +445,8 @@ tptpLine[name_String, role_String, formula_String] := "tff(" <> name <> ", " <> 
 
 $naturalAddition = <|"Name" -> HoldComplete[Plus], "TypeArguments" -> {}, "Domains" -> {$naturalSort, $naturalSort}, "Range" -> $naturalSort|>
 
-tptpProblem[{conjectureName_String, conjecture_}, axioms_List, encoding : "TFF" | "TFA", words_Association] := With[
+tptpProblem[conjecture_, axioms_List, encoding_String, words_Association] := tptpProblem[conjecture, axioms, encoding, words, <||>]
+tptpProblem[{conjectureName_String, conjecture_}, axioms_List, encoding : "TFF" | "TFA", words_Association, enumerations_Association] := With[
 	{
 		style = <|"Encoding" -> encoding, "Words" -> words|>,
 		formulas = Last /@ axioms,
@@ -439,26 +469,44 @@ tptpProblem[{conjectureName_String, conjecture_}, axioms_List, encoding : "TFF" 
 			},
 			With[
 				{
-					allSymbols = DeleteDuplicates[Join[symbols, If[numeralAxioms === {}, {}, {$naturalAddition}]]],
 					sorts = DeleteDuplicates[Join[
 						Cases[Append[formulas, conjecture], {"ForAll" | "Exists", _String, sort_, _} | {"Equal", sort_, _, _} :> sort, Infinity],
 						Catenate[Join[#["Domains"], If[#["Range"] === "Prop", {}, {#["Range"]}], #["TypeArguments"]] & /@ symbols],
 						If[chain === {}, {}, {$naturalSort}]
 					]]
 				},
-				StringRiffle[
-					Join[
-						tptpLine["type_" <> sortWord[#, words], "type", sortWord[#, words] <> ": $tType"] & /@ Select[sorts, ! (encoding === "TFA" && arithmeticSortQ[#]) &],
-						If[encoding === "TFF", tptpLine["type_n_" <> IntegerString[#], "type", "n_" <> IntegerString[#] <> ": nat"] & /@ chain, {}],
-						tptpLine["type_" <> symbolWord[#, words], "type", symbolWord[#, words] <> ": " <> typeString[#, style]] & /@ allSymbols,
-						tptpLine[First[#], "axiom", formulaString[Last[#], style]] & /@ numeralAxioms,
-						If[encoding === "TFA", rangeAxiom[#, style] & /@ Select[allSymbols, #["Range"] === $naturalSort &], {}],
-						tptpLine[First[#], "axiom", formulaString[Last[#], style]] & /@ axioms,
-						{tptpLine[conjectureName, "conjecture", formulaString[conjecture, style]]}
-					],
-					"\n"
-				] <> "\n"
+				With[
+					{
+						allSymbols = DeleteDuplicates[Join[symbols, Catenate[Values[KeyTake[enumerations, sorts]]], If[numeralAxioms === {}, {}, {$naturalAddition}]]],
+						sortAxioms = Catenate[KeyValueMap[enumerationAxioms[#1, #2, words] &, KeyTake[enumerations, sorts]]]
+					},
+					StringRiffle[
+						Join[
+							tptpLine["type_" <> sortWord[#, words], "type", sortWord[#, words] <> ": $tType"] & /@ Select[sorts, ! (encoding === "TFA" && arithmeticSortQ[#]) &],
+							If[encoding === "TFF", tptpLine["type_n_" <> IntegerString[#], "type", "n_" <> IntegerString[#] <> ": nat"] & /@ chain, {}],
+							tptpLine["type_" <> symbolWord[#, words], "type", symbolWord[#, words] <> ": " <> typeString[#, style]] & /@ allSymbols,
+							tptpLine[First[#], "axiom", formulaString[Last[#], style]] & /@ numeralAxioms,
+							If[encoding === "TFA", rangeAxiom[#, style] & /@ Select[allSymbols, #["Range"] === $naturalSort &], {}],
+							tptpLine[First[#], "axiom", formulaString[Last[#], style]] & /@ sortAxioms,
+							tptpLine[First[#], "axiom", formulaString[Last[#], style]] & /@ axioms,
+							{tptpLine[conjectureName, "conjecture", formulaString[conjecture, style]]}
+						],
+						"\n"
+					] <> "\n"
+				]
 			]
+		]
+	]
+]
+
+(* the constructors of an enumerated sort are its elements, cases_sort, and are distinct, distinct_sort: the facts that
+   analysing an element by its cases needs *)
+enumerationAxioms[sort_, constructors_List, words_] := With[{elements = {"Apply", #, {}} & /@ constructors},
+	Join[
+		{{"cases_" <> sortWord[sort, words], {"ForAll", "X0", sort, connectiveChain["Or", {"Equal", sort, {"Variable", "X0"}, #} & /@ elements]}}},
+		If[ Length[elements] < 2,
+			{},
+			{{"distinct_" <> sortWord[sort, words], connectiveChain["And", {"Not", {"Equal", sort, First[#], Last[#]}} & /@ Subsets[elements, {2}]]}}
 		]
 	]
 ]

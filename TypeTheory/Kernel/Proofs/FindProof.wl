@@ -297,18 +297,39 @@ firstOrderPremise[environment_, name_HoldComplete] := If[ constantDeclaredQ[envi
 formulaConstants[formula_] := DeleteDuplicates[Cases[formula, {"Apply" | "Atom", symbol_Association, _List} :> symbol["Name"], {0, Infinity}]]
 
 (* The problem names every constant by a word of tptpNames, the conjecture first, and a definition's axiom by its word
-   after definition_, as scripts/export_tptp.wls does. The proof cites axiom names: those of the premises map back to
-   them, and the others, the axioms TFA adds for the values of ℕ, are no premises. TFindProof stops at its own limit;
-   the limit around it is a little later *)
+   after definition_, as scripts/export_tptp.wls does; the constructors of its enumerated sorts are named too, for the
+   axioms that they exhaust the sort and are distinct. The proof cites axiom names: those of the premises map back to
+   them, and the others, the axioms TFA adds for the values of ℕ and those of the enumerated sorts, are no premises.
+   TFindProof stops at its own limit; the limit around it is a little later *)
 firstOrderUsedPremises[environment_, formula_, premises_Association, prover_, seconds_] := With[
-	{
-		words = tptpNames[Join[{HoldComplete["conjecture"]}, Keys[premises], DeleteDuplicates[Cases[Append[Values[premises], formula], _HoldComplete, {0, Infinity}]]]]
-	},
+	{enumerations = enumeratedSorts[environment, Append[Values[premises], formula]]},
+	With[
+		{
+			words = tptpNames[Join[
+				{HoldComplete["conjecture"]},
+				Keys[premises],
+				DeleteDuplicates[Cases[{Values[premises], formula, Values[enumerations]}, _HoldComplete, {0, Infinity}]]
+			]]
+		},
+		firstOrderAnswer[environment, formula, premises, prover, seconds, enumerations, words]
+	]
+]
+
+firstOrderAnswer[environment_, formula_, premises_Association, prover_, seconds_, enumerations_Association, words_Association] :=
 	With[{axiomNames = AssociationMap[Function[name, premiseAxiomName[environment, name, words]], Keys[premises]]},
 		Replace[
 			Quiet[TimeConstrained[
-				prover["TPTP" -> tptpProblem[{words[HoldComplete["conjecture"]], formula}, KeyValueMap[Function[{name, premise}, {axiomNames[name], premise}], premises], "TFA", words],
-					{"Status", "UsedAxioms"}, TimeConstraint -> seconds],
+				prover[
+					"TPTP" -> tptpProblem[
+						{words[HoldComplete["conjecture"]], formula},
+						KeyValueMap[Function[{name, premise}, {axiomNames[name], premise}], premises],
+						"TFA",
+						words,
+						enumerations
+					],
+					{"Status", "UsedAxioms"},
+					TimeConstraint -> seconds
+				],
 				seconds + 5,
 				$Aborted
 			]],
@@ -322,7 +343,6 @@ firstOrderUsedPremises[environment_, formula_, premises_Association, prover_, se
 			}
 		]
 	]
-]
 
 premiseAxiomName[environment_, name_HoldComplete, words_Association] :=
 	If[constantStatementRecord[environment, name]["Kind"] === "Definition", "definition_" <> words[name], words[name]]
