@@ -49,6 +49,7 @@ PackageScoped[firstOrderFormula]
 PackageScoped[firstOrderConstant]
 PackageScoped[tptpNames]
 PackageScoped[tptpProblem]
+PackageScoped[tptpSymbolTable]
 PackageScoped[enumeratedSorts]
 PackageScoped[$numeralChainLimit]
 
@@ -70,6 +71,11 @@ tptpProblem::usage = "tptpProblem[{name, conjecture}, {{name, axiom}, ...}, enco
 from the axioms, as a string, encoding \"TFF\" or \"TFA\", each constant named by words, an association tptpNames gives. \
 tptpProblem[{name, conjecture}, axioms, encoding, words, enumerations] also states, for each sort of the problem that enumerations gives \
 constructors, that they are its elements and are distinct."
+
+tptpSymbolTable::usage = "tptpSymbolTable[{name, conjecture}, {{name, axiom}, ...}, encoding, words, enumerations] gives the words \
+of the problem that tptpProblem writes with the same arguments, each with what it names: <|\"Sorts\" -> <|word -> sort, ...|>, \
+\"Symbols\" -> <|word -> symbol, ...|>|>, the declared sorts and symbols, so that a proof the prover gives in the problem's \
+words reads back."
 
 enumeratedSorts::usage = "enumeratedSorts[environment, {formula, ...}] gives <|sort -> {symbol, ...}, ...|>, the constructors as symbols of each sort \
 the formulas use that is an enumerated type: no parameters, indices or universe parameters, and constructors without fields."
@@ -447,56 +453,62 @@ $naturalAddition = <|"Name" -> HoldComplete[Plus], "TypeArguments" -> {}, "Domai
 
 tptpProblem[conjecture_, axioms_List, encoding_String, words_Association] := tptpProblem[conjecture, axioms, encoding, words, <||>]
 tptpProblem[{conjectureName_String, conjecture_}, axioms_List, encoding : "TFF" | "TFA", words_Association, enumerations_Association] := With[
-	{
-		style = <|"Encoding" -> encoding, "Words" -> words|>,
-		formulas = Last /@ axioms,
-		numbers = Union[Cases[Append[Last /@ axioms, conjecture], {"Literal", n_Integer} :> n, Infinity]]
-	},
-	With[
-		{
-			chain = If[encoding === "TFF" && numbers =!= {} && Max[numbers] <= $numeralChainLimit, Range[0, Max[numbers]], numbers],
-			symbols = Select[
-				DeleteDuplicates[Cases[Append[formulas, conjecture], {"Apply" | "Atom", symbol_Association, _List} :> symbol, Infinity]],
-				! interpretedQ[#, style] &
-			]
-		},
-		With[
-			{
-				numeralAxioms = If[ encoding === "TFF" && numbers =!= {} && 2 <= Max[numbers] <= $numeralChainLimit,
-					{"numeral_" <> IntegerString[#], {"Equal", $naturalSort, {"Literal", #}, {"Apply", $naturalAddition, {{"Literal", # - 1}, {"Literal", 1}}}}} & /@ Range[2, Max[chain]],
-					{}
-				]
-			},
-			With[
-				{
-					sorts = DeleteDuplicates[Join[
-						Cases[Append[formulas, conjecture], {"ForAll" | "Exists", _String, sort_, _} | {"Equal", sort_, _, _} :> sort, Infinity],
-						Catenate[Join[#["Domains"], If[#["Range"] === "Prop", {}, {#["Range"]}], #["TypeArguments"]] & /@ symbols],
-						If[chain === {}, {}, {$naturalSort}]
-					]]
-				},
-				With[
-					{
-						allSymbols = DeleteDuplicates[Join[symbols, Catenate[Values[KeyTake[enumerations, sorts]]], If[numeralAxioms === {}, {}, {$naturalAddition}]]],
-						sortAxioms = Catenate[KeyValueMap[enumerationAxioms[#1, #2, words] &, KeyTake[enumerations, sorts]]]
-					},
-					StringRiffle[
-						Join[
-							tptpLine["type_" <> sortWord[#, words], "type", sortWord[#, words] <> ": $tType"] & /@ Select[sorts, ! (encoding === "TFA" && arithmeticSortQ[#]) &],
-							If[encoding === "TFF", tptpLine["type_n_" <> IntegerString[#], "type", "n_" <> IntegerString[#] <> ": nat"] & /@ chain, {}],
-							tptpLine["type_" <> symbolWord[#, words], "type", symbolWord[#, words] <> ": " <> typeString[#, style]] & /@ allSymbols,
-							tptpLine[First[#], "axiom", formulaString[Last[#], style]] & /@ numeralAxioms,
-							If[encoding === "TFA", rangeAxiom[#, style] & /@ Select[allSymbols, #["Range"] === $naturalSort &], {}],
-							tptpLine[First[#], "axiom", formulaString[Last[#], style]] & /@ sortAxioms,
-							tptpLine[First[#], "axiom", formulaString[Last[#], style]] & /@ axioms,
-							{tptpLine[conjectureName, "conjecture", formulaString[conjecture, style]]}
-						],
-						"\n"
-					] <> "\n"
-				]
-			]
-		]
+	{parts = problemParts[conjecture, axioms, encoding, words, enumerations]},
+	With[{style = parts["Style"], symbols = parts["Symbols"]},
+		StringRiffle[
+			Join[
+				tptpLine["type_" <> sortWord[#, words], "type", sortWord[#, words] <> ": $tType"] & /@ parts["DeclaredSorts"],
+				If[encoding === "TFF", tptpLine["type_n_" <> IntegerString[#], "type", "n_" <> IntegerString[#] <> ": nat"] & /@ parts["Numerals"], {}],
+				tptpLine["type_" <> symbolWord[#, words], "type", symbolWord[#, words] <> ": " <> typeString[#, style]] & /@ symbols,
+				tptpLine[First[#], "axiom", formulaString[Last[#], style]] & /@ parts["NumeralAxioms"],
+				If[encoding === "TFA", rangeAxiom[#, style] & /@ Select[symbols, #["Range"] === $naturalSort &], {}],
+				tptpLine[First[#], "axiom", formulaString[Last[#], style]] & /@ parts["SortAxioms"],
+				tptpLine[First[#], "axiom", formulaString[Last[#], style]] & /@ axioms,
+				{tptpLine[conjectureName, "conjecture", formulaString[conjecture, style]]}
+			],
+			"\n"
+		] <> "\n"
 	]
+]
+
+(* the words of the problem tptpProblem writes, with what each names, for reading back a proof in those words *)
+tptpSymbolTable[{_String, conjecture_}, axioms_List, encoding : "TFF" | "TFA", words_Association, enumerations_Association] := With[
+	{parts = problemParts[conjecture, axioms, encoding, words, enumerations]},
+	<|
+		"Sorts" -> Association[Function[sort, sortWord[sort, words] -> sort] /@ parts["DeclaredSorts"]],
+		"Symbols" -> Association[Function[symbol, symbolWord[symbol, words] -> symbol] /@ parts["Symbols"]]
+	|>
+]
+
+(* what a problem declares: the sorts and symbols it names, TFF's chain of numerals, and the axioms of the numerals and
+   of the enumerated sorts; the numbers' operations in TFA are the prover's own and are not declared *)
+problemParts[conjecture_, axioms_List, encoding_String, words_Association, enumerations_Association] := Module[
+	{style, formulas, numbers, chain, symbols, numeralAxioms, sorts},
+	style = <|"Encoding" -> encoding, "Words" -> words|>;
+	formulas = Append[Last /@ axioms, conjecture];
+	numbers = Union[Cases[formulas, {"Literal", n_Integer} :> n, Infinity]];
+	chain = If[encoding === "TFF" && numbers =!= {} && Max[numbers] <= $numeralChainLimit, Range[0, Max[numbers]], numbers];
+	symbols = Select[
+		DeleteDuplicates[Cases[formulas, {"Apply" | "Atom", symbol_Association, _List} :> symbol, Infinity]],
+		! interpretedQ[#, style] &
+	];
+	numeralAxioms = If[ encoding === "TFF" && numbers =!= {} && 2 <= Max[numbers] <= $numeralChainLimit,
+		{"numeral_" <> IntegerString[#], {"Equal", $naturalSort, {"Literal", #}, {"Apply", $naturalAddition, {{"Literal", # - 1}, {"Literal", 1}}}}} & /@ Range[2, Max[chain]],
+		{}
+	];
+	sorts = DeleteDuplicates[Join[
+		Cases[formulas, {"ForAll" | "Exists", _String, sort_, _} | {"Equal", sort_, _, _} :> sort, Infinity],
+		Catenate[Join[#["Domains"], If[#["Range"] === "Prop", {}, {#["Range"]}], #["TypeArguments"]] & /@ symbols],
+		If[chain === {}, {}, {$naturalSort}]
+	]];
+	<|
+		"Style" -> style,
+		"Numerals" -> chain,
+		"DeclaredSorts" -> Select[sorts, ! (encoding === "TFA" && arithmeticSortQ[#]) &],
+		"Symbols" -> DeleteDuplicates[Join[symbols, Catenate[Values[KeyTake[enumerations, sorts]]], If[numeralAxioms === {}, {}, {$naturalAddition}]]],
+		"NumeralAxioms" -> numeralAxioms,
+		"SortAxioms" -> Catenate[KeyValueMap[enumerationAxioms[#1, #2, words] &, KeyTake[enumerations, sorts]]]
+	|>
 ]
 
 (* the constructors of an enumerated sort are its elements, cases_sort, and are distinct, distinct_sort: the facts that

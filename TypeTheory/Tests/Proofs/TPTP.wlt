@@ -146,6 +146,35 @@ VerificationTest[
 	TestID -> "TPTP-ProblemInTFA"
 ]
 
+(* the words of a problem name what it declares: in TFF its sorts and all its symbols; in TFA none of the numbers'
+   sorts and operations, which are the prover's own, but an enumerated sort and its constructors *)
+VerificationTest[
+	With[
+		{
+			conjecture = {"integerLessDefinition", WolframInstitute`TypeTheory`PackageScope`firstOrderConstant[tptpIntegers, HoldComplete["integerLess"]]},
+			axioms = {{"lessEqualTotality", WolframInstitute`TypeTheory`PackageScope`firstOrderConstant[tptpIntegers, HoldComplete["lessEqualTotality"]]}},
+			words = WolframInstitute`TypeTheory`PackageScope`tptpNames[WolframInstitute`TypeTheory`PackageScope`environmentNames[tptpIntegers]]
+		},
+		{
+			Sort /@ Keys /@ WolframInstitute`TypeTheory`PackageScope`tptpSymbolTable[conjecture, axioms, "TFF", words, <||>],
+			WolframInstitute`TypeTheory`PackageScope`tptpSymbolTable[conjecture, axioms, "TFF", words, <||>]["Symbols"]["lessEqual"],
+			WolframInstitute`TypeTheory`PackageScope`tptpSymbolTable[conjecture, axioms, "TFA", words, <||>],
+			WolframInstitute`TypeTheory`PackageScope`tptpSymbolTable[{"someFalse", tptpSomeFalse}, {}, "TFA", tptpPreludeWords,
+				WolframInstitute`TypeTheory`PackageScope`enumeratedSorts[tptpPrelude, {tptpSomeFalse}]]
+		}
+	],
+	{
+		<|"Sorts" -> {"int", "nat"}, "Symbols" -> {"integerAddition", "integerLess", "integerLessEqual", "integerOfNatural", "less", "lessEqual"}|>,
+		<|"Name" -> HoldComplete[LessEqual], "TypeArguments" -> {}, "Domains" -> {tptpNaturals, tptpNaturals}, "Range" -> "Prop"|>,
+		<|"Sorts" -> <||>, "Symbols" -> <||>|>,
+		<|
+			"Sorts" -> <|"bool" -> tptpBooleans|>,
+			"Symbols" -> <|tptpPreludeWords[HoldComplete["false"]] -> tptpBoolean["false", 0], tptpPreludeWords[HoldComplete["true"]] -> tptpBoolean["true", 0]|>
+		|>
+	},
+	TestID -> "TPTP-SymbolTable"
+]
+
 (* in TFF the numbers up to the largest a problem uses are defined from the ones before *)
 VerificationTest[
 	WolframInstitute`TypeTheory`PackageScope`tptpProblem[{"two", {"Equal", tptpNaturals, {"Literal", 2}, {"Literal", 2}}}, {}, "TFF", <||>],

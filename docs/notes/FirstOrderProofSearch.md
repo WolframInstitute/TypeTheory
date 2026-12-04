@@ -224,6 +224,22 @@ step is a ground arithmetic entailment for `"LinearArithmetic"`, `"PolynomialRed
 nonlinear, as `0 < -(x x)` above, the step can be the theorem itself. Of Vampire's 638 proofs of the corpus, 312 end in an SMT refutation and 42 in a SAT one, and most of its TFA proofs use
 AVATAR (below).
 
+FindProof's clausal route gives its steps as data, not only as TSTP text: `TFindProof["TPTP" -> text, "ProofSteps"]`
+(ATP, with its proof output) is a list of `<|"Name", "Role", "Formula", "Inference", "Parents", "Bindings",
+"Certificate"|>`, the formulas parsed trees in the problem's own words. The words go back to constants by the
+problem's table of symbols (the inverse of `tptpNames`). TFA writes ℕ as `$int` with the guard `0 <= X` on every
+variable and the axiom `range_f` on every symbol of range ℕ, so a step reads back over ℤ: a Skolem constant or symbol
+of range ℕ as its `integerOfNatural`, `range_f` as the naturalness of the value. A term at an argument of sort ℕ, or a
+binding of a guarded variable, reads back as a natural only when it is built from naturals by `$sum`, `$product` and
+literals; anything else (a `$difference` at a natural argument) is `"NoReproof"` until a clamp from ℤ to ℕ is worth
+its definition. The arithmetic steps carry their certificate: integer multipliers, one a parent literal, and the
+constant they give. The checker of given multipliers, `ringContradictionCertificate` for ℕ (3179f91) and
+`rationalLinearCertificate` for ℚ, normalizes the combination, accepts it only when it is a positive constant, and
+builds the proof the kernel checks, so a wrong certificate costs a refusal and never a theorem. A product of two
+literals is its own step (`"product"`), proved by monotonicity before the linear step that uses it; a cut with its
+rounding is a derived literal too. Resolution and factoring steps are propositional entailments between the parents'
+instances at the step's bindings.
+
 ### Where it runs
 
 - **A tactic,** `TypeTheoryTactic["FindProof"]`. It generalizes `"FindEquationalProof"` with premises from the
