@@ -41,6 +41,14 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                the term n of the sequence that steps (a, b) to (b, a + b), by recursion on n, in n steps; Wolfram's
 	                values at every natural number, with "fibonacciRecurrence" and "lucasRecurrence", F(n + 2) ==
 	                F(n + 1) + F(n), by "fibonacciFromAddition", the sequence of a sum of starts is the sum of theirs
+	PrimeNu         PrimeNu[n] and PrimeOmega[n] of a natural number, the number of the primes that divide n, distinct
+	                and with their multiplicity, counts over the candidates 1 <= d <= n, PrimeOmega's by
+	                "exponentOf"[n, p], the number of 1 <= k <= n with p^k dividing n; Wolfram's values at a positive n,
+	                and 0 at 0, where Wolfram leaves them unevaluated
+	SquareFreeQ     of natural numbers: 1 <= n and PrimeOmega[n] == PrimeNu[n], decided by "squareFreeDecidable";
+	                MoebiusMu[n], an integer, 0 where n is not square-free and (-1)^PrimeNu[n] where it is; each
+	                Wolfram's value at every natural number
+	CatalanNumber   CatalanNumber[n] of a natural number, Quotient[Binomial[2 n, n], n + 1]
 
 The theorems the provers use, by tactic scripts:
 
@@ -819,6 +827,86 @@ $numberTheoryDeclarations = {
 			"Exact"["fibonacciFromAddition"[n, 1, 3, 2, 1]]
 		}
 	],
+	(* The number of the primes that divide n, distinct and counted with their multiplicity, PrimeNu[n] and
+	   PrimeOmega[n], counts over the candidates 1 <= d <= n as PrimePi is: at d + 1 PrimeNu's count gains 1 where d + 1
+	   divides n and is prime, and PrimeOmega's gains "exponentOf"[n, d + 1], the number of 1 <= k <= n with (d + 1)^k
+	   dividing n, which is the exponent of a prime p in a positive n, below n since p^n > n. Each is Wolfram's value at
+	   a positive n, and 0 at 0, where Wolfram leaves them unevaluated *)
+	TypeTheoryDefinition["exponentOf", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[k, NonNegativeIntegers], Typed[s, NonNegativeIntegers]},
+				InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], s, s + 1, Decide[Divisible[n, b^(k + 1)]]]
+			],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[PrimeNu, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[d, NonNegativeIntegers], Typed[s, NonNegativeIntegers]},
+				InductiveRecursor[Booleans][
+					Function[{Typed[b, Booleans]}, NonNegativeIntegers],
+					s,
+					InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], s, s + 1, Decide[PrimeQ[d + 1]]],
+					Decide[Divisible[n, d + 1]]
+				]
+			],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[PrimeOmega, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[d, NonNegativeIntegers], Typed[s, NonNegativeIntegers]},
+				InductiveRecursor[Booleans][
+					Function[{Typed[b, Booleans]}, NonNegativeIntegers],
+					s,
+					InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], s, s + "exponentOf"[n, d + 1], Decide[PrimeQ[d + 1]]],
+					Decide[Divisible[n, d + 1]]
+				]
+			],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* A positive n is square-free exactly where each prime divides it once, where its primes counted with their
+	   multiplicity are as many as the distinct ones; decided by the decisions of the order and the equation, which
+	   compute on literals. MoebiusMu[n], an integer, is 0 where n is not square-free, as at 0, and (-1)^PrimeNu[n] where
+	   it is; each is Wolfram's value at every natural number *)
+	TypeTheoryDefinition[SquareFreeQ, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, 1 <= n && PrimeOmega[n] == PrimeNu[n]],
+		NonNegativeIntegers -> TypeUniverse[0]
+	]],
+	TypeTheoryDefinition["squareFreeDecidable", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, Construct[
+			"andDecidable",
+			1 <= n,
+			PrimeOmega[n] == PrimeNu[n],
+			"lessEqualDecidable"[1, n],
+			"naturalNumberEqualityDecidable"[PrimeOmega[n], PrimeNu[n]]
+		]],
+		ForAll[{Typed[n, NonNegativeIntegers]}, Decidable[SquareFreeQ[n]]]
+	], "Instance" -> True],
+	TypeTheoryDefinition[MoebiusMu, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[Booleans][
+			Function[{Typed[b, Booleans]}, Integers],
+			"integerOfNatural"[0],
+			"integerPower"["integerNegation"["integerOfNatural"[1]], PrimeNu[n]],
+			Decide[SquareFreeQ[n]]
+		]],
+		NonNegativeIntegers -> Integers
+	]],
+	(* The Catalan numbers, the central binomial coefficient over n + 1, which divides it *)
+	TypeTheoryDefinition[CatalanNumber, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, Quotient[Binomial[2 n, n], n + 1]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
 	(* A prime cancels from a product a unit below it, Euclid's lemma without the greatest common divisor: by strong
 	   induction on the unit c, as induction on a bound n; c is 1, or the remainder of p by c, below c and not 0 since p
 	   is prime, is a smaller unit whose product with b p divides, Mod[p, c] b == p b - Quotient[p, c] (c b) *)

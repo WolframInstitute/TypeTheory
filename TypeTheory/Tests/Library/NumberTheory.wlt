@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci and LucasL, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, MoebiusMu and CatalanNumber, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -358,6 +358,44 @@ VerificationTest[
 	],
 	{{True}, {True}, {True, True}, True},
 	TestID -> "Fibonacci-and-LucasL-are-Wolfram-s-at-every-natural-number-and-their-recurrences-are-theorems"
+]
+
+(* PrimeNu[n] and PrimeOmega[n] decide Wolfram's values at a positive n, SquareFreeQ[n] and MoebiusMu[n] at every natural
+   number, 0 included, and CatalanNumber[n] too; the Catalan quotients Binomial[2 n, n]/(n + 1) and (2 n)!/(n! (n + 1)!)
+   are read as CatalanNumber and MoebiusMu with it, each computing as Wolfram's, and PrimeNu of a natural n, which
+   Wolfram leaves unevaluated at 0, stays *)
+VerificationTest[
+	Block[{catalanByBinomial, catalanByFactorials, moebiusOf, distinctPrimes, distinctPrimesOfNatural},
+		catalanByBinomial[n_Integer?NonNegative] := Binomial[2 n, n]/(n + 1);
+		catalanByFactorials[n_Integer?NonNegative] := (2 n)!/(n! (n + 1)!);
+		moebiusOf[n_Integer?NonNegative] := MoebiusMu[n];
+		distinctPrimes[n_Integer?Positive] := PrimeNu[n];
+		distinctPrimesOfNatural[n_Integer?NonNegative] := PrimeNu[n];
+		{
+			Union[Table[With[{n = n, value = PrimeNu[n]}, decidedValue[PrimeNu[n] == value]], {n, {1, 2, 12, 30, 97, 360}}]],
+			Union[Table[With[{n = n, value = PrimeOmega[n]}, decidedValue[PrimeOmega[n] == value]], {n, {1, 2, 12, 64, 97, 360}}]],
+			Table[With[{n = n}, decidedValue[SquareFreeQ[n]]], {n, {0, 1, 2, 12, 30, 49, 105}}] === Map[SquareFreeQ, {0, 1, 2, 12, 30, 49, 105}],
+			Union[Table[With[{n = n, value = MoebiusMu[n]}, decidedValue[MoebiusMu[n] == value]], {n, {0, 1, 2, 4, 6, 12, 30, 105}}]],
+			Union[Table[With[{n = n, value = CatalanNumber[n]}, decidedValue[CatalanNumber[n] == value]], {n, {0, 1, 2, 5, 10}}]],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				With[{symbols = {catalanByBinomial, catalanByFactorials, moebiusOf, distinctPrimes}},
+					With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+						AllTrue[reads, Function[read, MatchQ[Last[read], _TypeTheoryDefinition]]] &&
+							AllTrue[Take[reads, 2], Function[read, ! FreeQ[Last[read], CatalanNumber]]] &&
+							With[{environment = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+								AllTrue[Tuples[{symbols, {1, 6, 12, 30}}], Apply[Function[{function, argument}, With[{value = function[argument]},
+									First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], environment]]] === "true"
+								]]]]
+							] &&
+							MatchQ[Last[TypeTheoryFormalize[distinctPrimesOfNatural, numbers]], _TypeTheoryAxiom]
+					]
+				]
+			]
+		}
+	],
+	{{True}, {True}, True, {True}, {True}, True},
+	TestID -> "PrimeNu-PrimeOmega-SquareFreeQ-MoebiusMu-and-CatalanNumber-are-Wolfram-s-and-calls-and-quotients-read-as-them"
 ]
 
 (* "integerSquareRoot"[n] decides Floor[Sqrt[n]], 0 at 0, and its neighbours at the squares *)
