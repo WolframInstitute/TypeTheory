@@ -98,6 +98,35 @@ VerificationTest[
 	TestID -> "PureMath's-CongruentQ-and-FermatPseudoprimeQ-read-as-definitions"
 ]
 
+(* a function Wolfram calls with any integer is no definition of the natural numbers alone: f[x_Integer] := PrimeQ[x],
+   whose body takes x as a natural number, stays an axiom whose reason says how to write one, by the pattern test
+   NonNegative or the type given, and is one with either; of two arguments the reason names the one the body takes as a
+   natural number, not y of y > 0, which elaboration would also make one untyped *)
+VerificationTest[
+	Block[{primeOfAnInteger, primeOfANatural, primeAndPositive},
+		primeOfAnInteger[x_Integer] := PrimeQ[x];
+		primeOfANatural[x_Integer?NonNegative] := PrimeQ[x];
+		primeAndPositive[x_Integer, y_Integer] := PrimeQ[x] && y > 0;
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			{
+				Replace[Last[TypeTheoryFormalize[primeOfAnInteger, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}],
+				TypeTheoryFormalize[primeOfANatural, numbers],
+				TypeTheoryFormalize[primeOfAnInteger, numbers, "Type" -> NonNegativeIntegers -> TypeUniverse[0]],
+				Replace[Last[TypeTheoryFormalize[primeAndPositive, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}]
+			}
+		]
+	],
+	True | {
+		<|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give \"Type\" -> NonNegativeIntegers -> TypeUniverse[0]."|>,
+		{TypeTheoryDefinition[primeOfANatural, Function[{Typed[x, NonNegativeIntegers]}, PrimeQ[x]]]},
+		{TypeTheoryDefinition[primeOfAnInteger, Typed[Function[{x}, PrimeQ[x]], NonNegativeIntegers -> TypeUniverse[0]]]},
+		<|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give \"Type\" -> NonNegativeIntegers -> Integers -> TypeUniverse[0]."|>
+	},
+	SameTest -> MatchQ,
+	TestID -> "A-function-of-an-integer-whose-body-takes-a-natural-number-stays-an-axiom-that-says-how-to-read-it"
+]
+
 (* division with remainder: the division identity, and the remainder below a divisor other than 0, theorems resting on
    the prelude's axioms at most *)
 VerificationTest[

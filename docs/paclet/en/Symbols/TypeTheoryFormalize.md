@@ -46,7 +46,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - [Floor]()`[Sqrt[e]]` of a natural number *e*, its integer square root, is read as `"integerSquareRoot"[e]` in an environment that declares it, as <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> does, by Newton's iteration: from $x = e$, *x* steps to $\lfloor (x + \lfloor e/x \rfloor)/2 \rfloor$ until $x^2 \le e$. Elsewhere it is read as that iteration written as a loop: *x* from *e* and *y* from `Quotient[e + 1, 2]`, and while $0 < y < x$, `x = y` and `y = Quotient[x + Quotient[e, x], 2]`, so that *x* falls at each step by the test itself. [IntegerQ]()`[Sqrt[e]]` is whether that root squared is *e*; of a difference $x - y$ of natural numbers, which may be negative, it is whether some $r \le x$ has $r^2 + y = x$, an [AnyTrue]() over `Range[0, x]` that subtracts nothing. A trial division up to the root, `AllTrue[Range[2, Floor[Sqrt[n]]], ...]`, is the proposition with the root as its bound.
 - [AllTrue]() of a predicate over `Range[m]` or `Range[l, m]`, which the compiler would lower to a loop, is the proposition that every *k* with $l \le k \le m$ has it, $l = 1$ for `Range[m]`; [AnyTrue]() is that some *k* has it, and [NoneTrue]() that none has. *k* is a natural number where *l*, *m* and the predicate's other variables are and nothing subtracts, and an integer otherwise. The predicate is a pure function of one variable, which names *k*, a pure function with `#`, whose *k* is `rangeElement`, or the name of a function, as [Positive](). A quantifier inside the predicate of another is a proposition inside the other's, the outer variable counted natural inside it where it is natural. Over a [Range]() with a step, or a list that is no [Range](), the function is an axiom.
 - Definitions each but the last with a condition, `f[x_ /; c] := a`, and [If]() in a body, are [If]() by the decision of the condition, a [Decidable]() instance that elaboration finds. So are definitions that call none of them with literal arguments: an integer or a string literal at an argument is the condition that the argument is that value, so that `f[x_, 0] := x; f[x_, y_] := x + y` is `If[y == 0, x, x + y]`, and an argument with no name, as `f[_Integer]`, is given one. A predicate's values [True]() and [False]() are its condition, `f[0] := True; f[_Integer] := False` the proposition that its argument is 0. [If]() is a definition of the prelude by the recursor of [Decidable](), and is declared with the definition where the environment has no [If](), as the constructive one. [Which]() whose last condition is [True]() is the [If]()s it chooses by, the last its value; [Max]() and [Min]() of two values are the [If]() on whether the first is at most the second, of more the pairs from the left, and [Abs]() the [If]() on whether its argument is at least 0, so that each computes as Wolfram does and the prover splits a statement about it into the cases.
-- A type that `"Type"` gives decides the arguments, also where the heads of the patterns, as `_Integer`, would give them another.
+- A type that `"Type"` gives decides the arguments, also where the heads of the patterns, as `_Integer`, would give them another. Without one, the heads decide: an argument of `x_Integer` is an integer, and a body that takes it as a natural number, as [PrimeQ]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> does, is no definition, since Wolfram calls the function with any integer. The axiom's reason names each such argument and the remedies: the pattern test `x_Integer?NonNegative`, which makes it a natural number, or the type to give.
 - Otherwise it is a [TypeTheoryAxiom]() with `"Implementation" -> symbol`: the Wolfram Language computes it, and the kernel never does. A function that calls itself through another function is an axiom, and so is a function whose definitions take different numbers of arguments, which needs `"Type"`.
 - The axiom's `"Annotation"` says why its definitions are not read, as `<|"NotRead" -> tag, "Message" -> sentence|>`, and <code>[Information]()[*environment*, "Annotations"]</code> lists it. The tag is `"Call"` for a call of a function with no meaning in the environment, `"Pattern"` for a pattern with no counterpart, `"Form"` for a part of the body with none, `"Recursion"` for a recursion that is not read, `"Definitions"` for several definitions that are no recursion and no chain of conditions, `"Type"` for a value read that does not type, and `"Lowering"` where the compiler does not lower the definitions.
 - The option `"Type" -> type` gives the type the constant must have, and <code>[TypeTheoryFormalize]()[[Typed]()[*symbol*, *type*], ...]</code> is the same: a definition is checked against it, and where none checks, the axiom takes it. Without it, an axiom's type is `Expressions -> ... -> Expressions`, one [Expressions]() for each argument, [Expressions]() being the type of any Wolfram Language expression: the inductive type of expressions of the prelude, and an axiom, declared with the coercions of the environment's numbers into it, where the environment lacks it, as the constructive environment does.
@@ -725,6 +725,24 @@ NormalForm[TypeTheoryTerm[euclideanGCD[84, 36]]]
 ```
 
 <!-- => 12 -->
+
+[PrimeQ]() of the environment is a predicate of natural numbers. A function of `x_Integer` that calls it is no definition, since Wolfram calls it with any integer and the body takes only natural numbers; the axiom's annotation says how to write one:
+
+```wl
+primeArgumentQ[x_Integer] := PrimeQ[x];
+Information[TypeTheoryEnvironment[TypeTheoryFormalize[primeArgumentQ]], "Annotations"]
+```
+
+<!-- => <|primeArgumentQ -> <|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give "Type" -> NonNegativeIntegers -> TypeUniverse[0]."|>|> -->
+
+With the pattern test [NonNegative](), the argument is a natural number, and the function a definition:
+
+```wl
+naturalPrimeQ[x_Integer?NonNegative] := PrimeQ[x];
+TypeTheoryFormalize[naturalPrimeQ]
+```
+
+<!-- => {definition naturalPrimeQ := (x ∶ ℕ) ↦ PrimeQ[x]} -->
 
 Make the prelude the default again:
 

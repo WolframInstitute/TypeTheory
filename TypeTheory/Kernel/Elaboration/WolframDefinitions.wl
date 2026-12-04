@@ -1440,8 +1440,11 @@ branchingProgram[environment_, held_, type_, definitions_List] := With[{read = f
 $branchingCallsAsCases = True
 
 formalizeProgramOnce[environment_, held_, type_, definitions_List] := Replace[translatedDefinitions[held, definitions], {
-	{"Values", values_List, calls_List} :>
-		candidateDeclarations[environment, held, type, definitions, calls, Function[extended, DeleteDuplicates[Catenate[Map[Function[value, {value, withoutHeadTypes[value], subtypeArgumentsPassed[extended, value]}], values]]]]],
+	{"Values", values_List, calls_List} :> candidateDeclarations[
+		environment, held, type, definitions, calls,
+		Function[extended, valueCandidates[extended, type, values]],
+		Function[{extended, candidates}, valuesTypeReason[extended, held, type, values, candidates]]
+	],
 	{"NaturalRecursion", parts_Association, calls_List} :>
 		candidateDeclarations[environment, held, type, definitions, calls, Function[extended, naturalRecursionCandidates[extended, type, parts]]],
 	{"PreviousValuesRecursion", parts_Association, calls_List} :>
@@ -1453,14 +1456,17 @@ formalizeProgramOnce[environment_, held_, type_, definitions_List] := Replace[tr
 }]
 
 (* the declarations the calls need, then the definition of the first candidate value that checks; the fallback where
-   none does, with the failure of the first *)
-candidateDeclarations[environment_, held_, type_, definitions_, calls_, candidatesOf_] := Replace[calledDeclarations[environment, held, calls], {
+   none does, with the reason reasonOf gives of the environment and the candidates, the failure of the first unless
+   another is given (typeReason) *)
+candidateDeclarations[environment_, held_, type_, definitions_, calls_, candidatesOf_] :=
+	candidateDeclarations[environment, held, type, definitions, calls, candidatesOf, Function[{extended, candidates}, typeReason[extended, held, type, candidates]]]
+candidateDeclarations[environment_, held_, type_, definitions_, calls_, candidatesOf_, reasonOf_] := Replace[calledDeclarations[environment, held, calls], {
 	declarations_List :> With[{extended = TypeTheoryEnvironment[environment, declarations]},
 		With[{candidates = candidatesOf[extended]},
 			Replace[
 				SelectFirst[candidates, Function[value, ! FailureQ[Quiet[TypeTheoryEnvironment[extended, {definitionOf[held, value, type]}]]]], None],
 				{
-					None :> fallbackDeclarations[environment, held, type, definitions, typeReason[extended, held, type, candidates]],
+					None :> fallbackDeclarations[environment, held, type, definitions, reasonOf[extended, candidates]],
 					value_ :> Append[declarations, definitionOf[held, value, type]]
 				}
 			]
@@ -1476,10 +1482,103 @@ typeReason[environment_, held_, type_, {value_, ___}] := notRead["Type", Replace
 	{failure_Failure :> failureSentence[failure], _ -> "The value read from its definitions does not type."}
 ]]
 
+(* the candidates of the values read: each value; where a type is given, the value without the types the heads of its
+   patterns give its arguments (withoutHeadTypes), which the type decides instead; and the value with its elements of a
+   subtype passed as the binders (subtypeArgumentsPassed). Without a type, an argument of x_Integer stays an integer,
+   so that a body that takes it as a natural number, as PrimeQ[x] does, makes no definition of the natural numbers alone
+   for a function Wolfram calls with any integer, and the reason says how to write one (valuesTypeReason) *)
+valueCandidates[environment_, type_, values_List] := DeleteDuplicates[Catenate[Map[
+	Function[value, {value, If[type === None, Nothing, withoutHeadTypes[value]], subtypeArgumentsPassed[environment, value]}],
+	values
+]]]
+
 (* the value with its arguments untyped, for a type given that the heads of its patterns, as _Integer, would contradict,
    such as NonNegativeIntegers -> NonNegativeIntegers *)
 withoutHeadTypes[HoldComplete[Function[{binders___}, body_]]] := HoldComplete[Function[{binders}, body]] /. HoldPattern[Typed[symbol_Symbol, Integers | Rationals]] :> symbol
 withoutHeadTypes[value_] := value
+
+(* why no value read is a definition: where no type is given and the first value types with its arguments untyped, the
+   arguments it takes as others than the heads of their patterns say, with the remedies (headTypesReason); the failure
+   of the first otherwise (typeReason) *)
+valuesTypeReason[environment_, held_, None, {value_, ___}, candidates_] := Replace[
+	headTypesReason[environment, held, value],
+	None :> typeReason[environment, held, None, candidates]
+]
+valuesTypeReason[environment_, held_, type_, _, candidates_] := typeReason[environment, held, type, candidates]
+
+(* the reason of a value that types with its arguments untyped: the arguments that must be untyped, each one with which
+   typed and the others not the value does not type, since an untyped argument the body needs no natural number of is
+   one too, as y of y > 0; the type the value has with those untyped, or all where that does not type, by which
+   headTypesSentence names them. None where the value has no argument a head types, or does not type untyped *)
+headTypesReason[environment_, held : HoldComplete[symbol_], value : HoldComplete[Function[{binders___}, _]]] := With[
+	{typed = Cases[HoldComplete[binders], HoldPattern[Typed[name_Symbol, Integers | Rationals]] :> HoldComplete[name]]},
+	If[ typed === {} || ! valueTypesQ[environment, held, withoutHeadTypes[value]],
+		None,
+		With[{needed = Select[typed, Function[name, ! valueTypesQ[environment, held, withoutHeadTypesOf[value, DeleteCases[typed, name]]]]]},
+			With[{narrowed = If[needed =!= {} && valueTypesQ[environment, held, withoutHeadTypesOf[value, needed]], withoutHeadTypesOf[value, needed], withoutHeadTypes[value]]},
+				With[{extended = TypeTheoryEnvironment[environment, {definitionOf[held, narrowed, None]}]},
+					Replace[Quiet[TypeTheoryType[TypeTheoryTerm[symbol, extended]]], {
+						TypeTheoryTerm[narrowedType_, ___] :> Replace[headTypesSentence[HoldComplete[binders], HoldComplete[narrowedType]], sentence_String :> notRead["Type", sentence]],
+						_ -> None
+					}]
+				]
+			]
+		]
+	]
+]
+headTypesReason[_, _, _] := None
+
+(* whether the definition of the value checks in the environment *)
+valueTypesQ[environment_, held_, value_] := ! FailureQ[Quiet[TypeTheoryEnvironment[environment, {definitionOf[held, value, None]}]]]
+
+(* the value with the arguments of the names given untyped, of those the heads of their patterns type *)
+withoutHeadTypesOf[HoldComplete[Function[{binders___}, body_]], names_List] :=
+	HoldComplete[Function[{binders}, body]] /. HoldPattern[Typed[symbol_Symbol, Integers | Rationals]] /; MemberQ[names, HoldComplete[symbol]] :> symbol
+
+(* the sentence that names each argument whose head, x_Integer, types it as the integers, and that the value with it
+   untyped takes as another type, with the remedies: x_Integer?NonNegative where that type is the natural numbers, and
+   that value's type given as "Type", "x is an integer (x_Integer), and the body takes it as a natural number: write
+   x_Integer?NonNegative, or give "Type" -> NonNegativeIntegers -> TypeUniverse[0]."; the type alone where it is no
+   function of as many arguments, as a dependent one; None where no argument changes type *)
+headTypesSentence[HoldComplete[binders___], untypedType_HoldComplete] := With[{typeText = heldText[untypedType]},
+	Replace[curriedParts[untypedType, Length[HoldComplete[binders]]], {
+		{domains_List, _} :> Replace[DeleteCases[MapThread[changedArgument, {List @@ Map[HoldComplete, HoldComplete[binders]], domains}], None], {
+			{} -> None,
+			changed_List :> StringJoin[
+				StringRiffle[Lookup[changed, "Clause"], "; "],
+				": ",
+				StringRiffle[
+					Append[
+						Replace[Cases[changed, KeyValuePattern["Remedy" -> remedy_String] :> remedy], {{} -> {}, remedies_List :> {"write " <> StringRiffle[remedies, " and "]}}],
+						"give \"Type\" -> " <> typeText
+					],
+					", or "
+				],
+				"."
+			]
+		}],
+		None -> "Its value types with its arguments untyped, as " <> typeText <> ", and not with the types the heads of their patterns give them: give \"Type\" -> " <> typeText <> "."
+	}]
+]
+
+(* an argument a head types and the untyped value takes as another type: its clause, "x is an integer (x_Integer), and
+   the body takes it as a natural number", and the pattern test that makes its pattern the natural numbers, where it is
+   of the integers and they are the other type; None for an argument that keeps its type or has no head *)
+changedArgument[HoldComplete[Typed[symbol_Symbol, head : Integers | Rationals]], domain_HoldComplete] /; domain =!= HoldComplete[head] := With[
+	{
+		name = heldText[HoldComplete[symbol]],
+		pattern = Replace[HoldComplete[head], {HoldComplete[Integers] -> "_Integer", HoldComplete[Rationals] -> "_Rational"}],
+		naturalQ = MatchQ[domain, HoldComplete[NonNegativeIntegers | Naturals]]
+	},
+	<|
+		"Clause" -> StringJoin[
+			name, " is ", Replace[HoldComplete[head], {HoldComplete[Integers] -> "an integer", HoldComplete[Rationals] -> "a rational number"}],
+			" (", name, pattern, "), and the body takes it as ", If[naturalQ, "a natural number", "an element of " <> heldText[domain]]
+		],
+		"Remedy" -> If[naturalQ && pattern === "_Integer", name <> "_Integer?NonNegative", None]
+	|>
+]
+changedArgument[_, _] := None
 
 (* the value with each element of a subtype, x〚"x"〛, passed as the binder x itself where it is the argument of a
    function whose parameter there is of a subtype: perfectQ[n_Integer?Positive] := divisorSum[n] == 2 n calls divisorSum,
