@@ -607,7 +607,7 @@ NormalForm[TypeTheoryTerm[lcmOf[4, 6], TypeTheoryEnvironment["NumberTheory", Typ
 
 <!-- => 12 -->
 
-So are the sums and products of ranges, [Total]()`[Range[n]]`, `Plus @@ Range[n]` and `Times @@ Range[n]`, read as [Sum]() and [Product](), and the divisors of a positive number summed with [Total]() or counted with [Length](), or [DivisorSigma]()`[k, n]`, read as calls of the environment's `DivisorSigma`, the sum of $d^k$ over the divisors $d$ of $n$. The divisors of 12 sum to 28:
+So are the sums and products of ranges, [Total]()`[Range[n]]`, `Plus @@ Range[n]` and `Times @@ Range[n]`, read as [Sum]() and [Product](), their greatest common divisor and, where they are not empty, least common multiple, `GCD @@ Range[n]` and `LCM @@ Range[n]`, as the [Fold]() of [GCD]() or [LCM]() over the range, and the divisors of a positive number summed with [Total]() or counted with [Length](), or [DivisorSigma]()`[k, n]`, read as calls of the environment's `DivisorSigma`, the sum of $d^k$ over the divisors $d$ of $n$. The divisors of 12 sum to 28:
 
 ```wl
 divisorSumOf[n_Integer?Positive] := Total[Divisors[n]];

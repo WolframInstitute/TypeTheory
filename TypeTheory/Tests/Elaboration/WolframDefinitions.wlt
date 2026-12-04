@@ -1230,6 +1230,46 @@ VerificationTest[
 	TestID -> "A-sum-a-product-or-a-count-over-the-divisors-reads-as-one-over-the-range"
 ]
 
+(* IntegerExponent[e, b] of an expression positive where the names are, as 2 n or n (n + 1) of a positive n, reads as
+   the loop that counts the last digits that are 0, and the least common multiple and the greatest common divisor of a
+   range or a table, LCM @@ Range[n] and GCD @@ Table[body, {k, ...}], as the Fold of LCM or GCD over the range from 1
+   or 0: each computes as Wolfram does, at 0 too. IntegerExponent of a natural number, Infinity at 0, LCM of a range that
+   may be empty, as Wolfram's LCM[] does not evaluate, and LCM of a range with a step stay *)
+VerificationTest[
+	Block[{rulerOfDouble, tensOfProduct, lcmUpTo, lcmFromZero, lcmOfOdds, gcdOfPronics, gcdUpTo, twosOfNatural, lcmOfNatural, lcmOfStep, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		rulerOfDouble[n_Integer?Positive] := IntegerExponent[2 n, 2];
+		tensOfProduct[n_Integer?Positive] := IntegerExponent[n (n + 1)];
+		lcmUpTo[n_Integer?Positive] := LCM @@ Range[n];
+		lcmFromZero[n_Integer?NonNegative] := LCM @@ Range[0, n];
+		lcmOfOdds[n_Integer?NonNegative] := LCM @@ Table[2 k + 1, {k, 0, n}];
+		gcdOfPronics[n_Integer?Positive] := GCD @@ Table[k (k + 1), {k, n}];
+		gcdUpTo[n_Integer?NonNegative] := GCD @@ Range[n];
+		twosOfNatural[n_Integer?NonNegative] := IntegerExponent[n, 2];
+		lcmOfNatural[n_Integer?NonNegative] := LCM @@ Range[n];
+		lcmOfStep[n_Integer?Positive] := LCM @@ Range[1, n, 2];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {rulerOfDouble, tensOfProduct, lcmUpTo, lcmFromZero, lcmOfOdds, gcdOfPronics, gcdUpTo}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Join[Tuples[{symbols, {1, 4, 10}}], Tuples[{{lcmFromZero, lcmOfOdds, gcdUpTo}, {0}}]],
+								Apply[Function[{function, argument}, With[{value = function[argument]}, First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"]]]
+							]
+						],
+						Map[Function[symbol, MatchQ[Last[TypeTheoryFormalize[symbol, numbers]], _TypeTheoryAxiom]], {twosOfNatural, lcmOfNatural, lcmOfStep}]
+					}
+				]
+			]
+		]
+	],
+	True | {ConstantArray[True, 7], True, {True, True, True}},
+	SameTest -> MatchQ,
+	TestID -> "IntegerExponent-of-a-positive-expression-and-LCM-and-GCD-of-a-range-or-a-table-read"
+]
+
 (* the integer square root of a natural number, Floor[Sqrt[n]], is read as a call of "NumberTheory"'s
    "integerSquareRoot", and whether n is a square, IntegerQ[Sqrt[n]], as whether that root squared is n; each computes
    as Wolfram does, the root of 2026 the literal 45. Trial division up to the root reads as the proposition with the
