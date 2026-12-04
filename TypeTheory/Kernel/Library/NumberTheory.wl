@@ -65,7 +65,13 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                which hold one by Bertrand's postulate; Wolfram's value at a positive n, and 1 at 0, where Wolfram's is
 	                unevaluated
 	PartitionsP     PartitionsP[n], "partitionsBelow"[n, n], the partitions of m into parts at most k by recursion on k,
-	                summed over the number of the parts k
+	                summed over the number of the parts k; PartitionsQ[n], "distinctPartitionsBelow"[n, n], the
+	                partitions of m into distinct parts at most k by recursion on k
+	CompositeQ      of natural numbers: 2 <= n and not prime, decided by "compositeDecidable"; Wolfram's value at every
+	                natural number, false at 0 and 1
+	BitLength       BitLength[n] of a natural number, IntegerLength[n, 2]
+	Subfactorial    Subfactorial[n], the derangements of n things, "subfactorialFrom"[n, 0, 1, 0], the pair
+	                (!i, !(i + 1)) stepped n times by !(i + 2) = (i + 1) (!(i + 1) + !i)
 	StirlingS2      StirlingS2[n, k] of natural numbers, the partitions of n things into k blocks, by recursion on n of
 	                the function of k; BellB[n], the sum of StirlingS2[n, k] over 0 <= k <= n; each Wolfram's at every
 	                natural number
@@ -1307,6 +1313,55 @@ $numberTheoryDeclarations = {
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
 	TypeTheoryDefinition[PartitionsP, Typed[Function[{Typed[n, NonNegativeIntegers]}, "partitionsBelow"[n, n]], NonNegativeIntegers -> NonNegativeIntegers]],
+	(* Whether n is composite, CompositeQ[n]: at least 2 and not prime, so false at 0 and at 1, as Wolfram's is, and
+	   decided by the decisions of the order and of PrimeQ *)
+	TypeTheoryDefinition[CompositeQ, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, 2 <= n && Not[PrimeQ[n]]],
+		NonNegativeIntegers -> TypeUniverse[0]
+	]],
+	TypeTheoryDefinition["compositeDecidable", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, Construct[
+			"andDecidable",
+			2 <= n,
+			Not[PrimeQ[n]],
+			"lessEqualDecidable"[2, n],
+			Construct["notDecidable", PrimeQ[n], "primeDecidable"[n]]
+		]],
+		ForAll[{Typed[n, NonNegativeIntegers]}, Decidable[CompositeQ[n]]]
+	], "Instance" -> True],
+	(* The number of the binary digits of n, BitLength[n], its IntegerLength in base 2, 0 at 0 as Wolfram's *)
+	TypeTheoryDefinition[BitLength, Typed[Function[{Typed[n, NonNegativeIntegers]}, IntegerLength[n, 2]], NonNegativeIntegers -> NonNegativeIntegers]],
+	(* The number of the derangements of n things, Subfactorial[n]: "subfactorialFrom"[n, i, a, b] steps (i, a, b) to
+	   (i + 1, b, (i + 1) (a + b)) n times and gives a, so that from (0, !0, !1) = (0, 1, 0), where
+	   !(i + 2) = (i + 1) (!(i + 1) + !i), it gives !n, Wolfram's at every natural number *)
+	TypeTheoryDefinition["subfactorialFrom", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[i, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, a],
+			Function[{Typed[j, NonNegativeIntegers], Typed[r, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]},
+				Function[{Typed[i, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, r[i + 1, b, (i + 1) (a + b)]]
+			],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[Subfactorial, Typed[Function[{Typed[n, NonNegativeIntegers]}, "subfactorialFrom"[n, 0, 1, 0]], NonNegativeIntegers -> NonNegativeIntegers]],
+	(* The partitions of m into distinct parts at most k, "distinctPartitionsBelow"[k, m], by recursion on k of the
+	   function of m: at 0, 1 at m = 0 and 0 elsewhere; at i + 1, those without the part i + 1 and, where i + 1 <= m,
+	   those with it, the partitions of m - (i + 1) into distinct parts at most i; PartitionsQ[n] is
+	   "distinctPartitionsBelow"[n, n], Wolfram's at every natural number *)
+	TypeTheoryDefinition["distinctPartitionsBelow", Typed[
+		Function[{Typed[k, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[m, NonNegativeIntegers]}, InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], 0, 1, "equal"[m, 0]]],
+			Function[{Typed[i, NonNegativeIntegers], Typed[below, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[m, NonNegativeIntegers]},
+				below[m] + InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], 0, below[Subtract[m, i + 1]], "equal"[Subtract[i + 1, m], 0]]
+			]],
+			k
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[PartitionsQ, Typed[Function[{Typed[n, NonNegativeIntegers]}, "distinctPartitionsBelow"[n, n]], NonNegativeIntegers -> NonNegativeIntegers]],
 	(* The Stirling numbers of the second kind, the number of the partitions of n things into k blocks, by recursion on n of
 	   the function of k: at n = 0, 1 at k = 0 and 0 elsewhere; at n + 1, 0 at k = 0 and at k + 1, where the thing n + 1 is
 	   a block of its own or joins one of k + 1 blocks, S(n, k) + (k + 1) S(n, k + 1); Wolfram's StirlingS2[n, k] at every

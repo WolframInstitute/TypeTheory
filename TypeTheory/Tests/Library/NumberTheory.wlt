@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, PartitionsQ, CompositeQ, BitLength, Subfactorial, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -619,6 +619,69 @@ VerificationTest[
 	],
 	{{True}, True},
 	TestID -> "PartitionsP-is-Wolfram-s-and-a-call-reads-as-it"
+]
+
+(* CompositeQ[n], BitLength[n], Subfactorial[n] and PartitionsQ[n] decide Wolfram's values at every natural number
+   tried; functions that call them, the integer logarithms Floor[Log[b, n]], Floor[Log2[n]] and Floor[Log10[n]] of a
+   positive n, Josephus' survivor by the greatest power of 2 at most n, the trailing zeros of n!, Multinomial of natural
+   numbers and the sums of MoebiusMu over a range and over the divisors read as definitions and compute as Wolfram's *)
+VerificationTest[
+	Block[
+		{
+			compositeOf, bitsOf, logTwoOf, logTenOf, logThreeOf, survivorOf, factorialZerosOf, derangementsOf, distinctPartitionsOf,
+			multinomialOf, mertensOf, moebiusDivisorSumOf
+		},
+		compositeOf[n_Integer?NonNegative] := CompositeQ[n];
+		bitsOf[n_Integer?NonNegative] := BitLength[n];
+		logTwoOf[n_Integer?Positive] := Floor[Log2[n]];
+		logTenOf[n_Integer?Positive] := Floor[Log10[n]];
+		logThreeOf[n_Integer?Positive] := Floor[Log[3, n]];
+		survivorOf[n_Integer?Positive] := 2 (n - 2^Floor[Log2[n]]) + 1;
+		factorialZerosOf[n_Integer?NonNegative] := IntegerExponent[n!, 10];
+		derangementsOf[n_Integer?NonNegative] := Subfactorial[n];
+		distinctPartitionsOf[n_Integer?NonNegative] := PartitionsQ[n];
+		multinomialOf[a_Integer?NonNegative, b_Integer?NonNegative, c_Integer?NonNegative] := Multinomial[a, b, c];
+		mertensOf[n_Integer?Positive] := Sum[MoebiusMu[k], {k, 1, n}];
+		moebiusDivisorSumOf[n_Integer?Positive] := Sum[MoebiusMu[d], {d, Divisors[n]}];
+		{
+			Union[Table[With[{n = n}, decidedValue[CompositeQ[n]] === CompositeQ[n]], {n, 0, 12}]],
+			Union[Table[With[{n = n, value = BitLength[n]}, decidedValue[BitLength[n] == value]], {n, {0, 1, 2, 7, 8, 100}}]],
+			Union[Table[With[{n = n, value = Subfactorial[n]}, decidedValue[Subfactorial[n] == value]], {n, {0, 1, 2, 3, 6, 9}}]],
+			Union[Table[With[{n = n, value = PartitionsQ[n]}, decidedValue[PartitionsQ[n] == value]], {n, {0, 1, 2, 5, 8, 12}}]],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				Map[
+					Function[entry, With[{function = First[entry]}, With[{read = TypeTheoryFormalize[function, numbers]},
+						MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[Last[entry], Function[arguments, Replace[arguments, {parts___} :> With[{value = function[parts]},
+								If[ BooleanQ[value],
+									First[NormalForm[TypeTheoryTerm[Decide[function[parts]], environment]]] === If[value, "true", "false"],
+									First[NormalForm[TypeTheoryTerm[Decide[function[parts] == value], environment]]] === "true"
+								]
+							]]]]
+						]
+					]]],
+					{
+						{compositeOf, {{0}, {1}, {4}, {7}, {9}}},
+						{bitsOf, {{0}, {5}, {8}}},
+						{logTwoOf, {{1}, {7}, {8}, {100}}},
+						{logTenOf, {{1}, {9}, {10}, {999}}},
+						{logThreeOf, {{2}, {3}, {26}, {27}}},
+						{survivorOf, {{1}, {6}, {41}}},
+						{factorialZerosOf, {{0}, {5}, {12}}},
+						{derangementsOf, {{0}, {4}}},
+						{distinctPartitionsOf, {{0}, {7}}},
+						{multinomialOf, {{0, 0, 0}, {1, 2, 3}, {2, 2, 2}}},
+						{mertensOf, {{1}, {10}, {13}}},
+						{moebiusDivisorSumOf, {{1}, {6}, {12}}}
+					}
+				]
+			]
+		}
+	],
+	{{True}, {True}, {True}, {True}, True | {True, True, True, True, True, True, True, True, True, True, True, True}},
+	SameTest -> MatchQ,
+	TestID -> "CompositeQ-BitLength-Subfactorial-PartitionsQ-and-the-integer-logarithms-are-Wolfram-s-and-calls-read-as-them"
 ]
 
 (* PrimePowerQ[n] decides Wolfram's value at every natural number, false at 0 and 1, and a function that calls it, as

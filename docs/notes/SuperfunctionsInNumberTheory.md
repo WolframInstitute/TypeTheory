@@ -1163,3 +1163,16 @@ numbers, whose `NestWhile` reaches 1 or the cycle through 4 by a bound on the su
 analysis does not find; Narayana's `Binomial[n, k] Binomial[n, k - 1]/n`, whose quotient by `n` is exact by a theorem
 and by no form the idioms see; and the twin primes, whose `PrimeQ[p - 2]` of an integer Wolfram answers as `PrimeQ` of
 its absolute value, which waits on the choice about `PrimeQ` of the integers.
+
+Survey 5 took 30 more shapes as people write them: integer logarithms, bits, sums of `MoebiusMu`, primorials,
+superfactorials, the subfactorial and the multinomial coefficient among them, each compared with Wolfram at six
+arguments, the call put into the held `Decide`. On wl-build4 16 agreed at first, 13 stayed and one, the gap after the
+32nd prime, timed out. The library gained `CompositeQ` (at least 2 and not prime, decided), `BitLength` (`IntegerLength[n, 2]`),
+`Subfactorial` (the pair `(!i, !(i + 1))` stepped by `!(i + 2) = (i + 1) (!(i + 1) + !i)`) and `PartitionsQ` (the
+partitions into distinct parts by recursion on the greatest part). The reading gained the integer logarithm,
+`Floor[Log[b, n]]`, `Floor[Log2[n]]` and `Floor[Log10[n]]` of a positive `n`, as `IntegerLength[Quotient[n, b], b]`, one
+less than the number of digits with no subtraction, so that Josephus' survivor reads too; `Multinomial` of natural
+numbers as a product of binomial coefficients; a sum whose body calls `MoebiusMu` as a sum of integers, Mertens' function
+and the sum of `MoebiusMu` over the divisors, where the natural summand failed the type check; and `n!` and `2^n` known
+positive, so that `IntegerExponent[n!, 10]`, the trailing zeros of `n!`, is the library's. With these, on lane 1, 30 of
+the 31 (the multinomial of three numbers added) agree; `BitXor`, of the Gray code, has no meaning yet.
