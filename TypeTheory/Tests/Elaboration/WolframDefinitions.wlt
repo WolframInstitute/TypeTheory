@@ -1235,6 +1235,39 @@ VerificationTest[
 	TestID -> "A-predicate-by-its-name-in-Select-or-Count-and-CoprimeQ-read-as-sums-and-the-greatest-common-divisor"
 ]
 
+(* a sum or a product up to n - 1 of an n tested Positive has a natural bound, as n >= 1: the sum of the proper divisors
+   and the product of the numbers below n compute as Wolfram does, and 6 and 28 are perfect, 1 and 12 not *)
+VerificationTest[
+	Block[{properDivisorSum, productBelow, perfectByProperDivisors, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		properDivisorSum[n_Integer?Positive] := Sum[If[Divisible[n, d], d, 0], {d, n - 1}];
+		productBelow[n_Integer?Positive] := Product[k, {k, 1, n - 1}];
+		perfectByProperDivisors[n_Integer?Positive] := Sum[If[Divisible[n, d], d, 0], {d, 1, n - 1}] == n;
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Append[
+				Map[
+					Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+						MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[{1, 2, 6, 12}, Function[argument, With[{value = symbol[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+							]]]
+						]
+					]],
+					{properDivisorSum, productBelow}
+				],
+				With[{read = TypeTheoryFormalize[perfectByProperDivisors, numbers]},
+					MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+						Map[Function[argument, First[NormalForm[TypeTheoryTerm[Decide[perfectByProperDivisors[argument]], environment]]]], {1, 6, 12, 28}] === {"false", "true", "false", "true"}
+					]
+				]
+			]
+		]
+	],
+	True | {True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "A-sum-or-product-up-to-n-minus-1-of-a-positive-n-has-a-natural-bound"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of

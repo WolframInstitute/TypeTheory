@@ -2650,6 +2650,21 @@ naturalDifferenceQ[held_HoldComplete] := FreeQ[held, _Rational | _Real | Divide]
 	Function[variable, MatchQ[Lookup[$binderTypes, Key[variable], None], HoldComplete[Integers | Rationals]]]
 ]
 
+(* whether a bound of a sum or a product is a natural number: a natural term, or a difference of natural terms whose
+   minuend is known at least its subtrahend, as n - 1 of an n tested Positive, which the natural numbers' subtraction
+   then reads as Wolfram's *)
+naturalBoundQ[held_HoldComplete, iterator_HoldComplete] := naturalTermQ[held, iterator] || knownNaturalDifferenceQ[held, iterator]
+
+knownNaturalDifferenceQ[HoldComplete[Plus[parts__]], iterator_HoldComplete] := With[
+	{
+		subtracted = Apply[Join, Prepend[Map[subtractedTerm, Cases[HoldComplete[parts], part : $subtractedPart :> HoldComplete[part], {1}]], HoldComplete[]]],
+		added = DeleteCases[HoldComplete[parts], $subtractedPart, {1}]
+	},
+	subtracted =!= HoldComplete[] && added =!= HoldComplete[] &&
+		naturalTermQ[heldSum[added], iterator] && naturalTermQ[heldSum[subtracted], iterator] && knownAtLeastQ[heldSum[added], heldSum[subtracted]]
+]
+knownNaturalDifferenceQ[_HoldComplete, _HoldComplete] := False
+
 (* whether a >= b is known where a - b is read *)
 knownAtLeastQ[_HoldComplete, HoldComplete[0]] := True
 knownAtLeastQ[HoldComplete[j_Integer], HoldComplete[k_Integer]] := j >= k
@@ -2796,8 +2811,9 @@ translatedCore[coreForm["Call"][callee_String, arguments_List], locals_] := With
    at 1, and at j + 1 the value at j plus body at k = j + 1; Product likewise, with 1 and times. The sum is one of
    natural numbers where m and every variable of body is one and body subtracts nothing, and else one of the integers.
    A bound m of the integers, each of its variables an integer, is the recursion at max(m, 0), the natural number
-   "integerNormalPair"[m][[1]], where m >= 0, and the empty sum or product, 0 or 1, below 0, as Wolfram's are; any other
-   bound is not read *)
+   "integerNormalPair"[m][[1]], where m >= 0, and the empty sum or product, 0 or 1, below 0, as Wolfram's are; a bound
+   that subtracts is natural where its minuend is known at least its subtrahend (naturalBoundQ), as n - 1 of an n
+   tested Positive; any other bound is not read *)
 translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, bound_}]], rest___], locals_] :=
 	translatedCore[coreForm["Interpret"][HoldComplete[operation[body, {index, 1, bound}]], rest], locals]
 translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, start : 0 | 1, bound_}]], bindings_List, ___], locals_] := With[
@@ -2808,11 +2824,11 @@ translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[bo
 			upper = ReplaceAll[HoldComplete[bound], substitutions],
 			iterator = HoldComplete[index]
 		},
-		If[ ! naturalTermQ[upper, iterator] && ! integerBoundQ[upper],
+		If[ ! naturalBoundQ[upper, iterator] && ! integerBoundQ[upper],
 			Throw[notRead["Form", "Its body has a " <> SymbolName[operation] <> " whose bound is no natural number."], untranslatable]
 		];
 		With[{type = If[naturalTermQ[summand, iterator], HoldComplete[NonNegativeIntegers], HoldComplete[Integers]]},
-			If[ naturalTermQ[upper, iterator],
+			If[ naturalBoundQ[upper, iterator],
 				iteratedRecursion[operation, iterator, start, summand, upper, type],
 				integerBoundedRecursion[operation, iterator, start, summand, upper, type]
 			]

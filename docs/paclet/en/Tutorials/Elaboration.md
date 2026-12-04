@@ -562,6 +562,15 @@ NormalForm[TypeTheoryTerm[divisorTotal[28], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 56 -->
 
+A bound may subtract where it stays Wolfram's: of a positive $n$, $n - 1$ is at least 0, so the natural numbers' subtraction, which stops at 0, gives it, and the sum of the proper divisors, those below $n$, is read too. Those of 28 sum to 28:
+
+```wl
+properDivisorTotal[n_Integer?Positive] := Sum[If[Divisible[n, d], d, 0], {d, n - 1}];
+NormalForm[TypeTheoryTerm[properDivisorTotal[28], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[properDivisorTotal, "NumberTheory"]]]]
+```
+
+<!-- => 28 -->
+
 A count written with [Select](), [Count]() or [Boole]() is read as the sum it equals, the number of the elements of the range with the property, and [Floor]() of a quotient as [Quotient](). The divisors of 12 are 1, 2, 3, 4, 6 and 12:
 
 ```wl
