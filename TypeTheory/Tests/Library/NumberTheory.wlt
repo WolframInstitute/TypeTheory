@@ -195,6 +195,41 @@ VerificationTest[
 	TestID -> "MemberQ-of-integer-literals-and-an-integer-is-a-disjunction-of-equalities"
 ]
 
+(* a sum of factorial quotients: n!/k! over an iterator k up to n is Quotient[n!, k!], as in the numbers of the
+   arrangements and of the derangements, the second a sum of integers, also under 1 + ..., and the term of the
+   involutions n!/(k! (n - 2 k)! 2^k) a binomial coefficient times a quotient; each decides as Wolfram computes it; past
+   the bound, and under a With that names k again, n!/k! stays a quotient of rational numbers, and the function an
+   axiom *)
+VerificationTest[
+	Block[{arrangementsOf, derangementsOf, involutionsOf, arrangementsAndOne, pastTheBound, shadowedIterator},
+		arrangementsOf[n_Integer?NonNegative] := Sum[n!/k!, {k, 0, n}];
+		derangementsOf[n_Integer?NonNegative] := Sum[(-1)^k n!/k!, {k, 0, n}];
+		involutionsOf[n_Integer?NonNegative] := Sum[n!/(k! (n - 2 k)! 2^k), {k, 0, Floor[n/2]}];
+		arrangementsAndOne[n_Integer?NonNegative] := 1 + Sum[n!/k!, {k, 0, n}];
+		pastTheBound[n_Integer?NonNegative] := Sum[n!/k!, {k, 0, n + 1}];
+		shadowedIterator[n_Integer?NonNegative] := Sum[With[{k = n + 1}, n!/k!], {k, 0, n}];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {arrangementsOf, derangementsOf, involutionsOf, arrangementsAndOne}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[read, {___, _TypeTheoryDefinition}]], reads],
+						With[{environment = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[Tuples[{symbols, Range[0, 7]}], Apply[Function[{function, argument}, With[{value = function[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], environment]]] === "true"
+							]]]]
+						],
+						Map[Function[symbol, MatchQ[Last[TypeTheoryFormalize[symbol, numbers]], _TypeTheoryAxiom]], {pastTheBound, shadowedIterator}]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True}, True, {True, True}},
+	SameTest -> MatchQ,
+	TestID -> "Sums-of-factorial-quotients-are-read-as-quotients-of-natural-numbers"
+]
+
 (* division with remainder: the division identity, and the remainder below a divisor other than 0, theorems resting on
    the prelude's axioms at most *)
 VerificationTest[

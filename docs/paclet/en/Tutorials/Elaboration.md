@@ -645,6 +645,15 @@ NormalForm[TypeTheoryTerm[lcmOf[4, 6], TypeTheoryEnvironment["NumberTheory", Typ
 
 <!-- => 12 -->
 
+Under a sum whose iterator $k$ runs up to $n$, a quotient $n!/k!$ is the quotient of natural numbers [Quotient]()`[n!, k!]`, exact since $k!$ divides $n!$ there, and the term of the involutions, $n!/(k! \, (n - 2k)! \, 2^k)$, is `Binomial[n, 2 k]` times the exact quotient $(2k)!/(k! \, 2^k)$. The arrangements of 4 things, the sequences of distinct ones of any length, number 65:
+
+```wl
+arrangementCountOf[n_Integer?NonNegative] := Sum[n!/k!, {k, 0, n}];
+NormalForm[TypeTheoryTerm[arrangementCountOf[4], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[arrangementCountOf, "NumberTheory"]]]]
+```
+
+<!-- => 65 -->
+
 So are the sums and products of ranges, [Total]()`[Range[n]]`, `Plus @@ Range[n]` and `Times @@ Range[n]`, read as [Sum]() and [Product](), their greatest common divisor and, where they are not empty, least common multiple, `GCD @@ Range[n]` and `LCM @@ Range[n]`, as the [Fold]() of [GCD]() or [LCM]() over the range, and the divisors of a positive number summed with [Total]() or counted with [Length](), or [DivisorSigma]()`[k, n]`, read as calls of the environment's `DivisorSigma`, the sum of $d^k$ over the divisors $d$ of $n$. The divisors of 12 sum to 28:
 
 ```wl
