@@ -1184,6 +1184,52 @@ VerificationTest[
 	TestID -> "The-number-of-a-digit-and-the-sum-of-powers-of-the-digits-read-as-loops"
 ]
 
+(* a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum with
+   and without a condition, Total[f /@ Divisors[n]], Length[Select[Divisors[n], p]] and Count[Divisors[n], ...], is read
+   as the one over 1 <= d <= n where d divides n, and a sum of d^k, as Total[Divisors[n]^k] is, as DivisorSigma[k, n]:
+   each computes as Wolfram does. A count of the divisors of a natural n over 1 <= d <= n stays the sum, 0 at 0, and is
+   read as one. The divisors of an integer not known positive stay *)
+VerificationTest[
+	Block[{divisorSquaresBySum, totientsOverDivisors, divisorProduct, oddDivisorCount, primeDivisorCount, oddTotalByDivisorSum, totientsMapped, divisorTotalByDivisorSum, divisorsOfAnInteger, divisorCountOfNatural, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		divisorSquaresBySum[n_Integer?Positive] := Sum[d^2, {d, Divisors[n]}];
+		totientsOverDivisors[n_Integer?Positive] := Sum[EulerPhi[d], {d, Divisors[n]}];
+		divisorProduct[n_Integer?Positive] := Product[d, {d, Divisors[n]}];
+		oddDivisorCount[n_Integer?Positive] := Length[Select[Divisors[n], OddQ]];
+		primeDivisorCount[n_Integer?Positive] := Count[Divisors[n], _?PrimeQ];
+		oddTotalByDivisorSum[n_Integer?Positive] := DivisorSum[n, # &, OddQ];
+		totientsMapped[n_Integer?Positive] := Total[EulerPhi /@ Divisors[n]];
+		divisorTotalByDivisorSum[n_Integer?Positive] := DivisorSum[n, Function[d, d]];
+		divisorsOfAnInteger[m_Integer] := Sum[d, {d, Divisors[m]}];
+		divisorCountOfNatural[n_Integer?NonNegative] := Sum[If[Divisible[n, d], 1, 0], {d, n}];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {divisorSquaresBySum, totientsOverDivisors, divisorProduct, oddDivisorCount, primeDivisorCount, oddTotalByDivisorSum, totientsMapped, divisorTotalByDivisorSum}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						Map[Function[read, ! FreeQ[Last[read], DivisorSigma]], {First[reads], Last[reads]}],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Tuples[{symbols, {1, 6, 12, 30}}],
+								Apply[Function[{function, argument}, With[{value = function[argument]}, First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"]]]
+							]
+						],
+						MatchQ[Last[TypeTheoryFormalize[divisorsOfAnInteger, numbers]], _TypeTheoryAxiom],
+						With[{read = TypeTheoryFormalize[divisorCountOfNatural, numbers]},
+							MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+								AllTrue[{0, 1, 12}, Function[argument, With[{value = divisorCountOfNatural[argument]}, First[NormalForm[TypeTheoryTerm[Decide[divisorCountOfNatural[argument] == value], environment]]] === "true"]]]
+							]
+						]
+					}
+				]
+			]
+		]
+	],
+	True | {ConstantArray[True, 8], {True, True}, True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "A-sum-a-product-or-a-count-over-the-divisors-reads-as-one-over-the-range"
+]
+
 (* the integer square root of a natural number, Floor[Sqrt[n]], is read as a call of "NumberTheory"'s
    "integerSquareRoot", and whether n is a square, IntegerQ[Sqrt[n]], as whether that root squared is n; each computes
    as Wolfram does, the root of 2026 the literal 45. Trial division up to the root reads as the proposition with the

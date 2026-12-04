@@ -589,6 +589,15 @@ NormalForm[TypeTheoryTerm[totientOf[12], TypeTheoryEnvironment["NumberTheory", T
 
 <!-- => 4 -->
 
+A sum over the divisors, `Sum[f[d], {d, Divisors[n]}]` or [DivisorSum](), is the sum over $1 \le d \le n$ where $d$ divides $n$, and a sum of their powers the environment's [DivisorSigma](). The totients of the divisors of 12 add up to 12, as Gauss found for every $n$:
+
+```wl
+totientsOfDivisors[n_Integer?Positive] := Sum[EulerPhi[d], {d, Divisors[n]}];
+NormalForm[TypeTheoryTerm[totientsOfDivisors[12], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[totientsOfDivisors, "NumberTheory"]]]]
+```
+
+<!-- => 12 -->
+
 A quotient of factorials, $n! / (k! \, (n - k)!)$, is the environment's [Binomial](), whose value it is at every pair of natural numbers, and a product over the greatest common divisor, $a b / \gcd(a, b)$, is the environment's [LCM]() where $a$ or $b$ is positive, so that the divisor is; the least common multiple of 4 and 6 is 12:
 
 ```wl

@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n] and of the k <= n coprime to n as EulerPhi[n] where the environment declares them, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, the number of those that are a digit d, Count and DigitCount, and the sum of their k-th powers, Total[IntegerDigits[e, b]^k], IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n] and of the k <= n coprime to n as EulerPhi[n] where the environment declares them, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], and Total[Divisors[n]], Length[Divisors[n]], Total[Divisors[n]^k] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum, Total[f /@ Divisors[n]], Length[Select[Divisors[n], p]] and Count[Divisors[n], ...], as the one over 1 <= d <= n where d divides n, and such a sum of d^k as DivisorSigma[k, n] where the environment declares it, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, the number of those that are a digit d, Count and DigitCount, and the sum of their k-th powers, Total[IntegerDigits[e, b]^k], IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -203,6 +203,8 @@ $idiom = HoldPattern[
 		Count[Range[__], Verbatim[PatternTest][Verbatim[Blank][], _Symbol]] | CoprimeQ[_, _] | (product_Times /; namedQuotientQ[HoldComplete[product]]) | Sum[If[_, 1, 0], {_Symbol, __}] |
 		Total[Range[__]] | Apply[Plus | Times, Range[__] | Table[_, _List]] |
 		(Total | Length)[Divisors[_]] | Apply[Plus, Divisors[_]] | DivisorSigma[_, _] |
+		(Sum | Product)[_, {_Symbol, Divisors[_]}] | DivisorSum[_, _] | DivisorSum[_, _, _] | Total[Map[_, Divisors[_]] | Power[Divisors[_], _]] |
+		Length[Select[Divisors[_], _]] | Count[Divisors[_], _] | Sum[If[Divisible[_, _Symbol], _, 0], {_Symbol, __}] |
 		(Total | Length | First | Last | Max)[IntegerDigits[_] | IntegerDigits[_, _Integer]] | Apply[Plus | Times, IntegerDigits[_] | IntegerDigits[_, _Integer]] |
 		Total[Power[IntegerDigits[_] | IntegerDigits[_, _Integer], _]] | Count[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] | DigitCount[_, _Integer, _Integer] |
 		FromDigits[Reverse[IntegerDigits[_]]] | FromDigits[Reverse[IntegerDigits[_, _Integer]], _Integer] |
@@ -243,6 +245,33 @@ idiomRewritten[HoldComplete[Length[Divisors[number_]]], _] /; positiveExpression
 idiomRewritten[held : HoldComplete[DivisorSigma[power_, number_]], _] /; naturalExpressionQ[HoldComplete[power], $naturalNames] && positiveExpressionQ[HoldComplete[number]] :=
 	held
 idiomRewritten[HoldComplete[DivisorSigma[arguments__]], _] := HoldComplete[Inactive[DivisorSigma][arguments]]
+(* a sum or a product over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product[body, {d, Divisors[n]}],
+   DivisorSum[n, f] and DivisorSum[n, f, condition] and Total[f /@ Divisors[n]], and the number of the divisors with a
+   property, Length[Select[Divisors[n], p]] and Count[Divisors[n], pattern], as the sum or the product over 1 <= d <= n
+   of the body where d divides n and of 0 or 1 elsewhere (divisorSummed); Total[Divisors[n]^k] of a natural k is
+   DivisorSigma[k, n], as Total[Divisors[n]] is, and so is the sum of d^k where d divides n over 1 <= d <= n of a
+   positive n, however it was written, where the environment declares it; of a natural n it stays the sum, read as one,
+   since the next round would give DivisorSigma of an n not known positive the compiler inactive. Divisors of an n not
+   known positive stay, as Divisors[0] does not evaluate *)
+idiomRewritten[HoldComplete[Sum[body_, {divisor_Symbol, Divisors[number_]}]], _] /; positiveExpressionQ[HoldComplete[number]] :=
+	HoldComplete[Sum[If[Divisible[number, divisor], body, 0], {divisor, 1, number}]]
+idiomRewritten[HoldComplete[Product[body_, {divisor_Symbol, Divisors[number_]}]], _] /; positiveExpressionQ[HoldComplete[number]] :=
+	HoldComplete[Product[If[Divisible[number, divisor], body, 1], {divisor, 1, number}]]
+idiomRewritten[HoldComplete[DivisorSum[number_, function_] | Total[Map[function_, Divisors[number_]]]], _] /; positiveExpressionQ[HoldComplete[number]] :=
+	With[{summed = divisorSummed[HoldComplete[number], HoldComplete[function], None]}, summed /; summed =!= None]
+idiomRewritten[HoldComplete[DivisorSum[number_, function_, condition_]], _] /; positiveExpressionQ[HoldComplete[number]] :=
+	With[{summed = divisorSummed[HoldComplete[number], HoldComplete[function], HoldComplete[condition]]}, summed /; summed =!= None]
+idiomRewritten[HoldComplete[Length[Select[Divisors[number_], condition_]]], _] /; positiveExpressionQ[HoldComplete[number]] :=
+	With[{summed = divisorSummed[HoldComplete[number], HoldComplete[1 &], HoldComplete[condition]]}, summed /; summed =!= None]
+idiomRewritten[HoldComplete[Count[Divisors[number_], Verbatim[Condition][Verbatim[Pattern][variable_Symbol, Verbatim[Blank][]], condition_]]], _] /;
+	positiveExpressionQ[HoldComplete[number]] := divisorSummed[HoldComplete[number], HoldComplete[1 &], HoldComplete[Function[variable, condition]]]
+idiomRewritten[HoldComplete[Count[Divisors[number_], Verbatim[PatternTest][Verbatim[Blank][], name_Symbol]]], _] /; positiveExpressionQ[HoldComplete[number]] :=
+	divisorSummed[HoldComplete[number], HoldComplete[1 &], HoldComplete[name]]
+idiomRewritten[HoldComplete[Total[Power[Divisors[number_], power_]]], _] /;
+	positiveExpressionQ[HoldComplete[number]] && naturalExpressionQ[HoldComplete[power], $naturalNames] := HoldComplete[DivisorSigma[power, number]]
+idiomRewritten[HoldComplete[Sum[If[Divisible[number_, divisor_Symbol], Power[divisor_Symbol, power_.], 0], {divisor_Symbol, 1, number_} | {divisor_Symbol, number_}]], _] /;
+	MemberQ[$countingConstants, HoldComplete[DivisorSigma]] && positiveExpressionQ[HoldComplete[number]] &&
+		naturalExpressionQ[HoldComplete[power], $naturalNames] := HoldComplete[DivisorSigma[power, number]]
 (* the digits of a natural number e in a base b, a literal of at least 2 and 10 where none is given, by the loop that
    takes them from the last, While[m > 0, ...; m = Quotient[m, b]], which ends as m decreases (digitLoop):
    Total[IntegerDigits[e, b]] and Plus @@ IntegerDigits[e, b] are the sum of the digits, Times @@ their product, 0 at 0,
@@ -735,7 +764,9 @@ factorsRewritten[_List] := None
 (* the call of the environment's constant that a count of the k in a range with a property equals, None where there is
    none: of the primes up to a natural number n, from 0, 1 or 2, as 0 and 1 are not prime, PrimePi[n]; and of the k
    coprime to n, GCD[k, n] == 1 or CoprimeQ[k, n], from 1, EulerPhi[n], where a count from 0 would take 0 at n = 1, as
-   GCD[0, 1] is 1; each where the environment declares the constant ($countingConstants) *)
+   GCD[0, 1] is 1; and of the divisors of a positive n, from 1, DivisorSigma[0, n], since the next round gives
+   DivisorSigma of an n not known positive the compiler inactive, and a count of a natural n stays the sum it is; each
+   where the environment declares the constant ($countingConstants) *)
 countedConstant[HoldComplete[PrimeQ[element_]], HoldComplete[element_], HoldComplete[upper_] | HoldComplete[0 | 1 | 2, upper_]] /;
 	MemberQ[$countingConstants, HoldComplete[PrimePi]] && naturalExpressionQ[HoldComplete[upper], $naturalNames] := HoldComplete[PrimePi[upper]]
 countedConstant[
@@ -743,10 +774,26 @@ countedConstant[
 	HoldComplete[element_],
 	HoldComplete[upper_] | HoldComplete[1, upper_]
 ] /; MemberQ[$countingConstants, HoldComplete[EulerPhi]] && naturalExpressionQ[HoldComplete[upper], $naturalNames] := HoldComplete[EulerPhi[upper]]
+countedConstant[HoldComplete[Divisible[upper_, element_]], HoldComplete[element_], HoldComplete[upper_] | HoldComplete[1, upper_]] /;
+	MemberQ[$countingConstants, HoldComplete[DivisorSigma]] && positiveExpressionQ[HoldComplete[upper]] := HoldComplete[DivisorSigma[0, upper]]
 countedConstant[_HoldComplete, _HoldComplete, _HoldComplete] := None
 
-(* the counting constants the environment being read declares, of PrimePi and EulerPhi, each HoldComplete[name]: set by
-   formalize, none elsewhere *)
+(* the sum over 1 <= d <= n of a positive n of f[d] where d divides n and condition[d] holds, of a function f and a
+   condition of one variable, condition None for none, d a name of its own; None where either is no such function *)
+divisorSummed[HoldComplete[number_], function_HoldComplete, condition_] := With[
+	{divisor = Unique[divisorElement]},
+	Replace[
+		{heldApplication[function, divisor], If[condition === None, HoldComplete[True], heldApplication[condition, divisor]]},
+		{
+			{HoldComplete[body_], HoldComplete[True]} :> HoldComplete[Sum[If[Divisible[number, divisor], body, 0], {divisor, 1, number}]],
+			{HoldComplete[body_], HoldComplete[holds_]} :> HoldComplete[Sum[If[Divisible[number, divisor] && holds, body, 0], {divisor, 1, number}]],
+			_ -> None
+		}
+	]
+]
+
+(* the counting constants the environment being read declares, of PrimePi, EulerPhi and DivisorSigma, each
+   HoldComplete[name]: set by formalize, none elsewhere *)
 $countingConstants = {}
 
 (* whether a held product has a quotient by a greatest common divisor or by a factorial among its factors, wherever
@@ -1036,7 +1083,7 @@ heldName[other_] := ToString[Unevaluated[other], InputForm]
 formalize[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[
 	{
 		$formalizing = Append[$formalizing, held], $squareRootConstant = constantDeclaredQ[environment, HoldComplete["integerSquareRoot"]],
-		$countingConstants = Select[{HoldComplete[PrimePi], HoldComplete[EulerPhi]}, Function[name, constantDeclaredQ[environment, name]]]
+		$countingConstants = Select[{HoldComplete[PrimePi], HoldComplete[EulerPhi], HoldComplete[DivisorSigma]}, Function[name, constantDeclaredQ[environment, name]]]
 	},
 	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},
 		Replace[lowerRewritten[statements], {
