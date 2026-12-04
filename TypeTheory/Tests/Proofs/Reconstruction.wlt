@@ -334,3 +334,78 @@ VerificationTest[
 	{True, True, {"Unproved", {"tv2", "tv1"}}},
 	TestID -> "Reconstruction-TheoremOfDivisibleMultiple"
 ]
+
+(* divisibleMultiple as it would be stated, an implication without guards, from the premises as propositions, the
+   division identity without guards too: the tableau bridges each to the formula the prover printed, the premise to its
+   axiom and the negated statement to the negated conjecture; a statement the conjecture was not printed from is
+   refused *)
+reconstructionStatement[formula_] := WolframInstitute`TypeTheory`PackageScope`firstOrderProposition[reconstructionPrelude, formula]
+
+reconstructionArithmetic[name_] := <|"Name" -> HoldComplete[name], "TypeArguments" -> {}, "Domains" -> {reconstructionNaturals, reconstructionNaturals}, "Range" -> reconstructionNaturals|>
+
+reconstructionMultipleStatement[last_] := reconstructionStatement[
+	{"ForAll", "a", reconstructionNaturals, {"ForAll", "b", reconstructionNaturals, {"ForAll", "c", reconstructionNaturals, {
+		"Implies",
+		{"Atom", reconstructionMultipleTable["Functions"]["divisible"], {{"Variable", "a"}, {"Variable", "b"}}},
+		{"Atom", reconstructionMultipleTable["Functions"]["divisible"], {{"Apply", reconstructionArithmetic[Times], {{"Variable", "a"}, {"Variable", "c"}}}, {"Variable", last}}}
+	}}}}
+]
+
+reconstructionIdentity = reconstructionStatement[
+	{"ForAll", "x", reconstructionNaturals, {"ForAll", "y", reconstructionNaturals, {
+		"Equal",
+		reconstructionNaturals,
+		{"Variable", "x"},
+		{"Apply", reconstructionArithmetic[Plus], {
+			{"Apply", reconstructionArithmetic[Times], {{"Variable", "y"}, {"Apply", reconstructionMultipleTable["Functions"]["quotient"], {{"Variable", "x"}, {"Variable", "y"}}}}},
+			{"Apply", reconstructionMultipleTable["Functions"]["mod"], {{"Variable", "x"}, {"Variable", "y"}}}
+		}}
+	}}}
+]
+
+reconstructionMultipleStatementPremises = <|
+	"definition_divisible" -> {reconstructionMultipleProposition["tv12"], WolframInstitute`TypeTheory`PackageScope`freeVariable["reconstructiontv12"]},
+	"divisionIdentity" -> {reconstructionIdentity, WolframInstitute`TypeTheory`PackageScope`freeVariable["reconstructionidentity"]},
+	"remainderMultiplication" -> {reconstructionMultipleProposition["tv33"], WolframInstitute`TypeTheory`PackageScope`freeVariable["reconstructiontv33"]}
+|>
+
+VerificationTest[
+	With[
+		{
+			theorem = WolframInstitute`TypeTheory`PackageScope`theoremProof[
+				reconstructionPrelude,
+				reconstructionMultipleTable,
+				reconstructionMultipleDerivation,
+				reconstructionMultipleStatementPremises,
+				reconstructionMultipleStatement["b"]
+			],
+			context = Append[
+				KeyDrop[reconstructionMultipleContext, {"firstOrderReadingsk_X0", "firstOrderReadingsk_X1", "firstOrderReadingsk_X2", "reconstructiontv2", "reconstructiontv19"}],
+				"reconstructionidentity" -> <|"Name" -> HoldComplete["identity"], "Type" -> reconstructionIdentity, "Binder" -> "Explicit"|>
+			]
+		},
+		{
+			theorem["Proposition"] === reconstructionMultipleStatement["b"],
+			TrueQ[WolframInstitute`TypeTheory`PackageScope`catchKernelFailure[
+				WolframInstitute`TypeTheory`PackageScope`definitionallyEqualQ[
+					reconstructionPrelude,
+					context,
+					WolframInstitute`TypeTheory`PackageScope`inferType[reconstructionPrelude, context, theorem["Proof"]],
+					theorem["Proposition"]
+				]
+			]],
+			Replace[
+				WolframInstitute`TypeTheory`PackageScope`theoremProof[
+					reconstructionPrelude,
+					reconstructionMultipleTable,
+					reconstructionMultipleDerivation,
+					reconstructionMultipleStatementPremises,
+					reconstructionMultipleStatement["a"]
+				],
+				Failure[tag_, information_] :> {tag, information["MessageParameters"]}
+			]
+		}
+	],
+	{True, True, {"Unproved", {"tv0"}}},
+	TestID -> "Reconstruction-TheoremOfTheStatement"
+]

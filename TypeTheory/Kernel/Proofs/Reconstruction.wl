@@ -45,6 +45,12 @@ step cites. A Skolemization is no entailment, so its step is assumed, its Skolem
 the refutation, the last first: the refutation, abstracted over the step's formula and its constants, is a universal
 that the tableau instantiates, together with the step's parent, at the parent's witnesses, each constant at the
 witness of the variable it was bound for.
+
+The problem the prover reads is printed from propositions of the calculus, and its formulas read back are not those
+propositions: a variable of ℕ is a guarded variable of $int, an implication may come back a disjunction, and a sum in
+normal form. Given the statement and the premises as propositions, theoremProof bridges each way by the tableau, the
+premise with the negation of its axiom as printed and the negated statement with the conjecture as printed, the
+quantified variables paired off in order.
 *)
 
 
@@ -80,7 +86,11 @@ not follow."
 theoremProof::usage = "theoremProof[environment, table, derivation, <|name -> proof, ...|>] gives <|\"Proposition\" -> proposition, \
 \"Proof\" -> proof|>, the derivation's conjecture and its proof by double negation from the refutation of its negation, as refutationProof \
 composes it from the premises the association names, and each Skolemization the refutation uses eliminated, its Skolem constants the \
-witnesses of the variables they were bound for; or a Failure \"Unproved\"."
+witnesses of the variables they were bound for; or a Failure \"Unproved\". \
+theoremProof[environment, table, derivation, <|axiom -> {proposition, proof}, ...|>, statement] proves statement, the closed proposition the \
+problem's conjecture was printed from, from the premises, each named as the problem names its axiom, through the tableau where the prover's \
+formulas are no readings of the propositions: guards on variables of ℕ, connectives rewritten, arithmetic normalized; an axiom the problem \
+adds itself is proved by the tableau alone."
 
 
 (* ::Section:: *)
@@ -184,27 +194,46 @@ refutationProof[environment_, table_Association, derivation_List, leaves_Associa
 	]
 ]]
 
-(* the conjecture from the refutation of its negation, the leaf of the step that negates it, by double negation; each
-   Skolemization the refutation uses is assumed, a fresh variable its proof, and eliminated, the last first *)
-theoremProof[environment_, table_Association, derivation_List, premises_Association] := catchKernelFailure[Module[
-	{records, conjecture, negation, last, skolemized, hypothesis, assumptions, proofs, proposition},
-	records = derivationRecords[derivation];
+theoremProof[environment_, table_Association, derivation_List, leaves_Association] :=
+	catchKernelFailure[conjectureProof[environment, table, derivationRecords[derivation], leaves, None]]
+theoremProof[environment_, table_Association, derivation_List, premises_Association, statement_] := catchKernelFailure[With[
+	{records = derivationRecords[derivation]},
+	conjectureProof[environment, table, records, premiseLeaves[environment, table, records, premises], statement]
+]]
+
+(* statement, or the conjecture as the derivation states it where statement is None, from the refutation of its
+   negation by double negation: the negation h of statement proves the leaf of the step that negates the conjecture,
+   through the tableau where the conjecture as printed is no reading of statement. Each Skolemization the refutation
+   uses is assumed, a fresh variable its proof, and eliminated, the last first *)
+conjectureProof[environment_, table_, records_, leaves_, statement_] := Module[
+	{conjecture, negation, reading, target, last, skolemized, hypothesis, assumptions, proofs},
 	conjecture = Replace[SelectFirst[Values[records], #["Role"] === "conjecture" &], _Missing :> kernelFailure["Unproved", "The derivation has no conjecture.", {}]];
 	negation = Replace[
 		SelectFirst[Values[records], Lookup[#, "Parents", {}] === {conjecture["Name"]} && #["Formula"] === {"Not", conjecture["Formula"]} &],
 		_Missing :> kernelFailure["Unproved", "No step of the derivation negates the conjecture `1`.", {conjecture["Name"]}]
 	];
+	reading = readProposition[environment, thrownFailure[derivationFormula[table, conjecture["Formula"]]]];
+	target = Replace[statement, None -> reading];
 	last = falseStep[records];
 	skolemized = Select[Values[records], Lookup[#, "NewSymbols", {}] =!= {} &];
 	hypothesis = freshFreeVariable[];
 	assumptions = Association[Function[record, record["Name"] -> freshFreeVariable[]] /@ skolemized];
-	proofs = derivationProofs[environment, table, records, Append[premises, negation["Name"] -> freeVariable[hypothesis]], freeVariable /@ assumptions, last];
-	proposition = readProposition[environment, thrownFailure[derivationFormula[table, conjecture["Formula"]]]];
+	proofs = derivationProofs[
+		environment,
+		table,
+		records,
+		Append[leaves, negation["Name"] -> Replace[
+			entailedProof[{notProposition[target], freeVariable[hypothesis]}, notProposition[reading]],
+			None :> kernelFailure["Unproved", "The conjecture `1` as the prover printed it does not follow from the statement.", {conjecture["Name"]}]
+		]],
+		freeVariable /@ assumptions,
+		last
+	];
 	<|
-		"Proposition" -> proposition,
+		"Proposition" -> target,
 		"Proof" -> makeApplication[constantReference[HoldComplete["doubleNegationElimination"], {}], {
-			proposition,
-			Construct[lambdaAbstraction, HoldComplete["h"], notProposition[proposition], abstractFreeVariable[
+			target,
+			Construct[lambdaAbstraction, HoldComplete["h"], notProposition[target], abstractFreeVariable[
 				Fold[
 					skolemElimination[environment, table, records, proofs, #1, #2, assumptions[#2["Name"]]] &,
 					proofs[last],
@@ -214,7 +243,31 @@ theoremProof[environment_, table_Association, derivation_List, premises_Associat
 			], "Explicit"]
 		}]
 	|>
-]]
+]
+
+(* the leaves that the premises <|axiom -> {proposition, proof}, ...|> give: each axiom record whose source names a
+   premise, by the name the problem gives it, has the premise's proof, through the tableau where the axiom as printed
+   is no reading of the premise's proposition. An axiom the problem adds itself, as that the values of a symbol of ℕ
+   are at least 0, is proved by the tableau alone where it closes, and is no leaf otherwise *)
+premiseLeaves[environment_, table_, records_, premises_Association] := Association[Function[record, If[
+	KeyExistsQ[premises, axiomName[record]],
+	record["Name"] -> Replace[entailedProof[premises[axiomName[record]], axiomReading[environment, table, record]], None :> kernelFailure[
+		"Unproved",
+		"The axiom `1` as the prover printed it does not follow from the premise `2`.",
+		{record["Name"], axiomName[record]}
+	]],
+	Replace[
+		catchKernelFailure[entailedProof[
+			{constantReference[HoldComplete[True], {}], constantReference[HoldComplete["trueIntroduction"], {}]},
+			axiomReading[environment, table, record]
+		]],
+		{None | _Failure -> Nothing, proof_ :> record["Name"] -> proof}
+	]
+]] /@ Select[Values[records], #["Role"] === "axiom" &]]
+
+axiomReading[environment_, table_, record_] := readProposition[environment, thrownFailure[derivationFormula[table, record["Formula"]]]]
+
+axiomName[record_Association] := Lookup[record, "Axiom", record["Name"]]
 
 (* the records of the derivation's formulas, by name in the derivation's order, its type declarations left out *)
 derivationRecords[derivation_List] :=
@@ -301,7 +354,7 @@ formulaClauseProof[environment_, table_, {parent_, proof_}, formula_] := Module[
 	];
 	If[ substitution === None,
 		None,
-		instances = Association[Function[binder, First[binder] -> {readTerm[environment, derivationTerm[
+		instances = Association[Function[binder, variableBinder[First[binder]] -> {readTerm[environment, derivationTerm[
 			table,
 			step["Sorts"],
 			instanceTerm[step, substitution, First[binder]],
@@ -440,9 +493,9 @@ tableauStep[facts_, {proposition_, proof_}, rest_, instances_] := With[{continue
 ]
 
 (* the terms a universal's variable, its binder HoldComplete[name], takes: those instances gives its name, and a witness
-   that a name of instances stands for as {"Witness", name} *)
-instanceTerms[instances_, HoldComplete[name_String]] := DeleteCases[
-	Replace[Lookup[instances, name, {}], {"Witness", witness_String} :> Lookup[instances, Key[{"Witness", witness}], None], {1}],
+   that a binder of instances stands for as {"Witness", binder} *)
+instanceTerms[instances_, binder_HoldComplete] := DeleteCases[
+	Replace[Lookup[instances, Key[binder], {}], {"Witness", witness_HoldComplete} :> Lookup[instances, Key[{"Witness", witness}], None], {1}],
 	None
 ]
 instanceTerms[_, _] := {}
@@ -506,11 +559,49 @@ witnessRefutation[facts_, rest_, instances_, _, proof_, {binder_HoldComplete, do
 	]
 ]
 
-(* instances with the witness of the binder HoldComplete[name] under {"Witness", name} *)
-witnessInstances[instances_, HoldComplete[name_String], witness_] := Append[instances, {"Witness", name} -> freeVariable[witness]]
+(* the binder of a variable of the derivation, as propositionOf names it *)
+variableBinder[variable_String] := HoldComplete[variable]
+
+(* instances with the witness of the binder under {"Witness", binder} *)
+witnessInstances[instances_, binder_HoldComplete, witness_] := Append[instances, {"Witness", binder} -> freeVariable[witness]]
 witnessInstances[instances_, _, _] := instances
 
 impliesProposition[a_, b_] := Construct[dependentFunctionType, HoldComplete["hypothesis"], a, b, "Explicit"]
+
+(* a proof of the proposition to from {from, proof}, two closed first-order propositions that state the same up to how
+   a problem prints it, guards on its variables of ℕ, connectives rewritten and its arithmetic normalized, by double
+   negation and the tableau of from and the negation of to; their quantified variables pair off in order, each the
+   instance of the other where the other gives a witness. None where the tableau does not close *)
+entailedProof[{from_, proof_}, to_] /; from === to := proof
+entailedProof[{from_, proof_}, to_] := With[{negation = freshFreeVariable[]},
+	Replace[formulaRefutation[{{from, proof}, {notProposition[to], freeVariable[negation]}}, pairedInstances[from, to]], {
+		None -> None,
+		refutation_ :> makeApplication[constantReference[HoldComplete["doubleNegationElimination"], {}], {
+			to,
+			Construct[lambdaAbstraction, HoldComplete["n"], notProposition[to], abstractFreeVariable[refutation, negation], "Explicit"]
+		}]
+	}]
+]
+
+(* instances under which the quantified variables of two propositions of the same shape pair off in order: each binder
+   takes the witness of the other, which whichever of them the tableau takes apart into a witness gives *)
+pairedInstances[from_, to_] := With[{left = quantifiedBinders[from], right = quantifiedBinders[to]},
+	If[ Length[left] =!= Length[right],
+		<||>,
+		GroupBy[
+			Join[MapThread[#1 -> {"Witness", #2} &, {left, right}], MapThread[#2 -> {"Witness", #1} &, {left, right}]],
+			First -> Last,
+			DeleteDuplicates
+		]
+	]
+]
+
+(* the binders of a proposition's universals and existentials, in the order they are written *)
+quantifiedBinders[dependentFunctionType[binder_, domain_, body_, _]] :=
+	Join[quantifiedBinders[domain], If[boundVariableOccursQ[body, 0], {binder}, {}], quantifiedBinders[body]]
+quantifiedBinders[lambdaAbstraction[binder_, _, body_, _]] := Prepend[quantifiedBinders[body], binder]
+quantifiedBinders[application[function_, argument_]] := Join[quantifiedBinders[function], quantifiedBinders[argument]]
+quantifiedBinders[_] := {}
 
 
 (* ::Subsection:: *)
@@ -540,7 +631,7 @@ skolemElimination[environment_, table_, records_, proofs_, refutation_, record_,
 				{universal, Fold[
 					Function[{proof, constant}, Construct[
 						lambdaAbstraction,
-						HoldComplete[First[constant]],
+						variableBinder[First[constant]],
 						Last[constant],
 						abstractFreeVariable[proof, constantIdentifier[environment, First[constant]]],
 						"Explicit"
@@ -549,7 +640,7 @@ skolemElimination[environment_, table_, records_, proofs_, refutation_, record_,
 					Reverse[MapThread[List, {Last /@ constants, binderDomains[universal, Length[constants]]}]]
 				]}
 			},
-			Association[Function[constant, Last[constant] -> {{"Witness", First[constant]}}] /@ constants]
+			Association[Function[constant, variableBinder[Last[constant]] -> {{"Witness", variableBinder[First[constant]]}}] /@ constants]
 		],
 		None :> kernelFailure["Unproved", "The Skolemization `1` does not follow from `2` at the witnesses its bindings name.", {record["Name"], parent}]
 	]
@@ -711,11 +802,11 @@ literalConflict[{literal_, proof_}, facts_List] := Replace[
 	None :> arithmeticConflict[{literal, proof}, facts]
 ]
 
-(* a comparison or equation of ℕ false alone, 1 < 0, or two that contradict each other however each side is normalized:
-   their sum, or the combination of an equation and its negation *)
+(* a comparison or equation of ℕ false alone, 1 < 0 or x < 0, or two that contradict each other however each side is
+   normalized: their sum, or the combination of an equation and its negation *)
 arithmeticConflict[{literal_, proof_}, facts_List] := With[{fact = literalFact[literal, proof]},
 	If[ arithmeticFactQ[fact],
-		Replace[ringCertificateContradiction[<|"h1" -> fact|>, {{"Sum", {{"h1", 1}}, 0}}], None :> FirstCase[
+		Replace[aloneContradiction[fact], None :> FirstCase[
 			facts,
 			{other_, otherProof_} :> With[
 				{
@@ -735,6 +826,19 @@ arithmeticConflict[{literal_, proof_}, facts_List] := With[{fact = literalFact[l
 ]
 
 arithmeticFactQ[fact_] := MatchQ[fact, {"LessEqual" | "Less" | "Equal" | "Unequal", _, _, _}]
+
+(* a fact of ℕ false alone: its sum, 1 < 0, or for a comparison its sum with 0 <= a for its smaller side a, x < 0, the
+   guard a problem in TFA puts on a variable of ℕ *)
+aloneContradiction[fact_] := Replace[ringCertificateContradiction[<|"h1" -> fact|>, {{"Sum", {{"h1", 1}}, 0}}], None :> nonnegativeContradiction[fact]]
+
+nonnegativeContradiction[{kind : "Less" | "LessEqual", smaller_, larger_, proof_}] := ringCertificateContradiction[
+	<|
+		"h1" -> {kind, smaller, larger, proof},
+		"h2" -> {"LessEqual", naturalLiteral[0], smaller, makeApplication[constantReference[HoldComplete["lessEqualZero"], {}], {smaller}]}
+	|>,
+	{{"Sum", {{"h1", 1}, {"h2", 1}}, 0}}
+]
+nonnegativeContradiction[_] := None
 
 notProposition[proposition_] := application[constantReference[HoldComplete[Not], {}], proposition]
 
