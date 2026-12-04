@@ -127,6 +127,43 @@ VerificationTest[
 	TestID -> "A-function-of-an-integer-whose-body-takes-a-natural-number-stays-an-axiom-that-says-how-to-read-it"
 ]
 
+(* a predicate of an integer whose condition bounds it below by a natural number before a call that takes natural
+   numbers, as p > 2 && PrimeQ[p], n >= 0 && IntegerQ[Sqrt[n]] or the If of q > 1, is a definition of the integers whose
+   call takes the integer's natural part, and decides as Wolfram does at negative integers too; a condition after the
+   call, or one that bounds no integer, as p != 0, leaves the axiom of the narrowing *)
+VerificationTest[
+	Block[{oddPrimeGuarded, perfectSquareGuarded, paleyOrderGuarded, primeOrNegative, primeThenGuarded, primeOfNonzero},
+		oddPrimeGuarded[p_Integer] := p > 2 && PrimeQ[p];
+		perfectSquareGuarded[n_Integer] := n >= 0 && IntegerQ[Sqrt[n]];
+		paleyOrderGuarded[q_Integer] := If[q > 1, PrimePowerQ[q] && Mod[q, 4] == 1, False];
+		primeOrNegative[p_Integer] := p < 0 || PrimeQ[p];
+		primeThenGuarded[p_Integer] := PrimeQ[p] && p > 2;
+		primeOfNonzero[p_Integer] := p != 0 && PrimeQ[p];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {oddPrimeGuarded, perfectSquareGuarded, paleyOrderGuarded, primeOrNegative}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[read, {___, _TypeTheoryDefinition}]], reads],
+						With[{environment = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[Tuples[{symbols, {-9, -4, -1, 0, 1, 2, 3, 4, 5, 9, 13}}], Apply[Function[{function, argument},
+								First[NormalForm[TypeTheoryTerm[Decide[function[argument]], environment]]] === If[function[argument], "true", "false"]
+							]]]
+						],
+						Map[
+							Function[symbol, Replace[Last[TypeTheoryFormalize[symbol, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> Lookup[annotation, "NotRead"], other_ :> other}]],
+							{primeThenGuarded, primeOfNonzero}
+						]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True}, True, {"Type", "Type"}},
+	SameTest -> MatchQ,
+	TestID -> "A-predicate-of-an-integer-whose-condition-makes-it-natural-before-a-call-is-a-definition-of-the-integers"
+]
+
 (* division with remainder: the division identity, and the remainder below a divisor other than 0, theorems resting on
    the prelude's axioms at most *)
 VerificationTest[

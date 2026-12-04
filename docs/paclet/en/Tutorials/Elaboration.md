@@ -479,6 +479,23 @@ Information[TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[integerPri
 
 <!-- => <|integerPrimeQ -> <|"NotRead" -> "Type", "Message" -> "n is an integer (n_Integer), and the body takes it as a natural number: write n_Integer?NonNegative, or give "Type" -> NonNegativeIntegers -> TypeUniverse[0]."|>|> -->
 
+A condition before the call that bounds $n$ below by a natural number, as $n \ge 0$ does, makes it a natural number there. The call takes its natural part, which is $n$ where the condition holds, an idiom of natural numbers, as `IntegerQ[Sqrt[n]]`, is read there as whether the integer square root squared is $n$, and the function is a definition of the integers:
+
+```wl
+squareIntegerQ[n_Integer] := n >= 0 && IntegerQ[Sqrt[n]];
+TypeTheoryFormalize[squareIntegerQ, "NumberTheory"]
+```
+
+<!-- => {definition squareIntegerQ := (n ∶ ℤ) ↦ (n ≥ 0 ∧ integerSquareRoot[integerNormalPair[n]〚1〛]^2 == n)} -->
+
+It decides as Wolfram's does, false at $-4$:
+
+```wl
+NormalForm[TypeTheoryTerm[Decide[squareIntegerQ[-4]], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[squareIntegerQ, "NumberTheory"]]]]
+```
+
+<!-- => false -->
+
 A difference of natural numbers is their subtraction, which stops at 0, only where a condition around it says that it is not negative, as $y - x$ where $x \le y$. Anywhere else it is the integers' difference, as Wolfram computes it, so that $n - 5 = 0$ is false at 3:
 
 ```wl
@@ -855,7 +872,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Overflow | a typed entry leaves for the generic code, which computes the exact value | none in ℤ; in [TypeTheoryEnvironment]()`["Machine"]`, the leave is a value, `Failure["IntegerOverflow", <||>]` |
 | Arrays | `"PackedArray"::["Integer64", 1]`, memory of a rank and an element type, whose parts are checked as they are read; a matrix, `"PackedArray"::["Integer64", 2]`, made inside a function by `Partition`, rows times columns in one block | lists `{A}` of any length; in [TypeTheoryEnvironment]()`["Machine"]`, `"PackedArray"[A, 1]`, the lists a machine holds, and `"PackedArray"[A, 2]`, its columns and its rows, each as long as the columns; a part that is not there is the value `Failure["PartRange", <||>]` |
 | Pattern matching | a match program, compiled to code that tests and binds the parts of the call | a term of the monad of matches, `Match[A]`, whose first result is the rule applied: a function's rules have type `Expressions -> Option[Expressions]` |
-| Heads of arguments | a head, `x_Integer`, tested by the match program on each call; an argument of another head is not matched | the argument's type, `x ∶ ℤ`, which a body that takes natural numbers, as [PrimeQ]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code>, does not take: such a function stays an axiom, unless a pattern test `x_Integer?NonNegative` makes the argument a natural number or `"Type"` gives a type, which decides the arguments over their heads |
+| Heads of arguments | a head, `x_Integer`, tested by the match program on each call; an argument of another head is not matched | the argument's type, `x ∶ ℤ`, which a body that takes natural numbers, as [PrimeQ]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code>, does not take: such a function stays an axiom, unless a pattern test `x_Integer?NonNegative` makes the argument a natural number or `"Type"` gives a type, which decides the arguments over their heads; a condition before a call that bounds the argument below by a natural number, as `n >= 0 && IntegerQ[Sqrt[n]]`, makes it one there, the call taking its natural part |
 | Conditions on arguments | a pattern test, `m_Integer?Positive`, run by the match program on each call; an argument that fails it is not matched | a type, `m ∶ {m ∶ ℕ /; m > 0}`, whose elements carry a proof of the condition; a literal gets its proof by deciding the condition, and nothing is tested when the function runs |
 | Subtraction | of machine integers, `n - 5` negative where `n < 5` | of the integers; the natural numbers' subtraction stops at 0, so [TypeTheoryFormalize]() reads `n - 5` of a natural number `n` in ℤ, unless a condition where it is written says `n >= 5` |
 | Loops | `Do`, `While`, `Nest` and `Fold`, lowered to a loop that updates variables in place | a recursion on a natural number; [TypeTheoryFormalize]() reads `Nest`, `Fold` over a range, and a `Do` loop, or a `While` over a counter, that updates locals of `Module` as one, several locals as the pairs of their values, and a `While` with another test as the recursion on its locals, through fuel where one of them decreases, with the locals that stay positive at least 1 and a local that counts down beside a counter that counts up to an argument its test stops at; the digits of a natural number, `IntegerDigits` summed or counted, `DigitCount`, `IntegerReverse` and `IntegerLength`, and `NestWhile` and the number and last of the values of `NestWhileList`, as such a loop |

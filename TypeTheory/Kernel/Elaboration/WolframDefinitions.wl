@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, GCD @@ Range[...] and GCD @@ Table[...] as the Fold of GCD over the range from 0, and LCM @@ Range[...] and LCM @@ Table[...] of a range not empty, as Range[n] of a positive n, as the Fold of LCM from 1, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], Total[Select[Range[...], p]], Plus @@ and Times @@ of it, and Sum and Product over Select[Range[...], p] or Select[Divisors[n], p] of a positive n, as the Sum or Product over the range of If[p[k], ..., 0] or If[p[k], ..., 1], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n], of the k <= n coprime to n as EulerPhi[n] and of the prime divisors of a positive n as PrimeNu[n] where the environment declares them, FactorInteger[e] of a positive e by the number of its primes, the sum of its exponents, the sum and the product of its primes and the greatest and the least of them, Length, Total[Last /@ ...], Total[First /@ ...], Times @@ First /@ ..., FactorInteger[e][[-1, 1]] and First[First[...]], as the count, the call of PrimeOmega, the sum, the product and the folds over the k <= e they equal, 1 at e = 1 as Wolfram's, and where the environment declares IntegerExponent any other Total, Plus @@, Times @@, Max or Min of f /@ FactorInteger[e] or g @@@ FactorInteger[e] as the Sum, Product or Fold over the primes p <= e that divide e of the function at p and IntegerExponent[e, p], and at (1, 1) for e = 1, e/b^IntegerExponent[e, b] and Quotient[e, b^IntegerExponent[e, b]] of a positive e and a literal b >= 2 as the While loop that divides by b while b divides, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], Binomial[2 n, n]/(n + 1) and (2 n)!/(n! (n + 1)!) of a natural n as CatalanNumber[n] where the environment declares it, PrimeNu, PrimeOmega and Prime of an n not known positive inactive, since Wolfram leaves them unevaluated at 0, and Total[Divisors[n]], Length[Divisors[n]], Total[Divisors[n]^k] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum, Total[f /@ Divisors[n]], Length[Select[Divisors[n], p]] and Count[Divisors[n], ...], as the one over 1 <= d <= n where d divides n, and such a sum of d^k as DivisorSigma[k, n] where the environment declares it, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, the number of those that are a digit d, Count and DigitCount, and the sum of their k-th powers, Total[IntegerDigits[e, b]^k], IntegerReverse, IntegerLength and IntegerExponent of a positive e, and FromDigits[IntegerDigits[e, b], c] of a literal c >= 2, the digits read in the base c, as the While loops that take the digits from the last, IntegerExponent[e, b] of a positive e as the environment's IntegerExponent where it declares it, and of another e or base inactive; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, GCD @@ Range[...] and GCD @@ Table[...] as the Fold of GCD over the range from 0, and LCM @@ Range[...] and LCM @@ Table[...] of a range not empty, as Range[n] of a positive n, as the Fold of LCM from 1, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], Total[Select[Range[...], p]], Plus @@ and Times @@ of it, and Sum and Product over Select[Range[...], p] or Select[Divisors[n], p] of a positive n, as the Sum or Product over the range of If[p[k], ..., 0] or If[p[k], ..., 1], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n], of the k <= n coprime to n as EulerPhi[n] and of the prime divisors of a positive n as PrimeNu[n] where the environment declares them, FactorInteger[e] of a positive e by the number of its primes, the sum of its exponents, the sum and the product of its primes and the greatest and the least of them, Length, Total[Last /@ ...], Total[First /@ ...], Times @@ First /@ ..., FactorInteger[e][[-1, 1]] and First[First[...]], as the count, the call of PrimeOmega, the sum, the product and the folds over the k <= e they equal, 1 at e = 1 as Wolfram's, and where the environment declares IntegerExponent any other Total, Plus @@, Times @@, Max or Min of f /@ FactorInteger[e] or g @@@ FactorInteger[e] as the Sum, Product or Fold over the primes p <= e that divide e of the function at p and IntegerExponent[e, p], and at (1, 1) for e = 1, e/b^IntegerExponent[e, b] and Quotient[e, b^IntegerExponent[e, b]] of a positive e and a literal b >= 2 as the While loop that divides by b while b divides, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], Binomial[2 n, n]/(n + 1) and (2 n)!/(n! (n + 1)!) of a natural n as CatalanNumber[n] where the environment declares it, PrimeNu, PrimeOmega and Prime of an n not known positive inactive, since Wolfram leaves them unevaluated at 0, and Total[Divisors[n]], Length[Divisors[n]], Total[Divisors[n]^k] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum, Total[f /@ Divisors[n]], Length[Select[Divisors[n], p]] and Count[Divisors[n], ...], as the one over 1 <= d <= n where d divides n, and such a sum of d^k as DivisorSigma[k, n] where the environment declares it, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1, and an integer argument is natural in the parts of the right side that the conditions of If, && and || before them bound it below by a natural number; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, the number of those that are a digit d, Count and DigitCount, and the sum of their k-th powers, Total[IntegerDigits[e, b]^k], IntegerReverse, IntegerLength and IntegerExponent of a positive e, and FromDigits[IntegerDigits[e, b], c] of a literal c >= 2, the digits read in the base c, as the While loops that take the digits from the last, IntegerExponent[e, b] of a positive e as the environment's IntegerExponent where it declares it, and of another e or base inactive; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -156,7 +156,7 @@ idiomsRewrittenOnce[statements_List] := Map[idiomsRewrittenIn, statements]
    n_Integer?NonNegative or n_Integer?Positive, for the idioms of digits; the iterators of its sums, products, tables
    and quantifiers over a Range are natural or positive by their lower bounds (rangeIterators); then its exact
    quotients *)
-idiomsRewrittenIn[statement : HoldComplete[SetDelayed[lhs_, rhs_]]] := With[
+idiomsRewrittenIn[HoldComplete[SetDelayed[lhs_, rhs_]]] := With[
 	{
 		integers = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]] :> HoldComplete[symbol], {0, Infinity}]],
 		positives = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]], Positive] :> HoldComplete[symbol], {0, Infinity}]],
@@ -165,13 +165,55 @@ idiomsRewrittenIn[statement : HoldComplete[SetDelayed[lhs_, rhs_]]] := With[
 	},
 	Block[{$positiveNames = Union[positives, Keys[Select[iterators, Positive]]], $naturalNames = Union[naturals, Keys[iterators]]},
 		exactQuotientsRewritten[
-			ReplaceAll[statement, Map[
-				Function[idiom, Replace[{idiom, idiomRewritten[idiom, integers]}, {{same_, same_} -> Nothing, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> new)}]],
-				DeleteDuplicates[Cases[statement, idiom : $idiom :> HoldComplete[idiom], {0, Infinity}]]
-			]],
+			ReplaceAll[
+				Replace[
+					{idiomsReplaced[HoldComplete[lhs], integers], guardedIdiomsReplaced[HoldComplete[rhs], integers, Complement[integers, reboundNames[HoldComplete[rhs]]]]},
+					{HoldComplete[left_], HoldComplete[right_]} :> HoldComplete[rewrittenDefinition[left, right]]
+				],
+				rewrittenDefinition -> SetDelayed
+			],
 			integers
 		]
 	]
+]
+
+(* the held code with its idioms rewritten (idiomRewritten), each replaced as it is written, Verbatim, since Count's
+   argument is a pattern itself *)
+idiomsReplaced[held_HoldComplete, integers_List] := ReplaceAll[held, Map[
+	Function[idiom, Replace[{idiom, idiomRewritten[idiom, integers]}, {{same_, same_} -> Nothing, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> new)}]],
+	DeleteDuplicates[Cases[held, idiom : $idiom :> HoldComplete[idiom], {0, Infinity}]]
+]]
+
+(* the held right side of a definition with its idioms rewritten, those in the branches of an If, the conjuncts of &&
+   and the disjuncts of || with the integer names guarded, which no construct in the right side binds again, counted
+   natural where the conditions they are under bound them below by a natural number (naturalUnder), as n is in the
+   second conjunct of n >= 0 && IntegerQ[Sqrt[n]], whose idiom of natural numbers is then read there *)
+guardedIdiomsReplaced[HoldComplete[If[condition_, then_, else_]], integers_List, guarded_List] := Replace[
+	{
+		guardedIdiomsReplaced[HoldComplete[condition], integers, guarded],
+		Block[{$naturalNames = naturalUnder[HoldComplete[condition], guarded, $naturalNames]}, guardedIdiomsReplaced[HoldComplete[then], integers, guarded]],
+		Block[{$naturalNames = naturalUnder[HoldComplete[Not[condition]], guarded, $naturalNames]}, guardedIdiomsReplaced[HoldComplete[else], integers, guarded]]
+	},
+	{HoldComplete[test_], HoldComplete[yes_], HoldComplete[no_]} :> HoldComplete[If[test, yes, no]]
+]
+guardedIdiomsReplaced[HoldComplete[(junction : And | Or)[parts__]], integers_List, guarded_List] := Replace[
+	Join @@ First[Fold[
+		Function[{state, part}, {
+			Append[First[state], Block[{$naturalNames = Last[state]}, guardedIdiomsReplaced[part, integers, guarded]]],
+			naturalUnder[If[junction === And, part, negatedCondition[part]], guarded, Last[state]]
+		}],
+		{{}, $naturalNames},
+		heldParts[HoldComplete[parts]]
+	]],
+	HoldComplete[rewritten___] :> HoldComplete[junction[rewritten]]
+]
+guardedIdiomsReplaced[held_HoldComplete, integers_List, _List] := idiomsReplaced[held, integers]
+
+(* the names that the constructs in held code bind (boundNames), each HoldComplete[name] *)
+reboundNames[held_HoldComplete] := Replace[
+	Catenate[Map[boundNames, Cases[held, construct : (Function | Module | With | Block | Table | Sum | Product | Do)[___] :> HoldComplete[construct], {0, Infinity}]]],
+	Verbatim[HoldPattern][symbol_] :> HoldComplete[symbol],
+	{1}
 ]
 
 (* the iterators of a held right side that are natural numbers, each HoldComplete[name] -> the least lower bound it
@@ -1483,14 +1525,108 @@ typeReason[environment_, held_, type_, {value_, ___}] := notRead["Type", Replace
 ]]
 
 (* the candidates of the values read: each value; where a type is given, the value without the types the heads of its
-   patterns give its arguments (withoutHeadTypes), which the type decides instead; and the value with its elements of a
-   subtype passed as the binders (subtypeArgumentsPassed). Without a type, an argument of x_Integer stays an integer,
-   so that a body that takes it as a natural number, as PrimeQ[x] does, makes no definition of the natural numbers alone
-   for a function Wolfram calls with any integer, and the reason says how to write one (valuesTypeReason) *)
+   patterns give its arguments (withoutHeadTypes), which the type decides instead; the value with its elements of a
+   subtype passed as the binders (subtypeArgumentsPassed); and the value with its integers passed as their natural parts
+   where a condition makes them natural numbers (guardedArgumentsPassed). Without a type, an argument of x_Integer
+   stays an integer, so that a body that takes it as a natural number, as PrimeQ[x] does, makes no definition of the
+   natural numbers alone for a function Wolfram calls with any integer, and the reason says how to write one
+   (valuesTypeReason) *)
 valueCandidates[environment_, type_, values_List] := DeleteDuplicates[Catenate[Map[
-	Function[value, {value, If[type === None, Nothing, withoutHeadTypes[value]], subtypeArgumentsPassed[environment, value]}],
+	Function[value, {
+		value,
+		If[type === None, Nothing, withoutHeadTypes[value]],
+		subtypeArgumentsPassed[environment, value],
+		guardedArgumentsPassed[environment, value]
+	}],
 	values
 ]]]
+
+(* the value with each argument of the integers that the conditions around a call bound below by a natural number passed
+   as its natural part, "integerNormalPair"[x][[1]], the first of its normal pair, which is x where x >= 0, where the
+   callee's parameter there is a natural number. A predicate of the integers that holds only of natural numbers, as
+   n >= 0 && IntegerQ[Sqrt[n]], p > 2 && PrimeQ[p] or If[q > 1, PrimePowerQ[q], False], is then read over the integers,
+   its condition deciding it where the natural part is not the integer. An argument that a construct in the body binds
+   again keeps its name there, so it is not guarded *)
+guardedArgumentsPassed[environment_, value : HoldComplete[Function[{binders___}, body_]]] := With[
+	{
+		integerSymbols = Complement[
+			Cases[HoldComplete[binders], HoldPattern[Typed[symbol_Symbol, Integers]] :> HoldComplete[symbol]],
+			reboundNames[HoldComplete[body]]
+		]
+	},
+	If[ integerSymbols === {} || ! constantDeclaredQ[environment, HoldComplete["integerNormalPair"]],
+		value,
+		Replace[guardedBody[environment, HoldComplete[body], integerSymbols, {}], HoldComplete[guarded_] :> HoldComplete[Function[{binders}, guarded]]]
+	]
+]
+guardedArgumentsPassed[_, value_] := value
+
+(* a held term with the integer symbols that the conditions around it make natural numbers, natural, passed as their
+   natural parts at the parameters of natural numbers of the calls in it: the branches of an If under its condition and
+   its negation, each conjunct of && under those before it, and each disjunct of || under the negations of those before
+   it *)
+guardedBody[environment_, HoldComplete[If[condition_, then_, else_]], symbols_List, natural_List] := Replace[
+	{
+		guardedBody[environment, HoldComplete[condition], symbols, natural],
+		guardedBody[environment, HoldComplete[then], symbols, naturalUnder[HoldComplete[condition], symbols, natural]],
+		guardedBody[environment, HoldComplete[else], symbols, naturalUnder[HoldComplete[Not[condition]], symbols, natural]]
+	},
+	{HoldComplete[test_], HoldComplete[yes_], HoldComplete[no_]} :> HoldComplete[If[test, yes, no]]
+]
+guardedBody[environment_, HoldComplete[(junction : And | Or)[parts__]], symbols_List, natural_List] := Replace[
+	Join @@ First[Fold[
+		Function[{state, part}, {
+			Append[First[state], guardedBody[environment, part, symbols, Last[state]]],
+			naturalUnder[If[junction === And, part, negatedCondition[part]], symbols, Last[state]]
+		}],
+		{{}, natural},
+		heldParts[HoldComplete[parts]]
+	]],
+	HoldComplete[guarded___] :> HoldComplete[junction[guarded]]
+]
+guardedBody[environment_, HoldComplete[callee_[arguments___]], symbols_List, natural_List] := Replace[
+	Join[
+		HoldComplete[callee],
+		Join @@ naturalPartsPassed[
+			environment,
+			HoldComplete[callee],
+			Map[Function[argument, guardedBody[environment, argument, symbols, natural]], heldParts[HoldComplete[arguments]]],
+			Intersection[symbols, natural]
+		]
+	],
+	HoldComplete[function_, parts___] :> HoldComplete[function[parts]]
+]
+guardedBody[_, held_HoldComplete, _, _] := held
+
+(* the integer symbols natural where the condition holds too: those it bounds below by a natural number, as n >= 0 and
+   p > 2 do, of bounds that hold of integers, so not x != 0, which conditionBounds takes as x >= 1 of a natural x *)
+naturalUnder[condition_HoldComplete, symbols_List, natural_List] := Union[natural, Cases[
+	conditionBounds[condition /. (Not[Equal[_, 0] | Equal[0, _]] | Unequal[_, 0] | Unequal[0, _]) -> True],
+	{HoldComplete[symbol_Symbol], HoldComplete[k_Integer]} /; k >= 0 && MemberQ[symbols, HoldComplete[symbol]] :> HoldComplete[symbol]
+]]
+
+(* the arguments of a call, each an integer symbol natural where the call is, passed as its natural part where the
+   callee's parameter is a natural number; the arguments as they are where none is such a symbol or the callee has no
+   type of as many arguments *)
+naturalPartsPassed[_, _, arguments_List, {}] := arguments
+naturalPartsPassed[environment_, HoldComplete[callee_], arguments_List, natural_List] := If[
+	NoneTrue[arguments, Function[argument, MemberQ[natural, argument]]],
+	arguments,
+	Replace[Quiet[TypeTheoryType[TypeTheoryTerm[callee, environment]]], {
+		TypeTheoryTerm[type_, ___] :> Replace[curriedParts[HoldComplete[type], Length[arguments]], {
+			{domains_List, _} :> MapThread[
+				Function[{argument, domain}, If[
+					MemberQ[natural, argument] && MatchQ[domain, HoldComplete[NonNegativeIntegers | Naturals]],
+					Replace[argument, HoldComplete[symbol_] :> HoldComplete["integerNormalPair"[symbol][[1]]]],
+					argument
+				]],
+				{arguments, domains}
+			],
+			_ -> arguments
+		}],
+		_ -> arguments
+	}]
+]
 
 (* the value with its arguments untyped, for a type given that the heads of its patterns, as _Integer, would contradict,
    such as NonNegativeIntegers -> NonNegativeIntegers *)
