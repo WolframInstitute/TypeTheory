@@ -3,14 +3,15 @@
 (*
 Termination of a recursion on several arguments by an argument that decreases. The clauses of the definitions are
 taken in the order Wolfram tries them, each call in a clause with the conditions of the If and Which that lead to it,
-the clause's tests and condition, and the negation of the clauses before it. An argument is a measure where at every
-call it is a natural number below its value at the caller. Each such obligation, and that the arguments the measure
-depends on stay natural numbers, is stated over the natural numbers, or over the integers where the patterns make
-those arguments integers, and proved by TypeTheoryDetermine. A condition whose reading in those numbers may differ from
-Wolfram's, as a subtraction of natural numbers, which stops at 0, is left out of the hypotheses, which only makes an
-obligation stronger. Euclid's algorithm decreases its second argument, Mod[a, b] < b where b != 0, and repeated
-squaring its exponent. For the reading through fuel, callsWithinBounds proves in the same way that every call keeps
-its arguments at the bounds from below that the patterns set, as n_Integer?Positive sets 1.
+the clause's tests and condition, its arguments' conditions among them, and the negation of the clauses before it. An
+argument is a measure where at every call it is a natural number below its value at the caller. Each such obligation,
+and that the arguments the measure depends on stay natural numbers, is stated over the natural numbers, or over the
+integers where the patterns make those arguments integers, and proved by TypeTheoryDetermine. A condition whose
+reading in those numbers may differ from Wolfram's, as a subtraction of natural numbers, which stops at 0, is left out
+of the hypotheses, which only makes an obligation stronger. Euclid's algorithm decreases its second argument,
+Mod[a, b] < b where b != 0, and repeated squaring its exponent. For the reading through fuel, callsWithinBounds proves
+in the same way that every call keeps its arguments at the bounds from below that the patterns set, as
+n_Integer?Positive sets 1.
 *)
 
 
@@ -179,9 +180,9 @@ positionDisplayName[recursive_List, position_Integer] := Replace[
 
 
 (* The clauses of symbol's definitions in the order Wolfram tries them, each with its argument patterns by position,
-   the positions of its pattern names, its condition and the calls of its body; $Failed where symbol's attributes or
-   values change how a call evaluates, a definition takes a form outside the model, or two take different numbers of
-   arguments *)
+   the positions of its pattern names, its condition, with those of its arguments, and the calls of its body; $Failed
+   where symbol's attributes or values change how a call evaluates, a definition takes a form outside the model, or two
+   take different numbers of arguments *)
 recursionClauses[heldSymbol : HoldComplete[symbol_Symbol], definitions_List] := If[
 	Or[
 		IntersectingQ[Attributes[symbol], {HoldFirst, HoldRest, HoldAll, HoldAllComplete, Listable, Orderless, Flat, OneIdentity}],
@@ -209,35 +210,64 @@ recursionClause[heldSymbol : HoldComplete[symbol_Symbol], HoldComplete[SetDelaye
 
 recursionClause[_, _, _] := $Failed
 
-recursionClauseOf[heldSymbol_HoldComplete, HoldComplete[patterns___], condition_, body_HoldComplete, index_Integer] := With[
-	{argumentPatterns = Map[recursionArgumentPattern, List @@ (HoldComplete /@ HoldComplete[patterns])]},
-	If[ MemberQ[argumentPatterns, $Failed],
-		$Failed,
+recursionClauseOf[heldSymbol_HoldComplete, HoldComplete[patterns___], clauseCondition_, body_HoldComplete, index_Integer] := With[
+	{stripped = Map[argumentWithoutConditions, List @@ (HoldComplete /@ HoldComplete[patterns])]},
+	With[{argumentPatterns = Map[recursionArgumentPattern, Map[First, stripped]]},
+		If[ MemberQ[argumentPatterns, $Failed] || ! conditionsBeforeLaterNamesQ[stripped, argumentPatterns],
+			$Failed,
 
-		With[
-			{
-				names = DeleteCases[Lookup[argumentPatterns, "Name"], None],
-				positions = Association[Cases[
-					MapIndexed[Function[{pattern, position}, pattern["Name"] -> First[position]], argumentPatterns],
-					(name_HoldComplete -> position_) :> (name -> position)
-				]]
-			},
-			With[{calls = recursionCalls[heldSymbol, body, {}, Length[argumentPatterns], names]},
-				If[ ! DuplicateFreeQ[names] || calls === $Failed || (condition =!= None && ! callFreeOperationsQ[heldSymbol, condition, names]),
-					$Failed,
-					<|
-						"Index" -> index,
-						"Patterns" -> AssociationThread[Range[Length[argumentPatterns]], argumentPatterns],
-						"Positions" -> positions,
-						"Condition" -> condition,
-						"Body" -> body,
-						"Calls" -> calls
-					|>
+			With[
+				{
+					names = DeleteCases[Lookup[argumentPatterns, "Name"], None],
+					positions = Association[Cases[
+						MapIndexed[Function[{pattern, position}, pattern["Name"] -> First[position]], argumentPatterns],
+						(name_HoldComplete -> position_) :> (name -> position)
+					]],
+					condition = joinedConditions[Join[Catenate[Map[Last, stripped]], If[clauseCondition === None, {}, {clauseCondition}]]]
+				},
+				With[{calls = recursionCalls[heldSymbol, body, {}, Length[argumentPatterns], names]},
+					If[ ! DuplicateFreeQ[names] || calls === $Failed || (condition =!= None && ! callFreeOperationsQ[heldSymbol, condition, names]),
+						$Failed,
+						<|
+							"Index" -> index,
+							"Patterns" -> AssociationThread[Range[Length[argumentPatterns]], argumentPatterns],
+							"Positions" -> positions,
+							"Condition" -> condition,
+							"Body" -> body,
+							"Calls" -> calls
+						|>
+					]
 				]
 			]
 		]
 	]
 ]
+
+(* An argument's pattern without its conditions and the conditions, innermost first, {HoldComplete[pattern],
+   {HoldComplete[condition], ...}}: n_Integer /; n >= 2 of Stern's sequence is n_Integer with n >= 2, a condition of the
+   clause, as Wolfram tests it once the argument's pattern matches *)
+argumentWithoutConditions[HoldComplete[Verbatim[Condition][pattern_, condition_]]] := Replace[
+	argumentWithoutConditions[HoldComplete[pattern]],
+	{inner_HoldComplete, conditions_List} :> {inner, Append[conditions, HoldComplete[condition]]}
+]
+argumentWithoutConditions[held_HoldComplete] := {held, {}}
+
+(* whether each argument's conditions name no argument after it, which Wolfram has not bound when it tests them, so
+   that the conditions are the clause's *)
+conditionsBeforeLaterNamesQ[stripped_List, argumentPatterns_List] := And @@ MapIndexed[
+	Function[{argument, position}, NoneTrue[
+		DeleteCases[Lookup[Drop[argumentPatterns, First[position]], "Name"], None],
+		Function[name, ! FreeQ[Last[argument], Replace[name, HoldComplete[symbol_] :> HoldPattern[symbol]]]]
+	]],
+	stripped
+]
+
+(* the held conditions as one, their And, or None where there is none *)
+joinedConditions[conditions_List] := Replace[Flatten[HoldComplete @@ conditions, 1, HoldComplete], {
+	HoldComplete[] -> None,
+	HoldComplete[single_] :> HoldComplete[single],
+	HoldComplete[several__] :> HoldComplete[And[several]]
+}]
 
 (* The argument patterns of the model: an integer literal, x_ or x_Integer, named or not, with a test of
    $recursionArgumentTests or none *)

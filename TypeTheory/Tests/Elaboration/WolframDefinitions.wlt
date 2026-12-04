@@ -1952,3 +1952,48 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "A-recursion-whose-calls-stay-at-the-bounds-of-its-patterns-reads-through-fuel"
 ]
+
+(* Stern's diatomic sequence, s(0) = 0, s(1) = 1, s(2 m) = s(m) and s(2 m + 1) = s(m) + s(m + 1), reads through fuel by
+   the decrease of its argument, as literal cases and conditions on the argument or as an If: the conditions of the left
+   side, n_Integer /; n >= 2 && EvenQ[n] or n_Integer?OddQ /; n >= 2, make n/2, (n - 1)/2 and (n + 1)/2 the quotients by
+   2 they equal, Quotient[n, 2] and Quotient[n, 2] + 1, an argument's condition is its clause's, and n == 0, n == 1 and
+   EvenQ and OddQ of an n >= 2 cover the natural numbers; each computes as Wolfram does. Without its case at 1, which
+   the calls reach and Wolfram leaves unevaluated, it stays an axiom. The analyses have four times their time limits, as
+   the If's three decreases take most of its own at 0.4 CPU *)
+VerificationTest[
+	Block[
+		{sternByLiterals, sternByTests, sternByIf, sternWithoutOne, numbers = TypeTheoryEnvironment["NumberTheory"], WolframInstitute`TypeTheory`PackageScope`$superfunctionScale = 4},
+		sternByLiterals[0] = 0;
+		sternByLiterals[1] = 1;
+		sternByLiterals[n_Integer /; n >= 2 && EvenQ[n]] := sternByLiterals[n/2];
+		sternByLiterals[n_Integer /; n >= 2 && OddQ[n]] := sternByLiterals[(n - 1)/2] + sternByLiterals[(n + 1)/2];
+		sternByTests[0] = 0;
+		sternByTests[1] = 1;
+		sternByTests[n_Integer?EvenQ /; n >= 2] := sternByTests[n/2];
+		sternByTests[n_Integer?OddQ /; n >= 2] := sternByTests[(n - 1)/2] + sternByTests[(n + 1)/2];
+		sternByIf[n_Integer?NonNegative] := If[n < 2, n, If[EvenQ[n], sternByIf[n/2], sternByIf[(n - 1)/2] + sternByIf[(n + 1)/2]]];
+		sternWithoutOne[0] = 0;
+		sternWithoutOne[n_Integer /; n >= 2 && EvenQ[n]] := sternWithoutOne[n/2];
+		sternWithoutOne[n_Integer /; n >= 2 && OddQ[n]] := sternWithoutOne[(n - 1)/2] + sternWithoutOne[(n + 1)/2];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {sternByLiterals, sternByTests, sternByIf}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Tuples[{symbols, {0, 1, 2, 5, 9, 12}}],
+								Apply[Function[{function, argument}, With[{value = function[argument]}, First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"]]]
+							]
+						],
+						MatchQ[Last[TypeTheoryFormalize[sternWithoutOne, numbers]], _TypeTheoryAxiom]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True}, True, True},
+	SameTest -> MatchQ,
+	TestID -> "Stern-s-sequence-by-literal-cases-and-conditions-on-its-argument-reads-through-fuel"
+]

@@ -932,9 +932,11 @@ $integerPolynomialHeads = HoldComplete /@ Unevaluated[{HoldComplete, Plus, Times
 
 (* An exact quotient x/k by a positive number k, under conditions that say k divides x, written Quotient[x, k], which
    it equals there: the conditions are those of the branches of If and Which it is in, a pattern x_?EvenQ, the
-   condition of the left side, and the test of a While in the statements of its body before one assigns x, and say
-   that k divides x with EvenQ[x], OddQ[x] false, Divisible[x, k], Mod[x, k] == 0,
-   or for x - 1 and x + 1 with OddQ[x] or EvenQ[x] false, x an integer where the condition alone does not say so.
+   conditions of the left side and of its arguments and their tests EvenQ and OddQ (leftConditions), as
+   n_Integer /; n >= 2 && OddQ[n] of Stern's sequence, and the test of a While in the statements of its body before one
+   assigns x, and say that k divides x with EvenQ[x], OddQ[x] false, Divisible[x, k], Mod[x, k] == 0,
+   or for x - 1 and x + 1 with OddQ[x] or EvenQ[x] false, x an integer where the condition alone does not say so; the
+   halves of x - 1 and x + 1 are Quotient[x, 2] and Quotient[x, 2] + 1.
    collatzStep[n_Integer?Positive] := If[EvenQ[n], n/2, 3 n + 1] is If[EvenQ[n], Quotient[n, 2], 3 n + 1], an
    integer where n/2 would be a rational. A divisor of x is forgotten inside a construct that binds a name of x. A
    quotient of a polynomial of integers, and of powers of literals to natural exponents, by a literal that divides it at
@@ -944,10 +946,10 @@ $integerPolynomialHeads = HoldComplete /@ Unevaluated[{HoldComplete, Plus, Times
 exactQuotientsRewritten[statement : HoldComplete[SetDelayed[lhs_, rhs_]], integers_List] := Replace[
 	exactQuotientsIn[
 		HoldComplete[rhs],
-		Join[
+		DeleteDuplicates[Join[
 			Cases[HoldComplete[lhs], Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, _], EvenQ] :> {HoldComplete[symbol], 2}, {0, Infinity}],
-			Replace[HoldComplete[lhs], {HoldComplete[Verbatim[Condition][_, condition_]] :> conditionDivisors[HoldComplete[condition], True, integers], _ -> {}}]
-		],
+			Catenate[Map[Function[condition, conditionDivisors[condition, True, integers]], leftConditions[HoldComplete[lhs]]]]
+		]],
 		integers
 	],
 	{
@@ -956,6 +958,17 @@ exactQuotientsRewritten[statement : HoldComplete[SetDelayed[lhs_, rhs_]], intege
 	}
 ]
 exactQuotientsRewritten[statement_, _] := statement
+
+(* the held conditions a left side sets: the condition of the whole, f[n_] /; c, and of each argument, n_Integer /; c,
+   and its test EvenQ or OddQ, n_?OddQ as OddQ[n], under the HoldPattern the left side of a definition has *)
+leftConditions[HoldComplete[Verbatim[HoldPattern][lhs_]]] := leftConditions[HoldComplete[lhs]]
+leftConditions[HoldComplete[Verbatim[Condition][lhs_, condition_]]] := Append[leftConditions[HoldComplete[lhs]], HoldComplete[condition]]
+leftConditions[HoldComplete[_[arguments___]]] := Catenate[Map[argumentConditions, heldParts[HoldComplete[arguments]]]]
+leftConditions[_HoldComplete] := {}
+
+argumentConditions[HoldComplete[Verbatim[Condition][pattern_, condition_]]] := Append[argumentConditions[HoldComplete[pattern]], HoldComplete[condition]]
+argumentConditions[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, _], test : EvenQ | OddQ]]] := {HoldComplete[test[symbol]]}
+argumentConditions[_HoldComplete] := {}
 
 (* the pairs {HoldComplete[x], k} of the divisors k of x a held condition says, where it holds (True) or fails (False) *)
 conditionDivisors[HoldComplete[EvenQ[x_]], True, _] := {{HoldComplete[x], 2}}
@@ -1119,6 +1132,12 @@ exactQuotientsIn[HoldComplete[While[test_, body_]], divisors_List, integers_List
 ]
 (* x /= k where k divides x, x = Quotient[x, k] *)
 exactQuotientsIn[HoldComplete[DivideBy[x_Symbol, k_Integer]], divisors_List, _List] /; MemberQ[divisors, {HoldComplete[x], k}] := HoldComplete[Set[x, Quotient[x, k]]]
+(* the half of y - 1 and of y + 1 where 2 divides it, y odd: Quotient[y, 2] and Quotient[y, 2] + 1, which equal it
+   there, so that no subtraction is read, as y - 1 of a natural number y is an integer *)
+exactQuotientsIn[HoldComplete[(Times[Plus[y_, -1], Power[2, -1]] | Times[Power[2, -1], Plus[y_, -1]] | Times[Rational[1, 2], Plus[y_, -1]])], divisors_List, integers_List] /;
+	MemberQ[divisors, {HoldComplete[y - 1], 2}] := Replace[exactQuotientsIn[HoldComplete[y], divisors, integers], HoldComplete[odd_] :> HoldComplete[Quotient[odd, 2]]]
+exactQuotientsIn[HoldComplete[(Times[Plus[y_, 1], Power[2, -1]] | Times[Power[2, -1], Plus[y_, 1]] | Times[Rational[1, 2], Plus[y_, 1]])], divisors_List, integers_List] /;
+	MemberQ[divisors, {HoldComplete[y + 1], 2}] := Replace[exactQuotientsIn[HoldComplete[y], divisors, integers], HoldComplete[odd_] :> HoldComplete[Quotient[odd, 2] + 1]]
 exactQuotientsIn[HoldComplete[(Times[x_, Power[k_Integer, -1]] | Times[Power[k_Integer, -1], x_] | Times[Rational[1, k_Integer], x_])], divisors_List, integers_List] /;
 	MemberQ[divisors, {HoldComplete[x], k}] := Replace[exactQuotientsIn[HoldComplete[x], divisors, integers], HoldComplete[dividend_] :> HoldComplete[Quotient[dividend, k]]]
 exactQuotientsIn[held : HoldComplete[_Times], _List, integers_List] := With[{quotient = polynomialQuotient[productFactors[held], integers]}, quotient /; quotient =!= None]
@@ -1611,8 +1630,9 @@ $fuelAnalysisTime = 15
    every argument but their conditions cover the arguments, as n == 0 and Positive[n] do, a last case that is never
    taken matches every argument (coveringCases). None where a
    position has no name, two positions have one, a clause gives the measure's argument the head Integer without the
-   test NonNegative or Positive, which the natural numbers would narrow, as stepTwo[x_Integer, n_Integer] takes n
-   below 0, a clause tests a head the fuel's pattern does not, no clause matches every argument, or every value calls.
+   test NonNegative or Positive or a condition that bounds it from below by a natural number (measureBoundedQ), which
+   the natural numbers would narrow, as stepTwo[x_Integer, n_Integer] takes n below 0, a clause tests a head the fuel's
+   pattern does not, no clause matches every argument, or every value calls.
    A difference in the chain is read as any other, in the integers where it may be negative *)
 fuelStatements[held_HoldComplete, analysis_Association, environment_] := With[{names = fuelNames[analysis["Clauses"]], fuel = fuelSymbol[]},
 	If[ MemberQ[names, None] || ! DuplicateFreeQ[names] || integerMeasureQ[analysis],
@@ -1698,7 +1718,9 @@ patternLowerBound[pattern_Association] := Which[
 
 (* Whether the disjunction of the held conditions holds of every natural number at a natural position and every integer
    at an integer one, as Resolve decides it over the integers: only for conditions that compare sums and multiples of
-   those positions, Positive and the other sign tests among them, where Resolve is a decision procedure; False for any
+   those positions, Positive and the other sign tests among them, and their remainders, EvenQ and OddQ among them as the
+   remainder by 2, as n == 0, n == 1, n >= 2 && EvenQ[n] and n >= 2 && OddQ[n] of Stern's sequence cover the natural
+   numbers, where Resolve is a decision procedure for remainders by a literal; False for any
    other, for a condition on a position of neither, or where Resolve takes over a second. The positions are renamed to
    symbols of their own and the conditions checked to hold nothing else before anything of them evaluates, so that a
    value a name has in the session plays no part. *)
@@ -1716,7 +1738,7 @@ conditionsCoverQ[conditions_List, names_List, naturals_List, integers_List, boun
 				Resolve[
 					ForAll[
 						Evaluate[Pick[variables, quantified]],
-						Implies[And @@ Pick[MapThread[Function[{variable, bound}, variable >= bound], {variables, bounds}], naturals], ReleaseHold[ReplaceAll[renamed, $signTests]]]
+						Implies[And @@ Pick[MapThread[Function[{variable, bound}, variable >= bound], {variables, bounds}], naturals], ReleaseHold[ReplaceAll[renamed, Join[$signTests, $parityTests]]]]
 					],
 					Integers
 				],
@@ -1732,22 +1754,34 @@ $signTests = {
 	HoldPattern[NonNegative[x_]] :> x >= 0, HoldPattern[NonPositive[x_]] :> x <= 0
 }
 
+(* the parity of an integer as its remainder by 2, which Resolve decides over the integers with the comparisons *)
+$parityTests = {HoldPattern[EvenQ[x_]] :> Mod[x, 2] == 0, HoldPattern[OddQ[x_]] :> Mod[x, 2] == 1}
+
 $coverableHeads = HoldComplete /@ Unevaluated[{
 	HoldComplete, Or, And, Not, Equal, Unequal, Less, LessEqual, Greater, GreaterEqual, Plus, Times, Subtract, Minus,
-	Positive, Negative, NonNegative, NonPositive, True, False
+	Positive, Negative, NonNegative, NonPositive, EvenQ, OddQ, Mod, True, False
 }]
 
-(* whether a clause gives an argument the measure depends on the head Integer, with no literal and no test NonNegative
-   or Positive *)
+(* whether a clause gives an argument the measure depends on the head Integer, with no literal, no test NonNegative or
+   Positive and no condition that bounds it from below by a natural number, as n_Integer /; n >= 2 does *)
 integerMeasureQ[analysis_Association] := AnyTrue[
 	analysis["Clauses"],
 	Function[clause, AnyTrue[
 		analysis["Positions"],
 		Function[position, With[{pattern = clause["Patterns"][position]},
-			pattern["Integer"] && pattern["Literal"] === None && ! MemberQ[{HoldComplete[NonNegative], HoldComplete[Positive]}, pattern["Test"]]
+			pattern["Integer"] && pattern["Literal"] === None && ! MemberQ[{HoldComplete[NonNegative], HoldComplete[Positive]}, pattern["Test"]] &&
+				! measureBoundedQ[clause["Condition"], pattern["Name"]]
 		]]
 	]]
 ]
+
+(* whether a held condition, or a conjunct of it, bounds the held name from below by a natural number: x >= c or c <= x
+   of c >= 0, x > c or c < x of c >= -1, Positive[x] or NonNegative[x] *)
+measureBoundedQ[HoldComplete[And[conditions___]], name_HoldComplete] := AnyTrue[heldParts[HoldComplete[conditions]], Function[condition, measureBoundedQ[condition, name]]]
+measureBoundedQ[HoldComplete[GreaterEqual[x_Symbol, c_Integer] | LessEqual[c_Integer, x_Symbol]], HoldComplete[x_Symbol]] := c >= 0
+measureBoundedQ[HoldComplete[Greater[x_Symbol, c_Integer] | Less[c_Integer, x_Symbol]], HoldComplete[x_Symbol]] := c >= -1
+measureBoundedQ[HoldComplete[(Positive | NonNegative)[x_Symbol]], HoldComplete[x_Symbol]] := True
+measureBoundedQ[_, _] := False
 
 (* a symbol no other names, removed when nothing refers to it *)
 fuelSymbol[] := With[{fuel = Unique[fuelFunction]}, HoldComplete[fuel]]

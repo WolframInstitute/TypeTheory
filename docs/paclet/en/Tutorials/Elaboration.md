@@ -544,6 +544,18 @@ NormalForm[TypeTheoryTerm[twoAdicValuation[24], TypeTheoryEnvironment["NumberThe
 
 <!-- => 3 -->
 
+A condition may stand on an argument, where it is a condition of its definition, and the halves it makes exact are quotients. Stern's diatomic sequence halves its argument, $s(2 m) = s(m)$ and $s(2 m + 1) = s(m) + s(m + 1)$: under `EvenQ[n]`, `n/2` is `Quotient[n, 2]`, and under `OddQ[n]`, `(n - 1)/2` and `(n + 1)/2` are `Quotient[n, 2]` and `Quotient[n, 2] + 1`. The four definitions cover the natural numbers, the parity being the remainder by 2, and each call lowers an $n \ge 2$; $s(11) = s(5) + s(6) = 3 + 2$:
+
+```wl
+sternDiatomic[0] = 0;
+sternDiatomic[1] = 1;
+sternDiatomic[n_Integer /; n >= 2 && EvenQ[n]] := sternDiatomic[n/2];
+sternDiatomic[n_Integer /; n >= 2 && OddQ[n]] := sternDiatomic[(n - 1)/2] + sternDiatomic[(n + 1)/2];
+NormalForm[TypeTheoryTerm[sternDiatomic[11], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[sternDiatomic, "NumberTheory"]]]]
+```
+
+<!-- => 5 -->
+
 A sum may run up to the natural number of a positive argument, as the sum of the divisors $\sum_{d \mid n} d$ does. A function of a positive argument passes the argument itself to a function of the same subtype, as the test of a perfect number, whose divisors sum to $2 n$, passes $n$ to the sum:
 
 ```wl
