@@ -227,12 +227,15 @@ AVATAR (below).
 FindProof's clausal route gives its steps as data, not only as TSTP text: `TFindProof["TPTP" -> text, "ProofSteps"]`
 (ATP, with its proof output) is a list of `<|"Name", "Role", "Formula", "Inference", "Parents", "Bindings",
 "Certificate"|>`, the formulas parsed trees in the problem's own words. The words go back to constants by the
-problem's table of symbols (the inverse of `tptpNames`). TFA writes ℕ as `$int` with the guard `0 <= X` on every
-variable and the axiom `range_f` on every symbol of range ℕ, so a step reads back over ℤ: a Skolem constant or symbol
-of range ℕ as its `integerOfNatural`, `range_f` as the naturalness of the value. A term at an argument of sort ℕ, or a
-binding of a guarded variable, reads back as a natural only when it is built from naturals by `$sum`, `$product` and
-literals; anything else (a `$difference` at a natural argument) is `"NoReproof"` until a clamp from ℤ to ℕ is worth
-its definition. The arithmetic steps carry their certificate: integer multipliers, one a parent literal, and the
+problem's table of symbols (`tptpSymbolTable`, 6cba3ab). TFA writes ℕ as `$int` with the guard `0 <= X` on every
+variable and the axiom `range_f` on every symbol of range ℕ. In a problem of naturals every atom of a step is then a
+natural (a Skolem constant, a symbol of range ℕ, a guarded variable), so a linear or polynomial literal over `$int`
+reads back over ℕ with its negative terms moved to the other side, `a - b <= c` as `a <= c + b`, which in ℕ means the
+same; the difference of its sides, and so the prover's multipliers, stay as they were. The guards and `range_f` read
+as facts every natural has. A term at an argument of sort ℕ, or a binding of a guarded variable, reads back only when
+it is built from naturals by `$sum`, `$product` and literals; anything else (a `$difference` at a natural argument) is
+`"NoReproof"` until a clamp from ℤ to ℕ is worth its definition, and a problem of integers reads over ℤ by the same
+rule with a checker for ℤ. The arithmetic steps carry their certificate: integer multipliers, one per parent literal, and the
 constant they give. The checker of given multipliers, `ringContradictionCertificate` for ℕ (3179f91) and
 `rationalLinearCertificate` for ℚ, normalizes the combination, accepts it only when it is a positive constant, and
 builds the proof the kernel checks, so a wrong certificate costs a refusal and never a theorem. A product of two
