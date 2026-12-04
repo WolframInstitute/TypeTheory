@@ -37,6 +37,10 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	EulerPhi        EulerPhi[n] of a natural number, the number of 1 <= d <= n with GCD[d, n] == 1, by recursion on the
 	                candidates; PrimePi[n], the number of primes p <= n, by recursion on the candidates decided by
 	                "primeDecidable"; each Wolfram's value at every natural number, 0 at 0
+	Fibonacci       Fibonacci[n] and LucasL[n] of a natural number, "fibonacciFrom"[n, a, b] from (0, 1) and from (2, 1),
+	                the term n of the sequence that steps (a, b) to (b, a + b), by recursion on n, in n steps; Wolfram's
+	                values at every natural number, with "fibonacciRecurrence" and "lucasRecurrence", F(n + 2) ==
+	                F(n + 1) + F(n), by "fibonacciFromAddition", the sequence of a sum of starts is the sum of theirs
 
 The theorems the provers use, by tactic scripts:
 
@@ -768,6 +772,53 @@ $numberTheoryDeclarations = {
 		]],
 		NonNegativeIntegers -> NonNegativeIntegers
 	]],
+	(* The Fibonacci and the Lucas numbers, the terms of the sequence that steps a pair (a, b) to (b, a + b) from (0, 1)
+	   and from (2, 1): "fibonacciFrom"[n, a, b], by recursion on n of the function of the pair, is a at 0 and at n + 1
+	   the term n from (b, a + b), so a closed term computes in n steps. The sequence from a sum of pairs is the sum of
+	   their sequences, by induction on n for every pair, which gives each recurrence *)
+	TypeTheoryDefinition["fibonacciFrom", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, a],
+			Function[{Typed[j, NonNegativeIntegers], Typed[r, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]},
+				Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, r[b, a + b]]
+			],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[Fibonacci, Typed[Function[{Typed[n, NonNegativeIntegers]}, "fibonacciFrom"[n, 0, 1]], NonNegativeIntegers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[LucasL, Typed[Function[{Typed[n, NonNegativeIntegers]}, "fibonacciFrom"[n, 2, 1]], NonNegativeIntegers -> NonNegativeIntegers]],
+	numberTheoryTheorem["fibonacciFromAddition",
+		ForAll[{Typed[n, NonNegativeIntegers]}, ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[d, NonNegativeIntegers]},
+			"fibonacciFrom"[n, a + c, b + d] == "fibonacciFrom"[n, a, b] + "fibonacciFrom"[n, c, d]
+		]],
+		{
+			"Introduce"[n], "Induction"[n],
+			"Introduce"[a, b, c, d], "Reflexivity",
+			"Introduce"[j, ih, a, b, c, d],
+			"Change"["fibonacciFrom"[j, b + d, (a + c) + (b + d)] == "fibonacciFrom"[j, b, a + b] + "fibonacciFrom"[j, d, c + d]],
+			"Have"[sum, (a + c) + (b + d) == (a + b) + (c + d)], "LinearArithmetic",
+			"Rewrite"[sum],
+			"Exact"[ih[b, a + b, d, c + d]]
+		}
+	],
+	numberTheoryTheorem["fibonacciRecurrence",
+		ForAll[{Typed[n, NonNegativeIntegers]}, Fibonacci[n + 2] == Fibonacci[n + 1] + Fibonacci[n]],
+		{
+			"Introduce"[n],
+			"Change"["fibonacciFrom"[n, 1, 2] == "fibonacciFrom"[n, 1, 1] + "fibonacciFrom"[n, 0, 1]],
+			"Exact"["fibonacciFromAddition"[n, 1, 1, 0, 1]]
+		}
+	],
+	numberTheoryTheorem["lucasRecurrence",
+		ForAll[{Typed[n, NonNegativeIntegers]}, LucasL[n + 2] == LucasL[n + 1] + LucasL[n]],
+		{
+			"Introduce"[n],
+			"Change"["fibonacciFrom"[n, 3, 4] == "fibonacciFrom"[n, 1, 3] + "fibonacciFrom"[n, 2, 1]],
+			"Exact"["fibonacciFromAddition"[n, 1, 3, 2, 1]]
+		}
+	],
 	(* A prime cancels from a product a unit below it, Euclid's lemma without the greatest common divisor: by strong
 	   induction on the unit c, as induction on a bound n; c is 1, or the remainder of p by c, below c and not 0 since p
 	   is prime, is a smaller unit whose product with b p divides, Mod[p, c] b == p b - Quotient[p, c] (c b) *)

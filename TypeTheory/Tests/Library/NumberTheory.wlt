@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi and PrimePi, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci and LucasL, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -333,6 +333,31 @@ VerificationTest[
 	},
 	{{True}, {True}, {True}},
 	TestID -> "EulerPhi-PrimePi-and-LCM-are-Wolfram-s-at-every-natural-number"
+]
+
+(* Fibonacci[n] and LucasL[n] decide Wolfram's values at every natural number, and each recurrence, F(n + 2) ==
+   F(n + 1) + F(n), is a theorem; a function that calls them is read with them and computes as Wolfram's *)
+VerificationTest[
+	Block[{fibonacciProduct},
+		fibonacciProduct[n_Integer?NonNegative] := Fibonacci[n] LucasL[n];
+		{
+			Union[Table[With[{n = n, value = Fibonacci[n]}, decidedValue[Fibonacci[n] == value]], {n, {0, 1, 2, 3, 10, 30, 90}}]],
+			Union[Table[With[{n = n, value = LucasL[n]}, decidedValue[LucasL[n] == value]], {n, {0, 1, 2, 3, 10, 30}}]],
+			Map[Function[name, KeyExistsQ[numbers, name]], {"fibonacciRecurrence", "lucasRecurrence"}],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				With[{read = TypeTheoryFormalize[fibonacciProduct, numbers]},
+					MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+						AllTrue[{0, 1, 7, 20}, Function[argument, With[{value = fibonacciProduct[argument]},
+							First[NormalForm[TypeTheoryTerm[Decide[fibonacciProduct[argument] == value], environment]]] === "true"
+						]]]
+					]
+				]
+			]
+		}
+	],
+	{{True}, {True}, {True, True}, True},
+	TestID -> "Fibonacci-and-LucasL-are-Wolfram-s-at-every-natural-number-and-their-recurrences-are-theorems"
 ]
 
 (* "integerSquareRoot"[n] decides Floor[Sqrt[n]], 0 at 0, and its neighbours at the squares *)
