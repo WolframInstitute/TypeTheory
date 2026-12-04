@@ -424,7 +424,7 @@ VerificationTest[
 		stringSize[s_String] := StringLength[s];
 		euclid[a_, 0] := a;
 		euclid[a_, b_] := euclid[b, Mod[a, b]];
-		summed[n_Integer?NonNegative] := Sum[k, {k, 0, n - 1}];
+		summed[n_Integer?NonNegative, m_Integer?NonNegative] := Sum[k, {k, 0, n - m}];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
 			With[{reasons = Map[Function[symbol, Last[TypeTheoryFormalize[symbol, integers]], HoldFirst], Unevaluated[{framed, stringSize, euclid, summed}]]},
@@ -495,26 +495,30 @@ VerificationTest[
 (* Sum and Product over k from 0 or 1 to a natural number, which the compiler leaves to the evaluator, read as the
    recursion on the bound that adds or multiplies the body at each k, as they are defined, and compute; a sum is one of
    natural numbers where its variables are and it subtracts nothing, and else one of the integers. A bound of the
-   integers is the recursion at max(m, 0), and the empty sum below 0, as Wolfram's; a bound of natural numbers that
-   subtracts, whose subtraction would stop at 0, is not read *)
+   integers is the recursion at max(m, 0), and the empty sum below 0, as Wolfram's; a bound n - 1 of a natural n is the
+   sum from 1 of the body at k - 1, natural where the body is, and a bound that subtracts a variable, whose subtraction
+   would stop at 0, is not read *)
 VerificationTest[
-	Block[{squares, partialBinomials, factorial, alternating, naturalBelow, integerSquares, integerBelow, numbers = TypeTheoryEnvironment["NumberTheory"]},
+	Block[{squares, partialBinomials, factorial, alternating, naturalBelow, differenceBelow, integerSquares, integerBelow, numbers = TypeTheoryEnvironment["NumberTheory"]},
 		squares[n_Integer?NonNegative] := Sum[k^2, {k, 0, n}];
 		partialBinomials[n_Integer?NonNegative, a_Integer?NonNegative, m_Integer?NonNegative] := Sum[Binomial[n, k] a^k, {k, 0, m}];
 		factorial[n_Integer?NonNegative] := Product[k, {k, n}];
 		alternating[n_Integer?NonNegative] := Sum[(-1)^k, {k, 0, n}];
 		naturalBelow[n_Integer?NonNegative] := Sum[k, {k, 0, n - 1}];
+		differenceBelow[n_Integer?NonNegative, m_Integer?NonNegative] := Sum[k, {k, 0, n - m}];
 		integerSquares[n_Integer] := Sum[k^2, {k, 0, n}];
 		integerBelow[n_Integer] := Product[k + 1, {k, 1, n - 1}];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
-			With[{read = TypeTheoryEnvironment[numbers, Join @@ Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {squares, partialBinomials, factorial, alternating, integerSquares, integerBelow}]]},
+			With[{read = TypeTheoryEnvironment[numbers, Join @@ Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {squares, partialBinomials, factorial, alternating, naturalBelow, integerSquares, integerBelow}]]},
 				{
 					WeakHeadNormalForm[TypeTheoryTerm[squares[3], read]] === TypeTheoryTerm[14, read],
 					WeakHeadNormalForm[TypeTheoryTerm[partialBinomials[3, 2, 3], read]] === TypeTheoryTerm[27, read],
 					WeakHeadNormalForm[TypeTheoryTerm[factorial[5], read]] === TypeTheoryTerm[120, read],
 					MatchQ[TypeTheoryType[TypeTheoryTerm[alternating, read]], TypeTheoryTerm[HoldPattern[NonNegativeIntegers -> Integers], _]],
-					MatchQ[TypeTheoryFormalize[naturalBelow, numbers], {TypeTheoryAxiom[naturalBelow, __, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}],
+					MatchQ[TypeTheoryType[TypeTheoryTerm[naturalBelow, read]], TypeTheoryTerm[HoldPattern[NonNegativeIntegers -> NonNegativeIntegers], _]],
+					Map[Function[n, WeakHeadNormalForm[TypeTheoryTerm[naturalBelow[n], read]]], {0, 1, 4}] === Map[Function[value, TypeTheoryTerm[value, read]], {0, 0, 6}],
+					MatchQ[TypeTheoryFormalize[differenceBelow, numbers], {TypeTheoryAxiom[differenceBelow, __, "Annotation" -> KeyValuePattern["NotRead" -> "Form"]]}],
 					AllTrue[
 						Flatten[Table[
 							With[{n = n, square = integerSquares[n], below = integerBelow[n]}, {
@@ -529,9 +533,122 @@ VerificationTest[
 			]
 		]
 	],
-	True | {True, True, True, True, True, True},
+	True | {True, True, True, True, True, True, True, True},
 	SameTest -> MatchQ,
 	TestID -> "Sum-and-Product-over-a-natural-range-read-as-recursions"
+]
+
+(* a sum or product from a literal l >= 2 is the one from 0 of If[k >= l, body, 0], or of 1 for a product, so that the
+   body is read where k >= l, as (k - 2)! from 2 is; one to n - c of a natural n, c a literal, is the one from c of the
+   body at k - c, a sum of natural numbers where the body at k - c is one, as the left factorial Sum[k!, {k, 0, n - 1}]
+   is; each computes as Wolfram does, empty where the bound is below the start *)
+VerificationTest[
+	Block[{leftFactorialOf, squaresFromTwo, factorialsFromTwo, productFromTwo, sumBelowTwo, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		leftFactorialOf[n_Integer?NonNegative] := Sum[k!, {k, 0, n - 1}];
+		squaresFromTwo[n_Integer?NonNegative] := Sum[k^2, {k, 2, n}];
+		factorialsFromTwo[n_Integer?NonNegative] := Sum[(k - 2)!, {k, 2, n}];
+		productFromTwo[n_Integer?NonNegative] := Product[k, {k, 2, n}];
+		sumBelowTwo[n_Integer?NonNegative] := Sum[k, {k, 0, n - 2}];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {leftFactorialOf, squaresFromTwo, factorialsFromTwo, productFromTwo, sumBelowTwo}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+						{
+							Map[Function[definitions, MatchQ[definitions, {___, _TypeTheoryDefinition}]], reads],
+							MatchQ[TypeTheoryType[TypeTheoryTerm[leftFactorialOf, read]], TypeTheoryTerm[HoldPattern[NonNegativeIntegers -> NonNegativeIntegers], _]],
+							AllTrue[Tuples[{symbols, {0, 1, 2, 5}}], Apply[Function[{function, argument}, With[{value = function[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"
+							]]]]
+						}
+					]
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True, True}, True, True},
+	SameTest -> MatchQ,
+	TestID -> "Sums-from-a-literal-above-1-or-to-n-minus-a-literal-read-from-0-or-1"
+]
+
+(* a condition on an argument that names an argument before it, k_Integer /; 1 <= k <= n after n_, is a condition of
+   the whole definition, as Wolfram tests it with both names bound; a chain of comparisons, 1 <= k <= n or 1 < n <= 10,
+   is the conjunction of its neighbors' comparisons; the conditions of the left side bound its names in the right side,
+   as the conditions of an If bound them in its branches, so that n!/k! is Quotient[n!, k!] where k <= n, as in the Lah
+   numbers Binomial[n - 1, k - 1] n!/k!; each decides as Wolfram computes it, and a condition that names an argument
+   after it, which Wolfram tests with that name unbound, stays as it is written, the function an axiom *)
+VerificationTest[
+	Block[{lahNumber, binomialByChain, quotientWhereBounded, withinTen, laterArgument, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		lahNumber[n_Integer?Positive, k_Integer /; 1 <= k <= n] := Binomial[n - 1, k - 1] n!/k!;
+		binomialByChain[n_Integer?NonNegative, k_Integer /; 0 <= k <= n] := n!/(k! (n - k)!);
+		quotientWhereBounded[n_Integer?NonNegative, k_Integer?NonNegative] := If[k <= n, n!/k!, 0];
+		withinTen[n_Integer] := 1 < n <= 10;
+		laterArgument[k_Integer /; k <= n, n_Integer?NonNegative] := k;
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {lahNumber, binomialByChain, quotientWhereBounded, withinTen}]},
+				With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+					{
+						Map[Function[definitions, MatchQ[definitions, {___, _TypeTheoryDefinition}]], reads],
+						AllTrue[
+							Join[
+								Tuples[{{lahNumber}, {{1, 1}, {4, 2}, {5, 3}, {6, 6}}}],
+								Tuples[{{binomialByChain}, {{0, 0}, {4, 2}, {6, 6}}}],
+								Tuples[{{quotientWhereBounded}, {{0, 0}, {4, 2}, {2, 4}}}]
+							],
+							Apply[Function[{function, arguments}, With[{value = Apply[function, arguments]},
+								Replace[arguments, {parts___} :> First[NormalForm[TypeTheoryTerm[Decide[function[parts] == value], read]]] === "true"]
+							]]]
+						],
+						Map[Function[n, First[NormalForm[TypeTheoryTerm[Decide[withinTen[n]], read]]]], {-1, 1, 2, 10, 11}],
+						MatchQ[Last[TypeTheoryFormalize[laterArgument, numbers]], _TypeTheoryAxiom]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True}, True, {"false", "false", "true", "true", "false"}, True},
+	SameTest -> MatchQ,
+	TestID -> "Conditions-naming-arguments-before-them-and-chains-of-comparisons-bound-the-right-side"
+]
+
+(* a sum or product inside the body of another, as the number of the pairs i, j <= n with GCD[i, j] == 1, and one over
+   several iterators, which is the one over the first of the one over the others, read as nested recursions, the inner
+   bound naming the outer iterator, a natural number; Min of natural numbers in a bound, which the compiler leaves to
+   the evaluator with the sum, is the If that picks one, as Delannoy's numbers sum to Min[m, n]; each computes as
+   Wolfram does *)
+VerificationTest[
+	Block[{coprimePairsOf, nestedCoprimePairs, triangleProducts, productOfTriangles, delannoyNumber, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		coprimePairsOf[n_Integer?Positive] := Sum[If[GCD[i, j] == 1, 1, 0], {i, 1, n}, {j, 1, n}];
+		nestedCoprimePairs[n_Integer?Positive] := Sum[Sum[If[GCD[i, j] == 1, 1, 0], {j, 1, n}], {i, 1, n}];
+		triangleProducts[n_Integer?NonNegative] := Sum[i j, {i, 1, n}, {j, 1, i}];
+		productOfTriangles[n_Integer?NonNegative] := Product[Sum[j, {j, 1, i}], {i, 1, n}];
+		delannoyNumber[m_Integer?NonNegative, n_Integer?NonNegative] := Sum[Binomial[m, k] Binomial[n, k] 2^k, {k, 0, Min[m, n]}];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {coprimePairsOf, nestedCoprimePairs, triangleProducts, productOfTriangles, delannoyNumber}]},
+				With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+					{
+						Map[Function[definitions, MatchQ[definitions, {___, _TypeTheoryDefinition}]], reads],
+						MatchQ[TypeTheoryType[TypeTheoryTerm[triangleProducts, read]], TypeTheoryTerm[HoldPattern[NonNegativeIntegers -> NonNegativeIntegers], _]],
+						AllTrue[
+							Join[
+								Tuples[{{coprimePairsOf, nestedCoprimePairs}, {{1}, {2}, {4}, {6}}}],
+								Tuples[{{triangleProducts, productOfTriangles}, {{0}, {1}, {3}, {5}}}],
+								Map[Function[arguments, {delannoyNumber, arguments}], {{0, 0}, {2, 3}, {3, 3}, {4, 1}}]
+							],
+							Apply[Function[{function, arguments}, With[{value = Apply[function, arguments]},
+								Replace[arguments, {parts___} :> First[NormalForm[TypeTheoryTerm[Decide[function[parts] == value], read]]] === "true"]
+							]]]
+						]
+					}
+				]
+			]
+		]
+	],
+	True | {{True, True, True, True, True}, True, True},
+	SameTest -> MatchQ,
+	TestID -> "Sums-inside-sums-and-over-several-iterators-read-as-nested-recursions"
 ]
 
 (* AllTrue, AnyTrue and NoneTrue of a predicate over a Range, which the compiler lowers to a loop, read as the
@@ -1340,6 +1457,26 @@ VerificationTest[
 	True | {True, True},
 	SameTest -> MatchQ,
 	TestID -> "Whether-a-difference-of-natural-numbers-is-a-square-reads-as-a-quantifier-that-subtracts-nothing"
+]
+
+(* a quantifier's predicate written with #, as AnyTrue[Range[0, Floor[Sqrt[n]]], IntegerQ[Sqrt[n - #^2]] &], whether n
+   is a sum of two squares, reads as the pure function of rangeElement, so that the idioms of its body see the variable
+   natural where the range is: whether n - k^2 is a square is whether some r <= n has r^2 + k^2 == n, a quantifier that
+   subtracts nothing *)
+VerificationTest[
+	Block[{twoSquaresBySlot, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		twoSquaresBySlot[n_Integer?NonNegative] := AnyTrue[Range[0, Floor[Sqrt[n]]], IntegerQ[Sqrt[n - #^2]] &];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{read = TypeTheoryFormalize[twoSquaresBySlot, numbers]},
+				MatchQ[read, {___, TypeTheoryDefinition[twoSquaresBySlot, Function[{Typed[n, NonNegativeIntegers]},
+					Exists[{Typed[k_, NonNegativeIntegers]}, 0 <= k_ && k_ <= _ && Exists[{Typed[r_, NonNegativeIntegers]}, 0 <= r_ && r_ <= n && r_^2 + k_^2 == n]]
+				]]}]
+			]
+		]
+	],
+	True,
+	TestID -> "A-quantifier-of-a-predicate-written-with-#-reads-as-one-of-a-named-variable"
 ]
 
 (* NestWhile[f, x, test], and the number and the last of the values of NestWhileList[f, x, test], read as the While

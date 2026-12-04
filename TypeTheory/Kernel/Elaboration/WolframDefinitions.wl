@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, GCD @@ Range[...] and GCD @@ Table[...] as the Fold of GCD over the range from 0, and LCM @@ Range[...] and LCM @@ Table[...] of a range not empty, as Range[n] of a positive n, as the Fold of LCM from 1, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], Total[Select[Range[...], p]], Plus @@ and Times @@ of it, and Sum and Product over Select[Range[...], p] or Select[Divisors[n], p] of a positive n, as the Sum or Product over the range of If[p[k], ..., 0] or If[p[k], ..., 1], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n], of the k <= n coprime to n as EulerPhi[n] and of the prime divisors of a positive n as PrimeNu[n] where the environment declares them, FactorInteger[e] of a positive e by the number of its primes, the sum of its exponents, the sum and the product of its primes and the greatest and the least of them, Length, Total[Last /@ ...], Total[First /@ ...], Times @@ First /@ ..., FactorInteger[e][[-1, 1]] and First[First[...]], as the count, the call of PrimeOmega, the sum, the product and the folds over the k <= e they equal, 1 at e = 1 as Wolfram's, and where the environment declares IntegerExponent any other Total, Plus @@, Times @@, Max or Min of f /@ FactorInteger[e] or g @@@ FactorInteger[e] as the Sum, Product or Fold over the primes p <= e that divide e of the function at p and IntegerExponent[e, p], and at (1, 1) for e = 1, e/b^IntegerExponent[e, b] and Quotient[e, b^IntegerExponent[e, b]] of a positive e and a literal b >= 2 as the While loop that divides by b while b divides, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], Binomial[2 n, n]/(n + 1) and (2 n)!/(n! (n + 1)!) of a natural n as CatalanNumber[n] where the environment declares it, PrimeNu, PrimeOmega and Prime of an n not known positive inactive, since Wolfram leaves them unevaluated at 0, and Total[Divisors[n]], Length[Divisors[n]], Total[Divisors[n]^k] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum, Total[f /@ Divisors[n]], Length[Select[Divisors[n], p]] and Count[Divisors[n], ...], as the one over 1 <= d <= n where d divides n, and such a sum of d^k as DivisorSigma[k, n] where the environment declares it, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1, and an integer argument is natural in the parts of the right side that the conditions of If, && and || before them bound it below by a natural number; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, the number of those that are a digit d, Count and DigitCount, and the sum of their k-th powers, Total[IntegerDigits[e, b]^k], IntegerReverse, IntegerLength and IntegerExponent of a positive e, and FromDigits[IntegerDigits[e, b], c] of a literal c >= 2, the digits read in the base c, as the While loops that take the digits from the last, IntegerExponent[e, b] of a positive e as the environment's IntegerExponent where it declares it, and of another e or base inactive; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, MemberQ[{k1, ..., km}, x] of m >= 1 integer literals and an integer x, a polynomial of integer names or Mod or Quotient of one by a literal other than 0, as x == k1 || ... || x == km, n!/k! in the body of a Sum, Product or Table whose iterator k runs up to n as Quotient[n!, k!], n!/(k! (n - 2 k)! 2^k) as Binomial[n, 2 k] Quotient[(2 k)!, k! 2^k], and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, GCD @@ Range[...] and GCD @@ Table[...] as the Fold of GCD over the range from 0, and LCM @@ Range[...] and LCM @@ Table[...] of a range not empty, as Range[n] of a positive n, as the Fold of LCM from 1, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], Total[Select[Range[...], p]], Plus @@ and Times @@ of it, and Sum and Product over Select[Range[...], p] or Select[Divisors[n], p] of a positive n, as the Sum or Product over the range of If[p[k], ..., 0] or If[p[k], ..., 1], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n], of the k <= n coprime to n as EulerPhi[n] and of the prime divisors of a positive n as PrimeNu[n] where the environment declares them, FactorInteger[e] of a positive e by the number of its primes, the sum of its exponents, the sum and the product of its primes and the greatest and the least of them, Length, Total[Last /@ ...], Total[First /@ ...], Times @@ First /@ ..., FactorInteger[e][[-1, 1]] and First[First[...]], as the count, the call of PrimeOmega, the sum, the product and the folds over the k <= e they equal, 1 at e = 1 as Wolfram's, and where the environment declares IntegerExponent any other Total, Plus @@, Times @@, Max or Min of f /@ FactorInteger[e] or g @@@ FactorInteger[e] as the Sum, Product or Fold over the primes p <= e that divide e of the function at p and IntegerExponent[e, p], and at (1, 1) for e = 1, e/b^IntegerExponent[e, b] and Quotient[e, b^IntegerExponent[e, b]] of a positive e and a literal b >= 2 as the While loop that divides by b while b divides, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], Binomial[2 n, n]/(n + 1) and (2 n)!/(n! (n + 1)!) of a natural n as CatalanNumber[n] where the environment declares it, PrimeNu, PrimeOmega and Prime of an n not known positive inactive, since Wolfram leaves them unevaluated at 0, and Total[Divisors[n]], Length[Divisors[n]], Total[Divisors[n]^k] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum, Total[f /@ Divisors[n]], Length[Select[Divisors[n], p]] and Count[Divisors[n], ...], as the one over 1 <= d <= n where d divides n, and such a sum of d^k as DivisorSigma[k, n] where the environment declares it, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1, and an integer argument is natural in the parts of the right side that the conditions of If, && and || before them bound it below by a natural number; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, the number of those that are a digit d, Count and DigitCount, and the sum of their k-th powers, Total[IntegerDigits[e, b]^k], IntegerReverse, IntegerLength and IntegerExponent of a positive e, and FromDigits[IntegerDigits[e, b], c] of a literal c >= 2, the digits read in the base c, as the While loops that take the digits from the last, IntegerExponent[e, b] of a positive e as the environment's IntegerExponent where it declares it, and of another e or base inactive; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, MemberQ[{k1, ..., km}, x] of m >= 1 integer literals and an integer x, a polynomial of integer names or Mod or Quotient of one by a literal other than 0, as x == k1 || ... || x == km, n!/k! in the body of a Sum, Product or Table whose iterator k runs up to n as Quotient[n!, k!], n!/(k! (n - 2 k)! 2^k) as Binomial[n, 2 k] Quotient[(2 k)!, k! 2^k], and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x, Min and Max of integers as the Ifs that pick one, a sum, product or table over several iterators as the one over the first of the one over the others, a quantifier's predicate written with # as the pure function of rangeElement, a chain of comparisons, a <= b <= c, as a <= b && b <= c, a sum or product from a literal l >= 2 as the one from 0 of If[k >= l, body, 0] or 1, and one to e - c of a natural e and a literal c as the one from c of the body at k - c, where a condition of an argument that names an argument before it is one of the whole definition, and the conditions of the left side bound its names in the right side as those of If do in its branches, n!/k! being Quotient[n!, k!] where they say k <= n; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -150,12 +150,66 @@ idiomsRewritten[statements_List] := FixedPoint[idiomsRewrittenOnce, statements, 
 
 idiomsRewrittenOnce[statements_List] := Map[idiomsRewrittenIn, statements]
 
+(* a definition with a condition on an argument that names an argument before it, f[n_, k_Integer /; 1 <= k <= n], as
+   the one with that condition on the whole (argumentConditionsLifted): the compiler reads the condition of an argument
+   as a function of that argument alone *)
+idiomsRewrittenIn[statement : HoldComplete[SetDelayed[Verbatim[HoldPattern][_], _]]] /; argumentConditionsLifted[statement] =!= statement :=
+	idiomsRewrittenIn[argumentConditionsLifted[statement]]
+
+(* the statement, HoldPattern[f[arguments]] := rhs or HoldPattern[f[arguments] /; c] := rhs as definitionStatements
+   gives it, with each condition on an argument that names a pattern name of the arguments before it and none of those
+   after it taken off the argument and put on the whole left side, before the condition it had: Wolfram tests the
+   conditions of the arguments before that of the whole, with the same names bound *)
+argumentConditionsLifted[statement : HoldComplete[SetDelayed[Verbatim[HoldPattern][left_], rhs_]]] := Replace[
+	leftCallAndConditions[HoldComplete[left]],
+	{HoldComplete[head_[arguments___]], conditions_List} :> With[
+		{parts = heldParts[HoldComplete[arguments]]},
+		With[
+			{lifts = MapIndexed[Function[{part, position}, liftedCondition[part, Take[parts, First[position] - 1], Drop[parts, First[position]]]], parts]},
+			If[ Catenate[Map[Last, lifts]] === {},
+				statement,
+				Replace[
+					{Join[HoldComplete[head], Join @@ Map[First, lifts]], heldConjunction[Join[Catenate[Map[Last, lifts]], conditions]]},
+					{HoldComplete[function_, pieces___], HoldComplete[condition_]} :> ReplaceAll[
+						HoldComplete[rewrittenDefinition[heldPatternOf[conditionOf[function[pieces], condition]], rhs]],
+						{rewrittenDefinition -> SetDelayed, heldPatternOf -> HoldPattern, conditionOf -> Condition}
+					]
+				]
+			]
+		]
+	]
+]
+argumentConditionsLifted[statement_] := statement
+
+(* {HoldComplete[f[arguments]], conditions} of a held left side f[arguments] /; c, each condition held *)
+leftCallAndConditions[HoldComplete[Verbatim[Condition][inner_, condition_]]] :=
+	Replace[leftCallAndConditions[HoldComplete[inner]], {call_, conditions_List} :> {call, Append[conditions, HoldComplete[condition]]}]
+leftCallAndConditions[call_HoldComplete] := {call, {}}
+
+(* {HoldComplete[piece], {HoldComplete[condition]}} of an argument piece /; condition whose condition names a pattern
+   name of the arguments before it and none of those after it, and {argument, {}} of any other argument *)
+liftedCondition[argument : HoldComplete[Verbatim[Condition][piece_, condition_]], before_List, after_List] := If[
+	! FreeQ[HoldComplete[condition], Alternatives @@ patternNamesOf[before]] && FreeQ[HoldComplete[condition], Alternatives @@ patternNamesOf[after]],
+	{HoldComplete[piece], {HoldComplete[condition]}},
+	{argument, {}}
+]
+liftedCondition[argument_HoldComplete, _List, _List] := {argument, {}}
+
+(* the pattern names of held arguments, each HoldPattern[name] *)
+patternNamesOf[arguments_List] := DeleteDuplicates[Cases[arguments, Verbatim[Pattern][name_Symbol, _] :> HoldPattern[name], {0, Infinity}]]
+
+(* the held conjunction of held conditions, the one condition itself *)
+heldConjunction[{condition_HoldComplete}] := condition
+heldConjunction[conditions_List] := Replace[Join @@ conditions, HoldComplete[parts___] :> HoldComplete[And[parts]]]
+
 (* a statement's idioms, with the names of its left side that take integers alone, n of n_Integer, n_Integer?Positive
    or n_Integer /; condition, for the idioms equal to their forms on the integers alone, those that take positive
    integers alone, n of n_Integer?Positive, for the idioms of divisors, and those that take natural numbers alone, n of
    n_Integer?NonNegative or n_Integer?Positive, for the idioms of digits; the iterators of its sums, products, tables
-   and quantifiers over a Range are natural or positive by their lower bounds (rangeIterators); then its exact
-   quotients *)
+   and quantifiers over a Range are natural or positive by their lower bounds (rangeIterators), and the conditions of
+   its left side (leftConditions), which hold wherever its right side is evaluated, make its integer names natural
+   where they bound them below by a natural number and give the upper bounds they say, as 1 <= k <= n does of k; then
+   its exact quotients *)
 idiomsRewrittenIn[HoldComplete[SetDelayed[lhs_, rhs_]]] := With[
 	{
 		integers = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]] :> HoldComplete[symbol], {0, Infinity}]],
@@ -163,7 +217,16 @@ idiomsRewrittenIn[HoldComplete[SetDelayed[lhs_, rhs_]]] := With[
 		naturals = DeleteDuplicates[Cases[HoldComplete[lhs], Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]], NonNegative | Positive] :> HoldComplete[symbol], {0, Infinity}]],
 		iterators = KeyDrop[rangeIterators[HoldComplete[rhs]], Cases[HoldComplete[lhs], Verbatim[Pattern][symbol_Symbol, _] :> HoldComplete[symbol], {0, Infinity}]]
 	},
-	Block[{$positiveNames = Union[positives, Keys[Select[iterators, Positive]]], $naturalNames = Union[naturals, Keys[iterators]]},
+	Block[
+		{
+			$positiveNames = Union[positives, Keys[Select[iterators, Positive]]],
+			$naturalNames = Fold[
+				Function[{names, condition}, naturalUnder[condition, Complement[integers, reboundNames[HoldComplete[rhs]]], names]],
+				Union[naturals, Keys[iterators]],
+				leftConditions[HoldComplete[lhs]]
+			],
+			$upperBounds = Fold[Function[{bounds, condition}, upperBoundsUnder[condition, bounds]], <||>, leftConditions[HoldComplete[lhs]]]
+		},
 		exactQuotientsRewritten[
 			ReplaceAll[
 				Replace[
@@ -202,45 +265,61 @@ idiomReplacement[held_HoldComplete, integers_List] := With[{idiom = $idiom}, If[
 ]]
 
 (* the parts of held code that is no idiom with their idioms rewritten: the branches of an If under its condition and
-   its negation, the conjuncts of && and the disjuncts of || under the conditions of those before them (naturalUnder),
-   as n is natural in the second conjunct of n >= 0 && IntegerQ[Sqrt[n]], whose idiom of natural numbers is then read
-   there; the body of a Sum, Product or Table with the upper bounds of its iterators ($iteratorBounds); and the head and
-   the arguments of any other expression (headAndArgumentsReplaced), of a Function, Module, With or Block without the
-   bounds of the names it binds, but an atom, as the Rational 1/2 a With puts in a definition, which matches
-   head_[arguments___] *)
+   its negation, the body of a right side's condition, body /; condition, under it, and the conjuncts of && and the
+   disjuncts of || under the conditions of those before them, each with the integer names its conditions make natural
+   (naturalUnder), as n is natural in the second conjunct of n >= 0 && IntegerQ[Sqrt[n]], whose idiom of natural numbers
+   is then read there, and the upper bounds they give (upperBoundsUnder); the body of a Sum, Product or Table with the
+   upper bounds of its iterators ($upperBounds); and the head and the arguments of any other expression
+   (headAndArgumentsReplaced), of a Function, Module, With or Block without the bounds of the names it binds, but an
+   atom, as the Rational 1/2 a With puts in a definition, which matches head_[arguments___] *)
 guardedPartsReplaced[HoldComplete[If[condition_, then_, else_]], integers_List, guarded_List] := Replace[
 	{
 		guardedIdiomsReplaced[HoldComplete[condition], integers, guarded],
-		Block[{$naturalNames = naturalUnder[HoldComplete[condition], guarded, $naturalNames]}, guardedIdiomsReplaced[HoldComplete[then], integers, guarded]],
-		Block[{$naturalNames = naturalUnder[HoldComplete[Not[condition]], guarded, $naturalNames]}, guardedIdiomsReplaced[HoldComplete[else], integers, guarded]]
+		underCondition[HoldComplete[condition], guarded, HoldComplete[then], integers],
+		underCondition[HoldComplete[Not[condition]], guarded, HoldComplete[else], integers]
 	},
 	{HoldComplete[test_], HoldComplete[yes_], HoldComplete[no_]} :> HoldComplete[If[test, yes, no]]
 ]
+guardedPartsReplaced[HoldComplete[Verbatim[Condition][body_, condition_]], integers_List, guarded_List] := Replace[
+	{underCondition[HoldComplete[condition], guarded, HoldComplete[body], integers], guardedIdiomsReplaced[HoldComplete[condition], integers, guarded]},
+	{HoldComplete[rewrittenBody_], HoldComplete[rewrittenCondition_]} :> ReplaceAll[HoldComplete[conditionOf[rewrittenBody, rewrittenCondition]], conditionOf -> Condition]
+]
 guardedPartsReplaced[HoldComplete[(junction : And | Or)[parts__]], integers_List, guarded_List] := Replace[
 	Join @@ First[Fold[
-		Function[{state, part}, {
-			Append[First[state], Block[{$naturalNames = Last[state]}, guardedIdiomsReplaced[part, integers, guarded]]],
-			naturalUnder[If[junction === And, part, negatedCondition[part]], guarded, Last[state]]
-		}],
-		{{}, $naturalNames},
+		Function[{state, part}, Replace[state, {done_List, naturals_List, bounds_Association} :> With[
+			{condition = If[junction === And, part, negatedCondition[part]]},
+			{
+				Append[done, Block[{$naturalNames = naturals, $upperBounds = bounds}, guardedIdiomsReplaced[part, integers, guarded]]],
+				naturalUnder[condition, guarded, naturals],
+				upperBoundsUnder[condition, bounds]
+			}
+		]]],
+		{{}, $naturalNames, $upperBounds},
 		heldParts[HoldComplete[parts]]
 	]],
 	HoldComplete[rewritten___] :> HoldComplete[junction[rewritten]]
 ]
 guardedPartsReplaced[HoldComplete[(construct : Sum | Product | Table)[body_, iterators__]], integers_List, guarded_List] := Replace[
 	{
-		Block[{$iteratorBounds = Join[$iteratorBounds, iteratorBounds[HoldComplete[iterators]]]}, guardedIdiomsReplaced[HoldComplete[body], integers, guarded]],
+		Block[{$upperBounds = Join[$upperBounds, iteratorBounds[HoldComplete[iterators]]]}, guardedIdiomsReplaced[HoldComplete[body], integers, guarded]],
 		Join @@ Map[Function[iterator, guardedIdiomsReplaced[iterator, integers, guarded]], heldParts[HoldComplete[iterators]]]
 	},
 	{HoldComplete[rewrittenBody_], HoldComplete[rewrittenIterators___]} :> HoldComplete[construct[rewrittenBody, rewrittenIterators]]
 ]
 guardedPartsReplaced[held : HoldComplete[(Function | Module | With | Block)[___]], integers_List, guarded_List] := Block[
-	{$iteratorBounds = KeyDrop[$iteratorBounds, Replace[boundNames[held], Verbatim[HoldPattern][symbol_] :> HoldComplete[symbol], {1}]]},
+	{$upperBounds = KeyDrop[$upperBounds, Replace[boundNames[held], Verbatim[HoldPattern][symbol_] :> HoldComplete[symbol], {1}]]},
 	headAndArgumentsReplaced[held, integers, guarded]
 ]
 guardedPartsReplaced[held : HoldComplete[_[___]], integers_List, guarded_List] /; Replace[held, HoldComplete[expression_] :> ! AtomQ[Unevaluated[expression]]] :=
 	headAndArgumentsReplaced[held, integers, guarded]
 guardedPartsReplaced[held_HoldComplete, _List, _List] := held
+
+(* held code with its idioms rewritten (guardedIdiomsReplaced) where a condition holds: with the integer names it makes
+   natural and the upper bounds it gives *)
+underCondition[condition_HoldComplete, guarded_List, held_HoldComplete, integers_List] := Block[
+	{$naturalNames = naturalUnder[condition, guarded, $naturalNames], $upperBounds = upperBoundsUnder[condition, $upperBounds]},
+	guardedIdiomsReplaced[held, integers, guarded]
+]
 
 (* held code with the idioms of its head and of each of its arguments rewritten (guardedIdiomsReplaced); a Function,
    Module, With or Block gets here with the bounds of the iterators it names again forgotten, as its names are others *)
@@ -252,16 +331,27 @@ headAndArgumentsReplaced[HoldComplete[head_[arguments___]], integers_List, guard
 	HoldComplete[rewrittenHead_, rewrittenArguments___] :> HoldComplete[rewrittenHead[rewrittenArguments]]
 ]
 
-(* the upper bounds of the iterators of a Sum, Product or Table, each HoldComplete[name] -> HoldComplete[upper], of
-   {name, upper} and {name, lower, upper}, over which name is at most upper; an iterator over a list of values has none *)
+(* the upper bounds of the iterators of a Sum, Product or Table, each HoldComplete[name] -> {HoldComplete[upper]}, of
+   {name, upper} and {name, lower, upper}, over which name is at most upper; an iterator over a list of values has none.
+   An iterator's bounds replace those of the name outside, which is another *)
 iteratorBounds[HoldComplete[iterators___]] := Association[Cases[
 	heldParts[HoldComplete[iterators]],
-	HoldComplete[{name_Symbol, upper_} | {name_Symbol, _, upper_}] /; ! MatchQ[Unevaluated[upper], _List] :> (HoldComplete[name] -> HoldComplete[upper])
+	HoldComplete[{name_Symbol, upper_} | {name_Symbol, _, upper_}] /; ! MatchQ[Unevaluated[upper], _List] :> (HoldComplete[name] -> {HoldComplete[upper]})
 ]]
 
-(* the upper bounds of the iterators around the idiom being rewritten (iteratorBounds), none outside a Sum, Product or
-   Table *)
-$iteratorBounds = <||>
+(* the upper bounds known where a condition holds: those known, and those it gives (conditionUpperBounds) *)
+upperBoundsUnder[condition_HoldComplete, bounds_Association] := Merge[{bounds, conditionUpperBounds[condition]}, Catenate]
+
+(* the upper bounds a held condition gives names where it holds, each HoldComplete[name] -> {HoldComplete[upper], ...}:
+   k <= e or k < e, e >= k or e > k, of a name k, their negations, and those of each conjunct *)
+conditionUpperBounds[HoldComplete[And[conditions__]]] := Merge[Map[conditionUpperBounds, heldParts[HoldComplete[conditions]]], Catenate]
+conditionUpperBounds[HoldComplete[(LessEqual | Less)[name_Symbol, upper_] | (GreaterEqual | Greater)[upper_, name_Symbol]]] := <|HoldComplete[name] -> {HoldComplete[upper]}|>
+conditionUpperBounds[HoldComplete[Not[(GreaterEqual | Greater)[name_Symbol, upper_] | (LessEqual | Less)[upper_, name_Symbol]]]] := <|HoldComplete[name] -> {HoldComplete[upper]}|>
+conditionUpperBounds[_HoldComplete] := <||>
+
+(* the upper bounds of the names around the idiom being rewritten, by the iterators (iteratorBounds) and the conditions
+   (upperBoundsUnder) it is under, each HoldComplete[name] -> the list of its bounds; none outside them *)
+$upperBounds = <||>
 
 (* the names that the constructs in held code bind (boundNames), each HoldComplete[name] *)
 reboundNames[held_HoldComplete] := Replace[
@@ -314,7 +404,9 @@ $idiom = HoldPattern[
 		FromDigits[Reverse[IntegerDigits[_]]] | FromDigits[Reverse[IntegerDigits[_, _Integer]], _Integer] |
 		FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer]] | FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] |
 		(IntegerReverse | IntegerLength | IntegerExponent)[_] | (IntegerReverse | IntegerLength | IntegerExponent)[_, _Integer] | IntegerExponent[_, _] |
-		Floor[Sqrt[_]] | IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] | MemberQ[{__Integer}, _] |
+		Floor[Sqrt[_]] | IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] | MemberQ[{__Integer}, _] | (Min | Max)[_, __] |
+		(Sum | Product | Table)[_, _List, __List] | (AllTrue | AnyTrue | NoneTrue)[_Range, Function[_]] |
+		(LessEqual | Less | GreaterEqual | Greater | Equal)[_, _, __] | Inequality[_, _, _, __] | (Sum | Product)[_, {_Symbol, _Integer, Except[_List]}] |
 		NestWhile[_, _, _] | (Length | Last)[NestWhileList[_, _, _]] |
 		Module[{__}, _CompoundExpression]
 ]
@@ -601,6 +693,53 @@ idiomRewritten[HoldComplete[MemberQ[{elements__Integer}, element_]], integers_Li
 integerFormQ[HoldComplete[(Mod | Quotient)[x_, k_Integer]], integers_List] := k != 0 && integerFormQ[HoldComplete[x], integers]
 integerFormQ[held_HoldComplete, integers_List] := integerPolynomialQ[held, integers]
 
+(* the least and the greatest of integers, Min[a, b, ...] and Max[a, b, ...], as If[a <= b, a, b] and If[a <= b, b, a],
+   the Ifs the compiler lowers them to where it compiles them, folded over the arguments from the first, so that they
+   are read where the compiler leaves them to the evaluator too, as in the bound of a Sum; each argument is an integer
+   by its form (integerFormQ), as a list, whose elements Min and Max would take, is not *)
+idiomRewritten[HoldComplete[(extreme : Min | Max)[arguments__]], integers_List] /;
+	Length[HoldComplete[arguments]] >= 2 && AllTrue[heldParts[HoldComplete[arguments]], Function[argument, integerFormQ[argument, Union[integers, $naturalNames]]]] :=
+	With[{parts = heldParts[HoldComplete[arguments]]},
+		Fold[
+			Function[{chosen, argument}, Replace[{chosen, argument}, {HoldComplete[x_], HoldComplete[y_]} :> If[extreme === Min, HoldComplete[If[x <= y, x, y]], HoldComplete[If[x <= y, y, x]]]]],
+			First[parts],
+			Rest[parts]
+		]
+	]
+
+(* a chain of comparisons, a <= b <= c, LessEqual[a, b, c], or a < b <= c, Inequality[a, Less, b, LessEqual, c], as
+   the conjunction of the comparisons of neighbors, a <= b && b <= c, whose bounds the conditions read one by one *)
+idiomRewritten[HoldComplete[(comparison : LessEqual | Less | GreaterEqual | Greater | Equal)[arguments__]], _] /; Length[HoldComplete[arguments]] >= 3 :=
+	neighborComparisons[heldParts[HoldComplete[arguments]], ConstantArray[HoldComplete[comparison], Length[HoldComplete[arguments]] - 1]]
+idiomRewritten[HoldComplete[Inequality[arguments__]], _] /; With[
+	{parts = heldParts[HoldComplete[arguments]]},
+	OddQ[Length[parts]] && Length[parts] >= 3 && AllTrue[Take[parts, {2, -1, 2}], MatchQ[HoldComplete[LessEqual | Less | GreaterEqual | Greater | Equal]]]
+] := With[{parts = heldParts[HoldComplete[arguments]]}, neighborComparisons[Take[parts, {1, -1, 2}], Take[parts, {2, -1, 2}]]]
+
+(* the held conjunction of the comparisons of each value with the next, by the comparisons given, each held *)
+neighborComparisons[values_List, comparisons_List] := Replace[
+	Join @@ MapThread[
+		Function[{left, comparison, right}, Replace[{comparison, left, right}, {HoldComplete[relation_], HoldComplete[x_], HoldComplete[y_]} :> HoldComplete[relation[x, y]]]],
+		{Most[values], comparisons, Rest[values]}
+	],
+	HoldComplete[pairs___] :> HoldComplete[And[pairs]]
+]
+
+(* a sum, a product or a table over several iterators as the one over the first of the one over the others, as Wolfram
+   evaluates it, an iterator naming the ones before it *)
+idiomRewritten[HoldComplete[(construct : Sum | Product | Table)[body_, first_List, rest__List]], _] := HoldComplete[construct[construct[body, rest], first]]
+
+(* the predicate of a quantifier over a range written with #, AnyTrue[Range[0, n], #^2 == n &], as the pure function of
+   rangeElement, the name the reading gives its variable, so that the idioms of its body see it a natural number where
+   the range is (rangeIterators); a body with a function of its own, whose # are its own, stays. The function is built
+   with an inert head, as a Function in a right side would rename its variable *)
+idiomRewritten[HoldComplete[(quantifier : AllTrue | AnyTrue | NoneTrue)[range_Range, Function[body_]]], _] /;
+	FreeQ[HoldComplete[body], Function | SlotSequence | Slot[Except[1]]] :=
+	Replace[
+		ReplaceAll[HoldComplete[body], HoldPattern[Slot[1]] -> rangeElement],
+		HoldComplete[predicate_] :> ReplaceAll[HoldComplete[quantifier[range, predicateFunction[rangeElement, predicate]]], predicateFunction -> Function]
+	]
+
 (* the integer square root of a natural number e, Floor[Sqrt[e]] (integerSquareRootOf), and whether e is a square,
    IntegerQ[Sqrt[e]], as whether that root squared is e *)
 idiomRewritten[HoldComplete[Floor[Sqrt[number_]]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] := integerSquareRootOf[HoldComplete[number]]
@@ -660,6 +799,20 @@ idiomRewritten[HoldComplete[CoprimeQ[a_, b_]], _] := HoldComplete[GCD[a, b] == 1
    environment's constant it equals (countedConstant) *)
 idiomRewritten[HoldComplete[Sum[If[condition_, 1, 0], {element_Symbol, bounds__}]], _] :=
 	With[{named = countedConstant[HoldComplete[condition], HoldComplete[element], HoldComplete[bounds]]}, named /; named =!= None]
+(* a sum or product whose iterator k runs from a literal l >= 2, as the one from 0 of If[k >= l, body, 0], or of 1
+   for a product, the terms below l empty, since the reading reads iterators from 0 or 1; the body is read where k >= l,
+   as (k - 2)! of a k from 2 needs. It comes after the counts above, which read such a sum as a constant *)
+idiomRewritten[HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, lower_Integer, upper_}]], _] /; lower >= 2 && ! MatchQ[Unevaluated[upper], _List] :=
+	With[{empty = If[operation === Sum, 0, 1]}, HoldComplete[operation[If[index >= lower, body, empty], {index, 0, upper}]]]
+(* a sum or product whose iterator k runs from l >= 0 to e - c, of a natural e and a literal c >= 1, as the one from
+   l + c to e of the body at k - c, the same terms, so that its bound is natural; n - 1 of a positive n from 1 stays,
+   a natural bound already, and so does a body that binds k again *)
+idiomRewritten[HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, lower_Integer, Plus[upper_, negated_Integer]}]], _] /;
+	negated < 0 && lower >= 0 && naturalExpressionQ[HoldComplete[upper], $naturalNames] &&
+		! (negated === -1 && lower === 1 && positiveExpressionQ[HoldComplete[upper]]) && ! MemberQ[reboundNames[HoldComplete[body]], HoldComplete[index]] :=
+	With[{start = lower - negated},
+		Replace[ReplaceAll[HoldComplete[body], HoldPattern[index] :> index + negated], HoldComplete[shifted_] :> HoldComplete[operation[shifted, {index, start, upper}]]]
+	]
 (* a quotient whose factors (productFactors), in any order and grouping, are those of the least common multiple or of a
    binomial coefficient, as the environment's function it equals (factorsRewritten) *)
 idiomRewritten[held : HoldComplete[_Times], _] := With[{named = factorsRewritten[productFactors[held]]}, named /; named =!= None]
@@ -1144,11 +1297,11 @@ factorsRewritten[{OrderlessPatternSequence[HoldComplete[Binomial[Times[2, n_], n
 factorsRewritten[{OrderlessPatternSequence[
 	HoldComplete[Factorial[Times[2, n_]]], HoldComplete[Power[Factorial[n_], -1]], HoldComplete[Power[Factorial[Plus[n_, 1] | Plus[1, n_]], -1]]
 ]}] /; MemberQ[$countingConstants, HoldComplete[CatalanNumber]] && naturalExpressionQ[HoldComplete[n], $naturalNames] := HoldComplete[CatalanNumber[n]]
-(* n!/k! of a natural n and an iterator k whose upper bound is n ($iteratorBounds), times factors that divide nothing,
-   as Quotient[n!, k!], exact since k! divides n! where k <= n *)
+(* n!/k! of a natural n and a natural k whose upper bound is n, as an iterator or by the conditions it is under
+   ($upperBounds), times factors that divide nothing, as Quotient[n!, k!], exact since k! divides n! where k <= n *)
 factorsRewritten[{OrderlessPatternSequence[HoldComplete[Factorial[n_]], HoldComplete[Power[Factorial[k_Symbol], -1]], rest___]}] /;
 	NoneTrue[{rest}, MatchQ[HoldComplete[Power[_, -1] | _Rational]]] && naturalExpressionQ[HoldComplete[n], $naturalNames] &&
-		MemberQ[$naturalNames, HoldComplete[k]] && Lookup[$iteratorBounds, HoldComplete[k]] === HoldComplete[n] :=
+		MemberQ[$naturalNames, HoldComplete[k]] && MemberQ[Lookup[$upperBounds, HoldComplete[k], {}], HoldComplete[n]] :=
 	heldProduct[{rest, HoldComplete[Quotient[Factorial[n], Factorial[k]]]}]
 (* n!/(k! (n - 2 k)! 2^k) of natural numbers n and k, the number of the involutions of n things with k pairs, as
    Binomial[n, 2 k] Quotient[(2 k)!, k! 2^k]: the ways to choose the 2 k things paired, times the pairings of them, whose
@@ -3809,22 +3962,49 @@ translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[bo
 	translatedCore[coreForm["Interpret"][HoldComplete[operation[body, {index, 1, bound}]], rest], locals]
 translatedCore[coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, start : 0 | 1, bound_}]], bindings_List, ___], locals_] := With[
 	{substitutions = interpretedSubstitutions[bindings, locals]},
-	With[
-		{
-			summand = termOfBody[ReplaceAll[HoldComplete[body], substitutions]],
-			upper = ReplaceAll[HoldComplete[bound], substitutions],
-			iterator = HoldComplete[index]
-		},
-		If[ ! naturalBoundQ[upper, iterator] && ! integerBoundQ[upper],
-			Throw[notRead["Form", "Its body has a " <> SymbolName[operation] <> " whose bound is no natural number."], untranslatable]
-		];
-		With[{type = If[naturalTermQ[summand, iterator], HoldComplete[NonNegativeIntegers], HoldComplete[Integers]]},
-			If[ naturalBoundQ[upper, iterator],
-				iteratedRecursion[operation, iterator, start, summand, upper, type],
-				integerBoundedRecursion[operation, iterator, start, summand, upper, type]
-			]
+	iteratedTerm[operation, HoldComplete[index], start, ReplaceAll[HoldComplete[body], substitutions], ReplaceAll[HoldComplete[bound], substitutions]]
+]
+
+(* the recursion of a sum or product over start <= k <= m, start 0 or 1, of a held body and bound whose variables are
+   the reading's: the body is read with k a natural number, as it is wherever the recursion takes it, and a sum or
+   product inside it one level deeper, whose recursion's binders are its own (recursionNames) *)
+iteratedTerm[operation_, iterator_HoldComplete, start_Integer, body_HoldComplete, upper_HoldComplete] := With[
+	{
+		summand = Block[
+			{$binderTypes = Append[$binderTypes, iterator -> HoldComplete[NonNegativeIntegers]], $iterationDepth = $iterationDepth + 1},
+			termOfBody[body]
+		]
+	},
+	If[ ! naturalBoundQ[upper, iterator] && ! integerBoundQ[upper],
+		Throw[notRead["Form", "Its body has a " <> SymbolName[operation] <> " whose bound is no natural number."], untranslatable]
+	];
+	With[{type = If[If[start === 1, naturalFromOneQ[summand, iterator], naturalTermQ[summand, iterator]], HoldComplete[NonNegativeIntegers], HoldComplete[Integers]]},
+		If[ naturalBoundQ[upper, iterator],
+			iteratedRecursion[operation, iterator, start, summand, upper, type],
+			integerBoundedRecursion[operation, iterator, start, summand, upper, type]
 		]
 	]
+]
+
+(* the number of the sums and products the body being read is inside *)
+$iterationDepth = 0
+
+(* whether a summand is a natural number at every k >= 1, where a sum from 1 takes it: natural as it is, or at k + 1
+   with (k + 1) - 1 written k (successorFolded), as the body (k - 1)! of Sum[k!, {k, 0, n - 1}] is, read as the sum from
+   1 of the body at k - 1 *)
+naturalFromOneQ[summand_HoldComplete, iterator : HoldComplete[index_]] := naturalTermQ[summand, iterator] ||
+	naturalTermQ[successorFolded[ReplaceAll[summand, HoldPattern[index] :> index + 1], iterator], iterator]
+
+(* a held term at j + 1 with each (j + 1) - 1 written j *)
+successorFolded[held_HoldComplete, HoldComplete[index_]] := ReplaceAll[held, HoldPattern[Plus[Plus[index, 1], -1]] :> index]
+
+(* the binders of the recursion of a sum or product at a depth, the number, the index and the partial value: sumNumber,
+   sumIndex and partialSum outermost, and below them the same names with the depth after them, so that the recursion
+   of an inner sum binds none of the names of an outer one, whose index the outer puts into the inner's body *)
+recursionNames[0] := {HoldComplete[sumNumber], HoldComplete[sumIndex], HoldComplete[partialSum]}
+recursionNames[depth_Integer] := Map[
+	Function[name, ToExpression[Context[sumIndex] <> name <> IntegerString[depth], InputForm, HoldComplete]],
+	{"sumNumber", "sumIndex", "partialSum"}
 ]
 (* AllTrue[Range[l, m], predicate], which the reading gives the compiler inactive, is the proposition that every k with
    l <= k <= m has the predicate, AnyTrue that some k has it and NoneTrue that none has, with l = 1 for Range[m]; k is a
@@ -3943,11 +4123,11 @@ termOfBody[held_HoldComplete] := (
 		Scan[
 			Function[call, Sow[call, untranslatedCall]],
 			Join[
-				calledHeads[ReplaceAll[quantified, readProposition[_] -> True]],
+				calledHeads[ReplaceAll[quantified, readPart[_] -> True]],
 				DeleteDuplicates[Cases[held, Inactive[name_String] :> HoldComplete[name], {0, Infinity}]]
 			]
 		];
-		ReplaceAll[quantified, {readProposition[proposition_] :> proposition, Inactive[name_String] :> name}]
+		ReplaceAll[quantified, {readPart[part_] :> part, Inactive[name_String] :> name}]
 	]
 )
 
@@ -3962,26 +4142,29 @@ namedPartQ[HoldComplete[Part[inner_, _String]]] := namedPartQ[HoldComplete[inner
 namedPartQ[HoldComplete[_Symbol]] := True
 namedPartQ[_] := False
 
+(* the recursion on the natural numbers whose value at 0 is the summand at 0, or the empty sum or product where the
+   iterator starts at 1, and at j + 1 the value at j plus, or times, the summand at j + 1 (successorFolded), with the
+   binders of its depth (recursionNames), its functions built with an inert head, as a Function in a right side would
+   rename its variables *)
 iteratedRecursion[operation_, HoldComplete[iterator_], start_Integer, summand_HoldComplete, upper_HoldComplete, type_HoldComplete] := Replace[
-	{
-		If[ start === 0, ReplaceAll[summand, HoldPattern[iterator] -> 0], If[operation === Sum, HoldComplete[0], HoldComplete[1]]],
-		ReplaceAll[summand, HoldPattern[iterator] :> sumIndex + 1],
-		upper,
-		type
-	},
-	{HoldComplete[first_], HoldComplete[next_], HoldComplete[bound_], HoldComplete[result_]} :> If[ operation === Sum,
-		HoldComplete[InductiveRecursor[NonNegativeIntegers][
-			Function[{Typed[sumNumber, NonNegativeIntegers]}, result],
-			first,
-			Function[{Typed[sumIndex, NonNegativeIntegers], Typed[partialSum, result]}, partialSum + next],
-			bound
-		]],
-		HoldComplete[InductiveRecursor[NonNegativeIntegers][
-			Function[{Typed[sumNumber, NonNegativeIntegers]}, result],
-			first,
-			Function[{Typed[sumIndex, NonNegativeIntegers], Typed[partialSum, result]}, partialSum next],
-			bound
-		]]
+	recursionNames[$iterationDepth],
+	{HoldComplete[number_], HoldComplete[index_], HoldComplete[partial_]} :> Replace[
+		{
+			If[ start === 0, ReplaceAll[summand, HoldPattern[iterator] -> 0], If[operation === Sum, HoldComplete[0], HoldComplete[1]]],
+			successorFolded[ReplaceAll[summand, HoldPattern[iterator] :> index + 1], HoldComplete[index]],
+			upper,
+			type,
+			If[operation === Sum, HoldComplete[Plus], HoldComplete[Times]]
+		},
+		{HoldComplete[first_], HoldComplete[next_], HoldComplete[bound_], HoldComplete[result_], HoldComplete[combined_]} :> ReplaceAll[
+			HoldComplete[InductiveRecursor[NonNegativeIntegers][
+				recursionFunction[{Typed[number, NonNegativeIntegers]}, result],
+				first,
+				recursionFunction[{Typed[index, NonNegativeIntegers], Typed[partial, result]}, combined[partial, next]],
+				bound
+			]],
+			recursionFunction -> Function
+		]
 	]
 ]
 
@@ -4028,15 +4211,17 @@ rangeQuantifierProposition[quantifier_, variable_HoldComplete, lower_HoldComplet
 	}
 ]
 
-(* the range quantifiers of a held body as their propositions: the compiler leaves a predicate that names a local to the
-   evaluator, so a quantifier inside it, as AnyTrue[Range[n], Function[b, a^2 + b^2 == n]] inside the predicate of a
-   quantifier over a, comes held: active, since rangeQuantifiersInactive does not look inside the predicate it made
-   inactive, and inactive inside a sum. The outermost ones are replaced, each read with the quantifiers inside it, and
-   marked readProposition, since its calls were sown as its body was read and its binders are no calls *)
+(* the range quantifiers, sums and products of a held body as their propositions and recursions: the compiler leaves a
+   predicate or a summand that names a local to the evaluator, so a quantifier inside it, as AnyTrue[Range[n],
+   Function[b, a^2 + b^2 == n]] inside the predicate of a quantifier over a, comes held: active, since
+   rangeQuantifiersInactive does not look inside the predicate it made inactive, and inactive inside a sum; and a sum
+   inside a sum, as Sum[Sum[i j, {j, 1, i}], {i, 1, n}], comes as it is written. The outermost ones are replaced, each
+   read with those inside it, and marked readPart, since its calls were sown as its body was read and its binders are
+   no calls *)
 heldRangeQuantifiers[held_HoldComplete] := With[
-	{positions = Position[held, Inactive[AllTrue | AnyTrue | NoneTrue][___] | (AllTrue | AnyTrue | NoneTrue)[_Range, _]]},
+	{positions = Position[held, Inactive[AllTrue | AnyTrue | NoneTrue][___] | (AllTrue | AnyTrue | NoneTrue)[_Range, _] | (Sum | Product)[_, {_Symbol, __}]]},
 	ReplaceAll[held, Map[
-		Function[quantified, Replace[{quantified, heldRangeQuantifier[quantified]}, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> readProposition[new])]],
+		Function[quantified, Replace[{quantified, heldRangeQuantifier[quantified]}, {HoldComplete[old_], HoldComplete[new_]} :> (HoldPattern[Verbatim[old]] :> readPart[new])]],
 		DeleteDuplicates[Map[
 			Function[position, Extract[held, position, HoldComplete]],
 			Select[positions, Function[position, NoneTrue[positions, Function[other, Length[other] < Length[position] && Take[position, Length[other]] === other]]]]
@@ -4054,6 +4239,13 @@ heldRangeQuantifier[HoldComplete[Inactive[quantifier_][Range[_, _, __], _]]] :=
 	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " over a Range with a step."], untranslatable]
 heldRangeQuantifier[HoldComplete[Inactive[quantifier_][___]]] :=
 	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " of a predicate that is no function of one variable."], untranslatable]
+(* a held sum or product over {k, m} from 1, or over {k, start, m} from 0 or 1, as its recursion (iteratedTerm); one
+   from elsewhere is not read *)
+heldRangeQuantifier[HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, bound_}]]] := heldRangeQuantifier[HoldComplete[operation[body, {index, 1, bound}]]]
+heldRangeQuantifier[HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, start : 0 | 1, bound_}]]] :=
+	iteratedTerm[operation, HoldComplete[index], start, HoldComplete[body], HoldComplete[bound]]
+heldRangeQuantifier[HoldComplete[(operation : Sum | Product)[___]]] :=
+	Throw[notRead["Form", "Its body has a " <> SymbolName[operation] <> " inside another expression whose iterator starts at neither 0 nor 1."], untranslatable]
 
 (* The iteration's recursion, InductiveRecursor at the count of a step of iterationIndex and iteratedValue, the value
    before it. Its values are natural numbers where the initial value is one, and the step is one where the value

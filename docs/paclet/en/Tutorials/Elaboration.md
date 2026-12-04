@@ -609,6 +609,24 @@ NormalForm[TypeTheoryTerm[properDivisorTotal[28], TypeTheoryEnvironment["NumberT
 
 <!-- => 28 -->
 
+A sum inside another, or over several iterators, `Sum[body, {i, 1, n}, {j, 1, i}]`, is a recursion inside a recursion, the inner bound naming the outer iterator, and [Min]() or [Max]() in a bound, which the compiler leaves to the evaluator with the sum, the [If]() that picks one. The Delannoy number $D(3, 3)$, $\sum_{k=0}^{\min(m, n)} \binom{m}{k} \binom{n}{k} 2^k$, counts the paths from $(0, 0)$ to $(3, 3)$ by steps east, north and northeast:
+
+```wl
+delannoyCount[m_Integer?NonNegative, n_Integer?NonNegative] := Sum[Binomial[m, k] Binomial[n, k] 2^k, {k, 0, Min[m, n]}];
+NormalForm[TypeTheoryTerm[delannoyCount[3, 3], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[delannoyCount, "NumberTheory"]]]]
+```
+
+<!-- => 63 -->
+
+A bound $n - c$ of a natural $n$, where the natural numbers' subtraction would stop at 0, is the sum from $c$ of the body at $k - c$, the same terms, and a sum from a literal above 1 the sum from 0 of the body where $k$ has reached it. The left factorial $!4 = 0! + 1! + 2! + 3!$ is 10:
+
+```wl
+leftFactorialSum[n_Integer?NonNegative] := Sum[k!, {k, 0, n - 1}];
+NormalForm[TypeTheoryTerm[leftFactorialSum[4], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[leftFactorialSum, "NumberTheory"]]]]
+```
+
+<!-- => 10 -->
+
 A count written with [Select](), [Count]() or [Boole]() is read as the sum it equals, the number of the elements of the range with the property, and [Floor]() of a quotient as [Quotient](). The divisors of 12 are 1, 2, 3, 4, 6 and 12:
 
 ```wl
@@ -653,6 +671,15 @@ NormalForm[TypeTheoryTerm[arrangementCountOf[4], TypeTheoryEnvironment["NumberTh
 ```
 
 <!-- => 65 -->
+
+Where a condition says $k \le n$, of an [If]() or of the left side, $n!/k!$ is that quotient too, and a condition of an argument that names an argument before it, as `k_Integer /; 1 <= k <= n` after `n_`, is a condition of the whole definition, as Wolfram tests it with both names bound; a chain of comparisons is the conjunction of its neighbors' comparisons. The Lah number $L(4, 2)$, the ways to split 4 things into 2 lists in order, is 36:
+
+```wl
+lahNumberOf[n_Integer?Positive, k_Integer /; 1 <= k <= n] := Binomial[n - 1, k - 1] n!/k!;
+NormalForm[TypeTheoryTerm[lahNumberOf[4, 2], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[lahNumberOf, "NumberTheory"]]]]
+```
+
+<!-- => 36 -->
 
 So are the sums and products of ranges, [Total]()`[Range[n]]`, `Plus @@ Range[n]` and `Times @@ Range[n]`, read as [Sum]() and [Product](), their greatest common divisor and, where they are not empty, least common multiple, `GCD @@ Range[n]` and `LCM @@ Range[n]`, as the [Fold]() of [GCD]() or [LCM]() over the range, and the divisors of a positive number summed with [Total]() or counted with [Length](), or [DivisorSigma]()`[k, n]`, read as calls of the environment's `DivisorSigma`, the sum of $d^k$ over the divisors $d$ of $n$. The divisors of 12 sum to 28:
 
@@ -899,9 +926,9 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Arrays | `"PackedArray"::["Integer64", 1]`, memory of a rank and an element type, whose parts are checked as they are read; a matrix, `"PackedArray"::["Integer64", 2]`, made inside a function by `Partition`, rows times columns in one block | lists `{A}` of any length; in [TypeTheoryEnvironment]()`["Machine"]`, `"PackedArray"[A, 1]`, the lists a machine holds, and `"PackedArray"[A, 2]`, its columns and its rows, each as long as the columns; a part that is not there is the value `Failure["PartRange", <||>]` |
 | Pattern matching | a match program, compiled to code that tests and binds the parts of the call | a term of the monad of matches, `Match[A]`, whose first result is the rule applied: a function's rules have type `Expressions -> Option[Expressions]` |
 | Heads of arguments | a head, `x_Integer`, tested by the match program on each call; an argument of another head is not matched | the argument's type, `x ∶ ℤ`, which a body that takes natural numbers, as [PrimeQ]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code>, does not take: such a function stays an axiom, unless a pattern test `x_Integer?NonNegative` makes the argument a natural number or `"Type"` gives a type, which decides the arguments over their heads; a condition before a call that bounds the argument below by a natural number, as `n >= 0 && IntegerQ[Sqrt[n]]`, makes it one there, the call taking its natural part |
-| Conditions on arguments | a pattern test, `m_Integer?Positive`, run by the match program on each call; an argument that fails it is not matched | a type, `m ∶ {m ∶ ℕ /; m > 0}`, whose elements carry a proof of the condition; a literal gets its proof by deciding the condition, and nothing is tested when the function runs |
-| Subtraction | of machine integers, `n - 5` negative where `n < 5` | of the integers; the natural numbers' subtraction stops at 0, so [TypeTheoryFormalize]() reads `n - 5` of a natural number `n` in ℤ, unless a condition where it is written says `n >= 5` |
-| Loops | `Do`, `While`, `Nest` and `Fold`, lowered to a loop that updates variables in place | a recursion on a natural number; [TypeTheoryFormalize]() reads `Nest`, `Fold` over a range, and a `Do` loop, or a `While` over a counter, that updates locals of `Module` as one, several locals as the pairs of their values, and a `While` with another test as the recursion on its locals, through fuel where one of them decreases, with the locals that stay positive at least 1 and a local that counts down beside a counter that counts up to an argument its test stops at; the digits of a natural number, `IntegerDigits` summed or counted, `DigitCount`, `IntegerReverse` and `IntegerLength`, and `NestWhile` and the number and last of the values of `NestWhileList`, as such a loop |
+| Conditions on arguments | a pattern test, `m_Integer?Positive`, run by the match program on each call; an argument that fails it is not matched | a type, `m ∶ {m ∶ ℕ /; m > 0}`, whose elements carry a proof of the condition; a literal gets its proof by deciding the condition, and nothing is tested when the function runs; a condition that names an argument before it, `k_Integer /; k <= n`, is a condition of the whole definition |
+| Subtraction | of machine integers, `n - 5` negative where `n < 5` | of the integers; the natural numbers' subtraction stops at 0, so [TypeTheoryFormalize]() reads `n - 5` of a natural number `n` in ℤ, unless a condition where it is written says `n >= 5`, and a sum to `n - 5` as the sum from 5 of the body at `k - 5` |
+| Loops | `Do`, `While`, `Nest` and `Fold`, lowered to a loop that updates variables in place; `Sum` and `Product`, left to the evaluator | a recursion on a natural number; [TypeTheoryFormalize]() reads `Sum` and `Product` as the recursion on their bound, one inside another as a recursion inside a recursion, `Nest`, `Fold` over a range, and a `Do` loop, or a `While` over a counter, that updates locals of `Module` as one, several locals as the pairs of their values, and a `While` with another test as the recursion on its locals, through fuel where one of them decreases, with the locals that stay positive at least 1 and a local that counts down beside a counter that counts up to an argument its test stops at; the digits of a natural number, `IntegerDigits` summed or counted, `DigitCount`, `IntegerReverse` and `IntegerLength`, and `NestWhile` and the number and last of the values of `NestWhileList`, as such a loop |
 | Built-in functions | compiled where the compiler has their types, and otherwise called in the evaluator | definitions of an environment: <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines [Divisible](), [PrimeQ](), [GCD](), [LCM](), [DivisorSigma](), [EulerPhi](), [PrimePi](), [Fibonacci](), [LucasL](), [PrimeNu](), [PrimeOmega](), [SquareFreeQ](), [PrimePowerQ](), [MoebiusMu](), [CatalanNumber](), [Factorial2](), [Prime](), [PartitionsP](), [StirlingS2](), [BellB](), [CarmichaelLambda](), [IntegerExponent](), `"integerSquareRoot"`, the meaning of `Floor[Sqrt[n]]`, and `"fibonacciPolynomial"` and `"lucasPolynomial"`, the meanings of `Fibonacci[n, x]` and `LucasL[n, x]`; a reading calls them, and a closed instance computes |
 
 [TypeHint]()`[e, type]` is how the compiler is told the type of an expression, and it evaluates to *e*, so code with type hints runs as it is. Elaboration reads it as *e* of that type where the type is one of the type theory, and as *e* alone where it is only the compiler's, as `"MachineInteger"`, which says how *e* is stored; [TypeTheoryFormalize]() reads it as *e*:
