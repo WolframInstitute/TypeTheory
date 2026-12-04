@@ -116,7 +116,7 @@ VerificationTest[
 
 VerificationTest[
 	First /@ {
-		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a <= a], integers],
+		Block[{WolframInstitute`TypeTheory`PackageScope`$clausalProver = None}, TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a <= a], integers]],
 		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, "Premises" -> {"integerLessEqual"}],
 		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, "Premises" -> "integerAdditionZero"],
 		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, Method -> "Superposition"],
@@ -201,4 +201,90 @@ VerificationTest[
 		{}
 	},
 	TestID -> "FindProof-large-environments-take-named-premises"
+]
+
+(* a goal that is no equation goes to the clausal prover as a TPTP problem in TFA, and the saturation proves it again
+   from the premises the prover's proof cites; a function stands for THVMLink's prover, answering as it does, and
+   records the problems it is given. SInE reaches the two axioms from mortal and socrates, and fills the rest with the
+   prelude's theorems. The prover cites an axiom that is no premise too, which is left out *)
+syllogism = TypeTheoryEnvironment[{
+	TypeTheoryAxiom[Being, TypeUniverse[1]],
+	TypeTheoryAxiom[man, TypeSpecifier[{Being} -> TypeUniverse[0]]],
+	TypeTheoryAxiom[mortal, TypeSpecifier[{Being} -> TypeUniverse[0]]],
+	TypeTheoryAxiom[socrates, Being],
+	TypeTheoryAxiom[plato, Being],
+	TypeTheoryAxiom[manMortal, ForAll[{Typed[x, Being]}, Implies[man[x], mortal[x]]]],
+	TypeTheoryAxiom[manSocrates, man[socrates]],
+	TypeTheoryAxiom[manPlato, man[plato]]
+}]
+
+VerificationTest[
+	Module[{problems = {}},
+		With[
+			{
+				result = Block[
+					{
+						WolframInstitute`TypeTheory`PackageScope`$clausalProver = Function[{problem, specs, option},
+							AppendTo[problems, Last[problem]];
+							<|"Status" -> "Theorem", "UsedAxioms" -> {"manMortal", "manSocrates", "range_being"}|>
+						]
+					},
+					TypeTheoryFindProof[mortal[socrates], syllogism]
+				]
+			},
+			{
+				result["Proof"]["Goals"],
+				result["Prover"],
+				Take[result["Premises"], 2],
+				Sort[result["UsedPremises"]],
+				result["ProofObject"],
+				Length[problems],
+				StringContainsQ[First[problems], "tff(conjecture, conjecture,"],
+				StringContainsQ[First[problems], "mortal(socrates)"],
+				StringContainsQ[First[problems], "tff(manMortal, axiom,"]
+			}
+		]
+	],
+	{
+		{},
+		"TFindProof",
+		{HoldForm[manMortal], HoldForm[manSocrates]},
+		Sort[{HoldForm[manMortal], HoldForm[manSocrates]}],
+		None,
+		1,
+		True,
+		True,
+		True
+	},
+	TestID -> "FindProof-first-order-route-reproves-from-the-cited-premises"
+]
+
+(* the prover finds no proof; it proves the goal from a premise the saturation cannot prove it from; the goal is not
+   first order; a premise named states no first-order formula; and without the clausal prover, or where the method
+   is FindEquationalProof, a goal that is no equation fails as before *)
+VerificationTest[
+	First /@ Block[
+		{
+			WolframInstitute`TypeTheory`PackageScope`$clausalProver = Function[{problem, specs, option},
+				<|"Status" -> "GaveUp", "UsedAxioms" -> Failure["TFindProof", <|"Tag" -> "noproof"|>]|>
+			]
+		},
+		{
+			TypeTheoryFindProof[mortal[socrates], syllogism],
+			Block[
+				{
+					WolframInstitute`TypeTheory`PackageScope`$clausalProver = Function[{problem, specs, option},
+						<|"Status" -> "Theorem", "UsedAxioms" -> {"manPlato"}|>
+					]
+				},
+				TypeTheoryFindProof[mortal[socrates], syllogism]
+			],
+			TypeTheoryFindProof[ForAll[{Typed[p, TypeUniverse[0]]}, Implies[p, p]], syllogism],
+			TypeTheoryFindProof[mortal[socrates], syllogism, "Premises" -> {socrates}],
+			TypeTheoryFindProof[mortal[socrates], syllogism, Method -> "FindEquationalProof"],
+			Block[{WolframInstitute`TypeTheory`PackageScope`$clausalProver = None}, TypeTheoryFindProof[mortal[socrates], syllogism]]
+		}
+	],
+	{"NoFirstOrderProof", "NoReproof", "NotFirstOrder", "PremiseExpected", "EquationExpected", "EquationExpected"},
+	TestID -> "FindProof-first-order-route-failures-say-why"
 ]

@@ -22,6 +22,13 @@ group's inverse law, whose one rare constant the goal of its identity law lacks.
 Selection reads the statement of every constant of the environment: over $premiseScanLimit constants, as in a lazy archive
 of a large library, which it would decode whole, only named premises are taken.
 
+A goal that is no equation once introduced takes the first-order route, the one CoqHammer takes, where THVMLink's
+clausal prover runs (0.2.8 on, with a FindProof binary): the goal closed over its context is a formula of TFA (TPTP.wl),
+and the premises are those SInE selects among the environment's theorems, axioms and definitions that state first-order
+formulas. TFindProof proves the problem as text; the premises its proof cites are then the only theorems from which
+lemmaSaturationProof proves the goal again, in the kernel's terms. No step of the prover's proof is replayed. Without
+the clausal prover such a goal fails as before.
+
 THVMLink is no dependency of this paclet. It is looked for on first use, loaded with the context path restored, and
 called by its full name; a version before $minimumTHVMLinkVersion can state its axioms wrongly, and Windows has no
 library of it yet. Nothing here is trusted: the kernel checks the proof term.
@@ -39,8 +46,14 @@ PackageExported[TypeTheoryFindProof]
 (*PackageScoped*)
 
 
+PackageScoped[$clausalProver]
 PackageScoped[$premiseScanLimit]
+PackageScoped[clausalProver]
 PackageScoped[equationalProver]
+PackageScoped[firstOrderCandidates]
+PackageScoped[firstOrderPremise]
+PackageScoped[firstOrderUsedPremises]
+PackageScoped[formulaConstants]
 PackageScoped[premiseName]
 PackageScoped[selectedPremises]
 PackageScoped[termConstants]
@@ -55,11 +68,22 @@ a proof of statement in the default environment that a first-order prover finds 
 the theorems and axioms there, the proof checked by the kernel; or a Failure.\n\
 TypeTheoryFindProof[statement, environment] proves statement in environment, a TypeTheoryEnvironment or the name of a library.\n\
 Options: Method -> Automatic (TFindProof where THVMLink 0.2.7 or later loads, else FindEquationalProof), \"TFindProof\" or \"FindEquationalProof\"; \
-TimeConstraint -> 30, the prover's seconds; \"Premises\" -> Automatic (selected by SInE), All or {name, ...}; \"MaxPremises\" -> 16, the most premises selected."
+TimeConstraint -> 30, the prover's seconds; \"Premises\" -> Automatic (selected by SInE), All or {name, ...}; \"MaxPremises\" -> 16, the most premises selected.\n\
+A statement that is no equation once introduced is proved where THVMLink 0.2.8 or later has its clausal prover: the prover gets it as a TPTP problem, \
+and the saturation proves it again from the premises the prover's proof cites; \"ProofObject\" is then None."
 
 $premiseScanLimit::usage = "$premiseScanLimit is the most constants an environment may have for premises \"Premises\" -> Automatic or All to be selected in it, \
 since selecting reads the statement of every constant: a lazy archive of a large library would be decoded whole. Named premises are read alone."
 
+$clausalProver::usage = "$clausalProver is Automatic until the clausal prover is first looked for, then THVMLink's TFindProof where it takes a TPTP problem, \
+or None; a test may set it to a function of the same arguments."
+clausalProver::usage = "clausalProver[] gives THVMLink's TFindProof where it loads and has a FindProof binary to prove TPTP problems with, 0.2.8 on, or None; looked for once."
+firstOrderCandidates::usage = "firstOrderCandidates[environment] gives <|HoldComplete[name] -> formula, ...|>, the theorems, axioms and definitions of the environment \
+at no universe levels that state first-order formulas, the standard axioms aside, each with its formula; remembered for the last 16 environments."
+firstOrderPremise::usage = "firstOrderPremise[environment, HoldComplete[name]] gives the first-order formula name states, a theorem, an axiom or a definition at no universe levels, or None."
+firstOrderUsedPremises::usage = "firstOrderUsedPremises[environment, formula, <|name -> formula, ...|>, prover, seconds] gives the names of the premises that the proof of \
+the first-order formula by prover cites, which takes the problem in TPTP's TFA as text, or a string, the reason it gives none."
+formulaConstants::usage = "formulaConstants[formula] gives the names of the symbols a first-order formula applies, each once."
 equationalProver::usage = "equationalProver[method, seconds] gives the prover <|\"Name\", \"Function\", \"TimeConstraint\"|> that equationalProof calls: TFindProof where \
 method is Automatic or \"TFindProof\" and THVMLink loads, FindEquationalProof otherwise or where method is \"FindEquationalProof\"."
 premiseName::usage = "premiseName[HoldComplete[name]] gives the name of a premise as TypeTheoryFindProof gives it: a string, or a symbol in HoldForm."
@@ -227,3 +251,78 @@ loadedTheoremProver[] := If[
 answeringProver[prover_Symbol] := Module[{a, b},
 	If[Head[Quiet[TimeConstrained[prover[a == b, {a == b}], 10, $Aborted]]] === ProofObject, prover, None]
 ]
+
+
+(* ::Subsection:: *)
+(*First-order route*)
+
+
+(* TFindProof proves a TPTP problem given as text where THVMLink has a FindProof binary, which ATP`$AtpClausalProver
+   gives the path of. THVMLink 0.2.7 has no such symbol, and Symbol of its name would make one with no value, so the
+   name is asked for first *)
+$clausalProver = Automatic
+
+clausalProver[] := If[$clausalProver === Automatic, $clausalProver = loadedClausalProver[], $clausalProver]
+
+loadedClausalProver[] := If[
+	theoremProver[] === None || ! NameQ["WolframInstitute`THVMLink`ATP`$AtpClausalProver"],
+	None,
+	With[{binary = Symbol["WolframInstitute`THVMLink`ATP`$AtpClausalProver"]},
+		If[StringQ[binary] && FileExistsQ[binary], Symbol["WolframInstitute`THVMLink`ATP`TFindProof"], None]
+	]
+]
+
+(* the candidates depend on the environment alone, whose store never changes; the scan translates every constant *)
+$firstOrderCandidates = <||>
+
+firstOrderCandidates[environment_] := Lookup[$firstOrderCandidates, Key[environment], With[{candidates = scannedFirstOrderCandidates[environment]},
+	$firstOrderCandidates = Append[Take[$firstOrderCandidates, -Min[15, Length[$firstOrderCandidates]]], environment -> candidates];
+	candidates
+]]
+
+scannedFirstOrderCandidates[environment_] := Association[
+	Function[name, Replace[firstOrderPremise[environment, name], {None :> Nothing, formula_ :> name -> formula}]] /@
+		DeleteCases[environmentNames[environment], Alternatives @@ $standardAxiomNames]
+]
+
+firstOrderPremise[environment_, name_HoldComplete] := If[ constantDeclaredQ[environment, name],
+	Replace[constantStatementRecord[environment, name], {
+		record_Association /; MemberQ[{"Theorem", "Axiom", "Definition"}, record["Kind"]] && record["UniverseParameters"] === {} :>
+			Replace[firstOrderConstant[environment, name], _Failure -> None],
+		_ :> None
+	}],
+	None
+]
+
+formulaConstants[formula_] := DeleteDuplicates[Cases[formula, {"Apply" | "Atom", symbol_Association, _List} :> symbol["Name"], {0, Infinity}]]
+
+(* The problem names every constant by a word of tptpNames, the conjecture first, and a definition's axiom by its word
+   after definition_, as scripts/export_tptp.wls does. The proof cites axiom names: those of the premises map back to
+   them, and the others, the axioms TFA adds for the values of ℕ, are no premises. TFindProof stops at its own limit;
+   the limit around it is a little later *)
+firstOrderUsedPremises[environment_, formula_, premises_Association, prover_, seconds_] := With[
+	{
+		words = tptpNames[Join[{HoldComplete["conjecture"]}, Keys[premises], DeleteDuplicates[Cases[Append[Values[premises], formula], _HoldComplete, {0, Infinity}]]]]
+	},
+	With[{axiomNames = AssociationMap[Function[name, premiseAxiomName[environment, name, words]], Keys[premises]]},
+		Replace[
+			Quiet[TimeConstrained[
+				prover["TPTP" -> tptpProblem[{words[HoldComplete["conjecture"]], formula}, KeyValueMap[Function[{name, premise}, {axiomNames[name], premise}], premises], "TFA", words],
+					{"Status", "UsedAxioms"}, TimeConstraint -> seconds],
+				seconds + 5,
+				$Aborted
+			]],
+			{
+				answer_Association /; answer["Status"] === "Theorem" && ListQ[answer["UsedAxioms"]] :>
+					Lookup[AssociationThread[Values[axiomNames], Keys[axiomNames]], answer["UsedAxioms"], Nothing],
+				answer_Association :> "the prover answers " <> ToString[Lookup[answer, "Status", Missing["Status"]], InputForm],
+				failure_Failure :> "the prover fails with " <> ToString[Lookup[Last[failure], "Tag", First[failure]], InputForm],
+				$Aborted :> "the prover runs past its time",
+				other_ :> "the prover gives " <> ToString[Short[other], InputForm]
+			}
+		]
+	]
+]
+
+premiseAxiomName[environment_, name_HoldComplete, words_Association] :=
+	If[constantStatementRecord[environment, name]["Kind"] === "Definition", "definition_" <> words[name], words[name]]

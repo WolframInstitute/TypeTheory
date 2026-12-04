@@ -155,11 +155,24 @@ it, with the premises selected for it:
   path or `None`, looked up in `THVM_FINDPROOF`, the paclet's LibraryResources and the `PATH` without starting a process
   (0.2.8). `"UsedAxioms"` keeps 0.2.7's shape under both methods, and 0.2.8 also carries FindProof's fix of a
   demodulation that rewrote a whole atom by an equation with a variable side, which refuted satisfiable sets
-  (thvm 276b096b). Phase 4 calls `Method -> "Clausal"` where that symbol exists and holds a path, and the
-  default method otherwise: 0.2.7 has no such symbol, and `Symbol` of its name would make one with no value, which is
-  not `None` either, so the test is `NameQ` first, then a path.
-- **Arithmetic and higher order.** These routes are closed until the prover reads TFA and THF. Then each goes as
-  typed TPTP and comes back by the step re-proof below.
+  (thvm 276b096b).
+  Clausal.wl writes untyped `fof`: every symbol is renamed, numerals are constants, and `Plus`, `Times` and `Less`
+  are uninterpreted, so the prover's arithmetic (thvm fddc7b93) would not reach a goal sent as Wolfram expressions.
+  So phase 4 sends text instead. ATP added the input on 2026-12-04 (thvm c506ddb2, for 0.2.8):
+  `TFindProof["TPTP" -> text, {"Status", "UsedAxioms"}, TimeConstraint -> t]` runs the bundled FindProof on the
+  problem as written. It gives `<|"Status" -> "Theorem", "UsedAxioms" -> {name, ...}|>`, the problem's formula names
+  its proof's leaves cite, in the problem's order. With no proof the status is the SZS word (`GaveUp`, `Timeout`,
+  `CounterSatisfiable`) and `"UsedAxioms"` the quiet `"noproof"` Failure. The spec `"TPTP"` gives the TSTP proof
+  text on this route.
+  The tactic `"FindProof"` takes this route for a goal that is no equation once introduced. The goal is closed over
+  its context and written in TFA by `tptpProblem`, with the premises SInE selects among `firstOrderCandidates`, the
+  environment's theorems, axioms and definitions that `firstOrderConstant` translates. The cited words map back to
+  names, and `lemmaSaturationProof` with exactly those premises proves the goal again for the kernel. The prover is
+  looked for by `NameQ` of ``WolframInstitute`THVMLink`ATP`$AtpClausalProver``, then a path. 0.2.7 has no such
+  symbol, and `Symbol` of its name would make one with no value. A version test would not do either, since ATP's
+  c506ddb2 bundle still says 0.2.7. Without the prover, such a goal fails with `"EquationExpected"` as before.
+- **Arithmetic and higher order.** The TFA route is the one above. THF waits for a reason to send higher-order
+  goals, and comes back by the step re-proof below.
 
 ### Reconstruction that does not depend on the calculus
 
@@ -272,7 +285,7 @@ library, at the same time limit, before and after each stage.
 | 1, done | `TypeTheoryFindProof` and the tactic `"FindProof"`: unit equality with the context and environment theorems selected by SInE, optional THVMLink (4300081) | TypeTheory | FindProof tests 6/6; corpus goals that are equations |
 | 2, done | TPTP export of the corpus, oracle and realistic, TFF and TFA | TypeTheory | problems ATP runs |
 | 3 | the stage in `enhancedProveCore`, SInE over the environment | Superfunctions | re-proof benchmark: Integers 40/51, Rationals 80/135, NumberTheory 20/30 before |
-| 4 | the first-order route by `"UsedAxioms"` and re-proof | TypeTheory, Superfunctions | Euclid's lemma, uniqueness, the bridge theorems |
+| 4, written | the first-order route by `"UsedAxioms"` and re-proof: TFA text to `TFindProof["TPTP" -> ...]`, cited premises to `lemmaSaturationProof` | TypeTheory, Superfunctions | Euclid's lemma, uniqueness, the bridge theorems |
 | 5 | step re-proof of TSTP refutations; TFA and THF routes as the prover reads them | TypeTheory | each new category on the corpus |
 | 6 | learned premise selection; proved results kept as lemmas | Superfunctions, ATP | realistic variant against oracle |
 | throughout | Vampire's techniques, every TPTP category, sandboxed benchmarks, documented methods | ATP, DevOps | CASC divisions; the corpus problems |

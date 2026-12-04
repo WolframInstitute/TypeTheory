@@ -84,7 +84,9 @@ The tactics:
 	                        from theorems and axioms of the environment that are equations for all values, selected by
 	                        SInE, by replaying a proof that THVMLink's TFindProof finds where it loads, else
 	                        FindEquationalProof (FindProof.wl); "FindProof", {name, ...} takes those premises, and
-	                        "FindProof", All every one; options Method, TimeConstraint and "MaxPremises" last
+	                        "FindProof", All every one; options Method, TimeConstraint and "MaxPremises" last. A goal
+	                        that is no equation goes to THVMLink's clausal prover as TPTP, where it runs, and the
+	                        saturation proves it again from the premises the prover's proof cites
 	"SumOfSquares"          proves an inequality of the integers of TypeTheoryEnvironment["Integers"], or of natural
 	                        numbers there, whose larger side less the smaller is a sum of squares of polynomials up
 	                        to a positive factor, which Wolfram finds (SumsOfSquares.wl)
@@ -197,7 +199,9 @@ TypeTheoryTactic[\"FindProof\"] introduces the goal's variables and hypotheses a
 theorems and axioms of the environment, that are equations of its type for all values of their variables, the premises selected for the goal by their \
 constants (SInE), by replaying a proof that a first-order prover finds: THVMLink's TFindProof where it is installed and loads, else Wolfram's FindEquationalProof. \
 TypeTheoryTactic[\"FindProof\", {name, ...}] takes the theorems and axioms name, ... as the premises, and TypeTheoryTactic[\"FindProof\", All] every one there is. \
-Options: Method -> Automatic, \"TFindProof\" or \"FindEquationalProof\"; TimeConstraint -> 30, the prover's seconds; \"MaxPremises\" -> 16, the most premises selected.\n\
+Options: Method -> Automatic, \"TFindProof\" or \"FindEquationalProof\"; TimeConstraint -> 30, the prover's seconds; \"MaxPremises\" -> 16, the most premises selected. \
+A goal that is no equation, where THVMLink 0.2.8 or later has its clausal prover, goes to it as a TPTP problem with premises among the theorems, axioms and definitions \
+that state first-order formulas, and the saturation proves the goal again from the premises the prover's proof cites.\n\
 TypeTheoryTactic[\"SumOfSquares\"] proves an inequality of integers, or of natural numbers, in TypeTheoryEnvironment[\"Integers\"], such as 2 x y <= x x + y y, \
 by a sum of squares of polynomials that Wolfram finds, a positive multiple of its larger side less the smaller.\n\
 TypeTheoryTactic[Automatic] tries \"Assumption\", \"Decide\", \"Counterexample\" and \"Classical\" on the goal as stated, then introduces its variables and hypotheses, \
@@ -2023,12 +2027,71 @@ findProof[data_, goal_, premises_, options_List] := With[
 		settings = findProofSettings[options],
 		introduced = introducedHypotheses[data, goal, 0]
 	},
-	equationalGoalProof[
-		introduced,
-		If[introduced === data, goal, First[introduced["Goals"]]],
-		premises,
-		equationalProver[settings[Method], settings[TimeConstraint]],
-		settings["MaxPremises"]
+	With[{target = If[introduced === data, goal, First[introduced["Goals"]]], prover = equationalProver[settings[Method], settings[TimeConstraint]]},
+		If[ equationGoalQ[introduced, target] || settings[Method] === "FindEquationalProof" || clausalProver[] === None,
+			equationalGoalProof[introduced, target, premises, prover, settings["MaxPremises"]],
+			firstOrderGoalProof[introduced, target, premises, settings]
+		]
+	]
+]
+
+equationGoalQ[data_, goal_] := With[{current = currentGoal[data, goal]},
+	MatchQ[
+		weakHeadNormalForm[data["Environment"], current["Context"], current["Type"]],
+		application[application[application[constantReference[HoldComplete[Equal], _], _], _], _]
+	]
+]
+
+(* The first-order route, for a goal that is no equation where the clausal prover runs: the goal closed over its
+   context is a first-order formula, which goes to the prover with the premises selected among the environment's
+   theorems, axioms and definitions that state first-order formulas (FindProof.wl). The premises its proof cites are
+   the only theorems the saturation proves the goal from again, lemmaSaturationProof, and the kernel checks that proof
+   at the goal's variables and hypotheses. No step of the prover's proof is replayed *)
+firstOrderGoalProof[data_, goal_, premises_, settings_Association] := With[{current = currentGoal[data, goal], environment = data["Environment"]},
+	With[{ids = Keys[current["Context"]]},
+		With[{statement = makeDependentFunctionType[current["Context"], ids, current["Type"]]},
+			With[{formula = catchKernelFailure[firstOrderFormula[environment, statement]]},
+				If[ FailureQ[formula],
+					tacticFailure["NotFirstOrder", "The goal `1` is neither an equation nor a first-order statement: `2`", data, goal, {failureText[formula]}]
+				];
+				With[{selected = firstOrderPremises[data, goal, formula, premises, settings["MaxPremises"]]},
+					recordEquationalReport["Premises" -> Keys[selected], "Prover" -> "TFindProof"];
+					Replace[firstOrderUsedPremises[environment, formula, selected, clausalProver[], settings[TimeConstraint]], {
+						reason_String :> tacticFailure["NoFirstOrderProof", "No proof of the goal `1` is found: `2`.", data, goal, {reason}],
+						used_List :> Replace[lemmaSaturationProof[environment, statement, data["UniverseParameters"], used], {
+							_Failure :> tacticFailure[
+								"NoReproof",
+								"The prover proves the goal `1` from `2`, and the saturation does not prove it again from them.",
+								data,
+								goal,
+								{premiseName /@ used}
+							],
+							proof_ :> solvedByCheckedProof[data, goal, current, makeApplication[completedProofTerm[proof], Map[freeVariable, ids]]]
+						}]
+					}]
+				]
+			]
+		]
+	]
+]
+
+(* <|name -> formula, ...|>: the premises of the first-order route, those SInE selects among the candidates by the
+   constants their formulas apply, from those of the goal's formula, at most count of them; all of them; or those named *)
+firstOrderPremises[data_, goal_, formula_, Automatic, count_Integer] := With[{candidates = firstOrderCandidatesOf[data, goal]},
+	KeyTake[candidates, selectedPremises[formulaConstants /@ candidates, formulaConstants[formula], count]]
+]
+firstOrderPremises[data_, goal_, _, All, _] := firstOrderCandidatesOf[data, goal]
+firstOrderPremises[data_, goal_, _, names_List, _] := AssociationMap[
+	Function[name, Replace[firstOrderPremise[data["Environment"], name], None :> tacticFailure["PremiseExpected",
+		"`2` is no theorem, axiom or definition of the environment that states a first-order formula, which the goal `1` needs.", data, goal, {premiseName[name]}]]],
+	names
+]
+
+firstOrderCandidatesOf[data_, goal_] := With[{environment = data["Environment"]},
+	If[ environmentCount[environment] > $premiseScanLimit,
+		tacticFailure["TooManyConstants", "The environment has `2` constants, more than the `3` whose statements premise selection reads, so it does not select \
+premises for the goal `1`: name them, as \"Premises\" -> {name, ...}.", data, goal, {environmentCount[environment], $premiseScanLimit}],
+		firstOrderCandidates[environment]
 	]
 ]
 

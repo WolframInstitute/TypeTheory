@@ -30,6 +30,11 @@ RelatedGuides: [Proofs, TypeTheory]
 - The goal is an equation, possibly under variables and hypotheses: <code>[ForAll]()[{*x1*, ...}, *h1* \[Implies] ... \[Implies] *l* == *r*]</code>. The hypotheses and premises it uses are equations of the same type for all values of their variables, <code>[ForAll]()[{[Typed]()[*y1*, *type*], ...}, *l* == *r*]</code>, the unit-equality fragment that provers solve by completion. Premises are theorems and axioms of the environment at no universe levels; the prelude's standard axioms are none.
 - Premises are selected by SInE (Hoder and Voronkov, 2011): a premise is triggered by its rarest constants, those that occur in hardly more premises than its rarest one. From the constants of the goal, each round takes the premises that the constants reached so far trigger, and adds their constants. In a round, a premise triggered by a rarer constant comes first, so a goal with `Mod` and `Plus` takes the theorems about `Mod` before the laws of `Plus`. SInE gives the order; the premises it does not reach follow in the order of the environment, up to `"MaxPremises"`, so a small theory gives all of its premises. Selecting reads the statement of every constant, so in an environment of more than 20,000 constants, as a lazy archive of a large library, `"Premises"` -> [Automatic]() and [All]() give `Failure["TooManyConstants", ...]` at once, and the premises are named instead.
 - The prover is `TFindProof` of the THVMLink paclet where version 0.2.7 or later is installed and its library loads, and Wolfram's [FindEquationalProof]() otherwise. THVMLink is no dependency of TypeTheory: it is looked for on the first call and loaded then.
+- A goal that is no equation, such as a divisibility, a disjunction or an inequality, takes the first-order route where THVMLink has its clausal prover, from version 0.2.8 on:
+  - The goal is closed over its variables and hypotheses and written as a problem of TPTP's typed first-order language with arithmetic (TFA), with ℕ and ℤ as the prover's integers.
+  - The premises are selected the same way among the theorems, axioms and definitions that state first-order formulas.
+  - The prover's proof is not replayed step by step. The premises it cites are the only theorems from which the saturation of [TypeTheoryDetermine]() proves the goal again, and the kernel checks that proof.
+  - Without the clausal prover, such a goal fails as before.
 - The result is an [Association]():
 
 | Key | Value |
@@ -39,12 +44,16 @@ RelatedGuides: [Proofs, TypeTheory]
 | `"Prover"` | `"TFindProof"` or `"FindEquationalProof"`, or [None]() where no search was needed |
 | `"Premises"` | the premises given to the prover, in the order of their selection |
 | `"UsedPremises"` | the premises the checked proof term cites |
-| `"ProofObject"` | the prover's [ProofObject]() |
+| `"ProofObject"` | the prover's [ProofObject](), or [None]() on the first-order route |
 
 - A premise named by a string is the string, and one named by a symbol is the symbol in [HoldForm](); either is a premise again in `"Premises"`.
 - The tactic <code>[TypeTheoryTactic]()["FindProof"]</code> runs the same stages on a goal of a [TypeTheoryProof](): <code>[TypeTheoryTactic]()["FindProof", {*name*, ...}]</code> takes the premises named, and <code>[TypeTheoryTactic]()["FindProof", [All]()]</code> every one; [Method](), [TimeConstraint]() and `"MaxPremises"` follow as options.
 - [TypeTheoryFindProof]() has the [HoldFirst]() attribute, so [ForAll](), [Equal]() and [Plus]() in *statement* do not evaluate.
-- A failure says why, tagged `"EquationExpected"` where the goal is no equation, `"NoEquationalHypotheses"` where no hypothesis and no premise can serve, `"PremiseExpected"` for a premise that is no equation of the goal's type, `"ProverUnavailable"` where `Method -> "TFindProof"` and THVMLink does not load, and `"NoEquationalProof"` where the prover finds no proof in the time or the replay fails, with the prover's reason. A failure keeps `"Prover"`, `"Premises"` and `"ProofObject"`.
+- A failure says why, tagged `"EquationExpected"` where the goal is no equation, `"NoEquationalHypotheses"` where no hypothesis and no premise can serve, `"PremiseExpected"` for a premise that is no equation of the goal's type, `"ProverUnavailable"` where `Method -> "TFindProof"` and THVMLink does not load, and `"NoEquationalProof"` where the prover finds no proof in the time or the replay fails, with the prover's reason. On the first-order route the tags are:
+  - `"NotFirstOrder"` where the goal quantifies over types, propositions or functions.
+  - `"NoFirstOrderProof"` where the clausal prover finds no proof, with its status.
+  - `"NoReproof"` where the saturation does not prove the goal again from the premises the prover cites.
+- A failure keeps `"Prover"`, `"Premises"` and `"ProofObject"`.
 - The following options can be given:
 
 | Option | Default | Description |
@@ -342,7 +351,7 @@ The tactic `"FindEquationalProof"` uses the hypotheses of the goal alone; `"Find
 
 ## Possible Issues
 
-The goal must be an equation once its variables and hypotheses are introduced:
+Where THVMLink has no clausal prover, the goal must be an equation once its variables and hypotheses are introduced:
 
 ```wl
 TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a <= a + a a], "Integers"]
