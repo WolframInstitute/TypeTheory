@@ -25,8 +25,9 @@ of a large library, which it would decode whole, only named premises are taken.
 A goal that is no equation once introduced takes the first-order route, the one CoqHammer takes, where a prover of TPTP
 problems runs in the kernel's process: the goal closed over its context is a formula of TFA (TPTP.wl), and the premises
 are those SInE selects among the environment's theorems, axioms and definitions that state first-order formulas. The
-prover proves the problem as text; the premises its proof cites are then the only theorems from which
-lemmaSaturationProof proves the goal again, in the kernel's terms. The prover is THVMLink's TFindProof where its
+prover proves the problem as text and gives its proof in TSTP, each step of which is proved again in the kernel's terms
+(Reconstruction.wl, derivationProof); where a step is not, the premises the proof cites are the only theorems from which
+lemmaSaturationProof proves the goal again. The prover is THVMLink's TFindProof where its
 ATP`$TPTPInProcess says that TPTP text is proved in the kernel's process (clausalProver). TypeTheory never runs THVMLink's
 FindProof program, another process: without the in-process prover such a goal fails as before.
 
@@ -51,10 +52,12 @@ PackageScoped[$clausalProver]
 PackageScoped[$premiseScanLimit]
 PackageScoped[$theoremProver]
 PackageScoped[clausalProver]
+PackageScoped[derivationProof]
 PackageScoped[equationalProver]
 PackageScoped[firstOrderCandidates]
 PackageScoped[firstOrderPremise]
-PackageScoped[firstOrderUsedPremises]
+PackageScoped[firstOrderProblem]
+PackageScoped[firstOrderProverAnswer]
 PackageScoped[formulaConstants]
 PackageScoped[premiseName]
 PackageScoped[selectedPremises]
@@ -72,7 +75,8 @@ TypeTheoryFindProof[statement, environment] proves statement in environment, a T
 Options: Method -> Automatic (TFindProof where THVMLink 0.2.7 or later loads, else FindEquationalProof), \"TFindProof\" or \"FindEquationalProof\"; \
 TimeConstraint -> 30, the prover's seconds; \"Premises\" -> Automatic (selected by SInE), All or {name, ...}; \"MaxPremises\" -> 16, the most premises selected.\n\
 A statement that is no equation once introduced is proved where THVMLink proves TPTP problems in the kernel's process, as its ATP`$TPTPInProcess says: \
-the prover gets it as a TPTP problem, and the saturation proves it again from the premises the prover's proof cites; \"ProofObject\" is then None. \
+the prover gets it as a TPTP problem, and each step of its TSTP proof is proved again, or else the saturation proves the statement again from the premises the proof cites; \
+\"ProofObject\" is then None. \
 THVMLink's FindProof program, another process, is never run."
 
 $premiseScanLimit::usage = "$premiseScanLimit is the most constants an environment may have for premises \"Premises\" -> Automatic or All to be selected in it, \
@@ -87,8 +91,13 @@ or None; THVMLink's FindProof program, another process, is never used; looked fo
 firstOrderCandidates::usage = "firstOrderCandidates[environment] gives <|HoldComplete[name] -> formula, ...|>, the theorems, axioms and definitions of the environment \
 at no universe levels that state first-order formulas, the standard axioms aside, each with its formula; remembered for the last 16 environments."
 firstOrderPremise::usage = "firstOrderPremise[environment, HoldComplete[name]] gives the first-order formula name states, a theorem, an axiom or a definition at no universe levels, or None."
-firstOrderUsedPremises::usage = "firstOrderUsedPremises[environment, formula, <|name -> formula, ...|>, prover, seconds] gives the names of the premises that the proof of \
-the first-order formula by prover cites, which takes the problem in TPTP's TFA as text, or a string, the reason it gives none."
+firstOrderProverAnswer::usage = "firstOrderProverAnswer[environment, statement, formula, <|name -> formula, ...|>, prover, seconds] gives \
+<|\"UsedPremises\" -> {name, ...}, \"Proof\" -> proof|>: the premises that the proof of statement, the first-order formula, by prover cites, which takes the problem \
+in TPTP's TFA as text, and the proof of statement that the prover's TSTP proof gives step by step, checked by the kernel, or a Failure; or a string, the reason it gives no proof."
+derivationProof::usage = "derivationProof[environment, statement, problem, text] gives the proof of statement that the TSTP proof text of the problem, as firstOrderProblem \
+gives it, proves step by step (theoremProof) from the premises the problem names, checked by the kernel; or a Failure that says which step is not proved."
+firstOrderProblem::usage = "firstOrderProblem[environment, formula, <|name -> formula, ...|>] gives <|\"Problem\" -> {conjecture, axioms, \"TFA\", words, enumerations}, \
+\"AxiomNames\" -> <|name -> axiom, ...|>|>: the arguments of tptpProblem for the first-order formula from the premises name, and the name of each premise's axiom."
 formulaConstants::usage = "formulaConstants[formula] gives the names of the symbols a first-order formula applies, each once."
 equationalProver::usage = "equationalProver[method, seconds] gives the prover <|\"Name\", \"Function\", \"TimeConstraint\"|> that equationalProof calls: TFindProof where \
 method is Automatic or \"TFindProof\" and THVMLink loads, FindEquationalProof otherwise or where method is \"FindEquationalProof\"."
@@ -306,9 +315,8 @@ formulaConstants[formula_] := DeleteDuplicates[Cases[formula, {"Apply" | "Atom",
 (* The problem names every constant by a word of tptpNames, the conjecture first, and a definition's axiom by its word
    after definition_, as scripts/export_tptp.wls does; the constructors of its enumerated sorts are named too, for the
    axioms that they exhaust the sort and are distinct. The proof cites axiom names: those of the premises map back to
-   them, and the others, the axioms TFA adds for the values of ℕ and those of the enumerated sorts, are no premises.
-   TFindProof stops at its own limit; the limit around it is a little later *)
-firstOrderUsedPremises[environment_, formula_, premises_Association, prover_, seconds_] := With[
+   them, and the others, the axioms TFA adds for the values of ℕ and those of the enumerated sorts, are no premises *)
+firstOrderProblem[environment_, formula_, premises_Association] := With[
 	{enumerations = enumeratedSorts[environment, Append[Values[premises], formula]]},
 	With[
 		{
@@ -318,38 +326,101 @@ firstOrderUsedPremises[environment_, formula_, premises_Association, prover_, se
 				DeleteDuplicates[Cases[{Values[premises], formula, Values[enumerations]}, _HoldComplete, {0, Infinity}]]
 			]]
 		},
-		firstOrderAnswer[environment, formula, premises, prover, seconds, enumerations, words]
+		With[{axiomNames = AssociationMap[Function[name, premiseAxiomName[environment, name, words]], Keys[premises]]},
+			<|
+				"Problem" -> {
+					{words[HoldComplete["conjecture"]], formula},
+					KeyValueMap[Function[{name, premise}, {axiomNames[name], premise}], premises],
+					"TFA",
+					words,
+					enumerations
+				},
+				"AxiomNames" -> axiomNames
+			|>
+		]
 	]
 ]
 
-firstOrderAnswer[environment_, formula_, premises_Association, prover_, seconds_, enumerations_Association, words_Association] :=
-	With[{axiomNames = AssociationMap[Function[name, premiseAxiomName[environment, name, words]], Keys[premises]]},
-		Replace[
-			Quiet[TimeConstrained[
-				prover[
-					"TPTP" -> tptpProblem[
-						{words[HoldComplete["conjecture"]], formula},
-						KeyValueMap[Function[{name, premise}, {axiomNames[name], premise}], premises],
-						"TFA",
-						words,
-						enumerations
-					],
-					{"Status", "UsedAxioms"},
-					TimeConstraint -> seconds
-				],
-				seconds + 5,
-				$Aborted
-			]],
-			{
-				answer_Association /; answer["Status"] === "Theorem" && ListQ[answer["UsedAxioms"]] :>
-					Lookup[AssociationThread[Values[axiomNames], Keys[axiomNames]], answer["UsedAxioms"], Nothing],
-				answer_Association :> "the prover answers " <> ToString[Lookup[answer, "Status", Missing["Status"]], InputForm],
-				failure_Failure :> "the prover fails with " <> ToString[Lookup[Last[failure], "Tag", First[failure]], InputForm],
-				$Aborted :> "the prover runs past its time",
-				other_ :> "the prover gives " <> ToString[Short[other], InputForm]
-			}
-		]
+(* The prover is asked for the TSTP text of its proof too, which proves the statement step by step where every step is
+   proved again; the premises it cites remain for the saturation where one is not. TFindProof stops at its own limit;
+   the limit around it is a little later *)
+firstOrderProverAnswer[environment_, statement_, formula_, premises_Association, prover_, seconds_] := With[
+	{problem = firstOrderProblem[environment, formula, premises]},
+	Replace[
+		Quiet[TimeConstrained[prover["TPTP" -> tptpProblem @@ problem["Problem"], {"Status", "UsedAxioms", "TPTP"}, TimeConstraint -> seconds], seconds + 5, $Aborted]],
+		{
+			answer_Association /; answer["Status"] === "Theorem" && ListQ[answer["UsedAxioms"]] :> <|
+				"UsedPremises" -> Lookup[AssociationThread[Values[problem["AxiomNames"]], Keys[problem["AxiomNames"]]], answer["UsedAxioms"], Nothing],
+				"Proof" -> derivationProof[environment, statement, problem, Lookup[answer, "TPTP", None]]
+			|>,
+			answer_Association :> "the prover answers " <> ToString[Lookup[answer, "Status", Missing["Status"]], InputForm],
+			failure_Failure :> "the prover fails with " <> ToString[Lookup[Last[failure], "Tag", First[failure]], InputForm],
+			$Aborted :> "the prover runs past its time",
+			other_ :> "the prover gives " <> ToString[Short[other], InputForm]
+		}
 	]
+]
 
 premiseAxiomName[environment_, name_HoldComplete, words_Association] :=
 	If[constantStatementRecord[environment, name]["Kind"] === "Definition", "definition_" <> words[name], words[name]]
+
+(* The prover's proof proves the statement itself where every step is proved again in the kernel's terms
+   (Reconstruction.wl): the axioms of the premises by their proofs, those the problem adds by the tableau alone, the
+   negated conjecture by the negated statement. The term is checked here, so that a step proved wrongly leaves the
+   saturation to prove the goal instead of failing it; the Failure says which step *)
+derivationProof[environment_, statement_, problem_Association, text_String] := catchKernelFailure[With[
+	{derivation = Replace[tstpDerivation[text], failure_Failure :> throwFailure[failure]]},
+	With[
+		{
+			result = Replace[
+				theoremProof[
+					environment,
+					derivationTable[tptpSymbolTable @@ problem["Problem"], derivation],
+					derivation,
+					Association[KeyValueMap[
+						Function[{name, axiom}, Replace[premiseProof[environment, name], {None -> Nothing, premise_ :> axiom -> premise}]],
+						problem["AxiomNames"]
+					]],
+					statement
+				],
+				failure_Failure :> throwFailure[failure]
+			]
+		},
+		Replace[catchKernelFailure[withKernelCaches[checkHasType[environment, <||>, result["Proof"], statement]]], {
+			failure_Failure :> kernelFailure["ProofRejected", "The kernel rejects the proof the prover's steps give: `1`", {failure["Message"]}],
+			_ :> result["Proof"]
+		}]
+	]
+]]
+derivationProof[_, _, _, None] := catchKernelFailure[kernelFailure["NoProofText", "The prover gives no TSTP text of its proof.", {}]]
+
+(* {proposition, proof} of a premise: a theorem or an axiom by its constant, a definition by its equation, which holds by
+   reflexivity under its variables since the constant applied unfolds to its value; or None, as for a definition by
+   cases *)
+premiseProof[environment_, name_HoldComplete] := With[{record = constantRecord[environment, name]},
+	Switch[record["Kind"],
+		"Theorem" | "Axiom", {record["Type"], constantReference[name, {}]},
+		"Definition", definitionPremiseProof[environment, name],
+		_, None
+	]
+]
+
+definitionPremiseProof[environment_, name_HoldComplete] := Replace[firstOrderConstant[environment, name], {
+	_Failure -> None,
+	formula_ :> Replace[firstOrderProposition[environment, formula], {
+		_Failure -> None,
+		proposition_ :> Replace[definitionalReflexivity[proposition], {None -> None, proof_ :> {proposition, proof}}]
+	}]
+}]
+
+definitionalReflexivity[dependentFunctionType[binder_, domain_, body_, binding_]] := Replace[definitionalReflexivity[body], {
+	None -> None,
+	proof_ :> Construct[lambdaAbstraction, binder, domain, proof, binding]
+}]
+definitionalReflexivity[application[application[application[constantReference[HoldComplete[Equal], levels_], type_], left_], _]] :=
+	makeApplication[constantReference[HoldComplete["equalityReflexivity"], levels], {type, left}]
+definitionalReflexivity[application[application[constantReference[HoldComplete[Equivalent], {}], left_], right_]] :=
+	makeApplication[constantReference[HoldComplete["equivalentIntroduction"], {}], {left, right, identityProof[left], identityProof[right]}]
+definitionalReflexivity[_] := None
+
+identityProof[proposition_] := Construct[lambdaAbstraction, HoldComplete["h"], proposition, boundVariable[0], "Explicit"]

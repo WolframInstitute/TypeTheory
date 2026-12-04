@@ -488,6 +488,31 @@ tableauStep[facts_, {proposition_, proof_}, rest_, instances_] := With[{continue
 			]], "Explicit"]}}],
 			{{notProposition[a], #}} &
 		],
+		(* a and not b, or not a and b: either way the equivalence, introduced from the case, contradicts the proof *)
+		{"NotEquivalent", a_, b_} :> tableauCases[
+			a,
+			notProposition[a],
+			makeApplication[constantReference[HoldComplete["excludedMiddle"], {}], {a}],
+			facts,
+			rest,
+			instances,
+			Function[x, {{a, x}, {notProposition[b], Construct[lambdaAbstraction, HoldComplete["y"], b, Construct[application, proof, makeApplication[
+				constantReference[HoldComplete["equivalentIntroduction"], {}],
+				{a, b, Construct[lambdaAbstraction, HoldComplete["z"], a, boundVariable[1], "Explicit"], Construct[lambdaAbstraction, HoldComplete["z"], b, x, "Explicit"]}
+			]], "Explicit"]}}],
+			Function[x, {{notProposition[a], x}, {b, makeApplication[constantReference[HoldComplete["doubleNegationElimination"], {}], {
+				b,
+				Construct[lambdaAbstraction, HoldComplete["n"], notProposition[b], Construct[application, proof, makeApplication[
+					constantReference[HoldComplete["equivalentIntroduction"], {}],
+					{
+						a,
+						b,
+						Construct[lambdaAbstraction, HoldComplete["z"], a, makeApplication[constantReference[HoldComplete["falseElimination"], {}], {b, Construct[application, x, boundVariable[0]]}], "Explicit"],
+						Construct[lambdaAbstraction, HoldComplete["z"], b, makeApplication[constantReference[HoldComplete["falseElimination"], {}], {a, Construct[application, boundVariable[1], boundVariable[0]]}], "Explicit"]
+					}
+				]], "Explicit"]
+			}]}}]
+		],
 		_ -> None
 	}]
 ]

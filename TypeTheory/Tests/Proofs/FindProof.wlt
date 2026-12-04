@@ -391,3 +391,47 @@ VerificationTest[
 	{None, None, findProofStandIn},
 	TestID -> "FindProof-clausal-prover-only-in-process"
 ]
+
+(* where the prover gives the TSTP text of its proof, the proof proves the goal step by step: divisibleMultiple from
+   the definition of Divisible, the division identity and remainderMultiplication, by the refutation that THVMLink's
+   prover printed for it (Fixtures/DivisibleMultiple.tstp), with the saturation, which would prove the goal from the
+   premises cited otherwise, made to fail. A proof whose conjecture is another statement is not proved so, and the
+   saturation is tried; the prover's problem asks for the TSTP text *)
+findProofMultipleText = ReadString[FileNameJoin[{"TypeTheory", "Tests", "Proofs", "Fixtures", "DivisibleMultiple.tstp"}]]
+
+findProofNumberTheory = TypeTheoryEnvironment["NumberTheory"]
+
+findProofMultiple[text_String] := Module[{specifications = {}},
+	With[
+		{
+			result = Block[
+				{
+					WolframInstitute`TypeTheory`PackageScope`$theoremProver = None,
+					WolframInstitute`TypeTheory`PackageScope`lemmaSaturationProof = Function[Null, Failure["SaturationUnused", <||>]],
+					WolframInstitute`TypeTheory`PackageScope`$clausalProver = Function[{problem, specs, option},
+						AppendTo[specifications, specs];
+						<|"Status" -> "Theorem", "UsedAxioms" -> {"definition_divisible", "divisionIdentity", "remainderMultiplication"}, "TPTP" -> text|>
+					]
+				},
+				TypeTheoryFindProof[
+					ForAll[{Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[q, NonNegativeIntegers]}, Implies[Divisible[n, m], Divisible[n q, m]]],
+					findProofNumberTheory,
+					"Premises" -> {Divisible, "divisionIdentity", "remainderMultiplication"}
+				]
+			]
+		},
+		{If[FailureQ[result], result["Tag"], result["Proof"]["Goals"]], specifications}
+	]
+]
+
+VerificationTest[
+	{
+		findProofMultiple[findProofMultipleText],
+		First[findProofMultiple[StringReplace[findProofMultipleText, "divisible($product(X0, X2), X1)" -> "divisible($product(X0, X2), X0)"]]]
+	},
+	{
+		{{}, {{"Status", "UsedAxioms", "TPTP"}}},
+		"NoReproof"
+	},
+	TestID -> "FindProof-first-order-route-proves-by-the-prover's-steps"
+]

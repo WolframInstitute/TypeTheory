@@ -87,7 +87,8 @@ The tactics:
 	                        "FindProof", All every one; options Method, TimeConstraint and "MaxPremises" last. A goal
 	                        that is no equation, or an equation the equational route does not prove, goes as TPTP to a
 	                        prover in the kernel's process, where there is one (THVMLink's FindProof program, another
-	                        process, is not run), and the saturation proves it again from the premises its proof cites
+	                        process, is not run); each step of the prover's TSTP proof is proved again, or else the
+	                        saturation proves the goal again from the premises the proof cites
 	"SumOfSquares"          proves an inequality of the integers of TypeTheoryEnvironment["Integers"], or of natural
 	                        numbers there, whose larger side less the smaller is a sum of squares of polynomials up
 	                        to a positive factor, which Wolfram finds (SumsOfSquares.wl)
@@ -202,7 +203,8 @@ constants (SInE), by replaying a proof that a first-order prover finds: THVMLink
 TypeTheoryTactic[\"FindProof\", {name, ...}] takes the theorems and axioms name, ... as the premises, and TypeTheoryTactic[\"FindProof\", All] every one there is. \
 Options: Method -> Automatic, \"TFindProof\" or \"FindEquationalProof\"; TimeConstraint -> 30, the prover's seconds; \"MaxPremises\" -> 16, the most premises selected. \
 A goal that is no equation, where THVMLink proves TPTP problems in the kernel's process (its ATP`$TPTPInProcess), goes to it as a TPTP problem with premises among the theorems, axioms \
-and definitions that state first-order formulas, and the saturation proves the goal again from the premises the prover's proof cites; THVMLink's FindProof program, \
+and definitions that state first-order formulas; each step of the prover's TSTP proof is proved again, or else the saturation proves the goal again from the premises the proof cites. \
+THVMLink's FindProof program, \
 another process, is not run.\n\
 TypeTheoryTactic[\"SumOfSquares\"] proves an inequality of integers, or of natural numbers, in TypeTheoryEnvironment[\"Integers\"], such as 2 x y <= x x + y y, \
 by a sum of squares of polynomials that Wolfram finds, a positive multiple of its larger side less the smaller.\n\
@@ -2068,9 +2070,10 @@ equationGoalQ[data_, goal_] := With[{current = currentGoal[data, goal]},
 
 (* The first-order route, for a goal that is no equation where the clausal prover runs: the goal closed over its
    context is a first-order formula, which goes to the prover with the premises selected among the environment's
-   theorems, axioms and definitions that state first-order formulas (FindProof.wl). The premises its proof cites are
-   the only theorems the saturation proves the goal from again, lemmaSaturationProof, and the kernel checks that proof
-   at the goal's variables and hypotheses. No step of the prover's proof is replayed *)
+   theorems, axioms and definitions that state first-order formulas (FindProof.wl). Where the prover gives the TSTP
+   text of its proof and every step of it is proved again (derivationProof), that proof of the closed goal is applied
+   to the goal's variables and hypotheses; otherwise the premises its proof cites are the only theorems the saturation
+   proves the goal from again, lemmaSaturationProof. The kernel checks the proof either way *)
 firstOrderGoalProof[data_, goal_, premises_, settings_Association] := With[{current = currentGoal[data, goal], environment = data["Environment"]},
 	With[{ids = Keys[current["Context"]]},
 		With[{statement = makeDependentFunctionType[current["Context"], ids, current["Type"]]},
@@ -2080,15 +2083,17 @@ firstOrderGoalProof[data_, goal_, premises_, settings_Association] := With[{curr
 				];
 				With[{selected = firstOrderPremises[data, goal, formula, premises, settings["MaxPremises"]]},
 					recordEquationalReport["Premises" -> Keys[selected], "Prover" -> "TFindProof", "ProofObject" -> None];
-					Replace[firstOrderUsedPremises[environment, formula, selected, clausalProver[], settings[TimeConstraint]], {
+					Replace[firstOrderProverAnswer[environment, statement, formula, selected, clausalProver[], settings[TimeConstraint]], {
 						reason_String :> tacticFailure["NoFirstOrderProof", "No proof of the goal `1` is found: `2`.", data, goal, {reason}],
-						used_List :> Replace[lemmaSaturationProof[environment, statement, data["UniverseParameters"], used], {
+						answer_Association /; ! FailureQ[answer["Proof"]] :>
+							solvedByCheckedProof[data, goal, current, makeApplication[answer["Proof"], Map[freeVariable, ids]]],
+						answer : KeyValuePattern["UsedPremises" -> used_List] :> Replace[lemmaSaturationProof[environment, statement, data["UniverseParameters"], used], {
 							_Failure :> tacticFailure[
 								"NoReproof",
-								"The prover proves the goal `1` from `2`, and the saturation does not prove it again from them.",
+								"The prover proves the goal `1` from `2`; its steps do not prove it again (`3`), nor does the saturation from those premises.",
 								data,
 								goal,
-								{premiseName /@ used}
+								{premiseName /@ used, failureText[answer["Proof"]]}
 							],
 							proof_ :> solvedByCheckedProof[data, goal, current, makeApplication[completedProofTerm[proof], Map[freeVariable, ids]]]
 						}]

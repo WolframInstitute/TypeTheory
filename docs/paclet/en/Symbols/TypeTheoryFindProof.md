@@ -33,7 +33,8 @@ RelatedGuides: [Proofs, TypeTheory]
 - A goal that is no equation, such as a divisibility, a disjunction or an inequality, takes the first-order route where THVMLink's clausal prover runs in the kernel's own process:
   - The goal is closed over its variables and hypotheses and written as a problem of TPTP's typed first-order language with arithmetic (TFA), with ℕ and ℤ as the prover's integers.
   - The premises are selected the same way among the theorems, axioms and definitions that state first-order formulas.
-  - The prover's proof is not replayed step by step. The premises it cites are the only theorems from which the saturation of [TypeTheoryDetermine]() proves the goal again, and the kernel checks that proof.
+  - The prover gives its proof as TSTP text, and each step of it is proved again in the kernel's terms: a clausification by taking formulas apart, an arithmetic step by the multipliers the prover gives, a resolution step from its parents. The steps compose into a proof of the goal from the premises, and the kernel checks it. A Skolem function, which needs choice, is one kind of step that is not proved.
+  - Where a step is not proved, the premises the prover cites are the only theorems from which the saturation of [TypeTheoryDetermine]() proves the goal again, and the kernel checks that proof.
   - An equation that the equational route does not prove takes the first-order route next, which also reads the hypotheses and premises that are no equations, as `h : PrimeQ[p]` or <code>[ForAll]()[{*x*}, *p*[*x*] \[Implies] *f*[*x*] == *c*]</code>. Each route's prover gets the [TimeConstraint]().
   - Without the clausal prover in the kernel's process, such a goal fails as before. TypeTheory never runs THVMLink's FindProof program, another process.
 - The result is an [Association]():
@@ -53,7 +54,7 @@ RelatedGuides: [Proofs, TypeTheory]
 - A failure says why, tagged `"EquationExpected"` where the goal is no equation, `"NoEquationalHypotheses"` where no hypothesis and no premise can serve, `"PremiseExpected"` for a premise that is no equation of the goal's type, `"ProverUnavailable"` where `Method -> "TFindProof"` and THVMLink does not load, and `"NoEquationalProof"` where the prover finds no proof in the time or the replay fails, with the prover's reason. On the first-order route the tags are:
   - `"NotFirstOrder"` where the goal quantifies over types, propositions or functions.
   - `"NoFirstOrderProof"` where the clausal prover finds no proof, with its status.
-  - `"NoReproof"` where the saturation does not prove the goal again from the premises the prover cites.
+  - `"NoReproof"` where neither the prover's steps nor the saturation from the premises it cites prove the goal again; the message names the step that is not proved.
   - After the equational route, an equation fails with the first-order route's tag, or with the equational route's where the goal quantifies over types, propositions or functions.
 - A failure keeps `"Prover"`, `"Premises"` and `"ProofObject"`.
 - The following options can be given:

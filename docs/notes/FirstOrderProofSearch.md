@@ -167,7 +167,8 @@ it, with the premises selected for it:
   The tactic `"FindProof"` takes this route for a goal that is no equation once introduced. The goal is closed over
   its context and written in TFA by `tptpProblem`, with the premises SInE selects among `firstOrderCandidates`, the
   environment's theorems, axioms and definitions that `firstOrderConstant` translates. The cited words map back to
-  names, and `lemmaSaturationProof` with exactly those premises proves the goal again for the kernel.
+  names. The prover's TSTP proof is proved again step by step (`derivationProof`, below); where a step is not,
+  `lemmaSaturationProof` with exactly the cited premises proves the goal again for the kernel.
   TypeTheory never runs the FindProof program, as the user ruled on 2026-12-04: only a prover in the kernel's
   process. 0.81.0 and 0.82.0 called `TFindProof["TPTP" -> text]` wherever ``WolframInstitute`THVMLink`ATP`$AtpClausalProver``
   named a binary, and so started that process. kernel-next calls it only where
@@ -306,8 +307,24 @@ it at the negated conjecture's witnesses, each constant at the witness of the va
 in a context that has neither the Skolem constants nor the Skolemized conjecture. Bindings that rotate the constants
 are refused. A Skolem function would need choice; a step that introduces one is not eliminated.
 
-What remains is to call this from TypeTheoryFindProof on the TSTP text of the in-process prover
-(``WolframInstitute`THVMLink`ATP`$TPTPInProcess``), in place of proving the goal again by the premises it cites.
+TypeTheoryFindProof calls it on the prover's TSTP text (`derivationProof` in `Proofs/FindProof.wl`). The route asks
+the in-process prover (``WolframInstitute`THVMLink`ATP`$TPTPInProcess``) for `{"Status", "UsedAxioms", "TPTP"}`.
+`firstOrderProblem` keeps the problem's arguments and each premise's axiom name, so the same table of symbols that
+wrote the problem reads the proof back. Each premise's axiom gets its proof:
+- a theorem or axiom is the constant itself;
+- a definition is proved by reflexivity of its unfolding, `equalityReflexivity` for an equation and
+  `equivalentIntroduction` of two identities for an equivalence;
+- a definition by cases gives no axiom proof, and its steps then fail.
+
+The tableau gained the rule for a negated equivalence (`NotEquivalent`), which the definition of `Divisible`,
+negated in a clausification, needs. The proof of the closed statement is checked by the kernel before it is used, so
+a step proved wrongly leaves the goal to the saturation instead of failing it. Where the step proof fails and the
+saturation does too, `"NoReproof"` says which step was not proved. With the TSTP of divisibleMultiple recorded as a
+fixture (`Tests/Proofs/Fixtures/DivisibleMultiple.tstp`), the route proves the theorem in NumberTheory with the
+saturation blocked, and refuses the same proof with its conjecture forged.
+
+`scripts/replay_tstp.wls LIBRARY THEOREM FILE [PREMISE ...]` runs the same re-proof on a TSTP file for a library
+theorem, for a prover's gate: it prints `proved` or `not proved` with the step that is not, and exits 0 or 1.
 
 ### Where it runs
 
