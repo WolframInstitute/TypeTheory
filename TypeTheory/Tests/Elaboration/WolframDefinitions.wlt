@@ -1635,6 +1635,45 @@ VerificationTest[
 	TestID -> "A-count-of-the-prime-divisors-of-a-positive-number-reads-as-PrimeNu"
 ]
 
+(* the idioms of FactorInteger of a positive n compute as Wolfram's, 1 at n = 1, where FactorInteger[1] is {{1, 1}}: the
+   product of the primes, Times @@ First /@ FactorInteger[n] or Times @@ FactorInteger[n][[All, 1]]; their number,
+   Length, which calls PrimeNu; the sum of the exponents, Total[Last /@ FactorInteger[n]], which calls PrimeOmega; and the
+   greatest and the least prime, FactorInteger[n][[-1, 1]] and First[First[FactorInteger[n]]]. The factorization of a
+   natural n stays, as FactorInteger[0] is {{0, 1}} *)
+VerificationTest[
+	Block[{radicalOf, radicalByParts, distinctPrimesOf, primeFactorsOf, greatestPrimeOf, leastPrimeOf, radicalOfNatural, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		radicalOf[n_Integer?Positive] := Times @@ First /@ FactorInteger[n];
+		radicalByParts[n_Integer?Positive] := Times @@ FactorInteger[n][[All, 1]];
+		distinctPrimesOf[n_Integer?Positive] := Length[FactorInteger[n]];
+		primeFactorsOf[n_Integer?Positive] := Total[Last /@ FactorInteger[n]];
+		greatestPrimeOf[n_Integer?Positive] := FactorInteger[n][[-1, 1]];
+		leastPrimeOf[n_Integer?Positive] := First[First[FactorInteger[n]]];
+		radicalOfNatural[n_Integer?NonNegative] := Times @@ First /@ FactorInteger[n];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Join[
+				Map[
+					Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+						MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[{1, 2, 12, 30, 49}, Function[argument, With[{value = symbol[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+							]]]
+						]
+					]],
+					{radicalOf, radicalByParts, distinctPrimesOf, primeFactorsOf, greatestPrimeOf, leastPrimeOf}
+				],
+				{
+					! FreeQ[TypeTheoryFormalize[distinctPrimesOf, numbers], PrimeNu] && ! FreeQ[TypeTheoryFormalize[primeFactorsOf, numbers], PrimeOmega],
+					MatchQ[Last[TypeTheoryFormalize[radicalOfNatural, numbers]], _TypeTheoryAxiom]
+				}
+			]
+		]
+	],
+	True | ConstantArray[True, 8],
+	SameTest -> MatchQ,
+	TestID -> "The-idioms-of-FactorInteger-of-a-positive-number-read-with-Wolfram-s-values"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of

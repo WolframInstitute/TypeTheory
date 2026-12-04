@@ -580,7 +580,7 @@ NormalForm[TypeTheoryTerm[divisorCount[12], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 6 -->
 
-The property may be a function's name, as [PrimeQ]() in `Length[Select[Range[n], PrimeQ]]`, and [CoprimeQ]()`[a, b]` is `GCD[a, b] == 1`, as Wolfram defines it. A count of the primes up to $n$, or of the numbers up to $n$ coprime to $n$, is then a call of the environment's [PrimePi]() or [EulerPhi](), however it is written, and a count of the prime divisors of a positive $n$, as `Count[Divisors[n], _?PrimeQ]`, a call of [PrimeNu](). Euler's totient of 12 counts 1, 5, 7 and 11:
+The property may be a function's name, as [PrimeQ]() in `Length[Select[Range[n], PrimeQ]]`, and [CoprimeQ]()`[a, b]` is `GCD[a, b] == 1`, as Wolfram defines it. A count of the primes up to $n$, or of the numbers up to $n$ coprime to $n$, is then a call of the environment's [PrimePi]() or [EulerPhi](), however it is written, and a count of the prime divisors of a positive $n$, as `Count[Divisors[n], _?PrimeQ]`, a call of [PrimeNu](). What a definition takes of [FactorInteger]()`[n]` is read the same way: the number of its primes, the sum of its exponents, the product of its primes, as `Times @@ First /@ FactorInteger[n]`, and the greatest and the least prime, each 1 at $n = 1$, as Wolfram's. Euler's totient of 12 counts 1, 5, 7 and 11:
 
 ```wl
 totientOf[n_Integer?Positive] := Length[Select[Range[n], CoprimeQ[#, n] &]];
