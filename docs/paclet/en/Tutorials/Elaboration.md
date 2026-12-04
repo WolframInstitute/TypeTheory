@@ -541,7 +541,7 @@ TypeTheoryFormalize[sumOfTwoSquaresQ]
 
 <!-- => {definition sumOfTwoSquaresQ := (n ∶ ℕ) ↦ ∃_{a∶ℕ} (0 ≤ a ∧ a ≤ n ∧ ∃_{b∶ℕ} (a ≤ b ∧ b ≤ n ∧ a^2 + b^2 = n))} -->
 
-The number theory environment decides a statement over a range of natural numbers by the decision of its property at each number, which elaboration finds under the quantifier's binder, so [Decide]() computes the reading as Wolfram does, 5 and 13 sums of two squares and 7 not:
+The number theory environment decides a statement over a range of natural numbers or of integers by the decision of its property at each number, which elaboration finds under the quantifier's binder, so [Decide]() computes the reading as Wolfram does, 5 and 13 sums of two squares and 7 not:
 
 ```wl
 With[{environment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[sumOfTwoSquaresQ, "NumberTheory"]]},

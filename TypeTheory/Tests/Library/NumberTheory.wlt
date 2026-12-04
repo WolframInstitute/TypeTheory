@@ -840,3 +840,23 @@ VerificationTest[
 	{True, False, True, False, True, False, {True, True, True, False, True, True, False, False, True, True, True}, "NoInstance"},
 	TestID -> "Statements-over-a-range-are-decided-where-their-property-is"
 ]
+
+(* the integers between two integers are decided too, "integerRangeForAllDecidable" and "integerRangeExistsDecidable",
+   and each range by the natural numbers up to its width, so that an empty range makes a ForAll true and an Exists
+   false, and a range near 10^6 takes four steps, not a million *)
+VerificationTest[
+	{
+		decidedValue[ForAll[{Typed[d, Integers]}, Implies[2 <= d && d <= 6, Mod[13, d] != 0]]],
+		decidedValue[ForAll[{Typed[d, Integers]}, Implies[2 <= d && d <= 6, Mod[12, d] != 0]]],
+		decidedValue[Exists[{Typed[x, Integers]}, -3 <= x && x <= 3 && x x == 4]],
+		decidedValue[Exists[{Typed[x, Integers]}, -3 <= x && x <= 3 && x x == 5]],
+		decidedValue[ForAll[{Typed[d, Integers]}, Implies[5 <= d && d <= 2, d == 0]]],
+		decidedValue[Exists[{Typed[d, Integers]}, 5 <= d && d <= 2 && d == d]],
+		decidedValue[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[5 <= k && k <= 2, k == 0]]],
+		decidedValue[Exists[{Typed[k, NonNegativeIntegers]}, 5 <= k && k <= 2 && k == k]],
+		TimeConstrained[decidedValue[Exists[{Typed[k, NonNegativeIntegers]}, 1000000 <= k && k <= 1000003 && k == 1000002]], 60, $TimedOut],
+		TimeConstrained[decidedValue[ForAll[{Typed[d, Integers]}, Implies[1000000 <= d && d <= 1000003, d != 999999]]], 60, $TimedOut]
+	},
+	{True, False, True, False, True, False, True, False, True, True},
+	TestID -> "Statements-over-a-range-of-integers-and-far-ranges-are-decided-by-the-width"
+]

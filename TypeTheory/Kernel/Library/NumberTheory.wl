@@ -72,6 +72,14 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	CarmichaelLambda CarmichaelLambda[n], the exponent of the units modulo n, by Carmichael's theorem the LCM over the
 	                prime powers p^e that divide n of "unitExponentOfPrimePower"[p, e], p^(e - 1) (p - 1), and 2^(e - 2)
 	                for 2^e with e >= 3; Wolfram's at every natural number, 0 at 0
+	ranges          the decisions of the statements TypeTheoryFormalize reads AllTrue, AnyTrue and NoneTrue over
+	                Range[l, m] as, ForAll[k, l <= k && k <= m \[Implies] property[k]] and Exists[k, l <= k && k <= m &&
+	                property[k]]: instances over the natural numbers, "rangeForAllDecidable" and "rangeExistsDecidable",
+	                and over the integers, "integerRangeForAllDecidable" and "integerRangeExistsDecidable", each the
+	                decision of property[l + j] for the natural numbers j up to the width of the range, m - l + 1 steps
+	                of "boundedForAllDecidable" or "boundedExistsDecidable", carried to the range by "rangeIndex" and
+	                "rangeElement", "integerRangeIndex" and "integerRangeElement"; each takes the decision of the
+	                property at every k, which the instance search finds under the binder of k
 
 The theorems the provers use, by tactic scripts:
 
@@ -611,11 +619,50 @@ $numberTheoryDeclarations = {
 			Decidable[Exists[{Typed[k, NonNegativeIntegers]}, k < m && property[k]]]
 		]
 	]],
+	(* The natural numbers k with l <= k <= m are l + j for the j up to the width of the range, Subtract[m, l]: a k in
+	   the range is l + j with j at most the width, k and m being l + j and k + i, so that m - l is j + i, and the range
+	   is not empty; and where it is not, each l + j with j at most the width is in it. The width is in each conclusion,
+	   so that the provers try neither at a goal that is any order. *)
+	numberTheoryTheorem["rangeIndex",
+		ForAll[{Typed[l, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Implies[l <= k && k <= m,
+			l <= m && Exists[{Typed[j, NonNegativeIntegers]}, j <= Subtract[m, l] && k == l + j]
+		]],
+		{
+			"Introduce"[l, m, k, within],
+			"Have"[lower, l <= k], "Exact"["andEliminationLeft"[within]],
+			"Have"[upper, k <= m], "Exact"["andEliminationRight"[within]],
+			"Cases"["lessEqualWitness"[l, k, lower]], "Introduce"[j, below],
+			"Cases"["lessEqualWitness"[k, m, upper]], "Introduce"[i, above],
+			"Have"[relation, m + 0 == (j + i) + l], "LinearArithmetic",
+			"Have"[width, Subtract[m, l] == Subtract[j + i, 0]], "Exact"["subtractionOfRelation"[m, l, j + i, 0, relation]],
+			"Have"[bounded, j <= Subtract[m, l]], "Rewrite"[width], "Change"[j <= j + i], "LinearArithmetic",
+			"Have"[nonempty, l <= m], "LinearArithmetic",
+			"Exact"["andIntroduction"[nonempty, "existsIntroduction"[j, "andIntroduction"[bounded, below]]]]
+		}
+	],
+	numberTheoryTheorem["rangeElement",
+		ForAll[{Typed[l, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[j, NonNegativeIntegers]}, Implies[l <= m, Implies[j <= Subtract[m, l],
+			l <= l + j && l + j <= m
+		]]],
+		{
+			"Introduce"[l, m, j, nonempty, bounded],
+			"Cases"["lessEqualWitness"[l, m, nonempty]], "Introduce"[n, whole],
+			"Have"[relation, m + 0 == n + l], "LinearArithmetic",
+			"Have"[width, Subtract[m, l] == Subtract[n, 0]], "Exact"["subtractionOfRelation"[m, l, n, 0, relation]],
+			"Rewrite"[width, "At" -> bounded],
+			"Have"[within, j <= n], "Exact"[bounded],
+			"Have"[first, l <= l + j], "LinearArithmetic",
+			"Have"[second, l + j <= m], "LinearArithmetic",
+			"Exact"["andIntroduction"[first, second]]
+		}
+	],
 	(* The statements over a range that TypeTheoryFormalize reads AllTrue and AnyTrue over Range[l, m] as,
 	   ForAll[k, l <= k && k <= m \[Implies] property[k]] and Exists[k, l <= k && k <= m && property[k]], are decidable
-	   where the property is of each number: instances, so that Decide computes them, from the decisions below m + 1 of
-	   l <= k \[Implies] property[k] and of l <= k && property[k]. The search finds the decision of the property under
-	   the binder of k, so that a property with quantifiers over ranges of its own is decided too. *)
+	   where the property is of each number: instances, so that Decide computes them, by the decision of l <= m, true of
+	   the ForAll and false of the Exists where the range is empty, and otherwise by the decision of property[l + j] for
+	   the j up to the width, "boundedForAllDecidable" and "boundedExistsDecidable", in m - l + 1 steps, which
+	   "rangeIndex" and "rangeElement" carry to the range. The search finds the decision of the property under the
+	   binder of k, so that a property with quantifiers over ranges of its own is decided too. *)
 	TypeTheoryDefinition["rangeForAllDecidable", Typed[
 		Function[
 			{
@@ -623,23 +670,42 @@ $numberTheoryDeclarations = {
 				Annotation[Typed[decision, ForAll[{Typed[k, NonNegativeIntegers]}, Decidable[property[k]]]], "InstanceImplicit"]
 			},
 			InductiveRecursor[Decidable][
-				Function[
-					{Typed[t, Decidable[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < m + 1, Implies[l <= k, property[k]]]]]]},
-					Decidable[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[l <= k && k <= m, property[k]]]]
-				],
-				Function[{Typed[h, Not[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < m + 1, Implies[l <= k, property[k]]]]]]}, "decidableFalse"[
-					Function[{Typed[all, ForAll[{Typed[k, NonNegativeIntegers]}, Implies[l <= k && k <= m, property[k]]]]}, h[
-						Function[{Typed[k, NonNegativeIntegers], Typed[below, k < m + 1], Typed[lower, l <= k]}, all[k, "andIntroduction"[lower, "lessEqualPredecessor"[below]]]]
-					]]
+				Function[{Typed[t, Decidable[l <= m]]}, Decidable[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[l <= k && k <= m, property[k]]]]],
+				Function[{Typed[empty, Not[l <= m]]}, "decidableTrue"[
+					Function[{Typed[k, NonNegativeIntegers], Typed[within, l <= k && k <= m]}, Construct["falseElimination", property[k], empty["andEliminationLeft"["rangeIndex"[l, m, k, within]]]]]
 				]],
-				Function[{Typed[h, ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < m + 1, Implies[l <= k, property[k]]]]]}, "decidableTrue"[
-					Function[{Typed[k, NonNegativeIntegers], Typed[within, l <= k && k <= m]}, h[k, "lessEqualSuccessor"["andEliminationRight"[within]], "andEliminationLeft"[within]]]
+				Function[{Typed[nonempty, l <= m]}, InductiveRecursor[Decidable][
+					Function[
+						{Typed[t, Decidable[ForAll[{Typed[j, NonNegativeIntegers]}, Implies[j < Subtract[m, l] + 1, property[l + j]]]]]},
+						Decidable[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[l <= k && k <= m, property[k]]]]
+					],
+					Function[{Typed[h, Not[ForAll[{Typed[j, NonNegativeIntegers]}, Implies[j < Subtract[m, l] + 1, property[l + j]]]]]}, "decidableFalse"[
+						Function[{Typed[all, ForAll[{Typed[k, NonNegativeIntegers]}, Implies[l <= k && k <= m, property[k]]]]}, h[
+							Function[{Typed[j, NonNegativeIntegers], Typed[below, j < Subtract[m, l] + 1]}, all[l + j, "rangeElement"[l, m, j, nonempty, "lessEqualPredecessor"[below]]]]
+						]]
+					]],
+					Function[{Typed[h, ForAll[{Typed[j, NonNegativeIntegers]}, Implies[j < Subtract[m, l] + 1, property[l + j]]]]}, "decidableTrue"[
+						Function[{Typed[k, NonNegativeIntegers], Typed[within, l <= k && k <= m]}, InductiveRecursor[Exists][
+							Function[{Typed[w, Exists[{Typed[j, NonNegativeIntegers]}, j <= Subtract[m, l] && k == l + j]]}, property[k]],
+							Function[{Typed[j, NonNegativeIntegers], Typed[r, j <= Subtract[m, l] && k == l + j]}, Construct[
+								"equalitySubstitution",
+								NonNegativeIntegers,
+								property,
+								l + j,
+								k,
+								"equalitySymmetry"["andEliminationRight"[r]],
+								h[j, "lessEqualSuccessor"["andEliminationLeft"[r]]]
+							]],
+							"andEliminationRight"["rangeIndex"[l, m, k, within]]
+						]]
+					]],
+					"boundedForAllDecidable"[
+						Function[{Typed[j, NonNegativeIntegers]}, property[l + j]],
+						Function[{Typed[j, NonNegativeIntegers]}, decision[l + j]],
+						Subtract[m, l] + 1
+					]
 				]],
-				"boundedForAllDecidable"[
-					Function[{Typed[k, NonNegativeIntegers]}, Implies[l <= k, property[k]]],
-					Function[{Typed[k, NonNegativeIntegers]}, Construct["impliesDecidable", l <= k, property[k], "lessEqualDecidable"[l, k], decision[k]]],
-					m + 1
-				]
+				"lessEqualDecidable"[l, m]
 			]
 		],
 		ForAll[
@@ -658,33 +724,50 @@ $numberTheoryDeclarations = {
 				Annotation[Typed[decision, ForAll[{Typed[k, NonNegativeIntegers]}, Decidable[property[k]]]], "InstanceImplicit"]
 			},
 			InductiveRecursor[Decidable][
-				Function[
-					{Typed[t, Decidable[Exists[{Typed[k, NonNegativeIntegers]}, k < m + 1 && (l <= k && property[k])]]]},
-					Decidable[Exists[{Typed[k, NonNegativeIntegers]}, l <= k && k <= m && property[k]]]
-				],
-				Function[{Typed[h, Not[Exists[{Typed[k, NonNegativeIntegers]}, k < m + 1 && (l <= k && property[k])]]]}, "decidableFalse"[
+				Function[{Typed[t, Decidable[l <= m]]}, Decidable[Exists[{Typed[k, NonNegativeIntegers]}, l <= k && k <= m && property[k]]]],
+				Function[{Typed[empty, Not[l <= m]]}, "decidableFalse"[
 					Function[{Typed[found, Exists[{Typed[k, NonNegativeIntegers]}, l <= k && k <= m && property[k]]]}, InductiveRecursor[Exists][
 						Function[{Typed[w, Exists[{Typed[k, NonNegativeIntegers]}, l <= k && k <= m && property[k]]]}, False],
-						Function[{Typed[k, NonNegativeIntegers], Typed[r, l <= k && k <= m && property[k]]}, h["existsIntroduction"[k, "andIntroduction"[
-							"lessEqualSuccessor"["andEliminationLeft"["andEliminationRight"[r]]],
-							"andIntroduction"["andEliminationLeft"[r], "andEliminationRight"["andEliminationRight"[r]]]
-						]]]],
+						Function[{Typed[k, NonNegativeIntegers], Typed[r, l <= k && k <= m && property[k]]},
+							empty["andEliminationLeft"["rangeIndex"[l, m, k, "andIntroduction"["andEliminationLeft"[r], "andEliminationLeft"["andEliminationRight"[r]]]]]]
+						],
 						found
 					]]
 				]],
-				Function[{Typed[h, Exists[{Typed[k, NonNegativeIntegers]}, k < m + 1 && (l <= k && property[k])]]}, "decidableTrue"[InductiveRecursor[Exists][
-					Function[{Typed[w, Exists[{Typed[k, NonNegativeIntegers]}, k < m + 1 && (l <= k && property[k])]]}, Exists[{Typed[k, NonNegativeIntegers]}, l <= k && k <= m && property[k]]],
-					Function[{Typed[k, NonNegativeIntegers], Typed[r, k < m + 1 && (l <= k && property[k])]}, "existsIntroduction"[k, "andIntroduction"[
-						"andEliminationLeft"["andEliminationRight"[r]],
-						"andIntroduction"["lessEqualPredecessor"["andEliminationLeft"[r]], "andEliminationRight"["andEliminationRight"[r]]]
+				Function[{Typed[nonempty, l <= m]}, InductiveRecursor[Decidable][
+					Function[
+						{Typed[t, Decidable[Exists[{Typed[j, NonNegativeIntegers]}, j < Subtract[m, l] + 1 && property[l + j]]]]},
+						Decidable[Exists[{Typed[k, NonNegativeIntegers]}, l <= k && k <= m && property[k]]]
+					],
+					Function[{Typed[h, Not[Exists[{Typed[j, NonNegativeIntegers]}, j < Subtract[m, l] + 1 && property[l + j]]]]}, "decidableFalse"[
+						Function[{Typed[found, Exists[{Typed[k, NonNegativeIntegers]}, l <= k && k <= m && property[k]]]}, InductiveRecursor[Exists][
+							Function[{Typed[w, Exists[{Typed[k, NonNegativeIntegers]}, l <= k && k <= m && property[k]]]}, False],
+							Function[{Typed[k, NonNegativeIntegers], Typed[r, l <= k && k <= m && property[k]]}, InductiveRecursor[Exists][
+								Function[{Typed[w, Exists[{Typed[j, NonNegativeIntegers]}, j <= Subtract[m, l] && k == l + j]]}, False],
+								Function[{Typed[j, NonNegativeIntegers], Typed[s, j <= Subtract[m, l] && k == l + j]}, h["existsIntroduction"[j, "andIntroduction"[
+									"lessEqualSuccessor"["andEliminationLeft"[s]],
+									Construct["equalitySubstitution", NonNegativeIntegers, property, k, l + j, "andEliminationRight"[s], "andEliminationRight"["andEliminationRight"[r]]]
+								]]]],
+								"andEliminationRight"["rangeIndex"[l, m, k, "andIntroduction"["andEliminationLeft"[r], "andEliminationLeft"["andEliminationRight"[r]]]]]
+							]],
+							found
+						]]
+					]],
+					Function[{Typed[h, Exists[{Typed[j, NonNegativeIntegers]}, j < Subtract[m, l] + 1 && property[l + j]]]}, "decidableTrue"[InductiveRecursor[Exists][
+						Function[{Typed[w, Exists[{Typed[j, NonNegativeIntegers]}, j < Subtract[m, l] + 1 && property[l + j]]]}, Exists[{Typed[k, NonNegativeIntegers]}, l <= k && k <= m && property[k]]],
+						Function[{Typed[j, NonNegativeIntegers], Typed[r, j < Subtract[m, l] + 1 && property[l + j]]}, "existsIntroduction"[l + j, "andIntroduction"[
+							"andEliminationLeft"["rangeElement"[l, m, j, nonempty, "lessEqualPredecessor"["andEliminationLeft"[r]]]],
+							"andIntroduction"["andEliminationRight"["rangeElement"[l, m, j, nonempty, "lessEqualPredecessor"["andEliminationLeft"[r]]]], "andEliminationRight"[r]]
+						]]],
+						h
 					]]],
-					h
-				]]],
-				"boundedExistsDecidable"[
-					Function[{Typed[k, NonNegativeIntegers]}, l <= k && property[k]],
-					Function[{Typed[k, NonNegativeIntegers]}, Construct["andDecidable", l <= k, property[k], "lessEqualDecidable"[l, k], decision[k]]],
-					m + 1
-				]
+					"boundedExistsDecidable"[
+						Function[{Typed[j, NonNegativeIntegers]}, property[l + j]],
+						Function[{Typed[j, NonNegativeIntegers]}, decision[l + j]],
+						Subtract[m, l] + 1
+					]
+				]],
+				"lessEqualDecidable"[l, m]
 			]
 		],
 		ForAll[
@@ -1455,6 +1538,167 @@ $numberTheoryDeclarations = {
 			"Exact"["existsIntroduction"[k, d]]
 		}
 	],
+	(* The integers d with l <= d <= m are l + i for the natural numbers i up to the width of the range, the natural part
+	   of m - l, "integerNormalPair"[m - l][[1]], which computes: a d in the range is l + i with i at most the width, l + j
+	   and m being d plus natural numbers, so that m - l is the natural number i + j, and the range is not empty; and
+	   where it is not, each l + i with i at most the width is in it. The width is in each conclusion, so that the
+	   provers try neither at a goal that is any order. *)
+	numberTheoryTheorem["integerRangeIndex",
+		ForAll[{Typed[l, Integers], Typed[m, Integers], Typed[d, Integers]}, Implies[l <= d && d <= m,
+			l <= m && Exists[{Typed[i, NonNegativeIntegers]}, i <= "integerNormalPair"[m - l][[1]] && d == l + "integerOfNatural"[i]]
+		]],
+		{
+			"Introduce"[l, m, d, within],
+			"Have"[lower, l <= d], "Exact"["andEliminationLeft"[within]],
+			"Have"[upper, d <= m], "Exact"["andEliminationRight"[within]],
+			"Cases"[lower], "Introduce"[i, below], "Cases"[upper], "Introduce"[j, above],
+			"Have"[sum, "integerOfNatural"[i + j] == "integerOfNatural"[i] + "integerOfNatural"[j]], "Exact"["integerOfNaturalAddition"[i, j]],
+			"Have"[difference, m - l == "integerOfNatural"[i + j]], "PolynomialReduce",
+			"Have"[width, "integerNormalPair"[m - l][[1]] == i + j], "Rewrite"[difference], "Reflexivity",
+			"Have"[whole, m == l + "integerOfNatural"[i + j]], "PolynomialReduce",
+			"Have"[bounded, i <= "integerNormalPair"[m - l][[1]]], "Rewrite"[width], "LinearArithmetic",
+			"Exact"["andIntroduction"["existsIntroduction"[i + j, whole], "existsIntroduction"[i, "andIntroduction"[bounded, below]]]]
+		}
+	],
+	numberTheoryTheorem["integerRangeElement",
+		ForAll[{Typed[l, Integers], Typed[m, Integers], Typed[i, NonNegativeIntegers]}, Implies[l <= m, Implies[i <= "integerNormalPair"[m - l][[1]],
+			l <= l + "integerOfNatural"[i] && l + "integerOfNatural"[i] <= m
+		]]],
+		{
+			"Introduce"[l, m, i, nonempty, bounded],
+			"Cases"[nonempty], "Introduce"[n, whole],
+			"Have"[difference, m - l == "integerOfNatural"[n]], "PolynomialReduce",
+			"Have"[width, "integerNormalPair"[m - l][[1]] == n], "Rewrite"[difference], "Reflexivity",
+			"Rewrite"[width, "At" -> bounded],
+			"Cases"["lessEqualWitness"[i, n, bounded]], "Introduce"[k, split],
+			"Have"[sum, "integerOfNatural"[i + k] == "integerOfNatural"[i] + "integerOfNatural"[k]], "Exact"["integerOfNaturalAddition"[i, k]],
+			"Have"[parts, "integerOfNatural"[n] == "integerOfNatural"[i] + "integerOfNatural"[k]], "Rewrite"[split], "Exact"[sum],
+			"Have"[top, m == (l + "integerOfNatural"[i]) + "integerOfNatural"[k]], "PolynomialReduce",
+			"Have"[same, l + "integerOfNatural"[i] == l + "integerOfNatural"[i]], "Reflexivity",
+			"Exact"["andIntroduction"["existsIntroduction"[i, same], "existsIntroduction"[k, top]]]
+		}
+	],
+	(* The statements over a range of integers that TypeTheoryFormalize reads, ForAll[d, l <= d && d <= m \[Implies]
+	   property[d]] and Exists[d, l <= d && d <= m && property[d]], are decidable where the property is at each integer:
+	   instances, by the decision of l <= m, true of the ForAll and false of the Exists where the range is empty, and
+	   otherwise by the decision over the natural numbers i up to the width of property[l + i], "boundedForAllDecidable"
+	   and "boundedExistsDecidable", which "integerRangeIndex" and "integerRangeElement" carry to the integers *)
+	TypeTheoryDefinition["integerRangeForAllDecidable", Typed[
+		Function[
+			{
+				TypedImplicit[property, Integers -> TypeUniverse[0]], Typed[l, Integers], Typed[m, Integers],
+				Annotation[Typed[decision, ForAll[{Typed[d, Integers]}, Decidable[property[d]]]], "InstanceImplicit"]
+			},
+			InductiveRecursor[Decidable][
+				Function[{Typed[t, Decidable[l <= m]]}, Decidable[ForAll[{Typed[d, Integers]}, Implies[l <= d && d <= m, property[d]]]]],
+				Function[{Typed[empty, Not[l <= m]]}, "decidableTrue"[
+					Function[{Typed[d, Integers], Typed[within, l <= d && d <= m]}, Construct["falseElimination", property[d], empty["andEliminationLeft"["integerRangeIndex"[l, m, d, within]]]]]
+				]],
+				Function[{Typed[nonempty, l <= m]}, InductiveRecursor[Decidable][
+					Function[
+						{Typed[t, Decidable[ForAll[{Typed[i, NonNegativeIntegers]}, Implies[i < "integerNormalPair"[m - l][[1]] + 1, property[l + "integerOfNatural"[i]]]]]]},
+						Decidable[ForAll[{Typed[d, Integers]}, Implies[l <= d && d <= m, property[d]]]]
+					],
+					Function[{Typed[h, Not[ForAll[{Typed[i, NonNegativeIntegers]}, Implies[i < "integerNormalPair"[m - l][[1]] + 1, property[l + "integerOfNatural"[i]]]]]]}, "decidableFalse"[
+						Function[{Typed[all, ForAll[{Typed[d, Integers]}, Implies[l <= d && d <= m, property[d]]]]}, h[
+							Function[{Typed[i, NonNegativeIntegers], Typed[below, i < "integerNormalPair"[m - l][[1]] + 1]},
+								all[l + "integerOfNatural"[i], "integerRangeElement"[l, m, i, nonempty, "lessEqualPredecessor"[below]]]
+							]
+						]]
+					]],
+					Function[{Typed[h, ForAll[{Typed[i, NonNegativeIntegers]}, Implies[i < "integerNormalPair"[m - l][[1]] + 1, property[l + "integerOfNatural"[i]]]]]}, "decidableTrue"[
+						Function[{Typed[d, Integers], Typed[within, l <= d && d <= m]}, InductiveRecursor[Exists][
+							Function[{Typed[w, Exists[{Typed[i, NonNegativeIntegers]}, i <= "integerNormalPair"[m - l][[1]] && d == l + "integerOfNatural"[i]]]}, property[d]],
+							Function[{Typed[i, NonNegativeIntegers], Typed[r, i <= "integerNormalPair"[m - l][[1]] && d == l + "integerOfNatural"[i]]}, Construct[
+								"equalitySubstitution",
+								Integers,
+								property,
+								l + "integerOfNatural"[i],
+								d,
+								"equalitySymmetry"["andEliminationRight"[r]],
+								h[i, "lessEqualSuccessor"["andEliminationLeft"[r]]]
+							]],
+							"andEliminationRight"["integerRangeIndex"[l, m, d, within]]
+						]]
+					]],
+					"boundedForAllDecidable"[
+						Function[{Typed[i, NonNegativeIntegers]}, property[l + "integerOfNatural"[i]]],
+						Function[{Typed[i, NonNegativeIntegers]}, decision[l + "integerOfNatural"[i]]],
+						"integerNormalPair"[m - l][[1]] + 1
+					]
+				]],
+				"integerLessEqualDecidable"[l, m]
+			]
+		],
+		ForAll[
+			{
+				TypedImplicit[property, Integers -> TypeUniverse[0]], Typed[l, Integers], Typed[m, Integers],
+				Annotation[Typed[decision, ForAll[{Typed[d, Integers]}, Decidable[property[d]]]], "InstanceImplicit"]
+			},
+			Decidable[ForAll[{Typed[d, Integers]}, Implies[l <= d && d <= m, property[d]]]]
+		]
+	], "Instance" -> True],
+	TypeTheoryDefinition["integerRangeExistsDecidable", Typed[
+		Function[
+			{
+				TypedImplicit[property, Integers -> TypeUniverse[0]], Typed[l, Integers], Typed[m, Integers],
+				Annotation[Typed[decision, ForAll[{Typed[d, Integers]}, Decidable[property[d]]]], "InstanceImplicit"]
+			},
+			InductiveRecursor[Decidable][
+				Function[{Typed[t, Decidable[l <= m]]}, Decidable[Exists[{Typed[d, Integers]}, l <= d && d <= m && property[d]]]],
+				Function[{Typed[empty, Not[l <= m]]}, "decidableFalse"[
+					Function[{Typed[found, Exists[{Typed[d, Integers]}, l <= d && d <= m && property[d]]]}, InductiveRecursor[Exists][
+						Function[{Typed[w, Exists[{Typed[d, Integers]}, l <= d && d <= m && property[d]]]}, False],
+						Function[{Typed[d, Integers], Typed[r, l <= d && d <= m && property[d]]},
+							empty["andEliminationLeft"["integerRangeIndex"[l, m, d, "andIntroduction"["andEliminationLeft"[r], "andEliminationLeft"["andEliminationRight"[r]]]]]]
+						],
+						found
+					]]
+				]],
+				Function[{Typed[nonempty, l <= m]}, InductiveRecursor[Decidable][
+					Function[
+						{Typed[t, Decidable[Exists[{Typed[i, NonNegativeIntegers]}, i < "integerNormalPair"[m - l][[1]] + 1 && property[l + "integerOfNatural"[i]]]]]},
+						Decidable[Exists[{Typed[d, Integers]}, l <= d && d <= m && property[d]]]
+					],
+					Function[{Typed[h, Not[Exists[{Typed[i, NonNegativeIntegers]}, i < "integerNormalPair"[m - l][[1]] + 1 && property[l + "integerOfNatural"[i]]]]]}, "decidableFalse"[
+						Function[{Typed[found, Exists[{Typed[d, Integers]}, l <= d && d <= m && property[d]]]}, InductiveRecursor[Exists][
+							Function[{Typed[w, Exists[{Typed[d, Integers]}, l <= d && d <= m && property[d]]]}, False],
+							Function[{Typed[d, Integers], Typed[r, l <= d && d <= m && property[d]]}, InductiveRecursor[Exists][
+								Function[{Typed[w, Exists[{Typed[i, NonNegativeIntegers]}, i <= "integerNormalPair"[m - l][[1]] && d == l + "integerOfNatural"[i]]]}, False],
+								Function[{Typed[i, NonNegativeIntegers], Typed[s, i <= "integerNormalPair"[m - l][[1]] && d == l + "integerOfNatural"[i]]}, h["existsIntroduction"[i, "andIntroduction"[
+									"lessEqualSuccessor"["andEliminationLeft"[s]],
+									Construct["equalitySubstitution", Integers, property, d, l + "integerOfNatural"[i], "andEliminationRight"[s], "andEliminationRight"["andEliminationRight"[r]]]
+								]]]],
+								"andEliminationRight"["integerRangeIndex"[l, m, d, "andIntroduction"["andEliminationLeft"[r], "andEliminationLeft"["andEliminationRight"[r]]]]]
+							]],
+							found
+						]]
+					]],
+					Function[{Typed[h, Exists[{Typed[i, NonNegativeIntegers]}, i < "integerNormalPair"[m - l][[1]] + 1 && property[l + "integerOfNatural"[i]]]]}, "decidableTrue"[InductiveRecursor[Exists][
+						Function[{Typed[w, Exists[{Typed[i, NonNegativeIntegers]}, i < "integerNormalPair"[m - l][[1]] + 1 && property[l + "integerOfNatural"[i]]]]}, Exists[{Typed[d, Integers]}, l <= d && d <= m && property[d]]],
+						Function[{Typed[i, NonNegativeIntegers], Typed[r, i < "integerNormalPair"[m - l][[1]] + 1 && property[l + "integerOfNatural"[i]]]}, "existsIntroduction"[l + "integerOfNatural"[i], "andIntroduction"[
+							"andEliminationLeft"["integerRangeElement"[l, m, i, nonempty, "lessEqualPredecessor"["andEliminationLeft"[r]]]],
+							"andIntroduction"["andEliminationRight"["integerRangeElement"[l, m, i, nonempty, "lessEqualPredecessor"["andEliminationLeft"[r]]]], "andEliminationRight"[r]]
+						]]],
+						h
+					]]],
+					"boundedExistsDecidable"[
+						Function[{Typed[i, NonNegativeIntegers]}, property[l + "integerOfNatural"[i]]],
+						Function[{Typed[i, NonNegativeIntegers]}, decision[l + "integerOfNatural"[i]]],
+						"integerNormalPair"[m - l][[1]] + 1
+					]
+				]],
+				"integerLessEqualDecidable"[l, m]
+			]
+		],
+		ForAll[
+			{
+				TypedImplicit[property, Integers -> TypeUniverse[0]], Typed[l, Integers], Typed[m, Integers],
+				Annotation[Typed[decision, ForAll[{Typed[d, Integers]}, Decidable[property[d]]]], "InstanceImplicit"]
+			},
+			Decidable[Exists[{Typed[d, Integers]}, l <= d && d <= m && property[d]]]
+		]
+	], "Instance" -> True],
 	(* no zero divisors: a product of natural numbers is 0 only where a factor is, the product of two successors being one;
 	   of integers, by their signs, each case a product of natural numbers cast *)
 	numberTheoryTheorem["productZero",

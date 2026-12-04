@@ -713,30 +713,42 @@ VerificationTest[
 	TestID -> "A-range-quantifier-inside-another's-predicate-reads-as-a-proposition-inside-the-other's"
 ]
 
-(* the readings of AllTrue, AnyTrue and NoneTrue over a Range of natural numbers are decided where their predicates
-   are, by the instances of TypeTheoryEnvironment["NumberTheory"] that decide a statement over a range, so that Decide
-   computes each as Wolfram does: a predicate named by its symbol, a quantifier inside another's predicate and a bound
-   that is the integer square root too *)
+(* the readings of AllTrue, AnyTrue and NoneTrue over a Range are decided where their predicates are, by the instances
+   of TypeTheoryEnvironment["NumberTheory"] that decide a statement over a range of natural numbers or of integers, so
+   that Decide computes each as Wolfram does: a predicate named by its symbol, a quantifier inside another's predicate,
+   a bound that is the integer square root, and trial division and the quadratic residues, whose variables are
+   integers; the arguments of each call are put into the held Decide *)
 VerificationTest[
-	Block[{squareDivisorQ, squareFreeUpToQ, noDivisorQ, twoSquaresBelowRootQ, numbers = TypeTheoryEnvironment["NumberTheory"]},
+	Block[{squareDivisorQ, squareFreeUpToQ, noDivisorQ, twoSquaresBelowRootQ, trialDivisionQ, quadraticResidueQ, numbers = TypeTheoryEnvironment["NumberTheory"]},
 		squareDivisorQ[n_Integer?NonNegative] := AnyTrue[Range[2, n], Function[d, Divisible[n, d^2]]];
 		squareFreeUpToQ[n_Integer?NonNegative] := AllTrue[Range[1, n], SquareFreeQ];
 		noDivisorQ[n_Integer?NonNegative] := NoneTrue[Range[2, n], Function[d, Divisible[n + 1, d]]];
 		twoSquaresBelowRootQ[n_Integer?NonNegative] := AnyTrue[Range[0, Floor[Sqrt[n]]], IntegerQ[Sqrt[n - #^2]] &];
+		trialDivisionQ[n_Integer] := n > 1 && AllTrue[Range[2, n - 1], Function[d, Mod[n, d] != 0]];
+		quadraticResidueQ[a_Integer?NonNegative, p_Integer?Positive] := AnyTrue[Range[0, p - 1], Function[x, Mod[x^2, p] == Mod[a, p]]];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
 			Map[
 				Function[entry, With[{function = First[entry]}, With[{environment = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[function, numbers]]},
 					Map[
-						Function[argument, First[NormalForm[TypeTheoryTerm[Decide[function[argument]], environment]]] === If[function[argument], "true", "false"]],
+						Function[arguments, Replace[arguments, {parts___} :>
+							First[NormalForm[TypeTheoryTerm[Decide[function[parts]], environment]]] === If[function[parts], "true", "false"]
+						]],
 						Last[entry]
 					]
 				]]],
-				{{squareDivisorQ, {6, 8, 12}}, {squareFreeUpToQ, {3, 4}}, {noDivisorQ, {4, 6, 8}}, {twoSquaresBelowRootQ, {3, 5, 13, 21}}}
+				{
+					{squareDivisorQ, {{6}, {8}, {12}}},
+					{squareFreeUpToQ, {{3}, {4}}},
+					{noDivisorQ, {{4}, {6}, {8}}},
+					{twoSquaresBelowRootQ, {{3}, {5}, {13}, {21}}},
+					{trialDivisionQ, {{-3}, {1}, {7}, {9}}},
+					{quadraticResidueQ, {{2, 7}, {3, 7}, {4, 11}}}
+				}
 			]
 		]
 	],
-	True | {{True, True, True}, {True, True}, {True, True, True}, {True, True, True, True}},
+	True | {{True, True, True}, {True, True}, {True, True, True}, {True, True, True, True}, {True, True, True, True}, {True, True, True}},
 	SameTest -> MatchQ,
 	TestID -> "AllTrue-AnyTrue-and-NoneTrue-readings-are-decided-in-NumberTheory"
 ]
