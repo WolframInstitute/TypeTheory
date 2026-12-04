@@ -110,6 +110,17 @@ theory. A proposition that eliminates only into propositions, as `Exists` with i
 and so is an inductive family such as `Acc`, indexed and recursive, where η with proof irrelevance would unroll
 the recursor without end. `Checking/TypeChecking.wlt` and `Checking/CompiledKernel.wlt` test the four cases.
 
+A structure, for this rule, for η and for the unit types, is a type of one constructor and no indices that is not
+recursive (`structureLikeQ`). Projections are taken out of more: any type of one constructor and no indices,
+recursive or not (`projectableQ`), such as Mathlib's `PSet`, whose `PSet.Type` projects the carrier. Each field is
+then definable by the recursor, whose minor premise gives the field and ignores the induction hypotheses, so a
+projection proves nothing the recursor does not, and a projection of the constructor applied to its parameters and
+fields is that field. η stays where it was: for a recursive type, that a variable `x` is the constructor applied to
+`x.1, …, x.n` is a theorem its recursor proves and no rule of reduction, so neither the rule above nor η for
+structures fires on one. The compiled kernel
+draws the same line: projections test the type's kind, its one constructor and its zero indices, while η, the unit
+types and the structure reduct of a recursor test the cell that marks a structure.
+
 A kernel failure is `Throw[Failure[tag, ...], $kernelFailureTag]`. Every exported function catches it
 with `catchKernelFailure`, so a user sees a `Failure` and never a message.
 

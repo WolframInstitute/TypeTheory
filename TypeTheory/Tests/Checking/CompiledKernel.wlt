@@ -1640,3 +1640,266 @@ VerificationTest[
 	{True, True, True, True},
 	TestID -> "Amortized-compaction-threshold-scales-with-scratch-room-and-rejects-forgeries"
 ]
+
+
+(* === projections out of recursive types (kernel item #65) === *)
+
+(* A projection is taken out of a type of one constructor and no indices, recursive or not: each field is definable by
+   the type's recursor, which ignores the induction hypotheses, so a projection proves nothing the recursor does not.
+   RecursiveSet has the shape of Mathlib's PSet, a carrier and a function from it to the type itself. Descent and Chain
+   are recursive propositions, Descent with a proof of itself, then a field that is data and a proof about it, and Chain
+   with proofs only, so that Chain eliminates into every universe. Out of a proof the kernels take no field past one
+   that is data where the fields after it depend on it, so Descent's proof of itself comes first. IndexedBox has one
+   constructor and an index, EitherDatum two constructors. Eta stays with the types that are not recursive, as FlatSet,
+   whose function goes to another type.
+
+   Surface syntax gives no projection of a recursive type, so each declaration is written with axioms in place of its
+   projections, elaborated, and the axioms replaced by the projections in its core terms. It is declared with the
+   checks deferred, as an import declares, and each kernel checks the environment on its own: TypeChecking.wl through
+   TypeTheoryCheck, and the compiled program called on the environment's input, with nothing after it. *)
+projectionScope[name_String] := Symbol["WolframInstitute`TypeTheory`PackageScope`" <> name]
+
+coreApplication = projectionScope["application"]
+
+coreProjection = projectionScope["projection"]
+
+projectionBase = TypeTheoryEnvironment[TypeTheoryEnvironment[], {
+	TypeTheoryAxiom["Datum", TypeUniverse[1]],
+	TypeTheoryAxiom["datum", "Datum"],
+	TypeTheoryAxiom["Holds", TypeSpecifier[{"Datum"} -> TypeUniverse[0]]],
+	TypeTheoryInductiveType[RecursiveSet, TypeUniverse[2], {RecursiveSetIntroduction -> ForAll[{Typed[a, TypeUniverse[1]], Typed[f, TypeSpecifier[{a} -> RecursiveSet]]}, RecursiveSet]}],
+	TypeTheoryInductiveType[FlatSet, TypeUniverse[2], {FlatSetIntroduction -> ForAll[{Typed[a, TypeUniverse[1]], Typed[f, TypeSpecifier[{a} -> "Datum"]]}, FlatSet]}],
+	TypeTheoryInductiveType[Descent, TypeUniverse[0], {DescentIntroduction -> ForAll[{Typed[next, Descent], Typed[d, "Datum"], Typed[h, "Holds"[d]]}, Descent]}],
+	TypeTheoryInductiveType[Chain, TypeUniverse[0], {ChainIntroduction -> ForAll[{Typed[h, "Holds"["datum"]], Typed[next, Chain]}, Chain]}],
+	TypeTheoryInductiveType[IndexedBox, ForAll[{Typed[d, "Datum"]}, TypeUniverse[1]], {IndexedBoxIntroduction -> ForAll[{Typed[d, "Datum"]}, IndexedBox["datum"]]}],
+	TypeTheoryInductiveType[EitherDatum, TypeUniverse[1], {EitherLeft -> ForAll[{Typed[d, "Datum"]}, EitherDatum], EitherRight -> ForAll[{Typed[d, "Datum"]}, EitherDatum]}],
+	TypeTheoryAxiom["pointSet", RecursiveSet],
+	TypeTheoryAxiom["SetFamily", TypeSpecifier[{RecursiveSet} -> TypeUniverse[1]]],
+	TypeTheoryAxiom["familyAt", ForAll[{Typed[s, RecursiveSet]}, "SetFamily"[s]]],
+	TypeTheoryAxiom["FlatFamily", TypeSpecifier[{FlatSet} -> TypeUniverse[1]]],
+	TypeTheoryAxiom["flatFamilyAt", ForAll[{Typed[s, FlatSet]}, "FlatFamily"[s]]],
+	TypeTheoryAxiom["DatumFamily", TypeSpecifier[{"Datum"} -> TypeUniverse[1]]],
+	TypeTheoryAxiom["datumFamilyAt", "DatumFamily"["datum"]],
+	(* the axioms that stand for projections *)
+	TypeTheoryAxiom["setCarrier", TypeSpecifier[{RecursiveSet} -> TypeUniverse[1]]],
+	TypeTheoryAxiom["setMembers", ForAll[{Typed[s, RecursiveSet]}, TypeSpecifier[{"setCarrier"[s]} -> RecursiveSet]]],
+	TypeTheoryAxiom["flatCarrier", TypeSpecifier[{FlatSet} -> TypeUniverse[1]]],
+	TypeTheoryAxiom["flatMembers", ForAll[{Typed[s, FlatSet]}, TypeSpecifier[{"flatCarrier"[s]} -> "Datum"]]],
+	TypeTheoryAxiom["descentDatum", TypeSpecifier[{Descent} -> "Datum"]],
+	TypeTheoryAxiom["descentHolds", ForAll[{Typed[e, Descent]}, "Holds"["descentDatum"[e]]]],
+	TypeTheoryAxiom["descentNext", Implies[Descent, Descent]],
+	TypeTheoryAxiom["chainHolds", Implies[Chain, "Holds"["datum"]]],
+	TypeTheoryAxiom["chainNext", Implies[Chain, Chain]],
+	TypeTheoryAxiom["boxDatum", ForAll[{Typed[d, "Datum"]}, TypeSpecifier[{IndexedBox[d]} -> "Datum"]]],
+	TypeTheoryAxiom["eitherDatum", TypeSpecifier[{EitherDatum} -> "Datum"]]
+}]
+
+(* {name, structure, index, count}: the axiom name applied to count arguments and then to a term stands for that
+   projection of the term *)
+projectionRule[{name_String, structure_, index_Integer, count_Integer}] := With[
+	{
+		head = Nest[Function[function, coreApplication[function, _]], constantReference[HoldComplete[name], {}], count],
+		application = coreApplication,
+		projection = coreProjection
+	},
+	HoldPattern[application[head, term_]] :> Construct[projection, HoldComplete[structure], index, term]
+]
+
+(* the core term of a closed surface term of projectionBase, with the axioms of rules replaced by their projections *)
+projectedCore[HoldComplete[term_], rules_List] := ReplaceAll[
+	First[projectionScope["elaborateClosedTerm"][projectionBase, HoldComplete[term], None, {}]],
+	projectionRule /@ rules
+]
+
+(* projectionBase with a definition or theorem of core terms, declared with the checks deferred *)
+projectionDeclared[kind_String, name_String, type_, value_] := Block[{WolframInstitute`TypeTheory`PackageScope`$deferKernelChecks = True},
+	projectionScope[Replace[kind, {"Definition" -> "declareDefinition", "Theorem" -> "declareTheorem"}]][projectionBase, HoldComplete[name], {}, type, value]
+]
+
+(* the verdict of the kernel of TypeChecking.wl and that of the compiled program alone *)
+projectionVerdicts[environment_] := With[{symbolic = First[TypeTheoryCheck[environment, Method -> "Symbolic"]]},
+	{
+		symbolic,
+		If[ available,
+			Replace[
+				compiledPrivate["compiledCheckWith"][compiledPrivate["compiledKernelFunction"][], compiledPrivate["environmentInput"][environment, 0, 0, 1], 1],
+				{_Success -> "EnvironmentChecked", failure_Failure :> First[failure], other_ :> {"NotRun", other}}
+			],
+			symbolic
+		]
+	}
+]
+
+recursiveSetValue = projectedCore[HoldComplete[RecursiveSetIntroduction["Datum", Function[{Typed[x, "Datum"]}, "pointSet"]]], {}]
+
+carrierFunction[index_Integer] := projectedCore[HoldComplete[Function[{Typed[s, RecursiveSet]}, "setCarrier"[s]]], {{"setCarrier", RecursiveSet, index, 0}}]
+
+carrierAt[index_Integer] := projectionDeclared["Definition", "carrierAt", projectedCore[HoldComplete[TypeSpecifier[{RecursiveSet} -> TypeUniverse[1]]], {}], carrierFunction[index]]
+
+(* the types are what they stand for: {parameters, indices, constructors, recursive} *)
+VerificationTest[
+	Map[
+		Function[name, With[{record = projectionScope["constantStatementRecord"][projectionBase, name]},
+			Append[Lookup[record, {"NumberOfParameters", "NumberOfIndices"}], Length[record["Constructors"]]] -> TrueQ[record["Recursive"]]
+		]],
+		HoldComplete /@ Unevaluated[{RecursiveSet, FlatSet, Descent, Chain, IndexedBox, EitherDatum}]
+	],
+	{{0, 0, 1} -> True, {0, 0, 1} -> False, {0, 0, 1} -> True, {0, 0, 1} -> True, {0, 1, 1} -> False, {0, 0, 2} -> False},
+	TestID -> "The-types-of-the-projection-tests-have-their-shapes"
+]
+
+VerificationTest[
+	projectionVerdicts /@ {
+		(* the carrier and the members of a RecursiveSet, the type of the members given by the carrier *)
+		carrierAt[0],
+		projectionDeclared[
+			"Definition",
+			"membersOf",
+			projectedCore[HoldComplete[ForAll[{Typed[s, RecursiveSet]}, TypeSpecifier[{"setCarrier"[s]} -> RecursiveSet]]], {{"setCarrier", RecursiveSet, 0, 0}}],
+			projectedCore[HoldComplete[Function[{Typed[s, RecursiveSet]}, "setMembers"[s]]], {{"setMembers", RecursiveSet, 1, 0}}]
+		],
+		(* each reduces on the constructor: the carrier of the set over Datum is Datum, also where the function that
+		   projects it is applied to the set, and the set's member at datum is pointSet *)
+		projectionDeclared["Definition", "carrierReduced", Construct[coreProjection, HoldComplete[RecursiveSet], 0, recursiveSetValue], constantReference[HoldComplete["datum"], {}]],
+		projectionDeclared["Definition", "carrierApplied", Construct[coreApplication, carrierFunction[0], recursiveSetValue], constantReference[HoldComplete["datum"], {}]],
+		projectionDeclared[
+			"Definition",
+			"memberReduced",
+			Construct[
+				coreApplication,
+				constantReference[HoldComplete["SetFamily"], {}],
+				Construct[coreApplication, Construct[coreProjection, HoldComplete[RecursiveSet], 1, recursiveSetValue], constantReference[HoldComplete["datum"], {}]]
+			],
+			projectedCore[HoldComplete["familyAt"["pointSet"]], {}]
+		],
+		(* proofs out of proofs of recursive propositions *)
+		projectionDeclared["Theorem", "descentNextOf", projectedCore[HoldComplete[Implies[Descent, Descent]], {}], projectedCore[HoldComplete[Function[{Typed[e, Descent]}, "descentNext"[e]]], {{"descentNext", Descent, 0, 0}}]],
+		projectionDeclared["Theorem", "chainHoldsOf", projectedCore[HoldComplete[Implies[Chain, "Holds"["datum"]]], {}], projectedCore[HoldComplete[Function[{Typed[c, Chain]}, "chainHolds"[c]]], {{"chainHolds", Chain, 0, 0}}]],
+		projectionDeclared["Theorem", "chainNextOf", projectedCore[HoldComplete[Implies[Chain, Chain]], {}], projectedCore[HoldComplete[Function[{Typed[c, Chain]}, "chainNext"[c]]], {{"chainNext", Chain, 1, 0}}]]
+	},
+	ConstantArray[{"EnvironmentChecked", "EnvironmentChecked"}, 8],
+	TestID -> "Both-kernels-type-and-reduce-projections-out-of-recursive-types"
+]
+
+VerificationTest[
+	projectionVerdicts /@ {
+		(* data, and a proof whose type depends on data, out of a proof of a recursive proposition *)
+		projectionDeclared["Definition", "descentDatumOf", projectedCore[HoldComplete[TypeSpecifier[{Descent} -> "Datum"]], {}], projectedCore[HoldComplete[Function[{Typed[e, Descent]}, "descentDatum"[e]]], {{"descentDatum", Descent, 1, 0}}]],
+		projectionDeclared["Theorem", "descentHoldsOf", projectedCore[HoldComplete[Implies[Descent, "Holds"["datum"]]], {}], projectedCore[HoldComplete[Function[{Typed[e, Descent]}, "descentHolds"[e]]], {{"descentHolds", Descent, 2, 0}}]],
+		(* an indexed type of one constructor, and a type of two *)
+		projectionDeclared[
+			"Definition",
+			"boxDatumOf",
+			projectedCore[HoldComplete[ForAll[{Typed[d, "Datum"]}, TypeSpecifier[{IndexedBox[d]} -> "Datum"]]], {}],
+			projectedCore[HoldComplete[Function[{Typed[d, "Datum"], Typed[b, IndexedBox[d]]}, "boxDatum"[d, b]]], {{"boxDatum", IndexedBox, 0, 1}}]
+		],
+		projectionDeclared["Definition", "eitherDatumOf", projectedCore[HoldComplete[TypeSpecifier[{EitherDatum} -> "Datum"]], {}], projectedCore[HoldComplete[Function[{Typed[x, EitherDatum]}, "eitherDatum"[x]]], {{"eitherDatum", EitherDatum, 0, 0}}]],
+		(* fields that RecursiveSet does not have *)
+		carrierAt[2],
+		carrierAt[7]
+	},
+	{
+		{"ProjectionFromProof", "ProjectionFromProof"},
+		{"ProjectionFromProof", "ProjectionFromProof"},
+		{"ProjectionType", "ProjectionType"},
+		{"ProjectionType", "ProjectionType"},
+		{"ProjectionIndex", "ProjectionIndex"},
+		{"ProjectionIndex", "ProjectionIndex"}
+	},
+	TestID -> "Both-kernels-refuse-projections-out-of-proofs-indexed-types-types-of-two-constructors-and-of-missing-fields"
+]
+
+(* A negative field index is no term: the kernel of TypeChecking.wl types projections of natural indices only, and
+   the compiled program refuses the row where it reads its input, before any check, even called without the guard
+   that comes before it (programStatus). The typing of a projection in the program refuses such an index again, and
+   one past the fields, as the test above shows of the indices 2 and 7. *)
+VerificationTest[
+	With[{environment = carrierAt[-1]},
+		{
+			First[TypeTheoryCheck[environment, Method -> "Symbolic"]],
+			If[available, programStatus[compiledPrivate["environmentInput"][environment, 0, 0, 1]], 12]
+		}
+	],
+	{"IllFormedTerm", 12},
+	TestID -> "A-negative-field-index-is-no-term-to-either-kernel"
+]
+
+(* the kernel of TypeChecking.wl reduces a projection of the constructor only to a field the constructor has: one of a
+   negative index or past the fields stays as it is, where the index -1 once reduced to the first field *)
+VerificationTest[
+	Map[
+		Function[index, With[{term = Construct[coreProjection, HoldComplete[RecursiveSet], index, recursiveSetValue]},
+			Replace[projectionScope["weakHeadNormalForm"][projectionBase, <||>, term], {term -> "unreduced"}]
+		]],
+		{-1, 0, 2, 7}
+	],
+	{"unreduced", constantReference[HoldComplete["Datum"], {}], "unreduced", "unreduced"},
+	TestID -> "A-projection-reduces-only-to-a-field-the-constructor-has"
+]
+
+(* Eta stays with the types that are not recursive, in both kernels: a recursor applied to a variable of FlatSet
+   reduces, and one applied to a variable of RecursiveSet or of Chain does not, though Chain eliminates into every
+   universe; the constructor applied to the projections of a variable is the variable for FlatSet, not for
+   RecursiveSet. *)
+VerificationTest[
+	projectionVerdicts /@ {
+		projectionDeclared[
+			"Definition",
+			"flatRecursor",
+			projectedCore[HoldComplete[ForAll[{Typed[s, FlatSet]}, "DatumFamily"[InductiveRecursor[FlatSet][
+				Function[{Typed[t, FlatSet]}, "Datum"],
+				Function[{Typed[a, TypeUniverse[1]], Typed[f, TypeSpecifier[{a} -> "Datum"]]}, "datum"],
+				s
+			]]]], {}],
+			projectedCore[HoldComplete[Function[{Typed[s, FlatSet]}, "datumFamilyAt"]], {}]
+		],
+		projectionDeclared[
+			"Definition",
+			"setRecursor",
+			projectedCore[HoldComplete[ForAll[{Typed[s, RecursiveSet]}, "DatumFamily"[InductiveRecursor[RecursiveSet][
+				Function[{Typed[t, RecursiveSet]}, "Datum"],
+				Function[{Typed[a, TypeUniverse[1]], Typed[f, TypeSpecifier[{a} -> RecursiveSet]], Typed[ih, TypeSpecifier[{a} -> "Datum"]]}, "datum"],
+				s
+			]]]], {}],
+			projectedCore[HoldComplete[Function[{Typed[s, RecursiveSet]}, "datumFamilyAt"]], {}]
+		],
+		projectionDeclared[
+			"Definition",
+			"chainRecursor",
+			projectedCore[HoldComplete[ForAll[{Typed[c, Chain]}, "DatumFamily"[InductiveRecursor[Chain][
+				Function[{Typed[t, Chain]}, "Datum"],
+				Function[{Typed[h, "Holds"["datum"]], Typed[next, Chain], Typed[ih, "Datum"]}, "datum"],
+				c
+			]]]], {}],
+			projectedCore[HoldComplete[Function[{Typed[c, Chain]}, "datumFamilyAt"]], {}]
+		],
+		projectionDeclared[
+			"Definition",
+			"flatEta",
+			projectedCore[HoldComplete[ForAll[{Typed[s, FlatSet]}, "FlatFamily"[FlatSetIntroduction["flatCarrier"[s], "flatMembers"[s]]]]], {{"flatCarrier", FlatSet, 0, 0}, {"flatMembers", FlatSet, 1, 0}}],
+			projectedCore[HoldComplete[Function[{Typed[s, FlatSet]}, "flatFamilyAt"[s]]], {}]
+		],
+		projectionDeclared[
+			"Definition",
+			"setEta",
+			projectedCore[HoldComplete[ForAll[{Typed[s, RecursiveSet]}, "SetFamily"[RecursiveSetIntroduction["setCarrier"[s], "setMembers"[s]]]]], {{"setCarrier", RecursiveSet, 0, 0}, {"setMembers", RecursiveSet, 1, 0}}],
+			projectedCore[HoldComplete[Function[{Typed[s, RecursiveSet]}, "familyAt"[s]]], {}]
+		]
+	},
+	{
+		{"EnvironmentChecked", "EnvironmentChecked"},
+		{"TypeMismatch", "TypeMismatch"},
+		{"TypeMismatch", "TypeMismatch"},
+		{"EnvironmentChecked", "EnvironmentChecked"},
+		{"TypeMismatch", "TypeMismatch"}
+	},
+	TestID -> "Eta-stays-with-the-types-that-are-not-recursive-in-both-kernels"
+]
+
+(* the projections widen what the kernel accepts and take back nothing it accepted, so saved environments of the
+   soundness epoch 1 read without a check as before *)
+VerificationTest[
+	WolframInstitute`TypeTheory`PackageScope`$soundnessEpoch,
+	1,
+	TestID -> "Projections-out-of-recursive-types-keep-the-soundness-epoch"
+]

@@ -1438,7 +1438,9 @@ $program = Hold[{
 		hw = arenaSpineHead[m, w];
 		If[arenaTagOf[m, hw] != tConst, Return[e]];
 		ctor = arenaF1Of[m, hw];
-		If[arenaConstCell[m, struct, cKind] != kInductive || arenaConstCell[m, struct, cC] != 1 || arenaFlatAt[m, arenaConstCell[m, struct, cD]] != ctor, Return[e]];
+		(* the one constructor of a type without indices, recursive or not, and a field it has (TypeChecking.wl, projectedField) *)
+		If[arenaConstCell[m, struct, cKind] != kInductive || arenaConstCell[m, struct, cC] != 1 || arenaConstCell[m, struct, cB] != 0 || arenaFlatAt[m, arenaConstCell[m, struct, cD]] != ctor, Return[e]];
+		If[idx < 0 || idx >= arenaConstCell[m, ctor, cD], Return[e]];
 		np = arenaConstCell[m, struct, cA];
 		nw = arenaSpineCount[m, w];
 		If[nw != np + arenaConstCell[m, ctor, cD], Return[e]];
@@ -1681,11 +1683,16 @@ $program = Hold[{
 		If[pt == 0, Return[0]];
 		pt = arenaWhnf[m, pt];
 		hd = arenaSpineHead[m, pt];
-		If[arenaTagOf[m, hd] != tConst || arenaF1Of[m, hd] != struct || arenaConstCell[m, struct, cKind] != kInductive || arenaConstCell[m, struct, cF] != 1, Return[arenaFail[m, eProjType]]];
+		(* a type of one constructor and no indices, recursive or not, applied to its parameters and nothing else, and a
+		   field the constructor has (TypeChecking.wl, projectableQ and projectionType); eta stays with cF, the types that
+		   are not recursive *)
+		If[arenaTagOf[m, hd] != tConst || arenaF1Of[m, hd] != struct || arenaConstCell[m, struct, cKind] != kInductive || arenaConstCell[m, struct, cC] != 1 || arenaConstCell[m, struct, cB] != 0, Return[arenaFail[m, eProjType]]];
 		np = arenaSpineCount[m, pt];
+		If[np != arenaConstCell[m, struct, cA], Return[arenaFail[m, eProjType]]];
+		ctor = arenaFlatAt[m, arenaConstCell[m, struct, cD]];
+		If[idx < 0 || idx >= arenaConstCell[m, ctor, cD], Return[arenaFail[m, eProjIndex]]];
 		sp = arenaPushSpine[m, pt, np];
 		If[sp < 0, Return[0]];
-		ctor = arenaFlatAt[m, arenaConstCell[m, struct, cD]];
 		ft = arenaInstUniv[m, arenaConstCell[m, ctor, cType], arenaConstCell[m, struct, cParams], arenaF2Of[m, hd]];
 		Do[
 			w = arenaWhnf[m, ft];

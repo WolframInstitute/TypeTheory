@@ -391,18 +391,36 @@ structureLikeQ[environment_, name_HoldComplete] := And[
 	]
 ]
 
+(* A projection is taken out of a type of one constructor and no indices, recursive or not: each field is definable by
+   its recursor, whose minor premise gives the field and ignores the induction hypotheses, so a projection proves
+   nothing the recursor does not. Eta, the unit types and the structure reduct of a recursor stay with structureLikeQ,
+   the types that are not recursive: eta for a recursive type would equate a variable with the constructor applied to
+   its projections, which its recursor does not give. *)
+projectableQ[environment_, name_HoldComplete] := And[
+	constantDeclaredQ[environment, name],
+	MatchQ[constantStatementRecord[environment, name], KeyValuePattern[{"Kind" -> "InductiveType", "Constructors" -> {_}, "NumberOfIndices" -> 0}]]
+]
+
 (* The type of field index of a term of a structure: the constructor's type with the structure's
    parameters and the earlier fields, as projections of the term, filled in. A proof of a proposition
    only yields proofs, nor a proof whose type depends on a field that is data: projecting data out of a
-   proof would contradict proof irrelevance. *)
+   proof would contradict proof irrelevance. The term's type is the structure applied to its parameters
+   and nothing else, and index is one of the constructor's fields. *)
 projectionType[environment_, context_, structure_, index_, structureTerm_] := Block[
 	{projectedType, projectedHead, projectedParameters, projectedRecord, projectedFieldsType, projectedFieldType, projectedFromProofQ},
 	projectedType = weakHeadNormalForm[environment, context, inferType[environment, context, structureTerm]];
 	{projectedHead, projectedParameters} = applicationSpine[projectedType];
-	If[ ! MatchQ[projectedHead, constantReference[structure, _]] || ! structureLikeQ[environment, structure],
+	If[ Or[
+			! MatchQ[projectedHead, constantReference[structure, _]],
+			! projectableQ[environment, structure],
+			Length[projectedParameters] =!= constantStatementRecord[environment, structure]["NumberOfParameters"]
+		],
 		kernelFailure["ProjectionType", "The type of `1` is not the structure `2`.", {displayCoreTerm[environment, context, structureTerm], HoldForm @@ structure}]
 	];
 	projectedRecord = constantStatementRecord[environment, structure];
+	If[ ! fieldIndexQ[environment, First[projectedRecord["Constructors"]], index],
+		kernelFailure["ProjectionIndex", "The structure `1` has no field `2`.", {HoldForm @@ structure, index + 1}]
+	];
 	projectedFieldsType = Fold[
 		Function[{type, value}, instantiateLeadingBinder[environment, context, type, value]],
 		instantiateUniverseParameters[constantStatementRecord[environment, First[projectedRecord["Constructors"]]]["Type"], projectedRecord["UniverseParameters"], Last[projectedHead]],
@@ -520,9 +538,11 @@ constructedFields[environment_, value_] := Replace[applicationSpine[value], {
 	_ -> None
 }]
 
+(* the constructor of a type that projections are taken out of (projectableQ), recursive or not: the projection that
+   the substitution replaces by its field is the one projectedField reduces *)
 constructorOfStructureQ[environment_, constructor_, count_Integer] := constantDeclaredQ[environment, constructor] && With[{record = constantStatementRecord[environment, constructor]}, And[
 	Lookup[record, "Kind"] === "Constructor",
-	structureLikeQ[environment, record["InductiveType"]],
+	projectableQ[environment, record["InductiveType"]],
 	count == record["NumberOfParameters"] + record["NumberOfFields"]
 ]]
 
@@ -657,17 +677,23 @@ matchPattern[environment_, context_, numberOfVariables_, universeParameters_, le
 unfoldDefinition[record_, levels_, arguments_] :=
 	makeApplication[instantiateUniverseParameters[record["Value"], record["UniverseParameters"], levels], arguments]
 
-(* a projection of the constructor applied to its parameters and fields is that field *)
+(* a projection of the constructor applied to its parameters and fields is that field: of the one constructor of a
+   type without indices, and a field it has; any other projection stays as it is *)
 reduceProjection[environment_, context_, term_, structure_, index_, structureTerm_, arguments_List] :=
 	projectedField[environment, term, index, arguments, constantStatementRecord[environment, structure], applicationSpine[weakHeadNormalForm[environment, context, structureTerm]]]
 
 projectedField[environment_, term_, index_, arguments_, record_, spine_] := Replace[spine, {
 	{constantReference[constructor_, _], constructorArguments_List} /; And[
 		record["Constructors"] === {constructor},
+		record["NumberOfIndices"] === 0,
+		fieldIndexQ[environment, constructor, index],
 		Length[constructorArguments] == record["NumberOfParameters"] + constantStatementRecord[environment, constructor]["NumberOfFields"]
 	] :> makeApplication[First @ Drop[constructorArguments, record["NumberOfParameters"] + index], arguments],
 	_ :> term
 }]
+
+(* whether index, counted from 0, is a field of the constructor *)
+fieldIndexQ[environment_, constructor_, index_] := IntegerQ[index] && 0 <= index < constantStatementRecord[environment, constructor]["NumberOfFields"]
 
 toConstructorForm[environment_, naturalLiteral[n_Integer]] := Replace[naturalNumberSettings[environment], {
 	settings_Association /; n == 0 :> constantReference[settings["Zero"], {}],
