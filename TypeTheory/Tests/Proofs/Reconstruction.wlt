@@ -198,6 +198,9 @@ reconstructionMultipleProposition[name_String] := WolframInstitute`TypeTheory`Pa
 (* the steps the calculus does not re-prove one by one: the clauses of the premises and of the Skolemized conjecture *)
 reconstructionMultipleLeaves = {"tv13", "tv20", "tv24", "tv34", "tv42", "tv44", "tv46", "tv48", "tv50"}
 
+(* the premises themselves, the three axioms and the Skolemized conjecture, whose clauses the tableau proves *)
+reconstructionMultiplePremises = {"tv2", "tv12", "tv19", "tv33"}
+
 (* the Skolem constants, the problem's functions, and the leaves as hypotheses *)
 reconstructionMultipleContext = With[
 	{naturals = WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[NonNegativeIntegers], {}]},
@@ -222,7 +225,7 @@ reconstructionMultipleContext = With[
 				<|"sk_X0" -> naturals, "sk_X1" -> naturals, "sk_X2" -> naturals, "mod" -> binary, "quotient" -> binary, "divisible" -> relation|>
 			]],
 			Association[Function[name, "reconstruction" <> name -> <|"Name" -> HoldComplete[name], "Type" -> reconstructionMultipleProposition[name], "Binder" -> "Explicit"|>] /@
-				reconstructionMultipleLeaves]
+				Join[reconstructionMultipleLeaves, reconstructionMultiplePremises]]
 		]
 	]
 ]
@@ -253,4 +256,34 @@ VerificationTest[
 	],
 	{WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[False], {}], True, {"Unproved", {"tv0"}}},
 	TestID -> "Reconstruction-RefutationOfDivisibleMultiple"
+]
+
+(* the refutation from the premises: each clausification, of an axiom with an equivalence under its quantifiers or of
+   the Skolemized conjecture's conjunction, proved by the tableau, and the proof of False the kernel checks; a
+   clausification forged to state the division identity's clause from the definition of divisible is refused *)
+VerificationTest[
+	With[{refutation = reconstructionMultipleRefutation[reconstructionMultiplePremises]},
+		{
+			refutation["Proposition"],
+			TrueQ[WolframInstitute`TypeTheory`PackageScope`catchKernelFailure[
+				WolframInstitute`TypeTheory`PackageScope`definitionallyEqualQ[
+					reconstructionPrelude,
+					reconstructionMultipleContext,
+					WolframInstitute`TypeTheory`PackageScope`inferType[reconstructionPrelude, reconstructionMultipleContext, refutation["Proof"]],
+					refutation["Proposition"]
+				]
+			]],
+			Replace[
+				WolframInstitute`TypeTheory`PackageScope`refutationProof[
+					reconstructionPrelude,
+					reconstructionMultipleTable,
+					Replace[reconstructionMultipleDerivation, record_Association /; record["Name"] === "tv13" :> Append[record, "Formula" -> reconstructionMultipleFormula["tv20"]], {1}],
+					Association[Function[name, name -> WolframInstitute`TypeTheory`PackageScope`freeVariable["reconstruction" <> name]] /@ reconstructionMultiplePremises]
+				],
+				Failure[tag_, information_] :> {tag, information["MessageParameters"]}
+			]
+		}
+	],
+	{WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[False], {}], True, {"Unproved", {"tv13"}}},
+	TestID -> "Reconstruction-RefutationFromPremises"
 ]

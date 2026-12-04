@@ -29,9 +29,16 @@ instantiation of a variable of ℕ by an integer that may be negative), gives No
 
 refutationProof composes the steps into the proof of False from the derivation's step $false: each step it depends
 on, in the derivation's order, an arithmetic lemma by its certificate, a trichotomy a < b || a == b || b < a by the
-antisymmetry of the negated comparisons, any other inference by derivationStepProof from its parents; the steps that
-the calculus does not re-prove one by one, the clauses of the premises and of the Skolemized negated conjecture, come
-with their proofs. Nothing here is trusted: the kernel checks every proof where it is used.
+antisymmetry of the negated comparisons, any other inference by derivationStepProof from its parents, and a step of
+one parent that is no clause, a clausification, by a tableau. The leaves come with their proofs: the premises and the
+Skolemized negated conjecture, whose Skolem constants are free variables.
+
+The tableau proves a clause from any first-order formula: the formula's universal variables take the terms under
+which its atoms are the clause's, found by unification, and the formula, with the negations of the clause's
+literals, is taken apart until every branch contradicts itself. Conjunctions and negated disjunctions give their
+parts, disjunctions their cases, implications, negated conjunctions and equivalences the cases of excluded middle, and
+existentials and negated universals a witness each, a fresh variable. Nothing here is trusted: the kernel checks every
+proof where it is used.
 *)
 
 
@@ -192,9 +199,15 @@ provedStep[environment_, table_, records_, record_Association, proved_Associatio
 stepProof[environment_, table_, _, record_, _] /; KeyExistsQ[record, "Certificate"] :=
 	certificateLemmaProof[environment, table, record["Formula"], record["Certificate"]]
 stepProof[environment_, table_, _, record_, _] /; Lookup[record, "Rule", None] === "trichotomy" := trichotomyProof[environment, table, record["Formula"]]
-stepProof[environment_, table_, records_, record_, proved_] /; Lookup[record, "Parents", {}] =!= {} := Replace[
-	derivationStepProof[environment, table, record["Formula"], Function[parent, {Lookup[Lookup[records, parent, <||>], "Formula", None], proved[parent]}] /@ record["Parents"]],
-	_Failure -> None
+stepProof[environment_, table_, records_, record_, proved_] /; Lookup[record, "Parents", {}] =!= {} := With[
+	{parents = Function[parent, {Lookup[Lookup[records, parent, <||>], "Formula", None], proved[parent]}] /@ record["Parents"]},
+	Replace[
+		Replace[derivationStepProof[environment, table, record["Formula"], parents], _Failure -> None],
+		None :> If[ MatchQ[parents, {_}],
+			Replace[catchKernelFailure[formulaClauseProof[environment, table, First[parents], record["Formula"]]], _Failure -> None],
+			None
+		]
+	]
 ]
 stepProof[___] := None
 
@@ -208,6 +221,238 @@ trichotomyProof[environment_, table_, formula_] := FirstCase[
 	],
 	None
 ]
+
+
+(* ::Subsection:: *)
+(*Formulas*)
+
+
+(* the clause formula, closed over its variables, from a parent that is any first-order formula with a proof of its
+   proposition, as a clausification gives it: the parent's universal variables take the terms under which its atoms
+   are the clause's, which unification finds with the clause's variables held fixed, and the tableau of the parent
+   and the negations of the clause's literals closes *)
+formulaClauseProof[environment_, table_, {parent_, proof_}, formula_] := Module[
+	{read, literals, binders, step, substitution, instances, ids},
+	read = readClause[table, formula];
+	literals = readProposition[environment, #] & /@ Last[read];
+	binders = Catenate[Cases[{parent}, {"ForAll" | "Exists", bound_List, _} :> bound, Infinity]];
+	step = <|"Table" -> table, "Sorts" -> Association[Rule @@@ First[read]], "Variables" -> First[read], "Open" -> Association[Rule @@@ binders]|>;
+	substitution = assignedSubstitution[
+		{1, #} & /@ formulaAtoms[parent],
+		formulaAtoms[formula] /. {"Variable", variable_String} :> {"Frozen", variable}
+	];
+	If[ substitution === None,
+		None,
+		instances = Association[Function[binder, First[binder] -> {readTerm[environment, derivationTerm[
+			table,
+			step["Sorts"],
+			instanceTerm[step, substitution, First[binder]],
+			derivationSort[table, Last[binder]]
+		]]}] /@ binders];
+		ids = Table[freshFreeVariable[], Length[literals]];
+		Replace[
+			formulaRefutation[
+				Join[
+					Catenate[MapThread[negatedConclusionFacts, {literals, freeVariable /@ ids}]],
+					{{readProposition[environment, thrownFailure[derivationFormula[table, parent]]], proof}}
+				],
+				instances
+			],
+			{
+				None -> None,
+				refutation_ :> closedClauseProof[environment, read, If[literals === {}, refutation, clauseByContradiction[literals, ids, refutation]]]
+			}
+		]
+	]
+]
+
+(* the atoms of a formula of the derivation, its predicates applied and its equations *)
+formulaAtoms[formula_] := Cases[{formula}, atom : {"Atom", _String, _List} | {"Equal", _, _} :> atom, Infinity]
+
+(* a proof of False from the formulas {proposition, proof}, closed core propositions, by a tableau: a literal is a fact
+   or contradicts one; a conjunction, a negated disjunction, a double negation, a negated implication and an
+   equivalence give their parts; an existential and a negated universal give a witness, a fresh variable; a universal
+   and a negated existential give their instances at the terms that instances gives their variable's name; a
+   disjunction, an implication and a negated conjunction give a case each, the last two by excluded middle; or None
+   where a case stays open *)
+formulaRefutation[formulas_List, instances_Association] := tableauRefutation[{}, formulas, instances]
+
+tableauRefutation[_, {}, _] := None
+tableauRefutation[facts_List, formulas_List, instances_] := With[
+	{index = First[Ordering[formulaRank[formulaShape[First[#]]] & /@ formulas, 1]]},
+	tableauStep[facts, First[Take[formulas, {index}]], Drop[formulas, {index}], instances]
+]
+
+(* the shape of a proposition, the rule of the tableau that takes it apart *)
+formulaShape[constantReference[HoldComplete[False], _]] := {"False"}
+formulaShape[constantReference[HoldComplete[True], _]] := {"True"}
+formulaShape[application[application[constantReference[HoldComplete[connective : And | Or | Equivalent], _], a_], b_]] := {SymbolName[connective], a, b}
+formulaShape[application[application[constantReference[HoldComplete[Exists], levels_], type_], predicate : lambdaAbstraction[_, _, _, _]]] :=
+	{"Exists", levels, type, predicate}
+formulaShape[dependentFunctionType[name_, domain_, body_, _]] := If[boundVariableOccursQ[body, 0], {"ForAll", name, domain, body}, {"Implies", domain, body}]
+formulaShape[application[constantReference[HoldComplete[Not], _], application[constantReference[HoldComplete[Not], _], positive_]]] := {"NotNot", positive}
+formulaShape[application[constantReference[HoldComplete[Not], _], inner_]] := Replace[formulaShape[inner], {
+	{"False"} -> {"True"},
+	{"True"} -> {"NotTrue"},
+	{connective : "And" | "Or" | "Equivalent" | "Implies", a_, b_} :> {"Not" <> connective, a, b},
+	{"Exists", levels_, type_, predicate_} :> {"NotExists", levels, type, predicate},
+	{"ForAll", name_, domain_, body_} :> {"NotForAll", name, domain, body},
+	_ -> {"Literal"}
+}]
+formulaShape[_] := {"Literal"}
+
+formulaRank[{"False" | "True" | "NotTrue" | "Literal", ___}] := 0
+formulaRank[{"And" | "NotOr" | "NotNot" | "NotImplies" | "Equivalent", ___}] := 1
+formulaRank[{"Exists" | "NotForAll", ___}] := 2
+formulaRank[{"ForAll" | "NotExists", ___}] := 3
+formulaRank[_] := 4
+
+tableauStep[facts_, {proposition_, proof_}, rest_, instances_] := With[{continue = tableauRefutation[facts, Join[#, rest], instances] &},
+	Replace[formulaShape[proposition], {
+		{"False"} :> proof,
+		{"True"} :> continue[{}],
+		{"NotTrue"} :> application[proof, constantReference[HoldComplete["trueIntroduction"], {}]],
+		{"Literal"} :> With[{aligned = alignedProposition[proposition, proof, First /@ facts]},
+			Replace[literalConflict[aligned, facts], None :> tableauRefutation[Join[facts, factVariants[aligned]], rest, instances]]
+		],
+		{"And", a_, b_} :> continue[{
+			{a, makeApplication[constantReference[HoldComplete["andEliminationLeft"], {}], {a, b, proof}]},
+			{b, makeApplication[constantReference[HoldComplete["andEliminationRight"], {}], {a, b, proof}]}
+		}],
+		{"NotOr", a_, b_} :> continue[{
+			{notProposition[a], Construct[lambdaAbstraction, HoldComplete["x"], a, Construct[application, proof, makeApplication[constantReference[HoldComplete["orIntroductionLeft"], {}], {a, b, boundVariable[0]}]], "Explicit"]},
+			{notProposition[b], Construct[lambdaAbstraction, HoldComplete["y"], b, Construct[application, proof, makeApplication[constantReference[HoldComplete["orIntroductionRight"], {}], {a, b, boundVariable[0]}]], "Explicit"]}
+		}],
+		{"NotNot", a_} :> continue[{{a, makeApplication[constantReference[HoldComplete["doubleNegationElimination"], {}], {a, proof}]}}],
+		{"NotImplies", a_, b_} :> continue[{
+			{a, makeApplication[constantReference[HoldComplete["doubleNegationElimination"], {}], {
+				a,
+				Construct[lambdaAbstraction, HoldComplete["n"], notProposition[a], Construct[application, proof, Construct[
+					lambdaAbstraction,
+					HoldComplete["x"],
+					a,
+					makeApplication[constantReference[HoldComplete["falseElimination"], {}], {b, application[boundVariable[1], boundVariable[0]]}],
+					"Explicit"
+				]], "Explicit"]
+			}]},
+			{notProposition[b], Construct[lambdaAbstraction, HoldComplete["y"], b, Construct[application, proof, Construct[lambdaAbstraction, HoldComplete["x"], a, boundVariable[1], "Explicit"]], "Explicit"]}
+		}],
+		{"Equivalent", a_, b_} :> continue[{
+			{impliesProposition[a, b], makeApplication[constantReference[HoldComplete["equivalentForward"], {}], {a, b, proof}]},
+			{impliesProposition[b, a], makeApplication[constantReference[HoldComplete["equivalentBackward"], {}], {a, b, proof}]}
+		}],
+		{"Exists", levels_, type_, predicate_} :> witnessRefutation[facts, rest, instances, proposition, proof, {levels, type, predicate}],
+		{"NotForAll", name_, domain_, body_} :> witnessRefutation[facts, rest, instances, proposition, proof, {name, domain, body}],
+		{"ForAll", binder_, _, body_} :> continue[Function[term, {instantiateBoundVariable[body, term], application[proof, term]}] /@ instanceTerms[instances, binder]],
+		{"NotExists", levels_, type_, predicate : lambdaAbstraction[binder_, _, body_, _]} :> continue[Function[term, With[{instance = instantiateBoundVariable[body, term]},
+			{
+				notProposition[instance],
+				Construct[lambdaAbstraction, HoldComplete["h"], instance, Construct[application, proof, makeApplication[
+					constantReference[HoldComplete["existsIntroduction"], levels],
+					{type, predicate, term, boundVariable[0]}
+				]], "Explicit"]
+			}
+		]] /@ instanceTerms[instances, binder]],
+		{"Or", a_, b_} :> tableauCases[a, b, proof, facts, rest, instances, {{a, #}} &, {{b, #}} &],
+		{"Implies", a_, b_} :> tableauCases[
+			a,
+			notProposition[a],
+			makeApplication[constantReference[HoldComplete["excludedMiddle"], {}], {a}],
+			facts,
+			rest,
+			instances,
+			{{a, #}, {b, application[proof, #]}} &,
+			{{notProposition[a], #}} &
+		],
+		{"NotAnd", a_, b_} :> tableauCases[
+			a,
+			notProposition[a],
+			makeApplication[constantReference[HoldComplete["excludedMiddle"], {}], {a}],
+			facts,
+			rest,
+			instances,
+			Function[x, {{a, x}, {notProposition[b], Construct[lambdaAbstraction, HoldComplete["y"], b, Construct[application, proof, makeApplication[
+				constantReference[HoldComplete["andIntroduction"], {}],
+				{a, b, x, boundVariable[0]}
+			]], "Explicit"]}}],
+			{{notProposition[a], #}} &
+		],
+		_ -> None
+	}]
+]
+
+(* the terms a universal's variable, its binder HoldComplete[name], takes: those instances gives its name, and a witness
+   that a name of instances stands for as {"Witness", name} *)
+instanceTerms[instances_, HoldComplete[name_String]] := DeleteCases[
+	Replace[Lookup[instances, name, {}], {"Witness", witness_String} :> Lookup[instances, Key[{"Witness", witness}], None], {1}],
+	None
+]
+instanceTerms[_, _] := {}
+
+(* False from a proof of a || b, each case refuted with what the case gives, proof of its side given *)
+tableauCases[a_, b_, proof_, facts_, rest_, instances_, leftFormulas_, rightFormulas_] := With[{left = freshFreeVariable[], right = freshFreeVariable[]},
+	Replace[
+		{
+			tableauRefutation[facts, Join[leftFormulas[freeVariable[left]], rest], instances],
+			tableauRefutation[facts, Join[rightFormulas[freeVariable[right]], rest], instances]
+		},
+		{
+			{leftCase : Except[None], rightCase : Except[None]} :> makeApplication[constantReference[recursorName[HoldComplete[Or]], {}], {
+				a,
+				b,
+				Construct[lambdaAbstraction, HoldComplete["t"], orProposition[a, b], constantReference[HoldComplete[False], {}], "Explicit"],
+				Construct[lambdaAbstraction, HoldComplete["h"], a, abstractFreeVariable[leftCase, left], "Explicit"],
+				Construct[lambdaAbstraction, HoldComplete["g"], b, abstractFreeVariable[rightCase, right], "Explicit"],
+				proof
+			}],
+			_ -> None
+		}
+	]
+]
+
+(* False from an existential, or a negated universal, by a witness w, a fresh variable that instances then holds
+   under {"Witness", name} for the quantified variable's name, and the proof h that it is one, a free variable of the
+   case's refutation; abstracted, the refutation is the minor premise of the existential's recursor, or proves the
+   universal that the negated one refutes, each instance by double negation *)
+witnessRefutation[facts_, rest_, instances_, proposition_, proof_, {levels_List, type_, predicate : lambdaAbstraction[binder_, _, body_, _]}] := With[
+	{witness = freshFreeVariable[], hypothesis = freshFreeVariable[]},
+	With[{instance = instantiateBoundVariable[body, freeVariable[witness]]},
+		Replace[
+			tableauRefutation[facts, Append[rest, {instance, freeVariable[hypothesis]}], witnessInstances[instances, binder, witness]],
+			refutation : Except[None] :> makeApplication[constantReference[recursorName[HoldComplete[Exists]], levels], {
+				type,
+				predicate,
+				Construct[lambdaAbstraction, HoldComplete["t"], proposition, constantReference[HoldComplete[False], {}], "Explicit"],
+				Construct[lambdaAbstraction, binder, type, abstractFreeVariable[
+					Construct[lambdaAbstraction, HoldComplete["h"], instance, abstractFreeVariable[refutation, hypothesis], "Explicit"],
+					witness
+				], "Explicit"],
+				proof
+			}]
+		]
+	]
+]
+witnessRefutation[facts_, rest_, instances_, _, proof_, {binder_HoldComplete, domain_, body_}] := With[
+	{witness = freshFreeVariable[], hypothesis = freshFreeVariable[]},
+	With[{instance = instantiateBoundVariable[body, freeVariable[witness]]},
+		Replace[
+			tableauRefutation[facts, Append[rest, {notProposition[instance], freeVariable[hypothesis]}], witnessInstances[instances, binder, witness]],
+			refutation : Except[None] :> Construct[application, proof, Construct[lambdaAbstraction, binder, domain, abstractFreeVariable[
+				makeApplication[constantReference[HoldComplete["doubleNegationElimination"], {}], {
+					instance,
+					Construct[lambdaAbstraction, HoldComplete["h"], notProposition[instance], abstractFreeVariable[refutation, hypothesis], "Explicit"]
+				}],
+				witness
+			], "Explicit"]]
+		]
+	]
+]
+
+(* instances with the witness of the binder HoldComplete[name] under {"Witness", name} *)
+witnessInstances[instances_, HoldComplete[name_String], witness_] := Append[instances, {"Witness", name} -> freeVariable[witness]]
+witnessInstances[instances_, _, _] := instances
+
+impliesProposition[a_, b_] := Construct[dependentFunctionType, HoldComplete["hypothesis"], a, b, "Explicit"]
 
 
 (* ::Subsection:: *)

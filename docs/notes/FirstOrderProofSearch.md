@@ -278,10 +278,23 @@ of real proofs check:
   whose ℕ arguments have the same normal forms (`alignedProposition`, the same transport as a congruence's canonical
   atoms).
 
-ATP's whole refutation of divisibleMultiple, 46 steps from 9 leaves, checks as one proof of False (Reconstruction.wlt
-runs in 41 s on a Prime worker). What
-remains is to prove the leaves themselves: clausify by propositional reasoning from the premise, skolemize by
-eliminating the existentials of the negated conjecture.
+ATP's whole refutation of divisibleMultiple, 46 steps from 9 leaves, checks as one proof of False.
+
+A clausification is proved by a tableau. The parent's universal variables take the terms under which its atoms are
+the clause's, found by unification with the clause's variables held fixed. The parent and the negations of the
+clause's literals are then taken apart until every branch closes, each rule a proof term of the Prelude:
+- conjunctions, negated disjunctions, double negations, negated implications and equivalences give their parts;
+- disjunctions give their cases, and implications and negated conjunctions the cases of excluded middle;
+- existentials and negated universals give a witness;
+- universals and negated existentials give their instances.
+
+With it the clause leaves go: divisibleMultiple's refutation checks from its premises alone, the three axioms (one an
+equivalence under two quantifiers) and the Skolemized conjecture, and a clausification forged to state another axiom's
+clause is refused. Reconstruction.wlt runs in 77 s on a Prime worker.
+
+What remains is the Skolemization. It is no entailment: the refutation holds the Skolem constants free, so the
+theorem comes from the negated conjecture by eliminating its existentials, the tableau's witnesses taking the Skolem
+constants' places.
 
 ### Where it runs
 
