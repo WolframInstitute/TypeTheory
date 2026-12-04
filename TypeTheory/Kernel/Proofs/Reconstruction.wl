@@ -210,7 +210,13 @@ factVariants[fact : {application[constantReference[HoldComplete[Not], _], applic
 	fact,
 	{
 		notProposition[equalityProposition[levels, type, b, a]],
-		Construct[lambdaAbstraction, HoldComplete["e"], equalityProposition[levels, type, b, a], application[proof, equalitySymmetryProof[levels, type, b, a, boundVariable[0]]], "Explicit"]
+		Construct[
+			lambdaAbstraction,
+			HoldComplete["e"],
+			equalityProposition[levels, type, b, a],
+			Construct[application, proof, equalitySymmetryProof[levels, type, b, a, boundVariable[0]]],
+			"Explicit"
+		]
 	}
 }
 factVariants[fact_] := {fact}

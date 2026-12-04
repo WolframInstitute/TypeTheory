@@ -105,7 +105,9 @@ checked by normalizing, not searched for."
 ringCertificateContradiction::usage = "ringCertificateContradiction[facts, steps] gives the proof of False that a prover's arithmetic certificate makes \
 from facts of natural numbers, or None where a step does not follow: facts is <|name -> {\"LessEqual\", a, b, proof}, ...|>, with \"Less\" for a proof \
 of a < b, \"Equal\" of a == b and \"Unequal\" of a != b, or {\"Holds\", p, proof} and {\"Fails\", p, proof} for a proposition and its negation; steps \
-are the certificate's as tstpDerivation reads them, each term a pair {p, n} of natural numbers that stands for p - n."
+are the certificate's as tstpDerivation reads them, each term a pair {p, n} of natural numbers that stands for p - n, an equation's sides \
+{p, n} of natural numbers or {left, right} of another type and a congruence's {left, right}, its equation's sides as printed, each followed by their type, \
+and a congruence's then by the proposition its rewritten words read as, or None."
 certificateClauseProof::usage = "certificateClauseProof[{l1, l2, ...}, steps] gives a proof of the clause l1 || (l2 || ...), core propositions, \
 from a prover's certificate that refutes the negations of its literals h1, h2, ..., or None: a literal that compares or equates natural numbers, \
 or negates such a comparison or equation, is a fact of the certificate's arithmetic, and any other a proposition held or failed."
@@ -534,7 +536,162 @@ stepFact[derived_, {"Antisymmetry", name_String, first_String, second_String}] :
 	antisymmetryFact[Lookup[derived, first, None], Lookup[derived, second, None]],
 	fact_List :> {name, fact}
 ]
+(* an equation of natural numbers, its sides the positive and negative terms of the prover's left - right, from the
+   combination of its items, equations, that PolynomialReduce finds; of another type, the equation its one item states,
+   either way round *)
+stepFact[derived_, {"Equation", name_String, items_List, {left_, right_}, type_}] /; type === $naturals := Replace[
+	certificateEquations[derived, items],
+	equations_List :> Replace[ringCombinationProof[left, right, equations], proof : Except[None] :> {name, {"Equal", left, right, proof}}]
+]
+stepFact[derived_, {"Equation", name_String, {{item_String, _Integer}}, {left_, right_}, type_}] := Replace[
+	orientedEquation[Lookup[derived, item, None], left, right, type],
+	proof : Except[None] :> {name, {"Holds", typedEquality[type, left, right], None, proof}}
+]
+(* the item with each occurrence of left replaced by right, left and right the sides of the equation as the prover
+   printed them, and its atoms then those of target, the item's words rewritten and read, where they differ by the laws
+   of the ring in their arguments *)
+stepFact[derived_, {"Congruence", name_String, equation_String, item_String, {left_, right_}, type_, target_}] := Replace[
+	{printedEquation[Lookup[derived, equation, None], left, right, type], Lookup[derived, item, None]},
+	{
+		{proof : Except[None], fact_List} :> Replace[
+			rewrittenFact[fact, left, right, type, proof],
+			{rewritten_List :> {name, canonicalFact[rewritten, target]}, _ -> None}
+		],
+		_ -> None
+	}
+]
 stepFact[___] := None
+
+(* {{a, b, proof}, ...} for items that are all equations of natural numbers, else None *)
+certificateEquations[derived_, items_List] := Replace[Lookup[derived, First /@ items, None], {
+	facts : {{"Equal", _, _, _} ...} :> Replace[facts, {"Equal", a_, b_, proof_} :> {a, b, proof}, {1}],
+	_ -> None
+}]
+
+(* a proof of left == right of the type from a fact that states it either way round, or None *)
+orientedEquation[{"Holds", proposition_, None, proof_}, left_, right_, type_] := Which[
+	proposition === typedEquality[type, left, right], proof,
+	proposition === typedEquality[type, right, left], makeApplication[constantReference[HoldComplete["equalitySymmetry"], {1}], {type, right, left, proof}],
+	True, None
+]
+orientedEquation[___] := None
+
+typedEquality[type_, a_, b_] := makeApplication[constantReference[HoldComplete[Equal], {1}], {type, a, b}]
+
+(* a proof of left == right, the sides of an equation as the prover printed them, from the fact the certificate has for
+   it: of natural numbers an equation whose sides may differ from the printed ones by the laws of the ring *)
+printedEquation[{"Equal", a_, b_, proof_}, left_, right_, type_] /; type === $naturals := naturalEquationProof[left, right, {{a, b, proof}}]
+printedEquation[fact : {"Holds", __}, left_, right_, type_] := orientedEquation[fact, left, right, type]
+printedEquation[___] := None
+
+(* left == right of natural numbers from equations, by their combination; a side Subtract[p, n], the reading of a term
+   with negative terms, from the combination that gives the other side plus n == p *)
+naturalEquationProof[left_, right_, equations_List] := Which[
+	subtractionQ[left] && subtractionQ[right], None,
+	subtractionQ[right], cancelledSubtraction[left, right, equations],
+	subtractionQ[left], Replace[cancelledSubtraction[right, left, equations], proof : Except[None] :> Last[symmetric[{right, left, proof}]]],
+	True, ringCombinationProof[left, right, equations]
+]
+
+subtractionQ[term_] := MatchQ[term, application[application[constantReference[HoldComplete[Subtract], _], _], _]]
+
+(* term == Subtract[p, n] from term + n == p: Subtract[term + n, n] is term *)
+cancelledSubtraction[term_, application[application[constantReference[HoldComplete[Subtract], _], p_], n_], equations_List] := Replace[
+	ringCombinationProof[plus[term, n], p, equations],
+	{
+		None -> None,
+		sum_ :> Last[chain[symmetric[additionSubtractionCancellation[term, n]], congruent[Function[hole, subtract[hole, n]], {plus[term, n], p, sum}]]]
+	}
+]
+
+(* the fact with left replaced by right in its sides, its proof carried along left == right; a fact keeps its kind,
+   and the predicate of the transport is what the fact states with left in place of the hole *)
+rewrittenFact[{kind_String, a_, b_, proof_}, left_, right_, type_, equation_] := With[{proposition = factProposition[kind, a, b]},
+	If[ proposition === None,
+		None,
+		{
+			kind,
+			ReplaceAll[a, left -> right],
+			ReplaceAll[b, left -> right],
+			typedTransported[type, left, right, equation, Function[side, ReplaceAll[proposition, left -> side]], proof]
+		}
+	]
+]
+rewrittenFact[___] := None
+
+(* what the proof of a fact proves: a < b is a + 1 <= b, which the fact's a already holds *)
+factProposition["LessEqual" | "Less", a_, b_] := lessEqual[a, b]
+factProposition["Equal", a_, b_] := typedEquality[$naturals, a, b]
+factProposition["Unequal", a_, b_] := negated[typedEquality[$naturals, a, b]]
+factProposition["Holds", proposition_, None] := proposition
+factProposition["Fails", proposition_, None] := negated[proposition]
+factProposition[___] := None
+
+(* the sides of a fact of the kind that proves the proposition *)
+factSides["LessEqual" | "Less", application[application[constantReference[HoldComplete[LessEqual], _], a_], b_]] := {a, b}
+factSides["Equal", application[application[application[constantReference[HoldComplete[Equal], _], _], a_], b_]] := {a, b}
+factSides["Unequal", application[constantReference[HoldComplete[Not], _], application[application[application[constantReference[HoldComplete[Equal], _], _], a_], b_]]] := {a, b}
+factSides["Holds", proposition_] := {proposition, None}
+factSides["Fails", application[constantReference[HoldComplete[Not], _], proposition_]] := {proposition, None}
+factSides[___] := None
+
+(* The prover rewrites the words of a literal and reads the arguments of its atoms in the ring's normal form: a congruence
+   of mod(x, n) = 0 in mod(mod(x, n) + y, n) gives mod(y, n), where the core term rewritten is mod(0 + y, n). The fact
+   is carried, one argument of an atom at a time, to the atoms of the target, the literal the rewritten words read as;
+   an atom of no counterpart there stays, and so do the fact's sides, whose arithmetic is all a later step uses. *)
+canonicalFact[fact_, None] := fact
+canonicalFact[{kind_String, a_, b_, proof_}, target_] := With[
+	{
+		proposition = factProposition[kind, a, b],
+		atoms = Cases[target, application[_, _], {0, Infinity}]
+	},
+	Replace[
+		Fold[
+			Function[{state, pair}, Replace[pair, {position_List, q_, t_, equation_} :> With[{current = First[state]},
+				{ReplacePart[current, position -> t], typedTransported[$naturals, q, t, equation, Function[side, ReplacePart[current, position -> side]], Last[state]]}
+			]]],
+			{proposition, proof},
+			canonicalPairs[proposition, {}, atoms]
+		],
+		{canonical_, canonicalProof_} :> Replace[factSides[kind, canonical], {{x_, y_} :> {kind, x, y, canonicalProof}, _ -> {kind, a, b, proof}}]
+	]
+]
+
+(* {position, q, t, proof} for each argument q of an atom of term not among the atoms whose counterpart t, in the atom of
+   one head among them, has q's normal form; a sum, product, power, comparison or connective is gone through *)
+canonicalPairs[term_, position_List, atoms_List] := Which[
+	MemberQ[atoms, term] || ! MatchQ[term, application[_, _]],
+		{},
+	MatchQ[spineHead[term], constantReference[HoldComplete[Plus | Times | Power | Not | LessEqual | Less | Equal | Or | And | "successor"], _]],
+		Replace[term, application[function_, argument_] :> Join[canonicalPairs[function, Append[position, 1], atoms], canonicalPairs[argument, Append[position, 2], atoms]]],
+	True,
+		FirstCase[
+			Select[atoms, Function[atom, spineHead[atom] === spineHead[term]]],
+			atom_ :> With[{pairs = differingTerms[term, atom, position]}, pairs /; pairs =!= None],
+			{}
+		]
+]
+
+spineHead[application[function_, _]] := spineHead[function]
+spineHead[head_] := head
+
+(* {position, q, t, proof} for the largest subterms where q and t differ, each two terms of natural numbers of one normal
+   form, or None *)
+differingTerms[q_, t_, position_List] := Which[
+	q === t,
+		{},
+	True,
+		Replace[ringEquation[q, t], {
+			{_, _, proof_} :> {{position, q, t, proof}},
+			None :> Replace[{q, t}, {
+				{application[f_, a_], application[g_, b_]} :> With[
+					{parts = {differingTerms[f, g, Append[position, 1]], differingTerms[a, b, Append[position, 2]]}},
+					If[MemberQ[parts, None], None, Catenate[parts]]
+				],
+				_ -> None
+			}]
+		}]
+]
 
 (* a term of the certificate is a pair {p, n} of natural numbers, standing for p - n *)
 certificateFactor[derived_, name_String] := Lookup[derived, name, None]
@@ -646,14 +803,14 @@ inequalityProduct[{a1_, b1_, firstProof_}, {a2_, b2_, secondProof_}] := Module[{
 	|>;
 	step = rewrittenInequality[
 		addedInequalities[Append[sides[freeVariable[index]], freeVariable[hypothesis]], {a1, b1, firstProof}],
-		Sequence @@ sides[application[constantReference[HoldComplete["successor"], {}], freeVariable[index]]]
+		Sequence @@ sides[Construct[application, constantReference[HoldComplete["successor"], {}], freeVariable[index]]]
 	];
 	If[ step === None,
 		None,
 		Append[sides[b2], makeApplication[constantReference[recursorName[HoldComplete[LessEqual]], {}], {
 			a2,
 			makeLambda[context, {index, order}, lessEqual @@ sides[freeVariable[index]]],
-			application[constantReference[HoldComplete["lessEqualReflexivity"], {}], First[sides[a2]]],
+			Construct[application, constantReference[HoldComplete["lessEqualReflexivity"], {}], First[sides[a2]]],
 			makeLambda[context, {index, order, hypothesis}, Last[step]],
 			b2,
 			secondProof
@@ -794,7 +951,7 @@ clauseByContradiction[literals : {__}, ids_List, refutation_] := With[{negation 
 						lambdaAbstraction,
 						HoldComplete["p"],
 						literal,
-						application[freeVariable[negation], clauseInjection[literals, First[position], boundVariable[0]]],
+						Construct[application, freeVariable[negation], clauseInjection[literals, First[position], boundVariable[0]]],
 						"Explicit"
 					]],
 					literals

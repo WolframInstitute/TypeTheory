@@ -208,7 +208,7 @@ constantFormula[environment_, HoldComplete[Exists], _, {type_, predicate_}, cont
 	If[ sort === None,
 		untranslatable["The statement has an existential quantifier over a type that is not a sort.", {}],
 		With[{bound = boundContext[context, sort]},
-			{"Exists", variableName[context], sort, formulaOf[environment, betaNormalize[application[predicate, First[bound]]], Last[bound]]}
+			{"Exists", variableName[context], sort, formulaOf[environment, betaNormalize[Construct[application, predicate, First[bound]]], Last[bound]]}
 		]
 	]
 ]
@@ -466,11 +466,13 @@ propositionOf[environment_, {quantifier : "ForAll" | "Exists", variable_String, 
 		]
 	]
 ]
+(* the core heads hold their parts, HoldAllComplete: the parts are evaluated first and then put in, by Construct, where a
+   part written in place would stay an unevaluated call that only taking it apart evaluates *)
 propositionOf[environment_, {"Implies", left_, right_}] :=
-	dependentFunctionType[HoldComplete["hypothesis"], propositionOf[environment, left], propositionOf[environment, right], "Explicit"]
+	Construct[dependentFunctionType, HoldComplete["hypothesis"], propositionOf[environment, left], propositionOf[environment, right], "Explicit"]
 propositionOf[environment_, {connective : "And" | "Or" | "Equivalent", left_, right_}] :=
 	makeApplication[constantReference[$readConnectives[connective], {}], {propositionOf[environment, left], propositionOf[environment, right]}]
-propositionOf[environment_, {"Not", formula_}] := application[constantReference[HoldComplete[Not], {}], propositionOf[environment, formula]]
+propositionOf[environment_, {"Not", formula_}] := Construct[application, constantReference[HoldComplete[Not], {}], propositionOf[environment, formula]]
 propositionOf[_, {"True"}] := constantReference[HoldComplete[True], {}]
 propositionOf[_, {"False"}] := constantReference[HoldComplete[False], {}]
 propositionOf[environment_, {"Equal", sort_, left_, right_}] := With[{type = sortTerm[environment, sort]},
@@ -490,6 +492,7 @@ symbolApplication[environment_, symbol_Association, arguments_List] := Replace[s
 		_ :> unreadable["A projection of a pair takes one argument.", {}]
 	}],
 	name_HoldComplete :> constantApplication[environment, name, sortTerm[environment, #] & /@ symbol["TypeArguments"], termFrom[environment, #] & /@ arguments],
+	{"Variable", word_String} :> makeApplication[freeVariable[readingIdentifier[word]], termFrom[environment, #] & /@ arguments],
 	name_ :> unreadable["`1` names no constant.", {name}]
 }]
 
@@ -582,15 +585,31 @@ levelSolution[_, _] := <||>
 
 
 (* the words of a problem's table with the constants a derivation introduces: each word its records of role type give a
-   sort, a Skolem constant, which reads as a variable; a word of a function type stays unknown *)
-derivationTable[table_Association, derivation_List] := Append[
+   sort, a Skolem constant, which reads as a variable, and each they give a function type of sorts, a Skolem function or
+   predicate, which reads as a variable applied to its arguments *)
+derivationTable[table_Association, derivation_List] := Join[
 	table,
-	"Constants" -> Association[Cases[
-		derivation,
-		KeyValuePattern[{"Role" -> "type", "Formula" -> {"Type", word_String, type_String}}] /;
-			! KeyExistsQ[table["Symbols"], word] && (type === "$int" || KeyExistsQ[table["Sorts"], type]) :> word -> derivationSort[table, type]
-	]]
+	<|
+		"Constants" -> Association[Cases[
+			derivation,
+			KeyValuePattern[{"Role" -> "type", "Formula" -> {"Type", word_String, type_String}}] /;
+				! KeyExistsQ[table["Symbols"], word] && derivationSortQ[table, type] :> word -> derivationSort[table, type]
+		]],
+		"Functions" -> Association[Cases[
+			derivation,
+			KeyValuePattern[{"Role" -> "type", "Formula" -> {"Type", word_String, {"Function", domains : {__String}, range_String}}}] /;
+				! KeyExistsQ[table["Symbols"], word] && AllTrue[domains, derivationSortQ[table, #] &] && (range === "$o" || derivationSortQ[table, range]) :>
+				word -> <|
+					"Name" -> {"Variable", word},
+					"TypeArguments" -> {},
+					"Domains" -> (derivationSort[table, #] & /@ domains),
+					"Range" -> If[range === "$o", "Prop", derivationSort[table, range]]
+				|>
+		]]
+	|>
 ]
+
+derivationSortQ[table_, type_String] := type === "$int" || KeyExistsQ[table["Sorts"], type]
 
 derivationFormula[table_Association, formula_] := catchKernelFailure[formulaReading[table, <||>, formula]]
 
@@ -679,7 +698,10 @@ atomReading[_, _, term_, _] := unreadable["`1` is no term of the problem.", {Sho
 
 sortChecked[term_, actual_, expected_] := If[actual === expected, term, unreadable["`1` is of the sort `2`, not `3`.", {Short[term], actual, expected}]]
 
-problemSymbol[table_, word_String] := Replace[Lookup[table["Symbols"], word, None], None :> unreadable["`1` names no symbol of the problem.", {word}]]
+problemSymbol[table_, word_String] := Replace[
+	Lookup[table["Symbols"], word, Lookup[Lookup[table, "Functions", <||>], word, None]],
+	None :> unreadable["`1` names no symbol of the problem.", {word}]
+]
 
 derivationTermSort[_, sorts_, {"Variable", variable_String}] := Replace[Lookup[sorts, variable, None], None :> unreadable["The variable `1` is not bound.", {variable}]]
 derivationTermSort[_, _, {"Integer", _Integer}] := $naturalSort
@@ -698,9 +720,15 @@ certificateLemmaProof[environment_, table_Association, formula_, steps_List] := 
 	clause = clauseOf[table, <||>, {}, formula];
 	sorts = Association[Rule @@@ First[clause]];
 	literals = propositionOf[environment, #] & /@ Last[clause];
-	proof = certificateClauseProof[literals, certificateTerms[environment, table, sorts, steps]];
+	proof = certificateClauseProof[literals, certificateTerms[environment, table, sorts, clauseWords[formula], steps]];
 	If[proof === None, None, closedClauseProof[environment, clause, proof]]
 ]]
+
+(* the literals of a clause as the prover printed them, in the order of clauseOf's *)
+clauseWords[{"ForAll", _List, body_}] := clauseWords[body]
+clauseWords[{"False"}] := {}
+clauseWords[{"Or", literals_List}] := literals
+clauseWords[literal_] := {literal}
 
 (* the clause {variables, literals} closed over its variables, and its proof from proof, which holds them free *)
 closedClauseProof[environment_, {variables_List, literals_List}, proof_] := <|
@@ -712,12 +740,60 @@ clauseFormula[{}] := {"False"}
 clauseFormula[literals_List] := Fold[{"Or", #2, #1} &, Reverse[literals]]
 
 closedProof[environment_, proof_, {variable_String, sort_}] :=
-	lambdaAbstraction[HoldComplete[variable], sortTerm[environment, sort], abstractFreeVariable[proof, readingIdentifier[variable]], "Explicit"]
+	Construct[lambdaAbstraction, HoldComplete[variable], sortTerm[environment, sort], abstractFreeVariable[proof, readingIdentifier[variable]], "Explicit"]
 
-certificateTerms[environment_, table_, sorts_, steps_List] := Replace[steps, {
-	{"Square", name_String, term_} :> {"Square", name, certificateSides[environment, table, sorts, term]},
-	{"Product", name_String, first_, second_} :> {"Product", name, certificateFactorSides[environment, table, sorts, first], certificateFactorSides[environment, table, sorts, second]}
-}, {1}]
+(* the certificate's steps with their terms read: a product's and a square's terms as polynomials, an equation's sides
+   as the positive and negative terms of left - right of ℕ, or as terms of another sort, and a congruence's equation
+   by its sides as the prover printed them; the words of each fact, the negation of a literal of the clause, an
+   equation or a congruence's item rewritten, give a congruence the printed sides of the equation it uses, and the
+   proposition its own rewritten words read as, whose atoms are the reading's *)
+certificateTerms[environment_, table_, sorts_, literals_List, steps_List] := First[Fold[
+	Function[{state, step}, With[{reading = certificateStepReading[environment, table, sorts, Last[state], step]}, {Append[First[state], First[reading]], Last[reading]}]],
+	{{}, AssociationThread[Function[k, "h" <> IntegerString[k]] /@ Range[Length[literals]], complementWord /@ literals]},
+	steps
+]]
+
+complementWord[{"Not", literal_}] := literal
+complementWord[literal_] := {"Not", literal}
+
+(* {step read, words}: the step with its terms read, and the words of the facts with the step's added *)
+certificateStepReading[environment_, table_, sorts_, words_, {"Square", name_String, term_}] := {{"Square", name, certificateSides[environment, table, sorts, term]}, words}
+certificateStepReading[environment_, table_, sorts_, words_, {"Product", name_String, first_, second_}] :=
+	{{"Product", name, certificateFactorSides[environment, table, sorts, first], certificateFactorSides[environment, table, sorts, second]}, words}
+certificateStepReading[environment_, table_, sorts_, words_, step : {"Equation", name_String, items_List, _, left_, right_}] := With[{sort = derivationTermSort[table, sorts, left]},
+	Which[
+		sort === $naturalSort,
+			{
+				{"Equation", name, items, termFrom[environment, #] & /@ naturalSides[integerExpression[table, sorts, left], integerExpression[table, sorts, right]], sortTerm[environment, sort]},
+				Append[words, name -> {"Equal", left, right}]
+			},
+		equationSortQ[environment, sort],
+			{{"Equation", name, items, printedSides[environment, table, sorts, sort, left, right], sortTerm[environment, sort]}, Append[words, name -> {"Equal", left, right}]},
+		True,
+			{step, words}
+	]
+]
+certificateStepReading[environment_, table_, sorts_, words_, step : {"Congruence", name_String, equation_String, item_String}] := Replace[Lookup[words, equation, None], {
+	{"Equal", left_, right_} /; equationSortQ[environment, derivationTermSort[table, sorts, left]] :> With[
+		{sort = derivationTermSort[table, sorts, left], rewritten = Replace[Lookup[words, item, None], word : Except[None] :> ReplaceAll[word, left -> right]]},
+		{
+			{
+				"Congruence", name, equation, item, printedSides[environment, table, sorts, sort, left, right], sortTerm[environment, sort],
+				If[rewritten === None, None, propositionOf[environment, formulaReading[table, sorts, rewritten]]]
+			},
+			If[rewritten === None, words, Append[words, name -> rewritten]]
+		}
+	],
+	_ :> {step, words}
+}]
+certificateStepReading[_, _, _, words_, step_] := {step, words}
+
+(* the sides of an equation read as terms of its sort, as the prover printed them *)
+printedSides[environment_, table_, sorts_, sort_, left_, right_] := termFrom[environment, derivationTerm[table, sorts, #, sort]] & /@ {left, right}
+
+(* a sort whose equations the certificate's steps carry: its type is in the first universe of types, the one
+   ringCertificateContradiction's equations are in *)
+equationSortQ[environment_, sort_] := typeLevel[environment, sortTerm[environment, sort]] === 1
 
 certificateFactorSides[environment_, table_, sorts_, {"Term", term_}] := {"Term", certificateSides[environment, table, sorts, term]}
 certificateFactorSides[_, _, _, factor_] := factor

@@ -234,7 +234,8 @@ reads back over ℕ with its negative terms moved to the other side, `a - b <= c
 same; the difference of its sides, and so the prover's multipliers, stay as they were. The guards and `range_f` read
 as facts every natural has. A term at an argument of sort ℕ is the polynomial it is, `P`, or with negative terms `N`
 the Prelude's truncated `Subtract[P, N]`, its atoms in canonical order so that one polynomial reads as one term
-(`derivationClause` in `Proofs/TPTP.wl`, with `derivationTable` for the Skolem constants, which read as variables).
+(`derivationClause` in `Proofs/TPTP.wl`, with `derivationTable` for the Skolem constants, which read as variables, and
+the Skolem functions and predicates, which read as variables applied to their arguments).
 Where the prover's integer is negative the reading is 0, so a step whose truth depends on it fails in the kernel, never
 silently; a problem of integers would read over ℤ by the same rule with a checker for ℤ.
 `certificateLemmaProof` proves a lemma clause from its certificate this way: ATP's power_monotone lemma, with
@@ -245,6 +246,19 @@ builds the proof the kernel checks, so a wrong certificate costs a refusal and n
 literals is its own step (`"product"`), proved by monotonicity before the linear step that uses it; a cut with its
 rounding is a derived literal too. Resolution and factoring steps are propositional entailments between the parents'
 instances at the step's bindings.
+
+The certificates of lemmas with uninterpreted symbols rewrite by equations (ATP's 102a4ab7). `equation(e, [h:m, ...],
+d, $fot(l), $fot(r))` states `l = r`, `l` the atom it solves, from the combination of earlier equations, which
+`ringCombinationProof` finds again; over ℕ the fact is the equation of the positive and negative terms of `l - r`.
+`congruence(g, e, h)` is `h` with every occurrence of `e`'s left side, as printed, replaced by its right side. The
+checker needs the printed sides, which the facts of ℕ do not keep, so `certificateTerms` carries each fact's words
+along: a hypothesis is the negated literal's words, an equation `l = r`, a congruence its item's words rewritten. The
+printed sides read as terms, `L` and `R`, and `L = R` follows from the equation's fact by a combination, or, where `R`
+reads as `Subtract[P, N]`, from `L + N = P` and the cancellation of `N`. The item's fact is then carried along `L = R`,
+its proposition with `L` as the hole. The prover reads atom arguments in the ring's normal form, so the rewritten
+`mod(mod(x, n) + y, n)` under `mod(x, n) = 0` is `mod(y, n)`, where the core term is `mod(0 + y, n)`: each argument
+that differs from the reading of the rewritten words is carried to it by its own ring equation. ATP's TFA samples
+(bound_congruence, solved_congruence, witness, with the Skolem function `sK0`) and two lemmas of divisibleAddition check.
 
 ### Where it runs
 

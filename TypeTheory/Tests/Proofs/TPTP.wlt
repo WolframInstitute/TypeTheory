@@ -299,25 +299,30 @@ tptpLemmaDerivation = WolframInstitute`TypeTheory`PackageScope`tstpDerivation[St
 tptpRecord[name_String] := SelectFirst[tptpLemmaDerivation, #["Name"] === name &]
 
 (* a derivation's clauses read in the problem's words: the Skolem constants of sort $int as variables of ℕ, the Skolem
-   function left unknown; -x + y as an argument of ℕ is Subtract[y, x], x + 1 is Plus[x, 1], and an equation of $int is
-   naturalComparison's; a sort, a word and a variable the problem does not have are refused *)
+   function as a variable applied to its argument; -x + y as an argument of ℕ is Subtract[y, x], x + 1 is Plus[x, 1], and
+   an equation of $int is naturalComparison's; a sort, a word and a variable the problem does not have, and the Skolem
+   function applied to two arguments, are refused *)
 VerificationTest[
 	With[
 		{table = WolframInstitute`TypeTheory`PackageScope`derivationTable[tptpPowerTable, tptpLemmaDerivation]},
 		{
 			table["Constants"],
+			table["Functions"],
+			WolframInstitute`TypeTheory`PackageScope`derivationFormula[table, {"Equal", {"Apply", "sk_F", {{"Apply", "sk_X", {}}}}, {"Integer", 1}}],
 			Last[Last[WolframInstitute`TypeTheory`PackageScope`derivationClause[table, tptpRecord["monotone"]["Formula"]]]],
 			WolframInstitute`TypeTheory`PackageScope`derivationClause[table, tptpRecord["doubling"]["Formula"]],
 			Replace[WolframInstitute`TypeTheory`PackageScope`derivationFormula[table, #], failure_Failure :> First[failure]] & /@ {
 				{"ForAll", {{"Q", "$rat"}}, {"True"}},
 				{"Atom", "noSuchWord", {}},
-				{"Equal", {"Apply", "sk_F", {{"Integer", 1}}}, {"Integer", 1}},
+				{"Equal", {"Apply", "sk_F", {{"Integer", 1}, {"Integer", 2}}}, {"Integer", 1}},
 				{"Equal", {"Variable", "Z"}, {"Integer", 0}}
 			}
 		}
 	],
 	{
 		<|"sk_X" -> tptpNaturals, "sk_Y" -> tptpNaturals|>,
+		<|"sk_F" -> <|"Name" -> {"Variable", "sk_F"}, "TypeArguments" -> {}, "Domains" -> {tptpNaturals}, "Range" -> tptpNaturals|>|>,
+		{"Equal", tptpNaturals, {"Apply", <|"Name" -> {"Variable", "sk_F"}, "TypeArguments" -> {}, "Domains" -> {tptpNaturals}, "Range" -> tptpNaturals|>, {{"Variable", "sk_X"}}}, {"Literal", 1}},
 		{"Atom", tptpComparison[Less], {{"Apply", tptpPower, {{"Literal", 2}, {"Apply", tptpSubtract, {{"Variable", "sk_Y"}, {"Variable", "sk_X"}}}}}, {"Literal", 1}}},
 		{
 			{{"X", tptpNaturals}},
@@ -375,4 +380,70 @@ VerificationTest[
 	],
 	{True, True, True, None, WolframInstitute`TypeTheory`PackageScope`universeSort[0]},
 	TestID -> "TPTP-CertificateLemmaProof"
+]
+
+(* ATP's lemmas whose certificates rewrite by equations: a bound that solves sk_X = 0, a sum solved for sk_X as 3 - b,
+   which reads as Subtract[3, b], a witness rewritten twice, the second time by the first rewriting, and two lemmas of
+   divisibleAddition, which rewrite inside mod and quotient, mod(0 + mod(y, n), n) read as mod(mod(y, n), n); the
+   problems' symbols are Skolem symbols here, free variables of the lemmas' context *)
+tptpCongruenceDerivation = WolframInstitute`TypeTheory`PackageScope`tstpDerivation[StringRiffle[{
+	"tff(sk_X_type, type, sk_X: $int).",
+	"tff(b_type, type, b: $int).",
+	"tff(f_type, type, f: $int > $int).",
+	"tff(g_type, type, g: $int > $int).",
+	"tff(q_type, type, q: $int > $int).",
+	"tff(sK0_type, type, sK0: $int > $int).",
+	"tff(p_type, type, p: $int > $o).",
+	"tff(bound, plain, ($less(sk_X, 0) | ~ $less(sk_X, 1) | ~ p(f(0)) | p(f(sk_X))), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h2:1], 1), antisymmetry(a1, h1, c1), equation(e1, [a1:1], 1, $fot(sk_X), $fot(0)), congruence(g1, e1, h4), complementary(h3, g1)])])).",
+	"tff(solved, plain, ($sum(sk_X, b) != 3 | p(f(sk_X)) | ~ p(f($sum(3, $uminus(b))))), introduced(tautology, [arithmetic_lemma, certificate([equation(e1, [h1:1], 1, $fot(sk_X), $fot($sum($uminus(b), 3))), congruence(g1, e1, h2), complementary(g1, h3)])])).",
+	"tff(witness, plain, (q(sk_X) = 1 | sk_X != g(sK0(sk_X)) | q(g(sK0(sk_X))) != 1), introduced(tautology, [arithmetic_lemma, certificate([equation(e1, [h2:-1], 1, $fot(g(sK0(sk_X))), $fot(sk_X)), congruence(g1, e1, h3), congruence(g2, g1, h1), identity(g2)])])).",
+	"tff(sk_X0_type, type, sk_X0: $int).",
+	"tff(sk_X1_type, type, sk_X1: $int).",
+	"tff(sk_X2_type, type, sk_X2: $int).",
+	"tff(mod_type, type, mod: ($int * $int) > $int).",
+	"tff(quotient_type, type, quotient: ($int * $int) > $int).",
+	"tff(divisible_type, type, divisible: ($int * $int) > $o).",
+	"tff(remainder, plain, (mod(sk_X0, sk_X2) != 0 | mod(sk_X1, sk_X2) != 0 | mod($sum(sk_X0, sk_X1), sk_X2) = 0 | mod($sum(sk_X0, sk_X1), sk_X2) != mod($sum(mod(sk_X0, sk_X2), mod(sk_X1, sk_X2)), sk_X2) | mod(mod(sk_X0, sk_X2), sk_X2) != mod(sk_X0, sk_X2)), introduced(tautology, [arithmetic_lemma, certificate([congruence(g1, h1, h4), congruence(g2, h1, h5), congruence(g3, h2, g1), equation(e1, [g3:1], 1, $fot(mod($sum(sk_X0, sk_X1), sk_X2)), $fot(mod(0, sk_X2))), congruence(g4, e1, h3), congruence(g5, g2, g4), identity(g5)])])).",
+	"tff(divisor, plain, ($less(sk_X2, 0) | ~ divisible(sk_X1, sk_X2) | divisible($sum(sk_X0, sk_X1), sk_X2) | mod(sk_X0, sk_X2) != 0 | sk_X0 != $sum($product(sk_X2, quotient(sk_X0, sk_X2)), mod(sk_X0, sk_X2)) | ~ $less(sk_X2, 1)), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h6:1], 1), antisymmetry(a1, h1, c1), equation(e1, [a1:1], 1, $fot(sk_X2), $fot(0)), congruence(g1, h4, h5), congruence(g2, e1, h2), congruence(g3, e1, h3), congruence(g4, e1, g1), equation(e2, [g4:1], 1, $fot(sk_X0), $fot(0)), congruence(g5, e2, g3), complementary(g2, g5)])]))."
+}, "\n"]]
+
+tptpCongruenceRecord[name_String] := SelectFirst[tptpCongruenceDerivation, #["Name"] === name &]
+
+tptpCongruenceContext = With[
+	{
+		functionType = WolframInstitute`TypeTheory`PackageScope`dependentFunctionType[HoldComplete["x"], tptpCoreNaturals, tptpCoreNaturals, "Explicit"],
+		predicateType = WolframInstitute`TypeTheory`PackageScope`dependentFunctionType[HoldComplete["x"], tptpCoreNaturals, WolframInstitute`TypeTheory`PackageScope`universeSort[0], "Explicit"]
+	},
+	With[
+		{
+			binaryType = WolframInstitute`TypeTheory`PackageScope`dependentFunctionType[HoldComplete["y"], tptpCoreNaturals, functionType, "Explicit"],
+			relationType = WolframInstitute`TypeTheory`PackageScope`dependentFunctionType[HoldComplete["y"], tptpCoreNaturals, predicateType, "Explicit"]
+		},
+		Association[KeyValueMap[
+			Function[{word, type}, "firstOrderReading" <> word -> <|"Name" -> HoldComplete[word], "Type" -> type, "Binder" -> "Explicit"|>],
+			<|
+				"sk_X" -> tptpCoreNaturals, "b" -> tptpCoreNaturals, "f" -> functionType, "g" -> functionType, "q" -> functionType, "sK0" -> functionType, "p" -> predicateType,
+				"sk_X0" -> tptpCoreNaturals, "sk_X1" -> tptpCoreNaturals, "sk_X2" -> tptpCoreNaturals, "mod" -> binaryType, "quotient" -> binaryType, "divisible" -> relationType
+			|>
+		]]
+	]
+]
+
+(* each lemma proved from its certificate in the context of its Skolem symbols; a congruence by an equation the
+   combination does not give proves nothing *)
+VerificationTest[
+	With[
+		{table = WolframInstitute`TypeTheory`PackageScope`derivationTable[tptpPowerTable, tptpCongruenceDerivation]},
+		{
+			tptpLemmaProvedQ[tptpCongruenceContext, WolframInstitute`TypeTheory`PackageScope`certificateLemmaProof[tptpPrelude, table, tptpCongruenceRecord[#]["Formula"], tptpCongruenceRecord[#]["Certificate"]]] & /@
+				{"bound", "solved", "witness", "remainder", "divisor"},
+			WolframInstitute`TypeTheory`PackageScope`certificateLemmaProof[tptpPrelude, table, tptpCongruenceRecord["solved"]["Formula"], {
+				{"Equation", "e1", {{"h1", 1}}, 1, {"Apply", "sk_X", {}}, {"Apply", "$sum", {{"Apply", "$uminus", {{"Apply", "b", {}}}}, {"Integer", 4}}}},
+				{"Congruence", "g1", "e1", "h2"},
+				{"Complementary", "g1", "h3"}
+			}]
+		}
+	],
+	{{True, True, True, True, True}, None},
+	TestID -> "TPTP-CongruenceCertificates"
 ]
