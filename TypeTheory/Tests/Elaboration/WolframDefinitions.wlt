@@ -1777,27 +1777,56 @@ VerificationTest[
 	TestID -> "Totals-products-and-extremes-over-the-pairs-of-FactorInteger-read-with-IntegerExponent"
 ]
 
-(* the reason an axiom keeps names the term a type message names on one line, in InputForm without contexts: Sylvester's
-   recursion s[n - 1]^2 - s[n - 1] + 1, whose step subtracts in the integers where its result is a natural number, has
-   a reason with the power ^2 in it, where the message's OutputForm wrote the exponent on a line of spaces before the
-   term; where it reads, there is no reason *)
+(* the reason an axiom keeps writes the term a type message names on one line, in InputForm without contexts, and a
+   string as it is (failureSentence, private to the reading): a power's exponent stays beside its base, where the
+   message's OutputForm wrote it on a line of spaces before the term and its boxes in quotes, and a name of the
+   reading's own context, as recursionResult, reads as its short name *)
 VerificationTest[
-	Block[{sylvesterTerm},
-		sylvesterTerm[0] = 2;
-		sylvesterTerm[n_Integer?Positive] := sylvesterTerm[n - 1]^2 - sylvesterTerm[n - 1] + 1;
+	With[{private = "WolframInstitute`TypeTheory`Elaboration`WolframDefinitions`Private`"},
+		Symbol[private <> "failureSentence"][Failure["TypeMismatch", <|
+			"MessageTemplate" -> "`1` has type `2`, but the expected type is `3`.",
+			"MessageParameters" -> {HoldForm @@ ToExpression[private <> "recursionResult^2 + 1", InputForm, HoldComplete], HoldForm["ℤ"], "natural numbers"}
+		|>]]
+	],
+	"recursionResult^2 + 1 has type ℤ, but the expected type is natural numbers.",
+	TestID -> "The-reason-an-axiom-keeps-names-its-term-on-one-line-without-contexts"
+]
+
+(* a recursion on a natural number whose step subtracts, of a value at 0 that is a natural number, reads with results in
+   the integers, where in the natural numbers its step would not type, and computes as Wolfram's: Sylvester's sequence
+   s(n) = s(n - 1)^2 - s(n - 1) + 1 from 2, by two definitions and by an If, a recursion that goes below 0,
+   a(n) = a(n - 1) - n from 5, and the recurrences on the two values before, 4 a(n - 1) - a(n - 2) and
+   2 a(n - 1) - a(n - 2) + 1 *)
+VerificationTest[
+	Block[{sylvesterNumber, sylvesterByIf, droppingBelowZero, fourTimesLess, twiceLessPlusOne, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		sylvesterNumber[0] = 2;
+		sylvesterNumber[n_Integer?Positive] := sylvesterNumber[n - 1]^2 - sylvesterNumber[n - 1] + 1;
+		sylvesterByIf[n_Integer?NonNegative] := If[n == 0, 2, sylvesterByIf[n - 1]^2 - sylvesterByIf[n - 1] + 1];
+		droppingBelowZero[0] = 5;
+		droppingBelowZero[n_Integer?Positive] := droppingBelowZero[n - 1] - n;
+		fourTimesLess[0] = 0;
+		fourTimesLess[1] = 1;
+		fourTimesLess[n_Integer /; n >= 2] := 4 fourTimesLess[n - 1] - fourTimesLess[n - 2];
+		twiceLessPlusOne[0] = 1;
+		twiceLessPlusOne[1] = 2;
+		twiceLessPlusOne[n_Integer /; n >= 2] := 2 twiceLessPlusOne[n - 1] - twiceLessPlusOne[n - 2] + 1;
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
-			Replace[TypeTheoryFormalize[sylvesterTerm, TypeTheoryEnvironment["NumberTheory"]], {
-				{___, _TypeTheoryDefinition} -> True,
-				{___, axiom_TypeTheoryAxiom} :> With[{reason = Lookup[Lookup[Last[axiom], "Annotation", <||>], "Message", None]},
-					StringQ[reason] && StringFreeQ[reason, "\n" | "`" | "HoldForm"] && StringStartsQ[reason, Except[WhitespaceCharacter]] && StringContainsQ[reason, "^2"]
-				],
-				_ -> False
-			}]
+			Map[
+				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+					MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+						AllTrue[Range[0, 5], Function[argument, With[{value = symbol[argument]},
+							First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+						]]]
+					]
+				]],
+				{sylvesterNumber, sylvesterByIf, droppingBelowZero, fourTimesLess, twiceLessPlusOne}
+			]
 		]
 	],
-	True,
-	TestID -> "The-reason-an-axiom-keeps-names-its-term-on-one-line-without-contexts"
+	True | ConstantArray[True, 5],
+	SameTest -> MatchQ,
+	TestID -> "A-recursion-whose-step-subtracts-reads-with-results-in-the-integers"
 ]
 
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and

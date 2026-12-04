@@ -2731,13 +2731,17 @@ nestedPairs[{last_HoldComplete}, _] := last
 nestedPairs[{HoldComplete[first_], rest__HoldComplete}, head_] := Replace[nestedPairs[{rest}, head], HoldComplete[tail_] :> HoldComplete[head[first, tail]]]
 
 (* the candidate values of a recursion on the values before, of the type "Type" gives, its argument at the recursion's
-   position NonNegativeIntegers, or of the type of its value at 0 *)
+   position NonNegativeIntegers, or of the type of its value at 0, and then of the integers where that is the natural
+   numbers (integerResultCandidates) *)
 previousValuesCandidates[_, type_HoldComplete, parts_] := Replace[curriedParts[type, Length[parts["Binders"]]], {
 	{domains_List, resultType_HoldComplete} /; Extract[domains, parts["Position"]] === HoldComplete[NonNegativeIntegers] :> {previousValuesValue[parts, resultType]},
 	_ :> {}
 }]
 previousValuesCandidates[environment_, None, parts_] := Replace[Quiet[TypeTheoryType[Evaluate[TypeTheoryTerm @@ Append[First[parts["Initial"]], environment]]]], {
-	TypeTheoryTerm[resultType_, ___] :> {previousValuesValue[parts, HoldComplete[resultType]]},
+	TypeTheoryTerm[resultType_, ___] :> Prepend[
+		integerResultCandidates[environment, Function[result, previousValuesValue[parts, result]], HoldComplete[resultType]],
+		previousValuesValue[parts, HoldComplete[resultType]]
+	],
 	_ :> {}
 }]
 
@@ -2893,7 +2897,8 @@ zeroPosition[_] := None
 $naturalRecursion = <||>
 
 (* the candidate values of a definition by recursion on a natural number, of the type "Type" gives, its argument at the
-   recursion's position NonNegativeIntegers, or of the type of its zero case, where that has no other argument. Where the
+   recursion's position NonNegativeIntegers, or of the type of its zero case, where that has no other argument, and then
+   of the integers where that is the natural numbers (integerResultCandidates). Where the
    recursion's result is a function of the other arguments, its type is K1 -> ... -> B of the type given, the other
    arguments of the types it gives them, or else the type of the zero case as a function of the other arguments, each
    of which has a type: its head's, or the integers where the environment has them, on which Wolfram's arithmetic is
@@ -2934,9 +2939,20 @@ naturalRecursionCandidates[_, type_HoldComplete, parts_] := Replace[curriedParts
 	_ :> {}
 }]
 naturalRecursionCandidates[environment_, None, parts_] := Replace[Quiet[TypeTheoryType[Evaluate[TypeTheoryTerm @@ Append[parts["Zero"], environment]]]], {
-	TypeTheoryTerm[resultType_, ___] :> {naturalRecursionValue[parts, HoldComplete[resultType]]},
+	TypeTheoryTerm[resultType_, ___] :> Prepend[
+		integerResultCandidates[environment, Function[result, naturalRecursionValue[parts, result]], HoldComplete[resultType]],
+		naturalRecursionValue[parts, HoldComplete[resultType]]
+	],
 	_ :> {}
 }]
+
+(* the recursion of results in the integers, by the function that gives the value of a result type, after the one in the
+   natural numbers where its value at 0 is one, and where the environment has the integers: a step that subtracts, as
+   Sylvester's s^2 - s + 1 or 4 a(n - 1) - a(n - 2), is an integer where the results before are natural numbers, and
+   the same step types where they are integers *)
+integerResultCandidates[environment_, value_, HoldComplete[NonNegativeIntegers]] /; constantDeclaredQ[environment, HoldComplete[Integers]] :=
+	{value[HoldComplete[Integers]]}
+integerResultCandidates[_, _, _] := {}
 
 (* the domains and the result of a type of arity arguments, A1 -> ... -> An -> B, each held; None where it has fewer *)
 curriedParts[type_HoldComplete, 0] := {{}, type}
