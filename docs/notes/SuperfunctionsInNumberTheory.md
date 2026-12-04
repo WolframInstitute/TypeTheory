@@ -1092,3 +1092,24 @@ reads as the call of a library constant named by a string, sowing the name so th
 declared; elsewhere, as in `"Integers"`, where `Quotient` is but the constant is not, the root stays Newton's loop
 (`squareRootLoop`), which 0.77.0 releases, so that no environment loses the reading. A Prelude-only environment reads
 neither, having no `Quotient`.
+
+The survey's last forms. Of the 22 forms the sums survey left, `NestWhile` and the number and last of the values of
+`NestWhileList` are the `While` loops that compute them (`nestWhileLoop`), and quantifiers over ranges inside each other
+read (a0a2bca). Five more readings took most of what stayed. A loop that ends only while its value stays positive, as
+halving while the value is even, never ends at 0, so its decrease was not proved, rightly: `positiveLocals` finds the
+natural locals that start positive and stay so under the test (`guardedPositiveQ`), and the recursion is read again with
+`m >= 1` conjoined to its test, which every state of a run meets; `m/k` in the body of a `While` whose test says that
+`k` divides `m` is `Quotient[m, k]` there (`stepQuotientsIn`). A predicate by its name in `Select` and `Count` is the
+sum of `If[p[k], 1, 0]`, and `CoprimeQ[a, b]` is `GCD[a, b] == 1`, as Wolfram defines it. A bound `n - 1` of a positive
+`n` is natural (`naturalBoundQ`, `knownNaturalDifferenceQ`). The exact quotients by `GCD` and by factorials need no
+proof of their divisibility: they are functions of the library, read by the factors of the product (`productFactors`,
+`factorsRewritten`), `a b / GCD[a, b]` of natural numbers one of which is positive as `LCM[a, b]`, which
+`"NumberTheory"` now defines as `Quotient[a b, GCD[a, b]]`, and `n!/(k! (n - k)!)` as `Binomial[n, k]`, which it is at
+every pair, since Wolfram's `(n - k)!` is `ComplexInfinity` where `k > n`; the parser holds `a b / c` as `a (b / c)`,
+which no pattern of a product over `c` sees. `EulerPhi` and `PrimePi` are counts over the candidates, as `DivisorSigma`
+is a sum over them. On wl-build4 at 0.4 CPUs the survey of 32 forms reads 29, where it read 24 before these five: the
+binomial coefficient by factorials, the perfect numbers by their proper divisors, the least common multiple by `GCD`,
+and the totient and the number of primes by `Select`, the numeric ones with Wolfram's values by `Decide` at 1, 2, 7 and
+12 or at three pairs. Left: Collatz's length, rightly; the digital root, `NestWhile[Total[IntegerDigits[#]] &, n, # >=
+10 &]`, whose decrease needs the digit sum below every `m >= 10`; and the number of prime factors by trial division,
+`While[m > 1, If[Divisible[m, p], m = m/p; c++, p++]]`, whose measure needs `p <= m`, an invariant of the loop.
