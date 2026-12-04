@@ -532,3 +532,59 @@ VerificationTest[
 	{True, True, True, False, False, False, False},
 	TestID -> "Certificate-checks-whole-certificates-and-refuses-steps-that-do-not-follow"
 ]
+
+(* the clause a certificate proves, l1 || (l2 || ...), by double negation from the refutation of the negated literals:
+   the shifted lemma ~(z < 0) || y < 1 || z + 1 != y, whose negations are turned around into z < 0, 1 <= y and
+   z + 1 == y; two literals of one proposition about the Booleans with opposite signs; and a certificate that does not
+   refute the negations, which proves nothing *)
+VerificationTest[
+	With[
+		{
+			z = certificateVariable[1],
+			y = certificateVariable[2],
+			b = certificateVariable[3],
+			not = Function[p, certificateApply[HoldComplete[Not], {p}]],
+			booleanTrue = WolframInstitute`TypeTheory`PackageScope`makeApplication[
+				WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[Equal], {1}],
+				{
+					WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[Booleans], {}],
+					certificateVariable[3],
+					WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete["true"], {}]
+				}
+			],
+			shifted = First[WolframInstitute`TypeTheory`PackageScope`tstpDerivation[
+				"tff(tv3, plain, (~ $less(sk_Z, 0) | $less(sk_Y, 1) | $sum(sk_Z, 1) != sk_Y), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h1:1], 1), sum([c1:1, h2:1, h3:1], -1)])]))."
+			]]["Certificate"]
+		},
+		{
+			context = <|
+				9301 -> <|"Name" -> HoldComplete["z"], "Type" -> certificateNaturals, "Binder" -> "Explicit"|>,
+				9302 -> <|"Name" -> HoldComplete["y"], "Type" -> certificateNaturals, "Binder" -> "Explicit"|>,
+				9303 -> <|"Name" -> HoldComplete["b"], "Type" -> WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[Booleans], {}], "Binder" -> "Explicit"|>
+			|>,
+			shiftedLiterals = {
+				not[certificateApply[HoldComplete[Less], {z, certificateLiteral[0]}]],
+				certificateApply[HoldComplete[Less], {y, certificateLiteral[1]}],
+				not[certificateEquation[certificateApply[HoldComplete[Plus], {z, certificateLiteral[1]}], y]]
+			},
+			clause = Function[literals, Fold[Function[{rest, literal}, certificateApply[HoldComplete[Or], {literal, rest}]], Last[literals], Reverse[Most[literals]]]]
+		},
+		{
+			provesQ = Function[{literals, steps}, With[{proof = WolframInstitute`TypeTheory`PackageScope`certificateClauseProof[literals, steps]},
+				proof =!= None && TrueQ[WolframInstitute`TypeTheory`PackageScope`catchKernelFailure[WolframInstitute`TypeTheory`PackageScope`definitionallyEqualQ[
+					prelude,
+					context,
+					WolframInstitute`TypeTheory`PackageScope`inferType[prelude, context, proof],
+					clause[literals]
+				]]]
+			]]
+		},
+		{
+			provesQ[shiftedLiterals, shifted],
+			provesQ[{booleanTrue, not[booleanTrue]}, {{"Complementary", "h1", "h2"}}],
+			provesQ[shiftedLiterals, {{"Cut", "c1", {{"h1", 1}}, 1}, {"Sum", {{"c1", 1}, {"h2", 1}}, -1}}]
+		}
+	],
+	{True, True, False},
+	TestID -> "Certificate-proves-the-clause-of-its-lemma"
+]

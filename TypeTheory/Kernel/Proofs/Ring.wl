@@ -67,6 +67,7 @@ PackageScoped[ringLinearProof]
 PackageScoped[ringContradictionProof]
 PackageScoped[ringContradictionCertificate]
 PackageScoped[ringCertificateContradiction]
+PackageScoped[certificateClauseProof]
 PackageScoped[ringEquationInequalities]
 PackageScoped[integerRingEquationProof]
 PackageScoped[integerRingAvailableQ]
@@ -102,6 +103,9 @@ ringCertificateContradiction::usage = "ringCertificateContradiction[facts, steps
 from facts of natural numbers, or None where a step does not follow: facts is <|name -> {\"LessEqual\", a, b, proof}, ...|>, with \"Less\" for a proof \
 of a < b, \"Equal\" of a == b and \"Unequal\" of a != b, or {\"Holds\", p, proof} and {\"Fails\", p, proof} for a proposition and its negation; steps \
 are the certificate's as tstpDerivation reads them, each term a pair {p, n} of natural numbers that stands for p - n."
+certificateClauseProof::usage = "certificateClauseProof[{l1, l2, ...}, steps] gives a proof of the clause l1 || (l2 || ...), core propositions, \
+from a prover's certificate that refutes the negations of its literals h1, h2, ..., or None: a literal that compares or equates natural numbers, \
+or negates such a comparison or equation, is a fact of the certificate's arithmetic, and any other a proposition held or failed."
 integerRingEquationProof::usage = "integerRingEquationProof[left, right] gives a proof of left == right for core terms of the integers of TypeTheoryEnvironment[\"Integers\"] \
 with the same normal form, from the integers' laws, or None."
 integerRingAvailableQ::usage = "integerRingAvailableQ[environment] gives True if environment declares the integers and the laws their normal forms are built from."
@@ -742,6 +746,94 @@ complementaryContradiction[first : {"LessEqual" | "Less", ___}, second : {"LessE
 	certificateConclusion[<|"first" -> first, "second" -> second|>, {"Sum", {{"first", 1}, {"second", 1}}, 0}]
 complementaryContradiction[first : {"Fails" | "Equal" | "Less" | "LessEqual", ___}, second : {"Holds" | "Unequal", ___}] := complementaryContradiction[second, first]
 complementaryContradiction[___] := None
+
+(* the clause l1 || (l2 || ...) by double negation: its negation gives the negation of each literal, the facts the
+   certificate refutes *)
+certificateClauseProof[literals : {__}, steps_List] := Module[{ids, negation, refutation, context},
+	ids = Table[freshFreeVariable[], Length[literals]];
+	negation = freshFreeVariable[];
+	refutation = ringCertificateContradiction[
+		AssociationThread[
+			Function[k, "h" <> IntegerString[k]] /@ Range[Length[literals]],
+			MapThread[negatedLiteralFact, {literals, freeVariable /@ ids}]
+		],
+		steps
+	];
+	context = Join[
+		AssociationThread[ids, MapIndexed[
+			Function[{literal, position}, <|"Name" -> HoldComplete["h" <> IntegerString[First[position]]], "Type" -> negated[literal], "Binder" -> "Explicit"|>],
+			literals
+		]],
+		<|negation -> <|"Name" -> HoldComplete["n"], "Type" -> negated[clauseProposition[literals]], "Binder" -> "Explicit"|>|>
+	];
+	If[ refutation === None,
+		None,
+		makeApplication[constantReference[HoldComplete["doubleNegationElimination"], {}], {
+			clauseProposition[literals],
+			makeLambda[context, {negation}, makeApplication[
+				makeLambda[context, ids, refutation],
+				MapIndexed[
+					Function[{literal, position}, Construct[
+						lambdaAbstraction,
+						HoldComplete["p"],
+						literal,
+						application[freeVariable[negation], clauseInjection[literals, First[position], boundVariable[0]]],
+						"Explicit"
+					]],
+					literals
+				]
+			]]
+		}]
+	]
+]
+certificateClauseProof[___] := None
+
+negated[proposition_] := application[constantReference[HoldComplete[Not], {}], proposition]
+
+clauseProposition[{literal_}] := literal
+clauseProposition[{first_, rest__}] := or[first, clauseProposition[{rest}]]
+
+(* the clause from a proof of its k-th literal *)
+clauseInjection[{_}, 1, proof_] := proof
+clauseInjection[{first_, rest__}, 1, proof_] :=
+	makeApplication[constantReference[HoldComplete["orIntroductionLeft"], {}], {first, clauseProposition[{rest}], proof}]
+clauseInjection[{first_, rest__}, k_Integer, proof_] :=
+	makeApplication[constantReference[HoldComplete["orIntroductionRight"], {}], {first, clauseProposition[{rest}], clauseInjection[{rest}, k - 1, proof]}]
+
+(* the fact a proof of the negation of a literal gives: a comparison of natural numbers or its negation, which double
+   negation and "lessEqualTotality" turn around, an equation of natural numbers, or a proposition held or failed *)
+negatedLiteralFact[application[constantReference[HoldComplete[Not], _], proposition_], hypothesis_] := With[
+	{proof = makeApplication[constantReference[HoldComplete["doubleNegationElimination"], {}], {proposition, hypothesis}]},
+	Replace[literalSides[proposition], {
+		{relation_String, a_, b_} :> {relation, a, b, proof},
+		None :> {"Holds", proposition, proof}
+	}]
+]
+negatedLiteralFact[proposition_, hypothesis_] := With[{first = freshFreeVariable[], second = freshFreeVariable[]},
+	Replace[literalSides[proposition], {
+		{"Less", a_, b_} :> {"LessEqual", b, a, totalityCases[
+			b,
+			a,
+			lessEqual[b, a],
+			{first, freeVariable[first]},
+			{second, makeApplication[constantReference[HoldComplete["falseElimination"], {}], {lessEqual[b, a], application[hypothesis, freeVariable[second]]}]}
+		]},
+		{"LessEqual", a_, b_} :> {"Less", b, a, totalityCases[
+			a,
+			b,
+			less[b, a],
+			{first, makeApplication[constantReference[HoldComplete["falseElimination"], {}], {less[b, a], application[hypothesis, freeVariable[first]]}]},
+			{second, freeVariable[second]}
+		]},
+		{"Equal", a_, b_} :> {"Unequal", a, b, hypothesis},
+		None :> {"Fails", proposition, hypothesis}
+	}]
+]
+
+(* {relation, a, b} for a comparison or an equation of natural numbers, else None *)
+literalSides[application[application[constantReference[HoldComplete[relation : Less | LessEqual], _], a_], b_]] := {SymbolName[relation], a, b}
+literalSides[application[application[application[constantReference[HoldComplete[Equal], _], type_], a_], b_]] /; type === $naturals := {"Equal", a, b}
+literalSides[_] := None
 
 
 
