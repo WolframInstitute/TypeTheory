@@ -201,6 +201,9 @@ reconstructionMultipleLeaves = {"tv13", "tv20", "tv24", "tv34", "tv42", "tv44", 
 (* the premises themselves, the three axioms and the Skolemized conjecture, whose clauses the tableau proves *)
 reconstructionMultiplePremises = {"tv2", "tv12", "tv19", "tv33"}
 
+(* the axioms alone, from which the theorem follows *)
+reconstructionMultipleAxioms = Association[Function[name, name -> WolframInstitute`TypeTheory`PackageScope`freeVariable["reconstruction" <> name]] /@ {"tv12", "tv19", "tv33"}]
+
 (* the Skolem constants, the problem's functions, and the leaves as hypotheses *)
 reconstructionMultipleContext = With[
 	{naturals = WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[NonNegativeIntegers], {}]},
@@ -286,4 +289,48 @@ VerificationTest[
 	],
 	{WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[False], {}], True, {"Unproved", {"tv13"}}},
 	TestID -> "Reconstruction-RefutationFromPremises"
+]
+
+(* the theorem divisibleMultiple from the three axioms, by double negation: the Skolemization eliminated, sk_X0, sk_X1
+   and sk_X2 the witnesses of the negated conjecture, so the proof checks where neither the Skolem constants nor the
+   Skolemized conjecture are; bindings that rotate the constants are refused *)
+VerificationTest[
+	With[
+		{
+			theorem = WolframInstitute`TypeTheory`PackageScope`theoremProof[
+				reconstructionPrelude,
+				reconstructionMultipleTable,
+				reconstructionMultipleDerivation,
+				reconstructionMultipleAxioms
+			],
+			context = KeyDrop[reconstructionMultipleContext, {"firstOrderReadingsk_X0", "firstOrderReadingsk_X1", "firstOrderReadingsk_X2", "reconstructiontv2"}]
+		},
+		{
+			theorem["Proposition"] === reconstructionMultipleProposition["tv0"],
+			TrueQ[WolframInstitute`TypeTheory`PackageScope`catchKernelFailure[
+				WolframInstitute`TypeTheory`PackageScope`definitionallyEqualQ[
+					reconstructionPrelude,
+					context,
+					WolframInstitute`TypeTheory`PackageScope`inferType[reconstructionPrelude, context, theorem["Proof"]],
+					theorem["Proposition"]
+				]
+			]],
+			Replace[
+				WolframInstitute`TypeTheory`PackageScope`theoremProof[
+					reconstructionPrelude,
+					reconstructionMultipleTable,
+					Replace[
+						reconstructionMultipleDerivation,
+						record_Association /; record["Name"] === "tv2" :>
+							Append[record, "Bindings" -> AssociationThread[Keys[record["Bindings"]], RotateLeft[Values[record["Bindings"]]]]],
+						{1}
+					],
+					reconstructionMultipleAxioms
+				],
+				Failure[tag_, information_] :> {tag, information["MessageParameters"]}
+			]
+		}
+	],
+	{True, True, {"Unproved", {"tv2", "tv1"}}},
+	TestID -> "Reconstruction-TheoremOfDivisibleMultiple"
 ]

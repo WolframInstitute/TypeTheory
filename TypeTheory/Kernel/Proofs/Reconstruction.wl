@@ -39,6 +39,12 @@ literals, is taken apart until every branch contradicts itself. Conjunctions and
 parts, disjunctions their cases, implications, negated conjunctions and equivalences the cases of excluded middle, and
 existentials and negated universals a witness each, a fresh variable. Nothing here is trusted: the kernel checks every
 proof where it is used.
+
+theoremProof proves the conjecture itself, by double negation: its negation is the leaf that the negated conjecture
+step cites. A Skolemization is no entailment, so its step is assumed, its Skolem constants free, and eliminated after
+the refutation, the last first: the refutation, abstracted over the step's formula and its constants, is a universal
+that the tableau instantiates, together with the step's parent, at the parent's witnesses, each constant at the
+witness of the variable it was bound for.
 *)
 
 
@@ -49,6 +55,7 @@ proof where it is used.
 PackageScoped[clauseEntailment]
 PackageScoped[derivationStepProof]
 PackageScoped[refutationProof]
+PackageScoped[theoremProof]
 
 
 (* ::Section:: *)
@@ -69,6 +76,11 @@ refutationProof::usage = "refutationProof[environment, table, derivation, <|name
 arithmetic lemma by its certificate, a trichotomy by antisymmetry, another inference by derivationStepProof, and each step the association \
 names by the proof it gives, of the step's clause closed over its variables; or a Failure \"Unproved\" that names the first step that does \
 not follow."
+
+theoremProof::usage = "theoremProof[environment, table, derivation, <|name -> proof, ...|>] gives <|\"Proposition\" -> proposition, \
+\"Proof\" -> proof|>, the derivation's conjecture and its proof by double negation from the refutation of its negation, as refutationProof \
+composes it from the premises the association names, and each Skolemization the refutation uses eliminated, its Skolem constants the \
+witnesses of the variables they were bound for; or a Failure \"Unproved\"."
 
 
 (* ::Section:: *)
@@ -165,18 +177,64 @@ thrownFailure[value_] := value
 (*Refutations*)
 
 
-refutationProof[environment_, table_Association, derivation_List, leaves_Association] := catchKernelFailure[Module[
-	{records, last, needed, proofs},
-	records = Association[Function[record, record["Name"] -> record] /@ Select[derivation, KeyExistsQ[#, "Formula"] && #["Role"] =!= "type" &]];
-	last = Replace[SelectFirst[Values[records], #["Formula"] === {"False"} &], _Missing :> kernelFailure["Unproved", "The derivation has no step $false.", {}]];
-	needed = neededSteps[records, leaves, last["Name"]];
-	proofs = Fold[
-		Function[{proved, name}, Append[proved, name -> provedStep[environment, table, records, records[name], proved]]],
+refutationProof[environment_, table_Association, derivation_List, leaves_Association] := catchKernelFailure[With[
+	{records = derivationRecords[derivation]},
+	With[{last = falseStep[records]},
+		<|"Proposition" -> constantReference[HoldComplete[False], {}], "Proof" -> derivationProofs[environment, table, records, leaves, <||>, last][last]|>
+	]
+]]
+
+(* the conjecture from the refutation of its negation, the leaf of the step that negates it, by double negation; each
+   Skolemization the refutation uses is assumed, a fresh variable its proof, and eliminated, the last first *)
+theoremProof[environment_, table_Association, derivation_List, premises_Association] := catchKernelFailure[Module[
+	{records, conjecture, negation, last, skolemized, hypothesis, assumptions, proofs, proposition},
+	records = derivationRecords[derivation];
+	conjecture = Replace[SelectFirst[Values[records], #["Role"] === "conjecture" &], _Missing :> kernelFailure["Unproved", "The derivation has no conjecture.", {}]];
+	negation = Replace[
+		SelectFirst[Values[records], Lookup[#, "Parents", {}] === {conjecture["Name"]} && #["Formula"] === {"Not", conjecture["Formula"]} &],
+		_Missing :> kernelFailure["Unproved", "No step of the derivation negates the conjecture `1`.", {conjecture["Name"]}]
+	];
+	last = falseStep[records];
+	skolemized = Select[Values[records], Lookup[#, "NewSymbols", {}] =!= {} &];
+	hypothesis = freshFreeVariable[];
+	assumptions = Association[Function[record, record["Name"] -> freshFreeVariable[]] /@ skolemized];
+	proofs = derivationProofs[environment, table, records, Append[premises, negation["Name"] -> freeVariable[hypothesis]], freeVariable /@ assumptions, last];
+	proposition = readProposition[environment, thrownFailure[derivationFormula[table, conjecture["Formula"]]]];
+	<|
+		"Proposition" -> proposition,
+		"Proof" -> makeApplication[constantReference[HoldComplete["doubleNegationElimination"], {}], {
+			proposition,
+			Construct[lambdaAbstraction, HoldComplete["h"], notProposition[proposition], abstractFreeVariable[
+				Fold[
+					skolemElimination[environment, table, records, proofs, #1, #2, assumptions[#2["Name"]]] &,
+					proofs[last],
+					Reverse[Select[skolemized, KeyExistsQ[proofs, #["Name"]] &]]
+				],
+				hypothesis
+			], "Explicit"]
+		}]
+	|>
+]]
+
+(* the records of the derivation's formulas, by name in the derivation's order, its type declarations left out *)
+derivationRecords[derivation_List] :=
+	Association[Function[record, record["Name"] -> record] /@ Select[derivation, KeyExistsQ[#, "Formula"] && #["Role"] =!= "type" &]]
+
+falseStep[records_Association] := Replace[SelectFirst[Values[records], #["Formula"] === {"False"} &], {
+	record_Association :> record["Name"],
+	_ :> kernelFailure["Unproved", "The derivation has no step $false.", {}]
+}]
+
+(* the proofs of the steps that the step last depends on, in the derivation's order, from the leaves' proofs; a step
+   that assumed names has the proof it gives, and its parents are proved for its elimination *)
+derivationProofs[environment_, table_, records_, leaves_, assumed_, last_String] := With[
+	{needed = neededSteps[records, leaves, last]},
+	Fold[
+		Function[{proved, name}, Append[proved, name -> If[KeyExistsQ[assumed, name], assumed[name], provedStep[environment, table, records, records[name], proved]]]],
 		leaves,
 		Select[Keys[records], MemberQ[needed, #] && ! KeyExistsQ[leaves, #] &]
-	];
-	<|"Proposition" -> constantReference[HoldComplete[False], {}], "Proof" -> proofs[last["Name"]]|>
-]]
+	]
+]
 
 (* the names of the steps the step last depends on, through the parents of each step that is no leaf *)
 neededSteps[records_Association, leaves_Association, last_String] := FixedPoint[
@@ -453,6 +511,59 @@ witnessInstances[instances_, HoldComplete[name_String], witness_] := Append[inst
 witnessInstances[instances_, _, _] := instances
 
 impliesProposition[a_, b_] := Construct[dependentFunctionType, HoldComplete["hypothesis"], a, b, "Explicit"]
+
+
+(* ::Subsection:: *)
+(*Skolemizations*)
+
+
+(* refutation with the Skolemization record eliminated, its assumption the free variable assumption: abstracted over
+   the step's formula and its Skolem constants, the refutation proves the universal c1, ... (formula => False), which
+   the tableau instantiates, with the step's one parent, at the parent's witnesses, each constant at the witness of the
+   variable that the step binds to it; a step that introduces anything else, a Skolem function, is not eliminated *)
+skolemElimination[environment_, table_, records_, proofs_, refutation_, record_, assumption_] := Module[
+	{constants, parent, formula, universal},
+	constants = Cases[
+		Normal[Lookup[record, "Bindings", <||>]],
+		(variable_String -> {"Apply", word_String, {}}) /; KeyExistsQ[Lookup[table, "Constants", <||>], word] :> {variable, word}
+	];
+	If[ Sort[Last /@ constants] =!= Sort[record["NewSymbols"]] || Length[Lookup[record, "Parents", {}]] =!= 1,
+		kernelFailure["Unproved", "The Skolemization `1` introduces symbols that are no constants bound to variables of one parent.", {record["Name"]}]
+	];
+	parent = First[record["Parents"]];
+	formula = thrownFailure[derivationFormula[table, record["Formula"]]];
+	universal = readProposition[environment, Fold[{"ForAll", Last[#2], table["Constants"][Last[#2]], #1} &, {"Implies", formula, {"False"}}, Reverse[constants]]];
+	Replace[
+		formulaRefutation[
+			{
+				{readProposition[environment, thrownFailure[derivationFormula[table, records[parent]["Formula"]]]], proofs[parent]},
+				{universal, Fold[
+					Function[{proof, constant}, Construct[
+						lambdaAbstraction,
+						HoldComplete[First[constant]],
+						Last[constant],
+						abstractFreeVariable[proof, constantIdentifier[environment, First[constant]]],
+						"Explicit"
+					]],
+					Construct[lambdaAbstraction, HoldComplete["s"], readProposition[environment, formula], abstractFreeVariable[refutation, assumption], "Explicit"],
+					Reverse[MapThread[List, {Last /@ constants, binderDomains[universal, Length[constants]]}]]
+				]}
+			},
+			Association[Function[constant, Last[constant] -> {{"Witness", First[constant]}}] /@ constants]
+		],
+		None :> kernelFailure["Unproved", "The Skolemization `1` does not follow from `2` at the witnesses its bindings name.", {record["Name"], parent}]
+	]
+]
+
+(* the free variable a Skolem constant reads as *)
+constantIdentifier[environment_, word_String] := Replace[readTerm[environment, {"Variable", word}], {
+	freeVariable[identifier_] :> identifier,
+	term_ :> kernelFailure["Unreadable", "The constant `1` reads as `2`, no variable.", {word, Short[term]}]
+}]
+
+(* the domains of a proposition's first n binders *)
+binderDomains[dependentFunctionType[_, domain_, body_, _], n_Integer] /; n > 0 := Prepend[binderDomains[body, n - 1], domain]
+binderDomains[_, _] := {}
 
 
 (* ::Subsection:: *)

@@ -292,9 +292,16 @@ With it the clause leaves go: divisibleMultiple's refutation checks from its pre
 equivalence under two quantifiers) and the Skolemized conjecture, and a clausification forged to state another axiom's
 clause is refused. Reconstruction.wlt runs in 77 s on a Prime worker.
 
-What remains is the Skolemization. It is no entailment: the refutation holds the Skolem constants free, so the
-theorem comes from the negated conjecture by eliminating its existentials, the tableau's witnesses taking the Skolem
-constants' places.
+The Skolemization is no entailment, so theoremProof assumes it: the step's formula is a hypothesis of the refutation
+and its Skolem constants are free variables. The refutation is then abstracted over both into a universal,
+c1, ... (formula => False). The tableau refutes that universal together with the negated conjecture, instantiating
+it at the negated conjecture's witnesses, each constant at the witness of the variable the step binds to it
+(bind(X0, sk_X0)). Double negation then gives the conjecture. divisibleMultiple checks from its three axioms alone,
+in a context that has neither the Skolem constants nor the Skolemized conjecture. Bindings that rotate the constants
+are refused. A Skolem function would need choice; a step that introduces one is not eliminated.
+
+What remains is to call this from TypeTheoryFindProof on TFindProof's TSTP output, in place of replaying the proof
+by the premises it cites.
 
 ### Where it runs
 
