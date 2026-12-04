@@ -301,3 +301,44 @@ VerificationTest[
 	{{}, True, True, True},
 	TestID -> "LinearArithmetic-takes-the-smallest-multipliers-so-a-large-bound-checks"
 ]
+
+(* the multipliers of a certificate found elsewhere: from x + 1 <= y and y <= x, 1 and 1 add to the constant 1, and
+   the proof of False they make is the kernel's to check; multipliers that leave a variable, or a negative one, give
+   none *)
+VerificationTest[
+	With[
+		{
+			x = WolframInstitute`TypeTheory`PackageScope`freeVariable[9201],
+			y = WolframInstitute`TypeTheory`PackageScope`freeVariable[9202],
+			naturalsType = WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[NonNegativeIntegers], {}],
+			lessEqualConstant = WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[LessEqual], {}],
+			plusConstant = WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[Plus], {}]
+		},
+		With[{successor = WolframInstitute`TypeTheory`PackageScope`makeApplication[plusConstant, {x, WolframInstitute`TypeTheory`PackageScope`naturalLiteral[1]}]},
+			With[
+				{
+					context = <|
+						9201 -> <|"Name" -> HoldComplete["x"], "Type" -> naturalsType, "Binder" -> "Explicit"|>,
+						9202 -> <|"Name" -> HoldComplete["y"], "Type" -> naturalsType, "Binder" -> "Explicit"|>,
+						9203 -> <|"Name" -> HoldComplete["h1"], "Type" -> WolframInstitute`TypeTheory`PackageScope`makeApplication[lessEqualConstant, {successor, y}], "Binder" -> "Explicit"|>,
+						9204 -> <|"Name" -> HoldComplete["h2"], "Type" -> WolframInstitute`TypeTheory`PackageScope`makeApplication[lessEqualConstant, {y, x}], "Binder" -> "Explicit"|>
+					|>,
+					inequalities = {{successor, y, WolframInstitute`TypeTheory`PackageScope`freeVariable[9203]}, {y, x, WolframInstitute`TypeTheory`PackageScope`freeVariable[9204]}}
+				},
+				{
+					WolframInstitute`TypeTheory`PackageScope`catchKernelFailure[WolframInstitute`TypeTheory`PackageScope`definitionallyEqualQ[
+						prelude,
+						context,
+						WolframInstitute`TypeTheory`PackageScope`inferType[prelude, context, WolframInstitute`TypeTheory`PackageScope`ringContradictionCertificate[inequalities, {1, 1}]],
+						WolframInstitute`TypeTheory`PackageScope`constantReference[HoldComplete[False], {}]
+					]],
+					WolframInstitute`TypeTheory`PackageScope`ringContradictionCertificate[inequalities, {1, 0}],
+					WolframInstitute`TypeTheory`PackageScope`ringContradictionCertificate[inequalities, {2, 1}],
+					WolframInstitute`TypeTheory`PackageScope`ringContradictionCertificate[inequalities, {-1, 1}]
+				}
+			]
+		]
+	],
+	{True, None, None, None},
+	TestID -> "LinearArithmetic-checks-the-multipliers-of-a-given-certificate"
+]

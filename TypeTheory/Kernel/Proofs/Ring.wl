@@ -56,6 +56,7 @@ PackageScoped[ringEquationProof]
 PackageScoped[ringCombinationProof]
 PackageScoped[ringLinearProof]
 PackageScoped[ringContradictionProof]
+PackageScoped[ringContradictionCertificate]
 PackageScoped[ringEquationInequalities]
 PackageScoped[integerRingEquationProof]
 PackageScoped[integerRingAvailableQ]
@@ -84,6 +85,9 @@ ringLinearProof::usage = "ringLinearProof[left, right, {{a, b, proof}, ...}] giv
 imply it linearly, or None."
 ringContradictionProof::usage = "ringContradictionProof[{{a, b, proof}, ...}] gives a proof of False from proofs of inequalities a <= b of natural numbers that contradict \
 each other linearly, or None."
+ringContradictionCertificate::usage = "ringContradictionCertificate[{{a, b, proof}, ...}, {m1, ...}] gives the proof of False that the natural multipliers make \
+from proofs of inequalities a <= b of natural numbers, where m1 (a1 - b1) + ... is a positive constant, or None: the multipliers of a certificate found elsewhere, \
+checked by normalizing, not searched for."
 integerRingEquationProof::usage = "integerRingEquationProof[left, right] gives a proof of left == right for core terms of the integers of TypeTheoryEnvironment[\"Integers\"] \
 with the same normal form, from the integers' laws, or None."
 integerRingAvailableQ::usage = "integerRingAvailableQ[environment] gives True if environment declares the integers and the laws their normal forms are built from."
@@ -331,15 +335,29 @@ ringLinearProof[left_, right_, inequalities_List] := With[{id = freshFreeVariabl
 ]
 
 (* every natural number is at least 0, so each monomial m of the inequalities adds 0 <= m *)
-ringContradictionProof[given_List] := Module[{inequalities, forms, atoms, variables, differences, multipliers},
+ringContradictionProof[given_List] := Module[{inequalities, variables, differences, multipliers},
 	inequalities = Join[given, nonnegativity[Function[inequality, Function[term, First @ ringNormalForm[term]] /@ Most[inequality]] /@ given]];
-	forms = Function[inequality, Function[term, First @ ringNormalForm[term]] /@ Most[inequality]] /@ inequalities;
-	atoms = DeleteDuplicates @ Catenate[Function[monomial, First /@ Last[monomial]] /@ Catenate[Catenate[forms]]];
-	variables = Table[Subscript[\[FormalX], k], {k, Length[atoms]}];
-	differences = Function[pair, Expand[Subtract @@ (Function[polynomial, wolframPolynomial[polynomial, AssociationThread[atoms, variables]]] /@ pair)]] /@ forms;
+	{variables, differences} = naturalDifferences[inequalities];
 	multipliers = contradictionMultipliers[differences, variables];
 	If[multipliers === None, None, contradiction[inequalities, multipliers, Expand[multipliers . differences]]]
 ]
+
+(* {variables, {a1 - b1, ...}}: the inequalities' sides as Wolfram polynomials of their atoms *)
+naturalDifferences[inequalities_List] := Module[{forms, atoms, variables},
+	forms = Function[inequality, Function[term, First @ ringNormalForm[term]] /@ Most[inequality]] /@ inequalities;
+	atoms = DeleteDuplicates @ Catenate[Function[monomial, First /@ Last[monomial]] /@ Catenate[Catenate[forms]]];
+	variables = Table[Subscript[\[FormalX], k], {k, Length[atoms]}];
+	{variables, Function[pair, Expand[Subtract @@ (Function[polynomial, wolframPolynomial[polynomial, AssociationThread[atoms, variables]]] /@ pair)]] /@ forms}
+]
+
+(* given multipliers, as a prover's certificate gives them: the combination must be a positive constant, and the
+   kernel checks the proof built from it *)
+ringContradictionCertificate[inequalities_List, multipliers_List] /;
+	Length[multipliers] === Length[inequalities] && AllTrue[multipliers, Function[multiplier, IntegerQ[multiplier] && multiplier >= 0]] :=
+	With[{constant = Expand[multipliers . Last[naturalDifferences[inequalities]]]},
+		If[IntegerQ[constant] && constant >= 1, contradiction[inequalities, multipliers, constant], None]
+	]
+ringContradictionCertificate[_, _] := None
 
 nonnegativity[forms_List] := Function[factors, With[{term = productTerm[factors]},
 	{literal[0], term, makeApplication[constantReference[HoldComplete["lessEqualZero"], {}], {term}]}
