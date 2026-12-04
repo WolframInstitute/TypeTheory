@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, MoebiusMu and CatalanNumber, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, MoebiusMu, CatalanNumber, Factorial2 and Prime, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -396,6 +396,37 @@ VerificationTest[
 	],
 	{{True}, {True}, True, {True}, {True}, True},
 	TestID -> "PrimeNu-PrimeOmega-SquareFreeQ-MoebiusMu-and-CatalanNumber-are-Wolfram-s-and-calls-and-quotients-read-as-them"
+]
+
+(* Factorial2[n] decides Wolfram's n!! at every natural number and Prime[n] the n-th prime at a positive n; n!! and
+   Prime[n] of a positive n read as them and compute as Wolfram's, and Prime of a natural n, which Wolfram leaves
+   unevaluated at 0, stays *)
+VerificationTest[
+	Block[{doubleFactorialOf, nthPrime, nthPrimeOfNatural},
+		doubleFactorialOf[n_Integer?NonNegative] := n!!;
+		nthPrime[n_Integer?Positive] := Prime[n];
+		nthPrimeOfNatural[n_Integer?NonNegative] := Prime[n];
+		{
+			Union[Table[With[{n = n, value = Factorial2[n]}, decidedValue[Factorial2[n] == value]], {n, {0, 1, 2, 5, 10, 21}}]],
+			Union[Table[With[{n = n, value = Prime[n]}, decidedValue[Prime[n] == value]], {n, {1, 2, 3, 10}}]],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				With[{symbols = {doubleFactorialOf, nthPrime}},
+					With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+						AllTrue[reads, Function[read, MatchQ[Last[read], _TypeTheoryDefinition]]] &&
+							With[{environment = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+								AllTrue[Tuples[{symbols, {1, 4, 9}}], Apply[Function[{function, argument}, With[{value = function[argument]},
+									First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], environment]]] === "true"
+								]]]]
+							] &&
+							MatchQ[Last[TypeTheoryFormalize[nthPrimeOfNatural, numbers]], _TypeTheoryAxiom]
+					]
+				]
+			]
+		}
+	],
+	{{True}, {True}, True},
+	TestID -> "Factorial2-and-Prime-are-Wolfram-s-and-calls-read-as-them"
 ]
 
 (* "integerSquareRoot"[n] decides Floor[Sqrt[n]], 0 at 0, and its neighbours at the squares *)

@@ -49,6 +49,10 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                MoebiusMu[n], an integer, 0 where n is not square-free and (-1)^PrimeNu[n] where it is; each
 	                Wolfram's value at every natural number
 	CatalanNumber   CatalanNumber[n] of a natural number, Quotient[Binomial[2 n, n], n + 1]
+	Factorial2      n!! of a natural number, "factorial2From"[n, 0, 1, 1], the pair (i!!, (i + 1)!!) stepped n times
+	Prime           Prime[n], "nextPrime" n times from 1, the least prime above p by a search among p + 2 candidates,
+	                which hold one by Bertrand's postulate; Wolfram's value at a positive n, and 1 at 0, where Wolfram's is
+	                unevaluated
 
 The theorems the provers use, by tactic scripts:
 
@@ -905,6 +909,47 @@ $numberTheoryDeclarations = {
 	(* The Catalan numbers, the central binomial coefficient over n + 1, which divides it *)
 	TypeTheoryDefinition[CatalanNumber, Typed[
 		Function[{Typed[n, NonNegativeIntegers]}, Quotient[Binomial[2 n, n], n + 1]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* The double factorial n!!, the product of the numbers down from n by 2: "factorial2From"[n, i, a, b] steps
+	   (i, a, b) to (i + 1, b, (i + 2) a) n times and gives a, so that from (0, 0!!, 1!!) = (0, 1, 1), where
+	   (i + 2)!! = (i + 2) i!!, it gives n!!, Wolfram's at every natural number *)
+	TypeTheoryDefinition["factorial2From", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[i, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, a],
+			Function[{Typed[j, NonNegativeIntegers], Typed[r, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]},
+				Function[{Typed[i, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, r[i + 1, b, (i + 2) a]]
+			],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[Factorial2, Typed[Function[{Typed[n, NonNegativeIntegers]}, "factorial2From"[n, 0, 1, 1]], NonNegativeIntegers -> NonNegativeIntegers]],
+	(* The n-th prime: "primeSearch"[f, k], the first prime from k among f candidates, and k + f where none is;
+	   "nextPrime"[p], the least prime above p, the search from p + 1 among p + 2 candidates, which hold one by Bertrand's
+	   postulate, a prime between p and 2 p for every p >= 1, and 2 for p = 0; and Prime[n], "nextPrime" n times from 1,
+	   Wolfram's at every positive n. A closed search stops at the prime, so it decides as many candidates as it passes.
+	   Prime[0] is 1, where Wolfram's is unevaluated *)
+	TypeTheoryDefinition["primeSearch", Typed[
+		Function[{Typed[f, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[k, NonNegativeIntegers]}, k],
+			Function[{Typed[j, NonNegativeIntegers], Typed[search, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[k, NonNegativeIntegers]},
+				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], search[k + 1], k, Decide[PrimeQ[k]]]
+			]],
+			f
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["nextPrime", Typed[Function[{Typed[p, NonNegativeIntegers]}, "primeSearch"[p + 2, p + 1]], NonNegativeIntegers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[Prime, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			1,
+			Function[{Typed[j, NonNegativeIntegers], Typed[q, NonNegativeIntegers]}, "nextPrime"[q]],
+			n
+		]],
 		NonNegativeIntegers -> NonNegativeIntegers
 	]],
 	(* A prime cancels from a product a unit below it, Euclid's lemma without the greatest common divisor: by strong

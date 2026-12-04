@@ -208,7 +208,7 @@ powerModOf[a_Integer, n_Integer, m_Integer] := PowerMod[a, n, m]
    translated by their meaning above instead. *)
 $namedCalls = False
 
-$evaluatedByName = HoldComplete /@ Unevaluated[{PrimeQ, EvenQ, OddQ, GCD, LCM, Factorial, Binomial, EulerPhi, PrimePi, Fibonacci, LucasL, CoprimeQ, SquareFreeQ, PrimeNu, PrimeOmega, MoebiusMu, CatalanNumber}]
+$evaluatedByName = HoldComplete /@ Unevaluated[{PrimeQ, EvenQ, OddQ, GCD, LCM, Factorial, Binomial, EulerPhi, PrimePi, Fibonacci, LucasL, CoprimeQ, SquareFreeQ, PrimeNu, PrimeOmega, MoebiusMu, CatalanNumber, Factorial2, Prime}]
 
 evaluatedByNameQ[HoldComplete[symbol_Symbol]] := MemberQ[$evaluatedByName, HoldComplete[symbol]] ||
 	(Context[Unevaluated[symbol]] =!= "System`" && DownValues[Unevaluated[symbol]] =!= {})
