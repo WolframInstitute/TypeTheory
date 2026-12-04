@@ -1674,6 +1674,38 @@ VerificationTest[
 	TestID -> "The-idioms-of-FactorInteger-of-a-positive-number-read-with-Wolfram-s-values"
 ]
 
+(* the product and the sum of the elements of a range with a property, a sum or a product over such a selection or over
+   the divisors with a property, the part free of a base by IntegerExponent, and the sum of the primes of FactorInteger,
+   compute as Wolfram's: the primorial of n, Times @@ Select[Range[n], PrimeQ], the sum of the primes up to n, the sum of
+   the odd squares, the radical as the product over the prime divisors, the odd part n/2^IntegerExponent[n, 2], and
+   Total[First /@ FactorInteger[n]], 1 at n = 1 as Wolfram's *)
+VerificationTest[
+	Block[{primorialOf, primeSumOf, oddSquareSum, radicalOverPrimeDivisors, oddPartByExponent, primeFactorSum, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		primorialOf[n_Integer?NonNegative] := Times @@ Select[Range[n], PrimeQ];
+		primeSumOf[n_Integer?NonNegative] := Total[Select[Range[n], PrimeQ]];
+		oddSquareSum[n_Integer?NonNegative] := Sum[k^2, {k, Select[Range[n], OddQ]}];
+		radicalOverPrimeDivisors[n_Integer?Positive] := Product[p, {p, Select[Divisors[n], PrimeQ]}];
+		oddPartByExponent[n_Integer?Positive] := n/2^IntegerExponent[n, 2];
+		primeFactorSum[n_Integer?Positive] := Total[First /@ FactorInteger[n]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Map[
+				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+					MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+						AllTrue[{1, 2, 6, 10, 12}, Function[argument, With[{value = symbol[argument]},
+							First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+						]]]
+					]
+				]],
+				{primorialOf, primeSumOf, oddSquareSum, radicalOverPrimeDivisors, oddPartByExponent, primeFactorSum}
+			]
+		]
+	],
+	True | ConstantArray[True, 6],
+	SameTest -> MatchQ,
+	TestID -> "Sums-and-products-over-a-selection-the-part-free-of-a-base-and-the-sum-of-the-primes-read"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of

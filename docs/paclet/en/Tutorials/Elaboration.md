@@ -580,7 +580,7 @@ NormalForm[TypeTheoryTerm[divisorCount[12], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 6 -->
 
-The property may be a function's name, as [PrimeQ]() in `Length[Select[Range[n], PrimeQ]]`, and [CoprimeQ]()`[a, b]` is `GCD[a, b] == 1`, as Wolfram defines it. A count of the primes up to $n$, or of the numbers up to $n$ coprime to $n$, is then a call of the environment's [PrimePi]() or [EulerPhi](), however it is written, and a count of the prime divisors of a positive $n$, as `Count[Divisors[n], _?PrimeQ]`, a call of [PrimeNu](). What a definition takes of [FactorInteger]()`[n]` is read the same way: the number of its primes, the sum of its exponents, the product of its primes, as `Times @@ First /@ FactorInteger[n]`, and the greatest and the least prime, each 1 at $n = 1$, as Wolfram's. Euler's totient of 12 counts 1, 5, 7 and 11:
+The property may be a function's name, as [PrimeQ]() in `Length[Select[Range[n], PrimeQ]]`, and [CoprimeQ]()`[a, b]` is `GCD[a, b] == 1`, as Wolfram defines it. A count of the primes up to $n$, or of the numbers up to $n$ coprime to $n$, is then a call of the environment's [PrimePi]() or [EulerPhi](), however it is written, and a count of the prime divisors of a positive $n$, as `Count[Divisors[n], _?PrimeQ]`, a call of [PrimeNu](). The sum and the product of the elements of a range with a property, as the primorial `Times @@ Select[Range[n], PrimeQ]`, and a sum or a product over such a selection, or over the divisors of a positive $n$ with a property, are the [Sum]() or the [Product]() over the range of an [If](). What a definition takes of [FactorInteger]()`[n]` is read the same way: the number of its primes, the sum of its exponents, the sum and the product of its primes, as `Times @@ First /@ FactorInteger[n]`, and the greatest and the least prime, each 1 at $n = 1$, as Wolfram's. Euler's totient of 12 counts 1, 5, 7 and 11:
 
 ```wl
 totientOf[n_Integer?Positive] := Length[Select[Range[n], CoprimeQ[#, n] &]];
@@ -679,7 +679,7 @@ NormalForm[TypeTheoryTerm[halvingCount[1000], TypeTheoryEnvironment["NumberTheor
 
 <!-- => 10 -->
 
-A loop that would never end at 0, as halving while the value is even, is read where its value starts positive and each step keeps it so: the test says 2 divides $m$, so $m/2$ is at least 1. The odd part of 96 is 3:
+A loop that would never end at 0, as halving while the value is even, is read where its value starts positive and each step keeps it so: the test says 2 divides $m$, so $m/2$ is at least 1. `n/2^IntegerExponent[n, 2]` is read as this loop too. The odd part of 96 is 3:
 
 ```wl
 oddPartOf[n_Integer?Positive] := Module[{m = n}, While[EvenQ[m], m = m/2]; m];
