@@ -888,21 +888,27 @@ VerificationTest[
 (* a polynomial of integers over a literal k that divides it at every integer, as k does at every tuple of residues,
    is read as the quotient under no condition: the triangular numbers, the sums of the squares, the pairs of n, an
    integer, (n^3 - n)/6 and a b (a + b)/2 of two integers, and the triangular numbers summed over an iterator from 1,
-   which is an integer inside its sum; Floor and Ceiling of a product over a literal, Floor[3 n/4], held 3 (n/4), and
-   Ceiling[2 n/3], read by its factors too; each computes as Wolfram does. n (n + 2)/2, odd at 1, and a quotient of a
-   real number stay *)
+   which is an integer inside its sum; with powers of literals to natural exponents, Jacobsthal's numbers
+   (2^n - (-1)^n)/3 and the repunits (10^n - 1)/9 of a natural n; Floor and Ceiling of a product over a literal,
+   Floor[3 n/4], held 3 (n/4), and Ceiling[2 n/3], read by its factors too; each computes as Wolfram does.
+   n (n + 2)/2, odd at 1, a quotient of a real number, (4^n - 1)/3 of an integer n, a rational where n < 0, and
+   (2^n + 1)/3, 5/3 at 2, stay *)
 VerificationTest[
-	Block[{triangularNumber, squaresSummed, pairsOf, cubeLessSelf, pairProduct, tetrahedralNumber, threeQuartersDown, twoThirdsUp, notAlwaysEven, realTriangular, numbers = TypeTheoryEnvironment["NumberTheory"]},
+	Block[{triangularNumber, squaresSummed, pairsOf, cubeLessSelf, pairProduct, tetrahedralNumber, jacobsthalNumber, repunitNumber, threeQuartersDown, twoThirdsUp, notAlwaysEven, realTriangular, integerExponentThirds, notAlwaysThirds, numbers = TypeTheoryEnvironment["NumberTheory"]},
 		triangularNumber[n_Integer?NonNegative] := n (n + 1)/2;
 		squaresSummed[n_Integer?NonNegative] := n (n + 1) (2 n + 1)/6;
 		pairsOf[n_Integer] := n (n - 1)/2;
 		cubeLessSelf[n_Integer] := (n^3 - n)/6;
 		pairProduct[a_Integer, b_Integer] := a b (a + b)/2;
 		tetrahedralNumber[n_Integer?NonNegative] := Sum[k (k + 1)/2, {k, n}];
+		jacobsthalNumber[n_Integer?NonNegative] := (2^n - (-1)^n)/3;
+		repunitNumber[n_Integer?NonNegative] := (10^n - 1)/9;
 		threeQuartersDown[n_Integer?NonNegative] := Floor[3 n/4];
 		twoThirdsUp[n_Integer?NonNegative] := Ceiling[2 n/3];
 		notAlwaysEven[n_Integer] := n (n + 2)/2;
 		realTriangular[x_Real] := x (x + 1)/2;
+		integerExponentThirds[n_Integer] := (4^n - 1)/3;
+		notAlwaysThirds[n_Integer?NonNegative] := (2^n + 1)/3;
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
 			With[
@@ -914,6 +920,8 @@ VerificationTest[
 						{cubeLessSelf, {{-4}, {0}, {5}, {11}}},
 						{pairProduct, {{-3, 5}, {1, 1}, {2, 7}, {6, -6}}},
 						{tetrahedralNumber, {{0}, {1}, {4}, {9}}},
+						{jacobsthalNumber, {{0}, {1}, {5}, {10}}},
+						{repunitNumber, {{0}, {1}, {4}, {7}}},
 						{threeQuartersDown, {{0}, {3}, {7}, {13}}},
 						{twoThirdsUp, {{0}, {1}, {5}, {12}}}
 					}
@@ -935,14 +943,14 @@ VerificationTest[
 						],
 						Map[
 							Function[symbol, FreeQ[WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[WolframInstitute`TypeTheory`PackageScope`definitionStatements[symbol]], Quotient]],
-							{notAlwaysEven, realTriangular}
+							{notAlwaysEven, realTriangular, integerExponentThirds, notAlwaysThirds}
 						]
 					}
 				]
 			]
 		]
 	],
-	True | {ConstantArray[True, 8], ConstantArray[True, 8], {True, True}},
+	True | {ConstantArray[True, 10], ConstantArray[True, 10], ConstantArray[True, 4]},
 	SameTest -> MatchQ,
 	TestID -> "A-polynomial-over-a-literal-that-divides-it-at-every-integer-reads-as-a-quotient"
 ]

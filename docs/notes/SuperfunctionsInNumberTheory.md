@@ -1121,4 +1121,9 @@ divides `P` at each tuple of residues `1..k` of its variables: a finite check, w
 `residuesDivisibleQ`, at most 4096 tuples). The iterator of a `Sum`, `Product`, `Table` or `Do` that steps by 1 from an
 integer is an integer inside it (`scopedIntegers`), and a name a construct binds is not, so the tetrahedral numbers as
 `Sum[k (k + 1)/2, {k, n}]` read. `Floor` and `Ceiling` of a quotient read by the factors of the product too
-(`quotientParts`), as the parser holds `3 n/4` as `3 (n/4)`.
+(`quotientParts`), as the parser holds `3 n/4` as `3 (n/4)`. Powers of literals to natural exponents join the check
+(`exponentialPolynomialQ`, `naturalPowerQ`): `c^(m + lambda(k))` and `c^m` are congruent mod `k` for every `m >= s`, the
+greatest exponent of a prime in `k`, coprime to `k` or not, so an exponent's name is checked from 0 to
+`s + lcm(k, lambda(k)) - 1`, as for Jacobsthal's numbers `(2^n - (-1)^n)/3` and the repunits; the exponent must be a
+polynomial with natural coefficients of natural numbers, so that it is at least each name it is not constant in, and a
+power is one as a whole, so that `2^(2^n)`, whose period the check does not know, is not read for the `2^n` inside it.

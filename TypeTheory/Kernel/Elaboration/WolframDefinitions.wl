@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n] and of the k <= n coprime to n as EulerPhi[n] where the environment declares them, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers over a literal k that divides it at every integer, as n (n + 1)/2, as Quotient[P, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n] and of the k <= n coprime to n as EulerPhi[n] where the environment declares them, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -645,8 +645,8 @@ $integerPolynomialHeads = HoldComplete /@ Unevaluated[{HoldComplete, Plus, Times
    or for x - 1 and x + 1 with OddQ[x] or EvenQ[x] false, x an integer where the condition alone does not say so.
    collatzStep[n_Integer?Positive] := If[EvenQ[n], n/2, 3 n + 1] is If[EvenQ[n], Quotient[n, 2], 3 n + 1], an
    integer where n/2 would be a rational. A divisor of x is forgotten inside a construct that binds a name of x. A
-   quotient of a polynomial of integers by a literal that divides it at every integer, as n (n + 1)/2, is one under no
-   condition (polynomialQuotient). A statement whose quotients change is built with an inert head and given SetDelayed
+   quotient of a polynomial of integers, and of powers of literals to natural exponents, by a literal that divides it at
+   every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3, is one under no condition (polynomialQuotient). A statement whose quotients change is built with an inert head and given SetDelayed
    after: a rule whose right side has SetDelayed of the left side's pattern names renames them there, n_ to n$_, and
    not in the body. *)
 exactQuotientsRewritten[statement : HoldComplete[SetDelayed[lhs_, rhs_]], integers_List] := Replace[
@@ -801,34 +801,70 @@ exactQuotientsIn[held : HoldComplete[head_[arguments___]], divisors_List, intege
 ]
 exactQuotientsIn[held_HoldComplete, _List, _List] := held
 
-(* Quotient[P, k] of the held factors of a product, a polynomial P with integer coefficients of names that take
-   integers, times 1/k for literals whose product k is at least 2, where k divides P at every integer, None where it
-   does not or the factors are not such: as P(n + k e) and P(n) are congruent mod k for every unit vector e, k divides
-   P everywhere where it divides P at each tuple of residues 1 to k of the names of P, a finite check, made where
-   there are at most $residueTuples tuples. n (n + 1)/2 is Quotient[n (n + 1), 2], and n (n + 1) (2 n + 1)/6 the sum
-   of the squares up to n; n/2 is no quotient of integers *)
+(* Quotient[P, k] of the held factors of a product, P an exponential polynomial (exponentialPolynomialQ), times 1/k for
+   literals whose product k is at least 2, where k divides P at every integer, None where it does not or the factors
+   are not such. P(n + k e) and P(n) are congruent mod k for every unit vector e of a name n of P's polynomial, and
+   P(n + L e) and P(n) for n >= s of a name of an exponent, where L is the least common multiple of k and Carmichael's
+   lambda(k) and s the greatest exponent of a prime in k, as c^(m + lambda(k)) and c^m are congruent mod k for every
+   m >= s; so k divides P everywhere where it divides P at each tuple of residues, 1 to k of a name of the polynomial
+   and 0 to s + L - 1 of a name of an exponent, a finite check, made where there are at most $residueTuples tuples.
+   n (n + 1)/2 is Quotient[n (n + 1), 2], n (n + 1) (2 n + 1)/6 the sum of the squares up to n, and (2^n - (-1)^n)/3
+   of a natural n Jacobsthal's numbers; n/2 is no quotient of integers *)
 polynomialQuotient[factors_List, integers_List] := With[
 	{divisor = Times @@ Cases[factors, HoldComplete[Power[k_Integer, -1] | Rational[1, k_Integer]] /; k > 1 :> k]},
 	Replace[
 		heldProduct[DeleteCases[factors, HoldComplete[Power[k_Integer, -1] | Rational[1, k_Integer]] /; k > 1]],
 		{
-			held : HoldComplete[polynomial_] /; divisor > 1 && integerPolynomialQ[held, integers] && residuesDivisibleQ[held, divisor, integers] :>
+			held : HoldComplete[polynomial_] /; divisor > 1 && exponentialPolynomialQ[held, integers] && residuesDivisibleQ[held, divisor, integers] :>
 				HoldComplete[Quotient[polynomial, divisor]],
 			_ -> None
 		}
 	]
 ]
 
-(* whether a literal k divides a held polynomial with integer coefficients of names that take integers at each tuple of
-   residues 1 to k of its names, False where there are more than $residueTuples tuples *)
+(* whether a held expression is a polynomial with integer coefficients of names that take integers and of natural
+   powers (naturalPowerQ), as 2^n - (-1)^n of a natural n: every power with an exponent that is no natural literal is a
+   natural power as a whole, so that 2^(2^n), whose exponent is none, is not one for the natural power 2^n inside it *)
+exponentialPolynomialQ[held_HoldComplete, integers_List] := And[
+	FreeQ[held, power : HoldPattern[Power[_, exponent_]] /; ! MatchQ[Unevaluated[exponent], _Integer?NonNegative] && ! naturalPowerQ[HoldComplete[power], integers]],
+	integerPolynomialQ[ReplaceAll[held, power : HoldPattern[Power[_Integer, _]] /; naturalPowerQ[HoldComplete[power], integers] :> 1], integers]
+]
+
+(* whether a held power is c^e of a nonzero literal c and an exponent e that is a polynomial with natural coefficients
+   of names that take natural numbers: its value is a natural number, and at least the value of each name it is not
+   constant in, as polynomialQuotient needs *)
+naturalPowerQ[HoldComplete[Power[base_Integer, exponent_]], integers_List] := And[
+	base != 0,
+	integerPolynomialQ[HoldComplete[exponent], Intersection[integers, $naturalNames]],
+	FreeQ[HoldComplete[exponent], Subtract | Minus],
+	FreeQ[HoldComplete[exponent], number_Integer /; number < 0]
+]
+naturalPowerQ[_HoldComplete, _List] := False
+
+(* whether a literal k divides a held exponential polynomial at each tuple of residues of its names, 1 to k of a name of
+   the polynomial and 0 to s + L - 1 of a name of an exponent (polynomialQuotient), False where there are more than
+   $residueTuples tuples *)
 residuesDivisibleQ[held_HoldComplete, divisor_Integer, integers_List] := With[
-	{names = Select[integers, Function[name, ! FreeQ[held, Replace[name, HoldComplete[symbol_] :> HoldPattern[symbol]]]]]},
-	divisor ^ Length[names] <= $residueTuples && AllTrue[
-		Tuples[Range[divisor], Length[names]],
-		Function[residues,
-			Divisible[
-				ReleaseHold[ReplaceAll[held, MapThread[Function[{name, residue}, Replace[name, HoldComplete[symbol_] :> (HoldPattern[symbol] -> residue)]], {names, residues}]]],
-				divisor
+	{
+		names = Select[integers, Function[name, ! FreeQ[held, Replace[name, HoldComplete[symbol_] :> HoldPattern[symbol]]]]],
+		exponents = Cases[held, power : HoldPattern[Power[_Integer, exponent_]] /; naturalPowerQ[HoldComplete[power], integers] :> HoldComplete[exponent], {0, Infinity}],
+		period = LCM[divisor, CarmichaelLambda[divisor]],
+		start = Max[Map[Last, FactorInteger[divisor]]]
+	},
+	With[
+		{
+			ranges = Map[
+				Function[name, If[FreeQ[exponents, Replace[name, HoldComplete[symbol_] :> HoldPattern[symbol]]], Range[divisor], Range[0, start + period - 1]]],
+				names
+			]
+		},
+		Times @@ Map[Length, ranges] <= $residueTuples && AllTrue[
+			Tuples[ranges],
+			Function[residues,
+				Divisible[
+					ReleaseHold[ReplaceAll[held, MapThread[Function[{name, residue}, Replace[name, HoldComplete[symbol_] :> (HoldPattern[symbol] -> residue)]], {names, residues}]]],
+					divisor
+				]
 			]
 		]
 	]
