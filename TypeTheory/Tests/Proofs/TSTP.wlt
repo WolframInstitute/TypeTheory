@@ -117,6 +117,24 @@ tff(l1, plain, ($less(a, 0) | a = b), introduced(tautology, [arithmetic_lemma, c
 	TestID -> "TSTP-TypesAndProducts"
 ]
 
+(* a square (ATP's lemma of integerSquareNonnegative), the whole certificates identity and complementary, and the steps
+   antisymmetry and congruence *)
+VerificationTest[
+	Lookup[WolframInstitute`TypeTheory`PackageScope`tstpDerivation["
+tff(tv4, plain, (~ $less($product(sk_X0, sk_X0), 0) | ~ $less(sk_X0, 0)), introduced(tautology, [arithmetic_lemma, certificate([cut(c1, [h1:1], 1), square(s1, $fot(sk_X0)), sum([c1:1, s1:1], -1)])])).
+tff(l2, plain, ($sum(a, b) = $sum(b, a)), introduced(tautology, [arithmetic_lemma, certificate([identity(h1)])])).
+tff(l3, plain, ($less(a, b) | ~ $less(a, b)), introduced(tautology, [arithmetic_lemma, certificate([complementary(h1, h2)])])).
+tff(l4, plain, (q(a) | ~ $less(a, 0) | $less(a, 1) | a != b | ~ q(b)), introduced(tautology, [arithmetic_lemma, certificate([antisymmetry(e1, h2, h3), congruence(e2, h4, h5), sum([e1:1], 0)])])).
+"], "Certificate"],
+	{
+		{{"Cut", "c1", {{"h1", 1}}, 1}, {"Square", "s1", {"Apply", "sk_X0", {}}}, {"Sum", {{"c1", 1}, {"s1", 1}}, -1}},
+		{{"Identity", "h1"}},
+		{{"Complementary", "h1", "h2"}},
+		{{"Antisymmetry", "e1", "h2", "h3"}, {"Congruence", "e2", "h4", "h5"}, {"Sum", {{"e1", 1}}, 0}}
+	},
+	TestID -> "TSTP-SquaresAndWholeCertificates"
+]
+
 (* fof without types, a quoted name, an implication into an existential, an equivalence, a rational and a decimal, a
    parent that is a theory, cnf with a numbered name and a free variable, a parent that is a formula of the problem;
    comments dropped *)

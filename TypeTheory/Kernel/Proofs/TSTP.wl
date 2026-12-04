@@ -28,11 +28,17 @@ A variable of fof or cnf has the type None, and a variable free in a formula of 
 negations of the literals of the clause it comes with, h1, h2, ... in order:
 
 	{"Cut", name, {{hypothesis, multiplier}, ...}, divisor}    {"Rounding", name, {{hypothesis, multiplier}, ...}, divisor}
-	{"Product", name, factor, factor}    {"Sum", {{hypothesis, multiplier}, ...}, constant}    {"Other", word, {argument, ...}}
+	{"Product", name, factor, factor}    {"Square", name, term}    {"Antisymmetry", name, hypothesis, hypothesis}
+	{"Congruence", name, equation, hypothesis}    {"Sum", {{hypothesis, multiplier}, ...}, constant}
+	{"Identity", hypothesis}    {"Complementary", hypothesis, hypothesis}    {"Other", word, {argument, ...}}
 
-a factor the name of a hypothesis or of an earlier step, or {"Term", term}. A cut's divisor divides every coefficient of
-its combination, which is positive, and the step is the combination over it, minus 1, at least 0; a rounding's divides
-every coefficient but the constant, which it divides and rounds down. What does not read is Failure["Unreadable", ...].
+a hypothesis the name of a negated literal or of an earlier step, a factor one or {"Term", term}. A cut's divisor divides
+every coefficient of its combination, which is positive, and the step is the combination over it, minus 1, at least 0; a
+rounding's divides every coefficient but the constant, which it divides and rounds down. A square is term^2 >= 0, its
+term one of the clause's or the sum or difference of two; antisymmetry gives p = 0 from p >= 0 and -p >= 0; a congruence
+is the hypothesis with each occurrence of the equation's left side, as printed, replaced by its right side. Identity,
+an equation whose sides are one polynomial, and Complementary, two literals of one atom with opposite signs, are whole
+certificates. What does not read is Failure["Unreadable", ...].
 Nothing here is trusted: a record says what the prover claims, and the step re-proof proves it again.
 
 FindProof's "ProofSteps" gives the same records, but as Wolfram expressions with live heads, which evaluate (X = X is
@@ -364,6 +370,13 @@ tstpInformation[information_List] := Join[
 tstpCertificateStep[{"Apply", kind : "cut" | "rounding", {{"Apply", name_String, {}}, {"List", combination_List}, divisor : {"Integer", _Integer}}}] :=
 	{Capitalize[kind], name, tstpCombination /@ combination, Last[divisor]}
 tstpCertificateStep[{"Apply", "product", {{"Apply", name_String, {}}, left_, right_}}] := {"Product", name, tstpFactor[left], tstpFactor[right]}
+tstpCertificateStep[{"Apply", "square", {{"Apply", name_String, {}}, {"Term", term_}}}] := {"Square", name, term}
+tstpCertificateStep[{"Apply", "identity", {{"Apply", hypothesis_String, {}}}}] := {"Identity", hypothesis}
+tstpCertificateStep[{"Apply", "complementary", {{"Apply", first_String, {}}, {"Apply", second_String, {}}}}] := {"Complementary", first, second}
+tstpCertificateStep[{"Apply", "antisymmetry", {{"Apply", name_String, {}}, {"Apply", lower_String, {}}, {"Apply", upper_String, {}}}}] :=
+	{"Antisymmetry", name, lower, upper}
+tstpCertificateStep[{"Apply", "congruence", {{"Apply", name_String, {}}, {"Apply", equation_String, {}}, {"Apply", item_String, {}}}}] :=
+	{"Congruence", name, equation, item}
 tstpCertificateStep[{"Apply", "sum", {{"List", combination_List}, constant : {"Integer" | "Rational", _}}}] :=
 	{"Sum", tstpCombination /@ combination, Last[constant]}
 tstpCertificateStep[{"Apply", word_String, arguments_List}] := {"Other", word, arguments}
