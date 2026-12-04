@@ -1334,6 +1334,31 @@ $formalizing = {}
 	"Lowering"     the compiler does not lower the definitions *)
 readingAnnotation[notRead[tag_String, message_String]] := <|"NotRead" -> tag, "Message" -> message|>
 
+(* the sentence of a failure, for a reason notRead keeps: its template filled with each parameter as text
+   (parameterText), the term a type message names on one line, since the failure's "Message" writes them as boxes
+   without a front end, x^2 as a superscript on two lines in OutputForm, and a string in quotes; the "Message" where
+   the template is no string or the parameters no list *)
+failureSentence[failure : Failure[_, association_Association]] := With[
+	{template = Lookup[association, "MessageTemplate", None], parameters = Lookup[association, "MessageParameters", {}]},
+	If[ StringQ[template] && ListQ[parameters],
+		TemplateApply[StringTemplate[template], Map[parameterText, parameters]],
+		failure["Message"]
+	]
+]
+
+(* a parameter of a failure as text: a held expression by heldText, a string as it is, and anything else, as a term
+   the kernel displays, by TextString, as the message writes it, ℕ → ℤ, a lone name without the quotes TextString
+   gives it, ℤ for "ℤ" *)
+parameterText[HoldForm[expression_]] := heldText[HoldComplete[expression]]
+parameterText[text_String] := text
+parameterText[other_] := Replace[TextString[other], quoted_String /; StringMatchQ[quoted, "\"" ~~ Except["\""] .. ~~ "\""] :> StringTake[quoted, {2, -2}]]
+
+(* a held expression in InputForm on one line, its symbols without their contexts, as the reading's own names,
+   recursionResult rather than its full name; a held string, as the name of a type "ℤ", is its text, as OutputForm
+   writes it *)
+heldText[HoldComplete[text_String]] := text
+heldText[HoldComplete[expression_]] := StringReplace[ToString[Unevaluated[expression], InputForm], RegularExpression["(?:[A-Za-z$][A-Za-z0-9$]*`)+"] -> ""]
+
 SetAttributes[heldName, HoldAllComplete]
 heldName[symbol_Symbol] := SymbolName[Unevaluated[symbol]]
 heldName[other_] := ToString[Unevaluated[other], InputForm]
@@ -1349,7 +1374,7 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[
 	},
 	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},
 		Replace[lowerRewritten[statements], {
-			failure_Failure /; type =!= None :> {implementedAxiom[held, type, notRead["Lowering", failure["Message"]]]},
+			failure_Failure /; type =!= None :> {implementedAxiom[held, type, notRead["Lowering", failureSentence[failure]]]},
 			failure_Failure :> failure,
 			program_ :> formalizeProgram[environment, held, type, Cases[Lookup[First[program], fullName @@ held, {}], coreForm["Definition"][___]]]
 		}]
@@ -1421,7 +1446,7 @@ candidateDeclarations[environment_, held_, type_, definitions_, calls_, candidat
 typeReason[_, _, _, {}] := notRead["Type", "No value read from its definitions has a type."]
 typeReason[environment_, held_, type_, {value_, ___}] := notRead["Type", Replace[
 	Quiet[TypeTheoryEnvironment[environment, {definitionOf[held, value, type]}]],
-	{failure_Failure :> failure["Message"], _ -> "The value read from its definitions does not type."}
+	{failure_Failure :> failureSentence[failure], _ -> "The value read from its definitions does not type."}
 ]]
 
 (* the value with its arguments untyped, for a type given that the heads of its patterns, as _Integer, would contradict,
@@ -1533,7 +1558,7 @@ calledDeclaration[environment_, held_, call_HoldComplete] := Which[
 	True,
 		Replace[formalize[environment, call, None], {
 			declarations_List :> declarations,
-			failure_Failure :> Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which is not formalized: " <> failure["Message"]], untranslatable],
+			failure_Failure :> Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which is not formalized: " <> failureSentence[failure]], untranslatable],
 			_ :> Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which is not formalized."], untranslatable]
 		}]
 ]

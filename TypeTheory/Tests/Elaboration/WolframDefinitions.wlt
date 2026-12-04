@@ -1777,6 +1777,29 @@ VerificationTest[
 	TestID -> "Totals-products-and-extremes-over-the-pairs-of-FactorInteger-read-with-IntegerExponent"
 ]
 
+(* the reason an axiom keeps names the term a type message names on one line, in InputForm without contexts: Sylvester's
+   recursion s[n - 1]^2 - s[n - 1] + 1, whose step subtracts in the integers where its result is a natural number, has
+   a reason with the power ^2 in it, where the message's OutputForm wrote the exponent on a line of spaces before the
+   term; where it reads, there is no reason *)
+VerificationTest[
+	Block[{sylvesterTerm},
+		sylvesterTerm[0] = 2;
+		sylvesterTerm[n_Integer?Positive] := sylvesterTerm[n - 1]^2 - sylvesterTerm[n - 1] + 1;
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Replace[TypeTheoryFormalize[sylvesterTerm, TypeTheoryEnvironment["NumberTheory"]], {
+				{___, _TypeTheoryDefinition} -> True,
+				{___, axiom_TypeTheoryAxiom} :> With[{reason = Lookup[Lookup[Last[axiom], "Annotation", <||>], "Message", None]},
+					StringQ[reason] && StringFreeQ[reason, "\n" | "`" | "HoldForm"] && StringStartsQ[reason, Except[WhitespaceCharacter]] && StringContainsQ[reason, "^2"]
+				],
+				_ -> False
+			}]
+		]
+	],
+	True,
+	TestID -> "The-reason-an-axiom-keeps-names-its-term-on-one-line-without-contexts"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of
