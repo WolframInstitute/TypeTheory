@@ -2074,11 +2074,38 @@ instanceTypeKnownQ[id_] := FreeQ[instantiateMetavariables[$metavariableTypes[id]
 
 (* a local instance of the goal's class, or else the first instance of the environment, the latest declared
    first, whose type unifies with the goal and whose own instance arguments are found in turn, at most 32
-   deep; None if there is none *)
+   deep; None if there is none. A goal with no class that is a function type is found under its binder
+   (binderInstance) *)
 synthesizedInstance[_, depth_Integer] /; depth > 32 := None
 synthesizedInstance[goal_, depth_Integer] := Replace[instanceClass[goal], {
-	None -> None,
+	None :> binderInstance[goal, depth],
 	class_ :> Replace[localInstance[class, goal], None :> firstInstance[Reverse @ instancesOf[$elaborationEnvironment, class], goal, depth]]
+}]
+
+(* an instance of a function type ForAll[x : A, C[x]], as the decision at every k that a decision of a statement
+   about the numbers up to a bound takes: x in the local context, an instance of C[x] found there by the same search
+   one level deeper, so that a goal that opens binders without end stops at the bound of the depth, and the instance
+   abstracted over x. None where the goal is no function type, also in weak head normal form, or where the instance
+   found leaves a metavariable, whose solution could name x outside its binder *)
+binderInstance[goal_, depth_Integer] := Replace[openedFunctionType[goal], {
+	dependentFunctionType[name_, domain_, codomain_, binder_] :> With[{id = freshFreeVariable[]},
+		With[{context = extendContext[$elaborationContext, id, name, instantiateMetavariables[domain], binder]},
+			Replace[
+				Block[{$elaborationContext = context}, synthesizedInstance[instantiateBoundVariable[codomain, freeVariable[id]], depth + 1]],
+				found : Except[None] :> With[{instance = instantiateMetavariables[found]},
+					If[FreeQ[instance, _metavariable], makeLambda[context, {id}, instance], None]
+				]
+			]
+		]
+	],
+	_ -> None
+}]
+
+(* a type as a function type, as it is or in weak head normal form, or None *)
+openedFunctionType[type_dependentFunctionType] := type
+openedFunctionType[type_] := Replace[weakHeadNormalForm[$elaborationEnvironment, $elaborationContext, type], {
+	reduced_dependentFunctionType :> reduced,
+	_ -> None
 }]
 
 (* the innermost variable of the local context bound by an instance-implicit binder whose type unifies with

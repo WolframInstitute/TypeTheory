@@ -20,7 +20,8 @@ RelatedTutorials: [ThePrelude, InstancesAndCoercions]
 
 - [Decide]() is a definition of the prelude, by recursion on the decision.
 - The decision is an instance-implicit argument: elaboration finds it among the instances of <code>[Decidable]()[*p*]</code>.
-- The prelude has instances deciding [Equal]() and [LessEqual]() of natural numbers, [Equal]() of Booleans, [True](), [False](), [Not](), [And]() and [Or](); a definition such as [Less]() or [Unequal](), or one of an environment's own, unfolds to a proposition that has one. A proposition with none, such as one with a quantifier, gives a [Failure]() tagged `"NoInstance"`.
+- The prelude has instances deciding [Equal]() and [LessEqual]() of natural numbers, [Equal]() of Booleans, [True](), [False](), [Not](), [And]() and [Or](); a definition such as [Less]() or [Unequal](), or one of an environment's own, unfolds to a proposition that has one. A proposition with none, such as one with a quantifier over all the natural numbers, gives a [Failure]() tagged `"NoInstance"`.
+- <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> decides that every or some natural number $k$ with $l \le k \le m$ has a property, `ForAll[k, l <= k && k <= m \[Implies] p]` and `Exists[k, l <= k && k <= m && p]`, the readings of [AllTrue]() and [AnyTrue]() over a [Range]() by [TypeTheoryFormalize](), where $p$ has a decision at every $k$. Elaboration finds that decision, a term of `ForAll[k, Decidable[p]]`, under the binder of $k$, so a statement over a range inside another's property is decided too.
 - The decisions of [Equal]() and [LessEqual]() compare literals in one step of the kernel, so large numbers decide at once.
 - With variables, [Decide]() computes where the decision does not depend on them: `Decide[n + 1 == 0]` is `"false"` for every `n`, but `Decide[n <= n + 1]` does not compute until `n` is a number.
 - `"decideSoundness"` turns a proof that <code>[Decide]()[*p*]</code> is `"true"` into a proof of *p*, and the tactic `"Decide"` of [TypeTheoryTactic]() proves a statement so.
@@ -133,6 +134,16 @@ WeakHeadNormalForm[TypeTheoryTerm[Construct[Decide, 3 <= 2, "lessEqualDecidable"
 ```
 
 <!-- => false -->
+
+---
+
+A statement about every number of a range, or about some number of one, is decided by the decision of its property at each number, in the number theory environment. No square of $1 \le k \le 10$ is 50:
+
+```wl
+WeakHeadNormalForm[TypeTheoryTerm[Decide[ForAll[{Typed[k, Naturals]}, 1 <= k && k <= 10 \[Implies] k k != 50]], TypeTheoryEnvironment["NumberTheory"]]]
+```
+
+<!-- => true -->
 
 ---
 

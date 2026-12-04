@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -817,4 +817,26 @@ VerificationTest[
 	},
 	{True, {True, False, True, False}, False, True, {"true", "true", "false"}},
 	TestID -> "Primality-of-closed-instances-is-decided-by-the-divisors-below-the-square-root"
+]
+
+(* that every or some number k with l <= k <= m has a property is decided where the property is at each number:
+   "rangeForAllDecidable" and "rangeExistsDecidable" are instances, which take the decision of the property under the
+   binder of k, so that a statement over a range inside the property of another is decided too, as whether n is a sum
+   of two squares; a property with no decision gives none *)
+VerificationTest[
+	{
+		decidedValue[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[0 <= k && k <= 3, k <= 5]]],
+		decidedValue[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[2 <= k && k <= 6, k <= 5]]],
+		decidedValue[Exists[{Typed[k, NonNegativeIntegers]}, 2 <= k && k <= 6 && k k == 16]],
+		decidedValue[Exists[{Typed[k, NonNegativeIntegers]}, 2 <= k && k <= 6 && k k == 17]],
+		decidedValue[ForAll[{Typed[d, NonNegativeIntegers]}, Implies[2 <= d && d <= 12, ! Divisible[13, d]]]],
+		decidedValue[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[2 <= k && k <= 7, PrimeQ[k]]]],
+		Table[
+			With[{n = n}, decidedValue[Exists[{Typed[a, NonNegativeIntegers]}, 0 <= a && a <= n && Exists[{Typed[b, NonNegativeIntegers]}, a <= b && b <= n && a^2 + b^2 == n]]]],
+			{n, 0, 10}
+		],
+		First @ TypeTheoryType[TypeTheoryTerm[Decide[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[0 <= k && k <= 3, Exists[{Typed[j, NonNegativeIntegers]}, j k == 7]]]], numbers]]
+	},
+	{True, False, True, False, True, False, {True, True, True, False, True, True, False, False, True, True, True}, "NoInstance"},
+	TestID -> "Statements-over-a-range-are-decided-where-their-property-is"
 ]

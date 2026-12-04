@@ -1153,8 +1153,11 @@ factorials of the digits sum natural numbers, and `IntegerLength` in the body of
 refused as a call of other code until the functions of number theory that stop on every integer joined its operations.
 With these, on wl-build4, the survey reads 33 of the 36. 31 decide as Wolfram computes them at every argument tried,
 each call put into the held `Decide` (the first runs evaluated the call before it, so that they compared each value with
-itself); the quadratic residues and the sums of two squares read as bounded existentials, which `Decide` has no decision
-for, so their values are not compared. Three stay: the happy numbers, whose `NestWhile` reaches 1 or the cycle through 4
+itself); the quadratic residues and the sums of two squares read as bounded existentials, which `Decide` had no decision
+for. A decision of a statement over a range now comes from instances of "NumberTheory" whose decision of the property at
+each number elaboration finds under the binder: the sums of two squares decide as Wolfram, with every `AllTrue`,
+`AnyTrue` and `NoneTrue` over a range of natural numbers tried, and the quadratic residues stay undecided, since the range
+to `p - 1` makes their variable an integer, and the quantifiers over the integers have no decision yet. Three stay: the happy numbers, whose `NestWhile` reaches 1 or the cycle through 4
 by a bound on the sum of the squares of the digits that the analysis does not find; Narayana's `Binomial[n, k]
 Binomial[n, k - 1]/n`, whose quotient by `n` is exact by a theorem and by no form the idioms see; and the twin primes,
 whose `PrimeQ[p - 2]` of an integer Wolfram answers as `PrimeQ` of its absolute value, which waits on the choice about

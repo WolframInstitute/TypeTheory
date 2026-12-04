@@ -153,6 +153,43 @@ TypeTheoryProof[Nonempty[Naturals], TypeTheoryEnvironment[{
 
 <!-- => Proof complete -->
 
+An instance-implicit argument whose type is a function type, as a decision of a property $p$ at every number, `ForAll[{Typed[k, Naturals]}, Decidable[p[k]]]`, is found under its binder: elaboration finds the decision of $p[k]$ for a variable $k$ and makes it a function of $k$. `DecideAt` takes one, added to the default:
+
+```wl
+SetTypeTheoryEnvironment[{
+    TypeTheoryDefinition[DecideAt, Function[
+        {Typed[p, Naturals -> TypeUniverse[0]], Annotation[Typed[d, ForAll[{Typed[k, Naturals]}, Decidable[p[k]]]], "InstanceImplicit"], Typed[n, Naturals]},
+        Construct[Decide, p[n], d[n]]
+    ]]
+}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+
+The decision of $k \le 3$ at every $k$ is the order's, and at 2 it is true:
+
+```wl
+WeakHeadNormalForm[TypeTheoryTerm[DecideAt[Function[{Typed[k, Naturals]}, k <= 3], 2]]]
+```
+
+<!-- => true -->
+
+So <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> decides a statement about the numbers of a range with [Decide](), by the decision of its property at each number. A property with no decision at a variable has none:
+
+```wl
+TypeTheoryType[DecideAt[Function[{Typed[k, Naturals]}, Exists[{Typed[j, Naturals]}, j == k]], 2]]
+```
+
+<!-- => Failure["NoInstance", ...] -->
+
+Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+
 ## Coercions
 
 A coercion is a function of one explicit argument declared with `"Coercion" -> True`. Here the Booleans become natural numbers, true as 1, and any element becomes its option, in the default environment from now on:

@@ -83,6 +83,42 @@ VerificationTest[
 	TestID -> "An-instance-missing-under-a-binder-is-reported-missing"
 ]
 
+(* an instance of a function type ForAll[x : A, C[x]] is the instance of C[x] found for a variable x, abstracted over
+   x: DecideAt's decision at every number is the decision of the order at k, and the definition that uses it checks
+   again. A function type whose body has no instance has none, a property with no decision or one that is a variable,
+   and the search says so at once *)
+VerificationTest[
+	With[
+		{decisions = TypeTheoryEnvironment[prelude, {
+			TypeTheoryDefinition[DecideAt, Function[
+				{
+					Typed[property, NonNegativeIntegers -> TypeUniverse[0]],
+					Annotation[Typed[decision, ForAll[{Typed[k, NonNegativeIntegers]}, Decidable[property[k]]]], "InstanceImplicit"],
+					Typed[n, NonNegativeIntegers]
+				},
+				Construct[Decide, property[n], decision[n]]
+			]]
+		}]},
+		With[{decided = TypeTheoryEnvironment[decisions, {TypeTheoryDefinition[DecidedAtTwo, DecideAt[Function[{Typed[k, NonNegativeIntegers]}, k <= 3], 2]]}]},
+			{
+				First @ NormalForm[TypeTheoryTerm[DecidedAtTwo, decided]],
+				First @ NormalForm[TypeTheoryTerm[DecideAt[Function[{Typed[k, NonNegativeIntegers]}, k <= 3 && k != 2], 2], decisions]],
+				MatchQ[TypeTheoryCheck[decided], _Success],
+				TimeConstrained[
+					{
+						First @ TypeTheoryType[TypeTheoryTerm[DecideAt[Function[{Typed[k, NonNegativeIntegers]}, Exists[{Typed[j, NonNegativeIntegers]}, j == k]], 2], decisions]],
+						First @ TypeTheoryType[TypeTheoryTerm[Function[{Typed[q, NonNegativeIntegers -> TypeUniverse[0]]}, DecideAt[q, 2]], decisions]]
+					},
+					30,
+					$TimedOut
+				]
+			}
+		]
+	],
+	{"true", "false", True, {"NoInstance", "NoInstance"}},
+	TestID -> "An-instance-of-a-function-type-is-found-under-its-binder"
+]
+
 (* inside a function, its instance-implicit variable is the instance of its type *)
 VerificationTest[
 	With[

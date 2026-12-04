@@ -541,6 +541,16 @@ TypeTheoryFormalize[sumOfTwoSquaresQ]
 
 <!-- => {definition sumOfTwoSquaresQ := (n ∶ ℕ) ↦ ∃_{a∶ℕ} (0 ≤ a ∧ a ≤ n ∧ ∃_{b∶ℕ} (a ≤ b ∧ b ≤ n ∧ a^2 + b^2 = n))} -->
 
+The number theory environment decides a statement over a range of natural numbers by the decision of its property at each number, which elaboration finds under the quantifier's binder, so [Decide]() computes the reading as Wolfram does, 5 and 13 sums of two squares and 7 not:
+
+```wl
+With[{environment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[sumOfTwoSquaresQ, "NumberTheory"]]},
+    Map[Function[n, NormalForm[TypeTheoryTerm[Decide[sumOfTwoSquaresQ[n]], environment]]], {5, 7, 13}]
+]
+```
+
+<!-- => {true, false, true} -->
+
 A recursion of none of these shapes is read through fuel where an argument decreases at every call, as [TypeTheoryTermination]() proves in the environment. The fuel is a recursion on a natural number, taken at one more than that argument: each call lowers the argument by at least 1, so the fuel never runs out. Euclid's algorithm decreases its second argument, $a \bmod b < b$ where $b \ne 0$, which the number theory environment proves. Both arguments are then natural numbers:
 
 ```wl
@@ -926,7 +936,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Numbers | bounded machine numbers; a compiled function refuses an argument of another type before running | the integers and rationals themselves, without bound |
 | Function types | `TypeSpecifier[{a, b} -> c]`, arguments as a list | `a -> b -> c`, curried, and dependent: `ForAll[{Typed[n, Naturals]}, Vector[A, n]]`, whose result depends on the argument; `Sequence[a, b] -> c` of a sequence, and `a... -> c` of any number of arguments |
 | Polymorphism | `ForAllType[a, {a} -> a]`, each use specialized to machine code | `ForAll[{TypedImplicit[a, TypeUniverse[u + 1]]}, a -> a]`, one term for every type, at every universe level |
-| Constraints | conditions of `ForAllType` on a type variable | classes and their instances, found by elaboration |
+| Constraints | conditions of `ForAllType` on a type variable | classes and their instances, found by elaboration, under a binder too, as a decision at every number |
 | Propositions and proofs | none | a proposition is a type, and a proof is a term of that type |
 | Inference | forward, from the types of the arguments and of the built-ins | unification of metavariables: implicit arguments, untyped binders, universe levels |
 | A type error | a failure of compilation, or a refused argument | a [Failure]() of elaboration; the kernel accepts nothing it has not checked |

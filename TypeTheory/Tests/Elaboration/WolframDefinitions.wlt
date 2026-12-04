@@ -713,6 +713,34 @@ VerificationTest[
 	TestID -> "A-range-quantifier-inside-another's-predicate-reads-as-a-proposition-inside-the-other's"
 ]
 
+(* the readings of AllTrue, AnyTrue and NoneTrue over a Range of natural numbers are decided where their predicates
+   are, by the instances of TypeTheoryEnvironment["NumberTheory"] that decide a statement over a range, so that Decide
+   computes each as Wolfram does: a predicate named by its symbol, a quantifier inside another's predicate and a bound
+   that is the integer square root too *)
+VerificationTest[
+	Block[{squareDivisorQ, squareFreeUpToQ, noDivisorQ, twoSquaresBelowRootQ, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		squareDivisorQ[n_Integer?NonNegative] := AnyTrue[Range[2, n], Function[d, Divisible[n, d^2]]];
+		squareFreeUpToQ[n_Integer?NonNegative] := AllTrue[Range[1, n], SquareFreeQ];
+		noDivisorQ[n_Integer?NonNegative] := NoneTrue[Range[2, n], Function[d, Divisible[n + 1, d]]];
+		twoSquaresBelowRootQ[n_Integer?NonNegative] := AnyTrue[Range[0, Floor[Sqrt[n]]], IntegerQ[Sqrt[n - #^2]] &];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Map[
+				Function[entry, With[{function = First[entry]}, With[{environment = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[function, numbers]]},
+					Map[
+						Function[argument, First[NormalForm[TypeTheoryTerm[Decide[function[argument]], environment]]] === If[function[argument], "true", "false"]],
+						Last[entry]
+					]
+				]]],
+				{{squareDivisorQ, {6, 8, 12}}, {squareFreeUpToQ, {3, 4}}, {noDivisorQ, {4, 6, 8}}, {twoSquaresBelowRootQ, {3, 5, 13, 21}}}
+			]
+		]
+	],
+	True | {{True, True, True}, {True, True}, {True, True, True}, {True, True, True, True}},
+	SameTest -> MatchQ,
+	TestID -> "AllTrue-AnyTrue-and-NoneTrue-readings-are-decided-in-NumberTheory"
+]
+
 (* Naturals, the exported name of NonNegativeIntegers, gives the same reading in a type given to TypeTheoryFormalize: a
    recursion on a natural number, where the type naming Naturals once made it an axiom *)
 VerificationTest[
