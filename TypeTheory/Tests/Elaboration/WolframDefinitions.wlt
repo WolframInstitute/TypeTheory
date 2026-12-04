@@ -1140,6 +1140,50 @@ VerificationTest[
 	TestID -> "The-digits-of-a-natural-number-read-as-the-loop-that-takes-them-from-the-last"
 ]
 
+(* the number of the digits that are a digit d, DigitCount[n, b, d] and Count[IntegerDigits[n, b], d], 1 of d = 0 at 0,
+   and the sum of the k-th powers of the digits, Total[IntegerDigits[n, b]^k], read as loops too: the binary weight,
+   the zeros, the binary zeros, the sum of the squares of the digits, the Thue-Morse sequence, the sum of the cubes of
+   the ternary digits and the evil numbers compute as Wolfram does. DigitCount of a digit no base has, and the digits of
+   an integer not known natural, stay *)
+VerificationTest[
+	Block[{binaryOnes, zeroDigits, binaryZeros, digitSquares, thueMorseTerm, ternaryCubes, evilNumberQ, outOfRangeDigit, integerSquares, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		binaryOnes[n_Integer?NonNegative] := DigitCount[n, 2, 1];
+		zeroDigits[n_Integer?NonNegative] := Count[IntegerDigits[n], 0];
+		binaryZeros[n_Integer?NonNegative] := DigitCount[n, 2, 0];
+		digitSquares[n_Integer?NonNegative] := Total[IntegerDigits[n]^2];
+		thueMorseTerm[n_Integer?NonNegative] := Mod[DigitCount[n, 2, 1], 2];
+		ternaryCubes[n_Integer?NonNegative] := Total[IntegerDigits[n, 3]^3];
+		evilNumberQ[n_Integer?NonNegative] := EvenQ[DigitCount[n, 2, 1]];
+		outOfRangeDigit[n_Integer?NonNegative] := DigitCount[n, 10, 12];
+		integerSquares[x_Integer] := Total[IntegerDigits[x]^2];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{symbols = {binaryOnes, zeroDigits, binaryZeros, digitSquares, thueMorseTerm, ternaryCubes, evilNumberQ}},
+				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
+					{
+						Map[Function[read, MatchQ[Last[read], _TypeTheoryDefinition]], reads],
+						With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
+							AllTrue[
+								Tuples[{symbols, {0, 7, 38, 255, 1200}}],
+								Apply[Function[{function, argument}, With[{value = function[argument]},
+									If[ BooleanQ[value],
+										First[NormalForm[TypeTheoryTerm[Decide[function[argument]], read]]] === If[value, "true", "false"],
+										First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], read]]] === "true"
+									]
+								]]]
+							]
+						],
+						Map[Function[symbol, MatchQ[Last[TypeTheoryFormalize[symbol, numbers]], _TypeTheoryAxiom]], {outOfRangeDigit, integerSquares}]
+					}
+				]
+			]
+		]
+	],
+	True | {ConstantArray[True, 7], True, {True, True}},
+	SameTest -> MatchQ,
+	TestID -> "The-number-of-a-digit-and-the-sum-of-powers-of-the-digits-read-as-loops"
+]
+
 (* the integer square root of a natural number, Floor[Sqrt[n]], is read as a call of "NumberTheory"'s
    "integerSquareRoot", and whether n is a square, IntegerQ[Sqrt[n]], as whether that root squared is n; each computes
    as Wolfram does, the root of 2026 the literal 45. Trial division up to the root reads as the proposition with the
