@@ -34,6 +34,7 @@ RelatedGuides: [Proofs, TypeTheory]
   - The goal is closed over its variables and hypotheses and written as a problem of TPTP's typed first-order language with arithmetic (TFA), with ℕ and ℤ as the prover's integers.
   - The premises are selected the same way among the theorems, axioms and definitions that state first-order formulas.
   - The prover's proof is not replayed step by step. The premises it cites are the only theorems from which the saturation of [TypeTheoryDetermine]() proves the goal again, and the kernel checks that proof.
+  - An equation that the equational route does not prove takes the first-order route next, which also reads the hypotheses and premises that are no equations, as `h : PrimeQ[p]` or <code>[ForAll]()[{*x*}, *p*[*x*] \[Implies] *f*[*x*] == *c*]</code>. Each route's prover gets the [TimeConstraint]().
   - Without the clausal prover, such a goal fails as before.
 - The result is an [Association]():
 
@@ -53,13 +54,14 @@ RelatedGuides: [Proofs, TypeTheory]
   - `"NotFirstOrder"` where the goal quantifies over types, propositions or functions.
   - `"NoFirstOrderProof"` where the clausal prover finds no proof, with its status.
   - `"NoReproof"` where the saturation does not prove the goal again from the premises the prover cites.
+  - After the equational route, an equation fails with the first-order route's tag, or with the equational route's where the goal quantifies over types, propositions or functions.
 - A failure keeps `"Prover"`, `"Premises"` and `"ProofObject"`.
 - The following options can be given:
 
 | Option | Default | Description |
 | --- | --- | --- |
 | [Method]() | [Automatic]() | `"TFindProof"` or `"FindEquationalProof"`; [Automatic]() takes `"TFindProof"` where it loads |
-| [TimeConstraint]() | `30` | seconds the prover may search |
+| [TimeConstraint]() | `30` | seconds the prover may search, on each route |
 | `"Premises"` | [Automatic]() | the premises: [Automatic]() selects them, [All]() takes every one, and a list names them |
 | `"MaxPremises"` | `16` | the most premises selected |
 
@@ -361,7 +363,7 @@ TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a <= a + a a], "Integers"]
 
 ---
 
-A premise named must be an equation of the goal's type for all values of its variables:
+On the equational route, a premise named must be an equation of the goal's type for all values of its variables; where the clausal prover runs, the first-order route takes the premises named next:
 
 ```wl
 TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], "Integers", "Premises" -> {"integerLessEqualTotality"}]

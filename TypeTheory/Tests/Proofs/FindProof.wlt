@@ -114,16 +114,17 @@ VerificationTest[
 	TestID -> "FindProof-takes-named-premises-and-all"
 ]
 
+(* the equational route's failures, without the clausal prover, which would take the equations it does not prove *)
 VerificationTest[
-	First /@ {
-		Block[{WolframInstitute`TypeTheory`PackageScope`$clausalProver = None}, TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a <= a], integers]],
+	First /@ Block[{WolframInstitute`TypeTheory`PackageScope`$clausalProver = None}, {
+		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a <= a], integers],
 		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, "Premises" -> {"integerLessEqual"}],
 		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, "Premises" -> "integerAdditionZero"],
 		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, Method -> "Superposition"],
 		TypeTheoryFindProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, TimeConstraint -> -1],
 		TypeTheoryProof[ForAll[{Typed[a, Integers]}, a + 0 == a], integers, {TypeTheoryTactic["FindProof", Speed -> 3]}],
 		TypeTheoryFindProof[ForAll[{Typed[x, G], Typed[y, G]}, op[x, y] == op[y, x]], groupAxioms, TimeConstraint -> 2]
-	},
+	}],
 	{"EquationExpected", "PremiseExpected", "InvalidPremises", "UnknownMethod", "InvalidTimeConstraint", "UnknownOption", "NoEquationalProof"},
 	TestID -> "FindProof-failures-say-why"
 ]
@@ -287,4 +288,77 @@ VerificationTest[
 	],
 	{"NoFirstOrderProof", "NoReproof", "NotFirstOrder", "PremiseExpected", "EquationExpected", "EquationExpected"},
 	TestID -> "FindProof-first-order-route-failures-say-why"
+]
+
+(* an equation that follows from a hypothesis that is no equation, worth[x] == best for every good x: the equational
+   route cannot use it, and the first-order route proves the equation from it where the clausal prover runs. The
+   equational route fails first in three ways: Wolfram's FindEquationalProof finds no proof from the one equation of
+   Being, whose ProofObject the result does not keep; no premise is an equation of Being; and the premises named are no
+   equations *)
+conditional = TypeTheoryEnvironment[{
+	TypeTheoryAxiom[Being, TypeUniverse[1]],
+	TypeTheoryAxiom[good, TypeSpecifier[{Being} -> TypeUniverse[0]]],
+	TypeTheoryAxiom[worth, TypeSpecifier[{Being} -> Being]],
+	TypeTheoryAxiom[best, Being],
+	TypeTheoryAxiom[socrates, Being],
+	TypeTheoryAxiom[goodWorth, ForAll[{Typed[x, Being]}, Implies[good[x], worth[x] == best]]],
+	TypeTheoryAxiom[goodSocrates, good[socrates]]
+}]
+
+VerificationTest[
+	Module[{problems = {}},
+		Block[
+			{
+				WolframInstitute`TypeTheory`PackageScope`$theoremProver = None,
+				WolframInstitute`TypeTheory`PackageScope`$clausalProver = Function[{problem, specs, option},
+					AppendTo[problems, Last[problem]];
+					<|"Status" -> "Theorem", "UsedAxioms" -> {"goodWorth", "goodSocrates"}|>
+				]
+			},
+			With[
+				{
+					timedOut = TypeTheoryFindProof[
+						worth[socrates] == best,
+						TypeTheoryEnvironment[conditional, {TypeTheoryAxiom[worthIdempotence, ForAll[{Typed[x, Being]}, worth[worth[x]] == worth[x]]]}],
+						TimeConstraint -> 2
+					],
+					noEquation = TypeTheoryFindProof[worth[socrates] == best, conditional],
+					named = TypeTheoryFindProof[worth[socrates] == best, conditional, "Premises" -> {goodWorth, goodSocrates}]
+				},
+				{
+					Map[Function[result, result["Proof"]["Goals"]], {timedOut, noEquation, named}],
+					Map[Function[result, {result["Prover"], Sort[result["UsedPremises"]], result["ProofObject"]}], {timedOut, noEquation, named}],
+					named["Premises"],
+					Length[problems],
+					StringContainsQ[First[problems], "tff(goodWorth, axiom,"]
+				}
+			]
+		]
+	],
+	{
+		{{}, {}, {}},
+		ConstantArray[{"TFindProof", Sort[{HoldForm[goodSocrates], HoldForm[goodWorth]}], None}, 3],
+		{HoldForm[goodWorth], HoldForm[goodSocrates]},
+		3,
+		True
+	},
+	TestID -> "FindProof-equation-falls-back-to-the-first-order-route"
+]
+
+(* after the equational route, the first-order route's failure says what the prover answered; where the goal is no
+   first-order formula, as an equation of values of any type, the equational route's failure stands *)
+VerificationTest[
+	First /@ Block[
+		{
+			WolframInstitute`TypeTheory`PackageScope`$clausalProver = Function[{problem, specs, option},
+				<|"Status" -> "GaveUp", "UsedAxioms" -> Failure["TFindProof", <|"Tag" -> "noproof"|>]|>
+			]
+		},
+		{
+			TypeTheoryFindProof[worth[socrates] == best, conditional],
+			TypeTheoryFindProof[ForAll[{Typed[A, TypeUniverse[1]], Typed[a, A], Typed[b, A]}, a == b], conditional]
+		}
+	],
+	{"NoFirstOrderProof", "NoEquationalHypotheses"},
+	TestID -> "FindProof-fallback-failures-say-why"
 ]

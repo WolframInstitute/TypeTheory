@@ -85,8 +85,9 @@ The tactics:
 	                        SInE, by replaying a proof that THVMLink's TFindProof finds where it loads, else
 	                        FindEquationalProof (FindProof.wl); "FindProof", {name, ...} takes those premises, and
 	                        "FindProof", All every one; options Method, TimeConstraint and "MaxPremises" last. A goal
-	                        that is no equation goes to THVMLink's clausal prover as TPTP, where it runs, and the
-	                        saturation proves it again from the premises the prover's proof cites
+	                        that is no equation, or an equation the equational route does not prove, goes to THVMLink's
+	                        clausal prover as TPTP, where it runs, and the saturation proves it again from the premises
+	                        the prover's proof cites
 	"SumOfSquares"          proves an inequality of the integers of TypeTheoryEnvironment["Integers"], or of natural
 	                        numbers there, whose larger side less the smaller is a sum of squares of polynomials up
 	                        to a positive factor, which Wolfram finds (SumsOfSquares.wl)
@@ -2021,18 +2022,40 @@ findEquationalProof[data_, goal_] := equationalGoalProof[data, goal, {}, $wolfra
 (* "FindProof": the same once the goal's variables and hypotheses are introduced, from the premises too, theorems and
    axioms of the environment that are equations of its type for all values of their variables: those that SInE selects
    for the goal (FindProof.wl), at most "MaxPremises" of them, all of them, or those named. The prover is THVMLink's
-   TFindProof where it loads, else Wolfram's FindEquationalProof *)
+   TFindProof where it loads, else Wolfram's FindEquationalProof. Where THVMLink's clausal prover runs, a goal that is
+   no equation takes the first-order route, and an equation does after the equational route fails, each route's
+   prover given the TimeConstraint *)
 findProof[data_, goal_, premises_, options_List] := With[
 	{
 		settings = findProofSettings[options],
 		introduced = introducedHypotheses[data, goal, 0]
 	},
 	With[{target = If[introduced === data, goal, First[introduced["Goals"]]], prover = equationalProver[settings[Method], settings[TimeConstraint]]},
-		If[ equationGoalQ[introduced, target] || settings[Method] === "FindEquationalProof" || clausalProver[] === None,
-			equationalGoalProof[introduced, target, premises, prover, settings["MaxPremises"]],
-			firstOrderGoalProof[introduced, target, premises, settings]
+		Which[
+			settings[Method] === "FindEquationalProof" || clausalProver[] === None,
+				equationalGoalProof[introduced, target, premises, prover, settings["MaxPremises"]],
+			! equationGoalQ[introduced, target],
+				firstOrderGoalProof[introduced, target, premises, settings],
+			True,
+				Replace[catchKernelFailure[equationalGoalProof[introduced, target, premises, prover, settings["MaxPremises"]]], {
+					failure : Failure["NoEquationalProof" | "NoEquationalHypotheses" | "PremiseExpected", _] :>
+						firstOrderAfterEquational[introduced, target, premises, settings, failure],
+					failure_Failure :> throwFailure[failure]
+				}]
 		]
 	]
+]
+
+(* An equation the equational route does not prove goes to the first-order route, which also reads the hypotheses and
+   premises that are no equations, as h : PrimeQ[p] or (x : A) -> P[x] -> f[x] == c: the equational route cannot use
+   them. Where its goal is no first-order formula, the equational route's failure stands; otherwise the first-order
+   route's, which says what the prover answered *)
+firstOrderAfterEquational[data_, goal_, premises_, settings_Association, equationalFailure_Failure] := Replace[
+	catchKernelFailure[firstOrderGoalProof[data, goal, premises, settings]],
+	{
+		Failure["NotFirstOrder", _] :> throwFailure[equationalFailure],
+		failure_Failure :> throwFailure[failure]
+	}
 ]
 
 equationGoalQ[data_, goal_] := With[{current = currentGoal[data, goal]},
@@ -2055,7 +2078,7 @@ firstOrderGoalProof[data_, goal_, premises_, settings_Association] := With[{curr
 					tacticFailure["NotFirstOrder", "The goal `1` is neither an equation nor a first-order statement: `2`", data, goal, {failureText[formula]}]
 				];
 				With[{selected = firstOrderPremises[data, goal, formula, premises, settings["MaxPremises"]]},
-					recordEquationalReport["Premises" -> Keys[selected], "Prover" -> "TFindProof"];
+					recordEquationalReport["Premises" -> Keys[selected], "Prover" -> "TFindProof", "ProofObject" -> None];
 					Replace[firstOrderUsedPremises[environment, formula, selected, clausalProver[], settings[TimeConstraint]], {
 						reason_String :> tacticFailure["NoFirstOrderProof", "No proof of the goal `1` is found: `2`.", data, goal, {reason}],
 						used_List :> Replace[lemmaSaturationProof[environment, statement, data["UniverseParameters"], used], {

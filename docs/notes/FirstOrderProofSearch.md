@@ -171,6 +171,13 @@ it, with the premises selected for it:
   looked for by `NameQ` of ``WolframInstitute`THVMLink`ATP`$AtpClausalProver``, then a path. 0.2.7 has no such
   symbol, and `Symbol` of its name would make one with no value. A version test would not do either, since ATP's
   c506ddb2 bundle still says 0.2.7. Without the prover, such a goal fails with `"EquationExpected"` as before.
+  The first probe of NumberTheory's targets (2026-12-04, bc6e881) proved none of six. Five were equations once
+  reduced, which the route then never saw: the unit-equality route took them, and it reads only the hypotheses and premises that are
+  equations, so `h : PrimeQ[p]` or a conditional law was lost, and it failed after its time. So an equation the
+  equational route does not prove (`"NoEquationalProof"`, `"NoEquationalHypotheses"`, or a named premise that is no
+  equation) takes this route next, each prover with the whole `TimeConstraint`. A shared budget would leave nothing
+  here exactly where the equational prover ran out its time. Where the goal is no first-order formula, the equational
+  failure stands.
 - **Arithmetic and higher order.** The TFA route is the one above. THF waits for a reason to send higher-order
   goals, and comes back by the step re-proof below.
 
