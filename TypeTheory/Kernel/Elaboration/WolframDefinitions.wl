@@ -61,7 +61,7 @@ kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of th
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
-idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k]."
+idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y], Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, Length[Select[Range[...], p]] as a sum of If[..., 1, 0], and Total[Divisors[n]], Length[Divisors[n]] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last and greatest of the digits IntegerDigits[e, b] of a natural number e in a literal base b, IntegerReverse, IntegerLength and IntegerExponent, as the While loops that take the digits from the last; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
 loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
@@ -617,8 +617,9 @@ integerPolynomialQ[held_HoldComplete, integers_List] := And[
 $integerPolynomialHeads = HoldComplete /@ Unevaluated[{HoldComplete, Plus, Times, Subtract, Minus, Power}]
 
 (* An exact quotient x/k by a positive number k, under conditions that say k divides x, written Quotient[x, k], which
-   it equals there: the conditions are those of the branches of If and Which it is in, a pattern x_?EvenQ and the
-   condition of the left side, and say that k divides x with EvenQ[x], OddQ[x] false, Divisible[x, k], Mod[x, k] == 0,
+   it equals there: the conditions are those of the branches of If and Which it is in, a pattern x_?EvenQ, the
+   condition of the left side, and the test of a While in the statements of its body before one assigns x, and say
+   that k divides x with EvenQ[x], OddQ[x] false, Divisible[x, k], Mod[x, k] == 0,
    or for x - 1 and x + 1 with OddQ[x] or EvenQ[x] false, x an integer where the condition alone does not say so.
    collatzStep[n_Integer?Positive] := If[EvenQ[n], n/2, 3 n + 1] is If[EvenQ[n], Quotient[n, 2], 3 n + 1], an
    integer where n/2 would be a rational. A divisor of x is forgotten inside a construct that binds a name of x. A
@@ -698,6 +699,18 @@ exactQuotientsIn[HoldComplete[Verbatim[Condition][body_, condition_]], divisors_
 	{exactQuotientsIn[HoldComplete[body], Join[divisors, conditionDivisors[HoldComplete[condition], True, integers]], integers], exactQuotientsIn[HoldComplete[condition], divisors, integers]},
 	{HoldComplete[newBody_], HoldComplete[newCondition_]} :> HoldComplete[Condition[newBody, newCondition]]
 ]
+(* the body of a While runs where its test holds: the test's divisors hold in its statements until one assigns a name
+   of theirs (stepQuotientsIn), as m = m/2 under While[EvenQ[m], ...] is m = Quotient[m, 2]; a divisor from outside the
+   loop is forgotten where the loop assigns a name of it, as it holds before the first step alone *)
+exactQuotientsIn[HoldComplete[While[test_, body_]], divisors_List, integers_List] := With[
+	{kept = unassignedDivisors[divisors, HoldComplete[body]]},
+	Replace[
+		{exactQuotientsIn[HoldComplete[test], kept, integers], stepQuotientsIn[HoldComplete[body], Join[kept, conditionDivisors[HoldComplete[test], True, integers]], integers]},
+		{HoldComplete[newTest_], HoldComplete[newBody_]} :> HoldComplete[While[newTest, newBody]]
+	]
+]
+(* x /= k where k divides x, x = Quotient[x, k] *)
+exactQuotientsIn[HoldComplete[DivideBy[x_Symbol, k_Integer]], divisors_List, _List] /; MemberQ[divisors, {HoldComplete[x], k}] := HoldComplete[Set[x, Quotient[x, k]]]
 exactQuotientsIn[HoldComplete[(Times[x_, Power[k_Integer, -1]] | Times[Power[k_Integer, -1], x_] | Times[Rational[1, k_Integer], x_])], divisors_List, integers_List] /;
 	MemberQ[divisors, {HoldComplete[x], k}] := Replace[exactQuotientsIn[HoldComplete[x], divisors, integers], HoldComplete[dividend_] :> HoldComplete[Quotient[dividend, k]]]
 exactQuotientsIn[held : HoldComplete[head_[arguments___]], divisors_List, integers_List] /; Replace[held, HoldComplete[expression_] :> ! AtomQ[Unevaluated[expression]]] := With[
@@ -708,6 +721,25 @@ exactQuotientsIn[held : HoldComplete[head_[arguments___]], divisors_List, intege
 	]
 ]
 exactQuotientsIn[held_HoldComplete, _List, _List] := held
+
+(* the statements of a loop's body with their exact quotients written as quotients, each with the divisors that no
+   statement before it forgot by assigning a name of theirs *)
+stepQuotientsIn[HoldComplete[CompoundExpression[first_, rest__]], divisors_List, integers_List] := Replace[
+	{
+		exactQuotientsIn[HoldComplete[first], divisors, integers],
+		stepQuotientsIn[HoldComplete[CompoundExpression[rest]], unassignedDivisors[divisors, HoldComplete[first]], integers]
+	},
+	{HoldComplete[new_], HoldComplete[CompoundExpression[newRest__]]} :> HoldComplete[CompoundExpression[new, newRest]]
+]
+stepQuotientsIn[HoldComplete[CompoundExpression[single_]], divisors_List, integers_List] :=
+	Replace[exactQuotientsIn[HoldComplete[single], divisors, integers], HoldComplete[new_] :> HoldComplete[CompoundExpression[new]]]
+stepQuotientsIn[held_HoldComplete, divisors_List, integers_List] := exactQuotientsIn[held, divisors, integers]
+
+(* the divisors {HoldComplete[x], k} of which x has no name that the held code assigns *)
+unassignedDivisors[divisors_List, held_HoldComplete] := With[
+	{assigned = Alternatives @@ Replace[assignedLocals[held], HoldComplete[name_] :> HoldPattern[name], {1}]},
+	Select[divisors, Function[divisor, FreeQ[First[divisor], assigned]]]
+]
 
 (* the names a construct binds: a Function's parameters, the local names of Module, With and Block, the iterators of
    Table, Sum, Product and Do *)
@@ -1421,27 +1453,78 @@ conditionalLoopValue[environment_, locals_List, initials_List, HoldComplete[Whil
 		},
 		With[
 			{
-				naturals = naturalLocals[locals, initials, steps, Map[First, Select[DeleteCases[Map[argumentPattern, lhsArguments[lhs]], None], Function[argument, naturalPatternPieceQ[Last[argument]]]]], HoldComplete[test]],
+				naturalArguments = Map[First, Select[DeleteCases[Map[argumentPattern, lhsArguments[lhs]], None], Function[argument, naturalPatternPieceQ[Last[argument]]]]],
+				positiveArguments = Map[First, Select[DeleteCases[Map[argumentPattern, lhsArguments[lhs]], None], Function[argument, positivePatternPieceQ[Last[argument]]]]],
 				loop = Unique[whileLoop]
 			},
-			Replace[
+			With[{naturals = naturalLocals[locals, initials, steps, naturalArguments, HoldComplete[test]]}, Replace[
 				{
 					Join @@ Join[Map[Function[local, localPatternPiece[local, MemberQ[naturals, local]]], locals], Map[Last, others]],
 					Join @@ Join[steps, Map[First, others]],
 					Join @@ Join[initials, Map[First, others]]
 				},
 				{HoldComplete[patterns___], HoldComplete[calls___], HoldComplete[values___]} :> Replace[
-					loopRecursionValue[environment, HoldComplete[loop], ReplaceAll[HoldComplete[loopDefinition[loop[patterns], If[test, loop[calls], result]]], loopDefinition -> SetDelayed]],
+					firstLoopRecursionValue[
+						environment,
+						HoldComplete[loop],
+						loopConditions[positiveLocals[locals, initials, steps, positiveArguments, Join[naturalArguments, naturals], HoldComplete[test]], HoldComplete[test]],
+						HoldComplete[loop[patterns]],
+						HoldComplete[loop[calls]],
+						HoldComplete[result]
+					],
 					{
 						value_HoldComplete :> With[{name = fullName[loop]}, Sow[name -> value, loopValue]; HoldComplete[Inactive[loopApplied][name, values]]],
 						_ -> $Failed
 					}
 				]
-			]
+			]]
 		]
 	]
 ]
 conditionalLoopValue[___] := $Failed
+
+(* the value of the loop's recursion read through fuel with the first of the tests given whose decrease is proved, or
+   None *)
+firstLoopRecursionValue[environment_, held_HoldComplete, conditions_List, head_HoldComplete, recursive_HoldComplete, result_HoldComplete] := Fold[
+	Function[{found, condition}, If[found =!= None, found, loopRecursionValue[environment, held, loopStatement[head, condition, recursive, result]]]],
+	None,
+	conditions
+]
+
+(* the loop's recursion head := If[condition, recursive, result], held, built with an inert head, since a rule renames
+   the pattern names of a SetDelayed on its right side *)
+loopStatement[HoldComplete[head_], HoldComplete[condition_], HoldComplete[recursive_], HoldComplete[result_]] :=
+	ReplaceAll[HoldComplete[loopDefinition[head, If[condition, recursive, result]]], loopDefinition -> SetDelayed]
+
+(* the tests to read a loop's recursion with: its own, and where some locals stay positive, the test with each of them
+   at least 1 before it. The two agree on every state a run reaches, and the second gives the analysis the hypothesis
+   that a quotient of such a local is smaller, which halving by EvenQ[m], m = Quotient[m, 2], needs, since at 0 it
+   would never end *)
+loopConditions[{}, test_HoldComplete] := {test}
+loopConditions[positives_List, HoldComplete[test_]] := {
+	HoldComplete[test],
+	Replace[Join @@ Map[Function[local, Replace[local, HoldComplete[name_] :> HoldComplete[name >= 1]]], positives], HoldComplete[bounds__] :> HoldComplete[And[bounds, test]]]
+}
+
+(* the locals that stay positive: those among the natural names whose initial values are positive where the positive
+   arguments are, less each whose value after a step is not where the locals still taken are and the loop's test
+   holds, until none is *)
+positiveLocals[locals_List, initials_List, steps_List, positiveArguments_List, naturalNames_List, test_HoldComplete] := With[
+	{candidates = Pick[locals, MapThread[Function[{local, initial}, MemberQ[naturalNames, local] && Block[{$positiveNames = positiveArguments, $naturalNames = naturalNames}, positiveExpressionQ[initial]]], {locals, initials}]]},
+	FixedPoint[
+		Function[taken, Pick[locals, MapThread[Function[{local, step}, MemberQ[taken, local] && guardedPositiveQ[step, test, Join[positiveArguments, taken], naturalNames]], {locals, steps}]]],
+		candidates
+	]
+]
+
+(* whether a step is a positive integer where the names given are positive, the natural names natural and the test
+   holds: Quotient[x, k] of a positive x where the test says that k divides x, as EvenQ[x], Divisible[x, k] or
+   Mod[x, k] == 0 do, or bounds x below by a positive literal k; otherwise positiveExpressionQ *)
+guardedPositiveQ[HoldComplete[Quotient[x_Symbol, divisor_Integer]], test_HoldComplete, positives_List, naturalNames_List] /;
+	MemberQ[positives, HoldComplete[x]] && MemberQ[conditionDivisors[test, True, naturalNames], {HoldComplete[x], divisor}] := True
+guardedPositiveQ[HoldComplete[Quotient[x_Symbol, divisor_Integer]], test_HoldComplete, _List, _List] /;
+	divisor >= 1 && AnyTrue[conjuncts[test], Function[conjunct, boundedBelowQ[conjunct, HoldComplete[x], HoldComplete[divisor]]]] := True
+guardedPositiveQ[step_HoldComplete, _HoldComplete, positives_List, naturalNames_List] := Block[{$positiveNames = positives, $naturalNames = naturalNames}, positiveExpressionQ[step]]
 
 (* the value of the loop's recursion read through fuel, HoldComplete[Function[{x1, ...}, ...]], or None where no
    decrease is proved, the fuel is not read, or its reading needs declarations of its own *)
@@ -1472,6 +1555,10 @@ lhsArguments[_] := {}
 (* {HoldComplete[name], HoldComplete[pattern]} of an argument pattern of the definition with a name, or None *)
 argumentPattern[piece : HoldComplete[Verbatim[Pattern][name_Symbol, _] | Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, _], _]]] := {HoldComplete[name], piece}
 argumentPattern[_] := None
+
+(* whether an argument pattern takes positive integers alone, n_Integer?Positive *)
+positivePatternPieceQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], Positive]]] := True
+positivePatternPieceQ[_] := False
 
 (* whether an argument pattern takes natural numbers alone, n_Integer?NonNegative or n_Integer?Positive *)
 naturalPatternPieceQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], NonNegative | Positive]]] := True

@@ -1170,6 +1170,44 @@ VerificationTest[
 	TestID -> "NestWhile-and-the-number-and-last-of-the-values-of-NestWhileList-read-as-the-loops-that-compute-them"
 ]
 
+(* a loop that ends only where its local stays positive, as halving while EvenQ[m], which at 0 never ends, reads
+   through fuel where the local starts positive and its step keeps it so while the test holds, m = m/2 and m /= 2 under
+   EvenQ[m] or Quotient[m, 3] under Divisible[m, 3]: the odd part, the part free of 3 and the exponent of 2 compute as
+   Wolfram does. The odd part of a natural number, which never ends at 0, and the part free of a positive p, which
+   never ends at p = 1, stay axioms *)
+VerificationTest[
+	Block[{oddPartByHalves, oddPartByDivision, threeFreePart, twoExponent, factorFreePart, oddPartOfNatural, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		oddPartByHalves[n_Integer?Positive] := Module[{m = n}, While[EvenQ[m], m = m/2]; m];
+		oddPartByDivision[n_Integer?Positive] := Module[{m = n}, While[EvenQ[m], m /= 2]; m];
+		threeFreePart[n_Integer?Positive] := Module[{m = n}, While[Divisible[m, 3], m = Quotient[m, 3]]; m];
+		twoExponent[n_Integer?Positive] := Module[{m = n, e = 0}, While[EvenQ[m], m = m/2; e++]; e];
+		factorFreePart[n_Integer?Positive, p_Integer?Positive] := Module[{m = n}, While[Divisible[m, p], m = Quotient[m, p]]; m];
+		oddPartOfNatural[n_Integer?NonNegative] := NestWhile[Quotient[#, 2] &, n, EvenQ];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Join[
+				Map[
+					Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+						MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[{1, 2, 7, 12, 96, 1000}, Function[argument, With[{value = symbol[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+							]]]
+						]
+					]],
+					{oddPartByHalves, oddPartByDivision, threeFreePart, twoExponent}
+				],
+				Map[
+					Function[symbol, MatchQ[Last[TypeTheoryFormalize[symbol, numbers]], _TypeTheoryAxiom]],
+					{factorFreePart, oddPartOfNatural}
+				]
+			]
+		]
+	],
+	True | {True, True, True, True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "A-loop-that-ends-where-its-local-stays-positive-reads-through-fuel-with-the-local-positive-in-its-test"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of
