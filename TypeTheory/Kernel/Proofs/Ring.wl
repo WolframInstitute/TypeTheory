@@ -68,6 +68,9 @@ PackageScoped[ringContradictionProof]
 PackageScoped[ringContradictionCertificate]
 PackageScoped[ringCertificateContradiction]
 PackageScoped[certificateClauseProof]
+PackageScoped[clauseByContradiction]
+PackageScoped[clauseProposition]
+PackageScoped[literalFact]
 PackageScoped[ringEquationInequalities]
 PackageScoped[integerRingEquationProof]
 PackageScoped[integerRingAvailableQ]
@@ -106,6 +109,12 @@ are the certificate's as tstpDerivation reads them, each term a pair {p, n} of n
 certificateClauseProof::usage = "certificateClauseProof[{l1, l2, ...}, steps] gives a proof of the clause l1 || (l2 || ...), core propositions, \
 from a prover's certificate that refutes the negations of its literals h1, h2, ..., or None: a literal that compares or equates natural numbers, \
 or negates such a comparison or equation, is a fact of the certificate's arithmetic, and any other a proposition held or failed."
+clauseByContradiction::usage = "clauseByContradiction[{l1, l2, ...}, {id1, id2, ...}, refutation] gives a proof of the clause l1 || (l2 || ...) \
+from a proof of False whose free variables id1, id2, ... are proofs of the negations of the literals, by double negation."
+clauseProposition::usage = "clauseProposition[{l1, l2, ...}] gives the disjunction l1 || (l2 || ...) of core propositions."
+literalFact::usage = "literalFact[literal, proof] gives the fact of ringCertificateContradiction that a proof of the literal, a core proposition, \
+gives: {\"Less\", a, b, proof} for a < b of natural numbers, b <= a for not (a < b), {\"Unequal\", a, b, proof} for not (a == b), \
+{\"Holds\", p, proof} or {\"Fails\", p, proof} for another proposition or its negation."
 integerRingEquationProof::usage = "integerRingEquationProof[left, right] gives a proof of left == right for core terms of the integers of TypeTheoryEnvironment[\"Integers\"] \
 with the same normal form, from the integers' laws, or None."
 integerRingAvailableQ::usage = "integerRingAvailableQ[environment] gives True if environment declares the integers and the laws their normal forms are built from."
@@ -749,25 +758,33 @@ complementaryContradiction[___] := None
 
 (* the clause l1 || (l2 || ...) by double negation: its negation gives the negation of each literal, the facts the
    certificate refutes *)
-certificateClauseProof[literals : {__}, steps_List] := Module[{ids, negation, refutation, context},
-	ids = Table[freshFreeVariable[], Length[literals]];
-	negation = freshFreeVariable[];
-	refutation = ringCertificateContradiction[
-		AssociationThread[
-			Function[k, "h" <> IntegerString[k]] /@ Range[Length[literals]],
-			MapThread[negatedLiteralFact, {literals, freeVariable /@ ids}]
+certificateClauseProof[literals : {__}, steps_List] := With[{ids = Table[freshFreeVariable[], Length[literals]]},
+	Replace[
+		ringCertificateContradiction[
+			AssociationThread[
+				Function[k, "h" <> IntegerString[k]] /@ Range[Length[literals]],
+				MapThread[negatedLiteralFact, {literals, freeVariable /@ ids}]
+			],
+			steps
 		],
-		steps
-	];
-	context = Join[
-		AssociationThread[ids, MapIndexed[
-			Function[{literal, position}, <|"Name" -> HoldComplete["h" <> IntegerString[First[position]]], "Type" -> negated[literal], "Binder" -> "Explicit"|>],
-			literals
-		]],
-		<|negation -> <|"Name" -> HoldComplete["n"], "Type" -> negated[clauseProposition[literals]], "Binder" -> "Explicit"|>|>
-	];
-	If[ refutation === None,
-		None,
+		{None -> None, refutation_ :> clauseByContradiction[literals, ids, refutation]}
+	]
+]
+certificateClauseProof[___] := None
+
+(* the clause l1 || (l2 || ...) from a proof of False whose free variables ids are proofs of the negations of its
+   literals, by double negation: the negation of the clause gives the negation of each literal *)
+clauseByContradiction[literals : {__}, ids_List, refutation_] := With[{negation = freshFreeVariable[]},
+	With[
+		{
+			context = Join[
+				AssociationThread[ids, MapIndexed[
+					Function[{literal, position}, <|"Name" -> HoldComplete["h" <> IntegerString[First[position]]], "Type" -> negated[literal], "Binder" -> "Explicit"|>],
+					literals
+				]],
+				<|negation -> <|"Name" -> HoldComplete["n"], "Type" -> negated[clauseProposition[literals]], "Binder" -> "Explicit"|>|>
+			]
+		},
 		makeApplication[constantReference[HoldComplete["doubleNegationElimination"], {}], {
 			clauseProposition[literals],
 			makeLambda[context, {negation}, makeApplication[
@@ -786,7 +803,6 @@ certificateClauseProof[literals : {__}, steps_List] := Module[{ids, negation, re
 		}]
 	]
 ]
-certificateClauseProof[___] := None
 
 negated[proposition_] := application[constantReference[HoldComplete[Not], {}], proposition]
 
@@ -829,6 +845,13 @@ negatedLiteralFact[proposition_, hypothesis_] := With[{first = freshFreeVariable
 		None :> {"Fails", proposition, hypothesis}
 	}]
 ]
+
+(* the fact a proof of a literal gives, for a case analysis that ends where two facts contradict each other *)
+literalFact[application[constantReference[HoldComplete[Not], _], proposition_], proof_] := negatedLiteralFact[proposition, proof]
+literalFact[proposition_, proof_] := Replace[literalSides[proposition], {
+	{relation_String, a_, b_} :> {relation, a, b, proof},
+	None :> {"Holds", proposition, proof}
+}]
 
 (* {relation, a, b} for a comparison or an equation of natural numbers, else None *)
 literalSides[application[application[constantReference[HoldComplete[relation : Less | LessEqual], _], a_], b_]] := {SymbolName[relation], a, b}

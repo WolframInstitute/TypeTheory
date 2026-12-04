@@ -67,6 +67,10 @@ PackageScoped[derivationTable]
 PackageScoped[derivationFormula]
 PackageScoped[derivationClause]
 PackageScoped[certificateLemmaProof]
+PackageScoped[derivationSort]
+PackageScoped[derivationTerm]
+PackageScoped[firstOrderTerm]
+PackageScoped[closedClauseProof]
 
 
 (* ::Section:: *)
@@ -119,6 +123,17 @@ derivation quantifies and its literals as first-order formulas, free in the vari
 certificateLemmaProof::usage = "certificateLemmaProof[environment, table, formula, steps] gives <|\"Proposition\" -> proposition, \"Proof\" -> proof|>, \
 the clause formula of a derivation closed over its variables, the Skolem constants left free, and its proof from the certificate steps, \
 or None where the certificate does not refute the negations of its literals, or a Failure \"Unreadable\"."
+
+derivationSort::usage = "derivationSort[table, type] gives the sort of a type of a derivation, $int as ℕ, or throws the kernel failure \"Unreadable\"."
+
+derivationTerm::usage = "derivationTerm[table, sorts, term, sort] gives the first-order term a term of a derivation reads as at sort, its variables' \
+sorts in sorts, a term of ℕ as its polynomial, or throws the kernel failure \"Unreadable\"."
+
+firstOrderTerm::usage = "firstOrderTerm[environment, term] gives the core term of a first-order term, its variables free as in firstOrderProposition, \
+or a Failure \"Unreadable\"."
+
+closedClauseProof::usage = "closedClauseProof[environment, {{{variable, sort}, ...}, {literal, ...}}, proof] gives <|\"Proposition\" -> proposition, \
+\"Proof\" -> proof|>: the clause closed over its variables, and the proof, which holds them free, closed over them."
 
 
 (* ::Section:: *)
@@ -432,6 +447,8 @@ symbolBase[name_, words_] := Lookup[words, Key[name], baseWord[name]]
    what a reading gets wrong the kernel refuses where the proposition is used, so a reading is no trusted step *)
 firstOrderProposition[environment_, formula_] := catchKernelFailure[propositionOf[environment, formula]]
 
+firstOrderTerm[environment_, term_] := catchKernelFailure[termFrom[environment, term]]
+
 unreadable[template_String, parameters_List] := kernelFailure["Unreadable", template, parameters]
 
 readingIdentifier[variable_String] := "firstOrderReading" <> variable
@@ -682,14 +699,14 @@ certificateLemmaProof[environment_, table_Association, formula_, steps_List] := 
 	sorts = Association[Rule @@@ First[clause]];
 	literals = propositionOf[environment, #] & /@ Last[clause];
 	proof = certificateClauseProof[literals, certificateTerms[environment, table, sorts, steps]];
-	If[ proof === None,
-		None,
-		<|
-			"Proposition" -> propositionOf[environment, Fold[{"ForAll", First[#2], Last[#2], #1} &, clauseFormula[Last[clause]], Reverse[First[clause]]]],
-			"Proof" -> Fold[closedProof[environment, #1, #2] &, proof, Reverse[First[clause]]]
-		|>
-	]
+	If[proof === None, None, closedClauseProof[environment, clause, proof]]
 ]]
+
+(* the clause {variables, literals} closed over its variables, and its proof from proof, which holds them free *)
+closedClauseProof[environment_, {variables_List, literals_List}, proof_] := <|
+	"Proposition" -> propositionOf[environment, Fold[{"ForAll", First[#2], Last[#2], #1} &, clauseFormula[literals], Reverse[variables]]],
+	"Proof" -> Fold[closedProof[environment, #1, #2] &, proof, Reverse[variables]]
+|>
 
 clauseFormula[{}] := {"False"}
 clauseFormula[literals_List] := Fold[{"Or", #2, #1} &, Reverse[literals]]
