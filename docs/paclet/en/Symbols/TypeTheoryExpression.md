@@ -152,8 +152,8 @@ TypeTheoryExpression[TypeTheoryTerm[Unevaluated[1 + 2]], HoldComplete]
 A definition of the Wolfram Language that [TypeTheoryFormalize]() reads computes in the kernel what it computes in the Wolfram Language:
 
 ```wl
-square[x_Integer] := x^2 + 1;
-squares = TypeTheoryEnvironment[TypeTheoryFormalize[square]]
+squarePlusOne[x_Integer?NonNegative] := x^2 + 1;
+squares = TypeTheoryEnvironment[TypeTheoryFormalize[squarePlusOne]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 277 constants -->
@@ -161,7 +161,7 @@ squares = TypeTheoryEnvironment[TypeTheoryFormalize[square]]
 So the reading of a term, which the Wolfram Language evaluates, is the reading of its value, which the kernel computes:
 
 ```wl
-fifth = TypeTheoryTerm[square[5], squares];
+fifth = TypeTheoryTerm[squarePlusOne[5], squares];
 {TypeTheoryExpression[fifth], TypeTheoryExpression[NormalForm[fifth]]}
 ```
 
