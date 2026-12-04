@@ -2086,11 +2086,13 @@ synthesizedInstance[goal_, depth_Integer] := Replace[instanceClass[goal], {
    about the numbers up to a bound takes: x in the local context, an instance of C[x] found there by the same search
    one level deeper, so that a goal that opens binders without end stops at the bound of the depth, and the instance
    abstracted over x. None where the goal is no function type, also in weak head normal form, or where the instance
-   found leaves a metavariable, whose solution could name x outside its binder *)
+   found leaves a metavariable, whose solution could name x outside its binder; that None undoes the solutions the
+   search recorded, as every None of the search does, so that a caller that waits for more of the goal to be known
+   retries from where it was *)
 binderInstance[goal_, depth_Integer] := Replace[openedFunctionType[goal], {
 	dependentFunctionType[name_, domain_, codomain_, binder_] :> With[{id = freshFreeVariable[]},
 		With[{context = extendContext[$elaborationContext, id, name, instantiateMetavariables[domain], binder]},
-			Replace[
+			attemptOrNone @ Replace[
 				Block[{$elaborationContext = context}, synthesizedInstance[instantiateBoundVariable[codomain, freeVariable[id]], depth + 1]],
 				found : Except[None] :> With[{instance = instantiateMetavariables[found]},
 					If[FreeQ[instance, _metavariable], makeLambda[context, {id}, instance], None]
