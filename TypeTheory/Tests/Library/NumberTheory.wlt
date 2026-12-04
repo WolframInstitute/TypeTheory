@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
-(* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD
-   and DivisorSigma, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+(* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
+   LCM, DivisorSigma, EulerPhi and PrimePi, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -321,6 +321,18 @@ VerificationTest[
 	},
 	{{True}, {}, True},
 	TestID -> "DivisorSigma-is-the-sum-of-the-powers-of-the-divisors-and-0-at-0"
+]
+
+(* EulerPhi[n], the number of 1 <= d <= n coprime to n, and PrimePi[n], the number of primes up to n, decide Wolfram's
+   values at every natural number, 0 at 0, and so does LCM, 0 where an argument is 0 *)
+VerificationTest[
+	{
+		Union[Table[With[{n = n, value = EulerPhi[n]}, decidedValue[EulerPhi[n] == value]], {n, {0, 1, 2, 7, 12, 30, 97}}]],
+		Union[Table[With[{n = n, value = PrimePi[n]}, decidedValue[PrimePi[n] == value]], {n, {0, 1, 2, 3, 10, 30}}]],
+		Union[Flatten[Table[With[{a = a, b = b, value = LCM[a, b]}, decidedValue[LCM[a, b] == value]], {a, {0, 1, 4, 12}}, {b, {0, 6, 18}}]]]
+	},
+	{{True}, {True}, {True}},
+	TestID -> "EulerPhi-PrimePi-and-LCM-are-Wolfram-s-at-every-natural-number"
 ]
 
 (* "integerSquareRoot"[n] decides Floor[Sqrt[n]], 0 at 0, and its neighbours at the squares *)

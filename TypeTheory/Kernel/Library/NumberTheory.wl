@@ -34,6 +34,9 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                divides a and b, and "gcdGreatest", every common divisor of a and b divides it
 	LCM             LCM[a, b] of natural numbers, Quotient[a b, GCD[a, b]]: Wolfram's value at every pair, 0 where a or b
 	                is 0, and at 0, 0 by "quotientZero"
+	EulerPhi        EulerPhi[n] of a natural number, the number of 1 <= d <= n with GCD[d, n] == 1, by recursion on the
+	                candidates; PrimePi[n], the number of primes p <= n, by recursion on the candidates decided by
+	                "primeDecidable"; each Wolfram's value at every natural number, 0 at 0
 
 The theorems the provers use, by tactic scripts:
 
@@ -739,6 +742,31 @@ $numberTheoryDeclarations = {
 	TypeTheoryDefinition[LCM, Typed[
 		Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Quotient[a b, GCD[a, b]]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* Euler's totient and the number of primes, each a count over the candidates 1 <= d <= n, as DivisorSigma is a sum
+	   over them: at d + 1 the count so far gains 1 where GCD[d + 1, n] is 1, and where d + 1 is prime, decided by
+	   "primeDecidable"; at 0 each counts no candidate and is 0, as Wolfram's EulerPhi[0] and PrimePi[0] are *)
+	TypeTheoryDefinition[EulerPhi, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[d, NonNegativeIntegers], Typed[s, NonNegativeIntegers]},
+				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], s, s + 1, "equal"[GCD[d + 1, n], 1]]
+			],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[PrimePi, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[d, NonNegativeIntegers], Typed[s, NonNegativeIntegers]},
+				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], s, s + 1, Decide[PrimeQ[d + 1]]]
+			],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers
 	]],
 	(* A prime cancels from a product a unit below it, Euclid's lemma without the greatest common divisor: by strong
 	   induction on the unit c, as induction on a bound n; c is 1, or the remainder of p by c, below c and not 0 since p
