@@ -181,6 +181,18 @@ it, with the premises selected for it:
   prover with their hypotheses, and it proves none: `"Timeout"` for the two uniqueness theorems and Euclid's lemma,
   `"GaveUp"` for the cancellation by a prime and the two bridges between remainders and divisibility. The misses are
   now the prover's, on the TFA problems as sent, which went to ATP.
+  ATP ran them (2026-12-04, thvm main c7ae08a6, the command the clausal route runs, every proof checked). FindProof
+  proves the two uniqueness theorems in 0.1 s (1.0 s and 0.7 s on one core) by its wide arithmetic decision (thvm
+  a322fcfe), which the c506ddb2 bundle predates: `quotientUnique` from `divisionIdentity`, `quotientLessEqual`,
+  `remainderLess` and the axioms that `Mod` and `Quotient` give naturals, `remainderUnique` from the same with
+  `quotientUnique` in place of `quotientLessEqual`. Vampire proves Euclid's lemma in 44 s (1.7 s on its 19 oracle
+  premises) by AVATAR splitting, closed by an SMT refutation of the ground arithmetic literals: `Mod[a, p] != 0` and
+  `0 <= Mod[a, p]` give `1 <= Mod[a, p]`, with `p >= 2`. FindProof gives up on it: it does not check the split
+  components against the arithmetic, which ATP takes up after its AVATAR work, and its decision would need a third
+  round of instantiation (`remainderMultiplication`, then `primeCancellation` at the remainders, then
+  `remainderIdempotent`), where it stops after two. The other three time out in Vampire too. Whether the kernel's
+  re-proof (`lemmaSaturationProof` with the cited premises) closes the uniqueness theorems waits for a run with a
+  bundle at c7ae08a6 or later.
 - **Arithmetic and higher order.** The TFA route is the one above. THF waits for a reason to send higher-order
   goals, and comes back by the step re-proof below.
 
@@ -255,7 +267,13 @@ in TFA with ℕ and ℤ as `$int` and ℚ as `$rat`, in two variants:
 All 284 statements are first order. Premises that are not (the Prelude's laws of equality, which quantify over types)
 are left out, and so are definitions by recursion or on the quotient constructions of ℤ and ℚ, whose meaning the
 theorems about them carry; a TFF oracle problem whose proof unfolds such a definition has no proof from its axioms, which
-`manifest.json` lets one tell from a weakness of the prover.
+`manifest.json` lets one tell from a weakness of the prover. A definition by cases on an argument of an enumerated type
+is no longer left out (e3e6db8): `"not"`, `"and"` and `"or"` give an equation for each constructor of the Booleans,
+`not(false) = true` and `not(true) = false`, where ATP found the oracle problems of `booleanNotTrue` and
+`booleanNotFalse` without `not`'s definition. The export at e3e6db8 against 818799c's (287 theorems, 1148 problems
+each) differs in 583 files: `not_2` is in 582 problems instead of 182, since every realistic problem carries the three
+definitions, and the definitions left out drop from 1114 entries to 1110. The proof of these, and of `booleanCases`,
+still analyses `b` by its cases, which is induction: no axiom says that every Boolean is `false` or `true`.
 
 ATP's first run (2026-12-04, the export at 4b64d2d): 60 s on one core per problem; Vampire 5.0.1 `--mode casc`, E
 `--auto-schedule`, and FindProof at thvm 11f8e44f with its default schedule. FindProof checks its own proofs
