@@ -1605,6 +1605,36 @@ VerificationTest[
 	TestID -> "A-count-of-primes-or-of-coprime-numbers-reads-as-PrimePi-or-EulerPhi"
 ]
 
+(* a count of the prime divisors of a positive n, Count[Divisors[n], _?PrimeQ], Length[Select[Divisors[n], PrimeQ]] or
+   the number of the k <= n that divide n and are prime, is a call of the environment's PrimeNu[n], with Wolfram's
+   values *)
+VerificationTest[
+	Block[{primeDivisorsByCount, primeDivisorsBySelect, primeDivisorsBySum, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		primeDivisorsByCount[n_Integer?Positive] := Count[Divisors[n], _?PrimeQ];
+		primeDivisorsBySelect[n_Integer?Positive] := Length[Select[Divisors[n], PrimeQ]];
+		primeDivisorsBySum[n_Integer?Positive] := Sum[If[Mod[n, k] == 0 && PrimeQ[k], 1, 0], {k, n}];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Map[
+				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+					{
+						MatchQ[read, {___, _TypeTheoryDefinition}] && ! FreeQ[read, PrimeNu],
+						MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[{1, 2, 12, 30}, Function[argument, With[{value = symbol[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+							]]]
+						]
+					}
+				]],
+				{primeDivisorsByCount, primeDivisorsBySelect, primeDivisorsBySum}
+			]
+		]
+	],
+	True | ConstantArray[{True, True}, 3],
+	SameTest -> MatchQ,
+	TestID -> "A-count-of-the-prime-divisors-of-a-positive-number-reads-as-PrimeNu"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of
