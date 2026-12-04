@@ -1127,3 +1127,14 @@ greatest exponent of a prime in `k`, coprime to `k` or not, so an exponent's nam
 `s + lcm(k, lambda(k)) - 1`, as for Jacobsthal's numbers `(2^n - (-1)^n)/3` and the repunits; the exponent must be a
 polynomial with natural coefficients of natural numbers, so that it is at least each name it is not constant in, and a
 power is one as a whole, so that `2^(2^n)`, whose period the check does not know, is not read for the `2^n` inside it.
+
+OEIS programs. A survey of 39 sequences as OEIS programs define them, each formalized in `"NumberTheory"` with its
+values compared with Wolfram's by `Decide` at 2, 3, 6 and 10, read 27 on 2026-12-04, with `Fibonacci` and `LucasL`
+defined. Ten of the twelve left were calls of built-ins the library did not define, so it now defines `PrimeNu`,
+`PrimeOmega`, `SquareFreeQ`, `MoebiusMu`, `CatalanNumber`, `Factorial2` (by the step of a triple) and `Prime` (a search
+that Bertrand's postulate bounds); a call of one that Wolfram leaves unevaluated at 0, `PrimeNu`, `PrimeOmega` and
+`Prime`, is given the compiler inactive where its argument is not known positive, as `DivisorSigma` is. The idioms
+gained `IntegerExponent` of any expression known positive, `LCM @@ Range[n]` and `GCD @@ Table[...]` as folds, `LCM`
+only over a range not empty, since Wolfram's `LCM[]` does not evaluate, and the Catalan quotients. With `Prime` defined,
+on wl-build4, the survey reads 37, every value Wolfram's; `PartitionsP`, by the partitions into parts at most `k`, is
+the next, and the smallest factor by `While[Mod[n, p] != 0, p++]` stays, as its decrease needs the invariant `p <= n`.

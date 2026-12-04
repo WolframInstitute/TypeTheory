@@ -53,6 +53,8 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	Prime           Prime[n], "nextPrime" n times from 1, the least prime above p by a search among p + 2 candidates,
 	                which hold one by Bertrand's postulate; Wolfram's value at a positive n, and 1 at 0, where Wolfram's is
 	                unevaluated
+	PartitionsP     PartitionsP[n], "partitionsBelow"[n, n], the partitions of m into parts at most k by recursion on k,
+	                summed over the number of the parts k
 
 The theorems the provers use, by tactic scripts:
 
@@ -952,6 +954,28 @@ $numberTheoryDeclarations = {
 		]],
 		NonNegativeIntegers -> NonNegativeIntegers
 	]],
+	(* The number of the partitions of n: "partitionsBelow"[k, m], the number of the partitions of m into parts at most
+	   k, by recursion on k of the function of m, 1 at m = 0 and 0 elsewhere for k = 0, and at k + 1 the sum over the
+	   number j <= Quotient[m, k + 1] of the parts k + 1 of the partitions of m - j (k + 1) into parts at most k, by
+	   recursion on j, so that no subtraction stops at 0; PartitionsP[n] is "partitionsBelow"[n, n], Wolfram's at every
+	   natural number *)
+	TypeTheoryDefinition["partitionsBelow", Typed[
+		Function[{Typed[k, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[m, NonNegativeIntegers]}, InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], 0, 1, "equal"[m, 0]]],
+			Function[{Typed[i, NonNegativeIntegers], Typed[below, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[m, NonNegativeIntegers]},
+				InductiveRecursor[NonNegativeIntegers][
+					Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+					below[m],
+					Function[{Typed[j, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, s + below[Subtract[m, (j + 1) (i + 1)]]],
+					Quotient[m, i + 1]
+				]
+			]],
+			k
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[PartitionsP, Typed[Function[{Typed[n, NonNegativeIntegers]}, "partitionsBelow"[n, n]], NonNegativeIntegers -> NonNegativeIntegers]],
 	(* A prime cancels from a product a unit below it, Euclid's lemma without the greatest common divisor: by strong
 	   induction on the unit c, as induction on a bound n; c is 1, or the remainder of p by c, below c and not 0 since p
 	   is prime, is a smaller unit whose product with b p divides, Mod[p, c] b == p b - Quotient[p, c] (c b) *)

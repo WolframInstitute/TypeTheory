@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, MoebiusMu, CatalanNumber, Factorial2 and Prime, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, MoebiusMu, CatalanNumber, Factorial2, Prime and PartitionsP, and the integer square root, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -427,6 +427,29 @@ VerificationTest[
 	],
 	{{True}, {True}, True},
 	TestID -> "Factorial2-and-Prime-are-Wolfram-s-and-calls-read-as-them"
+]
+
+(* PartitionsP[n] decides Wolfram's number of partitions at every natural number, and a function that calls it reads
+   and computes as Wolfram's *)
+VerificationTest[
+	Block[{partitionsOf},
+		partitionsOf[n_Integer?NonNegative] := PartitionsP[n];
+		{
+			Union[Table[With[{n = n, value = PartitionsP[n]}, decidedValue[PartitionsP[n] == value]], {n, {0, 1, 2, 5, 8, 12}}]],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				With[{read = TypeTheoryFormalize[partitionsOf, numbers]},
+					MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+						AllTrue[{0, 4, 9}, Function[argument, With[{value = partitionsOf[argument]},
+							First[NormalForm[TypeTheoryTerm[Decide[partitionsOf[argument] == value], environment]]] === "true"
+						]]]
+					]
+				]
+			]
+		}
+	],
+	{{True}, True},
+	TestID -> "PartitionsP-is-Wolfram-s-and-a-call-reads-as-it"
 ]
 
 (* "integerSquareRoot"[n] decides Floor[Sqrt[n]], 0 at 0, and its neighbours at the squares *)
