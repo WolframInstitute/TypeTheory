@@ -1208,6 +1208,33 @@ VerificationTest[
 	TestID -> "A-loop-that-ends-where-its-local-stays-positive-reads-through-fuel-with-the-local-positive-in-its-test"
 ]
 
+(* a predicate by its name in Select or in a pattern test of Count, as the number of primes up to n,
+   Length[Select[Range[n], PrimeQ]] or Count[Range[n], _?PrimeQ], is a sum of If[p[k], 1, 0], and CoprimeQ[a, b] is
+   GCD[a, b] == 1, so Euler's totient as the number of k <= n coprime to n computes as Wolfram does *)
+VerificationTest[
+	Block[{primeCountBySelect, primeCountByCount, totientByCoprime, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		primeCountBySelect[n_Integer?NonNegative] := Length[Select[Range[n], PrimeQ]];
+		primeCountByCount[n_Integer?NonNegative] := Count[Range[n], _?PrimeQ];
+		totientByCoprime[n_Integer?Positive] := Length[Select[Range[n], CoprimeQ[#, n] &]];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Map[
+				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+					MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+						AllTrue[{1, 2, 10, 12, 30}, Function[argument, With[{value = symbol[argument]},
+							First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+						]]]
+					]
+				]],
+				{primeCountBySelect, primeCountByCount, totientByCoprime}
+			]
+		]
+	],
+	True | {True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "A-predicate-by-its-name-in-Select-or-Count-and-CoprimeQ-read-as-sums-and-the-greatest-common-divisor"
+]
+
 (* the sum and the product of a range or a table, Plus @@ Range[n], Times @@ Range[n], Total[Range[n]] and
    Plus @@ Table[k^2, {k, n}], are the Sum and Product over it, and the sums of the powers of the divisors of a positive
    n, Total[Divisors[n]], Length[Divisors[n]], DivisorSigma[2, n] and DivisorSigma[1, n + 1] of a natural n, calls of

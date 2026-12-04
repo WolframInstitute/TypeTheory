@@ -571,6 +571,15 @@ NormalForm[TypeTheoryTerm[divisorCount[12], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 6 -->
 
+The property may be a function's name, as [PrimeQ]() in `Length[Select[Range[n], PrimeQ]]`, and [CoprimeQ]()`[a, b]` is `GCD[a, b] == 1`, as Wolfram defines it. Euler's totient of 12 counts 1, 5, 7 and 11:
+
+```wl
+totientOf[n_Integer?Positive] := Length[Select[Range[n], CoprimeQ[#, n] &]];
+NormalForm[TypeTheoryTerm[totientOf[12], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[totientOf, "NumberTheory"]]]]
+```
+
+<!-- => 4 -->
+
 So are the sums and products of ranges, [Total]()`[Range[n]]`, `Plus @@ Range[n]` and `Times @@ Range[n]`, read as [Sum]() and [Product](), and the divisors of a positive number summed with [Total]() or counted with [Length](), or [DivisorSigma]()`[k, n]`, read as calls of the environment's `DivisorSigma`, the sum of $d^k$ over the divisors $d$ of $n$. The divisors of 12 sum to 28:
 
 ```wl
