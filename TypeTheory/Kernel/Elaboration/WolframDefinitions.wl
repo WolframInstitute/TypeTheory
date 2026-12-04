@@ -1724,43 +1724,104 @@ conditionalLoopValue[environment_, locals_List, initials_List, HoldComplete[Whil
 	updatedValues[HoldComplete[body], AssociationThread[locals, locals]],
 	after_Association :> With[
 		{
-			others = Select[
-				DeleteCases[Map[argumentPattern, lhsArguments[lhs]], None],
-				Function[argument, ! MemberQ[locals, First[argument]] && ! FreeQ[{HoldComplete[test], Values[after], HoldComplete[result]}, Replace[First[argument], HoldComplete[name_] :> HoldPattern[name]]]]
-			],
+			bounds = argumentLowerBounds[lhs],
 			steps = Map[Function[local, Lookup[after, Key[local]]], locals]
 		},
 		With[
 			{
-				naturalArguments = Map[First, Select[DeleteCases[Map[argumentPattern, lhsArguments[lhs]], None], Function[argument, naturalPatternPieceQ[Last[argument]]]]],
-				positiveArguments = Map[First, Select[DeleteCases[Map[argumentPattern, lhsArguments[lhs]], None], Function[argument, positivePatternPieceQ[Last[argument]]]]],
-				loop = Unique[whileLoop]
-			},
-			With[{naturals = naturalLocals[locals, initials, steps, naturalArguments, HoldComplete[test]]}, Replace[
-				{
-					Join @@ Join[Map[Function[local, localPatternPiece[local, MemberQ[naturals, local]]], locals], Map[Last, others]],
-					Join @@ Join[steps, Map[First, others]],
-					Join @@ Join[initials, Map[First, others]]
-				},
-				{HoldComplete[patterns___], HoldComplete[calls___], HoldComplete[values___]} :> Replace[
-					firstLoopRecursionValue[
-						environment,
-						HoldComplete[loop],
-						loopConditions[positiveLocals[locals, initials, steps, positiveArguments, Join[naturalArguments, naturals], HoldComplete[test]], HoldComplete[test]],
-						HoldComplete[loop[patterns]],
-						HoldComplete[loop[calls]],
-						HoldComplete[result]
-					],
-					{
-						value_HoldComplete :> With[{name = fullName[loop]}, Sow[name -> value, loopValue]; HoldComplete[Inactive[loopApplied][name, values]]],
-						_ -> $Failed
-					}
+				others = Map[
+					Function[argument, {First[argument], loopArgumentPiece[argument, bounds]}],
+					Select[
+						DeleteCases[Map[argumentPattern, lhsArguments[lhs]], None],
+						Function[argument, ! MemberQ[locals, First[argument]] && ! FreeQ[{HoldComplete[test], Values[after], HoldComplete[result]}, Replace[First[argument], HoldComplete[name_] :> HoldPattern[name]]]]
+					]
 				]
-			]]
+			},
+			FirstCase[
+				Prepend[
+					Map[Function[counter, boundedLoop[locals, initials, steps, HoldComplete[test], counter]], boundedCounters[locals, initials, steps, HoldComplete[test], bounds]],
+					{locals, initials, steps, HoldComplete[test]}
+				],
+				{loopLocals_, loopInitials_, loopSteps_, loopTest_} :> With[
+					{value = loopRecursionApplied[environment, loopLocals, loopInitials, loopSteps, loopTest, others, HoldComplete[result], Keys[Select[bounds, NonNegative]], Keys[Select[bounds, Positive]]]},
+					value /; value =!= $Failed
+				],
+				$Failed
+			]
 		]
 	]
 ]
 conditionalLoopValue[___] := $Failed
+
+(* the loop read as the recursion of its locals and of the arguments it names, with the tests loopConditions gives,
+   HoldComplete[Inactive[loopApplied][name, values]], or $Failed where no decrease is proved *)
+loopRecursionApplied[environment_, locals_List, initials_List, steps_List, test_HoldComplete, others_List, result_HoldComplete, naturalArguments_List, positiveArguments_List] := With[
+	{
+		naturals = naturalLocals[locals, initials, steps, naturalArguments, test],
+		loop = Unique[whileLoop]
+	},
+	Replace[
+		{
+			Join @@ Join[Map[Function[local, localPatternPiece[local, MemberQ[naturals, local]]], locals], Map[Last, others]],
+			Join @@ Join[steps, Map[First, others]],
+			Join @@ Join[initials, Map[First, others]]
+		},
+		{HoldComplete[patterns___], HoldComplete[calls___], HoldComplete[values___]} :> Replace[
+			firstLoopRecursionValue[
+				environment,
+				HoldComplete[loop],
+				loopConditions[positiveLocals[locals, initials, steps, positiveArguments, Join[naturalArguments, naturals], test], test],
+				HoldComplete[loop[patterns]],
+				HoldComplete[loop[calls]],
+				result
+			],
+			{
+				value_HoldComplete :> With[{name = fullName[loop]}, Sow[name -> value, loopValue]; HoldComplete[Inactive[loopApplied][name, values]]],
+				_ -> $Failed
+			}
+		]
+	]
+]
+
+(* {counter, bound, start} of each local that every step moves up by 1 from a positive literal start, with each name of
+   the left side, at least start by argumentLowerBounds, where a conjunct of the loop's test fails at counter = name
+   (stopsAtQ): the counter is at most the name on every state of a run, as p of While[Mod[n, p] != 0, p++] from 2 for
+   n_Integer /; n >= 2, though nothing in the loop decreases *)
+boundedCounters[locals_List, initials_List, steps_List, test_HoldComplete, bounds_Association] := Catenate[MapThread[
+	Function[{local, initial, step}, Replace[{initial, step}, {
+		{HoldComplete[start_Integer], HoldComplete[Plus[counter_Symbol, 1] | Plus[1, counter_Symbol]]} /; start >= 1 && local === HoldComplete[counter] :> Map[
+			Function[name, {local, name, start}],
+			Select[Keys[bounds], Function[name, bounds[name] >= start && ! MemberQ[locals, name] && stopsAtQ[test, local, name]]]
+		],
+		_ -> {}
+	}]],
+	{locals, initials, steps}
+]]
+
+(* whether a conjunct of a loop's test is false where the counter equals the name, whatever the other locals are:
+   Mod[n, p] != 0, Mod[n, p] > 0, Mod[n, p] >= 1, ! Divisible[n, p], p != n and p < n at p = n *)
+stopsAtQ[test_HoldComplete, HoldComplete[counter_Symbol], HoldComplete[name_Symbol]] := AnyTrue[
+	conjuncts[test],
+	Function[conjunct, MatchQ[conjunct, HoldComplete[
+		Unequal[Mod[name, counter], 0] | Greater[Mod[name, counter], 0] | GreaterEqual[Mod[name, counter], 1] | Not[Divisible[name, counter]] |
+			Unequal[counter, name] | Unequal[name, counter] | Less[counter, name] | Greater[name, counter]
+	]]]
+]
+
+(* the loop with a new local that counts down from the bound as the counter counts up, so that it is start plus the
+   bound less the counter, and the test that asks it to be more than start: a measure that decreases at every step.
+   The two tests agree on every state of a run, since the counter starts at most the bound, stays so while the test
+   holds and the test fails where they are equal; the new local is a natural number, its step bounded below by the
+   test *)
+boundedLoop[locals_List, initials_List, steps_List, HoldComplete[test_], {_, bound_HoldComplete, start_Integer}] := With[
+	{remaining = Unique[remainingSteps]},
+	{
+		Append[locals, HoldComplete[remaining]],
+		Append[initials, bound],
+		Append[steps, HoldComplete[remaining - 1]],
+		HoldComplete[remaining > start && test]
+	}
+]
 
 (* the value of the loop's recursion read through fuel with the first of the tests given whose decrease is proved, or
    None *)
@@ -1831,17 +1892,43 @@ lhsArguments[HoldComplete[Verbatim[Condition][lhs_, _]]] := lhsArguments[HoldCom
 lhsArguments[HoldComplete[_[arguments___]]] := heldParts[HoldComplete[arguments]]
 lhsArguments[_] := {}
 
-(* {HoldComplete[name], HoldComplete[pattern]} of an argument pattern of the definition with a name, or None *)
+(* {HoldComplete[name], HoldComplete[pattern]} of an argument pattern of the definition with a name, or None; an integer
+   pattern with a condition, n_Integer /; n >= 2, is the pattern without it, argumentLowerBounds reading the condition *)
 argumentPattern[piece : HoldComplete[Verbatim[Pattern][name_Symbol, _] | Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, _], _]]] := {HoldComplete[name], piece}
+argumentPattern[HoldComplete[Verbatim[Condition][piece : Verbatim[Pattern][name_Symbol, Verbatim[Blank][Integer]], _]]] := {HoldComplete[name], HoldComplete[piece]}
 argumentPattern[_] := None
 
-(* whether an argument pattern takes positive integers alone, n_Integer?Positive *)
-positivePatternPieceQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], Positive]]] := True
-positivePatternPieceQ[_] := False
+(* the least integer each name of the left side that takes integers alone takes, HoldComplete[name] -> k: 1 for
+   n_Integer?Positive, 0 for n_Integer?NonNegative, and the greatest a conjunct of a condition on the argument or on
+   the whole left side gives, n >= k, n > k, Positive[n] or NonNegative[n] of a literal k, so that n_Integer /; n >= 2
+   takes 2. A name with no such bound has none *)
+argumentLowerBounds[lhs_HoldComplete] := With[
+	{integers = DeleteDuplicates[Cases[lhs, Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]] :> HoldComplete[symbol], {0, Infinity}]]},
+	Merge[
+		Select[
+			Join[
+				Cases[lhs, Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]], Positive] :> (HoldComplete[symbol] -> 1), {0, Infinity}],
+				Cases[lhs, Verbatim[PatternTest][Verbatim[Pattern][symbol_Symbol, Verbatim[Blank][Integer]], NonNegative] :> (HoldComplete[symbol] -> 0), {0, Infinity}],
+				Map[conjunctLowerBound, Catenate[Map[conjuncts, Cases[lhs, Verbatim[Condition][_, condition_] :> HoldComplete[condition], {0, Infinity}]]]]
+			],
+			Function[bound, MemberQ[integers, Keys[bound]]]
+		],
+		Max
+	]
+]
 
-(* whether an argument pattern takes natural numbers alone, n_Integer?NonNegative or n_Integer?Positive *)
-naturalPatternPieceQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], NonNegative | Positive]]] := True
-naturalPatternPieceQ[_] := False
+(* HoldComplete[name] -> k of a conjunct that says that a name is at least the integer k, or Nothing *)
+conjunctLowerBound[HoldComplete[GreaterEqual[name_Symbol, bound_Integer] | LessEqual[bound_Integer, name_Symbol]]] := HoldComplete[name] -> bound
+conjunctLowerBound[HoldComplete[Greater[name_Symbol, bound_Integer] | Less[bound_Integer, name_Symbol]]] := HoldComplete[name] -> bound + 1
+conjunctLowerBound[HoldComplete[Positive[name_Symbol]]] := HoldComplete[name] -> 1
+conjunctLowerBound[HoldComplete[NonNegative[name_Symbol]]] := HoldComplete[name] -> 0
+conjunctLowerBound[_] := Nothing
+
+(* the pattern of an argument in the loop's recursion: its own, and x_Integer?NonNegative for an integer pattern that a
+   condition bounds below by 0 or more, so that n of n_Integer /; n >= 2 is a natural number there *)
+loopArgumentPiece[{name_HoldComplete, HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]]]}, bounds_Association] /; Lookup[bounds, Key[name], -1] >= 0 :=
+	localPatternPiece[name, True]
+loopArgumentPiece[{_, piece_HoldComplete}, _] := piece
 
 (* the pattern of a local in the loop's recursion, x_Integer?NonNegative for a natural number and x_Integer otherwise,
    built with an inert head, since a Pattern of the definition's own pattern name is no right side *)

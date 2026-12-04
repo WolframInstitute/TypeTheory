@@ -1137,4 +1137,8 @@ that Bertrand's postulate bounds); a call of one that Wolfram leaves unevaluated
 gained `IntegerExponent` of any expression known positive, `LCM @@ Range[n]` and `GCD @@ Table[...]` as folds, `LCM`
 only over a range not empty, since Wolfram's `LCM[]` does not evaluate, and the Catalan quotients. With `Prime` defined,
 on wl-build4, the survey reads 37, every value Wolfram's; `PartitionsP`, by the partitions into parts at most `k`, is
-the next, and the smallest factor by `While[Mod[n, p] != 0, p++]` stays, as its decrease needs the invariant `p <= n`.
+the next. The smallest factor by `While[Mod[n, p] != 0, p++]` from 2 for `n >= 2` has nothing that decreases, but `p <=
+n` holds on every state of a run, as `p` starts at most `n` and the test fails at `p = n`: the loop's recursion gains a
+local `r` that counts down from `n` as `p` counts up, with `r > 2` in its test (`boundedCounters`, `boundedLoop`), so
+that `r` is the measure, and the loop's reading takes an argument with a condition (`argumentLowerBounds`). With
+`PartitionsP` defined and this search read, on wl-build4, the survey reads all 39, every value Wolfram's.

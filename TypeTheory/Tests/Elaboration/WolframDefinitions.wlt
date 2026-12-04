@@ -1408,6 +1408,40 @@ VerificationTest[
 	TestID -> "A-loop-that-ends-where-its-local-stays-positive-reads-through-fuel-with-the-local-positive-in-its-test"
 ]
 
+(* a search whose counter counts up by 1 from a literal to a name that a condition bounds below by it, and whose test
+   fails where the counter is the name, as the smallest factor While[Mod[n, p] != 0, p++] from 2 of n_Integer /; n >= 2,
+   reads through fuel with a local that counts down from the name, though nothing in the loop decreases: by Mod with the
+   condition on the argument, by ! Divisible with the condition on the left side and with p < n in the test, the
+   smallest factor computes as Wolfram does. From 2 for a positive n, where Wolfram's loop never ends at n = 1, it stays
+   an axiom *)
+VerificationTest[
+	Block[{smallestFactor, smallestFactorByDivisible, smallestFactorBelow, smallestFactorOfPositive, numbers = TypeTheoryEnvironment["NumberTheory"]},
+		smallestFactor[n_Integer /; n >= 2] := Module[{p = 2}, While[Mod[n, p] != 0, p++]; p];
+		smallestFactorByDivisible[n_Integer] /; n > 1 := Module[{p = 2}, While[! Divisible[n, p], p++]; p];
+		smallestFactorBelow[n_Integer /; n >= 2] := Module[{p = 2}, While[p < n && Mod[n, p] > 0, p += 1]; p];
+		smallestFactorOfPositive[n_Integer?Positive] := Module[{p = 2}, While[Mod[n, p] != 0, p++]; p];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			Append[
+				Map[
+					Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
+						MatchQ[read, {___, _TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[{2, 3, 4, 9, 35, 49}, Function[argument, With[{value = symbol[argument]},
+								First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+							]]]
+						]
+					]],
+					{smallestFactor, smallestFactorByDivisible, smallestFactorBelow}
+				],
+				MatchQ[Last[TypeTheoryFormalize[smallestFactorOfPositive, numbers]], _TypeTheoryAxiom]
+			]
+		]
+	],
+	True | {True, True, True, True},
+	SameTest -> MatchQ,
+	TestID -> "A-search-up-to-a-name-its-test-stops-at-reads-through-fuel-with-a-local-that-counts-down"
+]
+
 (* a predicate by its name in Select or in a pattern test of Count, as the number of primes up to n,
    Length[Select[Range[n], PrimeQ]] or Count[Range[n], _?PrimeQ], is a sum of If[p[k], 1, 0], and CoprimeQ[a, b] is
    GCD[a, b] == 1, so Euler's totient as the number of k <= n coprime to n computes as Wolfram does *)
