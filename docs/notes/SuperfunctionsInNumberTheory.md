@@ -1175,4 +1175,7 @@ less than the number of digits with no subtraction, so that Josephus' survivor r
 numbers as a product of binomial coefficients; a sum whose body calls `MoebiusMu` as a sum of integers, Mertens' function
 and the sum of `MoebiusMu` over the divisors, where the natural summand failed the type check; and `n!` and `2^n` known
 positive, so that `IntegerExponent[n!, 10]`, the trailing zeros of `n!`, is the library's. With these, on lane 1, 30 of
-the 31 (the multinomial of three numbers added) agree; `BitXor`, of the Gray code, has no meaning yet.
+the 31 (the multinomial of three numbers added) agree; `BitXor`, of the Gray code, had no meaning. `BitAnd`, `BitOr` and
+`BitXor` of natural numbers are then `"bitwiseWithin"[a + b, f, a, b]`, the bit `f` of the last binary digits plus
+twice the same of the quotients by 2, by recursion on a count of steps that stops where `a + b` is 0, and the shifts
+read as quotients and products by powers of 2, so the Gray code `BitXor[n, BitShiftRight[n]]` reads.

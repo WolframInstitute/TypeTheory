@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, PartitionsQ, CompositeQ, BitLength, Subfactorial, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, CatalanNumber, Factorial2, Prime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -682,6 +682,48 @@ VerificationTest[
 	{{True}, {True}, {True}, {True}, True | {True, True, True, True, True, True, True, True, True, True, True, True}},
 	SameTest -> MatchQ,
 	TestID -> "CompositeQ-BitLength-Subfactorial-PartitionsQ-and-the-integer-logarithms-are-Wolfram-s-and-calls-read-as-them"
+]
+
+(* BitAnd, BitOr and BitXor of natural numbers decide Wolfram's values; the Gray code BitXor[n, BitShiftRight[n]], the
+   lowest bit BitAnd[n, 1] and the shifts BitShiftRight[n, k] and BitShiftLeft[n, k] read as definitions and compute as
+   Wolfram's *)
+VerificationTest[
+	Block[{grayCodeOf, lowestBitOf, halvedOf, shiftedOf},
+		grayCodeOf[n_Integer?NonNegative] := BitXor[n, BitShiftRight[n]];
+		lowestBitOf[n_Integer?NonNegative] := BitAnd[n, 1];
+		halvedOf[n_Integer?NonNegative, k_Integer?NonNegative] := BitShiftRight[n, k];
+		shiftedOf[n_Integer?NonNegative, k_Integer?NonNegative] := BitOr[BitShiftLeft[n, k], 1];
+		{
+			Union[Flatten[Table[
+				With[{a = a, b = b, andValue = BitAnd[a, b], orValue = BitOr[a, b], xorValue = BitXor[a, b]},
+					{decidedValue[BitAnd[a, b] == andValue], decidedValue[BitOr[a, b] == orValue], decidedValue[BitXor[a, b] == xorValue]}
+				],
+				{a, {0, 1, 6, 13}},
+				{b, {0, 3, 10}}
+			]]],
+			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				True,
+				Map[
+					Function[entry, With[{function = First[entry]}, With[{read = TypeTheoryFormalize[function, numbers]},
+						MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+							AllTrue[Last[entry], Function[arguments, Replace[arguments, {parts___} :> With[{value = function[parts]},
+								First[NormalForm[TypeTheoryTerm[Decide[function[parts] == value], environment]]] === "true"
+							]]]]
+						]
+					]]],
+					{
+						{grayCodeOf, {{0}, {5}, {12}}},
+						{lowestBitOf, {{0}, {7}, {10}}},
+						{halvedOf, {{13, 2}, {5, 0}}},
+						{shiftedOf, {{3, 2}, {0, 4}}}
+					}
+				]
+			]
+		}
+	],
+	{{True}, True | {True, True, True, True}},
+	SameTest -> MatchQ,
+	TestID -> "BitAnd-BitOr-and-BitXor-are-Wolfram-s-and-the-Gray-code-and-shifts-read-as-them"
 ]
 
 (* PrimePowerQ[n] decides Wolfram's value at every natural number, false at 0 and 1, and a function that calls it, as

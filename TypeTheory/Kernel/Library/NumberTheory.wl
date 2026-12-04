@@ -69,7 +69,9 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                partitions of m into distinct parts at most k by recursion on k
 	CompositeQ      of natural numbers: 2 <= n and not prime, decided by "compositeDecidable"; Wolfram's value at every
 	                natural number, false at 0 and 1
-	BitLength       BitLength[n] of a natural number, IntegerLength[n, 2]
+	BitLength       BitLength[n] of a natural number, IntegerLength[n, 2]; BitAnd[a, b], BitOr[a, b] and BitXor[a, b] of
+	                natural numbers, "bitwiseWithin"[a + b, f, a, b], the bit f of the last binary digits plus twice the
+	                same of the quotients by 2, by recursion on a count of steps that stops where a + b is 0
 	Subfactorial    Subfactorial[n], the derangements of n things, "subfactorialFrom"[n, 0, 1, 0], the pair
 	                (!i, !(i + 1)) stepped n times by !(i + 2) = (i + 1) (!(i + 1) + !i)
 	StirlingS2      StirlingS2[n, k] of natural numbers, the partitions of n things into k blocks, by recursion on n of
@@ -1331,6 +1333,40 @@ $numberTheoryDeclarations = {
 	], "Instance" -> True],
 	(* The number of the binary digits of n, BitLength[n], its IntegerLength in base 2, 0 at 0 as Wolfram's *)
 	TypeTheoryDefinition[BitLength, Typed[Function[{Typed[n, NonNegativeIntegers]}, IntegerLength[n, 2]], NonNegativeIntegers -> NonNegativeIntegers]],
+	(* The bitwise operations of natural numbers, BitAnd[a, b], BitOr[a, b] and BitXor[a, b]: "bitwiseWithin"[t, f, a, b],
+	   by recursion on a count of steps t, is 0 at t = 0 and at t + 1 0 where a + b is 0 and else the bit f of the last
+	   binary digits of a and b, plus twice the same of Quotient[a, 2] and Quotient[b, 2], so that a closed call stops at
+	   the first pair that is 0; each step halves a and b, so t = a + b steps are enough, and each operation is
+	   "bitwiseWithin"[a + b, f, a, b] of its f on the bits 0 and 1: x y, Quotient[x + y + 1, 2] and Mod[x + y, 2];
+	   Wolfram's at every pair of natural numbers *)
+	TypeTheoryDefinition["bitwiseWithin", Typed[
+		Function[{Typed[t, NonNegativeIntegers], Typed[f, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[s, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, 0],
+			Function[{Typed[j, NonNegativeIntegers], Typed[within, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]},
+				Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, InductiveRecursor[Booleans][
+					Function[{Typed[c, Booleans]}, NonNegativeIntegers],
+					f[Mod[a, 2], Mod[b, 2]] + 2 within[Quotient[a, 2], Quotient[b, 2]],
+					0,
+					"equal"[a + b, 0]
+				]]
+			],
+			t
+		]],
+		NonNegativeIntegers -> (NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers) -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[BitAnd, Typed[
+		Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "bitwiseWithin"[a + b, Function[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers]}, x y], a, b]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[BitOr, Typed[
+		Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "bitwiseWithin"[a + b, Function[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers]}, Quotient[x + y + 1, 2]], a, b]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[BitXor, Typed[
+		Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "bitwiseWithin"[a + b, Function[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers]}, Mod[x + y, 2]], a, b]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
 	(* The number of the derangements of n things, Subfactorial[n]: "subfactorialFrom"[n, i, a, b] steps (i, a, b) to
 	   (i + 1, b, (i + 1) (a + b)) n times and gives a, so that from (0, !0, !1) = (0, 1, 0), where
 	   !(i + 2) = (i + 1) (!(i + 1) + !i), it gives !n, Wolfram's at every natural number *)
