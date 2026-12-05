@@ -1197,3 +1197,14 @@ and the values below are computed, so the Lah numbers `(n - 1) n!/2` of a positi
 read. With these 29 of the 30 agree. `MultiplicativeOrder[2, 2 n + 1]` stays: Wolfram leaves `MultiplicativeOrder[k, n]`
 unevaluated where `k` and `n` share a factor, so a library constant would agree with it only where they are known
 coprime, which needs the reading to see why, here that `2 n + 1` is odd.
+
+Survey 7 started with 15 of 30 definitions agreeing on wl-build4. Perrin's recurrence and the bounded differences in
+the Eulerian, central trinomial and Goldbach counts already read. The new readings use `Quotient` for the cofactor
+of a current divisor, test factorization predicates at the prime divisors and handle the pair $\{1,1\}$ at $n=1$.
+Digit counts can be added inside a sum, and a product that deletes one digit uses 1 as the factor at that digit.
+The floor of an exact root of literal degree uses bisection. Liouville's function on positive natural numbers uses
+the parity of `PrimeOmega`. Wolfram leaves its value at 0 unevaluated, so the reading requires a positive argument.
+A predecessor recursion with a positive base $m$ uses the subtype $n \ge m$ and runs for $n-m$ steps.
+With these changes, 27 of 30 agree on wl-build4. The recursive Catalan sum needs access to results at all earlier
+indices. The necklace count needs an integrality argument for the quotient of the whole sum. The primitive-root
+test over the prime factors of $p-1$ still lowers to a compiler form the reading does not handle.

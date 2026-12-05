@@ -799,6 +799,41 @@ NormalForm[TypeTheoryTerm[integerRootOf[2026], TypeTheoryEnvironment["NumberTheo
 
 <!-- => 45 -->
 
+For an exact root of literal degree $k \ge 3$, [TypeTheoryFormalize]() reads `Floor[n^(1/k)]` on natural numbers as the library's `"integerRoot"`. Bisection finds the greatest $r$ with $r^k \le n$. For $n=26$, the integer cube root is 2.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 519 constants -->
+
+Extend the environment with the cube-root reading.
+
+```wl
+integerCubeRootOf[n_Integer?NonNegative] := Floor[n^(1/3)];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[integerCubeRootOf]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 520 constants -->
+
+Evaluate the integer cube root in the kernel.
+
+```wl
+NormalForm[TypeTheoryTerm[integerCubeRootOf[26]]]
+```
+
+<!-- => 2 -->
+
+Restore the prelude.
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+
+In the same environment, [DigitCount]()`[n, b, d]` of a natural number with a literal base and digit can be read inside a sum. [LiouvilleLambda]()`[n]` of a positive natural number is an integer, $(-1)^{\Omega(n)}$, where $\Omega(n)$ counts prime factors with multiplicity. A sum of these values is a sum in $\mathbb{Z}$.
+
 The integer logarithm, [Floor]()`[Log2[n]]` of a positive $n$, or `Floor[Log[b, n]]` in a base $b \ge 2$, is one less than the number of digits of $n$ in that base, which is the number of digits of $\lfloor n/b \rfloor$, so it is read as [IntegerLength]()`[Quotient[n, 2], 2]`, with no subtraction. $2^{10} = 1024 \le 2026 < 2^{11}$:
 
 ```wl
@@ -959,6 +994,8 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Inference | forward, from the types of the arguments and of the built-ins | unification of metavariables: implicit arguments, untyped binders, universe levels |
 | A type error | a failure of compilation, or a refused argument | a [Failure]() of elaboration; the kernel accepts nothing it has not checked |
 | What runs | machine code | reduction in the kernel, or the Wolfram Language for an axiom with an `"Implementation"` |
+| Exact integer idioms | the Wolfram Language evaluates exact roots and division by a divisor | a definition by bisection reads `Floor[n^(1/k)]` over natural numbers, and [Quotient]() reads division by a current divisor inside a divisor sum |
+| Predecessor recursions with a positive base | the evaluation rules match the literal base and the guarded recursive case | an argument of the subtype $n \ge m$ passes $n-m$ to the recursor when $m$ is the literal base and the step starts at $m+1$ |
 | Overflow | a typed entry leaves for the generic code, which computes the exact value | none in ℤ; in [TypeTheoryEnvironment]()`["Machine"]`, the leave is a value, `Failure["IntegerOverflow", <||>]` |
 | Arrays | `"PackedArray"::["Integer64", 1]`, memory of a rank and an element type, whose parts are checked as they are read; a matrix, `"PackedArray"::["Integer64", 2]`, made inside a function by `Partition`, rows times columns in one block | lists `{A}` of any length; in [TypeTheoryEnvironment]()`["Machine"]`, `"PackedArray"[A, 1]`, the lists a machine holds, and `"PackedArray"[A, 2]`, its columns and its rows, each as long as the columns; a part that is not there is the value `Failure["PartRange", <||>]` |
 | Pattern matching | a match program, compiled to code that tests and binds the parts of the call | a term of the monad of matches, `Match[A]`, whose first result is the rule applied: a function's rules have type `Expressions -> Option[Expressions]` |

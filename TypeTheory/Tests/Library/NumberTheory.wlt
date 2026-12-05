@@ -922,6 +922,89 @@ VerificationTest[
 	TestID -> "The-integer-square-root-is-the-floor-of-the-square-root"
 ]
 
+(* Compare closed instances of a formalized definition with the original Wolfram function. *)
+formalizedValuesAgreeQ::usage = "formalizedValuesAgreeQ[symbol, inputs] tests whether symbol formalizes to a definition that agrees with Wolfram on the given argument lists."
+
+formalizedValuesAgreeQ[symbol_Symbol, inputs_List] := With[{read = TypeTheoryFormalize[symbol, numbers]},
+	MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+		AllTrue[inputs, Function[arguments, With[{value = symbol @@ arguments},
+			Replace[arguments, {parts___} :> If[ BooleanQ[value],
+				First[NormalForm[TypeTheoryTerm[Decide[symbol[parts]], environment]]] === If[value, "true", "false"],
+				First[NormalForm[TypeTheoryTerm[Decide[symbol[parts] == value], environment]]] === "true"
+			]]
+		]]]
+	]
+]
+
+VerificationTest[
+	And[
+		AllTrue[{1, 2, 4, 8, 12, 16}, Function[argument, With[{n = argument, value = LiouvilleLambda[argument]}, decidedValue["liouvilleLambda"[n] == value]]]],
+		And @@ Flatten[Table[With[{n = n, degree = degree, value = Floor[n^(1/degree)]}, decidedValue["integerRoot"[n, degree] == value]],
+			{n, {0, 1, 8, 26, 27, 28, 243, 244, 4095, 4096}}, {degree, {1, 2, 3, 5}}]],
+		And @@ Flatten[Table[With[{n = n, base = base, digit = digit, value = DigitCount[n, base, digit]}, decidedValue["digitCount"[n, base, digit] == value]],
+			{n, {0, 1, 10, 101}}, {base, {2, 3, 10}}, {digit, {0, 1}}]]
+	],
+	True,
+	TestID -> "Liouville-values-integer-roots-and-counts-of-digits-compute"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{liouvilleSum, liouvilleAtZero, cubeRoot, fifthRoot, onesUpTo, nonzeroDigitProduct},
+			liouvilleSum[n_Integer?Positive] := Sum[LiouvilleLambda[k], {k, 1, n}];
+			liouvilleAtZero[n_Integer?NonNegative] := LiouvilleLambda[n];
+			cubeRoot[n_Integer?NonNegative] := Floor[n^(1/3)];
+			fifthRoot[n_Integer?NonNegative] := Floor[n^(1/5)];
+			onesUpTo[n_Integer?NonNegative] := Sum[DigitCount[k, 2, 1], {k, 0, n}];
+			nonzeroDigitProduct[n_Integer?NonNegative] := Times @@ DeleteCases[IntegerDigits[n], 0];
+			And[
+				formalizedValuesAgreeQ[liouvilleSum, {{1}, {2}, {6}, {12}}],
+				MatchQ[Last[TypeTheoryFormalize[liouvilleAtZero, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[cubeRoot, {{0}, {1}, {7}, {8}, {26}, {27}, {28}}],
+				formalizedValuesAgreeQ[fifthRoot, {{31}, {32}, {33}}],
+				formalizedValuesAgreeQ[onesUpTo, {{0}, {1}, {2}, {7}, {10}}],
+				formalizedValuesAgreeQ[nonzeroDigitProduct, {{0}, {1}, {10}, {203}, {2050}}]
+			]
+		]
+	],
+	True,
+	TestID -> "Liouville-sums-floor-of-exact-roots-and-digit-operations-read-on-their-domains"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{divisorCofactorSum, factorExponentsAllOneQ, factorExponentsAnyTwoQ, factorExponentsNoneTwoQ, factorExponentProduct, highlyCompositeQ},
+			divisorCofactorSum[n_Integer?Positive] := DivisorSum[n, MoebiusMu[#]^2 n/# &];
+			factorExponentsAllOneQ[n_Integer?Positive] := AllTrue[Last /@ FactorInteger[n], # == 1 &];
+			factorExponentsAnyTwoQ[n_Integer?Positive] := AnyTrue[FactorInteger[n][[All, 2]], # == 2 &];
+			factorExponentsNoneTwoQ[n_Integer?Positive] := NoneTrue[FactorInteger[n][[All, 2]], # == 2 &];
+			factorExponentProduct[n_Integer?Positive] := Times @@ (Last /@ FactorInteger[n] + 1);
+			highlyCompositeQ[n_Integer?Positive] := AllTrue[Range[n - 1], DivisorSigma[0, #] < DivisorSigma[0, n] &];
+			AllTrue[
+				{divisorCofactorSum, factorExponentsAllOneQ, factorExponentsAnyTwoQ, factorExponentsNoneTwoQ, factorExponentProduct, highlyCompositeQ},
+				Function[symbol, formalizedValuesAgreeQ[symbol, {{1}, {2}, {6}, {12}, {19}}]]
+			]
+		]
+	],
+	True,
+	TestID -> "Divisor-cofactors-factorization-quantifiers-and-shifted-exponents-read"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{josephusSurvivor},
+			josephusSurvivor[1, k_Integer?Positive] := 0;
+			josephusSurvivor[n_Integer /; n > 1, k_Integer?Positive] := Mod[josephusSurvivor[n - 1, k] + k, n];
+			formalizedValuesAgreeQ[josephusSurvivor, {{1, 3}, {2, 3}, {7, 3}, {10, 2}, {5, 1}}]
+		]
+	],
+	True,
+	TestID -> "A-predecessor-recursion-with-a-positive-base-reads-on-its-subtype"
+]
+
 (* GCD divides both its arguments and every common divisor divides it, theorems with the divisibility of natural numbers
    they rest on; the prover proves both from them, and a product's divisibility by GCD through a multiple *)
 VerificationTest[

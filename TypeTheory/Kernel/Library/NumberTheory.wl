@@ -51,6 +51,9 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	SquareFreeQ     of natural numbers: 1 <= n and PrimeOmega[n] == PrimeNu[n], decided by "squareFreeDecidable";
 	                MoebiusMu[n], an integer, 0 where n is not square-free and (-1)^PrimeNu[n] where it is; each
 	                Wolfram's value at every natural number
+	LiouvilleLambda "liouvilleLambda"[n], (-1)^PrimeOmega[n] at a positive n, where Wolfram evaluates LiouvilleLambda[n]
+	integerRoot     "integerRoot"[n, k], Floor[n^(1/k)] at k >= 1, by bisection on the interval from 0 to n + 1
+	digitCount      "digitCount"[n, b, d], the digits equal to d by repeated division by b, counting the digit 0 at n = 0
 	JacobiSymbol    JacobiSymbol[a, n] of integers, Kronecker's symbol, which KroneckerSymbol is too: the Jacobi symbol
 	                of the odd part of |n| by reciprocity, "jacobiWithin", times (a/2) for each 2 in n and (a/-1) for a
 	                negative n; Wolfram's at every pair of integers
@@ -1241,6 +1244,55 @@ $numberTheoryDeclarations = {
 	TypeTheoryDefinition[IntegerLength, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "lengthWithin"[n, b, n]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* Count d among the digits of n in base b >= 2. At 0 Wolfram's digits are {0}. Otherwise each division by b
+	   advances to the next digit. IntegerLength supplies exactly the number of steps. *)
+	TypeTheoryDefinition["digitCount", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[d, NonNegativeIntegers]},
+			InductiveRecursor[Booleans][
+				Function[{Typed[zero, Booleans]}, NonNegativeIntegers],
+				InductiveRecursor[NonNegativeIntegers][
+					Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+					Function[{Typed[m, NonNegativeIntegers]}, 0],
+					Function[{Typed[i, NonNegativeIntegers], Typed[count, NonNegativeIntegers -> NonNegativeIntegers]},
+						Function[{Typed[m, NonNegativeIntegers]},
+							count[Quotient[m, b]] + InductiveRecursor[Booleans][
+								Function[{Typed[same, Booleans]}, NonNegativeIntegers], 0, 1, "equal"[Mod[m, b], d]
+							]
+						]
+					],
+					IntegerLength[n, b]
+				][n],
+				InductiveRecursor[Booleans][Function[{Typed[same, Booleans]}, NonNegativeIntegers], 0, 1, "equal"[d, 0]],
+				"equal"[n, 0]
+			]
+		],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* At degree k >= 1, keep an interval [low, high) containing the root, initially [0, n + 1).
+	   Its width is at most the ceiling of half its previous width after each step. Once its width is 1, both
+	   branches leave its lower endpoint fixed. IntegerLength[n, 2] steps suffice even when n = 0. *)
+	TypeTheoryDefinition["integerRoot", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[low, NonNegativeIntegers], Typed[high, NonNegativeIntegers]}, low],
+			Function[{Typed[i, NonNegativeIntegers], Typed[bisect, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]},
+				Function[{Typed[low, NonNegativeIntegers], Typed[high, NonNegativeIntegers]},
+					Function[{Typed[mid, NonNegativeIntegers]}, InductiveRecursor[Booleans][
+						Function[{Typed[below, Booleans]}, NonNegativeIntegers],
+						bisect[low, mid], bisect[mid, high], "lessEqual"[mid^k, n]
+					]][Quotient[low + high, 2]]
+				]
+			],
+			IntegerLength[n, 2]
+		][0, n + 1]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* LiouvilleLambda of a positive n is -1 to the number of its prime factors counted with multiplicity.
+	   The formalizer uses this name only on that domain, since the built-in leaves LiouvilleLambda[0] unevaluated. *)
+	TypeTheoryDefinition["liouvilleLambda", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, "integerPower"["integerNegation"["integerOfNatural"[1]], PrimeOmega[n]]],
+		NonNegativeIntegers -> Integers
 	]],
 	TypeTheoryDefinition[MoebiusMu, Typed[
 		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[Booleans][
