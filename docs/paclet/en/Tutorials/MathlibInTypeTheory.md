@@ -6,16 +6,72 @@ Context: WolframInstitute`TypeTheory`
 ContextPath: [Wolfram`LeanLink`]
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/MathlibInTypeTheory
-Keywords: [Mathlib, Lean, LeanLink, import, export, natural numbers, divisibility, notation, tactics, induction, proof checking]
+Keywords: [Mathlib, Lean, LeanLink, TTE, lazy environment, import, export, natural numbers, divisibility, notation, tactics, induction, proof checking]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, RiemannHypothesis]
 ---
 
-[Mathlib](https://github.com/leanprover-community/mathlib4) is the mathematical library of [Lean 4](https://lean-lang.org/), whose type theory, the Calculus of Inductive Constructions, is TypeTheory's. [LeanLink](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink), the Wolfram Language link to Lean, reads Mathlib's compiled modules, and its [LeanToTypeTheory](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink#ref/LeanToTypeTheory) imports a constant of Mathlib into a [TypeTheoryEnvironment]() together with every constant it depends on, from Mathlib and from Lean's own library. TypeTheory's kernel checks each of them again. Imported, Mathlib's definitions compute and its theorems are constants like any other, which tactics apply. This tutorial imports theorems about the natural numbers from Mathlib, gives them notation, computes with them, proves new theorems with them, and has Lean check those proofs.
+[Mathlib](https://github.com/leanprover-community/mathlib4) is the mathematical library of [Lean 4](https://lean-lang.org/). A local copy of its statement archive opens directly in TypeTheory and needs only the TypeTheory paclet. [LeanLink](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink) also imports selected constants from a live Lean environment. TypeTheory rechecks the imported proofs, and LeanLink can send proofs written in TypeTheory back to Lean’s kernel.
 
-## Prerequisites
+## Opening Full Mathlib Lazily
 
-LeanLink, and a checkout of Mathlib built with `lake build`. The cells that call Lean run only where `mathlibReady` is [True](), and give an empty association otherwise:
+The [Mathlib v4.36.0 statement archive](https://www.wolframcloud.com/obj/wolframinstitute/TypeTheoryData/mathlib-v4.36.0-statements-52d5bc3f.tte) holds 626,995 declarations and a dependency index in a 240 MiB file. Download it to a local cache directory. A file of a different size is fetched again.
+
+```wl
+mathlibDirectory = FileNameJoin[{$UserBaseDirectory, "ApplicationData", "TypeTheory"}];
+If[! DirectoryQ[mathlibDirectory], CreateDirectory[mathlibDirectory]];
+mathlibFile = FileNameJoin[{mathlibDirectory, "mathlib-v4.36.0-statements-52d5bc3f.tte"}];
+mathlibURL = "https://www.wolframcloud.com/obj/wolframinstitute/TypeTheoryData/mathlib-v4.36.0-statements-52d5bc3f.tte";
+If[! FileExistsQ[mathlibFile] || FileByteCount[mathlibFile] =!= 251682450, URLDownload[mathlibURL, mathlibFile]];
+FileByteCount[mathlibFile]
+```
+
+<!-- => 251682450 -->
+
+[Import]() with the `"TTE"` format opens the archive lazily. It reads the header, metadata and SHA-256 manifest, then verifies each block when it reads it.
+
+```wl
+{openTime, fullMathlib} = AbsoluteTiming[Import[mathlibFile, "TTE"]];
+fullMathlib
+```
+
+<!-- => TypeTheoryEnvironment summary box: 626995 constants -->
+
+The measured time is for opening the local file. It excludes the download.
+
+```wl
+Quantity[Round[openTime, 0.001], "Seconds"]
+```
+
+<!-- => Quantity[..., "Seconds"] -->
+
+[Information]() reads the precomputed declaration counts directly from the archive metadata. The archive stores theorem statements as axioms and retains the bodies of definitions.
+
+```wl
+Information[fullMathlib, "Kinds"]
+```
+
+<!-- => <|"InductiveType" -> 6840, "Constructor" -> 9587, "Recursor" -> 6958, "Definition" -> 78626, "Axiom" -> 524980, "Quotient" -> 4|> -->
+
+[KeyExistsQ]() checks whether a constant is declared through the archive’s on-disk name index.
+
+```wl
+KeyExistsQ[fullMathlib, #] & /@ {"Nat.sq_sub_sq", "Real.sqrt_nonneg", "Nat.gcd"}
+```
+
+<!-- => {True, True, True} -->
+
+The archive registers Lean’s natural number operations for literal computation. [WeakHeadNormalForm]() computes the greatest common divisor directly in the lazy environment.
+
+```wl
+WeakHeadNormalForm[TypeTheoryTerm["Nat.gcd"[1071, 462], fullMathlib]]
+```
+
+<!-- => 21 -->
+
+## Importing from a Live Lean Environment
+
+The remaining examples use LeanLink and a Mathlib checkout with compiled modules. Set `mathlibDir` to your checkout. The default below is `~/src/mathlib4`.
 
 ```wl
 mathlibDir = FileNameJoin[{$HomeDirectory, "src", "mathlib4"}];
@@ -23,8 +79,6 @@ mathlibReady = DirectoryQ[FileNameJoin[{mathlibDir, ".lake", "build"}]]
 ```
 
 <!-- => True (when Mathlib is built) -->
-
-## Loading Mathlib
 
 `Mathlib.Data.Nat.Init` holds the first facts Mathlib proves about the natural numbers, before its algebra. [LeanImport](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink#ref/LeanImport) loads it, with every module it imports:
 
@@ -44,7 +98,7 @@ lean["Nat.sq_sub_sq"]["TypeForm"]
 
 ## Importing Theorems
 
-[LeanToTypeTheory](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink#ref/LeanToTypeTheory) imports constants into a new environment, each after the constants it mentions, and TypeTheory's kernel checks every one. Here are two theorems of Mathlib, two of Lean's own library, and Lean's greatest common divisor:
+[LeanToTypeTheory](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink#ref/LeanToTypeTheory) imports selected constants and their dependencies with their proofs. TypeTheory checks each declaration in dependency order. This example imports theorems about natural numbers and the definition of greatest common divisor.
 
 ```wl
 mathlib = LeanToTypeTheory[lean, {"Nat.sq_sub_sq", "Nat.dvd_add_self_right", "Nat.dvd_add", "Nat.dvd_mul_left", "Nat.gcd"}]
@@ -260,6 +314,12 @@ SetTypeTheoryEnvironment["Prelude"]
 
 <!-- => TypeTheoryEnvironment summary box: 276 constants -->
 
-## How Much of Mathlib
+## Full Mathlib Verification and How the Archive Was Made
 
-Every constant of Lean's prelude, `Init.Prelude`, imports and checks, all 1,404 of them, and so do the 25 modules at the bottom of Mathlib, from the logic of `Nonempty` to folds over lists, with the 5,361 constants they depend on, in about three and a half minutes. So do 117 modules higher up, each with every constant it depends on, among them the real and complex numbers, the exponential, logarithm and trigonometric functions, real powers, derivatives, polynomials, matrices and determinants, ideals, separable field extensions, Sylow's theorems, primes and factorizations, cardinals, simple graphs, measurable, metric, uniform and inner product spaces, normed fields, compactness and the p-adic numbers. Of the 71,203 distinct constants they and quadratic reciprocity depend on, six do not check in five minutes, and the 251 that depend on them are left unchecked: five proofs by `decide` that characters of `ZMod 4` and `ZMod 8` are 0 off the units, in the cone of quadratic reciprocity, and the associativity of multiplication in a tensor product of algebras. `Real.sqrt_nonneg`, that the square root of a real number is never negative, checks with the 11,167 constants it depends on, Mathlib's construction of the real numbers among them, in about seven minutes with the kernel written in Wolfram Language, and in about six seconds with the compiled kernel, which the import uses where the paclet has one. A proof that a decision procedure such as `omega` or `grind` writes can be a term of millions of nodes written out but of a few hundred distinct ones, and the import shares them as Lean does: a proof that `grind` writes in `Mathlib.Data.Int.Init` checks, with the 3,201 constants it depends on, in under two minutes. Lean's own kernel, written in C++, checks the cone of `Real.sqrt_nonneg` in about two and a half seconds. LeanLink's tutorial [Checking Mathlib with TypeTheory](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink#tutorial/CheckingMathlib) checks a whole module and lists what TypeTheory does not check yet.
+The verification used Mathlib v4.36.0 (commit `fc4f59e`) with Lean v4.36.0. TypeTheory checked 524,579 of 524,582 theorems across 365 shards on Linux x86-64. The run fingerprinted 662,117 distinct constants, with zero fingerprint mismatches between shard receipts. Kernel checking took 11.47 CPU-hours, and peak memory for a single shard was 3.14 GiB.
+
+The checked shards contained no holes or rewrite rules. Their four remaining root axioms were `Classical.choice`, `Quot.sound`, `propext`, and one quarantined Batteries helper. The batch run quarantined a ProofWidgets proof whose unfolded term is over 2.6 million levels deep and two Batteries character proofs that hit the 8,000-call reduction guard.
+
+The build started with a `lean4export` stream from LeanLink’s `InstallMathlib[]` installation. Each shard carried proofs for its target theorems and their prerequisite declarations in dependency order. TypeTheory checked the target proofs and recorded their structural fingerprints with [TypeTheorySignature](). A separate packing pass streamed the declarations into the statement archive with proof bodies omitted and dependency information retained. The archive was written with TypeTheory kernel hash `52d5bc3f` and belongs to soundness epoch 1.
+
+LeanLink’s tutorial [Checking Mathlib with TypeTheory](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink#tutorial/CheckingMathlib) steps through a smaller verification.

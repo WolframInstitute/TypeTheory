@@ -7,7 +7,7 @@ commits and releases that build one feature are one line.
 
 ## 2026-W49 (November 30 to December 6), in progress
 
-Versions 0.65.1 to 0.85.0.
+Versions 0.65.1 to 0.85.1.
 
 ### Added
 
@@ -151,6 +151,7 @@ Versions 0.65.1 to 0.85.0.
 
 ### Documentation
 
+- **The Mathlib tutorial opens the full Mathlib v4.36.0 statement archive lazily (0.85.1).** It opens the 626,995-constant `.tte` directly in TypeTheory, looks up declarations and computes a greatest common divisor. It also shows how to check proofs from a live Lean import and reports the full-library verification results.
 - **The Mathlib tutorial's notation applies again (0.74.0).** Since 0.58.0 a term shows an instance argument that elaboration cannot find again by name, and the import does not declare Lean's instances as instances, so `a + b` showed as `HAdd.hAdd[a, b, self → instHAdd[...]]`, which the tutorial's two-argument `MakeBoxes` rules did not match: its terms and goals kept Lean's heads instead of `a + b`, `a^2` and `a | b`. The rules take what follows the explicit arguments with `___` now, and the tutorial says why the instance shows.
 - **Every page follows the documentation rules (0.70.0).** The rules for TypeTheory's pages are in `DOC_GUIDE.md`: the analysis functions named as themselves, mathematics in the prose as inline LaTeX, another environment made the default with `SetTypeTheoryEnvironment` and extended with `SetTypeTheoryEnvironment[{...}]` instead of passed to each call, the options and constructions a reader would not guess explained, `Naturals` for the natural numbers, operators infix (`a \[Implies] b`, `a && b`, `!a`) and no helper definitions. The 101 pages beside the analysis functions' follow them: their code writes 204 blocks infix and with `Naturals`, each checked to parse to the same expression, their prose about 600 formulas in LaTeX, and every tutorial and example that sets the default sets the prelude back at its end. The Programs and Proofs tutorial keeps its named environments for the machine, which later cells build on. `TypeTheoryFormalize`'s page and the Elaboration tutorial show `Sum` and `Product`.
 - **The pages of the four analysis functions and their two tutorials extend the default environment.** The pages of `TypeTheoryDetermine`, `TypeTheoryAssumptions`, `TypeTheoryConsequences` and `TypeTheoryTermination`, Automated Analysis and Discovery and Determining Fermat's Little Theorem set and extend `$TypeTheoryEnvironment` with `SetTypeTheoryEnvironment` where they passed an environment to each call, and set the prelude back at their end. They write implications infix, `a \[Implies] b`, the mathematics of the prose in LaTeX, the natural numbers as `Naturals`, and explain the options they use; the Fermat tutorial takes each step by `TypeTheoryDetermine` and `SetTypeTheoryEnvironment` directly, without a helper of its own.
