@@ -98,6 +98,39 @@ VerificationTest[
 	TestID -> "Compiler-local-bindings-translate-without-discarding-a-global-assignment"
 ]
 
+(* A short default rule leaves a full-arity reading, and a requested arity selects independent clauses. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{arithmeticDefault, byArity, prelude = TypeTheoryEnvironment["Prelude"]},
+			arithmeticDefault[n_Integer?NonNegative] := arithmeticDefault[n, 10];
+			arithmeticDefault[n_Integer?NonNegative, b_Integer?NonNegative] := n + b;
+			byArity[] := 7;
+			byArity[n_Integer?NonNegative] := n + 1;
+			byArity[n_Integer?NonNegative, m_Integer?NonNegative] := n m;
+			With[{
+				default = TypeTheoryFormalize[arithmeticDefault, prelude],
+				zero = TypeTheoryFormalize[byArity, prelude, "Arity" -> 0],
+				one = TypeTheoryFormalize[byArity, prelude, "Arity" -> 1],
+				two = TypeTheoryFormalize[byArity, prelude, "Arity" -> 2]
+			},
+				And[
+					AllTrue[{default, zero, one, two}, MatchQ[{___, _TypeTheoryDefinition}]],
+					MatchQ[TypeTheoryFormalize[byArity, prelude], Failure["Unformalizable", _]],
+					MatchQ[TypeTheoryFormalize[byArity, prelude, "Arity" -> -1], Failure["InvalidOption", _]],
+					MatchQ[TypeTheoryFormalize[byArity, prelude, "Arity" -> 3], Failure["NoFixedArity", _]],
+					First[NormalForm[TypeTheoryTerm[arithmeticDefault[5, 10], TypeTheoryEnvironment[prelude, default]]]] === 15,
+					First[NormalForm[TypeTheoryTerm[byArity[], TypeTheoryEnvironment[prelude, zero]]]] === 7,
+					First[NormalForm[TypeTheoryTerm[byArity[5], TypeTheoryEnvironment[prelude, one]]]] === 6,
+					First[NormalForm[TypeTheoryTerm[byArity[5, 2], TypeTheoryEnvironment[prelude, two]]]] === 10
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Fixed-arity-readings-select-rules-and-recognize-literal-default-forwarding"
+]
+
 (* two definitions by structural recursion on a list, f[{}] and f[{x_, rest___}], are a definition by the recursor of
    lists, which computes: the type of its empty case gives its result, its elements of any type where they can be *)
 VerificationTest[

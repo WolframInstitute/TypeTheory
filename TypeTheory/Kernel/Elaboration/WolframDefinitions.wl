@@ -55,7 +55,7 @@ PackageScoped[$fuelReadings]
 (*Usage Messages*)
 
 
-TypeTheoryFormalize::usage = "TypeTheoryFormalize[symbol] gives the declarations that make the Wolfram Language function symbol a constant of the default environment: a definition read off its definitions where they translate, typed by elaboration, and otherwise an axiom that symbol computes. TypeTheoryFormalize[symbol, environment] makes them for environment. The option \"Type\" -> type gives the type the constant must have. With \"Meaning\" -> \"Rules\", it gives instead the rules of symbol, a definition of type Expressions -> Option[Expressions] in TypeTheoryEnvironment[\"WolframLanguage\"]: the expression each expression rewrites to by the first rule that matches it. In an environment of the machine integers, TypeTheoryEnvironment[\"Machine\"], or with \"Meaning\" -> \"Compiled\", it gives what the compiler's typed code of symbol computes, a function of \"Integer64\" whose value is the result or the leave Failure[\"IntegerOverflow\", <||>]. TypeTheoryFormalize[Typed[symbol, type], ...] is TypeTheoryFormalize[symbol, ..., \"Type\" -> type]: for typed code, type is {types} -> result, as FunctionCompile takes it, which an argument other than x_Integer and x_Real needs, such as a vector \"PackedArray\"::[\"Integer64\", 1]. TypeTheoryFormalize[AxiomaticTheory[theory], ...] gives the declarations that make a theory of AxiomaticTheory axioms: its domain, a type named by the option \"Type\" or by the theory, \"Group\" for \"GroupAxioms\"; each operator, under its own name, a function of the domain or, where the axioms apply it as a proposition, a predicate; and each axiom, under its name in AxiomaticTheory[theory, \"AxiomsAssociation\"], its variables of the domain."
+TypeTheoryFormalize::usage = "TypeTheoryFormalize[symbol] gives the declarations that make the Wolfram Language function symbol a constant of the default environment: a definition read off its definitions where they translate, typed by elaboration, and otherwise an axiom that symbol computes. TypeTheoryFormalize[symbol, environment] makes them for environment. The option \"Type\" -> type gives the type the constant must have. The option \"Arity\" -> n selects the fixed clauses of a mathematical function for n arguments. Automatic reads the longest form where the shorter ones only forward with literal defaults. With \"Meaning\" -> \"Rules\", it gives instead the rules of symbol, a definition of type Expressions -> Option[Expressions] in TypeTheoryEnvironment[\"WolframLanguage\"]: the expression each expression rewrites to by the first rule that matches it. In an environment of the machine integers, TypeTheoryEnvironment[\"Machine\"], or with \"Meaning\" -> \"Compiled\", it gives what the compiler's typed code of symbol computes, a function of \"Integer64\" whose value is the result or the leave Failure[\"IntegerOverflow\", <||>]. TypeTheoryFormalize[Typed[symbol, type], ...] is TypeTheoryFormalize[symbol, ..., \"Type\" -> type]: for typed code, type is {types} -> result, as FunctionCompile takes it, which an argument other than x_Integer and x_Real needs, such as a vector \"PackedArray\"::[\"Integer64\", 1]. TypeTheoryFormalize[AxiomaticTheory[theory], ...] gives the declarations that make a theory of AxiomaticTheory axioms: its domain, a type named by the option \"Type\" or by the theory, \"Group\" for \"GroupAxioms\"; each operator, under its own name, a function of the domain or, where the axioms apply it as a proposition, a predicate; and each axiom, under its name in AxiomaticTheory[theory, \"AxiomsAssociation\"], its variables of the domain."
 lowerDefinitions::usage = "lowerDefinitions[HoldComplete[symbol]] gives the Core`Program of the definitions of symbol, by the compiler's ToCore, or a Failure."
 kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of the compiler named name, in the context the paclet Wolfram/KernelCompiler puts it, or None."
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
@@ -1943,10 +1943,19 @@ formalizeMeaning[environment_, held_, options_Hold] := Block[
 formalizeMeaningIn[environment_, held_, options_Hold] := Replace[Cases[options, HoldPattern["Meaning" -> meaning_] :> meaning, {1}], {
 	(* in an environment of the machine integers, a function means what its compiled code computes *)
 	{} /; machineEnvironmentQ[environment] :> compiledDeclarations[environment, held, formalizeType[options]],
-	{} | {"Function", ___} :> formalize[environment, held, formalizeType[options]],
+	{} | {"Function", ___} :> formalize[environment, held, formalizeType[options], formalizeArity[options]],
 	{"Compiled", ___} :> compiledDeclarations[environment, held, formalizeType[options]],
 	{"Rules", ___} :> rulesDeclarations[environment, held],
 	{other_, ___} :> kernelFailure["InvalidOption", "The value of the option \"Meaning\" must be \"Function\", \"Compiled\" or \"Rules\", not `1`.", {other}]
+}]
+
+(* A mathematical reading can explicitly select the rules for one number of arguments. *)
+formalizeArity::usage = "formalizeArity[options] gives the requested nonnegative arity, defaulting to Automatic."
+
+formalizeArity[Hold[options___]] := Replace[Cases[Hold[options], HoldPattern["Arity" -> count_] :> count, {1}], {
+	{} | {Automatic, ___} -> Automatic,
+	{count_Integer?NonNegative, ___} :> count,
+	{other_, ___} :> kernelFailure["InvalidOption", "The value of the option \"Arity\" must be Automatic or a nonnegative integer, not `1`.", {other}]
 }]
 
 (* the type the option "Type" gives, held, or None. Naturals, the name the prelude exports for NonNegativeIntegers, is
@@ -2006,7 +2015,7 @@ heldName[other_] := ToString[Unevaluated[other], InputForm]
    (conditionalLoopsRead), so that the loops the idioms of digits write are read too, the loops' values given to the
    reading as $loopValues; the integer square root, and the counts of primes and of coprime numbers, calls of the
    environment's constants where it declares them *)
-formalize[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[
+formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Automatic] := Block[
 	{
 		$formalizing = Append[$formalizing, held], $squareRootConstant = constantDeclaredQ[environment, HoldComplete["integerSquareRoot"]],
 		$countingConstants = Select[HoldComplete /@ Unevaluated[{
@@ -2018,9 +2027,67 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[
 		Replace[lowerRewritten[statements], {
 			failure_Failure /; type =!= None :> {implementedAxiom[held, type, notRead["Lowering", failureSentence[failure]]]},
 			failure_Failure :> failure,
-			program_ :> formalizeProgram[environment, held, type, Cases[Lookup[First[program], fullName @@ held, {}], coreForm["Definition"][___]]]
+			program_ :> With[{definitions = Cases[Lookup[First[program], fullName @@ held, {}], coreForm["Definition"][___]]},
+				With[{selected = definitionsAtArity[held, definitions, arity]},
+					If[selected === definitions, formalizeProgram[environment, held, type, selected], branchingProgram[environment, held, type, selected]]
+				]
+			]
 		}]
 	]]
+]
+
+(* An explicit arity selects fixed match programs and any ordinary catch-all. Automatic selects the longest form
+   only where each shorter form passes its own positions unchanged and appends literal defaults. *)
+definitionsAtArity::usage = "definitionsAtArity[held, definitions, arity] selects the applicable compiler definitions for a fixed or inferred arity."
+
+definitionsAtArity[held_HoldComplete, definitions_List, arity_Integer] := With[
+	{arities = Map[Function[definition, FirstCase[definitionArities[{definition}], _Integer, None]], definitions]},
+	If[ ! MemberQ[arities, arity],
+		kernelFailure["NoFixedArity", "`1` has no fixed definition with `2` arguments.", {HoldForm @@ held, arity}]
+	];
+	If[ ! AllTrue[Pick[definitions, arities, None], catchAllQ],
+		kernelFailure["AmbiguousArity", "`1` has a variable-arity pattern that can affect the requested reading.", {HoldForm @@ held}]
+	];
+	Pick[definitions, Map[Function[count, count === arity || count === None], arities]]
+]
+definitionsAtArity[held_HoldComplete, definitions_List, Automatic] := With[
+	{arities = definitionArities[definitions]},
+	If[ Length[arities] < 2,
+		definitions,
+		With[{largest = Last[arities]},
+			If[ AllTrue[definitions, Function[definition,
+					catchAllQ[definition] || definitionArities[{definition}] === {largest} || defaultForwardingQ[held, definition, largest]
+				]],
+				definitionsAtArity[held, definitions, largest],
+				definitions
+			]
+		]
+	]
+]
+
+(* The shorter definition's only action is to call the same symbol at the full arity with its parameters in order. *)
+defaultForwardingQ::usage = "defaultForwardingQ[held, definition, arity] tests whether a shorter definition forwards with literal default arguments."
+
+defaultForwardingQ[held_HoldComplete, definition_, arity_Integer] := Replace[
+	definitionArities[{definition}],
+	{
+		{count_Integer /; count < arity} :> With[
+			{callee = fullName @@ held, named = KeySort[Association[Cases[
+				definitionInstructions[definition], coreForm["Bind"][_String, local_String, {position_Integer}] :> (position -> local)
+			]]]},
+			And[
+				Keys[named] === Range[count],
+				Replace[levelStripped[definitionBody[definition]], {
+					(coreForm["Call"] | coreForm["Continue"])[callee, arguments_List] :> With[{parts = Map[levelStripped, arguments]},
+						Length[parts] === arity && Take[parts, count] === Map[coreForm["Local"], Values[named]] &&
+							AllTrue[Drop[parts, count], MatchQ[coreForm["Constant"][_Integer | _Rational | _String]]]
+					],
+					_ -> False
+				}]
+			]
+		],
+		_ -> False
+	}
 ]
 
 (* the values of the loops with a condition read in the definitions being formalized, by the names of their recursions *)
@@ -3328,6 +3395,7 @@ subtypeOf[HoldComplete[symbol_], conditions_List] := Replace[
    shown as a part, m〚"m"〛, as a machine number's m[["integer"]] is *)
 elementOf[HoldComplete[symbol_]] := With[{name = SymbolName[Unevaluated[symbol]]}, HoldComplete[symbol[[name]]]]
 
+functionOfBinders[{}][term_HoldComplete] := term
 functionOfBinders[binders_List][HoldComplete[term_]] :=
 	Replace[Join @@ (binderSyntax /@ binders), HoldComplete[parameters___] :> HoldComplete[Function[{parameters}, term]]]
 

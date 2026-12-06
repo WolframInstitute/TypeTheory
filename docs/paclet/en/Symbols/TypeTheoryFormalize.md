@@ -1131,6 +1131,20 @@ TypeTheoryFormalize[norm, "Type" -> Expressions -> Expressions]
 
 <!-- => {axiom norm : Expressions → Expressions} -->
 
+### Arity
+
+Select the two-argument rules of a symbol that also has a one-argument form.
+
+```wl
+arityProduct[n_Integer?NonNegative] := n + 1;
+arityProduct[n_Integer?NonNegative, m_Integer?NonNegative] := n m;
+TypeTheoryFormalize[arityProduct, "Arity" -> 2]
+```
+
+<!-- => {definition arityProduct := (n ∶ ℕ) (m ∶ ℕ) ↦ n m} -->
+
+With the default `"Arity" -> Automatic`, [TypeTheoryFormalize]() reads the longest form when the shorter rules pass their arguments in order and supply integer, rational or string literals as defaults. The resulting definition takes the full argument list. A zero-argument reading gives a constant.
+
 ### Meaning
 
 The rules of a function, a rewriting of expressions:
