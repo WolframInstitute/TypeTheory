@@ -1078,6 +1078,8 @@ TypeTheoryFormalize[AxiomaticTheory["SemigroupAxioms"], "Integers", "Type" -> In
 
 <!-- => {axiom CircleTimes : ℤ → ℤ → ℤ, axiom "Associativity" : ∀_𝕒∶ℤ ∀_𝕓∶ℤ ∀_𝕔∶ℤ 𝕒 ⊗ (𝕓 ⊗ 𝕔) == (𝕒 ⊗ 𝕓) ⊗ 𝕔} -->
 
+A condition such as `n > 0` can establish positivity for a factor projection in its [If]() branch or a subsequent conjunct. A predicate can take a natural number and return `False` at zero while using the factor projection on its positive inputs.
+
 ## Options
 
 ### Type

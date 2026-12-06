@@ -186,6 +186,39 @@ VerificationTest[
 	TestID -> "IntegerLength-of-a-positive-integer-can-supply-a-natural-exponent"
 ]
 
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{primeFactors, smoothCandidate, fermatCandidate, pierpontCandidate, numbers = TypeTheoryEnvironment["NumberTheory"]},
+			primeFactors[1] := {};
+			primeFactors[n_Integer?Positive] := FactorInteger[n][[All, 1]];
+			smoothCandidate[n_Integer?NonNegative, b_Integer?Positive] := n > 0 && AllTrue[primeFactors[n], # <= b &];
+			smoothCandidate[___] := False;
+			fermatCandidate[p_Integer?Positive] := PrimeQ[p] && OddQ[p] && smoothCandidate[p - 1, 2];
+			fermatCandidate[___] := False;
+			pierpontCandidate[p_Integer?Positive] := PrimeQ[p] && smoothCandidate[p - 1, 3];
+			pierpontCandidate[___] := False;
+			With[{smooth = TypeTheoryFormalize[smoothCandidate, numbers]},
+				MatchQ[smooth, {_TypeTheoryDefinition}] && With[{withSmooth = TypeTheoryEnvironment[numbers, smooth]},
+					With[{readings = Function[symbol, TypeTheoryFormalize[symbol, withSmooth]] /@ {fermatCandidate, pierpontCandidate}},
+						AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] && With[{environment = TypeTheoryEnvironment[withSmooth, Catenate[readings]]},
+							{
+								First[NormalForm[TypeTheoryTerm[Decide[smoothCandidate[0, 3]], environment]]],
+								First[NormalForm[TypeTheoryTerm[Decide[smoothCandidate[1, 3]], environment]]],
+								First[NormalForm[TypeTheoryTerm[Decide[fermatCandidate[5]], environment]]],
+								First[NormalForm[TypeTheoryTerm[Decide[pierpontCandidate[2]], environment]]],
+								First[NormalForm[TypeTheoryTerm[Decide[pierpontCandidate[11]], environment]]]
+							} === {"false", "true", "true", "true", "false"}
+						]
+					]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "A-positivity-guard-in-a-body-allows-factor-projections-on-natural-arguments"
+]
+
 (* two definitions by structural recursion on a list, f[{}] and f[{x_, rest___}], are a definition by the recursor of
    lists, which computes: the type of its empty case gives its result, its elements of any type where they can be *)
 VerificationTest[

@@ -287,15 +287,16 @@ guardedPartsReplaced[HoldComplete[Verbatim[Condition][body_, condition_]], integ
 ]
 guardedPartsReplaced[HoldComplete[(junction : And | Or)[parts__]], integers_List, guarded_List] := Replace[
 	Join @@ First[Fold[
-		Function[{state, part}, Replace[state, {done_List, naturals_List, bounds_Association} :> With[
+		Function[{state, part}, Replace[state, {done_List, naturals_List, positives_List, bounds_Association} :> With[
 			{condition = If[junction === And, part, negatedCondition[part]]},
 			{
-				Append[done, Block[{$naturalNames = naturals, $upperBounds = bounds}, guardedIdiomsReplaced[part, integers, guarded]]],
+				Append[done, Block[{$naturalNames = naturals, $positiveNames = positives, $upperBounds = bounds}, guardedIdiomsReplaced[part, integers, guarded]]],
 				naturalUnder[condition, guarded, naturals],
+				positiveUnder[condition, guarded, positives],
 				upperBoundsUnder[condition, bounds]
 			}
 		]]],
-		{{}, $naturalNames, $upperBounds},
+		{{}, $naturalNames, $positiveNames, $upperBounds},
 		heldParts[HoldComplete[parts]]
 	]],
 	HoldComplete[rewritten___] :> HoldComplete[junction[rewritten]]
@@ -318,7 +319,11 @@ guardedPartsReplaced[held_HoldComplete, _List, _List] := held
 (* held code with its idioms rewritten (guardedIdiomsReplaced) where a condition holds: with the integer names it makes
    natural and the upper bounds it gives *)
 underCondition[condition_HoldComplete, guarded_List, held_HoldComplete, integers_List] := Block[
-	{$naturalNames = naturalUnder[condition, guarded, $naturalNames], $upperBounds = upperBoundsUnder[condition, $upperBounds]},
+	{
+		$naturalNames = naturalUnder[condition, guarded, $naturalNames],
+		$positiveNames = positiveUnder[condition, guarded, $positiveNames],
+		$upperBounds = upperBoundsUnder[condition, $upperBounds]
+	},
 	guardedIdiomsReplaced[held, integers, guarded]
 ]
 
@@ -2268,9 +2273,23 @@ guardedBody[_, held_HoldComplete, _, _] := held
 (* the integer symbols natural where the condition holds too: those it bounds below by a natural number, as n >= 0 and
    p > 2 do, of bounds that hold of integers, so not x != 0, which conditionBounds takes as x >= 1 of a natural x *)
 naturalUnder[condition_HoldComplete, symbols_List, natural_List] := Union[natural, Cases[
-	conditionBounds[condition /. (Not[Equal[_, 0] | Equal[0, _]] | Unequal[_, 0] | Unequal[0, _]) -> True],
+	integerConditionBounds[condition],
 	{HoldComplete[symbol_Symbol], HoldComplete[k_Integer]} /; k >= 0 && MemberQ[symbols, HoldComplete[symbol]] :> HoldComplete[symbol]
 ]]
+
+(* Positivity from an earlier condition permits factor projections in the next branch or conjunct. *)
+positiveUnder::usage = "positiveUnder[condition, symbols, positive] gives the integer names known to be positive under the condition."
+
+positiveUnder[condition_HoldComplete, symbols_List, positive_List] := Union[positive, Cases[
+	integerConditionBounds[condition],
+	{name_HoldComplete, HoldComplete[_Integer?Positive]} /; MemberQ[symbols, name] :> name
+]]
+
+integerConditionBounds::usage = "integerConditionBounds[condition] gives the lower bounds a condition implies on integers."
+
+integerConditionBounds[condition_HoldComplete] := conditionBounds[
+	condition /. (Not[Equal[_, 0] | Equal[0, _]] | Unequal[_, 0] | Unequal[0, _]) -> True
+]
 
 (* the arguments of a call, each an integer symbol natural where the call is, passed as its natural part where the
    callee's parameter is a natural number; the arguments as they are where none is such a symbol or the callee has no
