@@ -3241,7 +3241,11 @@ translatedDefinitions[held_, definitions : {_, __}] := With[
 								With[{chain = If[cases === None, chainOrCatchAllTranslation[definitions], None]},
 									If[ readingQ[chain],
 										chain,
-										FirstCase[{cases, list, natural, previous, literal, chain}, _notRead, notRead["Definitions", "Its definitions are no recursion on a list or a natural number, and no chain of conditions."]]
+										With[{covered = If[cases === None, None, chainOrCatchAllTranslation[literalArgumentsAsConditions[definitions], True]]},
+											If[readingQ[covered], covered,
+												FirstCase[{covered, cases, list, natural, previous, literal, chain}, _notRead, notRead["Definitions", "Its definitions are no recursion on a list or a natural number, and no chain of conditions."]]
+											]
+										]
 									]
 								]
 							]
@@ -3261,7 +3265,7 @@ definitionBody[coreForm["Definition"][_, _, body_, ___]] := body
 (* a definition for any arguments, f[___] := value, after the others: the value where no condition of theirs holds *)
 catchAllQ[definition_] := MatchQ[definitionInstructions[definition], {coreForm["MinLength"][{}, 0]}]
 
-chainOrCatchAllTranslation[definitions_List] := If[ catchAllQ[Last[definitions]],
+chainOrCatchAllTranslation[definitions_List, cover_ : False] := If[ catchAllQ[Last[definitions]],
 	Replace[Catch[translatedCore[definitionBody[Last[definitions]], <||>], untranslatable, Function[{value, tag}, value]], {
 		otherwise_HoldComplete :> If[ Length[definitions] == 2,
 			singleTranslation[First[definitions], otherwise],
@@ -3269,7 +3273,7 @@ chainOrCatchAllTranslation[definitions_List] := If[ catchAllQ[Last[definitions]]
 		],
 		reason_ :> reason
 	}],
-	chainTranslation[definitions, None]
+	chainTranslation[definitions, None, cover]
 ]
 
 (* whether a value of the definitions calls or names the symbol they define *)
@@ -4173,13 +4177,14 @@ listRecursionReason = notRead["Recursion", "Its definitions recur on a list, but
 
 (* Definitions whose arguments are bound alike, each before the last with a condition, read as nested Ifs.
    The last clause is either unguarded, followed by a catch-all, or covers the remaining shared domain. *)
-chainTranslation[definitions_List, otherwise_] := Catch[
+chainTranslation[definitions_List, otherwise_, cover_ : False] := Catch[
 	With[{clauses = Map[clauseParts, Map[definitionInstructions, definitions]]},
 		If[ ! AllTrue[Most[clauses], guardedQ] ||
 				Length[Union[Map[Function[clause, clause["Arity"]], clauses]]] != 1,
 			Throw[notRead["Definitions", "Its definitions must take the same number of arguments and each before the last needs a condition."], untranslatable]
 		];
 		With[{covered = guardedQ[Last[clauses]] && otherwise === None},
+			If[covered && ! TrueQ[cover], Throw[notRead["Definitions", "Its last clause has a guard."], untranslatable]];
 			With[{binders = If[covered, coveredChainBinders[clauses], chainBinders[clauses]]},
 				Block[{$binderTypes = If[covered, Association[Map[Function[binder, binder["Symbol"] -> binder["Type"]], binders]], $binderTypes]},
 					With[{guards = Map[Function[clause, guardCondition[clause, clauseLocals[clause, binders]]], Most[clauses]]},
