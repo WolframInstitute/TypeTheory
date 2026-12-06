@@ -2018,6 +2018,35 @@ VerificationTest[
 	TestID -> "Sums-and-products-over-a-selection-the-part-free-of-a-base-and-the-sum-of-the-primes-read"
 ]
 
+(* Integer switches preserve the first matching case, and indexed prime products include the empty product. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{byIntegerCase, missingCase, indexedPrimeProduct, mappedPrimeProduct, numbers = TypeTheoryEnvironment["NumberTheory"]},
+			byIntegerCase[n_Integer?NonNegative, k_Integer] := Switch[k, -1, n + 4, 2, n n, 2, n + 9, _, n + 1];
+			missingCase[n_Integer] := Switch[n, 0, 1, 1, 2];
+			indexedPrimeProduct[n_Integer?NonNegative] := Times @@ Prime[Range[PrimePi[n]]];
+			mappedPrimeProduct[n_Integer?NonNegative] := Times @@ (Prime /@ Range[PrimePi[n]]);
+			With[{readings = Function[symbol, TypeTheoryFormalize[symbol, numbers]] /@ {byIntegerCase, indexedPrimeProduct, mappedPrimeProduct}},
+				AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] &&
+					MatchQ[TypeTheoryFormalize[missingCase, numbers], {___, _TypeTheoryAxiom}] &&
+					With[{environment = TypeTheoryEnvironment[numbers, Catenate[readings]]},
+						{
+							First[NormalForm[TypeTheoryTerm[byIntegerCase[3, -1], environment]]],
+							First[NormalForm[TypeTheoryTerm[byIntegerCase[3, 2], environment]]],
+							First[NormalForm[TypeTheoryTerm[byIntegerCase[3, 5], environment]]],
+							First[NormalForm[TypeTheoryTerm[indexedPrimeProduct[0], environment]]],
+							First[NormalForm[TypeTheoryTerm[indexedPrimeProduct[6], environment]]],
+							First[NormalForm[TypeTheoryTerm[mappedPrimeProduct[6], environment]]]
+						} === {7, 9, 4, 1, 30, 30}
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Integer-switches-and-products-over-prime-indices-read"
+]
+
 (* the digits of a natural number in one base read in another, FromDigits[IntegerDigits[n, b], c], as the loop that takes
    them from the last with the place value of each, computes as Wolfram's: the binary digits read as a decimal number, 0
    at 0, whose digits are {0}, and the ternary digits read in base 5; read in their own base they are n itself, with no

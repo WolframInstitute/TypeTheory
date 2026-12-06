@@ -11,6 +11,7 @@ Versions 0.65.1 to 0.85.0.
 
 ### Added
 
+- **`TypeTheoryFormalize` reads integer switches and products over prime indices (0.86.0).** Integer cases with a final catch-all become nested `If` expressions in case order. `Times @@ Prime[Range[PrimePi[n]]]` and its mapped form compute the product of the primes up to a natural number, including the empty product.
 - **`TypeTheoryFormalize` can select a fixed arity (0.86.0).** `"Arity" -> n` reads the function's fixed clauses for $n$ arguments and their catch-all, if present. By default the formalizer reads the longest form when every shorter rule forwards the arguments unchanged and supplies literal defaults.
 - **`TypeTheoryFormalize` reads sequential local bindings, earlier-value recurrences and rotation averages (0.86.0).** It substitutes the preceding values of compiler locals into later expressions, as in a `Module` with one assignment per local. A unary recurrence such as the Catalan convolution can use a sum over earlier values. The necklace count $n^{-1}\sum_{d\mid n}\varphi(d)a^{n/d}$ reads as an exact quotient by Burnside's lemma.
 - **`TypeTheoryFormalize` reads predicates and aggregates over factor projection helpers (0.86.0).** A helper that returns an empty list at 1 keeps the empty list's quantifier, sum and product values there. An unreadable callee leaves an axiom for the caller with the callee's reason in its annotation.

@@ -405,6 +405,7 @@ $idiom = HoldPattern[
 		Count[Range[__], Verbatim[PatternTest][Verbatim[Blank][], _Symbol]] | CoprimeQ[_, _] |
 		Total[Select[Range[__], _]] | Apply[Plus | Times, Select[Range[__], _]] | (Sum | Product)[_, {_Symbol, Select[Range[__] | Divisors[_], _]}] | (product_Times /; namedQuotientQ[HoldComplete[product]]) | Sum[If[_, 1, 0], {_Symbol, __}] |
 		Total[Range[__]] | Apply[Plus | Times | LCM | GCD, Range[__] | Table[_, _List]] |
+		Apply[Times, Prime[Range[PrimePi[_]]] | Map[Prime, Range[PrimePi[_]]]] | Switch[_, __] |
 		(Total | Length)[Divisors[_]] | Apply[Plus, Divisors[_]] | DivisorSigma[_, _] | (PrimeNu | PrimeOmega | Prime)[_] |
 		(Length | Total | Max | Min | First | Last)[FactorInteger[_] | Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
 		Apply[Plus | Times | GCD | LCM, Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
@@ -454,6 +455,10 @@ idiomRewritten[HoldComplete[Apply[Plus, Table[body_, iterator_List]]], _] := Hol
 idiomRewritten[HoldComplete[Apply[Times, Table[body_, iterator_List]]], _] := HoldComplete[Product[body, iterator]]
 idiomRewritten[HoldComplete[Total[Range[bounds__]] | Apply[Plus, Range[bounds__]]], _] := rangeOperation[Sum, HoldComplete[bounds]]
 idiomRewritten[HoldComplete[Apply[Times, Range[bounds__]]], _] := rangeOperation[Product, HoldComplete[bounds]]
+(* Selecting the primes by their indices or by primality yields the same product, including the empty product. *)
+idiomRewritten[HoldComplete[Apply[Times, Prime[Range[PrimePi[upper_]]] | Map[Prime, Range[PrimePi[upper_]]]]], _] /;
+	MemberQ[$countingConstants, HoldComplete[PrimePi]] && naturalExpressionQ[HoldComplete[upper], $naturalNames] :=
+	selectionReduced[Product, HoldComplete[PrimeQ], HoldComplete[upper], None]
 (* the greatest common divisor of a range or a table of at most two bounds, GCD @@ Range[...] and
    GCD @@ Table[body, {k, ...}], as the Fold of GCD over its range from GCD[], 0, which GCD[0, k] leaves at k of every
    natural number k; and the least common multiple, LCM @@ Range[...] and LCM @@ Table[...], as the Fold of LCM from 1,
@@ -884,6 +889,28 @@ idiomRewritten[HoldComplete[Inequality[arguments__]], _] /; With[
 	{parts = heldParts[HoldComplete[arguments]]},
 	OddQ[Length[parts]] && Length[parts] >= 3 && AllTrue[Take[parts, {2, -1, 2}], MatchQ[HoldComplete[LessEqual | Less | GreaterEqual | Greater | Equal]]]
 ] := With[{parts = heldParts[HoldComplete[arguments]]}, neighborComparisons[Take[parts, {1, -1, 2}], Take[parts, {2, -1, 2}]]]
+
+(* Integer literals in Switch match an integer exactly where it equals them. An explicit final blank supplies
+   the value outside the listed cases. The subject is a pure, held integer expression. *)
+idiomRewritten[HoldComplete[Switch[subject_, cases__]], integers_List] /; integerFormQ[HoldComplete[subject], integers] :=
+	With[{read = literalSwitch[HoldComplete[subject], heldParts[HoldComplete[cases]]]}, read /; read =!= None]
+
+literalSwitch::usage = "literalSwitch[subject, cases] reads the ordered cases of an integer Switch with a final catch-all."
+
+literalSwitch[HoldComplete[subject_], cases_List] /; EvenQ[Length[cases]] && Length[cases] >= 2 := With[{pairs = Partition[cases, 2]},
+	If[ MatchQ[Last[pairs], {HoldComplete[Verbatim[Blank][]], _HoldComplete}] &&
+			AllTrue[Most[pairs], MatchQ[{HoldComplete[_Integer], _HoldComplete}]],
+		Fold[
+			Function[{fallback, pair}, Replace[{pair, fallback},
+				{{HoldComplete[label_], HoldComplete[body_]}, HoldComplete[otherwise_]} :> HoldComplete[If[subject == label, body, otherwise]]
+			]],
+			Last[Last[pairs]],
+			Reverse[Most[pairs]]
+		],
+		None
+	]
+]
+literalSwitch[_, _] := None
 
 (* the held conjunction of the comparisons of each value with the next, by the comparisons given, each held *)
 neighborComparisons[values_List, comparisons_List] := Replace[
