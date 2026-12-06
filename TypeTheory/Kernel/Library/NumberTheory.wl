@@ -16,9 +16,12 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	PrimeQ          of natural numbers: at least 2, with no divisor but 1 and itself; decided, "primeDecidable", by the
 	                divisors below "squareRootBound"[p], one more than the square root by Newton's iteration, checked
 	                by computation, with "boundedForAllDecidable", the decision of ForAll[k, k < m \[Implies] property[k]]
-	                for any decidable property; "integerSquareRoot"[n], one less than the bound, is Floor[Sqrt[n]]
+	                for any decidable property; "integerSquareRoot"[n], one less than the bound, is Floor[Sqrt[n]];
+	                "integerPrime" of an integer tests its absolute value
 	PowerMod      PowerMod[a, n, m] of natural numbers, Mod[a^n, m], its exponent a natural number;
 	                "integerPowerMod" of an integer base and modulus
+	Units           "multiplicativeOrder" and "modularInverse" of an integer coprime to a positive modulus, by a
+	                bounded search for the first exponent or residue that gives the identity modulo that modulus
 	Binomial        Binomial[n, k] of natural numbers, by Pascal's rule, its rules "binomialZero",
 	                "binomialZeroSuccessor" and "binomialPascal" holding by computation; "binomialVanishes" above n,
 	                "binomialDiagonal", "binomialOne" and "binomialAbsorption", (k + 1) C(n + 1, k + 1) == (n + 1) C(n, k)
@@ -31,7 +34,8 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                k = b + 1, as TypeTheoryFormalize reads the algorithm; "gcdFuelAgree", any two fuels above b give the
 	                same value, and the algorithm's equations "gcdZero", GCD[a, 0] == a, and "gcdStep",
 	                1 <= b \[Implies] GCD[a, b] == GCD[b, Mod[a, b]]; "gcdDividesFirst" and "gcdDividesSecond", it
-	                divides a and b, and "gcdGreatest", every common divisor of a and b divides it
+	                divides a and b, and "gcdGreatest", every common divisor of a and b divides it; "integerGCD" takes
+	                the greatest common divisor of the absolute values
 	LCM             LCM[a, b] of natural numbers, Quotient[a b, GCD[a, b]]: Wolfram's value at every pair, 0 where a or b
 	                is 0, and at 0, 0 by "quotientZero"
 	EulerPhi        EulerPhi[n] of a natural number, the number of 1 <= d <= n with GCD[d, n] == 1, by recursion on the
@@ -73,6 +77,7 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	PartitionsP     PartitionsP[n], "partitionsBelow"[n, n], the partitions of m into parts at most k by recursion on k,
 	                summed over the number of the parts k; PartitionsQ[n], "distinctPartitionsBelow"[n, n], the
 	                partitions of m into distinct parts at most k by recursion on k
+	SquaresR        SquaresR[d, n], the number of ordered representations of n by d integer squares, by recursion on d
 	CompositeQ      of natural numbers: 2 <= n and not prime, decided by "compositeDecidable"; Wolfram's value at every
 	                natural number, false at 0 and 1
 	BitLength       BitLength[n] of a natural number, IntegerLength[n, 2]; BitAnd[a, b], BitOr[a, b] and BitXor[a, b] of
@@ -909,6 +914,48 @@ $numberTheoryDeclarations = {
 		Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "gcdFuel"[b + 1, a, b]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
+	TypeTheoryDefinition["integerAbsoluteNatural", Typed[
+		Function[{Typed[x, Integers]}, With[{parts = "integerNormalPair"[x]}, parts[[1]] + parts[[2]]]],
+		Integers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["integerGCD", Typed[
+		Function[{Typed[a, Integers], Typed[b, Integers]}, GCD["integerAbsoluteNatural"[a], "integerAbsoluteNatural"[b]]],
+		Integers -> Integers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["integerPrime", Typed[
+		Function[{Typed[x, Integers]}, PrimeQ["integerAbsoluteNatural"[x]]],
+		Integers -> TypeUniverse[0]
+	]],
+	TypeTheoryDefinition["integerPrimeDecidable", Typed[
+		Function[{Typed[x, Integers]}, "primeDecidable"["integerAbsoluteNatural"[x]]],
+		ForAll[{Typed[x, Integers]}, Decidable["integerPrime"[x]]]
+	], "Instance" -> True],
+	(* A bounded search tests candidates in order and yields zero when none satisfies the predicate. *)
+	TypeTheoryDefinition["firstNaturalFrom", Typed[
+		Function[{Typed[test, NonNegativeIntegers -> Booleans], Typed[count, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[k, NonNegativeIntegers]}, 0],
+			Function[{Typed[j, NonNegativeIntegers], Typed[search, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[k, NonNegativeIntegers]},
+				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], search[k + 1], k, test[k]]
+			]],
+			count
+		]],
+		(NonNegativeIntegers -> Booleans) -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* For a unit modulo a positive m, its order is at most m. Mod[1, m] also covers m = 1. *)
+	TypeTheoryDefinition["multiplicativeOrder", Typed[
+		Function[{Typed[a, Integers], Typed[m, NonNegativeIntegers]}, With[{modulus = "integerOfNatural"[m]},
+			"firstNaturalFrom"[Function[{Typed[k, NonNegativeIntegers]}, Decide["integerPowerMod"[a, k, modulus] == "integerMod"["integerOfNatural"[1], modulus]]], m, 1]
+		]],
+		Integers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* The representative of the inverse at a positive modulus lies among the residues 0 through m - 1. *)
+	TypeTheoryDefinition["modularInverse", Typed[
+		Function[{Typed[a, Integers], Typed[m, NonNegativeIntegers]}, With[{modulus = "integerOfNatural"[m]},
+			"firstNaturalFrom"[Function[{Typed[k, NonNegativeIntegers]}, Decide["integerMod"[a "integerOfNatural"[k], modulus] == "integerMod"["integerOfNatural"[1], modulus]]], m, 0]
+		]],
+		Integers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
 	numberTheoryTheorem["gcdFuelAgree",
 		ForAll[{Typed[k, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]},
 			Implies[b < k, Implies[b < m, "gcdFuel"[k, a, b] == "gcdFuel"[m, a, b]]]
@@ -1541,6 +1588,30 @@ $numberTheoryDeclarations = {
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
 	TypeTheoryDefinition[PartitionsQ, Typed[Function[{Typed[n, NonNegativeIntegers]}, "distinctPartitionsBelow"[n, n]], NonNegativeIntegers -> NonNegativeIntegers]],
+	(* Each positive candidate for the last coordinate contributes both signs. The zero candidate contributes once. *)
+	TypeTheoryDefinition["squaresRepresentationsByDimension", Typed[
+		Function[{Typed[d, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], 0, 1, "equal"[n, 0]]],
+			Function[{Typed[j, NonNegativeIntegers], Typed[previous, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[n, NonNegativeIntegers]},
+				InductiveRecursor[NonNegativeIntegers][
+					Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+					previous[n],
+					Function[{Typed[k, NonNegativeIntegers], Typed[count, NonNegativeIntegers]}, count + 2 previous[Subtract[n, (k + 1)^2]]],
+					"integerSquareRoot"[n]
+				]
+			]],
+			d
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* Wolfram's dimension-zero count is zero. The internal recurrence starts at the empty tuple. *)
+	TypeTheoryDefinition[SquaresR, Typed[
+		Function[{Typed[d, NonNegativeIntegers], Typed[n, NonNegativeIntegers]},
+			InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], "squaresRepresentationsByDimension"[d, n], 0, "equal"[d, 0]]
+		],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
 	(* The Stirling numbers of the second kind, the number of the partitions of n things into k blocks, by recursion on n of
 	   the function of k: at n = 0, 1 at k = 0 and 0 elsewhere; at n + 1, 0 at k = 0 and at k + 1, where the thing n + 1 is
 	   a block of its own or joins one of k + 1 blocks, S(n, k) + (k + 1) S(n, k + 1); Wolfram's StirlingS2[n, k] at every

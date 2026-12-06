@@ -60,6 +60,55 @@ VerificationTest[
 	TestID -> "PrimeQ-and-PowerMod-are-definitions-of-natural-numbers"
 ]
 
+VerificationTest[
+	{
+		decidedValue[PrimeQ[-7]],
+		decidedValue[PrimeQ[-9]],
+		First[NormalForm[TypeTheoryTerm[GCD[-14, 21], numbers]]],
+		First[NormalForm[TypeTheoryTerm[SquaresR[0, 0], numbers]]],
+		First[NormalForm[TypeTheoryTerm[SquaresR[2, 0], numbers]]],
+		First[NormalForm[TypeTheoryTerm[SquaresR[2, 5], numbers]]],
+		First[NormalForm[TypeTheoryTerm[SquaresR[3, 5], numbers]]],
+		First[NormalForm[TypeTheoryTerm["multiplicativeOrder"[-2, 5], numbers]]],
+		First[NormalForm[TypeTheoryTerm["multiplicativeOrder"[0, 1], numbers]]],
+		First[NormalForm[TypeTheoryTerm["modularInverse"[-2, 5], numbers]]],
+		First[NormalForm[TypeTheoryTerm["modularInverse"[2, 1], numbers]]]
+	},
+	{True, False, 7, 0, 1, 8, 24, 4, 1, 2, 0},
+	TestID -> "Integer-primality-square-representations-and-modular-units-compute"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{twoSquaresQ, primitiveOrderQ, inverseOrZero, unrestrictedOrder},
+			twoSquaresQ[n_Integer?NonNegative] := SquaresR[2, n] > 0;
+			primitiveOrderQ[g_Integer, m_Integer?Positive] := CoprimeQ[g, m] && MultiplicativeOrder[g, m] === EulerPhi[m];
+			primitiveOrderQ[___] := False;
+			inverseOrZero[g_Integer, m_Integer?Positive] := If[CoprimeQ[g, m], ModularInverse[g, m], 0];
+			unrestrictedOrder[g_Integer, m_Integer?Positive] := MultiplicativeOrder[g, m];
+			With[{readings = Function[symbol, TypeTheoryFormalize[symbol, numbers]] /@ {twoSquaresQ, primitiveOrderQ, inverseOrZero}},
+				AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] &&
+					MatchQ[Last[TypeTheoryFormalize[unrestrictedOrder, numbers]],
+						TypeTheoryAxiom[unrestrictedOrder, __, "Annotation" -> KeyValuePattern["NotRead" -> "Domain"]]
+					] &&
+					With[{environment = TypeTheoryEnvironment[numbers, Catenate[readings]]},
+						{
+							First[NormalForm[TypeTheoryTerm[Decide[twoSquaresQ[5]], environment]]],
+							First[NormalForm[TypeTheoryTerm[Decide[twoSquaresQ[3]], environment]]],
+							First[NormalForm[TypeTheoryTerm[Decide[primitiveOrderQ[2, 5]], environment]]],
+							First[NormalForm[TypeTheoryTerm[Decide[primitiveOrderQ[2, 6]], environment]]],
+							First[NormalForm[TypeTheoryTerm[inverseOrZero[-2, 5], environment]]],
+							First[NormalForm[TypeTheoryTerm[inverseOrZero[2, 6], environment]]]
+						} === {"true", "false", "true", "false", 2, 0}
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Square-counts-and-guarded-order-and-inverse-calls-read"
+]
+
 (* a proof that does not prove its statement is refused, and so is a decision of a false instance *)
 VerificationTest[
 	{
@@ -98,29 +147,29 @@ VerificationTest[
 	TestID -> "PureMath's-CongruentQ-and-FermatPseudoprimeQ-read-as-definitions"
 ]
 
-(* a function Wolfram calls with any integer is no definition of the natural numbers alone: f[x_Integer] := PrimeQ[x],
+(* a function Wolfram calls with any integer is no definition of the natural numbers alone: f[x_Integer] := PrimePowerQ[x],
    whose body takes x as a natural number, stays an axiom whose reason says how to write one, by the pattern test
    NonNegative or the type given, and is one with either; of two arguments the reason names the one the body takes as a
    natural number, not y of y > 0, which elaboration would also make one untyped *)
 VerificationTest[
-	Block[{primeOfAnInteger, primeOfANatural, primeAndPositive},
-		primeOfAnInteger[x_Integer] := PrimeQ[x];
-		primeOfANatural[x_Integer?NonNegative] := PrimeQ[x];
-		primeAndPositive[x_Integer, y_Integer] := PrimeQ[x] && y > 0;
+	Block[{primePowerOfAnInteger, primePowerOfANatural, primePowerAndPositive},
+		primePowerOfAnInteger[x_Integer] := PrimePowerQ[x];
+		primePowerOfANatural[x_Integer?NonNegative] := PrimePowerQ[x];
+		primePowerAndPositive[x_Integer, y_Integer] := PrimePowerQ[x] && y > 0;
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
 			{
-				Replace[Last[TypeTheoryFormalize[primeOfAnInteger, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}],
-				TypeTheoryFormalize[primeOfANatural, numbers],
-				TypeTheoryFormalize[primeOfAnInteger, numbers, "Type" -> NonNegativeIntegers -> TypeUniverse[0]],
-				Replace[Last[TypeTheoryFormalize[primeAndPositive, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}]
+				Replace[Last[TypeTheoryFormalize[primePowerOfAnInteger, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}],
+				TypeTheoryFormalize[primePowerOfANatural, numbers],
+				TypeTheoryFormalize[primePowerOfAnInteger, numbers, "Type" -> NonNegativeIntegers -> TypeUniverse[0]],
+				Replace[Last[TypeTheoryFormalize[primePowerAndPositive, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}]
 			}
 		]
 	],
 	True | {
 		<|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give \"Type\" -> NonNegativeIntegers -> TypeUniverse[0]."|>,
-		{TypeTheoryDefinition[primeOfANatural, Function[{Typed[x, NonNegativeIntegers]}, PrimeQ[x]]]},
-		{TypeTheoryDefinition[primeOfAnInteger, Typed[Function[{x}, PrimeQ[x]], NonNegativeIntegers -> TypeUniverse[0]]]},
+		{TypeTheoryDefinition[primePowerOfANatural, Function[{Typed[x, NonNegativeIntegers]}, PrimePowerQ[x]]]},
+		{TypeTheoryDefinition[primePowerOfAnInteger, Typed[Function[{x}, PrimePowerQ[x]], NonNegativeIntegers -> TypeUniverse[0]]]},
 		<|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give \"Type\" -> NonNegativeIntegers -> Integers -> TypeUniverse[0]."|>
 	},
 	SameTest -> MatchQ,
@@ -128,20 +177,20 @@ VerificationTest[
 ]
 
 (* a predicate of an integer whose condition bounds it below by a natural number before a call that takes natural
-   numbers, as p > 2 && PrimeQ[p], n >= 0 && IntegerQ[Sqrt[n]] or the If of q > 1, is a definition of the integers whose
+   numbers, as p > 2 && PrimePowerQ[p], n >= 0 && IntegerQ[Sqrt[n]] or the If of q > 1, is a definition of the integers whose
    call takes the integer's natural part, and decides as Wolfram does at negative integers too; a condition after the
    call, or one that bounds no integer, as p != 0, leaves the axiom of the narrowing *)
 VerificationTest[
-	Block[{oddPrimeGuarded, perfectSquareGuarded, paleyOrderGuarded, primeOrNegative, primeThenGuarded, primeOfNonzero},
-		oddPrimeGuarded[p_Integer] := p > 2 && PrimeQ[p];
+	Block[{oddPrimePowerGuarded, perfectSquareGuarded, paleyOrderGuarded, primePowerOrNegative, primePowerThenGuarded, primePowerOfNonzero},
+		oddPrimePowerGuarded[p_Integer] := p > 2 && PrimePowerQ[p];
 		perfectSquareGuarded[n_Integer] := n >= 0 && IntegerQ[Sqrt[n]];
 		paleyOrderGuarded[q_Integer] := If[q > 1, PrimePowerQ[q] && Mod[q, 4] == 1, False];
-		primeOrNegative[p_Integer] := p < 0 || PrimeQ[p];
-		primeThenGuarded[p_Integer] := PrimeQ[p] && p > 2;
-		primeOfNonzero[p_Integer] := p != 0 && PrimeQ[p];
+		primePowerOrNegative[p_Integer] := p < 0 || PrimePowerQ[p];
+		primePowerThenGuarded[p_Integer] := PrimePowerQ[p] && p > 2;
+		primePowerOfNonzero[p_Integer] := p != 0 && PrimePowerQ[p];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
-			With[{symbols = {oddPrimeGuarded, perfectSquareGuarded, paleyOrderGuarded, primeOrNegative}},
+			With[{symbols = {oddPrimePowerGuarded, perfectSquareGuarded, paleyOrderGuarded, primePowerOrNegative}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
 					{
 						Map[Function[read, MatchQ[read, {___, _TypeTheoryDefinition}]], reads],
@@ -152,7 +201,7 @@ VerificationTest[
 						],
 						Map[
 							Function[symbol, Replace[Last[TypeTheoryFormalize[symbol, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> Lookup[annotation, "NotRead"], other_ :> other}]],
-							{primeThenGuarded, primeOfNonzero}
+							{primePowerThenGuarded, primePowerOfNonzero}
 						]
 					}
 				]

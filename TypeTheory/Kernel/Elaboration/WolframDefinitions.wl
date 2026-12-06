@@ -4587,6 +4587,25 @@ translatedCore[coreForm["Constant"][text_String], _] := With[{literal = ToString
 translatedCore[coreForm["Level"][_, core_], locals_] := translatedCore[core, locals]
 (* TypeHint[e, type] is e, as it evaluates: its type is the compiler's, which says how e is stored, not what it is *)
 translatedCore[coreForm["Call"]["System`TypeHint", {expression_, _}], locals_] := translatedCore[expression, locals]
+translatedCore[coreForm["Call"][callee : "System`MultiplicativeOrder" | "System`ModularInverse", {a_, m_}], locals_] := Replace[
+	{translatedCore[a, locals], translatedCore[m, locals]},
+	{first : HoldComplete[base_], second : HoldComplete[modulus_]} :> With[
+		{operation = If[callee === "System`MultiplicativeOrder", "multiplicativeOrder", "modularInverse"]},
+		If[ positiveTermQ[second] && coprimeArgumentsQ[first, second],
+			Sow[HoldComplete[operation], untranslatedCall]; HoldComplete[operation[base, modulus]],
+			Throw[notRead["Domain", "Its body calls " <> Last[StringSplit[callee, "`"]] <> " outside a known positive modulus and coprime arguments."], untranslatable]
+		]
+	]
+]
+
+coprimeArgumentsQ::usage = "coprimeArgumentsQ[a, m] tests whether held integers are known coprime where their call occurs."
+
+coprimeArgumentsQ[HoldComplete[a_Integer], HoldComplete[m_Integer]] := CoprimeQ[a, m]
+coprimeArgumentsQ[HoldComplete[a_], HoldComplete[m_]] := AnyTrue[
+	$branchConditions,
+	MatchQ[HoldComplete[Equal[GCD[a, m] | GCD[m, a], 1] | Equal[1, GCD[a, m] | GCD[m, a]]]]
+]
+
 translatedCore[coreForm["Call"][callee_String, arguments_List], locals_] := With[{head = ToExpression[callee, InputForm, HoldComplete]},
 	If[! MemberQ[$surfaceHeads, callee], Sow[head, untranslatedCall]];
 	Replace[Join @@ Prepend[Map[Function[argument, translatedCore[argument, locals]], arguments], head],
