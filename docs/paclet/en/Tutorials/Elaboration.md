@@ -532,6 +532,8 @@ TypeTheoryFormalize[trialDivisionPrimeQ]
 
 <!-- => {definition trialDivisionPrimeQ := (n ∶ ℤ) ↦ (n > 1 ∧ ∀_{d∶ℤ} (2 ≤ d ∧ d ≤ n - 1) ⇒ Mod[n, d] ≠ 0)} -->
 
+A quantifier can also range over the prime factors or exponents returned by a helper. If the helper returns an empty list at 1, [AllTrue]() and [NoneTrue]() are true there and [AnyTrue]() is false. This lets a predicate express that 1 has no prime factors.
+
 A quantifier inside the predicate of another is a proposition inside the other's. A number $n$ is a sum of two squares where some $a$ and $b$ with $0 \le a \le b \le n$ have $a^2 + b^2 = n$; both are natural numbers, since their ranges start at natural numbers and the predicates take no differences:
 
 ```wl
@@ -996,6 +998,8 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | What runs | machine code | reduction in the kernel, or the Wolfram Language for an axiom with an `"Implementation"` |
 | Exact integer idioms | the Wolfram Language evaluates exact roots and division by a divisor | a definition by bisection reads `Floor[n^(1/k)]` over natural numbers, and [Quotient]() reads division by a current divisor inside a divisor sum |
 | Predecessor recursions with a positive base | the evaluation rules match the literal base and the guarded recursive case | an argument of the subtype $n \ge m$ passes $n-m$ to the recursor when $m$ is the literal base and the step starts at $m+1$ |
+| Recursions over earlier values | a sum or product calls the function at each earlier index it uses | the recursor keeps previous values, and the reading checks the indices of the recursive calls against the range |
+| Sequential local bindings | a [Module]() can give compiler locals values in order | each expression uses the preceding local values, and the reading checks the resulting term |
 | Overflow | a typed entry leaves for the generic code, which computes the exact value | none in ℤ; in [TypeTheoryEnvironment]()`["Machine"]`, the leave is a value, `Failure["IntegerOverflow", <||>]` |
 | Arrays | `"PackedArray"::["Integer64", 1]`, memory of a rank and an element type, whose parts are checked as they are read; a matrix, `"PackedArray"::["Integer64", 2]`, made inside a function by `Partition`, rows times columns in one block | lists `{A}` of any length; in [TypeTheoryEnvironment]()`["Machine"]`, `"PackedArray"[A, 1]`, the lists a machine holds, and `"PackedArray"[A, 2]`, its columns and its rows, each as long as the columns; a part that is not there is the value `Failure["PartRange", <||>]` |
 | Pattern matching | a match program, compiled to code that tests and binds the parts of the call | a term of the monad of matches, `Match[A]`, whose first result is the rule applied: a function's rules have type `Expressions -> Option[Expressions]` |

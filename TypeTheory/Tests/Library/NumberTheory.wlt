@@ -1005,6 +1005,50 @@ VerificationTest[
 	TestID -> "A-predecessor-recursion-with-a-positive-base-reads-on-its-subtype"
 ]
 
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{catalanByConvolution, outOfRangeRecursion, rotationOrbits, primitiveRootCriterion},
+			catalanByConvolution[0] := 1;
+			catalanByConvolution[n_Integer?Positive] := Sum[catalanByConvolution[k] catalanByConvolution[n - 1 - k], {k, 0, n - 1}];
+			outOfRangeRecursion[0] := 1;
+			outOfRangeRecursion[n_Integer?Positive] := Sum[outOfRangeRecursion[k], {k, 0, n}];
+			rotationOrbits[n_Integer?Positive, a_Integer?Positive] := Sum[EulerPhi[d] a^(n/d), {d, Divisors[n]}]/n;
+			primitiveRootCriterion[g_Integer?Positive, p_Integer /; p > 2] := AllTrue[FactorInteger[p - 1][[All, 1]], PowerMod[g, (p - 1)/#, p] != 1 &];
+			And[
+				formalizedValuesAgreeQ[catalanByConvolution, {{0}, {1}, {2}, {4}, {6}}],
+				MatchQ[Last[TypeTheoryFormalize[outOfRangeRecursion, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[rotationOrbits, {{1, 2}, {2, 1}, {5, 2}, {6, 3}}],
+				formalizedValuesAgreeQ[primitiveRootCriterion, {{2, 5}, {2, 7}, {3, 7}, {5, 23}}]
+			]
+		]
+	],
+	True,
+	TestID -> "Earlier-recursive-values-rotation-orbits-and-prime-factors-of-a-positive-difference-read"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{factorPrimes, factorExponents, roughByFactorsQ, powerfulByFactorsQ, radicalByFactors, exponentTotal},
+			factorPrimes[1] := {};
+			factorPrimes[n_Integer?Positive] := FactorInteger[n][[All, 1]];
+			factorExponents[1] := {};
+			factorExponents[n_Integer?Positive] := FactorInteger[n][[All, 2]];
+			roughByFactorsQ[n_Integer?Positive] := AllTrue[factorPrimes[n], # >= 2 &];
+			powerfulByFactorsQ[n_Integer?Positive] := AllTrue[factorExponents[n], # >= 2 &];
+			radicalByFactors[n_Integer?Positive] := Times @@ factorPrimes[n];
+			exponentTotal[n_Integer?Positive] := Total[factorExponents[n]];
+			AllTrue[
+				{roughByFactorsQ, powerfulByFactorsQ, radicalByFactors, exponentTotal},
+				Function[symbol, formalizedValuesAgreeQ[symbol, {{1}, {2}, {8}, {12}}]]
+			]
+		]
+	],
+	True,
+	TestID -> "Factor-projection-helpers-keep-the-empty-list-at-one"
+]
+
 (* GCD divides both its arguments and every common divisor divides it, theorems with the divisibility of natural numbers
    they rest on; the prover proves both from them, and a product's divisibility by GCD through a multiple *)
 VerificationTest[

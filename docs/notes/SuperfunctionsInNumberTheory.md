@@ -1208,3 +1208,16 @@ A predecessor recursion with a positive base $m$ uses the subtype $n \ge m$ and 
 With these changes, 27 of 30 agree on wl-build4. The recursive Catalan sum needs access to results at all earlier
 indices. The necklace count needs an integrality argument for the quotient of the whole sum. The primitive-root
 test over the prime factors of $p-1$ still lowers to a compiler form the reading does not handle.
+
+The follow-up recognizes recursive calls to earlier indices in a successor sum or product and reads the
+Catalan convolution by retaining previous values. The rotation average for necklaces uses `Quotient`
+because Burnside's lemma makes the whole divisor sum divisible by the length. A slot function leaves names
+in its body in their enclosing scope, so a lower bound on $p$ establishes that $p-1$ is positive inside the
+primitive-root test. The compiler's pure sequential local bindings now read by substitution. A factor
+projection helper can return the empty list at 1, which supplies the corresponding quantifier or aggregate
+identity. A failure from a nested reading preserves the caller's axiom and records the callee's reason.
+All 30 Survey 7 definitions agreed with Wolfram after the recurrence, rotation average and bound fixes.
+
+On the 542-export census at revision `fb58e424d`, the 0.85.1 control checked 14 definitions, and the trial
+with these changes checked 19. The 167-export focus cohort went from 13 to 18 checked definitions.
+There were 330 axiom fallbacks, 157 other failures, 36 exports without downvalues, and no timeouts in the trial.

@@ -71,6 +71,33 @@ VerificationTest[
 	TestID -> "Reading-definitions-puts-nothing-on-the-context-path"
 ]
 
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{sequentialBindings, nestedBindings, globalAssignment, saved, mixedArity, usesMixedArity, prelude = TypeTheoryEnvironment["Prelude"]},
+			sequentialBindings[n_Integer?NonNegative] := Module[{successor = n + 1, product}, product = successor successor; product + successor];
+			nestedBindings[n_Integer?NonNegative] := With[{b = n + 2}, With[{c = b^2}, b + c]];
+			globalAssignment[n_Integer?NonNegative] := (saved = n; n + 1);
+			mixedArity[n_Integer?NonNegative] := n + 1;
+			mixedArity[n_Integer?NonNegative, k_Integer?NonNegative] := n k;
+			usesMixedArity[n_Integer?NonNegative] := Module[{m = n + 1}, mixedArity[m]];
+			With[{local = TypeTheoryFormalize[sequentialBindings, prelude], nested = TypeTheoryFormalize[nestedBindings, prelude]},
+				MatchQ[Last[local], _TypeTheoryDefinition] && MatchQ[Last[nested], _TypeTheoryDefinition] &&
+					MatchQ[Last[TypeTheoryFormalize[globalAssignment, prelude]], _TypeTheoryAxiom] &&
+					MatchQ[Last[TypeTheoryFormalize[usesMixedArity, prelude]],
+						TypeTheoryAxiom[usesMixedArity, __, "Annotation" -> KeyValuePattern[{"NotRead" -> "Call", "Message" -> _?(StringContainsQ["mixedArity"])}]]
+					] &&
+					With[{environment = TypeTheoryEnvironment[prelude, Join[local, nested]]},
+						First[NormalForm[TypeTheoryTerm[sequentialBindings[5], environment]]] === 42 &&
+							First[NormalForm[TypeTheoryTerm[nestedBindings[2], environment]]] === 20
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Compiler-local-bindings-translate-without-discarding-a-global-assignment"
+]
+
 (* two definitions by structural recursion on a list, f[{}] and f[{x_, rest___}], are a definition by the recursor of
    lists, which computes: the type of its empty case gives its result, its elements of any type where they can be *)
 VerificationTest[
