@@ -131,6 +131,61 @@ VerificationTest[
 	TestID -> "Fixed-arity-readings-select-rules-and-recognize-literal-default-forwarding"
 ]
 
+(* The cases must cover the common domain, which can include a lower bound shared by every branch. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{byPositiveTail, byPositiveDomain, byOneHole, rootDigit, integers = TypeTheoryEnvironment["Integers"]},
+			byPositiveTail[0] := 3;
+			byPositiveTail[n_Integer?Positive] := 2 n;
+			byPositiveDomain[1] := 1;
+			byPositiveDomain[n_Integer?Positive] := n + 4;
+			byOneHole[0] := 3;
+			byOneHole[n_Integer /; n >= 2] := n + 5;
+			rootDigit[n_Integer?NonNegative] := rootDigit[n, 10];
+			rootDigit[0, b_Integer] /; b >= 2 := 0;
+			rootDigit[n_Integer?Positive, b_Integer] /; b >= 2 := 1 + Mod[n - 1, b - 1];
+			With[{readings = Function[symbol, TypeTheoryFormalize[symbol, integers]] /@ {byPositiveTail, byPositiveDomain, rootDigit}},
+				AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] &&
+					MatchQ[Last[TypeTheoryFormalize[byOneHole, integers]], TypeTheoryAxiom[byOneHole, __,
+						"Annotation" -> KeyValuePattern["NotRead" -> "Definitions"]
+					]] &&
+					With[{environment = TypeTheoryEnvironment[integers, Catenate[readings]]},
+						{
+							First[NormalForm[TypeTheoryTerm[byPositiveTail[0], environment]]],
+							First[NormalForm[TypeTheoryTerm[byPositiveTail[3], environment]]],
+							First[NormalForm[TypeTheoryTerm[byPositiveDomain[1], environment]]],
+							First[NormalForm[TypeTheoryTerm[byPositiveDomain[3], environment]]],
+							First[NormalForm[TypeTheoryTerm[rootDigit[0, 10], environment]]],
+							First[NormalForm[TypeTheoryTerm[rootDigit[103, 10], environment]]]
+						} === {3, 6, 1, 7, 0, 4} && FailureQ[TypeTheoryType[TypeTheoryTerm[rootDigit[0, 1], environment]]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Guarded-clauses-can-cover-their-shared-lower-bounds"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{ceilingLogExample, numbers = TypeTheoryEnvironment["NumberTheory"]},
+			ceilingLogExample[n_Integer, b_Integer] /; n >= 1 && b >= 2 := With[{k = IntegerLength[n, b] - 1}, If[b^k === n, k, k + 1]];
+			With[{read = TypeTheoryFormalize[ceilingLogExample, numbers]},
+				MatchQ[read, {_TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+					{
+						First[NormalForm[TypeTheoryTerm[ceilingLogExample[1, 2], environment]]],
+						First[NormalForm[TypeTheoryTerm[ceilingLogExample[9, 2], environment]]]
+					} === {0, 4}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "IntegerLength-of-a-positive-integer-can-supply-a-natural-exponent"
+]
+
 (* two definitions by structural recursion on a list, f[{}] and f[{x_, rest___}], are a definition by the recursor of
    lists, which computes: the type of its empty case gives its result, its elements of any type where they can be *)
 VerificationTest[

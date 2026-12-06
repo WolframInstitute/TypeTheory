@@ -4152,38 +4152,42 @@ translatedDefinitions[_, _] := None
 
 listRecursionReason = notRead["Recursion", "Its definitions recur on a list, but other than f[{}] and f[{x_, rest___}] calling f on {rest}."]
 
-(* definitions whose arguments are bound alike, each but the last with a condition: If[condition, value, ...], the
-   last value where no condition holds, or, where the last has a condition too, the value otherwise of a catch-all
-   after them; the arguments are the last definition's, each definition's own names for them taken as theirs *)
+(* Definitions whose arguments are bound alike, each before the last with a condition, read as nested Ifs.
+   The last clause is either unguarded, followed by a catch-all, or covers the remaining shared domain. *)
 chainTranslation[definitions_List, otherwise_] := Catch[
 	With[{clauses = Map[clauseParts, Map[definitionInstructions, definitions]]},
-		If[ ! AllTrue[Most[clauses], guardedQ] || (guardedQ[Last[clauses]] && otherwise === None) ||
+		If[ ! AllTrue[Most[clauses], guardedQ] ||
 				Length[Union[Map[Function[clause, clause["Arity"]], clauses]]] != 1,
-			Throw[
-				notRead["Definitions", "Of its definitions each but the last needs a condition, the last too where no definition for any arguments follows, and all take the same number of arguments."],
-				untranslatable
-			]
+			Throw[notRead["Definitions", "Its definitions must take the same number of arguments and each before the last needs a condition."], untranslatable]
 		];
-		With[{binders = chainBinders[clauses]},
-			With[{guards = Map[Function[clause, guardCondition[clause, clauseLocals[clause, binders]]], Most[clauses]]},
-				Replace[
-					Reap[
-						Fold[
-							Function[{rest, entry}, Replace[entry, {clause_, body_, conditions_} :> With[{locals = clauseLocals[clause, binders]},
-								conditional[translatedCore[clause["Guard"], locals], translatedUnder[conditions, body, locals], rest]
-							]]],
-							Block[{$branchConditions = Join[$branchConditions, Map[negatedCondition, guards]]},
-								lastValue[Last[clauses], definitionBody[Last[definitions]], binders, otherwise]
+		With[{covered = guardedQ[Last[clauses]] && otherwise === None},
+			With[{binders = If[covered, coveredChainBinders[clauses], chainBinders[clauses]]},
+				Block[{$binderTypes = If[covered, Association[Map[Function[binder, binder["Symbol"] -> binder["Type"]], binders]], $binderTypes]},
+					With[{guards = Map[Function[clause, guardCondition[clause, clauseLocals[clause, binders]]], Most[clauses]]},
+						Replace[
+							Reap[
+								Fold[
+									Function[{rest, entry}, Replace[entry, {clause_, body_, conditions_} :> With[{locals = clauseLocals[clause, binders]},
+										conditional[translatedCore[clause["Guard"], locals], translatedUnder[conditions, body, locals], rest]
+									]]],
+									Block[{$branchConditions = Join[$branchConditions, Map[negatedCondition, guards]]},
+										With[{last = Last[clauses], body = definitionBody[Last[definitions]]}, If[
+											covered,
+											With[{locals = clauseLocals[last, binders]}, translatedUnder[{guardCondition[last, locals]}, body, locals]],
+											lastValue[last, body, binders, otherwise]
+										]]
+									],
+									Reverse[Transpose[{
+										Most[clauses],
+										Map[definitionBody, Most[definitions]],
+										Map[Function[position, Join[Map[negatedCondition, Take[guards, position - 1]], Take[guards, {position}]]], Range[Length[guards]]]
+									}]]
+								],
+								untranslatedCall
 							],
-							Reverse[Transpose[{
-								Most[clauses],
-								Map[definitionBody, Most[definitions]],
-								Map[Function[position, Join[Map[negatedCondition, Take[guards, position - 1]], Take[guards, {position}]]], Range[Length[guards]]]
-							}]]
-						],
-						untranslatedCall
-					],
-					{value_HoldComplete, calls_} :> {"Values", {functionOfBinders[binders][value]}, Catenate[calls]}
+							{value_HoldComplete, calls_} :> {"Values", {functionOfBinders[binders][value]}, Catenate[calls]}
+						]
+					]
 				]
 			]
 		]
@@ -4193,6 +4197,53 @@ chainTranslation[definitions_List, otherwise_] := Catch[
 ]
 
 guardedQ[clause_Association] := clause["Guard"] =!= None
+
+(* An exhaustive chain may end in a guarded clause. Use its common integer lower bounds as the domain and
+   check the disjunction of its guards there before making the last clause the default. *)
+coveredChainBinders::usage = "coveredChainBinders[clauses] reads the shared domain of a guarded chain when its clauses cover that domain."
+
+coveredChainBinders[clauses_List] := With[
+	{binders = chainBinders[Map[Function[clause, Append[clause, "Naturals" -> {}]], clauses]]},
+	With[{names = Lookup[binders, "Symbol"], integers = Map[MatchQ[HoldComplete[Integers]], Lookup[binders, "Type"]]},
+		With[{bounds = MapThread[Function[{position, integer}, If[integer, coveredPositionBound[clauses, position], None]], {Range[Length[names]], integers}]},
+			If[ ! AllTrue[Union @@ Lookup[clauses, "Naturals"], Function[position, IntegerQ[Extract[bounds, {position}]]]] ||
+				! conditionsCoverQ[
+					Map[Function[clause, guardCondition[clause, clauseLocals[clause, binders]]], clauses],
+					names,
+					Map[IntegerQ, bounds],
+					integers,
+					Replace[bounds, None -> 0, {1}]
+				],
+				Throw[notRead["Definitions", "Its guarded clauses do not cover the shared argument types."], untranslatable]
+			];
+			MapThread[Function[{binder, bound}, Replace[bound, {
+				None -> binder,
+				0 :> Append[binder, "Type" -> HoldComplete[NonNegativeIntegers]],
+				k_Integer?Positive :> Replace[binder["Symbol"], name : HoldComplete[symbol_] :> Append[binder, {
+					"Type" -> subtypeOf[name, {HoldComplete[symbol >= k]}],
+					"Element" -> elementOf[name]
+				}]]
+			}]], {binders, bounds}]
+		]
+	]
+]
+
+coveredPositionBound::usage = "coveredPositionBound[clauses, position] gives the strongest nonnegative lower bound shared by all clauses."
+
+coveredPositionBound[clauses_List, position_Integer] := With[
+	{bounds = Map[Function[clause, With[{local = clause["Locals"][position]},
+		Max[Join[
+			{If[MemberQ[clause["Naturals"], position], 0, -Infinity]},
+			Cases[Map[clauseLowerBound, conjuncts[clause["Guard"]]], {name_String, k_Integer} /; name === local :> k]
+		]]
+	]], clauses]},
+	Replace[Min[bounds], {k_Integer?NonNegative :> k, _ -> None}]
+]
+
+clauseLowerBound::usage = "clauseLowerBound[test] reads a lower bound from a guard or a literal match."
+
+clauseLowerBound[coreForm["Call"]["System`Equal", {coreForm["Local"][local_String], coreForm["Constant"][k_Integer]}]] := {local, k}
+clauseLowerBound[test_] := lowerBound[test]
 
 (* the last definition's value, under its condition where a catch-all's value follows it *)
 lastValue[clause_, body_, binders_, otherwise_] := With[{locals = clauseLocals[clause, binders]},
@@ -4436,6 +4487,8 @@ positiveTermQ[HoldComplete[Power[base_, exponent_]]] :=
 positiveTermQ[HoldComplete[Times[factors__]]] := AllTrue[heldParts[HoldComplete[factors]], positiveTermQ]
 positiveTermQ[HoldComplete[Plus[terms__]]] := FreeQ[HoldComplete[terms], $subtractedPart, {1}] && AnyTrue[heldParts[HoldComplete[terms]], positiveTermQ]
 positiveTermQ[HoldComplete[_Factorial]] := True
+positiveTermQ[HoldComplete[IntegerLength[number_, base_]]] :=
+	MemberQ[$countingConstants, HoldComplete[IntegerLength]] && positiveTermQ[HoldComplete[number]] && knownAtLeastQ[HoldComplete[base], HoldComplete[2]]
 positiveTermQ[held_HoldComplete] := boundedAtLeastQ[held, HoldComplete[1]]
 
 (* a bound and what it says of a difference read in the integers: x - k >= c says x >= k + c, and x - y >= c for
