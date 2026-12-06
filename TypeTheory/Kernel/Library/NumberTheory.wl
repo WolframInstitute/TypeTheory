@@ -22,6 +22,8 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                "integerPowerMod" of an integer base and modulus
 	Units           "multiplicativeOrder" and "modularInverse" of an integer coprime to a positive modulus, by a
 	                bounded search for the first exponent or residue that gives the identity modulo that modulus
+	Congruences     "chineseRemainder" of residue-modulus pairs, the least natural number satisfying every congruence,
+	                or "none" for an empty list, a zero modulus, or incompatible congruences
 	Binomial        Binomial[n, k] of natural numbers, by Pascal's rule, its rules "binomialZero",
 	                "binomialZeroSuccessor" and "binomialPascal" holding by computation; "binomialVanishes" above n,
 	                "binomialDiagonal", "binomialOne" and "binomialAbsorption", (k + 1) C(n + 1, k + 1) == (n + 1) C(n, k)
@@ -36,6 +38,7 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                1 <= b \[Implies] GCD[a, b] == GCD[b, Mod[a, b]]; "gcdDividesFirst" and "gcdDividesSecond", it
 	                divides a and b, and "gcdGreatest", every common divisor of a and b divides it; "integerGCD" takes
 	                the greatest common divisor of the absolute values
+	ExtendedGCD     of two integers, the greatest common divisor and the pair of its Bézout coefficients by Euclid's algorithm
 	LCM             LCM[a, b] of natural numbers, Quotient[a b, GCD[a, b]]: Wolfram's value at every pair, 0 where a or b
 	                is 0, and at 0, 0 by "quotientZero"
 	EulerPhi        EulerPhi[n] of a natural number, the number of 1 <= d <= n with GCD[d, n] == 1, by recursion on the
@@ -922,6 +925,33 @@ $numberTheoryDeclarations = {
 		Function[{Typed[a, Integers], Typed[b, Integers]}, GCD["integerAbsoluteNatural"[a], "integerAbsoluteNatural"[b]]],
 		Integers -> Integers -> NonNegativeIntegers
 	]],
+	(* In Euclid's step the coefficients for [b, a mod b] become [v, u - v floor(a/b)] for [a, b]. *)
+	TypeTheoryDefinition["gcdCoefficientsWithin", Typed[
+		Function[{Typed[fuel, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> CartesianProductType[Integers, Integers]],
+			Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "pair"[1, 0]],
+			Function[
+				{Typed[j, NonNegativeIntegers], Typed[previous, NonNegativeIntegers -> NonNegativeIntegers -> CartesianProductType[Integers, Integers]]},
+				Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, If[b == 0, "pair"[If[a == 0, 0, 1], 0],
+					With[{coefficients = previous[b, Mod[a, b]]}, "pair"[
+						coefficients[[2]],
+						coefficients[[1]] - coefficients[[2]] "integerOfNatural"[Quotient[a, b]]
+					]]
+				]]
+			],
+			fuel
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> CartesianProductType[Integers, Integers]
+	]],
+	TypeTheoryDefinition[ExtendedGCD, Typed[
+		Function[{Typed[x, Integers], Typed[y, Integers]}, With[{a = "integerAbsoluteNatural"[x], b = "integerAbsoluteNatural"[y]},
+			With[{coefficients = "gcdCoefficientsWithin"[b + 1, a, b]}, "pair"[
+				GCD[a, b],
+				"pair"[If[x < 0, -coefficients[[1]], coefficients[[1]]], If[y < 0, -coefficients[[2]], coefficients[[2]]]]
+			]]
+		]],
+		Integers -> Integers -> CartesianProductType[NonNegativeIntegers, CartesianProductType[Integers, Integers]]
+	]],
 	TypeTheoryDefinition["integerPrime", Typed[
 		Function[{Typed[x, Integers]}, PrimeQ["integerAbsoluteNatural"[x]]],
 		Integers -> TypeUniverse[0]
@@ -955,6 +985,45 @@ $numberTheoryDeclarations = {
 			"firstNaturalFrom"[Function[{Typed[k, NonNegativeIntegers]}, Decide["integerMod"[a "integerOfNatural"[k], modulus] == "integerMod"["integerOfNatural"[1], modulus]]], m, 0]
 		]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* Extend the least residue a modulo m by the congruence with residue b modulo n. Their difference must be
+	   divisible by gcd(m, n). On that branch, the inverse of m/g modulo n/g gives the least step to add to a. *)
+	TypeTheoryDefinition["mergeCongruenceResidue", Typed[
+		Function[{Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[b, Integers], Typed[n, NonNegativeIntegers]},
+			With[{g = GCD[m, n], difference = b - "integerOfNatural"[a]}, If[
+				m > 0 && n > 0 && "integerDivisible"[difference, "integerOfNatural"[g]],
+				With[{period = Quotient[n, g], reduced = "integerQuotient"[difference, "integerOfNatural"[g]]},
+					With[{inverse = "modularInverse"["integerOfNatural"[Quotient[m, g]], period]},
+						With[{step = "integerMod"[reduced "integerOfNatural"[inverse], "integerOfNatural"[period]]},
+							"some"["pair"[a + m "integerNormalPair"[step][[1]], m period]]
+						]
+					]
+				],
+				"none"
+			]]
+		],
+		NonNegativeIntegers -> NonNegativeIntegers -> Integers -> NonNegativeIntegers -> Option[CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]]
+	]],
+	TypeTheoryDefinition["chineseRemainder", Typed[
+		With[{ruleType = CartesianProductType[Integers, NonNegativeIntegers], residueType = CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]},
+			Function[{Typed[rules, {ruleType}]}, If[Length[rules] == 0, "none", InductiveRecursor[Option][
+				Function[{Typed[candidate, Option[residueType]]}, Option[NonNegativeIntegers]],
+				"none",
+				Function[{Typed[residue, residueType]}, "some"[residue[[1]]]],
+				InductiveRecursor[List][
+					Function[{Typed[rest, {ruleType}]}, Option[residueType]],
+					"some"["pair"[0, 1]],
+					Function[{Typed[rule, ruleType], Typed[rest, {ruleType}], Typed[previous, Option[residueType]]}, InductiveRecursor[Option][
+						Function[{Typed[candidate, Option[residueType]]}, Option[residueType]],
+						"none",
+						Function[{Typed[residue, residueType]}, "mergeCongruenceResidue"[residue[[1]], residue[[2]], rule[[1]], rule[[2]]]],
+						previous
+					]],
+					rules
+				]
+			]]]
+		],
+		{CartesianProductType[Integers, NonNegativeIntegers]} -> Option[NonNegativeIntegers]
 	]],
 	numberTheoryTheorem["gcdFuelAgree",
 		ForAll[{Typed[k, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]},

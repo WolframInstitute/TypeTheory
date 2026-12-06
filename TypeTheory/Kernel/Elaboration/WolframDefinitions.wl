@@ -4659,6 +4659,30 @@ translatedCore[coreForm["Constant"][text_String], _] := With[{literal = ToString
 translatedCore[coreForm["Level"][_, core_], locals_] := translatedCore[core, locals]
 (* TypeHint[e, type] is e, as it evaluates: its type is the compiler's, which says how e is stored, not what it is *)
 translatedCore[coreForm["Call"]["System`TypeHint", {expression_, _}], locals_] := translatedCore[expression, locals]
+(* ExtendedGCD's nested pair can be read by its structural projections. *)
+translatedCore[coreForm["Call"]["System`Part", {value_, index_, rest___}], locals_] /;
+	extendedGCDSourceQ[value, locals] && MatchQ[Map[levelStripped, {index, rest}],
+		{coreForm["Constant"][1 | 2]} | {coreForm["Constant"][2], coreForm["Constant"][1 | 2]}
+	] := Fold[
+		Function[{part, operation}, Replace[{part, levelStripped[operation]},
+			{HoldComplete[term_], coreForm["Constant"][position_]} :> HoldComplete[term[[position]]]
+		]],
+		translatedCore[value, locals],
+		{index, rest}
+	]
+
+extendedGCDSourceQ::usage = "extendedGCDSourceQ[core, locals] tests whether a structural projection starts at an ExtendedGCD pair."
+
+extendedGCDSourceQ[coreForm["Call"]["System`ExtendedGCD", {_, _}], _] := True
+extendedGCDSourceQ[coreForm["Call"]["System`Part", {term_, index_}], locals_] /;
+	MatchQ[levelStripped[index], coreForm["Constant"][2]] := extendedGCDSourceQ[term, locals]
+extendedGCDSourceQ[coreForm["Local"][local_String], locals_] := MatchQ[
+	Lookup[locals, local, None],
+	HoldComplete[ExtendedGCD[_, _] | Part[ExtendedGCD[_, _], 2]]
+]
+extendedGCDSourceQ[(coreForm["Level"][_, body_] | coreForm["Evaluated"][body_]), locals_] := extendedGCDSourceQ[body, locals]
+extendedGCDSourceQ[_, _] := False
+
 translatedCore[coreForm["Call"][callee : "System`MultiplicativeOrder" | "System`ModularInverse", {a_, m_}], locals_] := Replace[
 	{translatedCore[a, locals], translatedCore[m, locals]},
 	{first : HoldComplete[base_], second : HoldComplete[modulus_]} :> With[

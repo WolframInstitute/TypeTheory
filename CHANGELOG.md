@@ -11,6 +11,7 @@ Versions 0.65.1 to 0.85.0.
 
 ### Added
 
+- **`"NumberTheory"` defines the extended greatest common divisor and Chinese remainder solutions (0.86.0).** `ExtendedGCD` finds the Bézout coefficients by Euclid's algorithm. The formalizer reads the result's components by projecting the nested pair. `"chineseRemainder"` combines compatible congruences and returns the least nonnegative solution as an option.
 - **`TypeTheoryFormalize` reads exhaustive guarded clauses (0.86.0).** It uses common integer lower bounds as the domain and checks whether the clauses cover it. The digit count of a positive integer in a base of at least 2 is positive, so subtracting one can give a natural exponent.
 - **`"NumberTheory"` reads square representations, modular units and integer primality (0.86.0).** `SquaresR` counts signed ordered representations by dimension. Integer `PrimeQ` and `GCD` use absolute values. The formalizer reads `MultiplicativeOrder` and `ModularInverse` when a positive modulus and coprimality are known.
 - **`TypeTheoryFormalize` reads integer switches and products over prime indices (0.86.0).** Integer cases with a final catch-all become nested `If` expressions in case order. `Times @@ Prime[Range[PrimePi[n]]]` and its mapped form compute the product of the primes up to a natural number, including the empty product.

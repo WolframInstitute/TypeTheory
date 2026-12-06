@@ -109,6 +109,60 @@ VerificationTest[
 	TestID -> "Square-counts-and-guarded-order-and-inverse-calls-read"
 ]
 
+VerificationTest[
+	AllTrue[{{0, 0}, {0, 5}, {-5, 0}, {5, 5}, {5, -5}, {3, 5}, {5, 3}, {21, 14}, {-21, 14}, {14, -21}},
+		Function[inputs, With[{x = First[inputs], y = Last[inputs], output = ExtendedGCD @@ inputs},
+			With[{divisor = First[output], left = First[Last[output]], right = Last[Last[output]]},
+				decidedValue[ExtendedGCD[x, y][[1]] == divisor && ExtendedGCD[x, y][[2]][[1]] == Typed[left, Integers] &&
+					ExtendedGCD[x, y][[2]][[2]] == Typed[right, Integers]]
+			]
+		]]
+	],
+	True,
+	TestID -> "ExtendedGCD-matches-Wolfram-on-signed-and-zero-arguments"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{firstCoefficient, secondCoefficient, coefficientFromPair},
+			firstCoefficient[x_Integer, y_Integer] := ExtendedGCD[x, y][[2, 1]];
+			secondCoefficient[x_Integer, y_Integer] := With[{extended = ExtendedGCD[x, y]}, extended[[2, 2]]];
+			coefficientFromPair[x_Integer, y_Integer] := With[{coefficients = ExtendedGCD[x, y][[2]]}, coefficients[[1]]];
+			With[{readings = Function[symbol, TypeTheoryFormalize[symbol, numbers]] /@ {firstCoefficient, secondCoefficient, coefficientFromPair}},
+				AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] && With[{environment = TypeTheoryEnvironment[numbers, Catenate[readings]]},
+					First[NormalForm[TypeTheoryTerm[Decide[
+						firstCoefficient[3, 5] == Typed[2, Integers] && secondCoefficient[3, 5] == Typed[-1, Integers] &&
+							coefficientFromPair[3, 5] == firstCoefficient[3, 5]
+					], environment]]] === "true"
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "ExtendedGCD-subexpressions-read-as-pair-projections"
+]
+
+VerificationTest[
+	Map[First, {
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 3], "pair"[3, 5], "pair"[5, 7]}], numbers]],
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 4], "pair"[4, 6]}], numbers]],
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 4], "pair"[3, 6]}], numbers]],
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[-1, 5], "pair"[3, 7]}], numbers]],
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{}], numbers]],
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 0]}], numbers]]
+	}],
+	Map[First, {
+		NormalForm[TypeTheoryTerm["some"[68], numbers]],
+		NormalForm[TypeTheoryTerm["some"[10], numbers]],
+		NormalForm[TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]], numbers]],
+		NormalForm[TypeTheoryTerm["some"[24], numbers]],
+		NormalForm[TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]], numbers]],
+		NormalForm[TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]], numbers]]
+	}],
+	TestID -> "Chinese-remainders-handle-signed-residues-and-noncoprime-moduli"
+]
+
 (* a proof that does not prove its statement is refused, and so is a decision of a false instance *)
 VerificationTest[
 	{
