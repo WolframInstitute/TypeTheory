@@ -1,0 +1,28 @@
+% SZS output start Proof for input
+tff(proof_witness_2,type,sk2:$int).
+tff(proof_witness_3,type,sk3:$int).
+tff(f6, axiom, (! [X0:$int] : (~ ($less(X0,0)) => (! [X1:$int] : (~ ($less(X1,0)) => divisible(X0,gCD(X0,X1)))))), file('input', gcdDividesFirst)).
+tff(c11, plain, (! [X0:$int,X1:$int] : ($less(X0,0) | ($less(X1,0) | divisible(X0,gCD(X0,X1))))), inference(cnf_transformation, [status(thm)], [f6])).
+tff(f2, axiom, (! [X0:$int] : (~ ($less(X0,0)) => (primeQ(X0) <=> (~ ($less(X0,2)) & (! [X1:$int] : (~ ($less(X1,0)) => (divisible(X0,X1) => (X1 = 1 | X1 = X0)))))))), file('input', definition_primeQ)).
+tff(c3, plain, (! [X0:$int,X1:$int] : ($less(X0,0) | (~ (primeQ(X0)) | ($less(X1,0) | (~ (divisible(X0,X1)) | (X1 = 1 | X1 = X0)))))), inference(cnf_transformation, [status(thm)], [f2])).
+tff(f18, conjecture, (! [X0:$int] : (~ ($less(X0,0)) => (! [X1:$int] : (~ ($less(X1,0)) => (primeQ(X0) => (gCD(X0,X1) = 1 | divisible(X1,X0))))))), file('input', conjecture)).
+tff(f18_neg, negated_conjecture, ~ ((! [X0:$int] : (~ ($less(X0,0)) => (! [X1:$int] : (~ ($less(X1,0)) => (primeQ(X0) => (gCD(X0,X1) = 1 | divisible(X1,X0)))))))), inference(negated_conjecture, [status(cth)], [f18])).
+tff(f18_sk, plain, (~ ($less(sk2,0)) & (~ ($less(sk3,0)) & (primeQ(sk2) & (gCD(sk2,sk3) != 1 & ~ (divisible(sk3,sk2)))))), inference(skolemisation, [status(esa), new_symbols(skolem, [sk2,sk3]), bind(X0,sk2), bind(X1,sk3)], [f18_neg])).
+tff(c30, plain, primeQ(sk2), inference(cnf_transformation, [status(esa)], [f18_sk])).
+tff(p73, plain, (! [X0:$int] : ($less(sk2,0) | ($less(X0,0) | (~ (divisible(sk2,X0)) | (X0 = 1 | X0 = sk2))))), inference(resolution, [status(thm)], [c3, c30])).
+tff(p95, plain, (! [X0:$int] : ($less(sk2,0) | ($less(X0,0) | ($less(gCD(sk2,X0),0) | (gCD(sk2,X0) = 1 | gCD(sk2,X0) = sk2))))), inference(resolution, [status(thm)], [c11, p73])).
+tff(f1, axiom, (! [X0:$int,X1:$int] : ~ ($less(gCD(X0,X1),0))), file('input', range_gCD)).
+tff(c1, plain, (! [X0:$int,X1:$int] : ~ ($less(gCD(X0,X1),0))), inference(cnf_transformation, [status(thm)], [f1])).
+tff(p105, plain, (! [X0:$int] : ($less(sk2,0) | ($less(X0,0) | (gCD(sk2,X0) = 1 | gCD(sk2,X0) = sk2)))), inference(resolution, [status(thm)], [p95, c1])).
+tff(f7, axiom, (! [X0:$int] : (~ ($less(X0,0)) => (! [X1:$int] : (~ ($less(X1,0)) => divisible(X1,gCD(X0,X1)))))), file('input', gcdDividesSecond)).
+tff(c12, plain, (! [X0:$int,X1:$int] : ($less(X0,0) | ($less(X1,0) | divisible(X1,gCD(X0,X1))))), inference(cnf_transformation, [status(thm)], [f7])).
+tff(p110, plain, (! [X0:$int] : ($less(sk2,0) | ($less(X0,0) | (gCD(sk2,X0) = 1 | divisible(X0,sk2))))), inference(superposition, [status(thm)], [p105, c12])).
+tff(c32, plain, ~ (divisible(sk3,sk2)), inference(cnf_transformation, [status(esa)], [f18_sk])).
+tff(p126, plain, ($less(sk2,0) | ($less(sk3,0) | gCD(sk2,sk3) = 1)), inference(resolution, [status(thm)], [p110, c32])).
+tff(c31, plain, gCD(sk2,sk3) != 1, inference(cnf_transformation, [status(esa)], [f18_sk])).
+tff(p129, plain, ($less(sk2,0) | $less(sk3,0)), inference(resolution, [status(thm)], [p126, c31])).
+tff(c29, plain, ~ ($less(sk3,0)), inference(cnf_transformation, [status(esa)], [f18_sk])).
+tff(p136, plain, $less(sk2,0), inference(resolution, [status(thm)], [p129, c29])).
+tff(c28, plain, ~ ($less(sk2,0)), inference(cnf_transformation, [status(esa)], [f18_sk])).
+tff(p137, plain, $false, inference(resolution, [status(thm)], [p136, c28])).
+% SZS output end Proof for input

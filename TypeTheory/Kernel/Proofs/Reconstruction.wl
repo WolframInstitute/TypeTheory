@@ -102,30 +102,35 @@ adds itself is proved by the tableau alone."
 
 
 derivationStepProof[environment_, table_Association, formula_, parents_List] := catchKernelFailure[Module[
-	{read, parentClauses, substitution, instances},
+	{read, parentClauses, items, target, attempt},
 	read = readClause[table, formula];
 	parentClauses = MapIndexed[Function[{parent, position}, renamedApart[wordClause[First[parent]], First[position]]], parents];
-	substitution = assignedSubstitution[
-		Catenate[MapIndexed[Function[{clause, position}, {First[position], #} & /@ Last[clause]], parentClauses]],
-		Last[wordClause[formula]] /. {"Variable", variable_String} :> {"Frozen", variable}
-	];
-	If[ substitution === None,
-		None,
-		instances = MapThread[
-			parentInstance[
-				environment,
-				<|"Table" -> table, "Sorts" -> Association[Rule @@@ First[read]], "Variables" -> First[read], "Open" -> Association[Rule @@@ Catenate[First /@ parentClauses]]|>,
-				#1,
-				#2,
-				substitution
-			] &,
-			{parents, parentClauses}
-		];
-		Replace[
-			clauseEntailment[instances, readProposition[environment, #] & /@ Last[read]],
-			{None -> None, proof_ :> closedClauseProof[environment, read, proof]}
+	items = Catenate[MapIndexed[Function[{clause, position}, {First[position], #} & /@ Last[clause]], parentClauses]];
+	target = Last[wordClause[formula]] /. {"Variable", variable_String} :> {"Frozen", variable};
+	attempt = Function[useSuperposition, With[{substitution = assignedSubstitution[items, target, useSuperposition]},
+		If[ substitution === None,
+			None,
+			With[
+				{
+					instances = MapThread[
+						parentInstance[
+							environment,
+							<|"Table" -> table, "Sorts" -> Association[Rule @@@ First[read]], "Variables" -> First[read], "Open" -> Association[Rule @@@ Catenate[First /@ parentClauses]]|>,
+							#1,
+							#2,
+							substitution
+						] &,
+						{parents, parentClauses}
+					]
+				},
+				Replace[
+					clauseEntailment[instances, readProposition[environment, #] & /@ Last[read]],
+					{None -> None, proof_ :> closedClauseProof[environment, read, proof]}
+				]
+			]
 		]
-	]
+	]];
+	Replace[attempt[False], None :> attempt[True]]
 ]]
 
 (* {variables, literals} of a clause in the prover's words: {variable, type} for each variable it quantifies *)
@@ -462,7 +467,7 @@ formulaRefutation[formulas_List, instances_Association] := tableauRefutation[{},
 
 tableauRefutation[_, {}, _] := None
 tableauRefutation[facts_List, formulas_List, instances_] := With[
-	{index = First[Ordering[formulaRank[formulaShape[First[#]]] & /@ formulas, 1]]},
+	{index = First[Ordering[formulaRank[formulaShape[First[#]], instances] & /@ formulas, 1]]},
 	tableauStep[facts, First[Take[formulas, {index}]], Drop[formulas, {index}], instances]
 ]
 
@@ -484,11 +489,15 @@ formulaShape[application[constantReference[HoldComplete[Not], _], inner_]] := Re
 }]
 formulaShape[_] := {"Literal"}
 
-formulaRank[{"False" | "True" | "NotTrue" | "Literal", ___}] := 0
-formulaRank[{"And" | "NotOr" | "NotNot" | "NotImplies" | "Equivalent", ___}] := 1
-formulaRank[{"Exists" | "NotForAll", ___}] := 2
-formulaRank[{"ForAll" | "NotExists", ___}] := 3
-formulaRank[_] := 4
+(* universals and negated existentials with ready instance terms run before branching so clauses are not duplicated;
+   those with no ready terms yet wait until after branching exposes any nested witness they depend on *)
+formulaRank[{"False" | "True" | "NotTrue" | "Literal", ___}, _] := 0
+formulaRank[{"And" | "NotOr" | "NotNot" | "NotImplies" | "Equivalent", ___}, _] := 1
+formulaRank[{"Exists" | "NotForAll", ___}, _] := 2
+formulaRank[{"ForAll", binder_, _, _}, instances_] := If[instanceTerms[instances, binder] === {}, 5, 3]
+formulaRank[{"NotExists", _, _, lambdaAbstraction[binder_, _, _, _]}, instances_] := If[instanceTerms[instances, binder] === {}, 5, 3]
+formulaRank[{"ForAll" | "NotExists", ___}, _] := 5
+formulaRank[_, _] := 4
 
 tableauStep[facts_, {proposition_, proof_}, rest_, instances_] := With[{continue = tableauRefutation[facts, Join[#, rest], instances] &},
 	Replace[formulaShape[proposition], {
@@ -771,20 +780,51 @@ binderDomains[_, _] := {}
 
 
 (* a substitution under which each {k, literal} of the parents is a literal of the conclusion or the complement of a
-   literal of another parent, found by unification, the first that the search meets, or None; a literal that unifies
+   literal of another parent (or, when useSuperposition is True, becomes one after rewriting a subterm along a positive
+   equality of another parent), found by unification, the first that the search meets, or None; a literal that unifies
    with none under any substitution, as 1 < 0 that a normalization drops, is left to the case analysis *)
-assignedSubstitution[items_List, conclusion_List] :=
-	assignedSubstitution[Select[items, literalCandidates[#, items, conclusion, <||>] =!= {} &], items, conclusion, <||>]
-assignedSubstitution[{}, _, _, substitution_] := substitution
-assignedSubstitution[{item_, rest___}, items_, conclusion_, substitution_] := FirstCase[
-	literalCandidates[item, items, conclusion, substitution],
-	candidate_Association :> With[{found = assignedSubstitution[{rest}, items, conclusion, candidate]}, found /; found =!= None],
+assignedSubstitution[items_List, conclusion_List] := assignedSubstitution[items, conclusion, False]
+assignedSubstitution[items_List, conclusion_List, useSuperposition : True | False] :=
+	assignedSubstitution[Select[items, literalCandidates[#, items, conclusion, <||>, useSuperposition] =!= {} &], items, conclusion, <||>, useSuperposition]
+assignedSubstitution[{}, _, _, substitution_, _] := substitution
+assignedSubstitution[{item_, rest___}, items_, conclusion_, substitution_, useSuperposition_] := FirstCase[
+	literalCandidates[item, items, conclusion, substitution, useSuperposition],
+	candidate_Association :> With[{found = assignedSubstitution[{rest}, items, conclusion, candidate, useSuperposition]}, found /; found =!= None],
 	None
 ]
 
-literalCandidates[{k_, literal_}, items_, conclusion_, substitution_] := Join[
+literalCandidates[{k_, literal_}, items_, conclusion_, substitution_, useSuperposition_] := DeleteDuplicates[Join[
 	Catenate[literalUnifiers[literal, #, substitution] & /@ conclusion],
-	Catenate[literalUnifiers[literal, complementLiteral[Last[#]], substitution] & /@ Select[items, First[#] =!= k &]]
+	Catenate[literalUnifiers[literal, complementLiteral[Last[#]], substitution] & /@ Select[items, First[#] =!= k &]],
+	If[useSuperposition, superpositionCandidates[{k, literal}, items, conclusion, substitution], {}]
+]]
+
+superpositionCandidates[{k_, literal_}, items_, conclusion_, substitution_] := With[
+	{
+		equalities = Cases[items, {j_, {"Equal", a_, b_}} /; j =!= k :> {j, a, b}],
+		positions = Position[literal, {"Apply", _, _} | {"Integer", _}]
+	},
+	Catenate[Function[eq, Replace[eq, {j_, a_, b_} :> With[
+		{targets = Join[conclusion, complementLiteral[Last[#]] & /@ Select[items, First[#] =!= k && First[#] =!= j &]]},
+		Catenate[Function[position,
+			With[{subterm = Extract[literal, position]},
+				Join[
+					superpositionDirection[literal, position, subterm, a, b, targets, substitution],
+					superpositionDirection[literal, position, subterm, b, a, targets, substitution]
+				]
+			]
+		] /@ positions]
+	]]] /@ equalities]
+]
+
+superpositionDirection[literal_, position_, subterm_, from_, to_, targets_, substitution_] := Replace[
+	wordUnifier[subterm, from, substitution],
+	{
+		None -> {},
+		unified_Association :> With[{rewritten = ReplacePart[literal, position -> to]},
+			Catenate[literalUnifiers[rewritten, #, unified] & /@ targets]
+		]
+	}
 ]
 
 literalUnifiers[literal_, target_, substitution_] :=
@@ -904,12 +944,101 @@ clauseCases[{first_, rest__}, proof_, branch_] := With[{left = freshFreeVariable
 literalConflict[{constantReference[HoldComplete[False], _], proof_}, _] := proof
 literalConflict[{literal : application[constantReference[HoldComplete[Not], _], proposition_], proof_}, facts_List] := Replace[
 	FirstCase[facts, {fact_, factProof_} /; fact === proposition :> application[proof, factProof], None],
-	None :> arithmeticConflict[{literal, proof}, facts]
+	None :> Replace[arithmeticConflict[{literal, proof}, facts], None :> equalityConflict[{literal, proof}, facts]]
 ]
 literalConflict[{literal_, proof_}, facts_List] := Replace[
 	FirstCase[facts, {application[constantReference[HoldComplete[Not], _], fact_], factProof_} /; fact === literal :> application[factProof, proof], None],
-	None :> arithmeticConflict[{literal, proof}, facts]
+	None :> Replace[arithmeticConflict[{literal, proof}, facts], None :> equalityConflict[{literal, proof}, facts]]
 ]
+
+(* a contradiction from a positive equality a == b and two facts P[a] and Not[P[b]], proved by equalitySubstitution *)
+equalityConflict[{application[constantReference[HoldComplete[Not], _], application[application[application[constantReference[HoldComplete[Equal], levels_], type_], a_], a_]], proof_}, _] :=
+	application[proof, makeApplication[constantReference[HoldComplete["equalityReflexivity"], levels], {type, a}]]
+equalityConflict[{application[constantReference[HoldComplete[Not], _], proposition_], proof_}, facts_List] :=
+	FirstCase[
+		facts,
+		{application[application[application[constantReference[HoldComplete[Equal], levels_], type_], a_], b_], eqProof_} :> With[
+			{found = FirstCase[
+				facts,
+				{other_, otherProof_} :> With[
+					{step = equalitySubstitutionContradiction[levels, type, a, b, eqProof, other, otherProof, proposition, proof]},
+					step /; step =!= None
+				],
+				None
+			]},
+			found /; found =!= None
+		],
+		None
+	]
+equalityConflict[{literal : application[application[application[constantReference[HoldComplete[Equal], levels_], type_], a_], b_], proof_}, facts_List] := Replace[
+	equalityFactConflict[levels, type, a, b, proof, facts],
+	None :> Replace[
+		equalityFactConflict[levels, type, b, a, equalitySymmetryProof[levels, type, a, b, proof], facts],
+		None :> positiveEqualityConflict[{literal, proof}, facts]
+	]
+]
+equalityConflict[fact_, facts_List] := positiveEqualityConflict[fact, facts]
+
+positiveEqualityConflict[{literal_, proof_}, facts_List] := FirstCase[
+	facts,
+	{application[application[application[constantReference[HoldComplete[Equal], levels_], type_], a_], b_], eqProof_} :> With[
+		{found = FirstCase[
+			facts,
+			{application[constantReference[HoldComplete[Not], _], target_], targetProof_} :> With[
+				{step = equalitySubstitutionContradiction[levels, type, a, b, eqProof, literal, proof, target, targetProof]},
+				step /; step =!= None
+			],
+			None
+		]},
+		found /; found =!= None
+	],
+	None
+]
+
+equalityFactConflict[levels_, type_, a_, b_, eqProof_, facts_List] := FirstCase[
+	facts,
+	{application[constantReference[HoldComplete[Not], _], target_], targetProof_} :> With[
+		{found = FirstCase[
+			facts,
+			{other_, otherProof_} :> With[
+				{step = equalitySubstitutionContradiction[levels, type, a, b, eqProof, other, otherProof, target, targetProof]},
+				step /; step =!= None
+			],
+			None
+		]},
+		found /; found =!= None
+	],
+	None
+]
+
+equalitySubstitutionContradiction[levels_, type_, a_, b_, eqProof_, source_, sourceProof_, target_, targetProof_] :=
+	If[ source === target || a === b || looseBoundRange[source] > 0 || looseBoundRange[target] > 0 || looseBoundRange[a] > 0 || looseBoundRange[b] > 0,
+		None,
+		With[{body = equalityMotiveBody[source, target, a, b, 0]},
+			If[ body === None || ! boundVariableOccursQ[body, 0],
+				None,
+				application[
+					targetProof,
+					makeApplication[constantReference[HoldComplete["equalitySubstitution"], levels], {
+						type,
+						Construct[lambdaAbstraction, HoldComplete["x"], type, body, "Explicit"],
+						a,
+						b,
+						eqProof,
+						sourceProof
+					}]
+				]
+			]
+		]
+	]
+
+equalityMotiveBody[term_, term_, _, _, _] := term
+equalityMotiveBody[a_, b_, a_, b_, depth_] := boundVariable[depth]
+equalityMotiveBody[application[f1_, x1_], application[f2_, x2_], a_, b_, depth_] := With[
+	{f = equalityMotiveBody[f1, f2, a, b, depth], x = equalityMotiveBody[x1, x2, a, b, depth]},
+	If[f === None || x === None, None, Construct[application, f, x]]
+]
+equalityMotiveBody[_, _, _, _, _] := None
 
 (* a comparison or equation of ℕ false alone, 1 < 0 or x < 0, or two that contradict each other however each side is
    normalized: their sum, or the combination of an equation and its negation *)

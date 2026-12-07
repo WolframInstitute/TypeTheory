@@ -1,0 +1,48 @@
+% SZS output start Proof for input
+tff(proof_witness_4,type,sk4:$int).
+tff(proof_witness_5,type,sk5:$int).
+tff(f134, axiom, (! [X0:$int] : ~ ($less($product(X0,X0),0))), file('input', integerSquareNonnegative)).
+tff(c151, plain, (! [X0:$int] : ~ ($less($product(X0,X0),0))), inference(cnf_transformation, [status(thm)], [f134])).
+tff(p7199, plain, ~ ($less($product(sk5,sk5),0)), inference(resolution, [status(thm)], [c151])).
+tff(sct17, plain, ~ ($less($product(sk5,sk5),0)), inference(avatar_contradiction_clause, [status(thm)], [p7199])).
+tff(f258, conjecture, (! [X0:$int] : (~ ($less(X0,0)) => (! [X1:$int] : (~ ($less(X1,0)) => (primeQ(X0) => (divisible($product($product(X1,X1),X1),X0) => divisible(X1,X0))))))), file('input', primeDividesCube)).
+tff(f258_neg, negated_conjecture, ~ ((! [X0:$int] : (~ ($less(X0,0)) => (! [X1:$int] : (~ ($less(X1,0)) => (primeQ(X0) => (divisible($product($product(X1,X1),X1),X0) => divisible(X1,X0)))))))), inference(negated_conjecture, [status(cth)], [f258])).
+tff(f258_sk, plain, (~ ($less(sk4,0)) & (~ ($less(sk5,0)) & (primeQ(sk4) & (divisible($product($product(sk5,sk5),sk5),sk4) & ~ (divisible(sk5,sk4)))))), inference(skolemisation, [status(esa), new_symbols(skolem, [sk4,sk5]), bind(X0,sk4), bind(X1,sk5)], [f258_neg])).
+tff(c317, plain, ~ ($less(sk5,0)), inference(cnf_transformation, [status(esa)], [f258_sk])).
+tff(p7200, plain, ~ ($less(sk5,0)), inference(resolution, [status(thm)], [c317])).
+tff(sct18, plain, ~ ($less(sk5,0)), inference(avatar_contradiction_clause, [status(thm)], [p7200])).
+tff(c316, plain, ~ ($less(sk4,0)), inference(cnf_transformation, [status(esa)], [f258_sk])).
+tff(p7201, plain, ~ ($less(sk4,0)), inference(resolution, [status(thm)], [c316])).
+tff(sct19, plain, ~ ($less(sk4,0)), inference(avatar_contradiction_clause, [status(thm)], [p7201])).
+tff(c320, plain, ~ (divisible(sk5,sk4)), inference(cnf_transformation, [status(esa)], [f258_sk])).
+tff(p17633, plain, ~ (divisible(sk5,sk4)), inference(resolution, [status(thm)], [c320])).
+tff(sct38, plain, ~ (divisible(sk5,sk4)), inference(avatar_contradiction_clause, [status(thm)], [p17633])).
+tff(p17634, plain, ~ ($less(sk5,0)), inference(resolution, [status(thm)], [c317])).
+tff(sct39, plain, ~ ($less(sk5,0)), inference(avatar_contradiction_clause, [status(thm)], [p17634])).
+tff(p17635, plain, ~ ($less(sk4,0)), inference(resolution, [status(thm)], [c316])).
+tff(sct40, plain, ~ ($less(sk4,0)), inference(avatar_contradiction_clause, [status(thm)], [p17635])).
+tff(c318, plain, primeQ(sk4), inference(cnf_transformation, [status(esa)], [f258_sk])).
+tff(p17663, plain, primeQ(sk4), inference(resolution, [status(thm)], [c318])).
+tff(sct41, plain, primeQ(sk4), inference(avatar_contradiction_clause, [status(thm)], [p17663])).
+tff(p23691, plain, ~ ($less($product(sk5,sk5),0)), inference(resolution, [status(thm)], [c151])).
+tff(sct63, plain, ~ ($less($product(sk5,sk5),0)), inference(avatar_contradiction_clause, [status(thm)], [p23691])).
+tff(f165, axiom, (! [X0:$int] : (~ ($less(X0,0)) => (! [X1:$int] : (~ ($less(X1,0)) => (divisible(X0,X1) <=> mod(X0,X1) = 0))))), file('input', definition_divisible)).
+tff(c187, plain, (! [X0:$int,X1:$int] : ($less(X0,0) | ($less(X1,0) | (~ (divisible(X0,X1)) | mod(X0,X1) = 0)))), inference(cnf_transformation, [status(thm)], [f165])).
+tff(c319, plain, divisible($product($product(sk5,sk5),sk5),sk4), inference(cnf_transformation, [status(esa)], [f258_sk])).
+tff(p6881, plain, ($less($product($product(sk5,sk5),sk5),0) | ($less(sk4,0) | mod($product($product(sk5,sk5),sk5),sk4) = 0)), inference(resolution, [status(thm)], [c187, c319])).
+tff(ssp1136, plain, ($less(sk4,0) | ($less($product($product(sk5,sk5),sk5),0) | mod($product($product(sk5,sk5),sk5),sk4) = 0)), inference(avatar_split_clause, [status(thm)], [p6881])).
+tff(f138, axiom, (! [X0:$int] : (~ ($less(X0,0)) => (! [X1:$int] : (~ ($less(X1,0)) => ~ ($less($product(X0,X1),0)))))), file('input', integerNonnegativeScaling)).
+tff(c155, plain, (! [X0:$int,X1:$int] : ($less(X0,0) | ($less(X1,0) | ~ ($less($product(X0,X1),0))))), inference(cnf_transformation, [status(thm)], [f138])).
+tff(p7196, plain, ($less($product(sk5,sk5),0) | ($less(sk5,0) | ~ ($less($product($product(sk5,sk5),sk5),0)))), inference(resolution, [status(thm)], [c155])).
+tff(ssp1176, plain, (~ ($less($product($product(sk5,sk5),sk5),0)) | ($less(sk5,0) | $less($product(sk5,sk5),0))), inference(avatar_split_clause, [status(thm)], [p7196])).
+tff(f241, axiom, (! [X0:$int] : (~ ($less(X0,0)) => (! [X1:$int] : (~ ($less(X1,0)) => (! [X2:$int] : (~ ($less(X2,0)) => (primeQ(X0) => (mod($product(X1,X2),X0) = 0 => (mod(X1,X0) = 0 | mod(X2,X0) = 0))))))))), file('input', euclidLemma)).
+tff(c295, plain, (! [X0:$int,X1:$int,X2:$int] : ($less(X0,0) | ($less(X1,0) | ($less(X2,0) | (~ (primeQ(X0)) | (mod($product(X1,X2),X0) != 0 | (mod(X1,X0) = 0 | mod(X2,X0) = 0))))))), inference(cnf_transformation, [status(thm)], [f241])).
+tff(p17601, plain, ($less(sk4,0) | ($less($product(sk5,sk5),0) | ($less(sk5,0) | (~ (primeQ(sk4)) | (mod($product(sk5,sk5),sk4) = 0 | (mod(sk5,sk4) = 0 | mod($product($product(sk5,sk5),sk5),sk4) != 0)))))), inference(resolution, [status(thm)], [c295])).
+tff(ssp2951, plain, (mod($product($product(sk5,sk5),sk5),sk4) != 0 | ($less(sk5,0) | ($less(sk4,0) | (~ (primeQ(sk4)) | (mod(sk5,sk4) = 0 | ($less($product(sk5,sk5),0) | mod($product(sk5,sk5),sk4) = 0)))))), inference(avatar_split_clause, [status(thm)], [p17601])).
+tff(p17618, plain, ($less(sk4,0) | ($less(sk5,0) | (~ (primeQ(sk4)) | (mod(sk5,sk4) = 0 | mod($product(sk5,sk5),sk4) != 0)))), inference(resolution, [status(thm)], [c295])).
+tff(ssp2964, plain, (mod($product(sk5,sk5),sk4) != 0 | ($less(sk5,0) | ($less(sk4,0) | (~ (primeQ(sk4)) | mod(sk5,sk4) = 0)))), inference(avatar_split_clause, [status(thm)], [p17618])).
+tff(c188, plain, (! [X0:$int,X1:$int] : ($less(X0,0) | ($less(X1,0) | (divisible(X0,X1) | mod(X0,X1) != 0)))), inference(cnf_transformation, [status(thm)], [f165])).
+tff(p17624, plain, ($less(sk5,0) | ($less(sk4,0) | (divisible(sk5,sk4) | mod(sk5,sk4) != 0))), inference(resolution, [status(thm)], [c188])).
+tff(ssp2970, plain, (mod(sk5,sk4) != 0 | (divisible(sk5,sk4) | ($less(sk5,0) | $less(sk4,0)))), inference(avatar_split_clause, [status(thm)], [p17624])).
+tff(sat_ref, plain, $false, inference(avatar_sat_refutation, [status(thm)], [ssp1136, ssp1176, ssp2951, ssp2964, ssp2970, sct17, sct18, sct19, sct38, sct39, sct40, sct41, sct63])).
+% SZS output end Proof for input

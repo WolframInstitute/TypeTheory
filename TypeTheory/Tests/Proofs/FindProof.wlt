@@ -466,3 +466,50 @@ VerificationTest[
 	},
 	TestID -> "FindProof-first-order-route-proves-over-the-integers"
 ]
+
+(* a definition with a nested universal under an equivalence (definition_primeQ) in PrimeGcdDichotomy.tstp: the tableau
+   defers the inner universal until branching exposes its paired witness; a proof that changes the conjecture is refused *)
+findProofPrimeGcdText = ReadString[FileNameJoin[{"TypeTheory", "Tests", "Proofs", "Fixtures", "PrimeGcdDichotomy.tstp"}]]
+
+findProofPrimeGcd[text_String] := findProofReplay[
+	ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], GCD[p, a] == 1 || Divisible[a, p]]],
+	{PrimeQ, "gcdDividesFirst", "gcdDividesSecond"},
+	{"definition_primeQ", "gcdDividesFirst", "gcdDividesSecond", "range_gCD"},
+	text
+]
+
+VerificationTest[
+	{
+		findProofPrimeGcd[findProofPrimeGcdText],
+		First[findProofPrimeGcd[StringReplace[findProofPrimeGcdText, "divisible(X1,X0)" -> "divisible(X0,X1)"]]]
+	},
+	{
+		{{}, {{"Status", "UsedAxioms", "TPTP"}}},
+		"NoReproof"
+	},
+	TestID -> "FindProof-first-order-route-replays-prime-gcd-dichotomy"
+]
+
+(* inlined ground AVATAR split and sat_refutation steps in PrimeDividesCube.tstp replay and kernel-check; a proof that
+   alters the conjecture is refused *)
+findProofPrimeCubeText = ReadString[FileNameJoin[{"TypeTheory", "Tests", "Proofs", "Fixtures", "PrimeDividesCube.tstp"}]]
+
+findProofPrimeCube[text_String] := findProofReplay[
+	ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[Divisible[(a * a) * a, p], Divisible[a, p]]]],
+	{Divisible, "integerSquareNonnegative", "integerNonnegativeScaling", "euclidLemma"},
+	{"definition_divisible", "integerSquareNonnegative", "integerNonnegativeScaling", "euclidLemma"},
+	text
+]
+
+VerificationTest[
+	{
+		findProofPrimeCube[findProofPrimeCubeText],
+		First[findProofPrimeCube[StringReplace[findProofPrimeCubeText, "divisible(X1,X0)" -> "divisible(X0,X1)"]]]
+	},
+	{
+		{{}, {{"Status", "UsedAxioms", "TPTP"}}},
+		"NoReproof"
+	},
+	TestID -> "FindProof-first-order-route-replays-prime-divides-cube"
+]
+
