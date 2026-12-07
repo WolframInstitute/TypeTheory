@@ -55,7 +55,7 @@ PackageScoped[$fuelReadings]
 (*Usage Messages*)
 
 
-TypeTheoryFormalize::usage = "TypeTheoryFormalize[symbol] gives the declarations that make the Wolfram Language function symbol a constant of the default environment: a definition read off its definitions where they translate, typed by elaboration, and otherwise an axiom that symbol computes. TypeTheoryFormalize[symbol, environment] makes them for environment. The option \"Type\" -> type gives the type the constant must have. With \"Meaning\" -> \"Rules\", it gives instead the rules of symbol, a definition of type Expressions -> Option[Expressions] in TypeTheoryEnvironment[\"WolframLanguage\"]: the expression each expression rewrites to by the first rule that matches it. In an environment of the machine integers, TypeTheoryEnvironment[\"Machine\"], or with \"Meaning\" -> \"Compiled\", it gives what the compiler's typed code of symbol computes, a function of \"Integer64\" whose value is the result or the leave Failure[\"IntegerOverflow\", <||>]. TypeTheoryFormalize[Typed[symbol, type], ...] is TypeTheoryFormalize[symbol, ..., \"Type\" -> type]: for typed code, type is {types} -> result, as FunctionCompile takes it, which an argument other than x_Integer and x_Real needs, such as a vector \"PackedArray\"::[\"Integer64\", 1]. TypeTheoryFormalize[AxiomaticTheory[theory], ...] gives the declarations that make a theory of AxiomaticTheory axioms: its domain, a type named by the option \"Type\" or by the theory, \"Group\" for \"GroupAxioms\"; each operator, under its own name, a function of the domain or, where the axioms apply it as a proposition, a predicate; and each axiom, under its name in AxiomaticTheory[theory, \"AxiomsAssociation\"], its variables of the domain."
+TypeTheoryFormalize::usage = "TypeTheoryFormalize[symbol] gives the declarations that make the Wolfram Language function symbol a constant of the default environment: a definition read off its definitions where they translate, typed by elaboration, and otherwise an axiom that symbol computes. TypeTheoryFormalize[symbol, environment] makes them for environment. The option \"Type\" -> type gives the type the constant must have. The option \"Arity\" -> n selects the fixed clauses of a mathematical function for n arguments. Automatic reads the longest form where the shorter ones only forward with literal defaults. With \"Meaning\" -> \"Rules\", it gives instead the rules of symbol, a definition of type Expressions -> Option[Expressions] in TypeTheoryEnvironment[\"WolframLanguage\"]: the expression each expression rewrites to by the first rule that matches it. In an environment of the machine integers, TypeTheoryEnvironment[\"Machine\"], or with \"Meaning\" -> \"Compiled\", it gives what the compiler's typed code of symbol computes, a function of \"Integer64\" whose value is the result or the leave Failure[\"IntegerOverflow\", <||>]. TypeTheoryFormalize[Typed[symbol, type], ...] is TypeTheoryFormalize[symbol, ..., \"Type\" -> type]: for typed code, type is {types} -> result, as FunctionCompile takes it, which an argument other than x_Integer and x_Real needs, such as a vector \"PackedArray\"::[\"Integer64\", 1]. TypeTheoryFormalize[AxiomaticTheory[theory], ...] gives the declarations that make a theory of AxiomaticTheory axioms: its domain, a type named by the option \"Type\" or by the theory, \"Group\" for \"GroupAxioms\"; each operator, under its own name, a function of the domain or, where the axioms apply it as a proposition, a predicate; and each axiom, under its name in AxiomaticTheory[theory, \"AxiomsAssociation\"], its variables of the domain."
 lowerDefinitions::usage = "lowerDefinitions[HoldComplete[symbol]] gives the Core`Program of the definitions of symbol, by the compiler's ToCore, or a Failure."
 kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of the compiler named name, in the context the paclet Wolfram/KernelCompiler puts it, or None."
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
@@ -287,15 +287,16 @@ guardedPartsReplaced[HoldComplete[Verbatim[Condition][body_, condition_]], integ
 ]
 guardedPartsReplaced[HoldComplete[(junction : And | Or)[parts__]], integers_List, guarded_List] := Replace[
 	Join @@ First[Fold[
-		Function[{state, part}, Replace[state, {done_List, naturals_List, bounds_Association} :> With[
+		Function[{state, part}, Replace[state, {done_List, naturals_List, positives_List, bounds_Association} :> With[
 			{condition = If[junction === And, part, negatedCondition[part]]},
 			{
-				Append[done, Block[{$naturalNames = naturals, $upperBounds = bounds}, guardedIdiomsReplaced[part, integers, guarded]]],
+				Append[done, Block[{$naturalNames = naturals, $positiveNames = positives, $upperBounds = bounds}, guardedIdiomsReplaced[part, integers, guarded]]],
 				naturalUnder[condition, guarded, naturals],
+				positiveUnder[condition, guarded, positives],
 				upperBoundsUnder[condition, bounds]
 			}
 		]]],
-		{{}, $naturalNames, $upperBounds},
+		{{}, $naturalNames, $positiveNames, $upperBounds},
 		heldParts[HoldComplete[parts]]
 	]],
 	HoldComplete[rewritten___] :> HoldComplete[junction[rewritten]]
@@ -318,7 +319,11 @@ guardedPartsReplaced[held_HoldComplete, _List, _List] := held
 (* held code with its idioms rewritten (guardedIdiomsReplaced) where a condition holds: with the integer names it makes
    natural and the upper bounds it gives *)
 underCondition[condition_HoldComplete, guarded_List, held_HoldComplete, integers_List] := Block[
-	{$naturalNames = naturalUnder[condition, guarded, $naturalNames], $upperBounds = upperBoundsUnder[condition, $upperBounds]},
+	{
+		$naturalNames = naturalUnder[condition, guarded, $naturalNames],
+		$positiveNames = positiveUnder[condition, guarded, $positiveNames],
+		$upperBounds = upperBoundsUnder[condition, $upperBounds]
+	},
 	guardedIdiomsReplaced[held, integers, guarded]
 ]
 
@@ -405,25 +410,30 @@ $idiom = HoldPattern[
 		Count[Range[__], Verbatim[PatternTest][Verbatim[Blank][], _Symbol]] | CoprimeQ[_, _] |
 		Total[Select[Range[__], _]] | Apply[Plus | Times, Select[Range[__], _]] | (Sum | Product)[_, {_Symbol, Select[Range[__] | Divisors[_], _]}] | (product_Times /; namedQuotientQ[HoldComplete[product]]) | Sum[If[_, 1, 0], {_Symbol, __}] |
 		Total[Range[__]] | Apply[Plus | Times | LCM | GCD, Range[__] | Table[_, _List]] |
+		Apply[Times, Prime[Range[PrimePi[_]]] | Map[Prime, Range[PrimePi[_]]]] | Switch[_, __] |
 		(Total | Length)[Divisors[_]] | Apply[Plus, Divisors[_]] | DivisorSigma[_, _] | (PrimeNu | PrimeOmega | Prime)[_] |
 		(Length | Total | Max | Min | First | Last)[FactorInteger[_] | Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
 		Apply[Plus | Times | GCD | LCM, Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
 		Part[FactorInteger[_], 1 | -1, 1] | First[(First | Last)[FactorInteger[_]]] | Part[(First | Last)[FactorInteger[_]], 1] |
 		(Total | Max | Min)[Map[_, FactorInteger[_]] | MapApply[_, FactorInteger[_]] | Apply[_, FactorInteger[_], {1}]] |
 		Apply[Plus | Times | GCD | LCM, Map[_, FactorInteger[_]] | MapApply[_, FactorInteger[_]] | Apply[_, FactorInteger[_], {1}]] |
+		Apply[Plus | Times | GCD | LCM, _Plus] | (AllTrue | AnyTrue | NoneTrue)[Except[_Range], _] |
+		Total[_Symbol[_]] | Apply[Plus | Times, _Symbol[_]] |
 		Times[_, Power[Power[_Integer, IntegerExponent[_, _Integer]], -1]] | Times[Power[Power[_Integer, IntegerExponent[_, _Integer]], -1], _] |
 		Quotient[_, Power[_Integer, IntegerExponent[_, _Integer]]] |
 		(Sum | Product)[_, {_Symbol, Divisors[_]}] | DivisorSum[_, _] | DivisorSum[_, _, _] | Total[Map[_, Divisors[_]] | Power[Divisors[_], _]] |
 		Length[Select[Divisors[_], _]] | Count[Divisors[_], _] | Sum[If[Divisible[_, _Symbol], _, 0], {_Symbol, __}] |
 		(Total | Length | First | Last | Max | Min)[IntegerDigits[_] | IntegerDigits[_, _Integer]] | Apply[Plus | Times, IntegerDigits[_] | IntegerDigits[_, _Integer]] |
 		Total[Map[_, IntegerDigits[_] | IntegerDigits[_, _Integer]]] | Apply[Plus | Times, Map[_, IntegerDigits[_] | IntegerDigits[_, _Integer]]] | PalindromeQ[_] |
+		Apply[Times, DeleteCases[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer]] | LiouvilleLambda[_] |
 		(Equal | SameQ)[IntegerDigits[_] | IntegerDigits[_, _Integer], Reverse[IntegerDigits[_] | IntegerDigits[_, _Integer]]] |
 		(Equal | SameQ)[Reverse[IntegerDigits[_] | IntegerDigits[_, _Integer]], IntegerDigits[_] | IntegerDigits[_, _Integer]] |
 		Total[Power[IntegerDigits[_] | IntegerDigits[_, _Integer], _]] | Count[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] | DigitCount[_, _Integer, _Integer] |
 		FromDigits[Reverse[IntegerDigits[_]]] | FromDigits[Reverse[IntegerDigits[_, _Integer]], _Integer] |
 		FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer]] | FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] |
 		(IntegerReverse | IntegerLength | IntegerExponent)[_] | (IntegerReverse | IntegerLength | IntegerExponent)[_, _Integer] | IntegerExponent[_, _] |
-		Floor[Sqrt[_]] | Floor[Log[_Integer, _] | Log2[_] | Log10[_]] | Multinomial[___] | BitShiftRight[_] | (BitShiftRight | BitShiftLeft)[_, _] | IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] | MemberQ[{__Integer}, _] | (Min | Max)[_, __] |
+		Floor[Sqrt[_] | Power[_, _]] | Floor[Log[_Integer, _] | Log2[_] | Log10[_]] | Multinomial[___] | BitShiftRight[_] | (BitShiftRight | BitShiftLeft)[_, _] |
+		IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] | MemberQ[{__Integer}, _] | (Min | Max)[_, __] |
 		(Sum | Product | Table)[_, _List, __List] | (AllTrue | AnyTrue | NoneTrue)[_Range, Function[_]] |
 		(LessEqual | Less | GreaterEqual | Greater | Equal)[_, _, __] | Inequality[_, _, _, __] | (Sum | Product)[_, {_Symbol, _Integer, Except[_List]}] |
 		NestWhile[_, _, _] | (Length | Last)[NestWhileList[_, _, _]] |
@@ -450,6 +460,10 @@ idiomRewritten[HoldComplete[Apply[Plus, Table[body_, iterator_List]]], _] := Hol
 idiomRewritten[HoldComplete[Apply[Times, Table[body_, iterator_List]]], _] := HoldComplete[Product[body, iterator]]
 idiomRewritten[HoldComplete[Total[Range[bounds__]] | Apply[Plus, Range[bounds__]]], _] := rangeOperation[Sum, HoldComplete[bounds]]
 idiomRewritten[HoldComplete[Apply[Times, Range[bounds__]]], _] := rangeOperation[Product, HoldComplete[bounds]]
+(* Selecting the primes by their indices or by primality yields the same product, including the empty product. *)
+idiomRewritten[HoldComplete[Apply[Times, Prime[Range[PrimePi[upper_]]] | Map[Prime, Range[PrimePi[upper_]]]]], _] /;
+	MemberQ[$countingConstants, HoldComplete[PrimePi]] && naturalExpressionQ[HoldComplete[upper], $naturalNames] :=
+	selectionReduced[Product, HoldComplete[PrimeQ], HoldComplete[upper], None]
 (* the greatest common divisor of a range or a table of at most two bounds, GCD @@ Range[...] and
    GCD @@ Table[body, {k, ...}], as the Fold of GCD over its range from GCD[], 0, which GCD[0, k] leaves at k of every
    natural number k; and the least common multiple, LCM @@ Range[...] and LCM @@ Table[...], as the Fold of LCM from 1,
@@ -630,6 +644,11 @@ atLeastTwoQ[_HoldComplete] := False
 factorPairs[HoldComplete[Map[function_, FactorInteger[number_]]]] := pairFunction["Pair", HoldComplete[function], HoldComplete[number]]
 factorPairs[HoldComplete[MapApply[function_, FactorInteger[number_]] | Apply[function_, FactorInteger[number_], {1}]]] :=
 	pairFunction["Arguments", HoldComplete[function], HoldComplete[number]]
+(* Plus threads a scalar literal over the factor list, so add it to the value for each pair. *)
+factorPairs[HoldComplete[Plus[list_, shift_Integer] | Plus[shift_Integer, list_]]] := Replace[
+	factorPairs[HoldComplete[list]],
+	{number_HoldComplete, prime_Symbol, exponent_Symbol, HoldComplete[body_]} :> {number, prime, exponent, HoldComplete[body + shift]}
+]
 factorPairs[held_HoldComplete] := Replace[factorList[held], {
 	{"Primes", number_HoldComplete} :> pairFunction["Arguments", HoldComplete[#1 &], number],
 	{"Exponents", number_HoldComplete} :> pairFunction["Arguments", HoldComplete[#2 &], number],
@@ -704,6 +723,77 @@ factorAggregate[aggregate_Symbol, {HoldComplete[number_], prime_Symbol, exponent
 	]
 ]
 factorAggregate[_, _] := None
+
+(* Some factor projection helpers return {} at 1. Confirm their definitions before using that empty list's
+   aggregate identity or the usual projection at larger arguments. *)
+emptyFactorProjection::usage = "emptyFactorProjection[list] recognizes a positive integer's factor projection with an empty list at 1."
+
+emptyFactorProjection[HoldComplete[helper_Symbol[number_]]] /; positiveExpressionQ[HoldComplete[number]] &&
+	OwnValues[helper] === {} && UpValues[helper] === {} &&
+	! IntersectingQ[Attributes[helper], {HoldFirst, HoldRest, HoldAll, HoldAllComplete, Listable, Flat, Orderless}] :=
+	Replace[definitionStatements[helper], {
+		{
+			HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[1]], {}]],
+			HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[
+				Verbatim[PatternTest][Verbatim[Pattern][argument_Symbol, Verbatim[Blank][Integer]], Positive]
+			]], body_]]
+		} :> Replace[factorList[HoldComplete[body]], {
+			{"Primes", HoldComplete[argument]} :> {HoldComplete[number], HoldComplete[First /@ FactorInteger[number]]},
+			{"Exponents", HoldComplete[argument]} :> {HoldComplete[number], HoldComplete[Last /@ FactorInteger[number]]},
+			_ -> None
+		}],
+		_ -> None
+	}]
+emptyFactorProjection[_HoldComplete] := None
+
+(* Match the prefix and infix forms of the aggregates with a defined identity on the empty list. *)
+idiomRewritten[HoldComplete[Total[list : _Symbol[_]] | Apply[Plus, list : _Symbol[_]]], _] := With[{view = emptyFactorProjection[HoldComplete[list]]},
+	Replace[view, {HoldComplete[number_], HoldComplete[projection_]} :> HoldComplete[If[number == 1, 0, Total[projection]]]] /; view =!= None
+]
+idiomRewritten[HoldComplete[Apply[Times, list : _Symbol[_]]], _] := With[{view = emptyFactorProjection[HoldComplete[list]]},
+	Replace[view, {HoldComplete[number_], HoldComplete[projection_]} :> HoldComplete[If[number == 1, 1, Times @@ projection]]] /; view =!= None
+]
+
+(* A quantifier over factorization values tests (1, 1) at n = 1 and otherwise tests the value from each prime divisor.
+   The test on the range includes or skips its current candidate according to the requested quantifier. *)
+idiomRewritten[HoldComplete[(quantifier : AllTrue | AnyTrue | NoneTrue)[list : Except[_Range], predicate_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[IntegerExponent]] :=
+	With[{read = Replace[emptyFactorProjection[HoldComplete[list]], {
+		{HoldComplete[number_], HoldComplete[projection_]} :> Replace[
+			If[quantifier === AnyTrue, HoldComplete[False], HoldComplete[True]],
+			HoldComplete[empty_] :> HoldComplete[If[number == 1, empty, quantifier[projection, predicate]]]
+		],
+		None :> factorQuantifier[quantifier, factorPairs[HoldComplete[list]], HoldComplete[predicate]]
+	}]}, read /; read =!= None]
+
+factorQuantifier::usage = "factorQuantifier[quantifier, factors, predicate] reads a quantifier over values of a positive integer's factorization, or gives None."
+
+factorQuantifier[quantifier_Symbol, {HoldComplete[number_], prime_Symbol, exponent_Symbol, body_HoldComplete}, predicate_HoldComplete] := With[
+	{element = Unique[factorElement], divisor = Unique[divisorElement]},
+	Replace[
+		{
+			heldApplication[predicate, element],
+			ReplaceAll[body, {HoldPattern[prime] :> 1, HoldPattern[exponent] :> 1}],
+			ReplaceAll[body, {HoldPattern[prime] :> divisor, HoldPattern[exponent] :> IntegerExponent[number, If[divisor >= 2, divisor, 2]]}]
+		},
+		{
+			{test_HoldComplete, HoldComplete[atOne_], HoldComplete[atDivisor_]} /; FreeQ[test, _Slot | _SlotSequence] :> Replace[
+				{
+					divisorBody[ReplaceAll[test, HoldPattern[element] :> atOne], HoldComplete[number], HoldComplete[1]],
+					divisorBody[ReplaceAll[test, HoldPattern[element] :> atDivisor], HoldComplete[number], HoldComplete[divisor]]
+				},
+				{HoldComplete[one_], HoldComplete[property_]} :> scopesMade[Replace[quantifier, {
+					AllTrue :> HoldComplete[If[number == 1, one, AllTrue[Range[number], loopFunction[divisor, ! (Divisible[number, divisor] && PrimeQ[divisor]) || property]]]],
+					AnyTrue :> HoldComplete[If[number == 1, one, AnyTrue[Range[number], loopFunction[divisor, Divisible[number, divisor] && PrimeQ[divisor] && property]]]],
+					NoneTrue :> HoldComplete[If[number == 1, ! one, NoneTrue[Range[number], loopFunction[divisor, Divisible[number, divisor] && PrimeQ[divisor] && property]]]]
+				}]]
+			],
+			_ -> None
+		}
+	]
+]
+factorQuantifier[_, _, _] := None
+
 (* a sum or a product over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product[body, {d, Divisors[n]}],
    DivisorSum[n, f] and DivisorSum[n, f, condition] and Total[f /@ Divisors[n]], and the number of the divisors with a
    property, Length[Select[Divisors[n], p]] and Count[Divisors[n], pattern], as the sum or the product over 1 <= d <= n
@@ -713,9 +803,13 @@ factorAggregate[_, _] := None
    since the next round would give DivisorSigma of an n not known positive the compiler inactive. Divisors of an n not
    known positive stay, as Divisors[0] does not evaluate *)
 idiomRewritten[HoldComplete[Sum[body_, {divisor_Symbol, Divisors[number_]}]], _] /; positiveExpressionQ[HoldComplete[number]] :=
-	HoldComplete[Sum[If[Divisible[number, divisor], body, 0], {divisor, 1, number}]]
+	Replace[divisorBody[HoldComplete[body], HoldComplete[number], HoldComplete[divisor]],
+		HoldComplete[term_] :> HoldComplete[Sum[If[Divisible[number, divisor], term, 0], {divisor, 1, number}]]
+	]
 idiomRewritten[HoldComplete[Product[body_, {divisor_Symbol, Divisors[number_]}]], _] /; positiveExpressionQ[HoldComplete[number]] :=
-	HoldComplete[Product[If[Divisible[number, divisor], body, 1], {divisor, 1, number}]]
+	Replace[divisorBody[HoldComplete[body], HoldComplete[number], HoldComplete[divisor]],
+		HoldComplete[term_] :> HoldComplete[Product[If[Divisible[number, divisor], term, 1], {divisor, 1, number}]]
+	]
 idiomRewritten[HoldComplete[DivisorSum[number_, function_] | Total[Map[function_, Divisors[number_]]]], _] /; positiveExpressionQ[HoldComplete[number]] :=
 	With[{summed = divisorSummed[HoldComplete[number], HoldComplete[function], None]}, summed /; summed =!= None]
 idiomRewritten[HoldComplete[DivisorSum[number_, function_, condition_]], _] /; positiveExpressionQ[HoldComplete[number]] :=
@@ -743,8 +837,16 @@ idiomRewritten[HoldComplete[Sum[If[Divisible[number_, divisor_Symbol], Power[div
    each digit, and Times @@ the product, of f a function of one variable, f[0] at 0; and FromDigits[IntegerDigits[e, b], c]
    of a literal c of at least 2, 10 where none is given, the digits read in the base c, as the binary digits of n read as
    a decimal number, e itself where c is b. Others stay, as the digits of a number not known natural do *)
+idiomRewritten[HoldComplete[DigitCount[number_, base_Integer, digit_Integer]], _] /;
+	MemberQ[$countingConstants, HoldComplete["digitCount"]] && base >= 2 && 0 <= digit < base && naturalExpressionQ[HoldComplete[number], $naturalNames] :=
+	HoldComplete[Inactive["digitCount"][number, base, digit]]
 idiomRewritten[held : HoldComplete[(Total | Apply | Length | First | Last | Max | Min | FromDigits | IntegerReverse | IntegerLength | IntegerExponent | Count | DigitCount)[__]], _] :=
 	With[{read = digitReading[held]}, read /; read =!= None]
+
+(* The library counts the prime factors with multiplicity. Wolfram leaves the value at zero unevaluated. *)
+idiomRewritten[HoldComplete[LiouvilleLambda[number_]], _] /;
+	MemberQ[$countingConstants, HoldComplete["liouvilleLambda"]] && positiveExpressionQ[HoldComplete[number]] :=
+	HoldComplete[Inactive["liouvilleLambda"][number]]
 (* whether a natural number e is a palindrome in a base b, 10 where none is given: PalindromeQ[e], which Wolfram defines
    as IntegerReverse[e] == e, and PalindromeQ[IntegerDigits[e, b]] and IntegerDigits[e, b] == Reverse[IntegerDigits[e, b]],
    by SameQ too, whether the digits read backwards are the same, which is IntegerReverse[e, b] == e, since the leading
@@ -793,6 +895,28 @@ idiomRewritten[HoldComplete[Inequality[arguments__]], _] /; With[
 	OddQ[Length[parts]] && Length[parts] >= 3 && AllTrue[Take[parts, {2, -1, 2}], MatchQ[HoldComplete[LessEqual | Less | GreaterEqual | Greater | Equal]]]
 ] := With[{parts = heldParts[HoldComplete[arguments]]}, neighborComparisons[Take[parts, {1, -1, 2}], Take[parts, {2, -1, 2}]]]
 
+(* Integer literals in Switch match an integer exactly where it equals them. An explicit final blank supplies
+   the value outside the listed cases. The subject is a pure, held integer expression. *)
+idiomRewritten[HoldComplete[Switch[subject_, cases__]], integers_List] /; integerFormQ[HoldComplete[subject], integers] :=
+	With[{read = literalSwitch[HoldComplete[subject], heldParts[HoldComplete[cases]]]}, read /; read =!= None]
+
+literalSwitch::usage = "literalSwitch[subject, cases] reads the ordered cases of an integer Switch with a final catch-all."
+
+literalSwitch[HoldComplete[subject_], cases_List] /; EvenQ[Length[cases]] && Length[cases] >= 2 := With[{pairs = Partition[cases, 2]},
+	If[ MatchQ[Last[pairs], {HoldComplete[Verbatim[Blank][]], _HoldComplete}] &&
+			AllTrue[Most[pairs], MatchQ[{HoldComplete[_Integer], _HoldComplete}]],
+		Fold[
+			Function[{fallback, pair}, Replace[{pair, fallback},
+				{{HoldComplete[label_], HoldComplete[body_]}, HoldComplete[otherwise_]} :> HoldComplete[If[subject == label, body, otherwise]]
+			]],
+			Last[Last[pairs]],
+			Reverse[Most[pairs]]
+		],
+		None
+	]
+]
+literalSwitch[_, _] := None
+
 (* the held conjunction of the comparisons of each value with the next, by the comparisons given, each held *)
 neighborComparisons[values_List, comparisons_List] := Replace[
 	Join @@ MapThread[
@@ -820,6 +944,13 @@ idiomRewritten[HoldComplete[(quantifier : AllTrue | AnyTrue | NoneTrue)[range_Ra
 (* the integer square root of a natural number e, Floor[Sqrt[e]] (integerSquareRootOf), and whether e is a square,
    IntegerQ[Sqrt[e]], as whether that root squared is e *)
 idiomRewritten[HoldComplete[Floor[Sqrt[number_]]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] := integerSquareRootOf[HoldComplete[number]]
+(* The floor of an exact positive-degree root of a natural number, with the square-root reading kept for degree two. *)
+idiomRewritten[HoldComplete[Floor[Power[number_, Rational[1, 2] | Power[2, -1] | Times[1, Power[2, -1]]]]], _] /;
+	naturalExpressionQ[HoldComplete[number], $naturalNames] :=
+	integerSquareRootOf[HoldComplete[number]]
+idiomRewritten[HoldComplete[Floor[Power[number_, Rational[1, degree_Integer] | Power[degree_Integer, -1] | Times[1, Power[degree_Integer, -1]]]]], _] /;
+	degree >= 3 && MemberQ[$countingConstants, HoldComplete["integerRoot"]] && naturalExpressionQ[HoldComplete[number], $naturalNames] :=
+	HoldComplete[Inactive["integerRoot"][number, degree]]
 (* the integer square root of x - k^2 of a natural x and a natural k at most Floor[Sqrt[x]], by an iterator or a
    condition ($upperBounds), as in the lattice points of a disc, Sum[Floor[Sqrt[n - k^2]], {k, 0, Floor[Sqrt[n]]}]: k^2
    is at most x there, so the difference is a natural number, and the root is read under the condition k^2 <= x, which
@@ -984,6 +1115,9 @@ digitIdiom[HoldComplete[Total[Map[function_, digits_]] | Apply[Plus, Map[functio
 digitIdiom[HoldComplete[Apply[Times, Map[function_, digits_]]]] := {{"MapProduct", HoldComplete[function]}, HoldComplete[digits]}
 digitIdiom[HoldComplete[Count[digits_, digit_Integer]]] := {{"Count", digit}, HoldComplete[digits]}
 digitIdiom[HoldComplete[DigitCount[number_, base_Integer, digit_Integer]]] /; 0 <= digit < base := {{"Count", digit}, HoldComplete[IntegerDigits[number, base]]}
+(* Removing a digit before a product is the same as replacing its factor by 1. *)
+digitIdiom[HoldComplete[Apply[Times, DeleteCases[digits_, digit_Integer]]]] :=
+	{{"MapProduct", HoldComplete[Function[If[Slot[1] == digit, 1, Slot[1]]]]}, HoldComplete[digits]}
 digitIdiom[HoldComplete[Total[digits_] | Apply[Plus, digits_]]] := {"Total", HoldComplete[digits]}
 digitIdiom[HoldComplete[Apply[Times, digits_]]] := {"Product", HoldComplete[digits]}
 digitIdiom[HoldComplete[Length[digits_]]] := {"Length", HoldComplete[digits]}
@@ -1382,6 +1516,14 @@ rangeOperation[operation_, HoldComplete[bounds__]] := With[{element = Unique[ran
 positiveExpressionQ[held_HoldComplete] := Replace[held, {
 	HoldComplete[number_Integer] :> number > 0,
 	HoldComplete[name_Symbol] :> MemberQ[$positiveNames, HoldComplete[name]],
+	HoldComplete[Plus[name_Symbol, offset_Integer?Negative] | Plus[offset_Integer?Negative, name_Symbol]] :> With[
+		{lower = Lookup[$lowerBounds, Key[HoldComplete[name]], None]},
+		IntegerQ[lower] && lower + offset > 0
+	],
+	HoldComplete[Plus[name_Symbol, Times[-1, offset_Integer?Positive]] | Plus[Times[-1, offset_Integer?Positive], name_Symbol]] :> With[
+		{lower = Lookup[$lowerBounds, Key[HoldComplete[name]], None]},
+		IntegerQ[lower] && lower > offset
+	],
 	HoldComplete[Plus[arguments__]] :> With[{parts = heldParts[HoldComplete[arguments]]},
 		AllTrue[parts, Function[argument, naturalExpressionQ[argument, $naturalNames]]] && AnyTrue[parts, positiveExpressionQ]
 	],
@@ -1425,6 +1567,18 @@ factorsRewritten[{OrderlessPatternSequence[
 	HoldComplete[Power[Power[2, k_], -1]]
 ]}] /; naturalExpressionQ[HoldComplete[n], $naturalNames] && naturalExpressionQ[HoldComplete[k], $naturalNames] :=
 	HoldComplete[Binomial[n, 2 k] Quotient[Factorial[2 k], Factorial[k] 2^k]]
+(* Burnside's average for rotations of a word of length n: for each d dividing n there are EulerPhi[d]
+   rotations of order d, and each fixes alphabet^(n/d) words. Its whole numerator is divisible by n. *)
+factorsRewritten[{OrderlessPatternSequence[
+	HoldComplete[Sum[
+		Times[EulerPhi[divisor_Symbol], Power[alphabet_, Times[number_, Power[divisor_Symbol, -1]]]] |
+		Times[Power[alphabet_, Times[number_, Power[divisor_Symbol, -1]]], EulerPhi[divisor_Symbol]],
+		{divisor_Symbol, Divisors[number_]}
+	]],
+	HoldComplete[Power[number_, -1]]
+]}] /; MemberQ[$countingConstants, HoldComplete[EulerPhi]] && positiveExpressionQ[HoldComplete[number]] &&
+	positiveExpressionQ[HoldComplete[alphabet]] && FreeQ[HoldComplete[alphabet, number], HoldPattern[divisor]] :=
+	HoldComplete[Quotient[Sum[EulerPhi[divisor] alphabet^Quotient[number, divisor], {divisor, Divisors[number]}], number]]
 factorsRewritten[_List] := None
 
 (* the call of the environment's constant that a count of the k in a range with a property equals, None where there is
@@ -1455,7 +1609,10 @@ countedConstant[_HoldComplete, _HoldComplete, _HoldComplete] := None
 divisorSummed[HoldComplete[number_], function_HoldComplete, condition_] := With[
 	{divisor = Unique[divisorElement]},
 	Replace[
-		{heldApplication[function, divisor], If[condition === None, HoldComplete[True], heldApplication[condition, divisor]]},
+		{
+			divisorBody[heldApplication[function, divisor], HoldComplete[number], HoldComplete[divisor]],
+			If[condition === None, HoldComplete[True], divisorBody[heldApplication[condition, divisor], HoldComplete[number], HoldComplete[divisor]]]
+		},
 		{
 			{HoldComplete[body_], HoldComplete[True]} :> HoldComplete[Sum[If[Divisible[number, divisor], body, 0], {divisor, 1, number}]],
 			{HoldComplete[body_], HoldComplete[holds_]} :> HoldComplete[Sum[If[Divisible[number, divisor] && holds, body, 0], {divisor, 1, number}]],
@@ -1464,15 +1621,24 @@ divisorSummed[HoldComplete[number_], function_HoldComplete, condition_] := With[
 	]
 ]
 
+(* While the body visits a divisor d of n, n/d is exact and d is positive. Carry that fact into nested arithmetic. *)
+divisorBody::usage = "divisorBody[body, number, divisor] rewrites exact quotients in a held body that visits a positive divisor of number."
+
+divisorBody[body_HoldComplete, number_HoldComplete, divisor_HoldComplete] /; ! FreeQ[body, HoldPattern[Power[_, -1]]] :=
+	exactQuotientsIn[body, unassignedDivisors[{{number, divisor}}, body], {}]
+divisorBody[body_HoldComplete, _, _] := body
+divisorBody[None, _, _] := None
+
 (* the counting constants the environment being read declares, of PrimePi, EulerPhi, DivisorSigma, CatalanNumber,
    PrimeNu, IntegerExponent and the Fibonacci and Lucas polynomials, each HoldComplete[name]: set by formalize, none
    elsewhere *)
 $countingConstants = {}
 
-(* whether a held product has a quotient by a greatest common divisor or by a factorial among its factors, or a
-   binomial coefficient over a sum, wherever the parser put it, as a candidate of factorsRewritten *)
+(* Reserve quotients with a known library interpretation for factorsRewritten, including the rotation average. *)
 namedQuotientQ[held_HoldComplete] := With[{factors = productFactors[held]},
-	MemberQ[factors, HoldComplete[Power[GCD[_, _] | Factorial[_], -1]]] || (MemberQ[factors, HoldComplete[_Binomial]] && MemberQ[factors, HoldComplete[Power[_Plus, -1]]])
+	MemberQ[factors, HoldComplete[Power[GCD[_, _] | Factorial[_], -1]]] ||
+		(MemberQ[factors, HoldComplete[_Binomial]] && MemberQ[factors, HoldComplete[Power[_Plus, -1]]]) ||
+		MemberQ[factors, HoldComplete[Sum[_, {_Symbol, Divisors[_]}]]]
 ]
 
 (* the factors of a held product, each in HoldComplete: those of a product in it too, as the parser holds a b / c as
@@ -1540,16 +1706,36 @@ exactQuotientsIn[HoldComplete[(Times[Plus[y_, 1], Power[2, -1]] | Times[Power[2,
 	MemberQ[divisors, {HoldComplete[y + 1], 2}] := Replace[exactQuotientsIn[HoldComplete[y], divisors, integers], HoldComplete[odd_] :> HoldComplete[Quotient[odd, 2] + 1]]
 exactQuotientsIn[HoldComplete[(Times[x_, Power[k_Integer, -1]] | Times[Power[k_Integer, -1], x_] | Times[Rational[1, k_Integer], x_])], divisors_List, integers_List] /;
 	MemberQ[divisors, {HoldComplete[x], k}] := Replace[exactQuotientsIn[HoldComplete[x], divisors, integers], HoldComplete[dividend_] :> HoldComplete[Quotient[dividend, k]]]
+exactQuotientsIn[held : HoldComplete[_Times], divisors_List, _List] /; AnyTrue[divisors, Function[fact, MatchQ[Last[fact], _HoldComplete]]] :=
+	With[{quotient = firstExactFactorQuotient[productFactors[held], divisors]}, quotient /; quotient =!= None]
 exactQuotientsIn[held : HoldComplete[_Times], _List, integers_List] := With[{quotient = polynomialQuotient[productFactors[held], integers]}, quotient /; quotient =!= None]
 exactQuotientsIn[held : HoldComplete[_Times], _List, integers_List] := With[{quotient = factorialQuotient[productFactors[held], integers]}, quotient /; quotient =!= None]
 exactQuotientsIn[held : HoldComplete[head_[arguments___]], divisors_List, integers_List] /; Replace[held, HoldComplete[expression_] :> ! AtomQ[Unevaluated[expression]]] := With[
-	{kept = Select[divisors, Function[divisor, FreeQ[First[divisor], Alternatives @@ boundNames[held]]]], scoped = scopedIntegers[held, integers]},
+	{kept = Select[divisors, Function[divisor, FreeQ[divisor, Alternatives @@ boundNames[held]]]], scoped = scopedIntegers[held, integers]},
 	Replace[
 		{exactQuotientsIn[HoldComplete[head], kept, scoped], Map[Function[argument, exactQuotientsIn[argument, kept, scoped]], heldParts[HoldComplete[arguments]]]},
 		{HoldComplete[newHead_], newArguments_List} :> Replace[Join @@ Prepend[newArguments, HoldComplete[]], HoldComplete[parts___] :> HoldComplete[newHead[parts]]]
 	]
 ]
 exactQuotientsIn[held_HoldComplete, _List, _List] := held
+
+(* Among the factors of a product, turn the factors of an exact dividend times its inverse divisor into Quotient.
+   Remove each factor once so a repeated factor outside the quotient is preserved. *)
+firstExactFactorQuotient::usage = "firstExactFactorQuotient[factors, divisors] replaces the first exact quotient it finds in a held product, or gives None."
+
+firstExactFactorQuotient[factors_List, divisors_List] := SelectFirst[
+	Map[Function[fact, Replace[fact, {
+		{dividend : HoldComplete[x_], HoldComplete[d_]} :> With[
+			{taken = Append[productFactors[dividend], HoldComplete[Power[d, -1]]]},
+			With[{rest = Fold[Function[{remaining, factor}, DeleteCases[remaining, Verbatim[factor], {1}, 1]], factors, taken]},
+				If[Length[rest] + Length[taken] === Length[factors], heldProduct[Prepend[rest, HoldComplete[Quotient[x, d]]]], None]
+			]
+		],
+		_ -> None
+	}]], divisors],
+	MatchQ[_HoldComplete],
+	None
+]
 
 (* Quotient[P, k] of the held factors of a product, P an exponential polynomial (exponentialPolynomialQ), times 1/k for
    literals whose product k is at least 2, where k divides P at every integer, None where it does not or the factors
@@ -1722,15 +1908,16 @@ stepQuotientsIn[HoldComplete[CompoundExpression[single_]], divisors_List, intege
 	Replace[exactQuotientsIn[HoldComplete[single], divisors, integers], HoldComplete[new_] :> HoldComplete[CompoundExpression[new]]]
 stepQuotientsIn[held_HoldComplete, divisors_List, integers_List] := exactQuotientsIn[held, divisors, integers]
 
-(* the divisors {HoldComplete[x], k} of which x has no name that the held code assigns *)
+(* the divisibility facts whose dividend and divisor have no name that the held code assigns *)
 unassignedDivisors[divisors_List, held_HoldComplete] := With[
 	{assigned = Alternatives @@ Replace[assignedLocals[held], HoldComplete[name_] :> HoldPattern[name], {1}]},
-	Select[divisors, Function[divisor, FreeQ[First[divisor], assigned]]]
+	Select[divisors, Function[divisor, FreeQ[divisor, assigned]]]
 ]
 
-(* the names a construct binds: a Function's parameters, the local names of Module, With and Block, the iterators of
-   Table, Sum, Product and Do *)
-boundNames[HoldComplete[(Function | Module | With | Block)[names_, ___]]] := Cases[HoldComplete[names], symbol_Symbol :> HoldPattern[symbol], {0, Infinity}]
+(* The names a construct binds. Function[body] uses slots and leaves free names in the body in their enclosing scope. *)
+boundNames[HoldComplete[Function[names_, _, ___]]] /; HoldComplete[names] =!= HoldComplete[Null] :=
+	Cases[HoldComplete[names], symbol_Symbol :> HoldPattern[symbol], {0, Infinity}]
+boundNames[HoldComplete[(Module | With | Block)[names_, ___]]] := Cases[HoldComplete[names], symbol_Symbol :> HoldPattern[symbol], {0, Infinity}]
 boundNames[HoldComplete[(Table | Sum | Product | Do)[_, iterators___]]] := Cases[HoldComplete[iterators], {symbol_Symbol, ___} :> HoldPattern[symbol]]
 boundNames[_HoldComplete] := {}
 
@@ -1788,10 +1975,19 @@ formalizeMeaning[environment_, held_, options_Hold] := Block[
 formalizeMeaningIn[environment_, held_, options_Hold] := Replace[Cases[options, HoldPattern["Meaning" -> meaning_] :> meaning, {1}], {
 	(* in an environment of the machine integers, a function means what its compiled code computes *)
 	{} /; machineEnvironmentQ[environment] :> compiledDeclarations[environment, held, formalizeType[options]],
-	{} | {"Function", ___} :> formalize[environment, held, formalizeType[options]],
+	{} | {"Function", ___} :> formalize[environment, held, formalizeType[options], formalizeArity[options]],
 	{"Compiled", ___} :> compiledDeclarations[environment, held, formalizeType[options]],
 	{"Rules", ___} :> rulesDeclarations[environment, held],
 	{other_, ___} :> kernelFailure["InvalidOption", "The value of the option \"Meaning\" must be \"Function\", \"Compiled\" or \"Rules\", not `1`.", {other}]
+}]
+
+(* A mathematical reading can explicitly select the rules for one number of arguments. *)
+formalizeArity::usage = "formalizeArity[options] gives the requested nonnegative arity, defaulting to Automatic."
+
+formalizeArity[Hold[options___]] := Replace[Cases[Hold[options], HoldPattern["Arity" -> count_] :> count, {1}], {
+	{} | {Automatic, ___} -> Automatic,
+	{count_Integer?NonNegative, ___} :> count,
+	{other_, ___} :> kernelFailure["InvalidOption", "The value of the option \"Arity\" must be Automatic or a nonnegative integer, not `1`.", {other}]
 }]
 
 (* the type the option "Type" gives, held, or None. Naturals, the name the prelude exports for NonNegativeIntegers, is
@@ -1851,18 +2047,79 @@ heldName[other_] := ToString[Unevaluated[other], InputForm]
    (conditionalLoopsRead), so that the loops the idioms of digits write are read too, the loops' values given to the
    reading as $loopValues; the integer square root, and the counts of primes and of coprime numbers, calls of the
    environment's constants where it declares them *)
-formalize[environment_, held : HoldComplete[symbol_Symbol], type_] := Block[
+formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Automatic] := Block[
 	{
 		$formalizing = Append[$formalizing, held], $squareRootConstant = constantDeclaredQ[environment, HoldComplete["integerSquareRoot"]],
-		$countingConstants = Select[{HoldComplete[PrimePi], HoldComplete[EulerPhi], HoldComplete[DivisorSigma], HoldComplete[CatalanNumber], HoldComplete[PrimeNu], HoldComplete[IntegerExponent], HoldComplete[IntegerLength], HoldComplete["fibonacciPolynomial"], HoldComplete["lucasPolynomial"]}, Function[name, constantDeclaredQ[environment, name]]]
+		$countingConstants = Select[HoldComplete /@ Unevaluated[{
+			PrimePi, EulerPhi, DivisorSigma, CatalanNumber, PrimeNu, IntegerExponent, IntegerLength,
+			"fibonacciPolynomial", "lucasPolynomial", "liouvilleLambda", "integerRoot", "digitCount"
+		}], Function[name, constantDeclaredQ[environment, name]]]
 	},
 	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},
 		Replace[lowerRewritten[statements], {
 			failure_Failure /; type =!= None :> {implementedAxiom[held, type, notRead["Lowering", failureSentence[failure]]]},
 			failure_Failure :> failure,
-			program_ :> formalizeProgram[environment, held, type, Cases[Lookup[First[program], fullName @@ held, {}], coreForm["Definition"][___]]]
+			program_ :> With[{definitions = Cases[Lookup[First[program], fullName @@ held, {}], coreForm["Definition"][___]]},
+				With[{selected = definitionsAtArity[held, definitions, arity]},
+					If[selected === definitions, formalizeProgram[environment, held, type, selected], branchingProgram[environment, held, type, selected]]
+				]
+			]
 		}]
 	]]
+]
+
+(* An explicit arity selects fixed match programs and any ordinary catch-all. Automatic selects the longest form
+   only where each shorter form passes its own positions unchanged and appends literal defaults. *)
+definitionsAtArity::usage = "definitionsAtArity[held, definitions, arity] selects the applicable compiler definitions for a fixed or inferred arity."
+
+definitionsAtArity[held_HoldComplete, definitions_List, arity_Integer] := With[
+	{arities = Map[Function[definition, FirstCase[definitionArities[{definition}], _Integer, None]], definitions]},
+	If[ ! MemberQ[arities, arity],
+		kernelFailure["NoFixedArity", "`1` has no fixed definition with `2` arguments.", {HoldForm @@ held, arity}]
+	];
+	If[ ! AllTrue[Pick[definitions, arities, None], catchAllQ],
+		kernelFailure["AmbiguousArity", "`1` has a variable-arity pattern that can affect the requested reading.", {HoldForm @@ held}]
+	];
+	Pick[definitions, Map[Function[count, count === arity || count === None], arities]]
+]
+definitionsAtArity[held_HoldComplete, definitions_List, Automatic] := With[
+	{arities = definitionArities[definitions]},
+	If[ Length[arities] < 2,
+		definitions,
+		With[{largest = Last[arities]},
+			If[ AllTrue[definitions, Function[definition,
+					catchAllQ[definition] || definitionArities[{definition}] === {largest} || defaultForwardingQ[held, definition, largest]
+				]],
+				definitionsAtArity[held, definitions, largest],
+				definitions
+			]
+		]
+	]
+]
+
+(* The shorter definition's only action is to call the same symbol at the full arity with its parameters in order. *)
+defaultForwardingQ::usage = "defaultForwardingQ[held, definition, arity] tests whether a shorter definition forwards with literal default arguments."
+
+defaultForwardingQ[held_HoldComplete, definition_, arity_Integer] := Replace[
+	definitionArities[{definition}],
+	{
+		{count_Integer /; count < arity} :> With[
+			{callee = fullName @@ held, named = KeySort[Association[Cases[
+				definitionInstructions[definition], coreForm["Bind"][_String, local_String, {position_Integer}] :> (position -> local)
+			]]]},
+			And[
+				Keys[named] === Range[count],
+				Replace[levelStripped[definitionBody[definition]], {
+					(coreForm["Call"] | coreForm["Continue"])[callee, arguments_List] :> With[{parts = Map[levelStripped, arguments]},
+						Length[parts] === arity && Take[parts, count] === Map[coreForm["Local"], Values[named]] &&
+							AllTrue[Drop[parts, count], MatchQ[coreForm["Constant"][_Integer | _Rational | _String]]]
+					],
+					_ -> False
+				}]
+			]
+		],
+		_ -> False
+	}
 ]
 
 (* the values of the loops with a condition read in the definitions being formalized, by the names of their recursions *)
@@ -2016,9 +2273,23 @@ guardedBody[_, held_HoldComplete, _, _] := held
 (* the integer symbols natural where the condition holds too: those it bounds below by a natural number, as n >= 0 and
    p > 2 do, of bounds that hold of integers, so not x != 0, which conditionBounds takes as x >= 1 of a natural x *)
 naturalUnder[condition_HoldComplete, symbols_List, natural_List] := Union[natural, Cases[
-	conditionBounds[condition /. (Not[Equal[_, 0] | Equal[0, _]] | Unequal[_, 0] | Unequal[0, _]) -> True],
+	integerConditionBounds[condition],
 	{HoldComplete[symbol_Symbol], HoldComplete[k_Integer]} /; k >= 0 && MemberQ[symbols, HoldComplete[symbol]] :> HoldComplete[symbol]
 ]]
+
+(* Positivity from an earlier condition permits factor projections in the next branch or conjunct. *)
+positiveUnder::usage = "positiveUnder[condition, symbols, positive] gives the integer names known to be positive under the condition."
+
+positiveUnder[condition_HoldComplete, symbols_List, positive_List] := Union[positive, Cases[
+	integerConditionBounds[condition],
+	{name_HoldComplete, HoldComplete[_Integer?Positive]} /; MemberQ[symbols, name] :> name
+]]
+
+integerConditionBounds::usage = "integerConditionBounds[condition] gives the lower bounds a condition implies on integers."
+
+integerConditionBounds[condition_HoldComplete] := conditionBounds[
+	condition /. (Not[Equal[_, 0] | Equal[0, _]] | Unequal[_, 0] | Unequal[0, _]) -> True
+]
 
 (* the arguments of a call, each an integer symbol natural where the call is, passed as its natural part where the
    callee's parameter is a natural number; the arguments as they are where none is such a symbol or the callee has no
@@ -2233,7 +2504,7 @@ calledDeclaration[environment_, held_, call_HoldComplete] := Which[
 	systemSymbolQ @@ call,
 		Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which has no meaning in the environment."], untranslatable],
 	True,
-		Replace[formalize[environment, call, None], {
+		Replace[catchKernelFailure[formalize[environment, call, None]], {
 			declarations_List :> declarations,
 			failure_Failure :> Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which is not formalized: " <> failureSentence[failure]], untranslatable],
 			_ :> Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which is not formalized."], untranslatable]
@@ -2970,7 +3241,11 @@ translatedDefinitions[held_, definitions : {_, __}] := With[
 								With[{chain = If[cases === None, chainOrCatchAllTranslation[definitions], None]},
 									If[ readingQ[chain],
 										chain,
-										FirstCase[{cases, list, natural, previous, literal, chain}, _notRead, notRead["Definitions", "Its definitions are no recursion on a list or a natural number, and no chain of conditions."]]
+										With[{covered = If[cases === None, None, chainOrCatchAllTranslation[literalArgumentsAsConditions[definitions], True]]},
+											If[readingQ[covered], covered,
+												FirstCase[{covered, cases, list, natural, previous, literal, chain}, _notRead, notRead["Definitions", "Its definitions are no recursion on a list or a natural number, and no chain of conditions."]]
+											]
+										]
 									]
 								]
 							]
@@ -2990,7 +3265,7 @@ definitionBody[coreForm["Definition"][_, _, body_, ___]] := body
 (* a definition for any arguments, f[___] := value, after the others: the value where no condition of theirs holds *)
 catchAllQ[definition_] := MatchQ[definitionInstructions[definition], {coreForm["MinLength"][{}, 0]}]
 
-chainOrCatchAllTranslation[definitions_List] := If[ catchAllQ[Last[definitions]],
+chainOrCatchAllTranslation[definitions_List, cover_ : False] := If[ catchAllQ[Last[definitions]],
 	Replace[Catch[translatedCore[definitionBody[Last[definitions]], <||>], untranslatable, Function[{value, tag}, value]], {
 		otherwise_HoldComplete :> If[ Length[definitions] == 2,
 			singleTranslation[First[definitions], otherwise],
@@ -2998,7 +3273,7 @@ chainOrCatchAllTranslation[definitions_List] := If[ catchAllQ[Last[definitions]]
 		],
 		reason_ :> reason
 	}],
-	chainTranslation[definitions, None]
+	chainTranslation[definitions, None, cover]
 ]
 
 (* whether a value of the definitions calls or names the symbol they define *)
@@ -3170,6 +3445,7 @@ subtypeOf[HoldComplete[symbol_], conditions_List] := Replace[
    shown as a part, m〚"m"〛, as a machine number's m[["integer"]] is *)
 elementOf[HoldComplete[symbol_]] := With[{name = SymbolName[Unevaluated[symbol]]}, HoldComplete[symbol[[name]]]]
 
+functionOfBinders[{}][term_HoldComplete] := term
 functionOfBinders[binders_List][HoldComplete[term_]] :=
 	Replace[Join @@ (binderSyntax /@ binders), HoldComplete[parameters___] :> HoldComplete[Function[{parameters}, term]]]
 
@@ -3218,11 +3494,62 @@ naturalRecursionTranslation[held_, definitions : {_, _}] := Catch[
 				naturalRecursionReading[held, position, successorParts, definitionBody[zero], zeroParts["Locals"], definitionBody[successor]]
 			]
 		],
-		_ :> None
+		_ :> offsetRecursionTranslation[held, definitions]
 	}],
 	untranslatable,
 	Function[{value, tag}, value]
 ]
+
+(* A single base at m > 0 and a predecessor step from m + 1, with the same domains for the other arguments.
+   The recursion runs on n - m and reads n at each step as predecessor + m + 1. *)
+offsetRecursionTranslation::usage = "offsetRecursionTranslation[held, definitions] reads a predecessor recursion with a positive base, or gives None."
+
+offsetRecursionTranslation[held_, definitions_List] := Replace[
+	SortBy[definitions, Function[definition, literalArgument[definition] === None]],
+	{
+		{base_, step_} /; MatchQ[literalArgument[base], {_Integer, _Integer?Positive}] && literalArgument[step] === None :>
+			Replace[literalArgument[base], {position_, offset_} :> offsetRecursionReading[held, base, step, position, offset]],
+		_ -> None
+	}
+]
+
+offsetRecursionReading::usage = "offsetRecursionReading[held, base, step, position, offset] reads a predecessor recursion starting at offset in the argument at position."
+
+offsetRecursionReading[held_, base_, step_, position_Integer, offset_Integer] := With[
+	{
+		baseParts = withGuardedTypes[clauseParts[DeleteCases[definitionInstructions[base], coreForm["Same"][{position}, _]]]],
+		stepParts = withGuardedTypes[clauseParts[definitionInstructions[step]]]
+	},
+	With[{others = DeleteCases[Range[stepParts["Arity"]], position], stepBounds = recursionLowerBounds[stepParts]},
+		If[ baseParts["Guard"] =!= None || stepParts["Guard"] =!= None || baseParts["Arity"] =!= stepParts["Arity"] ||
+				Keys[baseParts["Locals"]] =!= others || Lookup[stepParts["Heads"], position, None] =!= "System`Integer" ||
+				Lookup[stepBounds, position, None] =!= offset + 1 ||
+				KeyTake[baseParts["Heads"], others] =!= KeyTake[stepParts["Heads"], others] ||
+				Intersection[baseParts["Naturals"], others] =!= Intersection[stepParts["Naturals"], others] ||
+				KeySort[recursionLowerBounds[baseParts]] =!= KeySort[KeyTake[stepBounds, others]],
+			Throw[naturalRecursionReason, untranslatable]
+		];
+		With[
+			{
+				binders = recursionBinders[stepParts, position, naturalRecursionReason],
+				domain = HoldComplete[Subtype[Function[{Typed[naturalArgument, NonNegativeIntegers]}, offset <= naturalArgument]]]
+			},
+			With[{typed = AssociationThread[Range[stepParts["Arity"]], subtypeBinders[Values[binders], stepParts]]},
+				Replace[
+					naturalRecursionReading[held, position, stepParts, definitionBody[base], baseParts["Locals"], definitionBody[step],
+						KeySort[Append[typed, position -> <|"Symbol" -> HoldComplete[naturalArgument], "Type" -> domain|>]], offset
+					],
+					{"NaturalRecursion", parts_Association, _} /; TrueQ[parts["Varying"]] :> Throw[naturalRecursionReason, untranslatable]
+				]
+			]
+		]
+	]
+]
+
+(* The strongest lower bound of each argument constrained to a subtype, independent of the clause's local names. *)
+recursionLowerBounds::usage = "recursionLowerBounds[parts] gives the greatest lower bound on each argument constrained by the clause in parts."
+
+recursionLowerBounds[parts_Association] := Map[Function[conditions, Max[Map[Last @* lowerBound, conditions]]], parts["Conditions"]]
 
 (* One definition whose body is an If on whether its natural number argument n is 0, f[n_] := If[n == 0, a, b], b
    calling f only on n - 1 with its other arguments as they are: the recursion that f[0] := a and f[n_] := b are. The test
@@ -3270,41 +3597,127 @@ zeroTest[_] := None
 (* the reading of a recursion on the natural number at a position: the zero case's value, its other arguments the
    locals zeroLocals gives by position and the one at the position, where it has one, 0; and the successor case's,
    under the recursion. Every argument is named, the one recurred on of no head or the head Integer *)
-naturalRecursionReading[held_, position_Integer, parts_Association, zeroBody_, zeroLocals_Association, successorBody_] := With[
-	{
-		others = DeleteCases[Range[parts["Arity"]], position],
-		binder = recursionBinders[parts, position, naturalRecursionReason]
-	},
+naturalRecursionReading[held_, position_Integer, parts_Association, zeroBody_, zeroLocals_Association, successorBody_] :=
+	naturalRecursionReading[held, position, parts, zeroBody, zeroLocals, successorBody, recursionBinders[parts, position, naturalRecursionReason], 0]
+naturalRecursionReading[held_, position_Integer, parts_Association, zeroBody_, zeroLocals_Association, successorBody_, binders_Association, offset_Integer] := With[
+	{others = DeleteCases[Range[parts["Arity"]], position]},
 	Replace[
 		{
 			Reap[
-				translatedCore[zeroBody, Association[KeyValueMap[Function[{q, local}, local -> If[q === position, HoldComplete[0], binder[q]["Symbol"]]], zeroLocals]]],
+				translatedCore[zeroBody, Association[KeyValueMap[Function[{q, local}, local -> If[q === position, HoldComplete[offset], recursionBinderValue[binders[q]]]], zeroLocals]]],
 				untranslatedCall
 			],
-			successorReading[held, parts, position, others, binder, successorBody]
+			successorReading[held, parts, position, others, binders, successorBody, offset]
 		},
 		{{zeroValue_HoldComplete, zeroCalls_}, {successorValue_HoldComplete, successorCalls_, varying_}} :> {
 			"NaturalRecursion",
-			<|"Zero" -> zeroValue, "Successor" -> successorValue, "Binders" -> Values[binder], "Position" -> position, "Varying" -> varying|>,
+			<|
+				"Zero" -> zeroValue, "Successor" -> successorValue, "Binders" -> Values[binders],
+				"Position" -> position, "Varying" -> TrueQ[varying], "History" -> (varying === "History"), "Offset" -> offset
+			|>,
 			Join[Catenate[zeroCalls], Catenate[successorCalls]]
 		}
 	]
 ]
 
+(* A subtype binder supplies its underlying natural number to the Wolfram body. *)
+recursionBinderValue::usage = "recursionBinderValue[binder] gives the binder's underlying element or its symbol if the binder gives no element."
+
+recursionBinderValue[binder_Association] := Lookup[binder, "Element", binder["Symbol"]]
+
 (* the successor case's value, its calls, and whether the recursion's result is a function of the other arguments: it
    is where the case calls f on n - 1 with other arguments that are not as they are, as Pascal's rule calls b[n - 1, k - 1],
    and then each call f[n - 1, e] is its value at e *)
-successorReading[held_, parts_Association, position_Integer, others_List, binder_Association, successorBody_] := With[
+successorReading[held_, parts_Association, position_Integer, others_List, binder_Association, successorBody_, offset_Integer] := With[
 	{
 		reading = Function[varying, Block[
-			{$naturalRecursion = <|"Self" -> fullName @@ held, "Local" -> parts["Locals"][position], "Position" -> position, "Others" -> KeyTake[parts["Locals"], others], "Varying" -> varying|>},
-			Append[Reap[translatedCore[successorBody, Association[Function[q, parts["Locals"][q] -> binder[q]["Symbol"]] /@ others]], untranslatedCall], varying]
+			{$naturalRecursion = <|
+				"Self" -> fullName @@ held, "Local" -> parts["Locals"][position], "Position" -> position,
+				"Others" -> KeyTake[parts["Locals"], others], "Varying" -> varying, "Offset" -> offset
+			|>},
+			Append[Reap[translatedCore[successorBody, Association[Function[q, parts["Locals"][q] -> recursionBinderValue[binder[q]]] /@ others]], untranslatedCall], varying]
 		]]
 	},
 	With[{fixed = reading[False]},
-		If[ others =!= {} && MemberQ[Catenate[Extract[fixed, 2]], held], reading[True], fixed ]
+		Which[
+			! MemberQ[Catenate[Extract[fixed, 2]], held], fixed,
+			others =!= {}, reading[True],
+			offset === 0, Replace[historySuccessorReading[held, parts["Locals"][position], levelStripped[successorBody]], None -> fixed],
+			True, fixed
+		]
 	]
 ]
+
+(* In a sum or product through n - 1, every recursive argument must select an earlier value.
+   The normalized indices 0, j, n - 1 - j and n - 1 all lie in the recorded history. *)
+historySuccessorReading::usage = "historySuccessorReading[held, local, core] reads a unary recurrence over a sum or product of earlier values."
+
+historySuccessorReading[
+	HoldComplete[self_Symbol], local_String,
+	coreForm["Interpret"][HoldComplete[(operation : Sum | Product)[body_, {index_Symbol, start : 0 | 1, upper_}]], bindings_List, ___]
+] := With[
+	{iterator = HoldComplete[index]},
+	If[ iterator === HoldComplete[predecessor] || MemberQ[reboundNames[HoldComplete[body]], iterator] ||
+			! FreeQ[HoldComplete[body, upper], HoldPattern[recursionHistory]],
+		None,
+		With[{substitutions = interpretedSubstitutions[bindings, <|local -> HoldComplete[predecessor + 1]|>]},
+			If[ boundedRecursiveIndex[ReplaceAll[HoldComplete[upper - start], substitutions], iterator] === HoldComplete[predecessor],
+				With[{summand = historySummand[
+					If[start === 0, HoldComplete[body], ReplaceAll[HoldComplete[body], HoldPattern[index] :> index + 1]],
+					HoldComplete[self], iterator, substitutions
+				]},
+					If[ ! FreeQ[summand, HoldPattern[self]] || FreeQ[summand, HoldPattern[recursionHistory]],
+						None,
+						Append[Reap[Block[
+							{$binderTypes = Append[$binderTypes, iterator -> HoldComplete[NonNegativeIntegers]],
+								$iterationDepth = $iterationDepth + 1},
+							iteratedRecursion[operation, iterator, 0, termOfBody[summand, {HoldComplete[recursionHistory]}],
+								HoldComplete[predecessor], HoldComplete[NonNegativeIntegers]]
+						], untranslatedCall], "History"]
+					]
+				],
+				None
+			]
+		]
+	]
+]
+historySuccessorReading[_, _, _] := None
+
+(* Build concrete rules outside HoldComplete, keeping unresolved recursive calls for the caller to reject. *)
+historySummand::usage = "historySummand[body, self, iterator, substitutions] replaces calls at earlier indices with lookups into the recursion's history."
+
+historySummand[body_HoldComplete, HoldComplete[self_Symbol], iterator_HoldComplete, substitutions_List] := With[
+	{written = ReplaceAll[body, substitutions]},
+	ReplaceAll[written, Map[
+		Function[held, Replace[held,
+			HoldComplete[self[argument_]] :> Replace[boundedRecursiveIndex[HoldComplete[argument], iterator], {
+				HoldComplete[position_] :> (HoldPattern[Verbatim[self[argument]]] :> recursionHistory[position]),
+				None -> Nothing
+			}]
+		]],
+		DeleteDuplicates[Cases[written, call : HoldPattern[self[_]] :> HoldComplete[call], {0, Infinity}]]
+	]]
+]
+
+(* Normalize a small held integer polynomial with only the predecessor and the current iterator as variables.
+   Fresh symbols keep the arithmetic normalization independent of user values and definitions. *)
+boundedRecursiveIndex::usage = "boundedRecursiveIndex[held, iterator] recognizes an index between zero and the predecessor throughout the range."
+
+boundedRecursiveIndex[held_HoldComplete, iterator : HoldComplete[index_Symbol]] /;
+	LeafCount[held] <= 32 && FreeQ[held, Power] && integerPolynomialQ[held, {HoldComplete[predecessor], iterator}] :=
+	With[{limit = Unique[historyLimit], element = Unique[historyElement]},
+		With[{
+			normalized = Expand[ReleaseHold[ReplaceAll[held, {HoldPattern[predecessor] :> limit, HoldPattern[index] :> element}]]],
+			complement = limit - element
+		},
+			Replace[normalized, {
+				0 :> HoldComplete[0], limit :> HoldComplete[predecessor], element :> iterator,
+				Verbatim[complement] :> HoldComplete[Subtract[predecessor, index]],
+				_ -> None
+			}]
+		]
+	]
+boundedRecursiveIndex[_, _] := None
 
 (* the binders of a recursion on the natural number at a position, by position: that argument the natural number
    naturalArgument, the others by their names and the types of their heads, or the natural numbers where a pattern test
@@ -3632,7 +4045,8 @@ naturalRecursionCandidates[environment_, None, parts_] /; TrueQ[parts["Varying"]
 	]
 ]
 naturalRecursionCandidates[_, type_HoldComplete, parts_] := Replace[curriedParts[type, Length[parts["Binders"]]], {
-	{domains_List, resultType_HoldComplete} /; domains[[parts["Position"]]] === HoldComplete[NonNegativeIntegers] :> {naturalRecursionValue[parts, resultType]},
+	{domains_List, resultType_HoldComplete} /; Extract[domains, parts["Position"]] === Extract[parts["Binders"], parts["Position"]]["Type"] :>
+		{naturalRecursionValue[parts, resultType]},
 	_ :> {}
 }]
 naturalRecursionCandidates[environment_, None, parts_] := Replace[Quiet[TypeTheoryType[Evaluate[TypeTheoryTerm @@ Append[parts["Zero"], environment]]]], {
@@ -3659,18 +4073,48 @@ curriedParts[HoldComplete[domain_ -> codomain_], arity_Integer] := Replace[curri
 }]
 curriedParts[_, _] := None
 
-naturalRecursionValue[parts_, resultTypeHeld_HoldComplete] := Replace[
+(* The recursor keeps all values at indices at most its current step, as a function updated at one index per step. *)
+naturalRecursionValue[parts_, resultTypeHeld_HoldComplete] /; TrueQ[parts["History"]] := Replace[
 	{parts["Zero"], parts["Successor"], resultTypeHeld, Join @@ (binderSyntax /@ parts["Binders"])},
-	{HoldComplete[zero_], HoldComplete[successor_], HoldComplete[b_], HoldComplete[binders___]} :> HoldComplete[
+	{HoldComplete[zero_], HoldComplete[successor_], HoldComplete[result_], HoldComplete[binders___]} :> HoldComplete[
+		Function[{binders},
+			InductiveRecursor[NonNegativeIntegers][
+				Function[{Typed[number, NonNegativeIntegers]}, NonNegativeIntegers -> result],
+				Function[{Typed[historyIndex, NonNegativeIntegers]}, zero],
+				Function[{Typed[predecessor, NonNegativeIntegers], Typed[recursionHistory, NonNegativeIntegers -> result]},
+					Function[{Typed[historyIndex, NonNegativeIntegers]},
+						InductiveRecursor[Booleans][
+							Function[{Typed[updated, Booleans]}, result],
+							recursionHistory[historyIndex], successor, "equal"[historyIndex, predecessor + 1]
+						]
+					]
+				],
+				naturalArgument
+			][naturalArgument]
+		]
+	]
+]
+naturalRecursionValue[parts_, resultTypeHeld_HoldComplete] := Replace[
+	{parts["Zero"], parts["Successor"], resultTypeHeld, Join @@ (binderSyntax /@ parts["Binders"]), naturalRecursionArgument[parts["Offset"]]},
+	{HoldComplete[zero_], HoldComplete[successor_], HoldComplete[b_], HoldComplete[binders___], HoldComplete[argument_]} :> HoldComplete[
 		Function[{binders},
 			InductiveRecursor[NonNegativeIntegers][
 				Function[{Typed[number, NonNegativeIntegers]}, b],
 				zero,
 				Function[{Typed[predecessor, NonNegativeIntegers], Typed[recursionResult, b]}, successor],
-				naturalArgument
+				argument
 			]
 		]
 	]
+]
+
+(* A recursion whose first defined input is m takes the underlying natural number less m as its step count. *)
+naturalRecursionArgument::usage = "naturalRecursionArgument[offset] gives the held natural recursion argument reduced by its starting offset."
+
+naturalRecursionArgument[0] := HoldComplete[naturalArgument]
+naturalRecursionArgument[offset_Integer] := Replace[
+	elementOf[HoldComplete[naturalArgument]],
+	HoldComplete[value_] :> HoldComplete[Subtract[value, offset]]
 ]
 
 (* the value of a recursion on a natural number whose result is a function of the other arguments, of the type
@@ -3731,38 +4175,43 @@ translatedDefinitions[_, _] := None
 
 listRecursionReason = notRead["Recursion", "Its definitions recur on a list, but other than f[{}] and f[{x_, rest___}] calling f on {rest}."]
 
-(* definitions whose arguments are bound alike, each but the last with a condition: If[condition, value, ...], the
-   last value where no condition holds, or, where the last has a condition too, the value otherwise of a catch-all
-   after them; the arguments are the last definition's, each definition's own names for them taken as theirs *)
-chainTranslation[definitions_List, otherwise_] := Catch[
+(* Definitions whose arguments are bound alike, each before the last with a condition, read as nested Ifs.
+   The last clause is either unguarded, followed by a catch-all, or covers the remaining shared domain. *)
+chainTranslation[definitions_List, otherwise_, cover_ : False] := Catch[
 	With[{clauses = Map[clauseParts, Map[definitionInstructions, definitions]]},
-		If[ ! AllTrue[Most[clauses], guardedQ] || (guardedQ[Last[clauses]] && otherwise === None) ||
+		If[ ! AllTrue[Most[clauses], guardedQ] ||
 				Length[Union[Map[Function[clause, clause["Arity"]], clauses]]] != 1,
-			Throw[
-				notRead["Definitions", "Of its definitions each but the last needs a condition, the last too where no definition for any arguments follows, and all take the same number of arguments."],
-				untranslatable
-			]
+			Throw[notRead["Definitions", "Its definitions must take the same number of arguments and each before the last needs a condition."], untranslatable]
 		];
-		With[{binders = chainBinders[clauses]},
-			With[{guards = Map[Function[clause, guardCondition[clause, clauseLocals[clause, binders]]], Most[clauses]]},
-				Replace[
-					Reap[
-						Fold[
-							Function[{rest, entry}, Replace[entry, {clause_, body_, conditions_} :> With[{locals = clauseLocals[clause, binders]},
-								conditional[translatedCore[clause["Guard"], locals], translatedUnder[conditions, body, locals], rest]
-							]]],
-							Block[{$branchConditions = Join[$branchConditions, Map[negatedCondition, guards]]},
-								lastValue[Last[clauses], definitionBody[Last[definitions]], binders, otherwise]
+		With[{covered = guardedQ[Last[clauses]] && otherwise === None},
+			If[covered && ! TrueQ[cover], Throw[notRead["Definitions", "Its last clause has a guard."], untranslatable]];
+			With[{binders = If[covered, coveredChainBinders[clauses], chainBinders[clauses]]},
+				Block[{$binderTypes = If[covered, Association[Map[Function[binder, binder["Symbol"] -> binder["Type"]], binders]], $binderTypes]},
+					With[{guards = Map[Function[clause, guardCondition[clause, clauseLocals[clause, binders]]], Most[clauses]]},
+						Replace[
+							Reap[
+								Fold[
+									Function[{rest, entry}, Replace[entry, {clause_, body_, conditions_} :> With[{locals = clauseLocals[clause, binders]},
+										conditional[translatedCore[clause["Guard"], locals], translatedUnder[conditions, body, locals], rest]
+									]]],
+									Block[{$branchConditions = Join[$branchConditions, Map[negatedCondition, guards]]},
+										With[{last = Last[clauses], body = definitionBody[Last[definitions]]}, If[
+											covered,
+											With[{locals = clauseLocals[last, binders]}, translatedUnder[{guardCondition[last, locals]}, body, locals]],
+											lastValue[last, body, binders, otherwise]
+										]]
+									],
+									Reverse[Transpose[{
+										Most[clauses],
+										Map[definitionBody, Most[definitions]],
+										Map[Function[position, Join[Map[negatedCondition, Take[guards, position - 1]], Take[guards, {position}]]], Range[Length[guards]]]
+									}]]
+								],
+								untranslatedCall
 							],
-							Reverse[Transpose[{
-								Most[clauses],
-								Map[definitionBody, Most[definitions]],
-								Map[Function[position, Join[Map[negatedCondition, Take[guards, position - 1]], Take[guards, {position}]]], Range[Length[guards]]]
-							}]]
-						],
-						untranslatedCall
-					],
-					{value_HoldComplete, calls_} :> {"Values", {functionOfBinders[binders][value]}, Catenate[calls]}
+							{value_HoldComplete, calls_} :> {"Values", {functionOfBinders[binders][value]}, Catenate[calls]}
+						]
+					]
 				]
 			]
 		]
@@ -3772,6 +4221,53 @@ chainTranslation[definitions_List, otherwise_] := Catch[
 ]
 
 guardedQ[clause_Association] := clause["Guard"] =!= None
+
+(* An exhaustive chain may end in a guarded clause. Use its common integer lower bounds as the domain and
+   check the disjunction of its guards there before making the last clause the default. *)
+coveredChainBinders::usage = "coveredChainBinders[clauses] reads the shared domain of a guarded chain when its clauses cover that domain."
+
+coveredChainBinders[clauses_List] := With[
+	{binders = chainBinders[Map[Function[clause, Append[clause, "Naturals" -> {}]], clauses]]},
+	With[{names = Lookup[binders, "Symbol"], integers = Map[MatchQ[HoldComplete[Integers]], Lookup[binders, "Type"]]},
+		With[{bounds = MapThread[Function[{position, integer}, If[integer, coveredPositionBound[clauses, position], None]], {Range[Length[names]], integers}]},
+			If[ ! AllTrue[Union @@ Lookup[clauses, "Naturals"], Function[position, IntegerQ[Extract[bounds, {position}]]]] ||
+				! conditionsCoverQ[
+					Map[Function[clause, guardCondition[clause, clauseLocals[clause, binders]]], clauses],
+					names,
+					Map[IntegerQ, bounds],
+					integers,
+					Replace[bounds, None -> 0, {1}]
+				],
+				Throw[notRead["Definitions", "Its guarded clauses do not cover the shared argument types."], untranslatable]
+			];
+			MapThread[Function[{binder, bound}, Replace[bound, {
+				None -> binder,
+				0 :> Append[binder, "Type" -> HoldComplete[NonNegativeIntegers]],
+				k_Integer?Positive :> Replace[binder["Symbol"], name : HoldComplete[symbol_] :> Append[binder, {
+					"Type" -> subtypeOf[name, {HoldComplete[symbol >= k]}],
+					"Element" -> elementOf[name]
+				}]]
+			}]], {binders, bounds}]
+		]
+	]
+]
+
+coveredPositionBound::usage = "coveredPositionBound[clauses, position] gives the strongest nonnegative lower bound shared by all clauses."
+
+coveredPositionBound[clauses_List, position_Integer] := With[
+	{bounds = Map[Function[clause, With[{local = clause["Locals"][position]},
+		Max[Join[
+			{If[MemberQ[clause["Naturals"], position], 0, -Infinity]},
+			Cases[Map[clauseLowerBound, conjuncts[clause["Guard"]]], {name_String, k_Integer} /; name === local :> k]
+		]]
+	]], clauses]},
+	Replace[Min[bounds], {k_Integer?NonNegative :> k, _ -> None}]
+]
+
+clauseLowerBound::usage = "clauseLowerBound[test] reads a lower bound from a guard or a literal match."
+
+clauseLowerBound[coreForm["Call"]["System`Equal", {coreForm["Local"][local_String], coreForm["Constant"][k_Integer]}]] := {local, k}
+clauseLowerBound[test_] := lowerBound[test]
 
 (* the last definition's value, under its condition where a catch-all's value follows it *)
 lastValue[clause_, body_, binders_, otherwise_] := With[{locals = clauseLocals[clause, binders]},
@@ -4015,6 +4511,8 @@ positiveTermQ[HoldComplete[Power[base_, exponent_]]] :=
 positiveTermQ[HoldComplete[Times[factors__]]] := AllTrue[heldParts[HoldComplete[factors]], positiveTermQ]
 positiveTermQ[HoldComplete[Plus[terms__]]] := FreeQ[HoldComplete[terms], $subtractedPart, {1}] && AnyTrue[heldParts[HoldComplete[terms]], positiveTermQ]
 positiveTermQ[HoldComplete[_Factorial]] := True
+positiveTermQ[HoldComplete[IntegerLength[number_, base_]]] :=
+	MemberQ[$countingConstants, HoldComplete[IntegerLength]] && positiveTermQ[HoldComplete[number]] && knownAtLeastQ[HoldComplete[base], HoldComplete[2]]
 positiveTermQ[held_HoldComplete] := boundedAtLeastQ[held, HoldComplete[1]]
 
 (* a bound and what it says of a difference read in the integers: x - k >= c says x >= k + c, and x - y >= c for
@@ -4070,7 +4568,8 @@ translatedCore[coreForm["Call"][self_String, arguments_List], locals_] /; self =
 		Join @@ Map[Function[argument, translatedCore[argument, locals]], Delete[arguments, $naturalRecursion["Position"]]],
 		HoldComplete[values___] :> HoldComplete[recursionResult[values]]
 	]
-translatedCore[coreForm["Local"][local_String], _] /; local === $naturalRecursion["Local"] := HoldComplete[predecessor + 1]
+translatedCore[coreForm["Local"][local_String], _] /; local === $naturalRecursion["Local"] :=
+	With[{increment = $naturalRecursion["Offset"] + 1}, HoldComplete[predecessor + increment]]
 (* under a recursion on the c values before n, f[n - j] is their part c - j and n is predecessor + c *)
 translatedCore[coreForm["Call"][self_String, arguments_List], _] /; self === $previousValues["Self"] && IntegerQ[previousValueIndex[arguments]] :=
 	previousValuePart[$previousValues["Count"], previousValueIndex[arguments]]
@@ -4125,9 +4624,29 @@ translatedCore[coreForm["Call"]["System`Negative", {x_}], locals_] := translated
 translatedCore[coreForm["Call"]["System`NonPositive", {x_}], locals_] := translatedCore[coreForm["Call"]["System`LessEqual", {x, coreForm["Constant"][0]}], locals]
 translatedCore[coreForm["Steps"][{coreForm["Rewritten"][] ..., last_}], locals_] := translatedCore[last, locals]
 translatedCore[coreForm["Evaluated"][core_], locals_] := translatedCore[core, locals]
+
+(* A sequence of first assignments to compiler locals can be read by substituting each value in the steps after it.
+   The reader still visits every right-hand side, even where no later step reads its local. *)
+translatedCore[coreForm["Steps"][steps : {_, __}], locals_] :=
+	translatedCore[Last[steps], Fold[Function[{bound, step}, bindingStep[levelStripped[step], bound]], locals, Most[steps]]]
+
+bindingStep::usage = "bindingStep[step, locals] updates the translated locals for one pure binding step."
+
+bindingStep[coreForm["Rewritten"][], locals_Association] := locals
+bindingStep[coreForm["SetLocal"][name_String, coreForm["FreshSymbol"][_, "Unread"]], locals_Association] /; ! KeyExistsQ[locals, name] := locals
+bindingStep[coreForm["SetLocal"][name_String, value_], locals_Association] /; ! KeyExistsQ[locals, name] :=
+	Append[locals, name -> translatedCore[value, locals]]
+bindingStep[step_, _] :=
+	Throw[notRead["Form", "Its body has a compiler step that is not a first binding of a local: " <> formDescription[step] <> "."], untranslatable]
+
 (* f[n] = value in a definition of f, which remembers the value it gives: the value *)
 translatedCore[form : coreForm["Let"][___], locals_] /; $formalizing =!= {} && rememberedValue[form, fullName @@ Last[$formalizing]] =!= form :=
 	translatedCore[rememberedValue[form, fullName @@ Last[$formalizing]], locals]
+
+(* Let evaluates its value in the outer scope and passes that value to the body under its local name. *)
+translatedCore[form : coreForm["Let"][name_String, value_, body_], locals_] /;
+	$formalizing === {} || rememberedValue[form, fullName @@ Last[$formalizing]] === form :=
+	translatedCore[body, Append[locals, name -> translatedCore[value, locals]]]
 
 (* the value of the body f[n] = value of the function self, or the body as it is *)
 rememberedValue[coreForm["Let"][assigned_String, value_, coreForm["Let"][_String, _, coreForm["Associate"][self_String, _, coreForm["Local"][assigned_String], ___]]], self_String] := value
@@ -4145,9 +4664,54 @@ translatedCore[coreForm["Constant"][text_String], _] := With[{literal = ToString
 translatedCore[coreForm["Level"][_, core_], locals_] := translatedCore[core, locals]
 (* TypeHint[e, type] is e, as it evaluates: its type is the compiler's, which says how e is stored, not what it is *)
 translatedCore[coreForm["Call"]["System`TypeHint", {expression_, _}], locals_] := translatedCore[expression, locals]
+(* ExtendedGCD's nested pair can be read by its structural projections. *)
+translatedCore[coreForm["Call"]["System`Part", {value_, index_, rest___}], locals_] /;
+	extendedGCDSourceQ[value, locals] && MatchQ[Map[levelStripped, {index, rest}],
+		{coreForm["Constant"][1 | 2]} | {coreForm["Constant"][2], coreForm["Constant"][1 | 2]}
+	] := Fold[
+		Function[{part, operation}, Replace[{part, levelStripped[operation]},
+			{HoldComplete[term_], coreForm["Constant"][position_]} :> HoldComplete[term[[position]]]
+		]],
+		translatedCore[value, locals],
+		{index, rest}
+	]
+
+extendedGCDSourceQ::usage = "extendedGCDSourceQ[core, locals] tests whether a structural projection starts at an ExtendedGCD pair."
+
+extendedGCDSourceQ[coreForm["Call"]["System`ExtendedGCD", {_, _}], _] := True
+extendedGCDSourceQ[coreForm["Call"]["System`Part", {term_, index_}], locals_] /;
+	MatchQ[levelStripped[index], coreForm["Constant"][2]] := extendedGCDSourceQ[term, locals]
+extendedGCDSourceQ[coreForm["Local"][local_String], locals_] := MatchQ[
+	Lookup[locals, local, None],
+	HoldComplete[ExtendedGCD[_, _] | Part[ExtendedGCD[_, _], 2]]
+]
+extendedGCDSourceQ[(coreForm["Level"][_, body_] | coreForm["Evaluated"][body_]), locals_] := extendedGCDSourceQ[body, locals]
+extendedGCDSourceQ[_, _] := False
+
+translatedCore[coreForm["Call"][callee : "System`MultiplicativeOrder" | "System`ModularInverse", {a_, m_}], locals_] := Replace[
+	{translatedCore[a, locals], translatedCore[m, locals]},
+	{first : HoldComplete[base_], second : HoldComplete[modulus_]} :> With[
+		{operation = If[callee === "System`MultiplicativeOrder", "multiplicativeOrder", "modularInverse"]},
+		If[ positiveTermQ[second] && coprimeArgumentsQ[first, second],
+			Sow[HoldComplete[operation], untranslatedCall]; HoldComplete[operation[base, modulus]],
+			Throw[notRead["Domain", "Its body calls " <> Last[StringSplit[callee, "`"]] <> " outside a known positive modulus and coprime arguments."], untranslatable]
+		]
+	]
+]
+
+coprimeArgumentsQ::usage = "coprimeArgumentsQ[a, m] tests whether held integers are known coprime where their call occurs."
+
+coprimeArgumentsQ[HoldComplete[a_Integer], HoldComplete[m_Integer]] := CoprimeQ[a, m]
+coprimeArgumentsQ[HoldComplete[a_], HoldComplete[m_]] := AnyTrue[
+	$branchConditions,
+	MatchQ[HoldComplete[Equal[GCD[a, m] | GCD[m, a], 1] | Equal[1, GCD[a, m] | GCD[m, a]]]]
+]
+
 translatedCore[coreForm["Call"][callee_String, arguments_List], locals_] := With[{head = ToExpression[callee, InputForm, HoldComplete]},
 	If[! MemberQ[$surfaceHeads, callee], Sow[head, untranslatedCall]];
-	Replace[Join[head, Join @@ (Function[argument, translatedCore[argument, locals]] /@ arguments)], HoldComplete[function_, parts___] :> HoldComplete[function[parts]]]
+	Replace[Join @@ Prepend[Map[Function[argument, translatedCore[argument, locals]], arguments], head],
+		HoldComplete[function_, parts___] :> HoldComplete[function[parts]]
+	]
 ]
 (* Sum[body, {k, 0, m}], Sum[body, {k, 1, m}] or Sum[body, {k, m}], which the compiler leaves to the evaluator, is the
    recursion on m that adds body at each k, as the sum is defined: its value at 0 is body at k = 0, or 0 where k starts
@@ -4245,7 +4809,9 @@ translatedCore[coreForm["CallDynamic"][head_, {name_, arguments__}], locals_] /;
 translatedCore[coreForm["CallDynamic"][head_, arguments_List], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[_String]], ___]] :=
 	Replace[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[name_String]], ___] :> (
 		Sow[HoldComplete[name], untranslatedCall];
-		Replace[Join @@ Map[Function[argument, translatedCore[argument, locals]], arguments], HoldComplete[parts___] :> HoldComplete[name[parts]]]
+		Replace[Join @@ Prepend[Map[Function[argument, translatedCore[argument, locals]], arguments], HoldComplete[]],
+			HoldComplete[parts___] :> HoldComplete[name[parts]]
+		]
 	)]
 (* DivisorSigma[k, n] of a k not known natural or an n not known positive, which the reading gives the compiler
    inactive: the library's DivisorSigma takes natural numbers, and its value at 0 is 0, where Wolfram leaves it
@@ -4277,7 +4843,7 @@ naturalTermQ[held_HoldComplete, HoldComplete[iterator_]] := With[
 		naturalBound = Cases[held, Typed[symbol_Symbol, NonNegativeIntegers] :> HoldComplete[symbol], {0, Infinity}]
 	},
 	And[
-		FreeQ[elementsTaken, Subtract | Minus | Divide | "integerSubtraction" | MoebiusMu | LiouvilleLambda | JacobiSymbol | KroneckerSymbol | _Rational | _Real | _Integer?Negative],
+		FreeQ[elementsTaken, Subtract | Minus | Divide | "integerSubtraction" | MoebiusMu | LiouvilleLambda | "liouvilleLambda" | JacobiSymbol | KroneckerSymbol | _Rational | _Real | _Integer?Negative],
 		AllTrue[
 			Cases[elementsTaken, symbol_Symbol /; ! systemSymbolQ[symbol] :> HoldComplete[symbol], {1, Infinity}, Heads -> False],
 			Function[variable, Or[
@@ -4320,13 +4886,13 @@ $binderTypes = <||>
 (* a held body of the Wolfram Language that the reading takes as a term, a summand, a predicate or a step, with its calls
    sown for calledDeclaration: a library constant given the compiler inactive by its name, Inactive["integerSquareRoot"][e],
    is called by it; DivisorSigma given it inactive is refused, as translatedCore refuses it *)
-termOfBody[held_HoldComplete] := (
+termOfBody[held_HoldComplete, localHeads_List : {}] := (
 	If[! FreeQ[held, Inactive[DivisorSigma]], Throw[notRead["Call", $divisorSigmaRefusal], untranslatable]];
 	With[{quantified = heldRangeQuantifiers[held]},
 		Scan[
 			Function[call, Sow[call, untranslatedCall]],
 			Join[
-				calledHeads[ReplaceAll[quantified, readPart[_] -> True]],
+				DeleteCases[calledHeads[ReplaceAll[quantified, readPart[_] -> True]], Alternatives @@ localHeads],
 				DeleteDuplicates[Cases[held, Inactive[name_String] :> HoldComplete[name], {0, Infinity}]]
 			]
 		];
@@ -4404,14 +4970,22 @@ appliedPredicate[_, _, quantifier_String] := Throw[notRead["Form", "Its body has
    number, and again with k an integer where the body is not natural, so that a quantifier inside the body, which is read
    with it (heldRangeQuantifiers), sees k as it is *)
 rangeQuantifierProposition[quantifier_, variable_HoldComplete, lower_HoldComplete, upper_HoldComplete, predicateBody_HoldComplete] := Replace[
-	If[ naturalTermQ[lower, variable] && naturalTermQ[upper, variable],
+	If[ naturalBoundQ[lower, variable] && naturalBoundQ[upper, variable],
 		Block[{$binderTypes = Append[$binderTypes, variable -> HoldComplete[NonNegativeIntegers]]}, termOfBody[predicateBody]],
 		None
 	],
 	{
-		body_HoldComplete /; naturalTermQ[body, variable] :> rangeProposition[quantifier, variable, HoldComplete[NonNegativeIntegers], lower, upper, body],
+		body_HoldComplete /; naturalRangePredicateQ[body, variable] :> rangeProposition[quantifier, variable, HoldComplete[NonNegativeIntegers], lower, upper, body],
 		_ :> rangeProposition[quantifier, variable, HoldComplete[Integers], lower, upper, Block[{$binderTypes = KeyDrop[$binderTypes, {variable}]}, termOfBody[predicateBody]]]
 	}
+]
+
+(* A nonnegative difference may appear inside a natural predicate, such as the dividend p - 1 in an exact quotient. *)
+naturalRangePredicateQ::usage = "naturalRangePredicateQ[body, variable] tests whether a held range predicate uses natural terms, including differences known nonnegative."
+
+naturalRangePredicateQ[body_HoldComplete, variable_HoldComplete] := naturalTermQ[
+	ReplaceAll[body, difference : HoldPattern[Plus[__]] /; knownNaturalDifferenceQ[HoldComplete[difference], variable] :> 0],
+	variable
 ]
 
 (* the range quantifiers, sums and products of a held body as their propositions and recursions: the compiler leaves a

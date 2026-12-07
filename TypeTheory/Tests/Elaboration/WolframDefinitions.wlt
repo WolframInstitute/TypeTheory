@@ -71,6 +71,154 @@ VerificationTest[
 	TestID -> "Reading-definitions-puts-nothing-on-the-context-path"
 ]
 
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{sequentialBindings, nestedBindings, globalAssignment, saved, mixedArity, usesMixedArity, prelude = TypeTheoryEnvironment["Prelude"]},
+			sequentialBindings[n_Integer?NonNegative] := Module[{successor = n + 1, product}, product = successor successor; product + successor];
+			nestedBindings[n_Integer?NonNegative] := With[{b = n + 2}, With[{c = b^2}, b + c]];
+			globalAssignment[n_Integer?NonNegative] := (saved = n; n + 1);
+			mixedArity[n_Integer?NonNegative] := n + 1;
+			mixedArity[n_Integer?NonNegative, k_Integer?NonNegative] := n k;
+			usesMixedArity[n_Integer?NonNegative] := Module[{m = n + 1}, mixedArity[m]];
+			With[{local = TypeTheoryFormalize[sequentialBindings, prelude], nested = TypeTheoryFormalize[nestedBindings, prelude]},
+				MatchQ[Last[local], _TypeTheoryDefinition] && MatchQ[Last[nested], _TypeTheoryDefinition] &&
+					MatchQ[Last[TypeTheoryFormalize[globalAssignment, prelude]], _TypeTheoryAxiom] &&
+					MatchQ[Last[TypeTheoryFormalize[usesMixedArity, prelude]],
+						TypeTheoryAxiom[usesMixedArity, __, "Annotation" -> KeyValuePattern[{"NotRead" -> "Call", "Message" -> _?(StringContainsQ["mixedArity"])}]]
+					] &&
+					With[{environment = TypeTheoryEnvironment[prelude, Join[local, nested]]},
+						First[NormalForm[TypeTheoryTerm[sequentialBindings[5], environment]]] === 42 &&
+							First[NormalForm[TypeTheoryTerm[nestedBindings[2], environment]]] === 20
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Compiler-local-bindings-translate-without-discarding-a-global-assignment"
+]
+
+(* A short default rule leaves a full-arity reading, and a requested arity selects independent clauses. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{arithmeticDefault, byArity, prelude = TypeTheoryEnvironment["Prelude"]},
+			arithmeticDefault[n_Integer?NonNegative] := arithmeticDefault[n, 10];
+			arithmeticDefault[n_Integer?NonNegative, b_Integer?NonNegative] := n + b;
+			byArity[] := 7;
+			byArity[n_Integer?NonNegative] := n + 1;
+			byArity[n_Integer?NonNegative, m_Integer?NonNegative] := n m;
+			With[{
+				default = TypeTheoryFormalize[arithmeticDefault, prelude],
+				zero = TypeTheoryFormalize[byArity, prelude, "Arity" -> 0],
+				one = TypeTheoryFormalize[byArity, prelude, "Arity" -> 1],
+				two = TypeTheoryFormalize[byArity, prelude, "Arity" -> 2]
+			},
+				And[
+					AllTrue[{default, zero, one, two}, MatchQ[{___, _TypeTheoryDefinition}]],
+					MatchQ[TypeTheoryFormalize[byArity, prelude], Failure["Unformalizable", _]],
+					MatchQ[TypeTheoryFormalize[byArity, prelude, "Arity" -> -1], Failure["InvalidOption", _]],
+					MatchQ[TypeTheoryFormalize[byArity, prelude, "Arity" -> 3], Failure["NoFixedArity", _]],
+					First[NormalForm[TypeTheoryTerm[arithmeticDefault[5, 10], TypeTheoryEnvironment[prelude, default]]]] === 15,
+					First[NormalForm[TypeTheoryTerm[byArity[], TypeTheoryEnvironment[prelude, zero]]]] === 7,
+					First[NormalForm[TypeTheoryTerm[byArity[5], TypeTheoryEnvironment[prelude, one]]]] === 6,
+					First[NormalForm[TypeTheoryTerm[byArity[5, 2], TypeTheoryEnvironment[prelude, two]]]] === 10
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Fixed-arity-readings-select-rules-and-recognize-literal-default-forwarding"
+]
+
+(* The cases must cover the common domain, which can include a lower bound shared by every branch. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{byPositiveTail, byPositiveDomain, byOneHole, rootDigit, integers = TypeTheoryEnvironment["Integers"]},
+			byPositiveTail[0] := 3;
+			byPositiveTail[n_Integer?Positive] := 2 n;
+			byPositiveDomain[1] := 1;
+			byPositiveDomain[n_Integer?Positive] := n + 4;
+			byOneHole[0] := 3;
+			byOneHole[n_Integer /; n >= 2] := n + 5;
+			rootDigit[n_Integer?NonNegative] := rootDigit[n, 10];
+			rootDigit[0, b_Integer] /; b >= 2 := 0;
+			rootDigit[n_Integer?Positive, b_Integer] /; b >= 2 := 1 + Mod[n - 1, b - 1];
+			With[{readings = Function[symbol, TypeTheoryFormalize[symbol, integers]] /@ {byPositiveTail, byPositiveDomain, rootDigit}},
+				AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] &&
+					MatchQ[Last[TypeTheoryFormalize[byOneHole, integers]], TypeTheoryAxiom[byOneHole, __,
+						"Annotation" -> KeyValuePattern["NotRead" -> "Definitions"]
+					]] &&
+					With[{environment = TypeTheoryEnvironment[integers, Catenate[readings]]},
+						{
+							First[NormalForm[TypeTheoryTerm[byPositiveTail[0], environment]]],
+							First[NormalForm[TypeTheoryTerm[byPositiveTail[3], environment]]],
+							First[NormalForm[TypeTheoryTerm[byPositiveDomain[1], environment]]],
+							First[NormalForm[TypeTheoryTerm[byPositiveDomain[3], environment]]],
+							First[NormalForm[TypeTheoryTerm[rootDigit[0, 10], environment]]],
+							First[NormalForm[TypeTheoryTerm[rootDigit[103, 10], environment]]]
+						} === {3, 6, 1, 7, 0, 4} && FailureQ[TypeTheoryType[TypeTheoryTerm[rootDigit[0, 1], environment]]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Guarded-clauses-can-cover-their-shared-lower-bounds"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{ceilingLogExample, numbers = TypeTheoryEnvironment["NumberTheory"]},
+			ceilingLogExample[n_Integer, b_Integer] /; n >= 1 && b >= 2 := With[{k = IntegerLength[n, b] - 1}, If[b^k === n, k, k + 1]];
+			With[{read = TypeTheoryFormalize[ceilingLogExample, numbers]},
+				MatchQ[read, {_TypeTheoryDefinition}] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+					{
+						First[NormalForm[TypeTheoryTerm[ceilingLogExample[1, 2], environment]]],
+						First[NormalForm[TypeTheoryTerm[ceilingLogExample[9, 2], environment]]]
+					} === {0, 4}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "IntegerLength-of-a-positive-integer-can-supply-a-natural-exponent"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{primeFactors, smoothCandidate, fermatCandidate, pierpontCandidate, numbers = TypeTheoryEnvironment["NumberTheory"]},
+			primeFactors[1] := {};
+			primeFactors[n_Integer?Positive] := FactorInteger[n][[All, 1]];
+			smoothCandidate[n_Integer?NonNegative, b_Integer?Positive] := n > 0 && AllTrue[primeFactors[n], # <= b &];
+			smoothCandidate[___] := False;
+			fermatCandidate[p_Integer?Positive] := PrimeQ[p] && OddQ[p] && smoothCandidate[p - 1, 2];
+			fermatCandidate[___] := False;
+			pierpontCandidate[p_Integer?Positive] := PrimeQ[p] && smoothCandidate[p - 1, 3];
+			pierpontCandidate[___] := False;
+			With[{smooth = TypeTheoryFormalize[smoothCandidate, numbers]},
+				MatchQ[smooth, {_TypeTheoryDefinition}] && With[{withSmooth = TypeTheoryEnvironment[numbers, smooth]},
+					With[{readings = Function[symbol, TypeTheoryFormalize[symbol, withSmooth]] /@ {fermatCandidate, pierpontCandidate}},
+						AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] && With[{environment = TypeTheoryEnvironment[withSmooth, Catenate[readings]]},
+							{
+								First[NormalForm[TypeTheoryTerm[Decide[smoothCandidate[0, 3]], environment]]],
+								First[NormalForm[TypeTheoryTerm[Decide[smoothCandidate[1, 3]], environment]]],
+								First[NormalForm[TypeTheoryTerm[Decide[fermatCandidate[5]], environment]]],
+								First[NormalForm[TypeTheoryTerm[Decide[pierpontCandidate[2]], environment]]],
+								First[NormalForm[TypeTheoryTerm[Decide[pierpontCandidate[11]], environment]]]
+							} === {"false", "true", "true", "true", "false"}
+						]
+					]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "A-positivity-guard-in-a-body-allows-factor-projections-on-natural-arguments"
+]
+
 (* two definitions by structural recursion on a list, f[{}] and f[{x_, rest___}], are a definition by the recursor of
    lists, which computes: the type of its empty case gives its result, its elements of any type where they can be *)
 VerificationTest[
@@ -1956,6 +2104,35 @@ VerificationTest[
 	True | ConstantArray[True, 6],
 	SameTest -> MatchQ,
 	TestID -> "Sums-and-products-over-a-selection-the-part-free-of-a-base-and-the-sum-of-the-primes-read"
+]
+
+(* Integer switches preserve the first matching case, and indexed prime products include the empty product. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{byIntegerCase, missingCase, indexedPrimeProduct, mappedPrimeProduct, numbers = TypeTheoryEnvironment["NumberTheory"]},
+			byIntegerCase[n_Integer?NonNegative, k_Integer] := Switch[k, -1, n + 4, 2, n n, 2, n + 9, _, n + 1];
+			missingCase[n_Integer] := Switch[n, 0, 1, 1, 2];
+			indexedPrimeProduct[n_Integer?NonNegative] := Times @@ Prime[Range[PrimePi[n]]];
+			mappedPrimeProduct[n_Integer?NonNegative] := Times @@ (Prime /@ Range[PrimePi[n]]);
+			With[{readings = Function[symbol, TypeTheoryFormalize[symbol, numbers]] /@ {byIntegerCase, indexedPrimeProduct, mappedPrimeProduct}},
+				AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] &&
+					MatchQ[TypeTheoryFormalize[missingCase, numbers], {___, _TypeTheoryAxiom}] &&
+					With[{environment = TypeTheoryEnvironment[numbers, Catenate[readings]]},
+						{
+							First[NormalForm[TypeTheoryTerm[byIntegerCase[3, -1], environment]]],
+							First[NormalForm[TypeTheoryTerm[byIntegerCase[3, 2], environment]]],
+							First[NormalForm[TypeTheoryTerm[byIntegerCase[3, 5], environment]]],
+							First[NormalForm[TypeTheoryTerm[indexedPrimeProduct[0], environment]]],
+							First[NormalForm[TypeTheoryTerm[indexedPrimeProduct[6], environment]]],
+							First[NormalForm[TypeTheoryTerm[mappedPrimeProduct[6], environment]]]
+						} === {7, 9, 4, 1, 30, 30}
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Integer-switches-and-products-over-prime-indices-read"
 ]
 
 (* the digits of a natural number in one base read in another, FromDigits[IntegerDigits[n, b], c], as the loop that takes

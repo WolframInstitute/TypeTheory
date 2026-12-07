@@ -60,6 +60,109 @@ VerificationTest[
 	TestID -> "PrimeQ-and-PowerMod-are-definitions-of-natural-numbers"
 ]
 
+VerificationTest[
+	{
+		decidedValue[PrimeQ[-7]],
+		decidedValue[PrimeQ[-9]],
+		First[NormalForm[TypeTheoryTerm[GCD[-14, 21], numbers]]],
+		First[NormalForm[TypeTheoryTerm[SquaresR[0, 0], numbers]]],
+		First[NormalForm[TypeTheoryTerm[SquaresR[2, 0], numbers]]],
+		First[NormalForm[TypeTheoryTerm[SquaresR[2, 5], numbers]]],
+		First[NormalForm[TypeTheoryTerm[SquaresR[3, 5], numbers]]],
+		First[NormalForm[TypeTheoryTerm["multiplicativeOrder"[-2, 5], numbers]]],
+		First[NormalForm[TypeTheoryTerm["multiplicativeOrder"[0, 1], numbers]]],
+		First[NormalForm[TypeTheoryTerm["modularInverse"[-2, 5], numbers]]],
+		First[NormalForm[TypeTheoryTerm["modularInverse"[2, 1], numbers]]]
+	},
+	{True, False, 7, 0, 1, 8, 24, 4, 1, 2, 0},
+	TestID -> "Integer-primality-square-representations-and-modular-units-compute"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{twoSquaresQ, primitiveOrderQ, inverseOrZero, unrestrictedOrder},
+			twoSquaresQ[n_Integer?NonNegative] := SquaresR[2, n] > 0;
+			primitiveOrderQ[g_Integer, m_Integer?Positive] := CoprimeQ[g, m] && MultiplicativeOrder[g, m] === EulerPhi[m];
+			primitiveOrderQ[___] := False;
+			inverseOrZero[g_Integer, m_Integer?Positive] := If[CoprimeQ[g, m], ModularInverse[g, m], 0];
+			unrestrictedOrder[g_Integer, m_Integer?Positive] := MultiplicativeOrder[g, m];
+			With[{readings = Function[symbol, TypeTheoryFormalize[symbol, numbers]] /@ {twoSquaresQ, primitiveOrderQ, inverseOrZero}},
+				AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] &&
+					MatchQ[Last[TypeTheoryFormalize[unrestrictedOrder, numbers]],
+						TypeTheoryAxiom[unrestrictedOrder, __, "Annotation" -> KeyValuePattern["NotRead" -> "Domain"]]
+					] &&
+					With[{environment = TypeTheoryEnvironment[numbers, Catenate[readings]]},
+						{
+							First[NormalForm[TypeTheoryTerm[Decide[twoSquaresQ[5]], environment]]],
+							First[NormalForm[TypeTheoryTerm[Decide[twoSquaresQ[3]], environment]]],
+							First[NormalForm[TypeTheoryTerm[Decide[primitiveOrderQ[2, 5]], environment]]],
+							First[NormalForm[TypeTheoryTerm[Decide[primitiveOrderQ[2, 6]], environment]]],
+							First[NormalForm[TypeTheoryTerm[inverseOrZero[-2, 5], environment]]],
+							First[NormalForm[TypeTheoryTerm[inverseOrZero[2, 6], environment]]]
+						} === {"true", "false", "true", "false", 2, 0}
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Square-counts-and-guarded-order-and-inverse-calls-read"
+]
+
+VerificationTest[
+	AllTrue[{{0, 0}, {0, 5}, {-5, 0}, {5, 5}, {5, -5}, {3, 5}, {5, 3}, {21, 14}, {-21, 14}, {14, -21}},
+		Function[inputs, With[{x = First[inputs], y = Last[inputs], output = ExtendedGCD @@ inputs},
+			With[{divisor = First[output], left = First[Last[output]], right = Last[Last[output]]},
+				decidedValue[ExtendedGCD[x, y][[1]] == divisor && ExtendedGCD[x, y][[2]][[1]] == Typed[left, Integers] &&
+					ExtendedGCD[x, y][[2]][[2]] == Typed[right, Integers]]
+			]
+		]]
+	],
+	True,
+	TestID -> "ExtendedGCD-matches-Wolfram-on-signed-and-zero-arguments"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{firstCoefficient, secondCoefficient, coefficientFromPair},
+			firstCoefficient[x_Integer, y_Integer] := ExtendedGCD[x, y][[2, 1]];
+			secondCoefficient[x_Integer, y_Integer] := With[{extended = ExtendedGCD[x, y]}, extended[[2, 2]]];
+			coefficientFromPair[x_Integer, y_Integer] := With[{coefficients = ExtendedGCD[x, y][[2]]}, coefficients[[1]]];
+			With[{readings = Function[symbol, TypeTheoryFormalize[symbol, numbers]] /@ {firstCoefficient, secondCoefficient, coefficientFromPair}},
+				AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] && With[{environment = TypeTheoryEnvironment[numbers, Catenate[readings]]},
+					First[NormalForm[TypeTheoryTerm[Decide[
+						firstCoefficient[3, 5] == Typed[2, Integers] && secondCoefficient[3, 5] == Typed[-1, Integers] &&
+							coefficientFromPair[3, 5] == firstCoefficient[3, 5]
+					], environment]]] === "true"
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "ExtendedGCD-subexpressions-read-as-pair-projections"
+]
+
+VerificationTest[
+	Map[First, {
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 3], "pair"[3, 5], "pair"[5, 7]}], numbers]],
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 4], "pair"[4, 6]}], numbers]],
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 4], "pair"[3, 6]}], numbers]],
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[-1, 5], "pair"[3, 7]}], numbers]],
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{}], numbers]],
+		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 0]}], numbers]]
+	}],
+	Map[First, {
+		NormalForm[TypeTheoryTerm["some"[68], numbers]],
+		NormalForm[TypeTheoryTerm["some"[10], numbers]],
+		NormalForm[TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]], numbers]],
+		NormalForm[TypeTheoryTerm["some"[24], numbers]],
+		NormalForm[TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]], numbers]],
+		NormalForm[TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]], numbers]]
+	}],
+	TestID -> "Chinese-remainders-handle-signed-residues-and-noncoprime-moduli"
+]
+
 (* a proof that does not prove its statement is refused, and so is a decision of a false instance *)
 VerificationTest[
 	{
@@ -98,29 +201,29 @@ VerificationTest[
 	TestID -> "PureMath's-CongruentQ-and-FermatPseudoprimeQ-read-as-definitions"
 ]
 
-(* a function Wolfram calls with any integer is no definition of the natural numbers alone: f[x_Integer] := PrimeQ[x],
+(* a function Wolfram calls with any integer is no definition of the natural numbers alone: f[x_Integer] := PrimePowerQ[x],
    whose body takes x as a natural number, stays an axiom whose reason says how to write one, by the pattern test
    NonNegative or the type given, and is one with either; of two arguments the reason names the one the body takes as a
    natural number, not y of y > 0, which elaboration would also make one untyped *)
 VerificationTest[
-	Block[{primeOfAnInteger, primeOfANatural, primeAndPositive},
-		primeOfAnInteger[x_Integer] := PrimeQ[x];
-		primeOfANatural[x_Integer?NonNegative] := PrimeQ[x];
-		primeAndPositive[x_Integer, y_Integer] := PrimeQ[x] && y > 0;
+	Block[{primePowerOfAnInteger, primePowerOfANatural, primePowerAndPositive},
+		primePowerOfAnInteger[x_Integer] := PrimePowerQ[x];
+		primePowerOfANatural[x_Integer?NonNegative] := PrimePowerQ[x];
+		primePowerAndPositive[x_Integer, y_Integer] := PrimePowerQ[x] && y > 0;
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
 			{
-				Replace[Last[TypeTheoryFormalize[primeOfAnInteger, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}],
-				TypeTheoryFormalize[primeOfANatural, numbers],
-				TypeTheoryFormalize[primeOfAnInteger, numbers, "Type" -> NonNegativeIntegers -> TypeUniverse[0]],
-				Replace[Last[TypeTheoryFormalize[primeAndPositive, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}]
+				Replace[Last[TypeTheoryFormalize[primePowerOfAnInteger, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}],
+				TypeTheoryFormalize[primePowerOfANatural, numbers],
+				TypeTheoryFormalize[primePowerOfAnInteger, numbers, "Type" -> NonNegativeIntegers -> TypeUniverse[0]],
+				Replace[Last[TypeTheoryFormalize[primePowerAndPositive, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}]
 			}
 		]
 	],
 	True | {
 		<|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give \"Type\" -> NonNegativeIntegers -> TypeUniverse[0]."|>,
-		{TypeTheoryDefinition[primeOfANatural, Function[{Typed[x, NonNegativeIntegers]}, PrimeQ[x]]]},
-		{TypeTheoryDefinition[primeOfAnInteger, Typed[Function[{x}, PrimeQ[x]], NonNegativeIntegers -> TypeUniverse[0]]]},
+		{TypeTheoryDefinition[primePowerOfANatural, Function[{Typed[x, NonNegativeIntegers]}, PrimePowerQ[x]]]},
+		{TypeTheoryDefinition[primePowerOfAnInteger, Typed[Function[{x}, PrimePowerQ[x]], NonNegativeIntegers -> TypeUniverse[0]]]},
 		<|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give \"Type\" -> NonNegativeIntegers -> Integers -> TypeUniverse[0]."|>
 	},
 	SameTest -> MatchQ,
@@ -128,20 +231,20 @@ VerificationTest[
 ]
 
 (* a predicate of an integer whose condition bounds it below by a natural number before a call that takes natural
-   numbers, as p > 2 && PrimeQ[p], n >= 0 && IntegerQ[Sqrt[n]] or the If of q > 1, is a definition of the integers whose
+   numbers, as p > 2 && PrimePowerQ[p], n >= 0 && IntegerQ[Sqrt[n]] or the If of q > 1, is a definition of the integers whose
    call takes the integer's natural part, and decides as Wolfram does at negative integers too; a condition after the
    call, or one that bounds no integer, as p != 0, leaves the axiom of the narrowing *)
 VerificationTest[
-	Block[{oddPrimeGuarded, perfectSquareGuarded, paleyOrderGuarded, primeOrNegative, primeThenGuarded, primeOfNonzero},
-		oddPrimeGuarded[p_Integer] := p > 2 && PrimeQ[p];
+	Block[{oddPrimePowerGuarded, perfectSquareGuarded, paleyOrderGuarded, primePowerOrNegative, primePowerThenGuarded, primePowerOfNonzero},
+		oddPrimePowerGuarded[p_Integer] := p > 2 && PrimePowerQ[p];
 		perfectSquareGuarded[n_Integer] := n >= 0 && IntegerQ[Sqrt[n]];
 		paleyOrderGuarded[q_Integer] := If[q > 1, PrimePowerQ[q] && Mod[q, 4] == 1, False];
-		primeOrNegative[p_Integer] := p < 0 || PrimeQ[p];
-		primeThenGuarded[p_Integer] := PrimeQ[p] && p > 2;
-		primeOfNonzero[p_Integer] := p != 0 && PrimeQ[p];
+		primePowerOrNegative[p_Integer] := p < 0 || PrimePowerQ[p];
+		primePowerThenGuarded[p_Integer] := PrimePowerQ[p] && p > 2;
+		primePowerOfNonzero[p_Integer] := p != 0 && PrimePowerQ[p];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
-			With[{symbols = {oddPrimeGuarded, perfectSquareGuarded, paleyOrderGuarded, primeOrNegative}},
+			With[{symbols = {oddPrimePowerGuarded, perfectSquareGuarded, paleyOrderGuarded, primePowerOrNegative}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
 					{
 						Map[Function[read, MatchQ[read, {___, _TypeTheoryDefinition}]], reads],
@@ -152,7 +255,7 @@ VerificationTest[
 						],
 						Map[
 							Function[symbol, Replace[Last[TypeTheoryFormalize[symbol, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> Lookup[annotation, "NotRead"], other_ :> other}]],
-							{primeThenGuarded, primeOfNonzero}
+							{primePowerThenGuarded, primePowerOfNonzero}
 						]
 					}
 				]
@@ -920,6 +1023,133 @@ VerificationTest[
 	Union[Table[With[{n = n, value = Floor[Sqrt[n]]}, decidedValue["integerSquareRoot"[n] == value]], {n, {0, 1, 2, 3, 4, 15, 16, 17, 99, 100, 2026, 10000}}]],
 	{True},
 	TestID -> "The-integer-square-root-is-the-floor-of-the-square-root"
+]
+
+(* Compare closed instances of a formalized definition with the original Wolfram function. *)
+formalizedValuesAgreeQ::usage = "formalizedValuesAgreeQ[symbol, inputs] tests whether symbol formalizes to a definition that agrees with Wolfram on the given argument lists."
+
+formalizedValuesAgreeQ[symbol_Symbol, inputs_List] := With[{read = TypeTheoryFormalize[symbol, numbers]},
+	MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+		AllTrue[inputs, Function[arguments, With[{value = symbol @@ arguments},
+			Replace[arguments, {parts___} :> If[ BooleanQ[value],
+				First[NormalForm[TypeTheoryTerm[Decide[symbol[parts]], environment]]] === If[value, "true", "false"],
+				First[NormalForm[TypeTheoryTerm[Decide[symbol[parts] == value], environment]]] === "true"
+			]]
+		]]]
+	]
+]
+
+VerificationTest[
+	And[
+		AllTrue[{1, 2, 4, 8, 12, 16}, Function[argument, With[{n = argument, value = LiouvilleLambda[argument]}, decidedValue["liouvilleLambda"[n] == value]]]],
+		And @@ Flatten[Table[With[{n = n, degree = degree, value = Floor[n^(1/degree)]}, decidedValue["integerRoot"[n, degree] == value]],
+			{n, {0, 1, 8, 26, 27, 28, 243, 244, 4095, 4096}}, {degree, {1, 2, 3, 5}}]],
+		And @@ Flatten[Table[With[{n = n, base = base, digit = digit, value = DigitCount[n, base, digit]}, decidedValue["digitCount"[n, base, digit] == value]],
+			{n, {0, 1, 10, 101}}, {base, {2, 3, 10}}, {digit, {0, 1}}]]
+	],
+	True,
+	TestID -> "Liouville-values-integer-roots-and-counts-of-digits-compute"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{liouvilleSum, liouvilleAtZero, cubeRoot, fifthRoot, onesUpTo, nonzeroDigitProduct},
+			liouvilleSum[n_Integer?Positive] := Sum[LiouvilleLambda[k], {k, 1, n}];
+			liouvilleAtZero[n_Integer?NonNegative] := LiouvilleLambda[n];
+			cubeRoot[n_Integer?NonNegative] := Floor[n^(1/3)];
+			fifthRoot[n_Integer?NonNegative] := Floor[n^(1/5)];
+			onesUpTo[n_Integer?NonNegative] := Sum[DigitCount[k, 2, 1], {k, 0, n}];
+			nonzeroDigitProduct[n_Integer?NonNegative] := Times @@ DeleteCases[IntegerDigits[n], 0];
+			And[
+				formalizedValuesAgreeQ[liouvilleSum, {{1}, {2}, {6}, {12}}],
+				MatchQ[Last[TypeTheoryFormalize[liouvilleAtZero, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[cubeRoot, {{0}, {1}, {7}, {8}, {26}, {27}, {28}}],
+				formalizedValuesAgreeQ[fifthRoot, {{31}, {32}, {33}}],
+				formalizedValuesAgreeQ[onesUpTo, {{0}, {1}, {2}, {7}, {10}}],
+				formalizedValuesAgreeQ[nonzeroDigitProduct, {{0}, {1}, {10}, {203}, {2050}}]
+			]
+		]
+	],
+	True,
+	TestID -> "Liouville-sums-floor-of-exact-roots-and-digit-operations-read-on-their-domains"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{divisorCofactorSum, factorExponentsAllOneQ, factorExponentsAnyTwoQ, factorExponentsNoneTwoQ, factorExponentProduct, highlyCompositeQ},
+			divisorCofactorSum[n_Integer?Positive] := DivisorSum[n, MoebiusMu[#]^2 n/# &];
+			factorExponentsAllOneQ[n_Integer?Positive] := AllTrue[Last /@ FactorInteger[n], # == 1 &];
+			factorExponentsAnyTwoQ[n_Integer?Positive] := AnyTrue[FactorInteger[n][[All, 2]], # == 2 &];
+			factorExponentsNoneTwoQ[n_Integer?Positive] := NoneTrue[FactorInteger[n][[All, 2]], # == 2 &];
+			factorExponentProduct[n_Integer?Positive] := Times @@ (Last /@ FactorInteger[n] + 1);
+			highlyCompositeQ[n_Integer?Positive] := AllTrue[Range[n - 1], DivisorSigma[0, #] < DivisorSigma[0, n] &];
+			AllTrue[
+				{divisorCofactorSum, factorExponentsAllOneQ, factorExponentsAnyTwoQ, factorExponentsNoneTwoQ, factorExponentProduct, highlyCompositeQ},
+				Function[symbol, formalizedValuesAgreeQ[symbol, {{1}, {2}, {6}, {12}, {19}}]]
+			]
+		]
+	],
+	True,
+	TestID -> "Divisor-cofactors-factorization-quantifiers-and-shifted-exponents-read"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{josephusSurvivor},
+			josephusSurvivor[1, k_Integer?Positive] := 0;
+			josephusSurvivor[n_Integer /; n > 1, k_Integer?Positive] := Mod[josephusSurvivor[n - 1, k] + k, n];
+			formalizedValuesAgreeQ[josephusSurvivor, {{1, 3}, {2, 3}, {7, 3}, {10, 2}, {5, 1}}]
+		]
+	],
+	True,
+	TestID -> "A-predecessor-recursion-with-a-positive-base-reads-on-its-subtype"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{catalanByConvolution, outOfRangeRecursion, rotationOrbits, primitiveRootCriterion},
+			catalanByConvolution[0] := 1;
+			catalanByConvolution[n_Integer?Positive] := Sum[catalanByConvolution[k] catalanByConvolution[n - 1 - k], {k, 0, n - 1}];
+			outOfRangeRecursion[0] := 1;
+			outOfRangeRecursion[n_Integer?Positive] := Sum[outOfRangeRecursion[k], {k, 0, n}];
+			rotationOrbits[n_Integer?Positive, a_Integer?Positive] := Sum[EulerPhi[d] a^(n/d), {d, Divisors[n]}]/n;
+			primitiveRootCriterion[g_Integer?Positive, p_Integer /; p > 2] := AllTrue[FactorInteger[p - 1][[All, 1]], PowerMod[g, (p - 1)/#, p] != 1 &];
+			And[
+				formalizedValuesAgreeQ[catalanByConvolution, {{0}, {1}, {2}, {4}, {6}}],
+				MatchQ[Last[TypeTheoryFormalize[outOfRangeRecursion, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[rotationOrbits, {{1, 2}, {2, 1}, {5, 2}, {6, 3}}],
+				formalizedValuesAgreeQ[primitiveRootCriterion, {{2, 5}, {2, 7}, {3, 7}, {5, 23}}]
+			]
+		]
+	],
+	True,
+	TestID -> "Earlier-recursive-values-rotation-orbits-and-prime-factors-of-a-positive-difference-read"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{factorPrimes, factorExponents, roughByFactorsQ, powerfulByFactorsQ, radicalByFactors, exponentTotal},
+			factorPrimes[1] := {};
+			factorPrimes[n_Integer?Positive] := FactorInteger[n][[All, 1]];
+			factorExponents[1] := {};
+			factorExponents[n_Integer?Positive] := FactorInteger[n][[All, 2]];
+			roughByFactorsQ[n_Integer?Positive] := AllTrue[factorPrimes[n], # >= 2 &];
+			powerfulByFactorsQ[n_Integer?Positive] := AllTrue[factorExponents[n], # >= 2 &];
+			radicalByFactors[n_Integer?Positive] := Times @@ factorPrimes[n];
+			exponentTotal[n_Integer?Positive] := Total[factorExponents[n]];
+			AllTrue[
+				{roughByFactorsQ, powerfulByFactorsQ, radicalByFactors, exponentTotal},
+				Function[symbol, formalizedValuesAgreeQ[symbol, {{1}, {2}, {8}, {12}}]]
+			]
+		]
+	],
+	True,
+	TestID -> "Factor-projection-helpers-keep-the-empty-list-at-one"
 ]
 
 (* GCD divides both its arguments and every common divisor divides it, theorems with the divisibility of natural numbers

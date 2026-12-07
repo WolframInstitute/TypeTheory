@@ -1789,6 +1789,8 @@ $overloadedNames = <|
 	HoldComplete[Mod] -> {HoldComplete[Mod], HoldComplete["integerMod"]},
 	(* the functions of elementary number theory, where TypeTheoryEnvironment["NumberTheory"] declares them *)
 	HoldComplete[Divisible] -> {HoldComplete[Divisible], HoldComplete["integerDivisible"]},
+	HoldComplete[GCD] -> {HoldComplete[GCD], HoldComplete["integerGCD"]},
+	HoldComplete[PrimeQ] -> {HoldComplete[PrimeQ], HoldComplete["integerPrime"]},
 	HoldComplete[PowerMod] -> {HoldComplete[PowerMod], HoldComplete["integerPowerMod"]},
 	HoldComplete[LessEqual] -> {HoldComplete[LessEqual], HoldComplete["integerLessEqual"], HoldComplete["rationalLessEqual"]},
 	HoldComplete[Less] -> {HoldComplete[Less], HoldComplete["integerLess"], HoldComplete["rationalLess"]},
@@ -1811,7 +1813,7 @@ $builtInMeanings = DeleteDuplicates[Catenate[Values[$overloadedNames]]]
 $arithmeticNames = HoldComplete /@ Unevaluated[{Plus, Times, Subtract, Power, Quotient, Mod, PowerMod, Divisible, LessEqual, Less, GreaterEqual, Greater}]
 
 (* the names that take their first meaning where nothing decides between them *)
-$defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{Length, Lookup, Keys, Values, KeyExistsQ}]]
+$defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{GCD, PrimeQ, Length, Lookup, Keys, Values, KeyExistsQ}]]
 
 (* a name with several meanings declared, or with one where the name itself is no constant, as -x where
    only the integers are declared *)

@@ -470,14 +470,14 @@ TypeTheoryFormalize[squared]
 
 <!-- => {definition squared := (n ∶ ℕ) ↦ n^2} -->
 
-Without the test, `n_Integer` is an integer whatever the body does with it, since Wolfram calls the function with any integer. A body that takes it as a natural number, as [PrimeQ]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> does, makes no definition, and the axiom's reason says how to write one: with the pattern test, or with the type given as `"Type"`, which decides the arguments over their heads:
+Without the test, `n_Integer` is an integer whatever the body does with it, since Wolfram calls the function with any integer. A body that takes it as a natural number, as [PrimePowerQ]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> does, makes no definition, and the axiom's reason says how to write one: with the pattern test, or with the type given as `"Type"`, which decides the arguments over their heads:
 
 ```wl
-integerPrimeQ[n_Integer] := PrimeQ[n];
-Information[TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[integerPrimeQ, "NumberTheory"]], "Annotations"]
+integerPrimePowerQ[n_Integer] := PrimePowerQ[n];
+Information[TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[integerPrimePowerQ, "NumberTheory"]], "Annotations"]
 ```
 
-<!-- => <|integerPrimeQ -> <|"NotRead" -> "Type", "Message" -> "n is an integer (n_Integer), and the body takes it as a natural number: write n_Integer?NonNegative, or give "Type" -> NonNegativeIntegers -> TypeUniverse[0]."|>|> -->
+<!-- => <|integerPrimePowerQ -> <|"NotRead" -> "Type", "Message" -> "n is an integer (n_Integer), and the body takes it as a natural number: write n_Integer?NonNegative, or give "Type" -> NonNegativeIntegers -> TypeUniverse[0]."|>|> -->
 
 A condition before the call that bounds $n$ below by a natural number, as $n \ge 0$ does, makes it a natural number there. The call takes its natural part, which is $n$ where the condition holds, an idiom of natural numbers, as `IntegerQ[Sqrt[n]]`, is read there as whether the integer square root squared is $n$, and the function is a definition of the integers:
 
@@ -531,6 +531,8 @@ TypeTheoryFormalize[trialDivisionPrimeQ]
 ```
 
 <!-- => {definition trialDivisionPrimeQ := (n ∶ ℤ) ↦ (n > 1 ∧ ∀_{d∶ℤ} (2 ≤ d ∧ d ≤ n - 1) ⇒ Mod[n, d] ≠ 0)} -->
+
+A quantifier can also range over the prime factors or exponents returned by a helper. If the helper returns an empty list at 1, [AllTrue]() and [NoneTrue]() are true there and [AnyTrue]() is false. This lets a predicate express that 1 has no prime factors.
 
 A quantifier inside the predicate of another is a proposition inside the other's. A number $n$ is a sum of two squares where some $a$ and $b$ with $0 \le a \le b \le n$ have $a^2 + b^2 = n$; both are natural numbers, since their ranges start at natural numbers and the predicates take no differences:
 
@@ -799,6 +801,41 @@ NormalForm[TypeTheoryTerm[integerRootOf[2026], TypeTheoryEnvironment["NumberTheo
 
 <!-- => 45 -->
 
+For an exact root of literal degree $k \ge 3$, [TypeTheoryFormalize]() reads `Floor[n^(1/k)]` on natural numbers as the library's `"integerRoot"`. Bisection finds the greatest $r$ with $r^k \le n$. For $n=26$, the integer cube root is 2.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 519 constants -->
+
+Extend the environment with the cube-root reading.
+
+```wl
+integerCubeRootOf[n_Integer?NonNegative] := Floor[n^(1/3)];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[integerCubeRootOf]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 520 constants -->
+
+Evaluate the integer cube root in the kernel.
+
+```wl
+NormalForm[TypeTheoryTerm[integerCubeRootOf[26]]]
+```
+
+<!-- => 2 -->
+
+Restore the prelude.
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+
+In the same environment, [DigitCount]()`[n, b, d]` of a natural number with a literal base and digit can be read inside a sum. [LiouvilleLambda]()`[n]` of a positive natural number is an integer, $(-1)^{\Omega(n)}$, where $\Omega(n)$ counts prime factors with multiplicity. A sum of these values is a sum in $\mathbb{Z}$.
+
 The integer logarithm, [Floor]()`[Log2[n]]` of a positive $n$, or `Floor[Log[b, n]]` in a base $b \ge 2$, is one less than the number of digits of $n$ in that base, which is the number of digits of $\lfloor n/b \rfloor$, so it is read as [IntegerLength]()`[Quotient[n, 2], 2]`, with no subtraction. $2^{10} = 1024 \le 2026 < 2^{11}$:
 
 ```wl
@@ -959,14 +996,22 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Inference | forward, from the types of the arguments and of the built-ins | unification of metavariables: implicit arguments, untyped binders, universe levels |
 | A type error | a failure of compilation, or a refused argument | a [Failure]() of elaboration; the kernel accepts nothing it has not checked |
 | What runs | machine code | reduction in the kernel, or the Wolfram Language for an axiom with an `"Implementation"` |
+| Exact integer idioms | the Wolfram Language evaluates exact roots and division by a divisor | a definition by bisection reads `Floor[n^(1/k)]` over natural numbers, and [Quotient]() reads division by a current divisor inside a divisor sum |
+| Predecessor recursions with a positive base | the evaluation rules match the literal base and the guarded recursive case | an argument of the subtype $n \ge m$ passes $n-m$ to the recursor when $m$ is the literal base and the step starts at $m+1$ |
+| Recursions over earlier values | a sum or product calls the function at each earlier index it uses | the recursor keeps previous values, and the reading checks the indices of the recursive calls against the range |
+| Sequential local bindings | a [Module]() can give compiler locals values in order | each expression uses the preceding local values, and the reading checks the resulting term |
+| Arity | rule matching selects a clause using the length of the argument list | `"Arity" -> n` selects the fixed clauses for $n$ arguments. A short rule that only supplies literal defaults lets the reading infer the full argument list |
+| Integer cases | [Switch]() tests cases in order | integer literals are equality tests in nested [If]() expressions, and a final `_` supplies the remaining value |
+| Guarded clauses | rule matching takes the first case whose condition holds | the last case may have a guard when the conditions cover the shared domain, as a literal zero case followed by a positive case covers all natural numbers |
 | Overflow | a typed entry leaves for the generic code, which computes the exact value | none in ℤ; in [TypeTheoryEnvironment]()`["Machine"]`, the leave is a value, `Failure["IntegerOverflow", <||>]` |
 | Arrays | `"PackedArray"::["Integer64", 1]`, memory of a rank and an element type, whose parts are checked as they are read; a matrix, `"PackedArray"::["Integer64", 2]`, made inside a function by `Partition`, rows times columns in one block | lists `{A}` of any length; in [TypeTheoryEnvironment]()`["Machine"]`, `"PackedArray"[A, 1]`, the lists a machine holds, and `"PackedArray"[A, 2]`, its columns and its rows, each as long as the columns; a part that is not there is the value `Failure["PartRange", <||>]` |
 | Pattern matching | a match program, compiled to code that tests and binds the parts of the call | a term of the monad of matches, `Match[A]`, whose first result is the rule applied: a function's rules have type `Expressions -> Option[Expressions]` |
-| Heads of arguments | a head, `x_Integer`, tested by the match program on each call; an argument of another head is not matched | the argument's type, `x ∶ ℤ`, which a body that takes natural numbers, as [PrimeQ]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code>, does not take: such a function stays an axiom, unless a pattern test `x_Integer?NonNegative` makes the argument a natural number or `"Type"` gives a type, which decides the arguments over their heads; a condition before a call that bounds the argument below by a natural number, as `n >= 0 && IntegerQ[Sqrt[n]]`, makes it one there, the call taking its natural part |
+| Indexed prime products | the primes are generated by index and multiplied | `Times @@ Prime[Range[PrimePi[n]]]` multiplies the primes up to the natural number $n$, starting at 1 |
+| Heads of arguments | a head, `x_Integer`, tested by the match program on each call; an argument of another head is not matched | the argument's type, `x ∶ ℤ`, which a body that takes natural numbers, as [PrimePowerQ]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code>, does not take: such a function stays an axiom, unless a pattern test `x_Integer?NonNegative` makes the argument a natural number or `"Type"` gives a type, which decides the arguments over their heads; a condition before a call that bounds the argument below by a natural number, as `n >= 0 && IntegerQ[Sqrt[n]]`, makes it one there, the call taking its natural part |
 | Conditions on arguments | a pattern test, `m_Integer?Positive`, run by the match program on each call; an argument that fails it is not matched | a type, `m ∶ {m ∶ ℕ /; m > 0}`, whose elements carry a proof of the condition; a literal gets its proof by deciding the condition, and nothing is tested when the function runs; a condition that names an argument before it, `k_Integer /; k <= n`, is a condition of the whole definition |
 | Subtraction | of machine integers, `n - 5` negative where `n < 5` | of the integers; the natural numbers' subtraction stops at 0, so [TypeTheoryFormalize]() reads `n - 5` of a natural number `n` in ℤ, unless a condition where it is written says `n >= 5`, `2^n - 1` in ℕ, as $2^n \ge 1$, and a sum to `n - 5` as the sum from 5 of the body at `k - 5` |
 | Loops | `Do`, `While`, `Nest` and `Fold`, lowered to a loop that updates variables in place; `Sum` and `Product`, left to the evaluator | a recursion on a natural number; [TypeTheoryFormalize]() reads `Sum` and `Product` as the recursion on their bound, one inside another as a recursion inside a recursion, `Nest`, `Fold` over a range, and a `Do` loop, or a `While` over a counter, that updates locals of `Module` as one, several locals as the pairs of their values, and a `While` with another test as the recursion on its locals, through fuel where one of them decreases, with the locals that stay positive at least 1 and a local that counts down beside a counter that counts up to an argument its test stops at; the digits of a natural number, `IntegerDigits` summed or counted, `DigitCount`, `IntegerReverse` and `IntegerLength`, and `NestWhile` and the number and last of the values of `NestWhileList`, as such a loop |
-| Built-in functions | compiled where the compiler has their types, and otherwise called in the evaluator | definitions of an environment: <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines [Divisible](), [PrimeQ](), [GCD](), [LCM](), [DivisorSigma](), [EulerPhi](), [PrimePi](), [Fibonacci](), [LucasL](), [PrimeNu](), [PrimeOmega](), [SquareFreeQ](), [PrimePowerQ](), [MoebiusMu](), [JacobiSymbol](), [KroneckerSymbol](), [CatalanNumber](), [Factorial2](), [Prime](), [NextPrime](), [PartitionsP](), [PartitionsQ](), [CompositeQ](), [BitLength](), [BitAnd](), [BitOr](), [BitXor](), [Subfactorial](), [StirlingS1](), [StirlingS2](), [BellB](), [CarmichaelLambda](), [IntegerExponent](), [IntegerLength](), `"integerSquareRoot"`, the meaning of `Floor[Sqrt[n]]`, and `"fibonacciPolynomial"` and `"lucasPolynomial"`, the meanings of `Fibonacci[n, x]` and `LucasL[n, x]`; a reading calls them, and a closed instance computes |
+| Built-in functions | compiled where the compiler has their types, and otherwise called in the evaluator | definitions of an environment: <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines [Divisible](), [PrimeQ](), [GCD](), [ExtendedGCD]() of two integers, [LCM](), [DivisorSigma](), [EulerPhi](), [PrimePi](), [Fibonacci](), [LucasL](), [PrimeNu](), [PrimeOmega](), [SquareFreeQ](), [PrimePowerQ](), [MoebiusMu](), [JacobiSymbol](), [KroneckerSymbol](), [CatalanNumber](), [Factorial2](), [Prime](), [NextPrime](), [PartitionsP](), [PartitionsQ](), [CompositeQ](), [BitLength](), [BitAnd](), [BitOr](), [BitXor](), [Subfactorial](), [StirlingS1](), [StirlingS2](), [BellB](), [CarmichaelLambda](), [IntegerExponent](), [IntegerLength](), [SquaresR](), and the bounded searches for [MultiplicativeOrder]() and [ModularInverse]() at positive moduli and coprime arguments, plus `"integerSquareRoot"`, the meaning of `Floor[Sqrt[n]]`, and `"fibonacciPolynomial"` and `"lucasPolynomial"`, the meanings of `Fibonacci[n, x]` and `LucasL[n, x]`; a reading calls them, and a closed instance computes |
 
 [TypeHint]()`[e, type]` is how the compiler is told the type of an expression, and it evaluates to *e*, so code with type hints runs as it is. Elaboration reads it as *e* of that type where the type is one of the type theory, and as *e* alone where it is only the compiler's, as `"MachineInteger"`, which says how *e* is stored; [TypeTheoryFormalize]() reads it as *e*:
 
