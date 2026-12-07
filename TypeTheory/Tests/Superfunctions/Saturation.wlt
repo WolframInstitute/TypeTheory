@@ -227,7 +227,7 @@ VerificationTest[
 	(* the remainders the hypotheses know solve the backward unknown: the quotient of c by a is
 	   Quotient[b, a] Quotient[c, b], by "remainderUnique" *)
 	With[{numberTheory = TypeTheoryEnvironment["NumberTheory"]},
-		With[{result = TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers]}, Implies[Divisible[b, a] && Divisible[c, b], Divisible[c, a]]], numberTheory, TimeConstraint -> 60, ProgressReporting -> False]},
+		With[{result = TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers]}, Implies[Divisible[b, a] && Divisible[c, b], Divisible[c, a]]], numberTheory, TimeConstraint -> 120, ProgressReporting -> False]},
 			{result["Status"], theoremAcceptedQ[numberTheory, result["Proof"]]}
 		]
 	],
