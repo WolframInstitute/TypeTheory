@@ -700,5 +700,31 @@ VerificationTest[
 	TestID -> "Global-LRU-stream-pool-bounds-open-file-descriptors-and-closes-cleanly"
 ]
 
+(* 12. Elaboration coercion/instance lookup never scans a lazy archive with more than $premiseScanLimit constants,
+   while still discovering coercions declared in the overlay on top of it *)
+VerificationTest[
+	Block[{WolframInstitute`TypeTheory`PackageScope`$premiseScanLimit = 10, loaded, overlaid, reads, term},
+		loaded = TypeTheoryEnvironment[File[tteFile["arith_standalone"]]];
+		overlaid = TypeTheoryEnvironment[loaded, {
+			TypeTheoryAxiom["LazyBoxA", TypeUniverse[1]],
+			TypeTheoryAxiom["LazyBoxB", TypeUniverse[1]],
+			TypeTheoryAxiom["lazyBoxA0", "LazyBoxA"],
+			TypeTheoryAxiom["lazyBoxMap", TypeSpecifier[{"LazyBoxA"} -> "LazyBoxB"]],
+			TypeTheoryDefinition["lazyBoxToB", Function[{Typed[x, "LazyBoxA"]}, "lazyBoxMap"[x]], "Coercion" -> True],
+			TypeTheoryAxiom["lazyUseB", TypeSpecifier[{"LazyBoxB"} -> TypeUniverse[0]]]
+		}];
+		sym["$lazyBlockReadCount"] = 0;
+		term = TypeTheoryTerm["lazyUseB"["lazyBoxA0"], overlaid];
+		reads = sym["$lazyBlockReadCount"];
+		{
+			! FailureQ[term],
+			DefinitionallyEqualQ[term, TypeTheoryTerm["lazyUseB"["lazyBoxToB"["lazyBoxA0"]], overlaid]],
+			reads == 0
+		}
+	],
+	{True, True, True},
+	TestID -> "Elaboration-does-not-scan-large-lazy-archives-for-coercions-or-instances"
+]
+
 sym["closeLazyStreams"][]
 DeleteDirectory[directory, DeleteContents -> True]

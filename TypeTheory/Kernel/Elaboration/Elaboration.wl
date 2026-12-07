@@ -2254,9 +2254,24 @@ openedImplicitBinders[{term_, dependentFunctionType[_, domain_, codomain_, binde
 ]
 openedImplicitBinders[{term_, type_}, subgoals_List] := {term, type, subgoals}
 
+(* constants whose statements elaboration scans for coercions and instances: in a large lazy archive (more than
+   $premiseScanLimit constants), scanning every constant would decode all record blocks from disk, so only a small base
+   environment and any overlay declarations added on top are scanned *)
+scannableNames[environment : TypeTheoryEnvironment[store_Symbol]] := If[
+	lazySourceQ[store["LazySource"]] && lazyEnvironmentCount[store["LazySource"]] > $premiseScanLimit,
+	With[{base = store["LazySource"]["Base"]},
+		Join[
+			If[environmentQ[base] && environmentCount[base] <= $premiseScanLimit, environmentNames[base], {}],
+			Keys[store["Overlay"]]
+		]
+	],
+	environmentNames[environment]
+]
+scannableNames[environment_] := environmentNames[environment]
+
 (* the coercions of the environment, in the order declared, worked out once per environment *)
 coercionsOf[environment_] := Lookup[$instanceIndex, Key[{environment, "Coercions"}], $instanceIndex[{environment, "Coercions"}] = Select[
-	environmentNames[environment],
+	scannableNames[environment],
 	Function[name, TrueQ[constantStatementRecord[environment, name]["Coercion"]]]
 ]]
 
@@ -2268,7 +2283,7 @@ instanceClass[type_] := Replace[First @ applicationSpine[type], {
 
 (* the instances of a class in the environment, in the order declared, worked out once per environment *)
 instancesOf[environment_, class_] := Lookup[$instanceIndex, Key[{environment, class}], $instanceIndex[{environment, class}] = Select[
-	environmentNames[environment],
+	scannableNames[environment],
 	Function[name, With[{record = constantStatementRecord[environment, name]},
 		TrueQ[record["Instance"]] && MatchQ[First @ applicationSpine[typeConclusion[record["Type"]]], constantReference[class, _]]
 	]]
