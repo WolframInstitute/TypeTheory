@@ -807,7 +807,7 @@ For an exact root of literal degree $k \ge 3$, [TypeTheoryFormalize]() reads `Fl
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 519 constants -->
+<!-- => TypeTheoryEnvironment summary box: 532 constants -->
 
 Extend the environment with the cube-root reading.
 
@@ -816,7 +816,7 @@ integerCubeRootOf[n_Integer?NonNegative] := Floor[n^(1/3)];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[integerCubeRootOf]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 520 constants -->
+<!-- => TypeTheoryEnvironment summary box: 533 constants -->
 
 Evaluate the integer cube root in the kernel.
 
