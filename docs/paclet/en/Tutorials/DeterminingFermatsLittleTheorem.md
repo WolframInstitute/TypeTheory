@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/DeterminingFermatsLittleTheorem
 Keywords: [Fermat's little theorem, number theory, TypeTheoryDetermine, TypeTheoryAssumptions, TypeTheoryFormalize, CongruentQ, Subtype, PrimeQ, Binomial, Sum, binomial theorem, freshman's dream, Euclid's lemma, counterexample, abduction, automated theorem proving]
 RelatedGuides: [TypeTheory, Proofs]
-RelatedTutorials: [AutomatedAnalysisAndDiscovery, Elaboration, TheIntegers]
+RelatedTutorials: [NumberTheory, AutomatedAnalysisAndDiscovery, Elaboration, TheIntegers]
 ---
 
 Fermat's little theorem says that for a prime $p$ and every number $a$, $a^p \equiv a \pmod p$: $a^p$ and $a$ leave the same remainder on division by $p$. This tutorial reaches it with [TypeTheoryDetermine]() and [TypeTheoryAssumptions]() rather than by writing a proof. The congruence comes from a Wolfram Language definition. [TypeTheoryDetermine]() refutes a false version of the theorem, and [TypeTheoryAssumptions]() finds its missing hypothesis. The theorem itself is then the last of a chain of statements, each proved by [TypeTheoryDetermine]() from the theorems before it. The kernel checks every proof, and the environment's axioms stay those of the integers.

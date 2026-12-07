@@ -1,0 +1,350 @@
+---
+Template: TechNote
+Name: NumberTheory
+Title: 22. Number Theory in TypeTheory
+Context: WolframInstitute`TypeTheory`
+Paclet: WolframInstitute/TypeTheory
+URI: WolframInstitute/TypeTheory/tutorial/NumberTheory
+Keywords: [number theory, Divisible, PrimeQ, GCD, ExtendedGCD, LCM, PowerMod, Binomial, DivisorSigma, EulerPhi, PrimePi, SquaresR, MultiplicativeOrder, ModularInverse, ChineseRemainder, TypeTheoryFormalize, TypeTheoryDetermine, TypeTheoryAssumptions, TypeTheoryFindProof, Euclid's lemma, Mathlib]
+RelatedGuides: [TypeTheory, IntegersAndRationals, Proofs]
+RelatedTutorials: [TheIntegers, DeterminingFermatsLittleTheorem, AutomatedAnalysisAndDiscovery, MathlibInTypeTheory, RiemannHypothesis]
+---
+
+The library environment `"NumberTheory"` extends the integers with the Wolfram Language's functions of elementary number theory: divisibility, primality, greatest common divisors, Bézout coefficients, modular arithmetic, arithmetic functions, combinatorial sequences, quadratic characters and sums of squares. Every function is a definition that computes inside the kernel, and every theorem in the library is proved from the axioms of the integers alone, with no new axiom added. Ordinary Wolfram Language definitions written with these functions formalize directly through [TypeTheoryFormalize](), and statements about them are proved by tactics, [TypeTheoryDetermine]() and [TypeTheoryFindProof]().
+
+## The NumberTheory Environment
+
+Make `"NumberTheory"` the default environment with [SetTypeTheoryEnvironment](), so every term, declaration and proof below works in it:
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 532 constants -->
+
+[Information]() summarizes the declarations by kind:
+
+```wl
+Information[$TypeTheoryEnvironment, "Kinds"]
+```
+
+<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 219, "Quotient" -> 4, "Theorem" -> 206, "Axiom" -> 4|> -->
+
+Its axioms are identical to those of `"Integers"`; the number-theory library adds no axiom of its own:
+
+```wl
+Information[$TypeTheoryEnvironment, "Axioms"] === Information[TypeTheoryEnvironment["Integers"], "Axioms"]
+```
+
+<!-- => True -->
+
+The library spans five families of functions, each defined from first principles over [Naturals]() and [Integers]():
+
+| Family | Symbols and constants |
+| --- | --- |
+| Divisibility and primes | [Divisible](), [EvenQ](), [OddQ](), [PrimeQ](), [CompositeQ](), [SquareFreeQ](), [PrimePowerQ](), [Prime](), [NextPrime]() |
+| GCD, Bézout and modular arithmetic | [GCD](), [ExtendedGCD](), [LCM](), [CoprimeQ](), [PowerMod](), `"multiplicativeOrder"`, `"modularInverse"`, `"chineseRemainder"` |
+| Arithmetic and digit functions | [DivisorSigma](), [EulerPhi](), [PrimePi](), [PrimeNu](), [PrimeOmega](), [MoebiusMu](), [CarmichaelLambda](), [IntegerExponent](), [IntegerLength]() |
+| Combinatorics and sequences | [Binomial](), [Factorial](), [Factorial2](), [CatalanNumber](), [Subfactorial](), [PartitionsP](), [PartitionsQ](), [StirlingS1](), [StirlingS2](), [BellB](), [Fibonacci](), [LucasL]() |
+| Quadratic characters and squares | [JacobiSymbol](), [KroneckerSymbol](), [SquaresR]() |
+
+Look at a few definitions and types directly in the environment. Divisibility on natural numbers is zero remainder:
+
+```wl
+$TypeTheoryEnvironment[Divisible]
+```
+
+<!-- => definition Divisible : ℕ → ℕ → Prop := (n ∶ ℕ) (m ∶ ℕ) ↦ Mod[n, m] == 0 -->
+
+A prime natural number is at least $2$ and has only $1$ and itself as divisors:
+
+```wl
+$TypeTheoryEnvironment[PrimeQ]
+```
+
+<!-- => definition PrimeQ : ℕ → Prop := (p ∶ ℕ) ↦ 2 ≤ p ∧ ∀_d∶ℕ Divisible[p, d] ⇒ d == 1 ∨ d == p -->
+
+[ExtendedGCD]() takes two integers and returns their greatest common divisor paired with Bézout coefficients $u, v \in \mathbb{Z}$ satisfying $a u + b v = \gcd(a, b)$:
+
+```wl
+TypeTheoryType[ExtendedGCD]
+```
+
+<!-- => ℤ → ℤ → ℕ × (ℤ × ℤ) -->
+
+[SquaresR]() takes a dimension $d \in \mathbb{N}$ and a natural number $n \in \mathbb{N}$ and counts ordered representations of $n$ as a sum of $d$ integer squares:
+
+```wl
+TypeTheoryType[SquaresR]
+```
+
+<!-- => ℕ → ℕ → ℕ -->
+
+Key structural theorems are already proved in the environment, including Euclid's lemma, `"euclidLemma"`, that a prime dividing a product divides one of the factors:
+
+```wl
+$TypeTheoryEnvironment["euclidLemma"]
+```
+
+<!-- => theorem euclidLemma : ∀_p∶ℕ ∀_a∶ℕ ∀_b∶ℕ PrimeQ[p] ⇒ Mod[a b, p] == 0 ⇒ Mod[a, p] == 0 ∨ Mod[b, p] == 0 -->
+
+## Computing and Deciding Closed Statements
+
+Every definition in `"NumberTheory"` computes by kernel reduction. The number of ordered representations of $25$ as a sum of two integer squares is $r_2(25) = 12$ (from $(\pm 5, 0)$, $(0, \pm 5)$ and $(\pm 3, \pm 4)$, $(\pm 4, \pm 3)$):
+
+```wl
+NormalForm[TypeTheoryTerm[SquaresR[2, 25]]]
+```
+
+<!-- => 12 -->
+
+`"chineseRemainder"` solves a list of residue-modulus pairs as an [Option](), returning `"some"[r]` for the least nonnegative solution $r$ when the congruences are compatible, or `"none"` when they conflict. For $x \equiv 2 \pmod 3$, $x \equiv 3 \pmod 5$ and $x \equiv 2 \pmod 7$, the solution is $23$:
+
+```wl
+NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 3], "pair"[3, 5], "pair"[2, 7]}]]]
+```
+
+<!-- => some[23] -->
+
+Incompatible congruences such as $x \equiv 2 \pmod 4$ and $x \equiv 3 \pmod 6$ return `"none"`:
+
+```wl
+NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 4], "pair"[3, 6]}]]]
+```
+
+<!-- => none -->
+
+Closed propositions built from decidable predicates and integer equations are proved in a single `"Decide"` step. Here the kernel verifies that [ExtendedGCD]() on $240$ and $46$ returns $\gcd(240, 46) = 2$ with Bézout coefficients $-9$ and $47$ ($240 \cdot (-9) + 46 \cdot 47 = 2$):
+
+```wl
+TypeTheoryProof[
+	ExtendedGCD[240, 46][[1]] == 2 && ExtendedGCD[240, 46][[2]][[1]] == Typed[-9, Integers] && ExtendedGCD[240, 46][[2]][[2]] == Typed[47, Integers],
+	{"Decide"}
+]
+```
+
+<!-- => Proof complete -->
+
+Primality and divisibility decide the same way; here the kernel verifies that $97$ is prime and that $31 \mid 2^{10} - 1$:
+
+```wl
+TypeTheoryProof[PrimeQ[97] && Divisible[2^10 - 1, 31], {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+Universal quantifiers over a finite range $l \le n \le m$ decide by checking every integer in the range inside the kernel. Lagrange's four-square property for $0 \le n \le 8$, $\forall n,\; 0 \le n \le 8 \Rightarrow r_4(n) > 0$:
+
+```wl
+TypeTheoryProof[ForAll[{Typed[n, Naturals]}, 0 <= n && n <= 8 \[Implies] SquaresR[4, n] > 0], {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+## Formalizing Wolfram Language Definitions
+
+Functions written in ordinary Wolfram Language over `"NumberTheory"` formalize directly into kernel-checked definitions with [TypeTheoryFormalize](), with no auxiliary axioms.
+
+Start with a test for whether a natural number is a sum of two squares, $r_2(n) > 0$:
+
+```wl
+twoSquaresTest[n_Integer?NonNegative] := SquaresR[2, n] > 0
+```
+
+[TypeTheoryFormalize]() reads the definition and [SetTypeTheoryEnvironment]() adds it to the default environment:
+
+```wl
+SetTypeTheoryEnvironment[TypeTheoryFormalize[twoSquaresTest]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 533 constants -->
+
+Inspect the checked definition:
+
+```wl
+$TypeTheoryEnvironment[twoSquaresTest]
+```
+
+<!-- => definition twoSquaresTest : ℕ → Prop := (n ∶ ℕ) ↦ SquaresR[2, n] > 0 -->
+
+The primorial $n\# = \prod_{p \le n} p$ uses a product over indexed primes:
+
+```wl
+primorialProduct[n_Integer?NonNegative] := Times @@ Prime[Range[PrimePi[n]]]
+```
+
+```wl
+SetTypeTheoryEnvironment[TypeTheoryFormalize[primorialProduct]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 534 constants -->
+
+Evaluate $11\# = 2 \cdot 3 \cdot 5 \cdot 7 \cdot 11 = 2310$ inside the kernel:
+
+```wl
+NormalForm[TypeTheoryTerm[primorialProduct[11]]]
+```
+
+<!-- => 2310 -->
+
+Multi-clause definitions with exhaustive guarded integer clauses and default-argument forwarding also formalize directly. Here `digitalRootBase[n]` forwards to base $10$, while `digitalRootBase[n, b]` computes the digital root in any base $b \ge 2$:
+
+```wl
+digitalRootBase[n_Integer?NonNegative] := digitalRootBase[n, 10]
+digitalRootBase[0, b_Integer /; b >= 2] := 0
+digitalRootBase[n_Integer?Positive, b_Integer /; b >= 2] := 1 + Mod[n - 1, b - 1]
+```
+
+By default [TypeTheoryFormalize]() reads the longest arity when shorter rules forward unchanged arguments with literal defaults:
+
+```wl
+SetTypeTheoryEnvironment[TypeTheoryFormalize[digitalRootBase]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 535 constants -->
+
+```wl
+TypeTheoryType[digitalRootBase]
+```
+
+<!-- => ℕ → {b ∶ ℕ /; b ≥ 2} → ℕ -->
+
+Guarded modular arithmetic lets definitions use [MultiplicativeOrder]() when a positive modulus and coprimality are established first. A primitive root test checks $\gcd(g, m) = 1$ and $\operatorname{ord}_m(g) = \varphi(m)$:
+
+```wl
+primitiveRootCheck[g_Integer, m_Integer?Positive] := CoprimeQ[g, m] && MultiplicativeOrder[g, m] === EulerPhi[m]
+primitiveRootCheck[___] := False
+```
+
+```wl
+SetTypeTheoryEnvironment[TypeTheoryFormalize[primitiveRootCheck]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 536 constants -->
+
+Check that $3$ is a primitive root modulo $7$ while $2$ is not:
+
+```wl
+TypeTheoryProof[primitiveRootCheck[3, 7] && !primitiveRootCheck[2, 7], {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+All four formalized definitions are pure definitions; the environment's axioms remain unchanged:
+
+```wl
+Information[$TypeTheoryEnvironment, "Axioms"] === Information[TypeTheoryEnvironment["Integers"], "Axioms"]
+```
+
+<!-- => True -->
+
+## Proving Number-Theory Theorems
+
+### Interactive Proofs
+
+The theorems already in `"NumberTheory"` compose directly in tactic proofs. Prove that a prime $p$ dividing a square $a^2$ divides $a$: unfold [Divisible]() by applying `"euclidLemma"`, which splits into $a \bmod p = 0 \lor a \bmod p = 0$, and discharge both branches with `"Exact"`:
+
+```wl
+primeDividesSquareProof = TypeTheoryProof[
+	ForAll[{Typed[p, Naturals], Typed[a, Naturals]}, PrimeQ[p] \[Implies] Divisible[a a, p] \[Implies] Divisible[a, p]],
+	{
+		"Introduce"[p, a, hp, hdiv],
+		"Have"[hcases, Mod[a, p] == 0 || Mod[a, p] == 0],
+		"Exact"["euclidLemma"[p, a, a, hp, hdiv]],
+		"Cases"[hcases],
+		"Introduce"[h], "Exact"[h],
+		"Introduce"[h], "Exact"[h]
+	}
+]
+```
+
+<!-- => Proof complete -->
+
+Store the checked theorem in the default environment:
+
+```wl
+SetTypeTheoryEnvironment[{TypeTheoryTheorem["primeDividesSquareTutorial", primeDividesSquareProof]}]["primeDividesSquareTutorial"]
+```
+
+<!-- => theorem primeDividesSquareTutorial : ∀_p∶ℕ ∀_a∶ℕ PrimeQ[p] ⇒ Divisible[a a, p] ⇒ Divisible[a, p] -->
+
+### Counterexamples, Missing Hypotheses and Automated Proofs
+
+When a conjecture is uncertain, [TypeTheoryDetermine]() searches for either a counterexample or a kernel-checked proof. Dropping primality from Euclid's lemma fails immediately:
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[n, Naturals], Typed[a, Naturals], Typed[b, Naturals]}, Divisible[a b, n] \[Implies] Divisible[a, n] || Divisible[b, n]]]
+```
+
+<!-- => <|"Status" -> "Refuted", ..., "Counterexample" -> <|"n" -> 4, "a" -> 2, "b" -> 2|>, ...|> -->
+
+$4 \mid 2 \cdot 2$ while $4 \nmid 2$. [TypeTheoryAssumptions]() proposes predicates of the environment that rule out the counterexample; `"IncludeOpen" -> True` keeps candidate guards whose proof is not yet found alongside their tested evidence:
+
+```wl
+Take[TypeTheoryAssumptions[
+	ForAll[{Typed[n, Naturals], Typed[a, Naturals], Typed[b, Naturals]}, Divisible[a b, n] \[Implies] Divisible[a, n] || Divisible[b, n]],
+	"IncludeOpen" -> True
+], UpTo[2]]
+```
+
+<!-- => {<|"Assumption" -> PrimeQ[n], ...|>, ...} -->
+
+For true statements, [TypeTheoryDetermine]() proves them automatically and checks every proof in the kernel. Here `TimeConstraint -> 30` gives the search 30 seconds on each statement:
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[a, Naturals], Typed[b, Naturals], Typed[d, Naturals]}, Divisible[a, d] \[Implies] Divisible[a b, d]], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, ...|> -->
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[n, Naturals]}, Mod[n^2 + n, 2] == 0], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, ...|> -->
+
+For an extended automated proof chain reaching Fermat's little theorem through the binomial theorem and the freshman's dream, see [Determining Fermat's Little Theorem](tutorial/DeterminingFermatsLittleTheorem).
+
+### First-Order Automated Theorem Proving
+
+[TypeTheoryFindProof]() selects relevant premises from the environment with SInE, hands the goal to a first-order prover, and replays the prover's derivation into a kernel-checked proof term.
+
+An equational identity over the integers selects the needed ring laws automatically and returns the checked proof together with the premises it used:
+
+```wl
+modExchangeProof = TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) c == c b + c a]]
+```
+
+<!-- => <|"Statement" -> ∀_a∶ℤ ∀_b∶ℤ ∀_c∶ℤ (a + b) c == c b + c a, "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {...}, "UsedPremises" -> {"integerAdditionCommutativity", "integerDistributivity", "integerMultiplicationCommutativity"}, "ProofObject" -> ProofObject[...]|> -->
+
+When [THVMLink](https://www.wolframcloud.com/obj/wolframinstitute/THVMLink) (version 0.2.7 or later, with in-process TPTP proving) is installed, [TypeTheoryFindProof]() translates predicate goals such as [Divisible]() or [PrimeQ](), conditional equations such as $1 \le m \Rightarrow \cdots$, and numeral equations such as $2 \binom{n + 1}{2} = n (n + 1)$ directly into typed first-order arithmetic (TFA), runs the clausal prover in-process, and reconstructs each step of the TSTP derivation (including nested-quantifier definitions and superposition steps) into a proof term checked by the kernel.
+
+## Connecting to Higher Number Theory in Mathlib
+
+`"NumberTheory"` focuses on elementary, computable number theory proved from the integers alone. For analytic, algebraic and arithmetic geometry theorems (such as quadratic reciprocity, Dirichlet's theorem, prime factorization, elliptic curves, number fields and modular forms), TypeTheory opens the hosted [Mathlib v4.36.0 statement archive](tutorial/MathlibInTypeTheory) (`626,995` verified declarations, lazy open under `0.1` seconds, zero full-archive scans on lookup). Selected verified landmarks available directly in that archive:
+
+| Theorem or construction | Mathlib constant |
+| --- | --- |
+| Infinitude of primes | `"Nat.exists_infinite_primes"` |
+| Bertrand's postulate | `"Nat.exists_prime_lt_and_le_two_mul"` |
+| Fermat's little theorem | `"ZMod.pow_card_sub_one_eq_one"` |
+| Euler's totient theorem | `"Nat.ModEq.pow_totient"` |
+| Wilson's theorem | `"ZMod.wilsons_lemma"` |
+| Chinese remainder theorem | `"Nat.chineseRemainder"` |
+| Bézout's identity | `"Nat.gcd_eq_gcd_ab"` |
+| Fundamental theorem of arithmetic | `"Nat.factorization_prod_pow_eq_self"` |
+| Quadratic reciprocity (Legendre and Jacobi) | `"legendreSym.quadratic_reciprocity"`, `"jacobiSym.quadratic_reciprocity"` |
+| Fermat's two-squares theorem | `"Nat.Prime.sq_add_sq"` |
+| Lagrange's four-squares theorem | `"Nat.sum_four_squares"` |
+
+See [Mathlib in TypeTheory](tutorial/MathlibInTypeTheory) for opening and querying the archive, and [The Riemann Hypothesis in TypeTheory](tutorial/RiemannHypothesis) for the verified statement of the Riemann Hypothesis.
+
+## Restoring the Prelude
+
+Restore the default environment to `"Prelude"` when done:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->

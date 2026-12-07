@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/TypeTheoryEnvironment
 Keywords: [environment, declarations, constants, prelude, constructive, classical, kernel, theorem, axiom, definition, inductive type, library environment, integers, rationals, homotopy type theory, cubical, saved environment, compiled kernel, set theory, ZFC]
 SeeAlso: [SetTypeTheoryEnvironment, $TypeTheoryEnvironment, TypeTheorySignature, TypeTheoryTheorem, TypeTheoryAxiom, TypeTheoryDefinition, TypeTheoryInductiveType, TypeTheoryRules, TypeTheoryRewriteRule, TypeTheoryTerm, TypeTheoryCheck, TypeTheoryTranslate]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, TheIntegers, Wolfram23Universality, ZermeloFraenkelSetTheory]
+RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, TheIntegers, NumberTheory, Wolfram23Universality, ZermeloFraenkelSetTheory]
 ---
 
 ## Usage
