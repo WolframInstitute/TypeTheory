@@ -2026,8 +2026,11 @@ findEquationalProof[data_, goal_] := equationalGoalProof[data, goal, {}, $wolfra
    axioms of the environment that are equations of its type for all values of their variables: those that SInE selects
    for the goal (FindProof.wl), at most "MaxPremises" of them, all of them, or those named. The prover is THVMLink's
    TFindProof where it loads, in the kernel's process, else Wolfram's FindEquationalProof. Where a prover of TPTP
-   problems runs in the kernel's process (clausalProver), a goal that is no equation takes the first-order route, and
-   an equation does after the equational route fails, each route's prover given the TimeConstraint *)
+   problems runs in the kernel's process (clausalProver), a goal that is no equation takes the first-order route; an
+   equation whose head is not Equal (as Divisible, whose unfolding loses its predicate), whose context holds a
+   non-equational hypothesis, or whose sides hold a natural numeral at least 2 goes to the first-order route first,
+   falling back to the equational route only if the goal is not first-order; and any other equation tries the
+   equational route first and then the first-order route, each route's prover given the TimeConstraint *)
 findProof[data_, goal_, premises_, options_List] := With[
 	{
 		settings = findProofSettings[options],
@@ -2039,6 +2042,12 @@ findProof[data_, goal_, premises_, options_List] := With[
 				equationalGoalProof[introduced, target, premises, prover, settings["MaxPremises"]],
 			! equationGoalQ[introduced, target],
 				firstOrderGoalProof[introduced, target, premises, settings],
+			firstOrderPreferredQ[introduced, target],
+				Replace[catchKernelFailure[firstOrderGoalProof[introduced, target, premises, settings]], {
+					Failure["NotFirstOrder", _] :>
+						equationalGoalProof[introduced, target, premises, prover, settings["MaxPremises"]],
+					failure_Failure :> throwFailure[failure]
+				}],
 			True,
 				Replace[catchKernelFailure[equationalGoalProof[introduced, target, premises, prover, settings["MaxPremises"]]], {
 					failure : Failure["NoEquationalProof" | "NoEquationalHypotheses" | "PremiseExpected", _] :>
@@ -2065,6 +2074,24 @@ equationGoalQ[data_, goal_] := With[{current = currentGoal[data, goal]},
 	MatchQ[
 		weakHeadNormalForm[data["Environment"], current["Context"], current["Type"]],
 		application[application[application[constantReference[HoldComplete[Equal], _], _], _], _]
+	]
+]
+
+firstOrderPreferredQ[data_, goal_] := With[{current = currentGoal[data, goal], environment = data["Environment"]},
+	Replace[current["Type"], {
+		application[application[application[constantReference[HoldComplete[Equal], _], _], side_], side_] :> False,
+		application[application[application[constantReference[HoldComplete[Equal], _], type_], left_], right_] :>
+			hasNonEquationalHypothesisQ[environment, current["Context"], type] ||
+			! FreeQ[{left, right}, naturalLiteral[n_Integer /; n >= 2]],
+		_ :> True
+	}]
+]
+
+hasNonEquationalHypothesisQ[environment_, context_, type_] := AnyTrue[
+	Values[context],
+	Function[entry,
+		TrueQ[catchKernelFailure[propositionTermQ[environment, context, entry["Type"]]]] &&
+		universalEquationBinders[environment, context, entry["Type"], type, 0] === None
 	]
 ]
 

@@ -513,3 +513,40 @@ VerificationTest[
 	TestID -> "FindProof-first-order-route-replays-prime-divides-cube"
 ]
 
+(* when the clausal prover runs in-process, goals whose head is not Equal (Divisible), equations with a non-equational
+   hypothesis (1 <= m), and equations with a natural numeral >= 2 go directly to the first-order route without calling
+   the equational prover first, while pure algebraic equations still try the equational route first *)
+VerificationTest[
+	Module[{equationalCalls = 0, clausalCalls = 0, run},
+		run = Function[goal,
+			equationalCalls = 0;
+			clausalCalls = 0;
+			Block[
+				{
+					WolframInstitute`TypeTheory`PackageScope`$theoremProver = Function[{eq, axioms, option},
+						equationalCalls++;
+						FindEquationalProof[eq, axioms]
+					],
+					WolframInstitute`TypeTheory`PackageScope`$clausalProver = Function[{problem, specs, option},
+						clausalCalls++;
+						<|"Status" -> "GaveUp", "UsedAxioms" -> Failure["TFindProof", <|"Tag" -> "noproof"|>]|>
+					]
+				},
+				With[{result = goal[]}, {If[FailureQ[result], result["Tag"], result["Proof"]["Goals"]], equationalCalls, clausalCalls}]
+			]
+		];
+		{
+			run[Function[Null, TypeTheoryFindProof[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], Implies[Divisible[a * a, p], Divisible[a, p]]]], findProofNumberTheory]]],
+			run[Function[Null, TypeTheoryFindProof[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Implies[1 <= m, Mod[a * b, m] == Mod[b * a, m]]], findProofNumberTheory]]],
+			run[Function[Null, TypeTheoryFindProof[ForAll[{Typed[n, NonNegativeIntegers]}, 2 Binomial[n + 1, 2] == n (n + 1)], findProofNumberTheory]]],
+			run[Function[Null, TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)], integers]]]
+		}
+	],
+	{
+		{"NoFirstOrderProof", 0, 1},
+		{"NoFirstOrderProof", 0, 1},
+		{"NoFirstOrderProof", 0, 1},
+		{{}, 1, 0}
+	},
+	TestID -> "FindProof-skips-equational-route-for-predicates-hypotheses-and-numerals"
+]
