@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/TypeTheoryFindProof
 Keywords: [automated theorem proving, ATP, first-order prover, hammer, premise selection, SInE, relevance filter, FindEquationalProof, TFindProof, THVMLink, equational reasoning, completion, critical pairs, proof reconstruction, replay, used premises, AxiomaticTheory, notable theorems]
-SeeAlso: [TypeTheoryTactic, TypeTheoryProof, TypeTheoryDetermine, TypeTheoryAxiom, TypeTheoryTheorem, TypeTheoryAxiomClosure, TypeTheoryFormalize, FindEquationalProof, ProofObject, AxiomaticTheory]
+SeeAlso: [TypeTheoryTactic, TypeTheoryProof, TypeTheoryProofReport, TypeTheoryDetermine, TypeTheoryAxiom, TypeTheoryTheorem, TypeTheoryAxiomClosure, TypeTheoryFormalize, FindEquationalProof, ProofObject, AxiomaticTheory]
 RelatedGuides: [Proofs, TypeTheory]
 ---
 

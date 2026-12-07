@@ -239,13 +239,13 @@ verifyProofInKernel[environment_, coreStatement_, universeParameters_List, proof
 		If[ FailureQ[term],
 			term,
 
-			checked = Quiet @ catchKernelFailure[
+			checked = timeProofReportStage["FinalCheckSeconds", Quiet @ catchKernelFailure[
 				withKernelCaches[
 					Block[{$termsChecked = False, $universeParameterNames = universeParameters},
 						checkHasType[environment, <||>, term, coreStatement]
 					]
 				]
-			];
+			]];
 			If[ FailureQ[checked],
 				Failure["KernelVerificationFailed", <|
 					"MessageTemplate" -> "The kernel rejected the candidate proof term.",

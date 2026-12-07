@@ -91,9 +91,11 @@ equationalProof[environment_, context_, {type_, left_, right_}, hypotheses_List,
 	Catch[
 		$goalSides = {wolframTerm[left, <||>], wolframTerm[right, <||>]};
 		With[{axioms = DeleteCases[MapIndexed[Function[{hypothesis, index}, hypothesisAxiom[hypothesis, First[index]]], hypotheses], None]},
-			With[{proofObject = TimeConstrained[Quiet @ prover["Function"][Equal @@ $goalSides, Function[axiom, axiom["Axiom"]] /@ axioms], prover["TimeConstraint"], $Aborted]},
+			With[{proofObject = timeProofReportStage["EquationalSearchSeconds",
+				TimeConstrained[Quiet @ prover["Function"][Equal @@ $goalSides, Function[axiom, axiom["Axiom"]] /@ axioms], prover["TimeConstraint"], $Aborted]
+			]},
 				recordEquationalReport["Prover" -> prover["Name"], "ProofObject" -> proofObject];
-				replayed[$goalSides, axioms, proofObject]
+				timeProofReportStage["EquationalReplaySeconds", replayed[$goalSides, axioms, proofObject]]
 			]
 		],
 		$replayFailure

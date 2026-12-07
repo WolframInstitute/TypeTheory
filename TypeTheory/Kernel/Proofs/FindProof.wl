@@ -58,6 +58,7 @@ PackageScoped[firstOrderCandidates]
 PackageScoped[firstOrderPremise]
 PackageScoped[firstOrderProblem]
 PackageScoped[firstOrderProverAnswer]
+PackageScoped[findResolvedProof]
 PackageScoped[formulaConstants]
 PackageScoped[premiseName]
 PackageScoped[selectedPremises]
@@ -99,6 +100,7 @@ gives it, proves step by step (theoremProof) from the premises the problem names
 firstOrderProblem::usage = "firstOrderProblem[environment, formula, <|name -> formula, ...|>] gives <|\"Problem\" -> {conjecture, axioms, \"TFA\", words, enumerations}, \
 \"AxiomNames\" -> <|name -> axiom, ...|>|>: the arguments of tptpProblem for the first-order formula from the premises name, and the name of each premise's axiom."
 formulaConstants::usage = "formulaConstants[formula] gives the names of the symbols a first-order formula applies, each once."
+findResolvedProof::usage = "findResolvedProof[resolved, options] searches the proposition given by resolveProposition and records the premises and proof."
 equationalProver::usage = "equationalProver[method, seconds] gives the prover <|\"Name\", \"Function\", \"TimeConstraint\"|> that equationalProof calls: TFindProof where \
 method is Automatic or \"TFindProof\" and THVMLink loads, FindEquationalProof otherwise or where method is \"FindEquationalProof\"."
 premiseName::usage = "premiseName[HoldComplete[name]] gives the name of a premise as TypeTheoryFindProof gives it: a string, or a symbol in HoldForm."
@@ -141,18 +143,20 @@ TypeTheoryFindProof[statement_, environment : Except[_Rule | _RuleDelayed], opti
 (* the tactic runs in a Block that keeps its report: the premises, the prover and its ProofObject *)
 foundProof[HoldComplete[statement_], environmentSpecification_, options_List] := Replace[
 	resolveProposition[statement, environmentSpecification],
-	resolved_Association :> Block[{$equationalReport = <||>},
-		With[
-			{
-				proof = proveFromCore[
-					resolved["Environment"],
-					resolved["CoreStatement"],
-					resolved["UniverseParameters"],
-					{findProofTactic[OptionValue[TypeTheoryFindProof, options, "Premises"], options]}
-				]
-			},
-			provenResult[resolved, proof, $equationalReport]
-		]
+	resolved_Association :> findResolvedProof[resolved, options]
+]
+
+findResolvedProof[resolved_Association, options_List] := Block[{$equationalReport = <||>},
+	With[
+		{
+			proof = proveFromCore[
+				resolved["Environment"],
+				resolved["CoreStatement"],
+				resolved["UniverseParameters"],
+				{findProofTactic[OptionValue[TypeTheoryFindProof, options, "Premises"], options]}
+			]
+		},
+		provenResult[resolved, proof, $equationalReport]
 	]
 ]
 
@@ -347,11 +351,13 @@ firstOrderProblem[environment_, formula_, premises_Association] := With[
 firstOrderProverAnswer[environment_, statement_, formula_, premises_Association, prover_, seconds_] := With[
 	{problem = firstOrderProblem[environment, formula, premises]},
 	Replace[
-		Quiet[TimeConstrained[prover["TPTP" -> tptpProblem @@ problem["Problem"], {"Status", "UsedAxioms", "TPTP"}, TimeConstraint -> seconds], seconds + 5, $Aborted]],
+		timeProofReportStage["ClausalSearchSeconds",
+			Quiet[TimeConstrained[prover["TPTP" -> tptpProblem @@ problem["Problem"], {"Status", "UsedAxioms", "TPTP"}, TimeConstraint -> seconds], seconds + 5, $Aborted]]
+		],
 		{
 			answer_Association /; answer["Status"] === "Theorem" && ListQ[answer["UsedAxioms"]] :> <|
 				"UsedPremises" -> Lookup[AssociationThread[Values[problem["AxiomNames"]], Keys[problem["AxiomNames"]]], answer["UsedAxioms"], Nothing],
-				"Proof" -> derivationProof[environment, statement, problem, Lookup[answer, "TPTP", None]]
+				"Proof" -> timeProofReportStage["ClausalReplaySeconds", derivationProof[environment, statement, problem, Lookup[answer, "TPTP", None]]]
 			|>,
 			answer_Association :> "the prover answers " <> ToString[Lookup[answer, "Status", Missing["Status"]], InputForm],
 			failure_Failure :> "the prover fails with " <> ToString[Lookup[Last[failure], "Tag", First[failure]], InputForm],

@@ -2356,12 +2356,31 @@ witnessTerm[Integers, value_Integer] := integerNegation[integerLiteral[-value]]
 
 (* the values of the variables, in order: those given, each in its variable's domain, or those Wolfram finds *)
 witnessValues[data_, goal_, {variables_Association, body_, context_}, Automatic] := With[{wolframVariables = wolframVariablesOf[variables]},
+	{condition = wolframCondition[data, goal, context, wolframVariables, body]},
 	Replace[
-		searchedValues[wolframCondition[data, goal, context, wolframVariables, body], Values[wolframVariables], Values[variables], {findInstanceValues, smallestValues}],
+		Replace[bezoutWitnessValues[condition, Values[wolframVariables], Values[variables]],
+			None :> searchedValues[condition, Values[wolframVariables], Values[variables], {findInstanceValues, smallestValues}]
+		],
 		None :> tacticFailure["NoWitness", "Wolfram finds no values that make the goal `1` true, by FindInstance or among the first values.", data, goal]
 	]
 ]
 witnessValues[data_, goal_, {variables_Association, _, _}, given_List] := checkedValues[data, goal, given, Values[variables]]
+
+bezoutWitnessValues::usage = "bezoutWitnessValues[condition, variables, domains] proposes Bézout coefficients for an integer linear equation with two variables and right-hand side 1, or gives None."
+
+bezoutWitnessValues[HoldPattern[Equal[left_, right_]], variables : {_, _}, {Integers, Integers}] := With[
+	{polynomial = Expand[left - right]},
+	If[ PolynomialQ[polynomial, variables],
+		With[{coefficients = (Coefficient[polynomial, #] & /@ variables), target = -(polynomial /. Thread[variables -> 0])},
+			If[ MemberQ[{-1, 1}, target] && AllTrue[coefficients, IntegerQ] && polynomial === coefficients . variables - target,
+				Replace[ExtendedGCD @@ coefficients, {{1, values_List} :> target values, _ -> None}],
+				None
+			]
+		],
+		None
+	]
+]
+bezoutWitnessValues[_, _, _] := None
 
 (* "Counterexample": for a goal Not[ForAll[{Typed[x1, A1], ...}, p]], each Ai the natural numbers or the integers, and
    p perhaps with premises, as ForAll[{x}, q, r] has q, values of the variables at which the premises hold and the

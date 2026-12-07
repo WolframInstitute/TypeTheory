@@ -18,6 +18,7 @@ PackageExported[TypeTheoryDetermine]
 
 
 PackageScoped[determineResult]
+PackageScoped[determineResolvedProposition]
 PackageScoped[instantiateUniversalCore]
 PackageScoped[negatedInstanceTerm]
 PackageScoped[tryBooleanCounterexample]
@@ -33,6 +34,7 @@ TypeTheoryDetermine[proposition, environment] determines proposition in environm
 Options: Method -> Automatic (strictly offline heuristic; \"LLM\" or {\"Heuristic\", \"LLM\"} enables optional LLMFunction assistance), TimeConstraint -> 15, \"MaxModelSize\" -> 3, \"LLMEvaluator\" -> Automatic, ProgressReporting -> Automatic."
 
 determineResult::usage = "determineResult[status, surfaceTerm, proof, counterexample, witness, models, decidable, method, details] gives the Association TypeTheoryDetermine returns."
+determineResolvedProposition::usage = "determineResolvedProposition[resolved, Hold[options]] searches the elaborated proposition given by resolveProposition."
 instantiateUniversalCore::usage = "instantiateUniversalCore[environment, statement, values] gives the closed core statement with its leading universal binders instantiated at the core terms values."
 negatedInstanceTerm::usage = "negatedInstanceTerm[environment, instance, universeParameters] gives the core proof term of the negation of the closed instance, decided by computation, or for an implication its premises decided true and its conclusion false; or a Failure."
 tryNumericCounterexample::usage = "tryNumericCounterexample[environment, statement, negation, parameters, limit] tests small numeric instances and returns a checked refutation if one can be proved, together with the search evidence."
@@ -66,29 +68,25 @@ TypeTheoryDetermine[proposition_, environment : Except[_Rule | _RuleDelayed], op
 
 SetAttributes[determineProposition, HoldFirst]
 
-determineProposition[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] := Module[
-	{resolved, environment, coreStmt, uParams, surfaceTerm, methodOpt, timeBudget, maxModelSize, llmEval, progressOpt,
-	 compDecidable, negStmt},
-	resolved = resolveProposition[proposition, environmentSpec];
-	If[ FailureQ[resolved],
-		resolved,
+determineProposition[HoldComplete[proposition_], environmentSpec_, options_Hold] := Replace[
+	resolveProposition[proposition, environmentSpec],
+	resolved_Association :> determineResolvedProposition[resolved, options]
+]
 
-		environment = resolved["Environment"];
-		coreStmt = resolved["CoreStatement"];
-		uParams = resolved["UniverseParameters"];
-		surfaceTerm = resolved["SurfaceTerm"];
-		methodOpt = OptionValue[TypeTheoryDetermine, {opts}, Method];
-		timeBudget = Replace[OptionValue[TypeTheoryDetermine, {opts}, TimeConstraint], Except[_?Positive] -> 15];
-		maxModelSize = Replace[OptionValue[TypeTheoryDetermine, {opts}, "MaxModelSize"], Except[_Integer?Positive] -> 3];
-		llmEval = OptionValue[TypeTheoryDetermine, {opts}, "LLMEvaluator"];
-		progressOpt = OptionValue[TypeTheoryDetermine, {opts}, ProgressReporting];
-		Block[{$superfunctionScale = superfunctionScale[timeBudget]}, withSuperfunctionProgress["TypeTheoryDetermine", progressOpt, timeBudget,
-			reportProgress["Checking decidability...", 0.08];
-			compDecidable = decidableInstanceQ[environment, coreStmt, uParams];
-			negStmt = coreNegation[environment, coreStmt];
-			Block[{$instanceEvidence = None}, determinePipeline[environment, coreStmt, negStmt, uParams, surfaceTerm, compDecidable, methodOpt, timeBudget, maxModelSize, llmEval]]
-		]]
-	]
+determineResolvedProposition[resolved_Association, Hold[opts___]] := Module[
+	{environment = resolved["Environment"], coreStmt = resolved["CoreStatement"], uParams = resolved["UniverseParameters"],
+	 surfaceTerm = resolved["SurfaceTerm"], methodOpt, timeBudget, maxModelSize, llmEval, progressOpt, compDecidable, negStmt},
+	methodOpt = OptionValue[TypeTheoryDetermine, {opts}, Method];
+	timeBudget = Replace[OptionValue[TypeTheoryDetermine, {opts}, TimeConstraint], Except[_?Positive] -> 15];
+	maxModelSize = Replace[OptionValue[TypeTheoryDetermine, {opts}, "MaxModelSize"], Except[_Integer?Positive] -> 3];
+	llmEval = OptionValue[TypeTheoryDetermine, {opts}, "LLMEvaluator"];
+	progressOpt = OptionValue[TypeTheoryDetermine, {opts}, ProgressReporting];
+	Block[{$superfunctionScale = superfunctionScale[timeBudget]}, withSuperfunctionProgress["TypeTheoryDetermine", progressOpt, timeBudget,
+		reportProgress["Checking decidability...", 0.08];
+		compDecidable = decidableInstanceQ[environment, coreStmt, uParams];
+		negStmt = coreNegation[environment, coreStmt];
+		Block[{$instanceEvidence = None}, determinePipeline[environment, coreStmt, negStmt, uParams, surfaceTerm, compDecidable, methodOpt, timeBudget, maxModelSize, llmEval]]
+	]]
 ]
 
 (* Clean Return-free determination pipeline *)

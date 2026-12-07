@@ -55,13 +55,14 @@ Information[$TypeTheoryEnvironment, "Axioms"] === Information[TypeTheoryEnvironm
 
 ## A Conjecture, Refuted
 
-Does every modulus behave like a prime? The modulus $n$ ranges over the type `congruentQ` takes, <code>[Subtype]()[n |-> n > 0]</code>, the natural numbers $n$ that come with a proof of $n > 0$. [TypeTheoryDetermine]() searches the statement at small numbers, each instance evaluated by the Wolfram Language, `congruentQ` by the definition above:
+Does every modulus behave like a prime? The modulus $n$ ranges over the type `congruentQ` takes, <code>[Subtype]()[n |-> n > 0]</code>, the natural numbers $n$ that come with a proof of $n > 0$. [TypeTheoryProofReport]() runs [TypeTheoryDetermine]() and keeps the refutation and the typed statement for later use.
 
 ```wl
-TypeTheoryDetermine[ForAll[{Typed[n, Subtype[n |-> n > 0]], Typed[a, Naturals]}, congruentQ[a^n, a, n]]]
+fermatReport = TypeTheoryProofReport[ForAll[{Typed[n, Subtype[n |-> n > 0]], Typed[a, Naturals]}, congruentQ[a^n, a, n]]];
+KeyTake[fermatReport, {"Status", "Counterexample"}]
 ```
 
-<!-- => <|"Status" -> "Refuted", "Statement" -> ∀_n∶{n ∶ ℕ /; n > 0} ∀_a∶ℕ congruentQ[a^n〚element〛, a, n], "Proof" -> Proof complete, "Counterexample" -> <|"n" -> 4, "a" -> 2|>, "Witness" -> None, "Models" -> None, "Axioms" -> <|"quotientSoundness" -> "Proposition"|>, "Constructive" -> False, "ComputationallyDecidable" -> True, "Method" -> "InstanceSearch", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Refuted", "Counterexample" -> <|"n" -> 4, "a" -> 2|>|> -->
 
 $2^4 - 2 = 14$, which $4$ does not divide. The search tries the elements of the subtype only, and the counterexample gives the natural number the modulus holds. The kernel decides the instance found false, and the refutation is a theorem, the negation of the statement. The variable $a$ is typed as a natural number. Left to elaboration it would be an integer, the type `congruentQ` takes, and the theorem below would be a different statement.
 
@@ -79,13 +80,17 @@ The first guard is [PrimeQ]() of the natural number the modulus holds. The nine 
 
 ## The Theorem, Undetermined
 
-With the guard, the search finds no counterexample, and the provers alone find no proof:
+Retry the report in the same environment with the prime guard. The original report still gives the counterexample to the unrestricted statement.
 
 ```wl
-TypeTheoryDetermine[ForAll[{Typed[p, Subtype[p |-> p > 0]], Typed[a, Naturals]}, PrimeQ[p] \[Implies] congruentQ[a^p, a, p]]]
+guardedFermat = TypeTheoryTerm[ForAll[{Typed[p, Subtype[p |-> p > 0]], Typed[a, Naturals]},
+	PrimeQ[p] \[Implies] congruentQ[a^p, a, p]
+], fermatReport["Environment"]];
+guardedResult = TypeTheoryProofReport[fermatReport, guardedFermat];
+{guardedResult["Status"], guardedResult["Details"]["Evidence"]}
 ```
 
-<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_p∶{p ∶ ℕ /; p > 0} ∀_a∶ℕ PrimeQ[p〚element〛] ⇒ congruentQ[a^p〚element〛, a, p], "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> None, "Constructive" -> None, "ComputationallyDecidable" -> True, "Method" -> "SearchExhausted", "Details" -> <|"Evidence" -> <|"Checked" -> 616, "Bound" -> 43|>|>|> -->
+<!-- => {"Undetermined", <|"Checked" -> 616, "Bound" -> 43|>} -->
 
 The search tested the 14 primes through 43 at each of 44 values of $a$. The 616 instances give evidence for the conclusion. A proof for every prime needs an outline.
 
