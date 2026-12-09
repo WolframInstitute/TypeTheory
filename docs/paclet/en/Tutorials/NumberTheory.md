@@ -242,7 +242,7 @@ Information[$TypeTheoryEnvironment, "Axioms"] === Information[TypeTheoryEnvironm
 
 ### Interactive Proofs
 
-The theorems already in `"NumberTheory"` compose directly in tactic proofs. Prove that a prime $p$ dividing a square $a^2$ divides $a$: unfold [Divisible]() by applying `"euclidLemma"`, which splits into $a \bmod p = 0 \lor a \bmod p = 0$, and discharge both branches with `"Exact"`:
+The theorems already in `"NumberTheory"` compose directly in tactic proofs. Prove that a prime $p$ dividing a square $a^2$ divides $a$. [Divisible]() is defined as a zero remainder, so the hypothesis $p \mid a a$ is already what `"euclidLemma"` takes, and the lemma gives $a \bmod p = 0 \lor a \bmod p = 0$. Either branch is the goal, which `"Exact"` closes:
 
 ```wl
 primeDividesSquareProof = TypeTheoryProof[
@@ -307,12 +307,12 @@ For an extended automated proof chain reaching Fermat's little theorem through t
 
 ### First-Order Automated Theorem Proving
 
-[TypeTheoryFindProof]() selects relevant premises from the environment with SInE, hands the goal to a first-order prover, and replays the prover's derivation into a kernel-checked proof term.
+[TypeTheoryFindProof]() selects relevant premises from the environment with SInE, a relevance filter: starting from the goal's constants, it takes the theorems in which one of those constants is among the rarest, then repeats with the constants those theorems bring in. It hands the goal and those premises to a first-order prover and replays the prover's derivation into a kernel-checked proof term.
 
 An equational identity over the integers selects the needed ring laws automatically and returns the checked proof together with the premises it used:
 
 ```wl
-modExchangeProof = TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) c == c b + c a]]
+ringIdentityProof = TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) c == c b + c a]]
 ```
 
 <!-- => <|"Statement" -> ∀_a∶ℤ ∀_b∶ℤ ∀_c∶ℤ (a + b) c == c b + c a, "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {...}, "UsedPremises" -> {"integerAdditionCommutativity", "integerDistributivity", "integerMultiplicationCommutativity"}, "ProofObject" -> ProofObject[...]|> -->
@@ -321,7 +321,7 @@ When [THVMLink](https://www.wolframcloud.com/obj/wolframinstitute/THVMLink) (ver
 
 ## Connecting to Higher Number Theory in Mathlib
 
-`"NumberTheory"` focuses on elementary, computable number theory proved from the integers alone. For analytic, algebraic and arithmetic geometry theorems (such as quadratic reciprocity, Dirichlet's theorem, prime factorization, elliptic curves, number fields and modular forms), TypeTheory opens the hosted [Mathlib v4.36.0 statement archive](tutorial/MathlibInTypeTheory) (`626,995` verified declarations, lazy open under `0.1` seconds, zero full-archive scans on lookup). Selected verified landmarks available directly in that archive:
+`"NumberTheory"` focuses on elementary, computable number theory proved from the integers alone. For theorems beyond it, from quadratic reciprocity and Dirichlet's theorem to elliptic curves, number fields and modular forms, TypeTheory opens the hosted [Mathlib v4.36.0 statement archive](tutorial/MathlibInTypeTheory). The archive holds 626,995 declarations: it keeps the bodies of definitions and stores each theorem's statement as an axiom, so its theorems can be stated and used, but their proofs are not in TypeTheory. Some landmarks among its statements:
 
 | Theorem or construction | Mathlib constant |
 | --- | --- |
@@ -337,7 +337,7 @@ When [THVMLink](https://www.wolframcloud.com/obj/wolframinstitute/THVMLink) (ver
 | Fermat's two-squares theorem | `"Nat.Prime.sq_add_sq"` |
 | Lagrange's four-squares theorem | `"Nat.sum_four_squares"` |
 
-See [Mathlib in TypeTheory](tutorial/MathlibInTypeTheory) for opening and querying the archive, and [The Riemann Hypothesis in TypeTheory](tutorial/RiemannHypothesis) for the verified statement of the Riemann Hypothesis.
+See [Mathlib in TypeTheory](tutorial/MathlibInTypeTheory) for opening and querying the archive, and [The Riemann Hypothesis in TypeTheory](tutorial/RiemannHypothesis) for the statement of the Riemann Hypothesis, checked by the kernel.
 
 ## Restoring the Prelude
 
