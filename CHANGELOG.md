@@ -7,7 +7,7 @@ commits and releases that build one feature are one line.
 
 ## 2026-W50 (December 7 to 13), in progress
 
-Version 0.86.0.
+Versions 0.86.0 to 0.86.1.
 
 ### Added
 
@@ -28,6 +28,10 @@ Version 0.86.0.
 
 - **`TypeTheoryFindProof` starts with clausal search for supported predicate and arithmetic goals.** This avoids a separate equational search for predicates such as `Divisible`, equations with non-equational hypotheses, and equations containing natural numerals of at least 2. Pure algebraic identities still try the equational route first.
 - **Elaboration avoids scanning large lazy environments for coercions and instances.** It searches the small base environment and declarations added in the overlay. Interactive queries against the Mathlib statements archive read only the blocks they need.
+
+### Documentation
+
+- **A tutorial on number theory in TypeTheory (0.86.1).** "Number Theory in TypeTheory" tours the `"NumberTheory"` environment, whose 532 constants add no axiom to the integers. It computes and decides closed statements such as $r_2(25) = 12$, Chinese remainders and Bézout coefficients. It formalizes Wolfram Language definitions of a sum-of-two-squares test, the primorial, a digital root with a default base and a primitive-root check. It proves a divisibility theorem with tactics, refutes and repairs a false form of Euclid's lemma with `TypeTheoryDetermine` and `TypeTheoryAssumptions`, and proves a ring identity with `TypeTheoryFindProof`. It ends with landmark statements in the Mathlib archive. The guide, the `TypeTheoryEnvironment` page and the Fermat's little theorem tutorial link to it.
 
 ## 2026-W49 (November 30 to December 6)
 
