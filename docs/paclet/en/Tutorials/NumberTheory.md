@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/NumberTheory
 Keywords: [number theory, Divisible, PrimeQ, GCD, ExtendedGCD, LCM, PowerMod, Binomial, DivisorSigma, EulerPhi, PrimePi, SquaresR, MultiplicativeOrder, ModularInverse, ChineseRemainder, TypeTheoryFormalize, TypeTheoryDetermine, TypeTheoryAssumptions, TypeTheoryFindProof, Euclid's lemma, Mathlib]
 RelatedGuides: [TypeTheory, IntegersAndRationals, Proofs]
-RelatedTutorials: [TheIntegers, DeterminingFermatsLittleTheorem, AutomatedAnalysisAndDiscovery, MathlibInTypeTheory, RiemannHypothesis]
+RelatedTutorials: [TheIntegers, DeterminingFermatsLittleTheorem, AutomatedAnalysisAndDiscovery, MathlibInTypeTheory, RiemannHypothesis, TensorKernels]
 ---
 
 The library environment `"NumberTheory"` extends the integers and the rationals with the Wolfram Language's functions of elementary number theory: divisibility, primality, greatest common divisors, Bézout coefficients, modular arithmetic, arithmetic functions, combinatorial sequences, quadratic characters, sums of squares, and the sequences of fractions. Every function is a definition that computes inside the kernel, and every theorem in the library is proved from the axioms of the integers alone, with no new axiom added. Ordinary Wolfram Language definitions written with these functions formalize directly through [TypeTheoryFormalize](), and statements about them are proved by tactics, [TypeTheoryDetermine]() and [TypeTheoryFindProof]().
