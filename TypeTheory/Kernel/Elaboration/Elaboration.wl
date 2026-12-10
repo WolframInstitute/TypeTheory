@@ -1813,6 +1813,12 @@ $overloadedNames = <|
 	HoldComplete[DivisorSum] -> {HoldComplete[DivisorSum], HoldComplete["integerDivisorSum"]},
 	HoldComplete[QuotientRemainder] -> {HoldComplete[QuotientRemainder], HoldComplete["integerQuotientRemainder"]},
 	HoldComplete[IntegerPartitions] -> {HoldComplete[IntegerPartitions], HoldComplete["integerPartitionsAtMost"]},
+	(* and of those whose values are rationals, the harmonic numbers of an order, the Bernoulli polynomials, the k-th
+	   fraction of a Farey sequence, and the decomposition of an integer *)
+	HoldComplete[HarmonicNumber] -> {HoldComplete[HarmonicNumber], HoldComplete["harmonicNumberOfOrder"]},
+	HoldComplete[BernoulliB] -> {HoldComplete[BernoulliB], HoldComplete["bernoulliPolynomial"]},
+	HoldComplete[FareySequence] -> {HoldComplete[FareySequence], HoldComplete["fareyElement"]},
+	HoldComplete[NumberDecompose] -> {HoldComplete[NumberDecompose], HoldComplete["integerNumberDecompose"]},
 	HoldComplete[LessEqual] -> {HoldComplete[LessEqual], HoldComplete["integerLessEqual"], HoldComplete["rationalLessEqual"]},
 	HoldComplete[Less] -> {HoldComplete[Less], HoldComplete["integerLess"], HoldComplete["rationalLess"]},
 	HoldComplete[GreaterEqual] -> {HoldComplete[GreaterEqual], HoldComplete["integerGreaterEqual"], HoldComplete["rationalGreaterEqual"]},
@@ -1836,8 +1842,8 @@ $arithmeticNames = HoldComplete /@ Unevaluated[{Plus, Times, Subtract, Power, Qu
 (* the names that take their first meaning where nothing decides between them *)
 $defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{
 	GCD, PrimeQ, Fibonacci, LucasL, BellB, CoprimeQ, PrimitiveRoot, NextPrime, NumberDigit, IntegerReverse, PolygonalNumber, BitShiftLeft,
-	BitShiftRight, IntegerDigits, FromDigits, DigitCount, DivisorSum, QuotientRemainder, IntegerPartitions, Length, Lookup, Keys, Values,
-	KeyExistsQ
+	BitShiftRight, IntegerDigits, FromDigits, DigitCount, DivisorSum, QuotientRemainder, IntegerPartitions, HarmonicNumber, BernoulliB,
+	FareySequence, NumberDecompose, Length, Lookup, Keys, Values, KeyExistsQ
 }]]
 
 (* a name with several meanings declared, or with one where the name itself is no constant, as -x where

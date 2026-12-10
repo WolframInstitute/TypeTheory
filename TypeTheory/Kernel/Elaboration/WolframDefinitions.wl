@@ -228,18 +228,56 @@ idiomsRewrittenIn[HoldComplete[SetDelayed[lhs_, rhs_]]] := With[
 			$upperBounds = Fold[Function[{bounds, condition}, upperBoundsUnder[condition, bounds]], <||>, leftConditions[HoldComplete[lhs]]],
 			$lowerBounds = lowerBoundsOf[positives, naturals, iterators, leftConditions[HoldComplete[lhs]], Complement[integers, reboundNames[HoldComplete[rhs]]]]
 		},
-		exactQuotientsRewritten[
-			ReplaceAll[
-				Replace[
-					{idiomsReplaced[HoldComplete[lhs], integers], guardedIdiomsReplaced[HoldComplete[rhs], integers, Complement[integers, reboundNames[HoldComplete[rhs]]]]},
-					{HoldComplete[left_], HoldComplete[right_]} :> HoldComplete[rewrittenDefinition[left, right]]
+		uncertainDivisionsInactive[
+			exactQuotientsRewritten[
+				ReplaceAll[
+					Replace[
+						{idiomsReplaced[HoldComplete[lhs], integers], guardedIdiomsReplaced[HoldComplete[rhs], integers, Complement[integers, reboundNames[HoldComplete[rhs]]]]},
+						{HoldComplete[left_], HoldComplete[right_]} :> HoldComplete[rewrittenDefinition[left, right]]
+					],
+					rewrittenDefinition -> SetDelayed
 				],
-				rewrittenDefinition -> SetDelayed
+				integers
 			],
 			integers
 		]
 	]
 ]
+
+(* the held statement with each division of integers left after its exact quotients, x/d, x d^-k or Divide[x, d] of a
+   divisor d of integer names and literals, inert where d is not known other than 0 (uncertainDivisorQ), so that the
+   statement is an axiom there: Wolfram's x/0 is ComplexInfinity and 0/0 Indeterminate, which no rational is, and the
+   inverse of 0 among the rationals is 0. A divisor of other names, as reals, stays. The statement is built with an
+   inert head and given SetDelayed after, as exactQuotientsRewritten does *)
+uncertainDivisionsInactive[statement : HoldComplete[SetDelayed[lhs_, rhs_]], integers_List] := With[
+	{
+		right = ReplaceAll[HoldComplete[rhs], {
+			(HoldPattern[Power[divisor_, exponent_Integer?Negative]] /; uncertainDivisorQ[HoldComplete[divisor], integers]) :> Inactive[Power][divisor, exponent],
+			(HoldPattern[Divide[dividend_, divisor_]] /; uncertainDivisorQ[HoldComplete[divisor], integers]) :> Inactive[Divide][dividend, divisor]
+		}]
+	},
+	If[ right === HoldComplete[rhs],
+		statement,
+		ReplaceAll[Replace[right, HoldComplete[changed_] :> HoldComplete[rewrittenDefinition[lhs, changed]]], rewrittenDefinition -> SetDelayed]
+	]
+]
+uncertainDivisionsInactive[statement_, _List] := statement
+
+(* whether a held divisor is one of integer names and literals alone that is not known other than 0 (nonzeroFactorQ) *)
+uncertainDivisorQ[divisor_HoldComplete, integers_List] := ! nonzeroFactorQ[divisor] && AllTrue[
+	Cases[divisor, name_Symbol :> HoldComplete[name], {-1}, Heads -> False],
+	Function[name, MemberQ[Join[integers, $naturalNames, $positiveNames], name]]
+]
+
+(* whether a held divisor is known other than 0 by its form: a literal other than 0 or an expression known positive
+   (nonzeroDivisorQ), a factorial, which is never 0, and a product, a power or the absolute value of such *)
+nonzeroFactorQ[held_HoldComplete] := nonzeroDivisorQ[held] || Replace[held, {
+	HoldComplete[(Factorial | Factorial2)[_]] -> True,
+	HoldComplete[Times[parts__]] :> AllTrue[heldParts[HoldComplete[parts]], nonzeroFactorQ],
+	HoldComplete[Power[base_, _]] :> nonzeroFactorQ[HoldComplete[base]],
+	HoldComplete[Abs[part_]] :> nonzeroFactorQ[HoldComplete[part]],
+	_ -> False
+}]
 
 (* the held code with its idioms rewritten (idiomRewritten), each replaced as it is written, Verbatim, since Count's
    argument is a pattern itself *)
@@ -434,6 +472,7 @@ $idiom = HoldPattern[
 		(IntegerReverse | IntegerLength | IntegerExponent)[_] | (IntegerReverse | IntegerLength | IntegerExponent)[_, _Integer] | IntegerExponent[_, _] |
 		IntegerReverse[_, _] | IntegerReverse[_, _, _] | NumberDigit[_, _, _] | PrimitiveRoot[___] | NextPrime[_, _] |
 		IntegerDigits[_, _] | IntegerDigits[_, _, _] | Divisors[_] | QuotientRemainder[_, _] | FrobeniusSolve[_, _] | PowersRepresentations[_, _, _] |
+		FromContinuedFraction[_] | FareySequence[_] | FareySequence[_, _] | NumberDecompose[_, _] |
 		Floor[Sqrt[_] | Power[_, _]] | Floor[Log[_Integer, _] | Log2[_] | Log10[_]] | Multinomial[___] | BitShiftRight[_] | (BitShiftRight | BitShiftLeft)[_, _] |
 		IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] | MemberQ[{__Integer}, _] | (Min | Max)[_, __] |
 		(Sum | Product | Table)[_, _List, __List] | (AllTrue | AnyTrue | NoneTrue)[_Range, Function[_]] |
@@ -552,6 +591,23 @@ idiomRewritten[HoldComplete[FrobeniusSolve[coefficients_, total_]], _] /;
 idiomRewritten[HoldComplete[PowersRepresentations[number_, count_, power_]], _] /;
 	MemberQ[$countingConstants, HoldComplete[PowersRepresentations]] && ! positiveExpressionQ[HoldComplete[power]] :=
 	HoldComplete[Inactive[PowersRepresentations][number, count, power]]
+(* and of those whose values are rationals: FromContinuedFraction of other than a list of terms whose terms after the
+   first are known positive, where Wolfram's may be Infinity or ComplexInfinity; FareySequence[n] of an n not known
+   positive, Wolfram's Null at 0, and FareySequence[n, k] of other than literals Wolfram's gives a fraction of; and
+   NumberDecompose of units not a literal list of decreasing positive numbers, where Wolfram's stays unevaluated *)
+idiomRewritten[HoldComplete[FromContinuedFraction[terms_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[FromContinuedFraction]] && ! positiveTailQ[HoldComplete[terms]] :=
+	HoldComplete[Inactive[FromContinuedFraction][terms]]
+idiomRewritten[HoldComplete[FareySequence[number_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[FareySequence]] && ! positiveExpressionQ[HoldComplete[number]] :=
+	HoldComplete[Inactive[FareySequence][number]]
+idiomRewritten[held : HoldComplete[FareySequence[number_Integer, place_Integer]], _] /;
+	MemberQ[$countingConstants, HoldComplete[FareySequence]] && MatchQ[Quiet[FareySequence[number, place]], _Integer | _Rational] := held
+idiomRewritten[HoldComplete[FareySequence[number_, place_]], _] /; MemberQ[$countingConstants, HoldComplete[FareySequence]] :=
+	HoldComplete[Inactive[FareySequence][number, place]]
+idiomRewritten[HoldComplete[NumberDecompose[number_, units_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[NumberDecompose]] && ! decreasingUnitsQ[HoldComplete[units]] :=
+	HoldComplete[Inactive[NumberDecompose][number, units]]
 (* the number of digits of a natural e in a base b known at least 2, IntegerLength[e, b], and IntegerLength[e] of b = 10,
    as the library's IntegerLength where the environment declares it, 0 at 0 as Wolfram's, so that one constant stands
    for the function and the body of a loop may call it, as the sum of the digits to the power of their number does;
@@ -686,6 +742,14 @@ atLeastTwoQ[_HoldComplete] := False
 (* whether a held divisor is known other than 0: a literal other than 0, or an expression known positive *)
 nonzeroDivisorQ[HoldComplete[divisor_Integer]] := divisor != 0
 nonzeroDivisorQ[held_HoldComplete] := positiveExpressionQ[held]
+
+(* whether a held list of the terms of a continued fraction has a first term and every term after it known positive *)
+positiveTailQ[HoldComplete[{_, rest___}]] := AllTrue[HoldComplete /@ Unevaluated[{rest}], positiveExpressionQ]
+positiveTailQ[_HoldComplete] := False
+
+(* whether a held list of units is a literal list of decreasing positive integers *)
+decreasingUnitsQ[HoldComplete[{units__Integer}]] := Min[units] >= 1 && Greater[units]
+decreasingUnitsQ[_HoldComplete] := False
 
 (* {HoldComplete[e], p, x, HoldComplete[body]} of a list of what a function takes of each pair of FactorInteger[e] of a
    positive e, body the function at the prime p and its exponent x, symbols of its own: of f /@ FactorInteger[e] f a
@@ -2117,7 +2181,8 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 		$countingConstants = Select[HoldComplete /@ Unevaluated[{
 			PrimePi, EulerPhi, DivisorSigma, CatalanNumber, PrimeNu, IntegerExponent, IntegerLength,
 			"fibonacciPolynomial", "lucasPolynomial", LiouvilleLambda, "integerRoot", DigitCount, PrimitiveRoot, NextPrime, IntegerReverse,
-			NumberDigit, IntegerDigits, Divisors, DivisorSum, QuotientRemainder, FrobeniusSolve, PowersRepresentations
+			NumberDigit, IntegerDigits, Divisors, DivisorSum, QuotientRemainder, FrobeniusSolve, PowersRepresentations, FromContinuedFraction,
+			FareySequence, NumberDecompose
 		}], Function[name, constantDeclaredQ[environment, name]]]
 	},
 	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},

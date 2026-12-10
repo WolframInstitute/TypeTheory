@@ -2,7 +2,8 @@
 
 (*
 NumberTheory: the meanings of the Wolfram Language's functions of elementary number theory, each a constant named by
-its symbol, over the integers.
+its symbol, over the integers, in the environment of the rationals, so that the functions whose values are fractions have
+them.
 
 A built-in such as Divisible or PowerMod computes by code that no reading of definitions can see, so its meaning is
 written here once, as the mathematical definition it computes; every function whose definitions are compositions of
@@ -174,9 +175,9 @@ $numberTheoryDeclarations::usage = "$numberTheoryDeclarations is the list of the
 
 TypeTheoryEnvironment["NumberTheory"] := numberTheoryEnvironment[]
 
-(* the declarations in order, each theorem proved by its tactics in the environment so far *)
+(* the declarations in order, each theorem proved by its tactics in the environment so far, from the rationals' *)
 numberTheoryEnvironment[] := numberTheoryEnvironment[] = withoutStoreTracking[
-	libraryEnvironment["NumberTheory", integersEnvironment[], withStoreCleanup[Fold[addNumberTheoryDeclaration, integersEnvironment[], $numberTheoryDeclarations]]]
+	libraryEnvironment["NumberTheory", rationalsEnvironment[], withStoreCleanup[Fold[addNumberTheoryDeclaration, rationalsEnvironment[], $numberTheoryDeclarations]]]
 ]
 
 SetAttributes[numberTheoryTheorem, HoldAll]
@@ -2734,5 +2735,140 @@ $numberTheoryDeclarations = {
 			If[Mod[n, 2] == 1, 0, If[Mod[n, 4] == 0, "integerOfNatural"[zigzag], -"integerOfNatural"[zigzag]]]
 		]],
 		NonNegativeIntegers -> Integers
+	]],
+
+	(* The harmonic numbers, HarmonicNumber[n], the sum of 1/k for k from 1 to n, and of order r, "harmonicNumberOfOrder"[n,
+	   r], of 1/k^r, rationals; Wolfram's at every natural n and r, 0 at n = 0 *)
+	TypeTheoryDefinition[HarmonicNumber, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, Rationals],
+			Typed[0, Rationals],
+			Function[{Typed[k, NonNegativeIntegers], Typed[sum, Rationals]}, sum + Typed[1 / (k + 1), Rationals]],
+			n
+		]],
+		NonNegativeIntegers -> Rationals
+	]],
+	TypeTheoryDefinition["harmonicNumberOfOrder", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[r, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, Rationals],
+			Typed[0, Rationals],
+			Function[{Typed[k, NonNegativeIntegers], Typed[sum, Rationals]}, sum + Typed[1 / (k + 1)^r, Rationals]],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> Rationals
+	]],
+
+	(* The Bernoulli numbers with Wolfram's B_1 = -1/2, by the closed form with no B_k in it, so that no value is computed
+	   twice: "bernoulliInner"[n, k], the integer sum of (-1)^j Binomial[k, j] j^n over j <= k, 0^0 being 1; BernoulliB[n],
+	   the sum of "bernoulliInner"[n, k]/(k + 1) over k <= n; and the Bernoulli polynomials, "bernoulliPolynomial"[n, x],
+	   the sum of Binomial[n, k] B_k x^(n - k) over k <= n; Wolfram's at every natural n and rational x *)
+	TypeTheoryDefinition["bernoulliInner", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, Integers],
+			"integerOfNatural"[0^n],
+			Function[{Typed[j, NonNegativeIntegers], Typed[sum, Integers]}, With[{term = "integerOfNatural"[Binomial[k, j + 1] (j + 1)^n]},
+				If[Mod[j, 2] == 0, sum - term, sum + term]
+			]],
+			k
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> Integers
+	]],
+	TypeTheoryDefinition[BernoulliB, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, Rationals],
+			Typed["bernoulliInner"[n, 0], Rationals],
+			Function[{Typed[k, NonNegativeIntegers], Typed[sum, Rationals]}, sum + Typed["bernoulliInner"[n, k + 1], Rationals] / Typed[k + 2, Rationals]],
+			n
+		]],
+		NonNegativeIntegers -> Rationals
+	]],
+	TypeTheoryDefinition["bernoulliPolynomial", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[x, Rationals]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, Rationals],
+			x^n,
+			Function[{Typed[k, NonNegativeIntegers], Typed[sum, Rationals]},
+				sum + Typed[Binomial[n, k + 1], Rationals] BernoulliB[k + 1] x^Subtract[n, k + 1]
+			],
+			n
+		]],
+		NonNegativeIntegers -> Rationals -> Rationals
+	]],
+
+	(* The rational of a continued fraction, FromContinuedFraction[{a0, ..., ak}], p/q of the pair (p, q) that the terms
+	   give from the last, "continuedFractionPair", (1, 0) at none and (a p + q, p) of a term a in front of (p, q): the
+	   projective reading of a0 + 1/(a1 + 1/(... + 1/ak)), equal to Wolfram's wherever Wolfram's is a rational, and 0
+	   where it is Infinity or ComplexInfinity, of q = 0, the inverse of 0 being 0 *)
+	TypeTheoryDefinition["continuedFractionPair", Typed[
+		Function[{Typed[terms, {Integers}]}, InductiveRecursor[List][
+			Function[{Typed[l, {Integers}]}, CartesianProductType[Integers, Integers]],
+			"pair"[1, 0],
+			Function[{Typed[a, Integers], Typed[rest, {Integers}], Typed[pair, CartesianProductType[Integers, Integers]]}, "pair"[a pair[[1]] + pair[[2]], pair[[1]]]],
+			terms
+		]],
+		{Integers} -> CartesianProductType[Integers, Integers]
+	]],
+	TypeTheoryDefinition[FromContinuedFraction, Typed[
+		Function[{Typed[terms, {Integers}]}, With[{pair = "continuedFractionPair"[terms]}, Typed[pair[[1]], Rationals] / Typed[pair[[2]], Rationals]]],
+		{Integers} -> Rationals
+	]],
+
+	(* The Farey sequence of order n, FareySequence[n], the fractions a/b in [0, 1] with b <= n in lowest terms in
+	   increasing order: "fareyFrom"[t, a, b, c, d], from a/b with c/d after it, a/b in front of the rest, and the rest {}
+	   at 1, a = b, and else from c/d with (k c - a)/(k d - b) after it, k = Quotient[n + b, d], as Haros found; a step
+	   per fraction, so t = n^2 + 1 steps from 0/1 and 1/n are enough; and its k-th, "fareyElement"[n, k], from 1, by
+	   recursion on the list; Wolfram's at every positive n and every k from 1 to its length *)
+	TypeTheoryDefinition["fareyFrom", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[t, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[s, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {Rationals}],
+			Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[d, NonNegativeIntegers]}, Typed[{}, {Rationals}]],
+			Function[{Typed[j, NonNegativeIntegers], Typed[next, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {Rationals}]},
+				Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers], Typed[d, NonNegativeIntegers]},
+					Prepend[Typed[a / b, Rationals]][If[a == b, Typed[{}, {Rationals}], With[{k = Quotient[n + b, d]}, next[c, d, Subtract[k c, a], Subtract[k d, b]]]]]
+				]
+			],
+			t
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {Rationals}
+	]],
+	TypeTheoryDefinition[FareySequence, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, "fareyFrom"[n, n^2 + 1, 0, 1, 1, n]],
+		NonNegativeIntegers -> {Rationals}
+	]],
+	TypeTheoryDefinition["fareyElement", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[List][
+			Function[{Typed[l, {Rationals}]}, NonNegativeIntegers -> Rationals],
+			Function[{Typed[place, NonNegativeIntegers]}, Typed[0, Rationals]],
+			Function[{Typed[fraction, Rationals], Typed[rest, {Rationals}], Typed[continue, NonNegativeIntegers -> Rationals]},
+				Function[{Typed[place, NonNegativeIntegers]}, If[place == k, fraction, continue[place + 1]]]
+			],
+			FareySequence[n]
+		][1]],
+		NonNegativeIntegers -> NonNegativeIntegers -> Rationals
+	]],
+
+	(* The greedy decomposition of n by units u1 > ... > uk, NumberDecompose[n, {u1, ..., uk}]: the quotient by each unit
+	   of what the units before leave, and by the last the rational of the rest, as Wolfram's, of a natural n, and
+	   "integerNumberDecompose" of an integer, the decomposition of its absolute value with each coefficient negated
+	   where it is negative; Wolfram's at every list of decreasing positive units *)
+	TypeTheoryDefinition[NumberDecompose, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[units, {NonNegativeIntegers}]}, InductiveRecursor[List][
+			Function[{Typed[l, {NonNegativeIntegers}]}, NonNegativeIntegers -> {Rationals}],
+			Function[{Typed[rest, NonNegativeIntegers]}, Typed[{}, {Rationals}]],
+			Function[{Typed[unit, NonNegativeIntegers], Typed[others, {NonNegativeIntegers}], Typed[continue, NonNegativeIntegers -> {Rationals}]},
+				Function[{Typed[rest, NonNegativeIntegers]}, If[Length[others] == 0,
+					{Typed[rest / unit, Rationals]},
+					Prepend[Typed[Quotient[rest, unit], Rationals]][continue[Mod[rest, unit]]]
+				]]
+			],
+			units
+		][n]],
+		NonNegativeIntegers -> {NonNegativeIntegers} -> {Rationals}
+	]],
+	TypeTheoryDefinition["integerNumberDecompose", Typed[
+		Function[{Typed[x, Integers], Typed[units, {NonNegativeIntegers}]}, If[0 <= x,
+			NumberDecompose["integerAbsoluteNatural"[x], units],
+			Map[Function[{Typed[coefficient, Rationals]}, -coefficient], NumberDecompose["integerAbsoluteNatural"[x], units]]
+		]],
+		Integers -> {NonNegativeIntegers} -> {Rationals}
 	]]
 }

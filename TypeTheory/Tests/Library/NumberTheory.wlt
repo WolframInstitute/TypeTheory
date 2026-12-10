@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, MultiplicativeOrder, ModularInverse, ChineseRemainder, LiouvilleLambda, DigitCount, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, CoprimeQ, MersennePrimeExponentQ, PrimitiveRoot, NumberDigit, IntegerReverse, PolygonalNumber, RamanujanTau, BitNot, BitShiftLeft, BitShiftRight, BitGet, BitSet, BitClear, ThueMorse, RudinShapiro, IntegerDigits, FromDigits, Divisors, DivisorSum, FactorInteger, QuotientRemainder, PrimitiveRootList, IntegerPartitions, PowersRepresentations, FrobeniusSolve, EulerE, the integer square root and the Fibonacci, Lucas and Bell polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, MultiplicativeOrder, ModularInverse, ChineseRemainder, LiouvilleLambda, DigitCount, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, CoprimeQ, MersennePrimeExponentQ, PrimitiveRoot, NumberDigit, IntegerReverse, PolygonalNumber, RamanujanTau, BitNot, BitShiftLeft, BitShiftRight, BitGet, BitSet, BitClear, ThueMorse, RudinShapiro, IntegerDigits, FromDigits, Divisors, DivisorSum, FactorInteger, QuotientRemainder, PrimitiveRootList, IntegerPartitions, PowersRepresentations, FrobeniusSolve, EulerE, HarmonicNumber, BernoulliB, FromContinuedFraction, FareySequence, NumberDecompose, the integer square root and the Fibonacci, Lucas and Bell polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -20,7 +20,7 @@ decidedValue[statement_] := Which[
 
 
 VerificationTest[
-	{Information[numbers, "Axioms"] === Information[TypeTheoryEnvironment["Integers"], "Axioms"], MatchQ[TypeTheoryCheck[numbers], _Success]},
+	{Information[numbers, "Axioms"] === Information[TypeTheoryEnvironment["Rationals"], "Axioms"], MatchQ[TypeTheoryCheck[numbers], _Success]},
 	{True, True},
 	TestID -> "The-number-theory-environment-declares-no-axiom-of-its-own"
 ]
@@ -1509,4 +1509,86 @@ VerificationTest[
 	True | ConstantArray[True, 16],
 	SameTest -> MatchQ,
 	TestID -> "List-valued-functions-read-where-Wolfram-s-has-a-value"
+]
+
+(* the functions whose values are rationals, in the environment of the rationals, each Wolfram's wherever Wolfram's value
+   is a rational: HarmonicNumber in its two forms, BernoulliB of numbers and of polynomials, FromContinuedFraction,
+   FareySequence in its two forms and NumberDecompose of natural numbers and integers; a rational compared by "Decide", a
+   list of rationals as the expression its normal form is *)
+VerificationTest[
+	{
+		Select[
+			{
+				HoldComplete[HarmonicNumber[0]], HoldComplete[HarmonicNumber[1]], HoldComplete[HarmonicNumber[4]], HoldComplete[HarmonicNumber[6]],
+				HoldComplete[HarmonicNumber[3, 2]], HoldComplete[HarmonicNumber[4, 0]], HoldComplete[HarmonicNumber[0, 3]],
+				HoldComplete[BernoulliB[0]], HoldComplete[BernoulliB[1]], HoldComplete[BernoulliB[2]], HoldComplete[BernoulliB[3]], HoldComplete[BernoulliB[4]],
+				HoldComplete[BernoulliB[6]], HoldComplete[BernoulliB[10]], HoldComplete[BernoulliB[2, 1/2]], HoldComplete[BernoulliB[3, 2]],
+				HoldComplete[BernoulliB[1, 0]], HoldComplete[FromContinuedFraction[{2, 3}]], HoldComplete[FromContinuedFraction[{0, 2}]],
+				HoldComplete[FromContinuedFraction[{5}]], HoldComplete[FromContinuedFraction[{-2, -3}]], HoldComplete[FromContinuedFraction[{3, 1, 1, -1, 1}]],
+				HoldComplete[FromContinuedFraction[{1, 2, 2, 2}]], HoldComplete[FareySequence[5, 3]], HoldComplete[FareySequence[5, 1]],
+				HoldComplete[FareySequence[5, 11]]
+			},
+			Function[call, Replace[call, HoldComplete[expression_] :> With[{value = ReleaseHold[call]}, decidedValue[expression == value] =!= True]]]
+		],
+		Select[
+			{
+				HoldComplete[FareySequence[1]], HoldComplete[FareySequence[2]], HoldComplete[FareySequence[5]], HoldComplete[NumberDecompose[10, {3, 2, 1}]],
+				HoldComplete[NumberDecompose[17, {5, 3}]], HoldComplete[NumberDecompose[0, {2}]], HoldComplete[NumberDecompose[10, {}]],
+				HoldComplete[NumberDecompose[10, {4}]], HoldComplete[NumberDecompose[-17, {5, 3}]], HoldComplete[NumberDecompose[-7, {3, 1}]]
+			},
+			Function[call, Replace[call, HoldComplete[expression_] :> TypeTheoryExpression[NormalForm[TypeTheoryTerm[expression, numbers]]] =!= ReleaseHold[call]]]
+		]
+	},
+	{{}, {}},
+	TestID -> "Rational-valued-number-theory-functions-compute-as-Wolfram-s"
+]
+
+VerificationTest[
+	Map[
+		Function[term, ToString[term, OutputForm]],
+		{
+			TypeTheoryTerm[HarmonicNumber[3, 2], numbers], TypeTheoryTerm[BernoulliB[3, 2], numbers], TypeTheoryTerm[FareySequence[5, 3], numbers],
+			TypeTheoryTerm[NumberDecompose[-17, {5, 3}], numbers]
+		}
+	],
+	{"HarmonicNumber[3, 2]", "BernoulliB[3, 2]", "FareySequence[5, 3]", "NumberDecompose[-17, {5, 3}]"},
+	TestID -> "Rational-forms-of-other-arities-show-as-the-functions"
+]
+
+(* TypeTheoryFormalize reads the functions whose values are rationals where Wolfram's value is a rational, and quotients
+   as rationals: FromContinuedFraction of terms after the first known positive, FareySequence of a positive order,
+   NumberDecompose of decreasing positive units; elsewhere it gives an axiom *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[
+			{
+				harmonicPlusOne, fareyCount, fareyCountOfAny, convergentOf, convergentOfAny, decomposeCount, decomposeCountWithIncreasingUnits,
+				bernoulliOfDouble, halfOf
+			},
+			harmonicPlusOne[n_Integer?NonNegative] := HarmonicNumber[n] + 1;
+			fareyCount[n_Integer?Positive] := Length[FareySequence[n]];
+			fareyCountOfAny[n_Integer?NonNegative] := Length[FareySequence[n]];
+			convergentOf[n_Integer?NonNegative] := FromContinuedFraction[{n, 2, 3}];
+			convergentOfAny[n_Integer?NonNegative, m_Integer?NonNegative] := FromContinuedFraction[{1, n, m}];
+			decomposeCount[n_Integer?NonNegative] := Length[NumberDecompose[n, {5, 3}]];
+			decomposeCountWithIncreasingUnits[n_Integer?NonNegative] := Length[NumberDecompose[n, {3, 5}]];
+			bernoulliOfDouble[n_Integer?NonNegative] := BernoulliB[2 n];
+			halfOf[n_Integer?NonNegative] := n/2;
+			{
+				formalizedValuesAgreeQ[harmonicPlusOne, {{0}, {4}}],
+				formalizedValuesAgreeQ[fareyCount, {{1}, {5}}],
+				MatchQ[Last[TypeTheoryFormalize[fareyCountOfAny, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[convergentOf, {{0}, {2}}],
+				MatchQ[Last[TypeTheoryFormalize[convergentOfAny, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[decomposeCount, {{0}, {17}}],
+				MatchQ[Last[TypeTheoryFormalize[decomposeCountWithIncreasingUnits, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[bernoulliOfDouble, {{0}, {2}}],
+				formalizedValuesAgreeQ[halfOf, {{0}, {3}}]
+			}
+		]
+	],
+	True | ConstantArray[True, 9],
+	SameTest -> MatchQ,
+	TestID -> "Rational-valued-functions-read-where-Wolfram-s-is-a-rational"
 ]
