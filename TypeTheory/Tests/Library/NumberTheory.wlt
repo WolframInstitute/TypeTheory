@@ -1608,3 +1608,43 @@ VerificationTest[
 	{{}, {False, False, False}, {-3, 2, 1}},
 	TestID -> "Rounding-of-rationals-is-Wolfram-s"
 ]
+
+(* a rational in lowest terms and its continued fraction, each Wolfram's at every rational: Numerator and Denominator
+   lifted from a pair over the greatest common divisor of its parts, and ContinuedFraction by Euclid's algorithm on the
+   rationals, all its terms or the first n, the terms of a negative rational negated *)
+VerificationTest[
+	With[{rationals = {-7/3, 6/4, -10/4, 0, 5, -3, 22/7, 355/113, 1/2, -1/2, 100/7}},
+		{
+			Select[
+				Tuples[{{Numerator, Denominator}, rationals}],
+				Apply[Function[{function, rational}, With[{value = function[rational]}, decidedValue[function[Typed[rational, Rationals]] == value] =!= True]]]
+			],
+			Select[rationals, Function[rational, TypeTheoryExpression[NormalForm[TypeTheoryTerm[ContinuedFraction[Typed[rational, Rationals]], numbers]]] =!= ContinuedFraction[rational]]],
+			Map[
+				Apply[Function[{rational, count}, TypeTheoryExpression[NormalForm[TypeTheoryTerm[ContinuedFraction[Typed[rational, Rationals], count], numbers]]]]],
+				{{355/113, 2}, {-7/3, 1}, {22/7, 10}}
+			],
+			decidedValue[FromContinuedFraction[ContinuedFraction[Typed[355/113, Rationals]]] == 355/113],
+			With[{shown = ToString[TypeTheoryTerm[ContinuedFraction[Typed[7/3, Rationals], 2], numbers], OutputForm]},
+				StringContainsQ[shown, "ContinuedFraction["] && ! StringContainsQ[shown, "continuedFractionUpTo"]
+			]
+		}
+	],
+	{{}, {}, {{3, 7}, {-2}, {3, 7}}, True, True},
+	TestID -> "Numerator-Denominator-and-ContinuedFraction-are-Wolfram-s"
+]
+
+(* the greedy decomposition of a rational by rational units is Wolfram's, and an integer that the integers' and the
+   rationals' decompositions both take is decomposed by the integers', the first of the two *)
+VerificationTest[
+	{
+		Map[
+			Apply[Function[{number, units}, TypeTheoryExpression[NormalForm[TypeTheoryTerm[NumberDecompose[number, units], numbers]]] === NumberDecompose[number, units]]],
+			{{22/7, {1, 1/10, 1/100}}, {-17/2, {5, 3, 1}}, {1/3, {1/2, 1/4}}, {5, {3/2, 1/2}}}
+		],
+		TypeTheoryExpression[NormalForm[TypeTheoryTerm[NumberDecompose[-17, {5, 3, 1}], numbers]]],
+		TypeTheoryExpression[TypeTheoryType[TypeTheoryTerm[NumberDecompose[-17, {5, 3, 1}], numbers]]]
+	},
+	{{True, True, True, True}, {-3, 0, -2}, {Rationals}},
+	TestID -> "NumberDecompose-of-rationals-is-Wolfram-s"
+]

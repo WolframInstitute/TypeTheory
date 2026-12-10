@@ -799,12 +799,12 @@ displayApplication[syntaxString["integerLessEqual"], arguments_List] := syntaxHe
 displayApplication[syntaxString["integerLess"], arguments_List] := syntaxHead[Less, arguments]
 displayApplication[syntaxString["integerGreaterEqual"], arguments_List] := syntaxHead[GreaterEqual, arguments]
 displayApplication[syntaxString["integerGreater"], arguments_List] := syntaxHead[Greater, arguments]
-(* the second meanings of the functions of number theory, which TypeTheoryEnvironment["NumberTheory"] declares, show as
-   the functions they are: the integers' Divisible, GCD, PrimeQ, PowerMod, CoprimeQ, DivisorSum, QuotientRemainder and
-   NumberDecompose, the polynomials Fibonacci[n, x], LucasL[n, x], BellB[n, x] and BernoulliB[n, x], the forms of other
-   arities of PrimitiveRoot, NextPrime, NumberDigit, IntegerReverse, PolygonalNumber, BitShiftLeft, BitShiftRight,
-   IntegerDigits, FromDigits, DigitCount, IntegerPartitions, HarmonicNumber and FareySequence, and the integer roots of
-   natural numbers as Floor[Sqrt[n]] and Floor[Surd[n, k]] *)
+(* the second meanings of the functions of number theory, which TypeTheoryEnvironment["NumberTheory"] declares, show
+   as the functions they are: the integers' Divisible, GCD, PrimeQ, PowerMod, CoprimeQ, DivisorSum, QuotientRemainder
+   and NumberDecompose, the polynomials Fibonacci[n, x], LucasL[n, x], BellB[n, x] and BernoulliB[n, x], the forms of
+   other arities of PrimitiveRoot, NextPrime, NumberDigit, IntegerReverse, PolygonalNumber, BitShiftLeft,
+   BitShiftRight, IntegerDigits, FromDigits, DigitCount, IntegerPartitions, HarmonicNumber, FareySequence and
+   ContinuedFraction, and the integer roots of natural numbers as Floor[Sqrt[n]] and Floor[Surd[n, k]] *)
 displayApplication[syntaxString["integerDivisible"], arguments_List] := syntaxHead[Divisible, arguments]
 displayApplication[syntaxString["integerGCD"], arguments_List] := syntaxHead[GCD, arguments]
 displayApplication[syntaxString["integerPrime"], arguments_List] := syntaxHead[PrimeQ, arguments]
@@ -829,7 +829,8 @@ displayApplication[syntaxString["integerPartitionsAtMost"], arguments_List] := s
 displayApplication[syntaxString["harmonicNumberOfOrder"], arguments_List] := syntaxHead[HarmonicNumber, arguments]
 displayApplication[syntaxString["bernoulliPolynomial"], arguments_List] := syntaxHead[BernoulliB, arguments]
 displayApplication[syntaxString["fareyElement"], arguments_List] := syntaxHead[FareySequence, arguments]
-displayApplication[syntaxString["integerNumberDecompose"], arguments_List] := syntaxHead[NumberDecompose, arguments]
+displayApplication[syntaxString["integerNumberDecompose" | "rationalNumberDecompose"], arguments_List] := syntaxHead[NumberDecompose, arguments]
+displayApplication[syntaxString["continuedFractionUpTo"], arguments_List] := syntaxHead[ContinuedFraction, arguments]
 displayApplication[syntaxString["integerSquareRoot"], {argument_}] := syntaxHead[Floor, {syntaxHead[Sqrt, {argument}]}]
 displayApplication[syntaxString["integerRoot"], arguments : {_, _}] := syntaxHead[Floor, {syntaxHead[Surd, arguments]}]
 displayApplication[syntaxString["integerOfNatural"], {literal : syntaxInteger[_Integer]}] := literal

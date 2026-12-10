@@ -2963,5 +2963,256 @@ $numberTheoryDeclarations = {
 			If[excess < Typed[1/2, Rationals], below, If[Typed[1/2, Rationals] < excess, below + 1, If[Mod[below, 2] == 0, below, below + 1]]]
 		]]],
 		Rationals -> Integers
+	]],
+
+	(* The numerator and the denominator of a rational in lowest terms, lifted from the pair (a, b) of the rational
+	   a/(b + 1): a and b + 1 over g, their greatest common divisor, at least 1 since b + 1 is not 0. Euclid's algorithm
+	   keeps its steps where both numbers are multiplied by a positive number, since the quotient does and the remainder
+	   is multiplied too, so GCD[a k, b k] is GCD[a, b] k by induction on its fuel; and |x k| is |x| k. Related pairs,
+	   a (d + 1) == c (b + 1), then have GCD[|a|, b + 1] (d + 1) == GCD[|c|, d + 1] (b + 1), and the quotients by their
+	   greatest common divisors agree, as Floor's do, by multiplying dividend and divisor by d + 1 and by b + 1. Each is
+	   Wolfram's at every rational, Denominator a positive natural number *)
+	numberTheoryTheorem["remainderCancellation",
+		ForAll[{Typed[t, NonNegativeIntegers], Typed[s, NonNegativeIntegers], Typed[j, NonNegativeIntegers]}, Mod[t (j + 1), (s + 1) (j + 1)] == Mod[t, s + 1] (j + 1)],
+		{
+			"Introduce"[t, s, j],
+			"Have"[positive, 1 <= s + 1], "LinearArithmetic",
+			"Have"[identity, t == (s + 1) Quotient[t, s + 1] + Mod[t, s + 1]], "Exact"["divisionIdentity"[t, s + 1]],
+			"Have"[bound, Mod[t, s + 1] < s + 1], "Exact"["remainderLess"[t, s + 1, positive]],
+			"Have"[below, Mod[t, s + 1] + 1 <= s + 1], "LinearArithmetic",
+			"Have"[nonnegative, 0 <= j], "LinearArithmetic",
+			"Have"[hr, Mod[t, s + 1] (j + 1) < (s + 1) (j + 1)], "NonlinearArithmetic",
+			"Have"[hn, t (j + 1) == (s + 1) (j + 1) Quotient[t, s + 1] + Mod[t, s + 1] (j + 1)], "NonlinearArithmetic",
+			"Exact"["remainderUnique"[t (j + 1), (s + 1) (j + 1), Quotient[t, s + 1], Mod[t, s + 1] (j + 1), hr, hn]]
+		}
+	],
+	numberTheoryTheorem["gcdFuelHomogeneity",
+		ForAll[{Typed[k, NonNegativeIntegers]}, ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[j, NonNegativeIntegers]},
+			Implies[b < k, GCD[a (j + 1), b (j + 1)] == GCD[a, b] (j + 1)]
+		]],
+		{
+			"Introduce"[k], "Induction"[k],
+			"Introduce"[a, b, j, h], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[i, ih, a, b, j], "Cases"[b],
+			"Introduce"[h],
+			"Change"[GCD[a (j + 1), 0 (j + 1)] == GCD[a, 0] (j + 1)],
+			"Have"[zero, 0 (j + 1) == 0], "LinearArithmetic",
+			"Rewrite"[zero],
+			"Rewrite"["gcdZero"[a (j + 1)]],
+			"Rewrite"["gcdZero"[a]],
+			"Introduce"[c, h],
+			"Change"[GCD[a (j + 1), (c + 1) (j + 1)] == GCD[a, c + 1] (j + 1)],
+			"Have"[nonnegative, 0 <= j], "LinearArithmetic",
+			"Have"[positive, 1 <= (c + 1) (j + 1)], "NonlinearArithmetic",
+			"Have"[positiveDivisor, 1 <= c + 1], "LinearArithmetic",
+			"Rewrite"["gcdStep"[a (j + 1), (c + 1) (j + 1), positive]],
+			"Rewrite"["remainderCancellation"[a, c, j]],
+			"Have"[r, Mod[a, c + 1] < c + 1], "Exact"["remainderLess"[a, c + 1, positiveDivisor]],
+			"Have"[ri, Mod[a, c + 1] < i], "LinearArithmetic",
+			"Rewrite"[ih[c + 1, Mod[a, c + 1], j, ri]],
+			"Rewrite"["gcdStep"[a, c + 1, positiveDivisor]]
+		}
+	],
+	numberTheoryTheorem["gcdHomogeneity",
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[j, NonNegativeIntegers]}, GCD[a (j + 1), b (j + 1)] == GCD[a, b] (j + 1)],
+		{"Introduce"[a, b, j], "Have"[h, b < b + 1], "LinearArithmetic", "Exact"["gcdFuelHomogeneity"[b + 1, a, b, j, h]]}
+	],
+	numberTheoryTheorem["gcdPositive",
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, 1 <= GCD[a, b + 1]],
+		{
+			"Introduce"[a, b],
+			"Have"[d, Divisible[b + 1, GCD[a, b + 1]]], "Exact"["gcdDividesSecond"[a, b + 1]],
+			"Have"[general, ForAll[{Typed[g, NonNegativeIntegers]}, Implies[Divisible[b + 1, g], 1 <= g]]],
+			"Introduce"[g], "Cases"[g],
+			"Introduce"[hz],
+			"Have"[m, Mod[b + 1, 0] == 0], "Exact"[hz],
+			"Rewrite"["remainderZero"[b + 1], "At" -> m],
+			"Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[c, hc], "Change"[1 <= c + 1], "LinearArithmetic",
+			"Exact"[general[GCD[a, b + 1], d]]
+		}
+	],
+	numberTheoryTheorem["integerAbsoluteOfNatural",
+		ForAll[{Typed[t, NonNegativeIntegers]}, "integerAbsoluteNatural"["integerOfNatural"[t]] == t],
+		{"Introduce"[t], "Change"[t + Subtract[0, t] == t], "Rewrite"["subtractionZeroLeft"[t]], "LinearArithmetic"}
+	],
+	numberTheoryTheorem["integerAbsoluteOfNegative",
+		ForAll[{Typed[t, NonNegativeIntegers]}, "integerAbsoluteNatural"["integerNegation"["integerOfNatural"[t + 1]]] == t + 1],
+		{"Introduce"[t], "Change"[Subtract[0, t + 1] + (t + 1) == t + 1], "Rewrite"["subtractionZeroLeft"[t + 1]], "LinearArithmetic"}
+	],
+	numberTheoryTheorem["integerAbsoluteScaled",
+		ForAll[{Typed[x, Integers], Typed[j, NonNegativeIntegers]}, "integerAbsoluteNatural"[x "integerOfNatural"[j + 1]] == "integerAbsoluteNatural"[x] (j + 1)],
+		{
+			"Introduce"[x, j],
+			"Cases"["integerCases"[x]],
+			"Introduce"[w], "Cases"[w], "Introduce"[t, e], "Rewrite"[e],
+			"Rewrite"["integerOfNaturalMultiplication"[t, j + 1], "RightToLeft"],
+			"Rewrite"["integerAbsoluteOfNatural"[t (j + 1)]],
+			"Rewrite"["integerAbsoluteOfNatural"[t]],
+			"Introduce"[w], "Cases"[w], "Introduce"[t, e], "Rewrite"[e],
+			"Have"[naturalProduct, (t + 1) (j + 1) == (t (j + 1) + j) + 1], "NonlinearArithmetic",
+			"Have"[product, "integerNegation"["integerOfNatural"[t + 1]] "integerOfNatural"[j + 1] == "integerNegation"["integerOfNatural"[(t + 1) (j + 1)]]],
+			"Rewrite"["integerOfNaturalMultiplication"[t + 1, j + 1]], "Ring",
+			"Rewrite"[product], "Rewrite"[naturalProduct],
+			"Rewrite"["integerAbsoluteOfNegative"[t (j + 1) + j]],
+			"Rewrite"["integerAbsoluteOfNegative"[t]],
+			"NonlinearArithmetic"
+		}
+	],
+	numberTheoryTheorem["quotientCancellationPositive",
+		ForAll[{Typed[t, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[j, NonNegativeIntegers]}, Implies[1 <= m, Quotient[t (j + 1), m (j + 1)] == Quotient[t, m]]],
+		{
+			"Introduce"[t, m, j, positive],
+			"Have"[identity, t == m Quotient[t, m] + Mod[t, m]], "Exact"["divisionIdentity"[t, m]],
+			"Have"[bound, Mod[t, m] < m], "Exact"["remainderLess"[t, m, positive]],
+			"Have"[below, Mod[t, m] + 1 <= m], "LinearArithmetic",
+			"Have"[nonnegative, 0 <= j], "LinearArithmetic",
+			"Have"[hr, Mod[t, m] (j + 1) < m (j + 1)], "NonlinearArithmetic",
+			"Have"[hn, t (j + 1) == m (j + 1) Quotient[t, m] + Mod[t, m] (j + 1)], "NonlinearArithmetic",
+			"Exact"["quotientUnique"[t (j + 1), m (j + 1), Quotient[t, m], Mod[t, m] (j + 1), hr, hn]]
+		}
+	],
+	numberTheoryTheorem["integerQuotientCancellationPositive",
+		ForAll[{Typed[x, Integers], Typed[m, NonNegativeIntegers], Typed[j, NonNegativeIntegers]},
+			Implies[1 <= m, "integerQuotient"[x "integerOfNatural"[j + 1], "integerOfNatural"[m (j + 1)]] == "integerQuotient"[x, "integerOfNatural"[m]]]
+		],
+		{
+			"Introduce"[x, m], "Cases"[m],
+			"Introduce"[j, h], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
+			"Introduce"[s, j, h],
+			"Change"["integerQuotient"[x "integerOfNatural"[j + 1], "integerOfNatural"[(s + 1) (j + 1)]] == "integerQuotient"[x, "integerOfNatural"[s + 1]]],
+			"Exact"["integerQuotientCancellation"[x, s, j]]
+		}
+	],
+	numberTheoryTheorem["rationalGcdRespects",
+		ForAll[{Typed[p, CartesianProductType[Integers, NonNegativeIntegers]], Typed[q, CartesianProductType[Integers, NonNegativeIntegers]]},
+			Implies["rationalRelation"[p, q],
+				GCD["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1] (q[[2]] + 1) == GCD["integerAbsoluteNatural"[q[[1]]], q[[2]] + 1] (p[[2]] + 1)
+			]
+		],
+		{
+			"Introduce"[p, q, e],
+			"Have"[cross, p[[1]] "integerOfNatural"[q[[2]] + 1] == q[[1]] "integerOfNatural"[p[[2]] + 1]], "Exact"[e],
+			"Have"[absolute, "integerAbsoluteNatural"[p[[1]]] (q[[2]] + 1) == "integerAbsoluteNatural"[q[[1]]] (p[[2]] + 1)],
+			"Rewrite"["integerAbsoluteScaled"[p[[1]], q[[2]]], "RightToLeft"],
+			"Rewrite"["integerAbsoluteScaled"[q[[1]], p[[2]]], "RightToLeft"],
+			"Rewrite"[cross],
+			"Have"[commute, (q[[2]] + 1) (p[[2]] + 1) == (p[[2]] + 1) (q[[2]] + 1)], "NonlinearArithmetic",
+			"Rewrite"["gcdHomogeneity"["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1, q[[2]]], "RightToLeft"],
+			"Rewrite"["gcdHomogeneity"["integerAbsoluteNatural"[q[[1]]], q[[2]] + 1, p[[2]]], "RightToLeft"],
+			"Rewrite"[absolute],
+			"Rewrite"[commute]
+		}
+	],
+	numberTheoryTheorem["rationalDenominatorRespects",
+		ForAll[{Typed[p, CartesianProductType[Integers, NonNegativeIntegers]], Typed[q, CartesianProductType[Integers, NonNegativeIntegers]]},
+			Implies["rationalRelation"[p, q],
+				Quotient[p[[2]] + 1, GCD["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1]] == Quotient[q[[2]] + 1, GCD["integerAbsoluteNatural"[q[[1]]], q[[2]] + 1]]
+			]
+		],
+		{
+			"Introduce"[p, q, e],
+			"Have"[gp, 1 <= GCD["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1]], "Exact"["gcdPositive"["integerAbsoluteNatural"[p[[1]]], p[[2]]]],
+			"Have"[gq, 1 <= GCD["integerAbsoluteNatural"[q[[1]]], q[[2]] + 1]], "Exact"["gcdPositive"["integerAbsoluteNatural"[q[[1]]], q[[2]]]],
+			"Have"[g, GCD["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1] (q[[2]] + 1) == GCD["integerAbsoluteNatural"[q[[1]]], q[[2]] + 1] (p[[2]] + 1)],
+			"Exact"["rationalGcdRespects"[p, q, e]],
+			"Have"[commute, (q[[2]] + 1) (p[[2]] + 1) == (p[[2]] + 1) (q[[2]] + 1)], "NonlinearArithmetic",
+			"Rewrite"["quotientCancellationPositive"[p[[2]] + 1, GCD["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1], q[[2]], gp], "RightToLeft"],
+			"Rewrite"["quotientCancellationPositive"[q[[2]] + 1, GCD["integerAbsoluteNatural"[q[[1]]], q[[2]] + 1], p[[2]], gq], "RightToLeft"],
+			"Rewrite"[g],
+			"Rewrite"[commute]
+		}
+	],
+	numberTheoryTheorem["rationalNumeratorRespects",
+		ForAll[{Typed[p, CartesianProductType[Integers, NonNegativeIntegers]], Typed[q, CartesianProductType[Integers, NonNegativeIntegers]]},
+			Implies["rationalRelation"[p, q],
+				"integerQuotient"[p[[1]], "integerOfNatural"[GCD["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1]]] ==
+					"integerQuotient"[q[[1]], "integerOfNatural"[GCD["integerAbsoluteNatural"[q[[1]]], q[[2]] + 1]]]
+			]
+		],
+		{
+			"Introduce"[p, q, e],
+			"Have"[cross, p[[1]] "integerOfNatural"[q[[2]] + 1] == q[[1]] "integerOfNatural"[p[[2]] + 1]], "Exact"[e],
+			"Have"[gp, 1 <= GCD["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1]], "Exact"["gcdPositive"["integerAbsoluteNatural"[p[[1]]], p[[2]]]],
+			"Have"[gq, 1 <= GCD["integerAbsoluteNatural"[q[[1]]], q[[2]] + 1]], "Exact"["gcdPositive"["integerAbsoluteNatural"[q[[1]]], q[[2]]]],
+			"Have"[g, GCD["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1] (q[[2]] + 1) == GCD["integerAbsoluteNatural"[q[[1]]], q[[2]] + 1] (p[[2]] + 1)],
+			"Exact"["rationalGcdRespects"[p, q, e]],
+			"Rewrite"["integerQuotientCancellationPositive"[p[[1]], GCD["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1], q[[2]], gp], "RightToLeft"],
+			"Rewrite"["integerQuotientCancellationPositive"[q[[1]], GCD["integerAbsoluteNatural"[q[[1]]], q[[2]] + 1], p[[2]], gq], "RightToLeft"],
+			"Rewrite"[cross],
+			"Rewrite"[g]
+		}
+	],
+	TypeTheoryDefinition[Numerator, Typed[
+		Function[{Typed[x, Rationals]}, QuotientLift[
+			Function[{Typed[p, CartesianProductType[Integers, NonNegativeIntegers]]}, "integerQuotient"[p[[1]], "integerOfNatural"[GCD["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1]]]],
+			"rationalNumeratorRespects",
+			x
+		]],
+		Rationals -> Integers
+	]],
+	TypeTheoryDefinition[Denominator, Typed[
+		Function[{Typed[x, Rationals]}, QuotientLift[
+			Function[{Typed[p, CartesianProductType[Integers, NonNegativeIntegers]]}, Quotient[p[[2]] + 1, GCD["integerAbsoluteNatural"[p[[1]]], p[[2]] + 1]]],
+			"rationalDenominatorRespects",
+			x
+		]],
+		Rationals -> NonNegativeIntegers
+	]],
+
+	(* The continued fraction of a rational, by Euclid's algorithm on the rationals themselves: at most k terms of a
+	   rational x >= 0, "continuedFractionTerms"[k, x], are Floor[x] and, where x is not an integer, at most k - 1 of
+	   1/(x - Floor[x]); a fraction p/q has at most q terms, so ContinuedFraction[x] takes Denominator[x] + 1, all of
+	   them, and ContinuedFraction[x, n] at most n, Wolfram's two forms. A negative rational has the terms of -x negated,
+	   as Wolfram's ContinuedFraction[-7/3] is {-2, -3} *)
+	TypeTheoryDefinition["continuedFractionTerms", Typed[
+		Function[{Typed[count, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, Rationals -> {Integers}],
+			Function[{Typed[x, Rationals]}, Typed[{}, {Integers}]],
+			Function[{Typed[k, NonNegativeIntegers], Typed[next, Rationals -> {Integers}]}, Function[{Typed[x, Rationals]},
+				With[{term = Floor[x]}, With[{rest = x - Typed[term, Rationals]},
+					Prepend[term][If[rest == Typed[0, Rationals], Typed[{}, {Integers}], next[Typed[1, Rationals] / rest]]]
+				]]
+			]],
+			count
+		]],
+		NonNegativeIntegers -> Rationals -> {Integers}
+	]],
+	TypeTheoryDefinition["continuedFractionUpTo", Typed[
+		Function[{Typed[x, Rationals], Typed[count, NonNegativeIntegers]}, If[x < Typed[0, Rationals],
+			Map[Function[{Typed[term, Integers]}, -term], "continuedFractionTerms"[count, -x]],
+			"continuedFractionTerms"[count, x]
+		]],
+		Rationals -> NonNegativeIntegers -> {Integers}
+	]],
+	TypeTheoryDefinition[ContinuedFraction, Typed[
+		Function[{Typed[x, Rationals]}, "continuedFractionUpTo"[x, Denominator[x] + 1]],
+		Rationals -> {Integers}
+	]],
+
+	(* The greedy decomposition of a rational by rational units, "rationalNumberDecompose"[x, {u1, ..., uk}]: Floor of
+	   what the units before leave over each unit, and over the last the rest, as Wolfram's NumberDecompose of a
+	   rational, NumberDecompose[22/7, {1, 1/10, 1/100}] being {3, 1, 30/7}; a negative rational has the decomposition of
+	   its absolute value negated *)
+	TypeTheoryDefinition["rationalNumberDecomposeOfNonNegative", Typed[
+		Function[{Typed[x, Rationals], Typed[units, {Rationals}]}, InductiveRecursor[List][
+			Function[{Typed[l, {Rationals}]}, Rationals -> {Rationals}],
+			Function[{Typed[rest, Rationals]}, Typed[{}, {Rationals}]],
+			Function[{Typed[unit, Rationals], Typed[others, {Rationals}], Typed[continue, Rationals -> {Rationals}]},
+				Function[{Typed[rest, Rationals]}, If[Length[others] == 0,
+					{rest / unit},
+					With[{count = Typed[Floor[rest / unit], Rationals]}, Prepend[count][continue[rest - count unit]]]
+				]]
+			],
+			units
+		][x]],
+		Rationals -> {Rationals} -> {Rationals}
+	]],
+	TypeTheoryDefinition["rationalNumberDecompose", Typed[
+		Function[{Typed[x, Rationals], Typed[units, {Rationals}]}, If[x < Typed[0, Rationals],
+			Map[Function[{Typed[coefficient, Rationals]}, -coefficient], "rationalNumberDecomposeOfNonNegative"[-x, units]],
+			"rationalNumberDecomposeOfNonNegative"[x, units]
+		]],
+		Rationals -> {Rationals} -> {Rationals}
 	]]
 }

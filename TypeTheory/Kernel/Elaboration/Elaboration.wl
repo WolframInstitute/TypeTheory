@@ -1818,7 +1818,9 @@ $overloadedNames = <|
 	HoldComplete[HarmonicNumber] -> {HoldComplete[HarmonicNumber], HoldComplete["harmonicNumberOfOrder"]},
 	HoldComplete[BernoulliB] -> {HoldComplete[BernoulliB], HoldComplete["bernoulliPolynomial"]},
 	HoldComplete[FareySequence] -> {HoldComplete[FareySequence], HoldComplete["fareyElement"]},
-	HoldComplete[NumberDecompose] -> {HoldComplete[NumberDecompose], HoldComplete["integerNumberDecompose"]},
+	HoldComplete[NumberDecompose] -> {HoldComplete[NumberDecompose], HoldComplete["integerNumberDecompose"], HoldComplete["rationalNumberDecompose"]},
+	(* and the first terms of a continued fraction *)
+	HoldComplete[ContinuedFraction] -> {HoldComplete[ContinuedFraction], HoldComplete["continuedFractionUpTo"]},
 	HoldComplete[LessEqual] -> {HoldComplete[LessEqual], HoldComplete["integerLessEqual"], HoldComplete["rationalLessEqual"]},
 	HoldComplete[Less] -> {HoldComplete[Less], HoldComplete["integerLess"], HoldComplete["rationalLess"]},
 	HoldComplete[GreaterEqual] -> {HoldComplete[GreaterEqual], HoldComplete["integerGreaterEqual"], HoldComplete["rationalGreaterEqual"]},
@@ -1843,7 +1845,7 @@ $arithmeticNames = HoldComplete /@ Unevaluated[{Plus, Times, Subtract, Power, Qu
 $defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{
 	GCD, PrimeQ, Fibonacci, LucasL, BellB, CoprimeQ, PrimitiveRoot, NextPrime, NumberDigit, IntegerReverse, PolygonalNumber, BitShiftLeft,
 	BitShiftRight, IntegerDigits, FromDigits, DigitCount, DivisorSum, QuotientRemainder, IntegerPartitions, HarmonicNumber, BernoulliB,
-	FareySequence, NumberDecompose, Length, Lookup, Keys, Values, KeyExistsQ
+	FareySequence, NumberDecompose, ContinuedFraction, Length, Lookup, Keys, Values, KeyExistsQ
 }]]
 
 (* a name with several meanings declared, or with one where the name itself is no constant, as -x where
@@ -2012,11 +2014,12 @@ resolvePendingOverloads[start_Integer, final_] := With[
 			decideOverload @@ decided;
 			resolvePendingOverloads[start, final],
 		(* an arithmetic operation nothing decides is that of the natural numbers, as a numeral nothing decides is a natural number, and an operation
-		   on associations its first meaning, of lists or of expressions *)
+		   on associations its first meaning, of lists or of expressions; where the first does not fit, the next that does, so that
+		   NumberDecompose[-17, {5, 3, 1}], which the integers' and the rationals' meanings both fit, is the integers' *)
 		final && Length[$pendingOverloads] > start && MemberQ[$defaultedNames, $pendingOverloads[[start + 1]]["Name"]],
 			With[{entry = $pendingOverloads[[start + 1]]},
 				$pendingOverloads = Delete[$pendingOverloads, start + 1];
-				decideOverload[entry, First[meaningsOfArity[declaredMeanings[$elaborationEnvironment, entry["Name"]], entry["Arguments"]]]];
+				decideDefaultOverload[entry, meaningsOfArity[declaredMeanings[$elaborationEnvironment, entry["Name"]], entry["Arguments"]]];
 				resolvePendingOverloads[start, final]
 			],
 		final && Length[$pendingOverloads] > start,
@@ -2035,6 +2038,14 @@ decideOverload[entry_Association, meaning_HoldComplete] := With[{type = pendingT
 			elaborationFailure["`1` is not the term its use requires.", entry["Syntax"]]
 		]
 	]
+]
+
+decideDefaultOverload::usage = "decideDefaultOverload[entry, meanings] decides a waiting name by the first of its meanings that fits, or by the first, whose elaboration then says why."
+
+(* the first meaning fits as a rule, and the others are tried only where it fails *)
+decideDefaultOverload[entry_Association, meanings_List] := If[
+	! AnyTrue[meanings, Function[meaning, ! FailureQ[tried[decideOverload[entry, meaning]]]]],
+	decideOverload[entry, First[meanings]]
 ]
 
 (* the Boolean meaning is named by a string, which says which of the two is meant where nothing else does *)

@@ -20,7 +20,7 @@ Make `"NumberTheory"` the default environment with [SetTypeTheoryEnvironment](),
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 795 constants -->
+<!-- => TypeTheoryEnvironment summary box: 814 constants -->
 
 [Information]() summarizes the declarations by kind:
 
@@ -28,7 +28,7 @@ SetTypeTheoryEnvironment["NumberTheory"]
 Information[$TypeTheoryEnvironment, "Kinds"]
 ```
 
-<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 319, "Quotient" -> 4, "Theorem" -> 369, "Axiom" -> 4|> -->
+<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 326, "Quotient" -> 4, "Theorem" -> 381, "Axiom" -> 4|> -->
 
 Its axioms are identical to those of `"Integers"`; the number-theory library adds no axiom of its own:
 
@@ -49,7 +49,7 @@ The library spans eight families of functions, each defined from first principle
 | Bitwise operations | [BitLength](), [BitAnd](), [BitOr](), [BitXor](), [BitNot](), [BitShiftLeft](), [BitShiftRight](), [BitGet](), [BitSet](), [BitClear]() |
 | Quadratic characters and squares | [JacobiSymbol](), [KroneckerSymbol](), [SquaresR]() |
 | Lists of digits, divisors and partitions | [IntegerDigits](), [FromDigits](), [Divisors](), [DivisorSum](), [FactorInteger](), [QuotientRemainder](), [PrimitiveRootList](), [IntegerPartitions](), [PowersRepresentations](), [FrobeniusSolve]() |
-| Fractions and rounding | [HarmonicNumber](), [BernoulliB](), [FromContinuedFraction](), [FareySequence](), [NumberDecompose](), [Floor](), [Ceiling](), [Round](), [IntegerPart](), [FractionalPart]() |
+| Fractions and rounding | [HarmonicNumber](), [BernoulliB](), [ContinuedFraction](), [FromContinuedFraction](), [FareySequence](), [NumberDecompose](), [Numerator](), [Denominator](), [Floor](), [Ceiling](), [Round](), [IntegerPart](), [FractionalPart]() |
 
 Look at a few definitions and types directly in the environment. Divisibility on natural numbers is zero remainder:
 
@@ -205,6 +205,22 @@ TypeTheoryExpression[NormalForm[TypeTheoryTerm[{Floor[-7/3], Ceiling[-7/3], Inte
 
 <!-- => {-3, -2, -2, 2, 4} -->
 
+A rational has its lowest terms, [Numerator]() and [Denominator](), and its continued fraction, which [FromContinuedFraction]() turns back into it; $\frac{355}{113} = 3 + \cfrac{1}{7 + \cfrac{1}{16}}$:
+
+```wl
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[{{Numerator[-10/4], Denominator[-10/4]}, ContinuedFraction[355/113]}]]]
+```
+
+<!-- => {{-5, 2}, {3, 7, 16}} -->
+
+[NumberDecompose]() takes rational units too, $\frac{22}{7} = 3 \cdot 1 + 1 \cdot \frac{1}{10} + \frac{30}{7} \cdot \frac{1}{100}$:
+
+```wl
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[NumberDecompose[22/7, {1, 1/10, 1/100}]]]]
+```
+
+<!-- => {3, 1, 30/7} -->
+
 Closed propositions built from decidable predicates and integer equations are proved in a single `"Decide"` step. Here the kernel verifies that [ExtendedGCD]() on $240$ and $46$ returns $\gcd(240, 46) = 2$ with Bézout coefficients $-9$ and $47$ ($240 \cdot (-9) + 46 \cdot 47 = 2$):
 
 ```wl
@@ -248,7 +264,7 @@ twoSquaresTest[n_Integer?NonNegative] := SquaresR[2, n] > 0
 SetTypeTheoryEnvironment[TypeTheoryFormalize[twoSquaresTest]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 796 constants -->
+<!-- => TypeTheoryEnvironment summary box: 815 constants -->
 
 Inspect the checked definition:
 
@@ -268,7 +284,7 @@ primorialProduct[n_Integer?NonNegative] := Times @@ Prime[Range[PrimePi[n]]]
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primorialProduct]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 797 constants -->
+<!-- => TypeTheoryEnvironment summary box: 816 constants -->
 
 Evaluate $11\# = 2 \cdot 3 \cdot 5 \cdot 7 \cdot 11 = 2310$ inside the kernel:
 
@@ -292,7 +308,7 @@ By default [TypeTheoryFormalize]() reads the longest arity when shorter rules fo
 SetTypeTheoryEnvironment[TypeTheoryFormalize[digitalRootBase]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 798 constants -->
+<!-- => TypeTheoryEnvironment summary box: 817 constants -->
 
 ```wl
 TypeTheoryType[digitalRootBase]
@@ -311,7 +327,7 @@ primitiveRootCheck[___] := False
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primitiveRootCheck]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 799 constants -->
+<!-- => TypeTheoryEnvironment summary box: 818 constants -->
 
 Check that $3$ is a primitive root modulo $7$ while $2$ is not:
 
