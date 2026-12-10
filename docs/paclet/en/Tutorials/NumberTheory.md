@@ -20,7 +20,7 @@ Make `"NumberTheory"` the default environment with [SetTypeTheoryEnvironment](),
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 532 constants -->
+<!-- => TypeTheoryEnvironment summary box: 533 constants -->
 
 [Information]() summarizes the declarations by kind:
 
@@ -43,8 +43,8 @@ The library spans five families of functions, each defined from first principles
 | Family | Symbols and constants |
 | --- | --- |
 | Divisibility and primes | [Divisible](), [EvenQ](), [OddQ](), [PrimeQ](), [CompositeQ](), [SquareFreeQ](), [PrimePowerQ](), [Prime](), [NextPrime]() |
-| GCD, Bézout and modular arithmetic | [GCD](), [ExtendedGCD](), [LCM](), [CoprimeQ](), [PowerMod](), `"multiplicativeOrder"`, `"modularInverse"`, `"chineseRemainder"` |
-| Arithmetic and digit functions | [DivisorSigma](), [EulerPhi](), [PrimePi](), [PrimeNu](), [PrimeOmega](), [MoebiusMu](), [CarmichaelLambda](), [IntegerExponent](), [IntegerLength]() |
+| GCD, Bézout and modular arithmetic | [GCD](), [ExtendedGCD](), [LCM](), [CoprimeQ](), [PowerMod](), [MultiplicativeOrder](), [ModularInverse](), [ChineseRemainder]() |
+| Arithmetic and digit functions | [DivisorSigma](), [EulerPhi](), [PrimePi](), [PrimeNu](), [PrimeOmega](), [MoebiusMu](), [CarmichaelLambda](), [LiouvilleLambda](), [IntegerExponent](), [IntegerLength](), [DigitCount]() |
 | Combinatorics and sequences | [Binomial](), [Factorial](), [Factorial2](), [CatalanNumber](), [Subfactorial](), [PartitionsP](), [PartitionsQ](), [StirlingS1](), [StirlingS2](), [BellB](), [Fibonacci](), [LucasL]() |
 | Quadratic characters and squares | [JacobiSymbol](), [KroneckerSymbol](), [SquaresR]() |
 
@@ -98,21 +98,29 @@ NormalForm[TypeTheoryTerm[SquaresR[2, 25]]]
 
 <!-- => 12 -->
 
-`"chineseRemainder"` solves a list of residue-modulus pairs as an [Option](), returning `"some"[r]` for the least nonnegative solution $r$ when the congruences are compatible, or `"none"` when they conflict. For $x \equiv 2 \pmod 3$, $x \equiv 3 \pmod 5$ and $x \equiv 2 \pmod 7$, the solution is $23$:
+[MultiplicativeOrder]() and [ModularInverse]() compute in the group of units: the order of $2$ modulo $7$ is $3$, since $2^3 = 8 \equiv 1$, and the inverse of $3$ modulo $7$ is $5$, since $3 \cdot 5 = 15 \equiv 1$:
 
 ```wl
-NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 3], "pair"[3, 5], "pair"[2, 7]}]]]
+NormalForm[TypeTheoryTerm[{MultiplicativeOrder[2, 7], ModularInverse[3, 7]}]]
 ```
 
-<!-- => some[23] -->
+<!-- => {3, 5} -->
 
-Incompatible congruences such as $x \equiv 2 \pmod 4$ and $x \equiv 3 \pmod 6$ return `"none"`:
+[ChineseRemainder]() gives the least natural number that satisfies a list of congruences. For $x \equiv 2 \pmod 3$, $x \equiv 3 \pmod 5$ and $x \equiv 2 \pmod 7$, the solution is $23$:
 
 ```wl
-NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 4], "pair"[3, 6]}]]]
+NormalForm[TypeTheoryTerm[ChineseRemainder[{2, 3, 2}, {3, 5, 7}]]]
 ```
 
-<!-- => none -->
+<!-- => 23 -->
+
+The moduli need not be coprime: $x \equiv 2 \pmod 4$ and $x \equiv 4 \pmod 6$ agree modulo $\gcd(4, 6) = 2$, and their least solution is $10$. Congruences that conflict, as $x \equiv 2 \pmod 4$ and $x \equiv 3 \pmod 6$, have no solution, where Wolfram's [ChineseRemainder]() stays unevaluated and the library's is $0$:
+
+```wl
+NormalForm[TypeTheoryTerm[{ChineseRemainder[{2, 4}, {4, 6}], ChineseRemainder[{2, 3}, {4, 6}]}]]
+```
+
+<!-- => {10, 0} -->
 
 Closed propositions built from decidable predicates and integer equations are proved in a single `"Decide"` step. Here the kernel verifies that [ExtendedGCD]() on $240$ and $46$ returns $\gcd(240, 46) = 2$ with Bézout coefficients $-9$ and $47$ ($240 \cdot (-9) + 46 \cdot 47 = 2$):
 
@@ -157,7 +165,7 @@ twoSquaresTest[n_Integer?NonNegative] := SquaresR[2, n] > 0
 SetTypeTheoryEnvironment[TypeTheoryFormalize[twoSquaresTest]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 533 constants -->
+<!-- => TypeTheoryEnvironment summary box: 534 constants -->
 
 Inspect the checked definition:
 
@@ -177,7 +185,7 @@ primorialProduct[n_Integer?NonNegative] := Times @@ Prime[Range[PrimePi[n]]]
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primorialProduct]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 534 constants -->
+<!-- => TypeTheoryEnvironment summary box: 535 constants -->
 
 Evaluate $11\# = 2 \cdot 3 \cdot 5 \cdot 7 \cdot 11 = 2310$ inside the kernel:
 
@@ -201,7 +209,7 @@ By default [TypeTheoryFormalize]() reads the longest arity when shorter rules fo
 SetTypeTheoryEnvironment[TypeTheoryFormalize[digitalRootBase]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 535 constants -->
+<!-- => TypeTheoryEnvironment summary box: 536 constants -->
 
 ```wl
 TypeTheoryType[digitalRootBase]
@@ -220,7 +228,7 @@ primitiveRootCheck[___] := False
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primitiveRootCheck]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 536 constants -->
+<!-- => TypeTheoryEnvironment summary box: 537 constants -->
 
 Check that $3$ is a primitive root modulo $7$ while $2$ is not:
 

@@ -20,10 +20,13 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                "integerPrime" of an integer tests its absolute value
 	PowerMod      PowerMod[a, n, m] of natural numbers, Mod[a^n, m], its exponent a natural number;
 	                "integerPowerMod" of an integer base and modulus
-	Units           "multiplicativeOrder" and "modularInverse" of an integer coprime to a positive modulus, by a
-	                bounded search for the first exponent or residue that gives the identity modulo that modulus
-	Congruences     "chineseRemainder" of residue-modulus pairs, the least natural number satisfying every congruence,
-	                or "none" for an empty list, a zero modulus, or incompatible congruences
+	Units           MultiplicativeOrder[a, m] and ModularInverse[a, m] of an integer a and a natural modulus m, by a
+	                bounded search for the first exponent or residue that gives the identity modulo m; Wolfram's for an a
+	                coprime to a positive m, and 0 where there is none, where Wolfram's stays unevaluated or fails
+	Congruences     ChineseRemainder[{r1, ..., rk}, {m1, ..., mk}] of integer residues and natural moduli, the least
+	                natural number x with x == ri mod mi, by "congruenceSolution", the least solution and its period, or
+	                "none"; Wolfram's wherever Wolfram's has a value, and 0 at empty lists, lists of different lengths,
+	                a modulus 0 or conflicting congruences, where Wolfram's has none
 	Binomial        Binomial[n, k] of natural numbers, by Pascal's rule, its rules "binomialZero",
 	                "binomialZeroSuccessor" and "binomialPascal" holding by computation; "binomialVanishes" above n,
 	                "binomialDiagonal", "binomialOne" and "binomialAbsorption", (k + 1) C(n + 1, k + 1) == (n + 1) C(n, k)
@@ -48,9 +51,10 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                the term n of the sequence that steps (a, b) to (b, a + b), by recursion on n, in n steps; Wolfram's
 	                values at every natural number, with "fibonacciRecurrence" and "lucasRecurrence", F(n + 2) ==
 	                F(n + 1) + F(n), by "fibonacciFromAddition", the sequence of a sum of starts is the sum of theirs;
-	                "fibonacciPolynomial"[n, x] and "lucasPolynomial"[n, x], Wolfram's Fibonacci[n, x] and LucasL[n, x]
-	                at a natural x, the sequence that steps (a, b) to (b, x b + a), "fibonacciPolynomialOne", at x = 1
-	                the Fibonacci numbers
+	                Fibonacci[n, x] and LucasL[n, x], Wolfram's at a natural x, are "fibonacciPolynomial" and
+	                "lucasPolynomial", second meanings of Fibonacci and LucasL that elaboration chooses by the number of
+	                arguments and that show as Fibonacci and LucasL: the sequence that steps (a, b) to (b, x b + a),
+	                "fibonacciPolynomialOne", at x = 1 the Fibonacci numbers
 	PrimeNu         PrimeNu[n] and PrimeOmega[n] of a natural number, the number of the primes that divide n, distinct
 	                and with their multiplicity, counts over the candidates 1 <= d <= n, PrimeOmega's by
 	                "exponentOf"[n, p], the number of 1 <= k <= n with p^k dividing n; Wolfram's values at a positive n,
@@ -58,9 +62,12 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	SquareFreeQ     of natural numbers: 1 <= n and PrimeOmega[n] == PrimeNu[n], decided by "squareFreeDecidable";
 	                MoebiusMu[n], an integer, 0 where n is not square-free and (-1)^PrimeNu[n] where it is; each
 	                Wolfram's value at every natural number
-	LiouvilleLambda "liouvilleLambda"[n], (-1)^PrimeOmega[n] at a positive n, where Wolfram evaluates LiouvilleLambda[n]
-	integerRoot     "integerRoot"[n, k], Floor[n^(1/k)] at k >= 1, by bisection on the interval from 0 to n + 1
-	digitCount      "digitCount"[n, b, d], the digits equal to d by repeated division by b, counting the digit 0 at n = 0
+	LiouvilleLambda LiouvilleLambda[n], (-1)^PrimeOmega[n]: Wolfram's at a positive n, and 1 at 0, where Wolfram's
+	                stays unevaluated
+	integerRoot     "integerRoot"[n, k], Floor[n^(1/k)] at k >= 1, by bisection on the interval from 0 to n + 1, which
+	                shows as Floor[Surd[n, k]]
+	DigitCount      DigitCount[n, b, d], the digits equal to d by repeated division by b, counting the digit 0 at n = 0;
+	                Wolfram's at every natural n, b >= 2 and digit d < b
 	JacobiSymbol    JacobiSymbol[a, n] of integers, Kronecker's symbol, which KroneckerSymbol is too: the Jacobi symbol
 	                of the odd part of |n| by reciprocity, "jacobiWithin", times (a/2) for each 2 in n and (a/-1) for a
 	                negative n; Wolfram's at every pair of integers
@@ -972,15 +979,18 @@ $numberTheoryDeclarations = {
 		]],
 		(NonNegativeIntegers -> Booleans) -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	(* For a unit modulo a positive m, its order is at most m. Mod[1, m] also covers m = 1. *)
-	TypeTheoryDefinition["multiplicativeOrder", Typed[
+	(* For a unit modulo a positive m, its order is at most m. Mod[1, m] also covers m = 1. Where no exponent gives 1,
+	   at a modulus 0 or a base not coprime to it, where Wolfram leaves MultiplicativeOrder unevaluated, the search
+	   gives 0. *)
+	TypeTheoryDefinition[MultiplicativeOrder, Typed[
 		Function[{Typed[a, Integers], Typed[m, NonNegativeIntegers]}, With[{modulus = "integerOfNatural"[m]},
 			"firstNaturalFrom"[Function[{Typed[k, NonNegativeIntegers]}, Decide["integerPowerMod"[a, k, modulus] == "integerMod"["integerOfNatural"[1], modulus]]], m, 1]
 		]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	(* The representative of the inverse at a positive modulus lies among the residues 0 through m - 1. *)
-	TypeTheoryDefinition["modularInverse", Typed[
+	(* The representative of the inverse at a positive modulus lies among the residues 0 through m - 1. Where there is
+	   none, where Wolfram's ModularInverse fails, the search gives 0. *)
+	TypeTheoryDefinition[ModularInverse, Typed[
 		Function[{Typed[a, Integers], Typed[m, NonNegativeIntegers]}, With[{modulus = "integerOfNatural"[m]},
 			"firstNaturalFrom"[Function[{Typed[k, NonNegativeIntegers]}, Decide["integerMod"[a "integerOfNatural"[k], modulus] == "integerMod"["integerOfNatural"[1], modulus]]], m, 0]
 		]],
@@ -993,7 +1003,7 @@ $numberTheoryDeclarations = {
 			With[{g = GCD[m, n], difference = b - "integerOfNatural"[a]}, If[
 				m > 0 && n > 0 && "integerDivisible"[difference, "integerOfNatural"[g]],
 				With[{period = Quotient[n, g], reduced = "integerQuotient"[difference, "integerOfNatural"[g]]},
-					With[{inverse = "modularInverse"["integerOfNatural"[Quotient[m, g]], period]},
+					With[{inverse = ModularInverse["integerOfNatural"[Quotient[m, g]], period]},
 						With[{step = "integerMod"[reduced "integerOfNatural"[inverse], "integerOfNatural"[period]]},
 							"some"["pair"[a + m "integerNormalPair"[step][[1]], m period]]
 						]
@@ -1004,26 +1014,52 @@ $numberTheoryDeclarations = {
 		],
 		NonNegativeIntegers -> NonNegativeIntegers -> Integers -> NonNegativeIntegers -> Option[CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]]
 	]],
-	TypeTheoryDefinition["chineseRemainder", Typed[
-		With[{ruleType = CartesianProductType[Integers, NonNegativeIntegers], residueType = CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]},
-			Function[{Typed[rules, {ruleType}]}, If[Length[rules] == 0, "none", InductiveRecursor[Option][
-				Function[{Typed[candidate, Option[residueType]]}, Option[NonNegativeIntegers]],
-				"none",
-				Function[{Typed[residue, residueType]}, "some"[residue[[1]]]],
-				InductiveRecursor[List][
-					Function[{Typed[rest, {ruleType}]}, Option[residueType]],
+	(* The least residue and the modulus of the solutions of the congruences x == r mod m, the residues and the moduli
+	   paired by position: "none" where the lists differ in length, a modulus is 0 or two congruences conflict. Each
+	   residue is merged into the solution of the congruences after it, from the solution of none, 0 modulo 1. *)
+	TypeTheoryDefinition["congruenceSolution", Typed[
+		With[{residueType = CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]},
+			Function[{Typed[residues, {Integers}]}, InductiveRecursor[List][
+				Function[{Typed[rest, {Integers}]}, {NonNegativeIntegers} -> Option[residueType]],
+				Function[{Typed[moduli, {NonNegativeIntegers}]}, InductiveRecursor[List][
+					Function[{Typed[others, {NonNegativeIntegers}]}, Option[residueType]],
 					"some"["pair"[0, 1]],
-					Function[{Typed[rule, ruleType], Typed[rest, {ruleType}], Typed[previous, Option[residueType]]}, InductiveRecursor[Option][
-						Function[{Typed[candidate, Option[residueType]]}, Option[residueType]],
+					Function[{Typed[m, NonNegativeIntegers], Typed[others, {NonNegativeIntegers}], Typed[previous, Option[residueType]]}, "none"],
+					moduli
+				]],
+				Function[{Typed[r, Integers], Typed[rest, {Integers}], Typed[solution, {NonNegativeIntegers} -> Option[residueType]]},
+					Function[{Typed[moduli, {NonNegativeIntegers}]}, InductiveRecursor[List][
+						Function[{Typed[others, {NonNegativeIntegers}]}, Option[residueType]],
 						"none",
-						Function[{Typed[residue, residueType]}, "mergeCongruenceResidue"[residue[[1]], residue[[2]], rule[[1]], rule[[2]]]],
-						previous
-					]],
-					rules
-				]
+						Function[{Typed[m, NonNegativeIntegers], Typed[others, {NonNegativeIntegers}], Typed[previous, Option[residueType]]},
+							InductiveRecursor[Option][
+								Function[{Typed[candidate, Option[residueType]]}, Option[residueType]],
+								"none",
+								Function[{Typed[residue, residueType]}, "mergeCongruenceResidue"[residue[[1]], residue[[2]], r, m]],
+								solution[others]
+							]
+						],
+						moduli
+					]]
+				],
+				residues
+			]]
+		],
+		{Integers} -> {NonNegativeIntegers} -> Option[CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]]
+	]],
+	(* ChineseRemainder[{r1, ..., rk}, {m1, ..., mk}], the least natural number x with x == ri mod mi for each i, Wolfram's
+	   wherever Wolfram's has a value, and 0 where Wolfram leaves it unevaluated or refuses it: at empty lists, lists of
+	   different lengths, a modulus 0 or conflicting congruences *)
+	TypeTheoryDefinition[ChineseRemainder, Typed[
+		With[{residueType = CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]},
+			Function[{Typed[residues, {Integers}], Typed[moduli, {NonNegativeIntegers}]}, If[Length[residues] == 0, 0, InductiveRecursor[Option][
+				Function[{Typed[candidate, Option[residueType]]}, NonNegativeIntegers],
+				0,
+				Function[{Typed[residue, residueType]}, residue[[1]]],
+				"congruenceSolution"[residues, moduli]
 			]]]
 		],
-		{CartesianProductType[Integers, NonNegativeIntegers]} -> Option[NonNegativeIntegers]
+		{Integers} -> {NonNegativeIntegers} -> NonNegativeIntegers
 	]],
 	numberTheoryTheorem["gcdFuelAgree",
 		ForAll[{Typed[k, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]},
@@ -1363,7 +1399,7 @@ $numberTheoryDeclarations = {
 	]],
 	(* Count d among the digits of n in base b >= 2. At 0 Wolfram's digits are {0}. Otherwise each division by b
 	   advances to the next digit. IntegerLength supplies exactly the number of steps. *)
-	TypeTheoryDefinition["digitCount", Typed[
+	TypeTheoryDefinition[DigitCount, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[d, NonNegativeIntegers]},
 			InductiveRecursor[Booleans][
 				Function[{Typed[zero, Booleans]}, NonNegativeIntegers],
@@ -1404,9 +1440,9 @@ $numberTheoryDeclarations = {
 		][0, n + 1]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	(* LiouvilleLambda of a positive n is -1 to the number of its prime factors counted with multiplicity.
-	   The formalizer uses this name only on that domain, since the built-in leaves LiouvilleLambda[0] unevaluated. *)
-	TypeTheoryDefinition["liouvilleLambda", Typed[
+	(* LiouvilleLambda of a positive n is -1 to the number of its prime factors counted with multiplicity, and 1 at 0,
+	   where the built-in leaves LiouvilleLambda[0] unevaluated; the formalizer reads it only where n is positive. *)
+	TypeTheoryDefinition[LiouvilleLambda, Typed[
 		Function[{Typed[n, NonNegativeIntegers]}, "integerPower"["integerNegation"["integerOfNatural"[1]], PrimeOmega[n]]],
 		NonNegativeIntegers -> Integers
 	]],

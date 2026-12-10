@@ -1792,6 +1792,9 @@ $overloadedNames = <|
 	HoldComplete[GCD] -> {HoldComplete[GCD], HoldComplete["integerGCD"]},
 	HoldComplete[PrimeQ] -> {HoldComplete[PrimeQ], HoldComplete["integerPrime"]},
 	HoldComplete[PowerMod] -> {HoldComplete[PowerMod], HoldComplete["integerPowerMod"]},
+	(* the sequences and, with a second argument, the polynomials, Fibonacci[n, x] and LucasL[n, x] *)
+	HoldComplete[Fibonacci] -> {HoldComplete[Fibonacci], HoldComplete["fibonacciPolynomial"]},
+	HoldComplete[LucasL] -> {HoldComplete[LucasL], HoldComplete["lucasPolynomial"]},
 	HoldComplete[LessEqual] -> {HoldComplete[LessEqual], HoldComplete["integerLessEqual"], HoldComplete["rationalLessEqual"]},
 	HoldComplete[Less] -> {HoldComplete[Less], HoldComplete["integerLess"], HoldComplete["rationalLess"]},
 	HoldComplete[GreaterEqual] -> {HoldComplete[GreaterEqual], HoldComplete["integerGreaterEqual"], HoldComplete["rationalGreaterEqual"]},
@@ -1813,7 +1816,7 @@ $builtInMeanings = DeleteDuplicates[Catenate[Values[$overloadedNames]]]
 $arithmeticNames = HoldComplete /@ Unevaluated[{Plus, Times, Subtract, Power, Quotient, Mod, PowerMod, Divisible, LessEqual, Less, GreaterEqual, Greater}]
 
 (* the names that take their first meaning where nothing decides between them *)
-$defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{GCD, PrimeQ, Length, Lookup, Keys, Values, KeyExistsQ}]]
+$defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{GCD, PrimeQ, Fibonacci, LucasL, Length, Lookup, Keys, Values, KeyExistsQ}]]
 
 (* a name with several meanings declared, or with one where the name itself is no constant, as -x where
    only the integers are declared *)
@@ -1848,8 +1851,27 @@ elaborateOverloaded[name_HoldComplete, arguments_List, syntax_, expected_] := Re
 (* the meaning the expected type allows, or the one meaning that fits, or None if several fit; a meaning
    that fits without coercions is taken before one that needs them, so 2 + 3 adds natural numbers even
    where the integers could take them, and of the operations that fit with coercions the first, so an
-   integer plus a natural number is an integer; if none fits, the first, whose elaboration then says why *)
-chosenMeaning[meanings : {_, __}, arguments_List, expected_] := Replace[
+   integer plus a natural number is an integer; if none fits, the first, whose elaboration then says why. Of meanings
+   that take different numbers of explicit arguments, as Fibonacci[n] and Fibonacci[n, x], only those that take as many
+   as the name is given are tried, since one given fewer is a function, which may fit as well *)
+chosenMeaning[meanings : {_, __}, arguments_List, expected_] := chosenMeaningAmong[meaningsOfArity[meanings, arguments], arguments, expected]
+chosenMeaning[{only_}, _, _] := only
+
+meaningsOfArity::usage = "meaningsOfArity[meanings, arguments] gives the meanings that take as many explicit arguments as given, or all of them where none does or none is given."
+
+meaningsOfArity[meanings_List, arguments_List] := With[
+	{exact = Select[meanings, Function[meaning, meaningArity[meaning] === Length[arguments]]]},
+	If[arguments === {} || exact === {}, meanings, exact]
+]
+
+meaningArity::usage = "meaningArity[meaning] gives the number of explicit arguments the type of a declared constant takes."
+
+meaningArity[meaning_HoldComplete] := explicitBinderCount[constantStatementRecord[$elaborationEnvironment, meaning]["Type"]]
+
+chosenMeaningAmong::usage = "chosenMeaningAmong[meanings, arguments, expected] gives the meaning the expected type or the arguments decide, or None."
+
+chosenMeaningAmong[{only_}, _, _] := only
+chosenMeaningAmong[meanings : {_, __}, arguments_List, expected_] := Replace[
 	expectedMeaning[Select[meanings, Function[meaning, MemberQ[$builtInMeanings, meaning]]], arguments, expected],
 	None :> Replace[Select[meanings, Function[meaning, Block[{$coercions = False}, meaningFitsQ[meaning, arguments, expected]]]], {
 		{only_} :> only,
@@ -1862,7 +1884,6 @@ chosenMeaning[meanings : {_, __}, arguments_List, expected_] := Replace[
 		_ :> None
 	}]
 ]
-chosenMeaning[{only_}, _, _] := only
 
 arithmeticMeaningsQ[meanings_List] := MemberQ[$arithmeticNames, First[meanings]] || MatchQ[meanings, {HoldComplete["integerNegation"], ___}]
 
@@ -1967,7 +1988,7 @@ resolvePendingOverloads[start_Integer, final_] := With[
 		final && Length[$pendingOverloads] > start && MemberQ[$defaultedNames, $pendingOverloads[[start + 1]]["Name"]],
 			With[{entry = $pendingOverloads[[start + 1]]},
 				$pendingOverloads = Delete[$pendingOverloads, start + 1];
-				decideOverload[entry, First[declaredMeanings[$elaborationEnvironment, entry["Name"]]]];
+				decideOverload[entry, First[meaningsOfArity[declaredMeanings[$elaborationEnvironment, entry["Name"]], entry["Arguments"]]]];
 				resolvePendingOverloads[start, final]
 			],
 		final && Length[$pendingOverloads] > start,

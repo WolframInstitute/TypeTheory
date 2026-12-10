@@ -302,6 +302,14 @@ TypeTheoryType[Typed[stock, Association[Strings, Naturals]] |-> Length[stock] + 
 
 <!-- => Association[Strings, ℕ] → ℕ -->
 
+In <code>[TypeTheoryEnvironment]()["NumberTheory"]</code>, [Fibonacci]() and [LucasL]() are the sequences with one argument and the polynomials with two, and the number of arguments decides. The polynomial $F_5(x) = x^4 + 3 x^2 + 1$ at $x = 2$ is $29$, the fifth Pell number:
+
+```wl
+NormalForm[TypeTheoryTerm[{Fibonacci[5], Fibonacci[5, 2]}, "NumberTheory"]]
+```
+
+<!-- => {5, 29} -->
+
 Instance arguments, found among the instances of a class, and coercions, inserted where a term has another type than the one expected, are [Instances and Coercions](paclet:WolframInstitute/TypeTheory/tutorial/InstancesAndCoercions).
 
 ## Sums, Failures and Associations
@@ -486,7 +494,7 @@ squareIntegerQ[n_Integer] := n >= 0 && IntegerQ[Sqrt[n]];
 TypeTheoryFormalize[squareIntegerQ, "NumberTheory"]
 ```
 
-<!-- => {definition squareIntegerQ := (n ∶ ℤ) ↦ (n ≥ 0 ∧ integerSquareRoot[integerNormalPair[n]〚1〛]^2 == n)} -->
+<!-- => {definition squareIntegerQ := (n ∶ ℤ) ↦ (n ≥ 0 ∧ Floor[Sqrt[integerNormalPair[n]〚1〛]]^2 == n)} -->
 
 It decides as Wolfram's does, false at $-4$:
 
@@ -792,7 +800,7 @@ NormalForm[TypeTheoryTerm[smallestFactorOf[91], TypeTheoryEnvironment["NumberThe
 
 <!-- => 7 -->
 
-[Floor]()`[Sqrt[n]]`, the integer square root, is read as a call of `"integerSquareRoot"`, which <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines by Newton's iteration: from $x = n$, $x$ steps to $\lfloor (x + \lfloor n/x \rfloor)/2 \rfloor$ until $x^2 \le n$. In an environment without it, the iteration is read as a loop. $45^2 = 2025 \le 2026 < 46^2$:
+[Floor]()`[Sqrt[n]]`, the integer square root, is read as a call of the integer square root that <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines by Newton's iteration, which shows as `Floor[Sqrt[n]]`: from $x = n$, $x$ steps to $\lfloor (x + \lfloor n/x \rfloor)/2 \rfloor$ until $x^2 \le n$. In an environment without it, the iteration is read as a loop. $45^2 = 2025 \le 2026 < 46^2$:
 
 ```wl
 integerRootOf[n_Integer?NonNegative] := Floor[Sqrt[n]];
@@ -801,13 +809,13 @@ NormalForm[TypeTheoryTerm[integerRootOf[2026], TypeTheoryEnvironment["NumberTheo
 
 <!-- => 45 -->
 
-For an exact root of literal degree $k \ge 3$, [TypeTheoryFormalize]() reads `Floor[n^(1/k)]` on natural numbers as the library's `"integerRoot"`. Bisection finds the greatest $r$ with $r^k \le n$. For $n=26$, the integer cube root is 2.
+For an exact root of literal degree $k \ge 3$, [TypeTheoryFormalize]() reads `Floor[n^(1/k)]` on natural numbers as the library's integer root, which shows as `Floor[Surd[n, k]]`. Bisection finds the greatest $r$ with $r^k \le n$. For $n=26$, the integer cube root is 2.
 
 ```wl
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 532 constants -->
+<!-- => TypeTheoryEnvironment summary box: 533 constants -->
 
 Extend the environment with the cube-root reading.
 
@@ -816,7 +824,7 @@ integerCubeRootOf[n_Integer?NonNegative] := Floor[n^(1/3)];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[integerCubeRootOf]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 533 constants -->
+<!-- => TypeTheoryEnvironment summary box: 534 constants -->
 
 Evaluate the integer cube root in the kernel.
 
@@ -1011,7 +1019,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Conditions on arguments | a pattern test, `m_Integer?Positive`, run by the match program on each call; an argument that fails it is not matched | a type, `m ∶ {m ∶ ℕ /; m > 0}`, whose elements carry a proof of the condition; a literal gets its proof by deciding the condition, and nothing is tested when the function runs; a condition that names an argument before it, `k_Integer /; k <= n`, is a condition of the whole definition |
 | Subtraction | of machine integers, `n - 5` negative where `n < 5` | of the integers; the natural numbers' subtraction stops at 0, so [TypeTheoryFormalize]() reads `n - 5` of a natural number `n` in ℤ, unless a condition where it is written says `n >= 5`, `2^n - 1` in ℕ, as $2^n \ge 1$, and a sum to `n - 5` as the sum from 5 of the body at `k - 5` |
 | Loops | `Do`, `While`, `Nest` and `Fold`, lowered to a loop that updates variables in place; `Sum` and `Product`, left to the evaluator | a recursion on a natural number; [TypeTheoryFormalize]() reads `Sum` and `Product` as the recursion on their bound, one inside another as a recursion inside a recursion, `Nest`, `Fold` over a range, and a `Do` loop, or a `While` over a counter, that updates locals of `Module` as one, several locals as the pairs of their values, and a `While` with another test as the recursion on its locals, through fuel where one of them decreases, with the locals that stay positive at least 1 and a local that counts down beside a counter that counts up to an argument its test stops at; the digits of a natural number, `IntegerDigits` summed or counted, `DigitCount`, `IntegerReverse` and `IntegerLength`, and `NestWhile` and the number and last of the values of `NestWhileList`, as such a loop |
-| Built-in functions | compiled where the compiler has their types, and otherwise called in the evaluator | definitions of an environment: <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines [Divisible](), [PrimeQ](), [GCD](), [ExtendedGCD]() of two integers, [LCM](), [DivisorSigma](), [EulerPhi](), [PrimePi](), [Fibonacci](), [LucasL](), [PrimeNu](), [PrimeOmega](), [SquareFreeQ](), [PrimePowerQ](), [MoebiusMu](), [JacobiSymbol](), [KroneckerSymbol](), [CatalanNumber](), [Factorial2](), [Prime](), [NextPrime](), [PartitionsP](), [PartitionsQ](), [CompositeQ](), [BitLength](), [BitAnd](), [BitOr](), [BitXor](), [Subfactorial](), [StirlingS1](), [StirlingS2](), [BellB](), [CarmichaelLambda](), [IntegerExponent](), [IntegerLength](), [SquaresR](), and the bounded searches for [MultiplicativeOrder]() and [ModularInverse]() at positive moduli and coprime arguments, plus `"integerSquareRoot"`, the meaning of `Floor[Sqrt[n]]`, and `"fibonacciPolynomial"` and `"lucasPolynomial"`, the meanings of `Fibonacci[n, x]` and `LucasL[n, x]`; a reading calls them, and a closed instance computes |
+| Built-in functions | compiled where the compiler has their types, and otherwise called in the evaluator | definitions of an environment: <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines [Divisible](), [PrimeQ](), [GCD](), [ExtendedGCD]() of two integers, [LCM](), [DivisorSigma](), [EulerPhi](), [PrimePi](), [Fibonacci](), [LucasL](), [PrimeNu](), [PrimeOmega](), [SquareFreeQ](), [PrimePowerQ](), [MoebiusMu](), [JacobiSymbol](), [KroneckerSymbol](), [CatalanNumber](), [Factorial2](), [Prime](), [NextPrime](), [PartitionsP](), [PartitionsQ](), [CompositeQ](), [BitLength](), [BitAnd](), [BitOr](), [BitXor](), [Subfactorial](), [StirlingS1](), [StirlingS2](), [BellB](), [CarmichaelLambda](), [IntegerExponent](), [IntegerLength](), [SquaresR](), [LiouvilleLambda](), [DigitCount](), and the bounded searches for [MultiplicativeOrder]() and [ModularInverse]() at positive moduli and coprime arguments and [ChineseRemainder]() where its congruences have a solution, plus the meanings of `Floor[Sqrt[n]]`, `Floor[n^(1/k)]`, `Fibonacci[n, x]` and `LucasL[n, x]`; a reading calls them, and a closed instance computes |
 
 [TypeHint]()`[e, type]` is how the compiler is told the type of an expression, and it evaluates to *e*, so code with type hints runs as it is. Elaboration reads it as *e* of that type where the type is one of the type theory, and as *e* alone where it is only the compiler's, as `"MachineInteger"`, which says how *e* is stored; [TypeTheoryFormalize]() reads it as *e*:
 

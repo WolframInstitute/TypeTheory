@@ -7,7 +7,7 @@ commits and releases that build one feature are one line.
 
 ## 2026-W50 (December 7 to 13), in progress
 
-Versions 0.86.0 to 0.86.1.
+Versions 0.86.0 to 0.87.0.
 
 ### Added
 
@@ -19,6 +19,10 @@ Versions 0.86.0 to 0.86.1.
 - **`TypeTheoryFormalize` reads sequential local bindings, earlier-value recurrences and rotation averages (0.86.0).** It substitutes the preceding values of compiler locals into later expressions, as in a `Module` with one assignment per local. A unary recurrence such as the Catalan convolution can use a sum over earlier values. The necklace count $n^{-1}\sum_{d\mid n}\varphi(d)a^{n/d}$ reads as an exact quotient by Burnside's lemma.
 - **`TypeTheoryFormalize` reads predicates and aggregates over factor projection helpers (0.86.0).** A helper that returns an empty list at 1 keeps the empty list's quantifier, sum and product values there. An unreadable callee leaves an axiom for the caller with the callee's reason in its annotation. A preceding condition that makes an integer positive enables those projections in its branch or the next conjunct.
 - **`TypeTheoryFormalize` reads more exact arithmetic and recursions in number-theory definitions (0.86.0).** It uses `Quotient` for an exact cofactor inside a divisor iteration, tests factorization predicates over the prime divisors, and reads products of shifted exponents and products of digits with a literal digit deleted. The `"NumberTheory"` environment defines the floor of a positive-degree root by bisection, the count of an individual digit, and Liouville's function at positive inputs. These definitions let the formalizer read exact roots of literal degree $k \ge 3$ and sums that count digits or take Liouville values. A predecessor recursion with a positive base, such as Josephus' recurrence, uses a subtype for its first defined input and all larger inputs.
+
+### Changed
+
+- **The functions of number theory go by their Wolfram Language names (0.87.0).** `"NumberTheory"` names `MultiplicativeOrder`, `ModularInverse`, `LiouvilleLambda` and `DigitCount` by their symbols. `ChineseRemainder` takes Wolfram's two lists, residues and moduli, and gives the least natural solution, and 0 where Wolfram's has none; it replaces the optional solution of `"chineseRemainder"` of residue-modulus pairs. `Fibonacci[n, x]` and `LucasL[n, x]` elaborate as the polynomials, chosen by the number of arguments. The integers' `Divisible`, `GCD`, `PrimeQ` and `PowerMod` and the integer roots show as the Wolfram Language writes them, and `TypeTheoryFormalize` reads `ChineseRemainder` where its congruences are known to have a solution.
 
 ### Fixed
 

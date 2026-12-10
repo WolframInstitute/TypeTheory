@@ -43,7 +43,7 @@ The pattern test makes the modulus an element of the subtype of the natural numb
 $TypeTheoryEnvironment[congruentQ]
 ```
 
-<!-- => definition congruentQ : ℤ → ℤ → {m ∶ ℕ /; m > 0} → Prop := (a ∶ ℤ) (b ∶ ℤ) (m ∶ {m ∶ ℕ /; m > 0}) ↦ integerDivisible[a - b, ↑m〚element〛] -->
+<!-- => definition congruentQ : ℤ → ℤ → {m ∶ ℕ /; m > 0} → Prop := (a ∶ ℤ) (b ∶ ℤ) (m ∶ {m ∶ ℕ /; m > 0}) ↦ Divisible[a - b, ↑m〚element〛] -->
 
 Its axioms are the integers':
 

@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, MultiplicativeOrder, ModularInverse, ChineseRemainder, LiouvilleLambda, DigitCount, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -69,10 +69,10 @@ VerificationTest[
 		First[NormalForm[TypeTheoryTerm[SquaresR[2, 0], numbers]]],
 		First[NormalForm[TypeTheoryTerm[SquaresR[2, 5], numbers]]],
 		First[NormalForm[TypeTheoryTerm[SquaresR[3, 5], numbers]]],
-		First[NormalForm[TypeTheoryTerm["multiplicativeOrder"[-2, 5], numbers]]],
-		First[NormalForm[TypeTheoryTerm["multiplicativeOrder"[0, 1], numbers]]],
-		First[NormalForm[TypeTheoryTerm["modularInverse"[-2, 5], numbers]]],
-		First[NormalForm[TypeTheoryTerm["modularInverse"[2, 1], numbers]]]
+		First[NormalForm[TypeTheoryTerm[MultiplicativeOrder[-2, 5], numbers]]],
+		First[NormalForm[TypeTheoryTerm[MultiplicativeOrder[0, 1], numbers]]],
+		First[NormalForm[TypeTheoryTerm[ModularInverse[-2, 5], numbers]]],
+		First[NormalForm[TypeTheoryTerm[ModularInverse[2, 1], numbers]]]
 	},
 	{True, False, 7, 0, 1, 8, 24, 4, 1, 2, 0},
 	TestID -> "Integer-primality-square-representations-and-modular-units-compute"
@@ -143,24 +143,70 @@ VerificationTest[
 	TestID -> "ExtendedGCD-subexpressions-read-as-pair-projections"
 ]
 
+(* ChineseRemainder is Wolfram's wherever Wolfram's has a value, with signed residues and compatible moduli that are not
+   coprime, and 0 where Wolfram's stays unevaluated or is refused: conflicting congruences, empty lists, a modulus 0 and
+   lists of different lengths *)
 VerificationTest[
-	Map[First, {
-		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 3], "pair"[3, 5], "pair"[5, 7]}], numbers]],
-		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 4], "pair"[4, 6]}], numbers]],
-		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 4], "pair"[3, 6]}], numbers]],
-		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[-1, 5], "pair"[3, 7]}], numbers]],
-		NormalForm[TypeTheoryTerm["chineseRemainder"[{}], numbers]],
-		NormalForm[TypeTheoryTerm["chineseRemainder"[{"pair"[2, 0]}], numbers]]
-	}],
-	Map[First, {
-		NormalForm[TypeTheoryTerm["some"[68], numbers]],
-		NormalForm[TypeTheoryTerm["some"[10], numbers]],
-		NormalForm[TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]], numbers]],
-		NormalForm[TypeTheoryTerm["some"[24], numbers]],
-		NormalForm[TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]], numbers]],
-		NormalForm[TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]], numbers]]
-	}],
-	TestID -> "Chinese-remainders-handle-signed-residues-and-noncoprime-moduli"
+	Map[
+		Function[congruences, With[{residues = First[congruences], moduli = Last[congruences], wolfram = Quiet[ChineseRemainder @@ congruences]},
+			First[NormalForm[TypeTheoryTerm[ChineseRemainder[residues, moduli], numbers]]] === If[IntegerQ[wolfram], wolfram, 0]
+		]],
+		{
+			{{2, 3, 2}, {3, 5, 7}}, {{2, 3, 5}, {3, 5, 7}}, {{2, 4}, {4, 6}}, {{0, 0}, {4, 6}}, {{-1, 3}, {5, 7}}, {{-7}, {5}},
+			{{1}, {1}}, {{2, 3}, {4, 6}}, {{1, 2, 3}, {4, 6, 9}}, {{}, {}}, {{2}, {0}}, {{1, 2}, {3}}
+		}
+	],
+	ConstantArray[True, 12],
+	TestID -> "ChineseRemainder-is-Wolfram-s-with-signed-residues-and-noncoprime-moduli"
+]
+
+(* a call of ChineseRemainder reads as the library's where its congruences are known to have a solution: listed moduli
+   that are positive and coprime, a modulus coprime to the other by a condition, or literals Wolfram solves; and not
+   elsewhere, where Wolfram's may stay unevaluated *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{remainderOfThreeFive, remainderUnderCoprimality, remainderOfLiterals, remainderOfAnyModuli},
+			remainderOfThreeFive[a_Integer, b_Integer] := ChineseRemainder[{a, b}, {3, 5}];
+			remainderUnderCoprimality[a_Integer, m_Integer?Positive] := If[CoprimeQ[m, 7], ChineseRemainder[{a, 2}, {m, 7}], 0];
+			remainderOfLiterals[a_Integer] := a + ChineseRemainder[{2, 4}, {4, 6}];
+			remainderOfAnyModuli[a_Integer, m_Integer?Positive] := ChineseRemainder[{a, 2}, {m, 6}];
+			With[{readings = Function[symbol, TypeTheoryFormalize[symbol, numbers]] /@ {remainderOfThreeFive, remainderUnderCoprimality, remainderOfLiterals}},
+				AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] &&
+					MatchQ[Last[TypeTheoryFormalize[remainderOfAnyModuli, numbers]],
+						TypeTheoryAxiom[remainderOfAnyModuli, __, "Annotation" -> KeyValuePattern["NotRead" -> "Domain"]]
+					] &&
+					With[{environment = TypeTheoryEnvironment[numbers, Catenate[readings]]},
+						AllTrue[
+							{
+								HoldComplete[remainderOfThreeFive[-4, 9]], HoldComplete[remainderOfThreeFive[2, 3]],
+								HoldComplete[remainderUnderCoprimality[5, 4]], HoldComplete[remainderUnderCoprimality[3, 14]],
+								HoldComplete[remainderOfLiterals[-3]]
+							},
+							Function[call, Replace[call, HoldComplete[expression_] :> With[{value = ReleaseHold[call]},
+								First[NormalForm[TypeTheoryTerm[Decide[expression == value], environment]]] === "true"
+							]]]
+						]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "ChineseRemainder-calls-read-where-their-congruences-have-a-solution"
+]
+
+(* the second meanings of the functions of number theory show as the functions, as Fibonacci[n, x] is elaborated as
+   the polynomial by its second argument, and GCD of integers as theirs *)
+VerificationTest[
+	Map[
+		Function[term, ToString[term, OutputForm]],
+		{
+			TypeTheoryTerm[Fibonacci[5, 2], numbers], TypeTheoryTerm[LucasL[4, 2], numbers], TypeTheoryTerm[GCD[-14, 21], numbers],
+			TypeTheoryTerm[Divisible[-6, 3], numbers], TypeTheoryTerm[PrimeQ[-7], numbers], TypeTheoryTerm[PowerMod[-2, 3, 5], numbers]
+		}
+	],
+	{"Fibonacci[5, 2]", "LucasL[4, 2]", "GCD[-14, 21]", "Divisible[-6, 3]", "PrimeQ[-7]", "PowerMod[-2, 3, 5]"},
+	TestID -> "Second-meanings-of-number-theory-functions-show-as-the-functions"
 ]
 
 (* a proof that does not prove its statement is refused, and so is a decision of a false instance *)
@@ -595,7 +641,7 @@ VerificationTest[
 	TestID -> "Fibonacci-and-LucasL-are-Wolfram-s-at-every-natural-number-and-their-recurrences-are-theorems"
 ]
 
-(* "fibonacciPolynomial"[n, x] and "lucasPolynomial"[n, x] decide Wolfram's Fibonacci[n, x] and LucasL[n, x] at natural
+(* Fibonacci[n, x] and LucasL[n, x], the second meanings of Fibonacci and LucasL, decide Wolfram's at natural
    numbers, at x = 1 the Fibonacci numbers by a theorem; a function that calls Fibonacci[n, 2], the Pell numbers, or
    LucasL[n, x] of natural numbers reads as a call of them and computes as Wolfram's *)
 VerificationTest[
@@ -603,8 +649,8 @@ VerificationTest[
 		pellNumber[n_Integer?NonNegative] := Fibonacci[n, 2];
 		lucasPolynomialValue[n_Integer?NonNegative, x_Integer?NonNegative] := LucasL[n, x];
 		{
-			Union[Flatten[Table[With[{n = n, x = x, value = Fibonacci[n, x]}, decidedValue["fibonacciPolynomial"[n, x] == value]], {n, {0, 1, 2, 3, 10}}, {x, {0, 1, 2, 5}}]]],
-			Union[Flatten[Table[With[{n = n, x = x, value = LucasL[n, x]}, decidedValue["lucasPolynomial"[n, x] == value]], {n, {0, 1, 2, 3, 10}}, {x, {0, 1, 2, 5}}]]],
+			Union[Flatten[Table[With[{n = n, x = x, value = Fibonacci[n, x]}, decidedValue[Fibonacci[n, x] == value]], {n, {0, 1, 2, 3, 10}}, {x, {0, 1, 2, 5}}]]],
+			Union[Flatten[Table[With[{n = n, x = x, value = LucasL[n, x]}, decidedValue[LucasL[n, x] == value]], {n, {0, 1, 2, 3, 10}}, {x, {0, 1, 2, 5}}]]],
 			KeyExistsQ[numbers, "fibonacciPolynomialOne"],
 			If[ PacletFind["Wolfram/KernelCompiler"] === {},
 				True,
@@ -1041,10 +1087,10 @@ formalizedValuesAgreeQ[symbol_Symbol, inputs_List] := With[{read = TypeTheoryFor
 
 VerificationTest[
 	And[
-		AllTrue[{1, 2, 4, 8, 12, 16}, Function[argument, With[{n = argument, value = LiouvilleLambda[argument]}, decidedValue["liouvilleLambda"[n] == value]]]],
+		AllTrue[{1, 2, 4, 8, 12, 16}, Function[argument, With[{n = argument, value = LiouvilleLambda[argument]}, decidedValue[LiouvilleLambda[n] == value]]]],
 		And @@ Flatten[Table[With[{n = n, degree = degree, value = Floor[n^(1/degree)]}, decidedValue["integerRoot"[n, degree] == value]],
 			{n, {0, 1, 8, 26, 27, 28, 243, 244, 4095, 4096}}, {degree, {1, 2, 3, 5}}]],
-		And @@ Flatten[Table[With[{n = n, base = base, digit = digit, value = DigitCount[n, base, digit]}, decidedValue["digitCount"[n, base, digit] == value]],
+		And @@ Flatten[Table[With[{n = n, base = base, digit = digit, value = DigitCount[n, base, digit]}, decidedValue[DigitCount[n, base, digit] == value]],
 			{n, {0, 1, 10, 101}}, {base, {2, 3, 10}}, {digit, {0, 1}}]]
 	],
 	True,

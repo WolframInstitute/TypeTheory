@@ -837,16 +837,23 @@ idiomRewritten[HoldComplete[Sum[If[Divisible[number_, divisor_Symbol], Power[div
    each digit, and Times @@ the product, of f a function of one variable, f[0] at 0; and FromDigits[IntegerDigits[e, b], c]
    of a literal c of at least 2, 10 where none is given, the digits read in the base c, as the binary digits of n read as
    a decimal number, e itself where c is b. Others stay, as the digits of a number not known natural do *)
-idiomRewritten[HoldComplete[DigitCount[number_, base_Integer, digit_Integer]], _] /;
-	MemberQ[$countingConstants, HoldComplete["digitCount"]] && base >= 2 && 0 <= digit < base && naturalExpressionQ[HoldComplete[number], $naturalNames] :=
-	HoldComplete[Inactive["digitCount"][number, base, digit]]
+idiomRewritten[held : HoldComplete[DigitCount[number_, base_Integer, digit_Integer]], _] /;
+	MemberQ[$countingConstants, HoldComplete[DigitCount]] && base >= 2 && 0 <= digit < base && naturalExpressionQ[HoldComplete[number], $naturalNames] :=
+	held
 idiomRewritten[held : HoldComplete[(Total | Apply | Length | First | Last | Max | Min | FromDigits | IntegerReverse | IntegerLength | IntegerExponent | Count | DigitCount)[__]], _] :=
 	With[{read = digitReading[held]}, read /; read =!= None]
+(* DigitCount elsewhere, of a digit the base has not or of a base below 2, where Wolfram's stays unevaluated, or in its
+   forms of one and two arguments, which give lists, given the compiler inactive, and not read *)
+idiomRewritten[HoldComplete[DigitCount[arguments___]], _] /; MemberQ[$countingConstants, HoldComplete[DigitCount]] :=
+	HoldComplete[Inactive[DigitCount][arguments]]
 
-(* The library counts the prime factors with multiplicity. Wolfram leaves the value at zero unevaluated. *)
-idiomRewritten[HoldComplete[LiouvilleLambda[number_]], _] /;
-	MemberQ[$countingConstants, HoldComplete["liouvilleLambda"]] && positiveExpressionQ[HoldComplete[number]] :=
-	HoldComplete[Inactive["liouvilleLambda"][number]]
+(* LiouvilleLambda[n] of a positive n as the library's, which counts the prime factors with multiplicity, and of an n
+   not known positive given the compiler inactive, and not read, since Wolfram leaves it unevaluated at 0, where the
+   library's is 1 *)
+idiomRewritten[held : HoldComplete[LiouvilleLambda[number_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[LiouvilleLambda]] && positiveExpressionQ[HoldComplete[number]] := held
+idiomRewritten[HoldComplete[LiouvilleLambda[number_]], _] /; MemberQ[$countingConstants, HoldComplete[LiouvilleLambda]] :=
+	HoldComplete[Inactive[LiouvilleLambda][number]]
 (* whether a natural number e is a palindrome in a base b, 10 where none is given: PalindromeQ[e], which Wolfram defines
    as IntegerReverse[e] == e, and PalindromeQ[IntegerDigits[e, b]] and IntegerDigits[e, b] == Reverse[IntegerDigits[e, b]],
    by SameQ too, whether the digits read backwards are the same, which is IntegerReverse[e, b] == e, since the leading
@@ -2052,7 +2059,7 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 		$formalizing = Append[$formalizing, held], $squareRootConstant = constantDeclaredQ[environment, HoldComplete["integerSquareRoot"]],
 		$countingConstants = Select[HoldComplete /@ Unevaluated[{
 			PrimePi, EulerPhi, DivisorSigma, CatalanNumber, PrimeNu, IntegerExponent, IntegerLength,
-			"fibonacciPolynomial", "lucasPolynomial", "liouvilleLambda", "integerRoot", "digitCount"
+			"fibonacciPolynomial", "lucasPolynomial", LiouvilleLambda, "integerRoot", DigitCount
 		}], Function[name, constantDeclaredQ[environment, name]]]
 	},
 	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},
@@ -4691,12 +4698,38 @@ extendedGCDSourceQ[_, _] := False
 translatedCore[coreForm["Call"][callee : "System`MultiplicativeOrder" | "System`ModularInverse", {a_, m_}], locals_] := Replace[
 	{translatedCore[a, locals], translatedCore[m, locals]},
 	{first : HoldComplete[base_], second : HoldComplete[modulus_]} :> With[
-		{operation = If[callee === "System`MultiplicativeOrder", "multiplicativeOrder", "modularInverse"]},
+		{operation = If[callee === "System`MultiplicativeOrder", MultiplicativeOrder, ModularInverse]},
 		If[ positiveTermQ[second] && coprimeArgumentsQ[first, second],
 			Sow[HoldComplete[operation], untranslatedCall]; HoldComplete[operation[base, modulus]],
 			Throw[notRead["Domain", "Its body calls " <> Last[StringSplit[callee, "`"]] <> " outside a known positive modulus and coprime arguments."], untranslatable]
 		]
 	]
+]
+
+(* ChineseRemainder[{r1, ..., rk}, {m1, ..., mk}] of k >= 1 listed residues and as many listed moduli, as the library's,
+   where Wolfram's has a value: where every modulus is known positive and every two known coprime, so that any residues
+   have a solution, or where all are literals for which Wolfram's evaluates to an integer. Elsewhere Wolfram's may stay
+   unevaluated, where the library's is 0, and so may any other form of the call *)
+translatedCore[coreForm["Call"]["System`ChineseRemainder", {residues_, moduli_}], locals_] := Replace[
+	{translatedCore[residues, locals], translatedCore[moduli, locals]},
+	{
+		{first : HoldComplete[{residueTerms__}], second : HoldComplete[{moduliTerms__}]} /;
+			Length[heldParts[HoldComplete[residueTerms]]] === Length[heldParts[HoldComplete[moduliTerms]]] && solvableCongruencesQ[first, second] :> (
+			Sow[HoldComplete[ChineseRemainder], untranslatedCall];
+			HoldComplete[ChineseRemainder[{residueTerms}, {moduliTerms}]]
+		),
+		_ :> Throw[notRead["Domain", $chineseRemainderRefusal], untranslatable]
+	}
+]
+translatedCore[coreForm["Call"]["System`ChineseRemainder", _], _] := Throw[notRead["Domain", $chineseRemainderRefusal], untranslatable]
+
+$chineseRemainderRefusal = "Its body calls ChineseRemainder where its congruences are not known to have a solution."
+
+solvableCongruencesQ::usage = "solvableCongruencesQ[residues, moduli] tests whether held lists of congruences are known to have a solution where they occur."
+
+solvableCongruencesQ[HoldComplete[residues : {__Integer}], HoldComplete[moduli : {__Integer}]] /; IntegerQ[Quiet[ChineseRemainder[residues, moduli]]] := True
+solvableCongruencesQ[_HoldComplete, HoldComplete[{moduli__}]] := With[{terms = heldParts[HoldComplete[moduli]]},
+	AllTrue[terms, positiveTermQ] && AllTrue[Subsets[terms, {2}], Apply[coprimeArgumentsQ]]
 ]
 
 coprimeArgumentsQ::usage = "coprimeArgumentsQ[a, m] tests whether held integers are known coprime where their call occurs."
@@ -4843,7 +4876,7 @@ naturalTermQ[held_HoldComplete, HoldComplete[iterator_]] := With[
 		naturalBound = Cases[held, Typed[symbol_Symbol, NonNegativeIntegers] :> HoldComplete[symbol], {0, Infinity}]
 	},
 	And[
-		FreeQ[elementsTaken, Subtract | Minus | Divide | "integerSubtraction" | MoebiusMu | LiouvilleLambda | "liouvilleLambda" | JacobiSymbol | KroneckerSymbol | _Rational | _Real | _Integer?Negative],
+		FreeQ[elementsTaken, Subtract | Minus | Divide | "integerSubtraction" | MoebiusMu | LiouvilleLambda | JacobiSymbol | KroneckerSymbol | _Rational | _Real | _Integer?Negative],
 		AllTrue[
 			Cases[elementsTaken, symbol_Symbol /; ! systemSymbolQ[symbol] :> HoldComplete[symbol], {1, Infinity}, Heads -> False],
 			Function[variable, Or[

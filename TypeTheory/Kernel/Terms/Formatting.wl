@@ -799,6 +799,17 @@ displayApplication[syntaxString["integerLessEqual"], arguments_List] := syntaxHe
 displayApplication[syntaxString["integerLess"], arguments_List] := syntaxHead[Less, arguments]
 displayApplication[syntaxString["integerGreaterEqual"], arguments_List] := syntaxHead[GreaterEqual, arguments]
 displayApplication[syntaxString["integerGreater"], arguments_List] := syntaxHead[Greater, arguments]
+(* the second meanings of the functions of number theory, which TypeTheoryEnvironment["NumberTheory"] declares, show as
+   the functions they are: the integers' Divisible, GCD, PrimeQ and PowerMod, the polynomials Fibonacci[n, x] and
+   LucasL[n, x], and the integer roots of natural numbers as Floor[Sqrt[n]] and Floor[Surd[n, k]] *)
+displayApplication[syntaxString["integerDivisible"], arguments_List] := syntaxHead[Divisible, arguments]
+displayApplication[syntaxString["integerGCD"], arguments_List] := syntaxHead[GCD, arguments]
+displayApplication[syntaxString["integerPrime"], arguments_List] := syntaxHead[PrimeQ, arguments]
+displayApplication[syntaxString["integerPowerMod"], arguments_List] := syntaxHead[PowerMod, arguments]
+displayApplication[syntaxString["fibonacciPolynomial"], arguments_List] := syntaxHead[Fibonacci, arguments]
+displayApplication[syntaxString["lucasPolynomial"], arguments_List] := syntaxHead[LucasL, arguments]
+displayApplication[syntaxString["integerSquareRoot"], {argument_}] := syntaxHead[Floor, {syntaxHead[Sqrt, {argument}]}]
+displayApplication[syntaxString["integerRoot"], arguments : {_, _}] := syntaxHead[Floor, {syntaxHead[Surd, arguments]}]
 displayApplication[syntaxString["integerOfNatural"], {literal : syntaxInteger[_Integer]}] := literal
 displayApplication[syntaxString["integerOfNatural"], {argument_}] := prefixed["\[UpArrow]", argument]
 (* the rationals' operations show as the integers' do, an inverse as x^-1 and a division as x / y *)
