@@ -181,10 +181,10 @@ NormalForm[TypeTheoryTerm[{Decide[EulerE[6] == -61], Decide[DivisorSum[12, Moebi
 
 <!-- => {true, true} -->
 
-The functions whose values are fractions compute rationals: the harmonic number $H_4 = 1 + \frac12 + \frac13 + \frac14 = \frac{25}{12}$, the Bernoulli number $B_6 = \frac{1}{42}$, and the continued fraction $2 + \frac13 = \frac73$:
+The functions whose values are fractions compute rationals, which [TypeTheoryExpression]() reads from their normal forms: the harmonic number $H_4 = 1 + \frac12 + \frac13 + \frac14 = \frac{25}{12}$, the Bernoulli number $B_6 = \frac{1}{42}$, and the continued fraction $2 + \frac13 = \frac73$:
 
 ```wl
-NormalForm[TypeTheoryTerm[{HarmonicNumber[4], BernoulliB[6], FromContinuedFraction[{2, 3}]}]]
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[{HarmonicNumber[4], BernoulliB[6], FromContinuedFraction[{2, 3}]}]]]
 ```
 
 <!-- => {25/12, 1/42, 7/3} -->
@@ -192,7 +192,7 @@ NormalForm[TypeTheoryTerm[{HarmonicNumber[4], BernoulliB[6], FromContinuedFracti
 The Farey sequence of order $5$ lists the fractions in $[0, 1]$ whose denominators are at most $5$, in increasing order:
 
 ```wl
-NormalForm[TypeTheoryTerm[FareySequence[5]]]
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[FareySequence[5]]]]
 ```
 
 <!-- => {0, 1/5, 1/4, 1/3, 2/5, 1/2, 3/5, 2/3, 3/4, 4/5, 1} -->
