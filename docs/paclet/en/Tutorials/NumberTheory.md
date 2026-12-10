@@ -20,7 +20,7 @@ Make `"NumberTheory"` the default environment with [SetTypeTheoryEnvironment](),
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 814 constants -->
+<!-- => TypeTheoryEnvironment summary box: 876 constants -->
 
 [Information]() summarizes the declarations by kind:
 
@@ -28,7 +28,7 @@ SetTypeTheoryEnvironment["NumberTheory"]
 Information[$TypeTheoryEnvironment, "Kinds"]
 ```
 
-<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 326, "Quotient" -> 4, "Theorem" -> 381, "Axiom" -> 4|> -->
+<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 388, "Quotient" -> 4, "Theorem" -> 381, "Axiom" -> 4|> -->
 
 Its axioms are identical to those of `"Integers"`; the number-theory library adds no axiom of its own:
 
@@ -50,6 +50,14 @@ The library spans eight families of functions, each defined from first principle
 | Quadratic characters and squares | [JacobiSymbol](), [KroneckerSymbol](), [SquaresR]() |
 | Lists of digits, divisors and partitions | [IntegerDigits](), [FromDigits](), [Divisors](), [DivisorSum](), [FactorInteger](), [QuotientRemainder](), [PrimitiveRootList](), [IntegerPartitions](), [PowersRepresentations](), [FrobeniusSolve]() |
 | Fractions and rounding | [HarmonicNumber](), [BernoulliB](), [ContinuedFraction](), [FromContinuedFraction](), [FareySequence](), [NumberDecompose](), [Numerator](), [Denominator](), [Floor](), [Ceiling](), [Round](), [IntegerPart](), [FractionalPart]() |
+
+A function takes the arguments Wolfram's takes. One that Wolfram defines at every integer has a meaning for integers besides the one for natural numbers, which an integer argument takes, with Wolfram's value: at the absolute value, as $\varphi(-12) = \varphi(12)$, or by its own rule, as $F_{-n} = (-1)^{n+1} F_n$, the primes and their negatives for [NextPrime](), and two's complement for the bitwise operations:
+
+```wl
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[{Fibonacci[-5], NextPrime[-5], Binomial[-3, 2], EulerPhi[-12], BitAnd[-3, 5]}]]]
+```
+
+<!-- => {5, -3, 6, 4, 5} -->
 
 Look at a few definitions and types directly in the environment. Divisibility on natural numbers is zero remainder:
 
@@ -264,7 +272,7 @@ twoSquaresTest[n_Integer?NonNegative] := SquaresR[2, n] > 0
 SetTypeTheoryEnvironment[TypeTheoryFormalize[twoSquaresTest]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 815 constants -->
+<!-- => TypeTheoryEnvironment summary box: 877 constants -->
 
 Inspect the checked definition:
 
@@ -284,7 +292,7 @@ primorialProduct[n_Integer?NonNegative] := Times @@ Prime[Range[PrimePi[n]]]
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primorialProduct]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 816 constants -->
+<!-- => TypeTheoryEnvironment summary box: 878 constants -->
 
 Evaluate $11\# = 2 \cdot 3 \cdot 5 \cdot 7 \cdot 11 = 2310$ inside the kernel:
 
@@ -308,7 +316,7 @@ By default [TypeTheoryFormalize]() reads the longest arity when shorter rules fo
 SetTypeTheoryEnvironment[TypeTheoryFormalize[digitalRootBase]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 817 constants -->
+<!-- => TypeTheoryEnvironment summary box: 879 constants -->
 
 ```wl
 TypeTheoryType[digitalRootBase]
@@ -327,7 +335,7 @@ primitiveRootCheck[___] := False
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primitiveRootCheck]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 818 constants -->
+<!-- => TypeTheoryEnvironment summary box: 880 constants -->
 
 Check that $3$ is a primitive root modulo $7$ while $2$ is not:
 

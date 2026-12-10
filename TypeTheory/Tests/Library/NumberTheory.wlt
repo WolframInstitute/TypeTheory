@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, MultiplicativeOrder, ModularInverse, ChineseRemainder, LiouvilleLambda, DigitCount, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, CoprimeQ, MersennePrimeExponentQ, PrimitiveRoot, NumberDigit, IntegerReverse, PolygonalNumber, RamanujanTau, BitNot, BitShiftLeft, BitShiftRight, BitGet, BitSet, BitClear, ThueMorse, RudinShapiro, IntegerDigits, FromDigits, Divisors, DivisorSum, FactorInteger, QuotientRemainder, PrimitiveRootList, IntegerPartitions, PowersRepresentations, FrobeniusSolve, EulerE, HarmonicNumber, BernoulliB, FromContinuedFraction, FareySequence, NumberDecompose, the integer square root and the Fibonacci, Lucas and Bell polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, MultiplicativeOrder, ModularInverse, ChineseRemainder, LiouvilleLambda, DigitCount, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, CoprimeQ, MersennePrimeExponentQ, PrimitiveRoot, NumberDigit, IntegerReverse, PolygonalNumber, RamanujanTau, BitNot, BitShiftLeft, BitShiftRight, BitGet, BitSet, BitClear, ThueMorse, RudinShapiro, IntegerDigits, FromDigits, Divisors, DivisorSum, FactorInteger, QuotientRemainder, PrimitiveRootList, IntegerPartitions, PowersRepresentations, FrobeniusSolve, EulerE, HarmonicNumber, BernoulliB, FromContinuedFraction, FareySequence, NumberDecompose, Floor, Ceiling, Round, IntegerPart, FractionalPart, Numerator, Denominator, ContinuedFraction, the meanings of all of them for integers, the integer square root and the Fibonacci, Lucas and Bell polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -247,29 +247,29 @@ VerificationTest[
 	TestID -> "PureMath's-CongruentQ-and-FermatPseudoprimeQ-read-as-definitions"
 ]
 
-(* a function Wolfram calls with any integer is no definition of the natural numbers alone: f[x_Integer] := PrimePowerQ[x],
-   whose body takes x as a natural number, stays an axiom whose reason says how to write one, by the pattern test
-   NonNegative or the type given, and is one with either; of two arguments the reason names the one the body takes as a
-   natural number, not y of y > 0, which elaboration would also make one untyped *)
+(* a function Wolfram calls with any integer is no definition of the natural numbers alone: f[x_Integer] := x!, whose body
+   takes x as a natural number, Factorial having no meaning for integers, stays an axiom whose reason says how to write
+   one, by the pattern test NonNegative or the type given, and is one with either; of two arguments the reason names the
+   one the body takes as a natural number, not y of x! > y, which elaboration would also make one untyped *)
 VerificationTest[
-	Block[{primePowerOfAnInteger, primePowerOfANatural, primePowerAndPositive},
-		primePowerOfAnInteger[x_Integer] := PrimePowerQ[x];
-		primePowerOfANatural[x_Integer?NonNegative] := PrimePowerQ[x];
-		primePowerAndPositive[x_Integer, y_Integer] := PrimePowerQ[x] && y > 0;
+	Block[{factorialOfAnInteger, factorialOfANatural, factorialAbove},
+		factorialOfAnInteger[x_Integer] := x!;
+		factorialOfANatural[x_Integer?NonNegative] := x!;
+		factorialAbove[x_Integer, y_Integer] := x! > y;
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
 			{
-				Replace[Last[TypeTheoryFormalize[primePowerOfAnInteger, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}],
-				TypeTheoryFormalize[primePowerOfANatural, numbers],
-				TypeTheoryFormalize[primePowerOfAnInteger, numbers, "Type" -> NonNegativeIntegers -> TypeUniverse[0]],
-				Replace[Last[TypeTheoryFormalize[primePowerAndPositive, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}]
+				Replace[Last[TypeTheoryFormalize[factorialOfAnInteger, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}],
+				TypeTheoryFormalize[factorialOfANatural, numbers],
+				TypeTheoryFormalize[factorialOfAnInteger, numbers, "Type" -> NonNegativeIntegers -> NonNegativeIntegers],
+				Replace[Last[TypeTheoryFormalize[factorialAbove, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> annotation, other_ :> other}]
 			}
 		]
 	],
 	True | {
-		<|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give \"Type\" -> NonNegativeIntegers -> TypeUniverse[0]."|>,
-		{TypeTheoryDefinition[primePowerOfANatural, Function[{Typed[x, NonNegativeIntegers]}, PrimePowerQ[x]]]},
-		{TypeTheoryDefinition[primePowerOfAnInteger, Typed[Function[{x}, PrimePowerQ[x]], NonNegativeIntegers -> TypeUniverse[0]]]},
+		<|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give \"Type\" -> NonNegativeIntegers -> NonNegativeIntegers."|>,
+		{TypeTheoryDefinition[factorialOfANatural, Function[{Typed[x, NonNegativeIntegers]}, x!]]},
+		{TypeTheoryDefinition[factorialOfAnInteger, Typed[Function[{x}, x!], NonNegativeIntegers -> NonNegativeIntegers]]},
 		<|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give \"Type\" -> NonNegativeIntegers -> Integers -> TypeUniverse[0]."|>
 	},
 	SameTest -> MatchQ,
@@ -277,20 +277,23 @@ VerificationTest[
 ]
 
 (* a predicate of an integer whose condition bounds it below by a natural number before a call that takes natural
-   numbers, as p > 2 && PrimePowerQ[p], n >= 0 && IntegerQ[Sqrt[n]] or the If of q > 1, is a definition of the integers whose
-   call takes the integer's natural part, and decides as Wolfram does at negative integers too; a condition after the
-   call, or one that bounds no integer, as p != 0, leaves the axiom of the narrowing *)
+   numbers, as n >= 0 && IntegerQ[Sqrt[n]], is a definition of the integers whose call takes the integer's natural part,
+   and decides as Wolfram does at negative integers too; a condition after the call, or one that bounds no integer, as
+   n != 0, leaves the axiom of the narrowing. PrimePowerQ has a meaning for integers, so p > 2 && PrimePowerQ[p], the If
+   of q > 1 and PrimePowerQ[p] && p > 2 are definitions of the integers in any order *)
 VerificationTest[
-	Block[{oddPrimePowerGuarded, perfectSquareGuarded, paleyOrderGuarded, primePowerOrNegative, primePowerThenGuarded, primePowerOfNonzero},
+	Block[{oddPrimePowerGuarded, perfectSquareGuarded, paleyOrderGuarded, primePowerOrNegative, primePowerThenGuarded, primePowerOfNonzero, squareThenGuarded, squareOfNonzero},
 		oddPrimePowerGuarded[p_Integer] := p > 2 && PrimePowerQ[p];
 		perfectSquareGuarded[n_Integer] := n >= 0 && IntegerQ[Sqrt[n]];
 		paleyOrderGuarded[q_Integer] := If[q > 1, PrimePowerQ[q] && Mod[q, 4] == 1, False];
 		primePowerOrNegative[p_Integer] := p < 0 || PrimePowerQ[p];
 		primePowerThenGuarded[p_Integer] := PrimePowerQ[p] && p > 2;
 		primePowerOfNonzero[p_Integer] := p != 0 && PrimePowerQ[p];
+		squareThenGuarded[n_Integer] := IntegerQ[Sqrt[n]] && n >= 0;
+		squareOfNonzero[n_Integer] := n != 0 && IntegerQ[Sqrt[n]];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
-			With[{symbols = {oddPrimePowerGuarded, perfectSquareGuarded, paleyOrderGuarded, primePowerOrNegative}},
+			With[{symbols = {oddPrimePowerGuarded, perfectSquareGuarded, paleyOrderGuarded, primePowerOrNegative, primePowerThenGuarded, primePowerOfNonzero}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
 					{
 						Map[Function[read, MatchQ[read, {___, _TypeTheoryDefinition}]], reads],
@@ -301,14 +304,14 @@ VerificationTest[
 						],
 						Map[
 							Function[symbol, Replace[Last[TypeTheoryFormalize[symbol, numbers]], {TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> Lookup[annotation, "NotRead"], other_ :> other}]],
-							{primePowerThenGuarded, primePowerOfNonzero}
+							{squareThenGuarded, squareOfNonzero}
 						]
 					}
 				]
 			]
 		]
 	],
-	True | {{True, True, True, True}, True, {"Type", "Type"}},
+	True | {{True, True, True, True, True, True}, True, {"Type", "Type"}},
 	SameTest -> MatchQ,
 	TestID -> "A-predicate-of-an-integer-whose-condition-makes-it-natural-before-a-call-is-a-definition-of-the-integers"
 ]
@@ -994,7 +997,7 @@ VerificationTest[
 (* IntegerLength[n, b] decides Wolfram's number of digits at every natural n and base b of at least 2, 0 at 0, and a
    function that takes it of a natural number reads as a call of it and computes as Wolfram's, inside a loop's body too:
    the sum of the digits to the power of their number, whose fixed points, as 153, 370 and 1634, are the Armstrong
-   numbers; of an integer, whose sign Wolfram's ignores, it stays an axiom *)
+   numbers; of an integer, whose sign Wolfram's ignores, it is the meaning for integers *)
 VerificationTest[
 	Block[{decimalLength, binaryLength, armstrongTotal, armstrongQ, integerLength},
 		decimalLength[n_Integer?NonNegative] := IntegerLength[n];
@@ -1020,7 +1023,10 @@ VerificationTest[
 						]],
 						{decimalLength, binaryLength, armstrongTotal, armstrongQ}
 					],
-					MatchQ[Last[TypeTheoryFormalize[integerLength, numbers]], _TypeTheoryAxiom]
+					With[{read = TypeTheoryFormalize[integerLength, numbers]},
+						MatchQ[Last[read], _TypeTheoryDefinition] &&
+							First[NormalForm[TypeTheoryTerm[Decide[integerLength[-123] == 3], TypeTheoryEnvironment[numbers, read]]]] === "true"
+					]
 				}
 			]
 		}
@@ -1647,4 +1653,50 @@ VerificationTest[
 	},
 	{{True, True, True, True}, {-3, 0, -2}, {Rationals}},
 	TestID -> "NumberDecompose-of-rationals-is-Wolfram-s"
+]
+
+(* the meanings for integers: each Wolfram's at negative arguments, whether by the absolute value, as 0 or {} below 0, or
+   by a rule of its own, a value read from its normal form and a proposition decided both ways *)
+VerificationTest[
+	Select[
+		List @@ Map[
+			Function[expression, With[{wolfram = expression}, {
+				HoldForm[expression],
+				If[BooleanQ[wolfram], decidedValue[expression], TypeTheoryExpression[NormalForm[TypeTheoryTerm[expression, numbers]]]] === wolfram
+			}], HoldAll],
+			Hold[
+				LCM[-4, 6], LCM[0, -3], EulerPhi[-12], CarmichaelLambda[-12], PrimeNu[-12], PrimeOmega[-12], MoebiusMu[-6], LiouvilleLambda[-12], ThueMorse[-11],
+				DivisorSigma[1, -12], IntegerExponent[-12, 2], IntegerLength[-123, 2], DigitCount[-1223, 10, 2], DigitCount[-1223], DigitCount[-1223, 10],
+				NumberDigit[-123, 0], NumberDigit[-123, 1, 2], IntegerReverse[-123], IntegerReverse[-123, 2], IntegerReverse[-123, 10, 5],
+				IntegerDigits[-25], IntegerDigits[-25, 2], IntegerDigits[-25, 2, 3], Divisors[-12], PrimitiveRootList[-7],
+				SquareFreeQ[-6], SquareFreeQ[-4], PrimePowerQ[-8], PrimePowerQ[-1], CompositeQ[-6], CompositeQ[-7], MersennePrimeExponentQ[-3],
+				PrimePi[-5], PartitionsP[-1], PartitionsQ[-1], SquaresR[2, -1], RamanujanTau[-1], IntegerPartitions[-1], IntegerPartitions[-1, 2], PowersRepresentations[-1, 2, 2],
+				Fibonacci[-5], Fibonacci[-4], LucasL[-5], LucasL[-4], CatalanNumber[-1], CatalanNumber[-3],
+				Binomial[-3, 2], Binomial[5, -1], Binomial[-3, -5], Binomial[-3, -4], Binomial[-1, -1], Binomial[-2, 3], Binomial[-5, -2],
+				NextPrime[-5], NextPrime[-2], NextPrime[-1], NextPrime[-10, 3], NextPrime[5, -1], NextPrime[3, -2], NextPrime[-5, -1],
+				FactorInteger[-12], FactorInteger[-1], FromDigits[{1, -2}], FromDigits[{1, -2}, 2],
+				BitLength[-5], BitLength[-1], BitAnd[-3, 5], BitOr[-3, 5], BitXor[-3, 5], BitAnd[-3, -5], BitOr[-3, -5], BitXor[-3, -5], BitOr[6, -3],
+				BitGet[-6, 1], BitGet[-6, 10], BitSet[-6, 0], BitClear[-6, 1], BitShiftLeft[-3, 2], BitShiftRight[-13, 2], BitShiftLeft[-3], BitShiftRight[-3]
+			]
+		],
+		Function[result, Last[result] =!= True]
+	],
+	{},
+	TestID -> "The-meanings-for-integers-are-Wolfram-s"
+]
+
+(* the natural meaning stays where the arguments are natural, numerals or variables, and a variable of integers takes the
+   meaning for integers, which shows as the function; a natural value of the meaning for integers is coerced where an
+   integer is expected, as GCD of integers in a sum of integers *)
+VerificationTest[
+	{
+		TypeTheoryExpression[TypeTheoryType[TypeTheoryTerm[EulerPhi[12], numbers]]],
+		TypeTheoryExpression[TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, Binomial[n, 2]], numbers]]],
+		TypeTheoryExpression[TypeTheoryType[TypeTheoryTerm[Function[{Typed[x, Integers]}, Binomial[x, 2]], numbers]]],
+		TypeTheoryExpression[TypeTheoryTerm[Function[{Typed[x, Integers]}, {EulerPhi[x], BitShiftLeft[x]}], numbers]],
+		TypeTheoryExpression[TypeTheoryType[TypeTheoryTerm[Function[{Typed[x, Integers]}, x + GCD[x, 4] + EulerPhi[x]], numbers]]],
+		TypeTheoryExpression[NormalForm[TypeTheoryTerm[{Fibonacci[-5], EulerPhi[-12]}, numbers]]]
+	},
+	{NonNegativeIntegers, NonNegativeIntegers -> NonNegativeIntegers, Integers -> Integers, Function[{x}, {EulerPhi[x], BitShiftLeft[x]}], Integers -> Integers, {5, 4}},
+	TestID -> "Integer-arguments-take-the-meanings-for-integers"
 ]

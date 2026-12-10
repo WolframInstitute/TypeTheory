@@ -611,8 +611,9 @@ idiomRewritten[HoldComplete[NumberDecompose[number_, units_]], _] /;
 (* the number of digits of a natural e in a base b known at least 2, IntegerLength[e, b], and IntegerLength[e] of b = 10,
    as the library's IntegerLength where the environment declares it, 0 at 0 as Wolfram's, so that one constant stands
    for the function and the body of a loop may call it, as the sum of the digits to the power of their number does;
-   elsewhere, and of another e or base, the idioms of digits read it as a loop or leave it *)
-idiomRewritten[HoldComplete[IntegerLength[number_]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerLength]] && naturalExpressionQ[HoldComplete[number], $naturalNames] :=
+   elsewhere, and of another e or base, the idioms of digits read it as a loop or leave it. IntegerLength[e] is
+   IntegerLength[e, 10] of every e, of an integer the meaning for integers, so that it is never a function of the base *)
+idiomRewritten[HoldComplete[IntegerLength[number_]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerLength]] :=
 	HoldComplete[IntegerLength[number, 10]]
 idiomRewritten[held : HoldComplete[IntegerLength[number_, base_]], _] /;
 	MemberQ[$countingConstants, HoldComplete[IntegerLength]] && atLeastTwoQ[HoldComplete[base]] && naturalExpressionQ[HoldComplete[number], $naturalNames] := held
