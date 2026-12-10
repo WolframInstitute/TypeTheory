@@ -433,6 +433,7 @@ $idiom = HoldPattern[
 		FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer]] | FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] |
 		(IntegerReverse | IntegerLength | IntegerExponent)[_] | (IntegerReverse | IntegerLength | IntegerExponent)[_, _Integer] | IntegerExponent[_, _] |
 		IntegerReverse[_, _] | IntegerReverse[_, _, _] | NumberDigit[_, _, _] | PrimitiveRoot[___] | NextPrime[_, _] |
+		IntegerDigits[_, _] | IntegerDigits[_, _, _] | Divisors[_] | QuotientRemainder[_, _] | FrobeniusSolve[_, _] | PowersRepresentations[_, _, _] |
 		Floor[Sqrt[_] | Power[_, _]] | Floor[Log[_Integer, _] | Log2[_] | Log10[_]] | Multinomial[___] | BitShiftRight[_] | (BitShiftRight | BitShiftLeft)[_, _] |
 		IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] | MemberQ[{__Integer}, _] | (Min | Max)[_, __] |
 		(Sum | Product | Table)[_, _List, __List] | (AllTrue | AnyTrue | NoneTrue)[_Range, Function[_]] |
@@ -527,6 +528,30 @@ idiomRewritten[HoldComplete[IntegerReverse[number_, base_, rest___]], _] /;
 idiomRewritten[HoldComplete[NumberDigit[number_, place_, base_]], _] /;
 	MemberQ[$countingConstants, HoldComplete[NumberDigit]] && ! atLeastTwoQ[HoldComplete[base]] :=
 	HoldComplete[Inactive[NumberDigit][number, place, base]]
+(* the functions whose values are lists where Wolfram's stays unevaluated and the library's computes one, given the
+   compiler inactive, and not read: IntegerDigits[n, b] and IntegerDigits[n, b, length] of a base not known at least 2,
+   Divisors[n], and DivisorSum[n, f] and DivisorSum[n, f, c] beside the reading of the sum over the divisors, of an n not
+   known positive, Wolfram's unevaluated at 0, QuotientRemainder[m, n] of an n neither known positive nor a literal other
+   than 0, FrobeniusSolve of coefficients not a literal list of positive numbers, and PowersRepresentations[n, k, p] of
+   a p not known positive *)
+idiomRewritten[HoldComplete[IntegerDigits[number_, base_, rest___]], _] /;
+	MemberQ[$countingConstants, HoldComplete[IntegerDigits]] && ! atLeastTwoQ[HoldComplete[base]] :=
+	HoldComplete[Inactive[IntegerDigits][number, base, rest]]
+idiomRewritten[HoldComplete[Divisors[number_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[Divisors]] && ! positiveExpressionQ[HoldComplete[number]] :=
+	HoldComplete[Inactive[Divisors][number]]
+idiomRewritten[HoldComplete[DivisorSum[number_, rest__]], _] /;
+	MemberQ[$countingConstants, HoldComplete[DivisorSum]] && ! positiveExpressionQ[HoldComplete[number]] :=
+	HoldComplete[Inactive[DivisorSum][number, rest]]
+idiomRewritten[HoldComplete[QuotientRemainder[number_, divisor_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[QuotientRemainder]] && ! nonzeroDivisorQ[HoldComplete[divisor]] :=
+	HoldComplete[Inactive[QuotientRemainder][number, divisor]]
+idiomRewritten[HoldComplete[FrobeniusSolve[coefficients_, total_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[FrobeniusSolve]] && ! MatchQ[HoldComplete[coefficients], HoldComplete[{literals__Integer} /; Min[literals] >= 1]] :=
+	HoldComplete[Inactive[FrobeniusSolve][coefficients, total]]
+idiomRewritten[HoldComplete[PowersRepresentations[number_, count_, power_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[PowersRepresentations]] && ! positiveExpressionQ[HoldComplete[power]] :=
+	HoldComplete[Inactive[PowersRepresentations][number, count, power]]
 (* the number of digits of a natural e in a base b known at least 2, IntegerLength[e, b], and IntegerLength[e] of b = 10,
    as the library's IntegerLength where the environment declares it, 0 at 0 as Wolfram's, so that one constant stands
    for the function and the body of a loop may call it, as the sum of the digits to the power of their number does;
@@ -657,6 +682,10 @@ atLeastTwoQ[HoldComplete[base_Integer]] := base >= 2
 atLeastTwoQ[HoldComplete[If[GreaterEqual[value_, 2], value_, bound_Integer]]] := bound >= 2
 atLeastTwoQ[HoldComplete[If[Greater[value_, 1], value_, bound_Integer]]] := bound >= 2
 atLeastTwoQ[_HoldComplete] := False
+
+(* whether a held divisor is known other than 0: a literal other than 0, or an expression known positive *)
+nonzeroDivisorQ[HoldComplete[divisor_Integer]] := divisor != 0
+nonzeroDivisorQ[held_HoldComplete] := positiveExpressionQ[held]
 
 (* {HoldComplete[e], p, x, HoldComplete[body]} of a list of what a function takes of each pair of FactorInteger[e] of a
    positive e, body the function at the prime p and its exponent x, symbols of its own: of f /@ FactorInteger[e] f a
@@ -864,8 +893,14 @@ idiomRewritten[held : HoldComplete[DigitCount[number_, base_Integer, digit_Integ
 	held
 idiomRewritten[held : HoldComplete[(Total | Apply | Length | First | Last | Max | Min | FromDigits | IntegerReverse | IntegerLength | IntegerExponent | Count | DigitCount)[__]], _] :=
 	With[{read = digitReading[held]}, read /; read =!= None]
-(* DigitCount elsewhere, of a digit the base has not or of a base below 2, where Wolfram's stays unevaluated, or in its
-   forms of one and two arguments, which give lists, given the compiler inactive, and not read *)
+(* the counts of every digit of a natural e, DigitCount[e] in base 10 and DigitCount[e, b] in a base b known at least 2,
+   as the library's lists; DigitCount elsewhere, of a digit the base has not or of a base below 2, where Wolfram's stays
+   unevaluated, given the compiler inactive, and not read *)
+idiomRewritten[held : HoldComplete[DigitCount[number_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[DigitCount]] && naturalExpressionQ[HoldComplete[number], $naturalNames] := held
+idiomRewritten[held : HoldComplete[DigitCount[number_, base_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[DigitCount]] && atLeastTwoQ[HoldComplete[base]] && naturalExpressionQ[HoldComplete[number], $naturalNames] :=
+	held
 idiomRewritten[HoldComplete[DigitCount[arguments___]], _] /; MemberQ[$countingConstants, HoldComplete[DigitCount]] :=
 	HoldComplete[Inactive[DigitCount][arguments]]
 
@@ -2082,7 +2117,7 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 		$countingConstants = Select[HoldComplete /@ Unevaluated[{
 			PrimePi, EulerPhi, DivisorSigma, CatalanNumber, PrimeNu, IntegerExponent, IntegerLength,
 			"fibonacciPolynomial", "lucasPolynomial", LiouvilleLambda, "integerRoot", DigitCount, PrimitiveRoot, NextPrime, IntegerReverse,
-			NumberDigit
+			NumberDigit, IntegerDigits, Divisors, DivisorSum, QuotientRemainder, FrobeniusSolve, PowersRepresentations
 		}], Function[name, constantDeclaredQ[environment, name]]]
 	},
 	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},
@@ -4902,7 +4937,7 @@ naturalTermQ[held_HoldComplete, HoldComplete[iterator_]] := With[
 	And[
 		FreeQ[
 			elementsTaken,
-			Subtract | Minus | Divide | "integerSubtraction" | MoebiusMu | LiouvilleLambda | JacobiSymbol | KroneckerSymbol | StirlingS1 | RamanujanTau |
+			Subtract | Minus | Divide | "integerSubtraction" | MoebiusMu | LiouvilleLambda | JacobiSymbol | KroneckerSymbol | StirlingS1 | RamanujanTau | EulerE |
 				RudinShapiro | PolygonalNumber | BitNot | _Rational | _Real | _Integer?Negative
 		],
 		AllTrue[

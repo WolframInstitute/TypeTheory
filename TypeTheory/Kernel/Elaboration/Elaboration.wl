@@ -1805,6 +1805,14 @@ $overloadedNames = <|
 	HoldComplete[PolygonalNumber] -> {HoldComplete[PolygonalNumber], HoldComplete["polygonalNumberOfSides"]},
 	HoldComplete[BitShiftLeft] -> {HoldComplete[BitShiftLeft], HoldComplete["bitShiftLeftOnce"]},
 	HoldComplete[BitShiftRight] -> {HoldComplete[BitShiftRight], HoldComplete["bitShiftRightOnce"]},
+	(* the forms of other arities, or of integers, of the functions of number theory whose values are lists, DigitCount
+	   of one or two arguments the counts of every digit where of three it counts one *)
+	HoldComplete[IntegerDigits] -> {HoldComplete[IntegerDigits], HoldComplete["integerDigitsInBase"], HoldComplete["integerDigitsPadded"]},
+	HoldComplete[FromDigits] -> {HoldComplete[FromDigits], HoldComplete["fromDigitsInBase"]},
+	HoldComplete[DigitCount] -> {HoldComplete[DigitCount], HoldComplete["digitCounts"], HoldComplete["digitCountsInBase"]},
+	HoldComplete[DivisorSum] -> {HoldComplete[DivisorSum], HoldComplete["integerDivisorSum"]},
+	HoldComplete[QuotientRemainder] -> {HoldComplete[QuotientRemainder], HoldComplete["integerQuotientRemainder"]},
+	HoldComplete[IntegerPartitions] -> {HoldComplete[IntegerPartitions], HoldComplete["integerPartitionsAtMost"]},
 	HoldComplete[LessEqual] -> {HoldComplete[LessEqual], HoldComplete["integerLessEqual"], HoldComplete["rationalLessEqual"]},
 	HoldComplete[Less] -> {HoldComplete[Less], HoldComplete["integerLess"], HoldComplete["rationalLess"]},
 	HoldComplete[GreaterEqual] -> {HoldComplete[GreaterEqual], HoldComplete["integerGreaterEqual"], HoldComplete["rationalGreaterEqual"]},
@@ -1828,7 +1836,8 @@ $arithmeticNames = HoldComplete /@ Unevaluated[{Plus, Times, Subtract, Power, Qu
 (* the names that take their first meaning where nothing decides between them *)
 $defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{
 	GCD, PrimeQ, Fibonacci, LucasL, BellB, CoprimeQ, PrimitiveRoot, NextPrime, NumberDigit, IntegerReverse, PolygonalNumber, BitShiftLeft,
-	BitShiftRight, Length, Lookup, Keys, Values, KeyExistsQ
+	BitShiftRight, IntegerDigits, FromDigits, DigitCount, DivisorSum, QuotientRemainder, IntegerPartitions, Length, Lookup, Keys, Values,
+	KeyExistsQ
 }]]
 
 (* a name with several meanings declared, or with one where the name itself is no constant, as -x where

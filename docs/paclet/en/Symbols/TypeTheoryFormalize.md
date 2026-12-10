@@ -33,7 +33,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A difference `a - b` of natural numbers is their subtraction, which stops at 0, only where $a \ge b$ is known where it is written: under a condition or an [If]() branch that says so, as `y - x` in `If[x <= y, y - x, x - y]` or `n - 1` after a definition for `f[0]`, or for an argument of a [Subtype]() such as `n_Integer?Positive`, and `a - 1` of an *a* known positive, a power of a positive base to a natural exponent, a factorial, or a product of such, as the Mersenne numbers `2^n - 1` of a natural *n*. Elsewhere it is the integers' difference, as Wolfram's is, so that `n - 5 == 0` is false at $n = 3$; in an environment without the integers such a definition is an axiom that says why.
 - `&&`, `||` and `!` are the connectives, an [If]() whose branch is [True]() or [False]() one of them, and [SameQ]() and [UnsameQ]() of two values equality and inequality.
 - [Switch]() of a pure integer expression with integer literal cases and a final `_` reads as nested [If]() expressions, in case order. With [PrimePi]() in the environment, `Times @@ Prime[Range[PrimePi[n]]]` and its mapped form read as the product of the primes up to the natural number $n$. The empty product is 1.
-- In `"NumberTheory"`, [SquaresR]() of natural numbers is a count by dimension, and [PrimeQ]() and [GCD]() on integer arguments use their absolute values. [MultiplicativeOrder]() and [ModularInverse]() read as bounded searches when the modulus is known positive and the arguments are known coprime, for example after `CoprimeQ[a, m]` has succeeded. [ChineseRemainder]()`[{r1, ..., rk}, {m1, ..., mk}]` of listed residues and moduli is read where its congruences are known to have a solution: where each modulus is known positive and every two known coprime, as the literal moduli of `ChineseRemainder[{a, b}, {3, 5}]` are, or where all are literals that Wolfram's solves. Elsewhere it is not read, since Wolfram's may stay unevaluated there. For the same reason [PrimitiveRoot]() is read only of literals where Wolfram's has a value, [NextPrime]()`[n, k]` where $k$ is known positive, and [IntegerReverse]() and [NumberDigit]() of a base known to be at least 2.
+- In `"NumberTheory"`, [SquaresR]() of natural numbers is a count by dimension, and [PrimeQ]() and [GCD]() on integer arguments use their absolute values. [MultiplicativeOrder]() and [ModularInverse]() read as bounded searches when the modulus is known positive and the arguments are known coprime, for example after `CoprimeQ[a, m]` has succeeded. [ChineseRemainder]()`[{r1, ..., rk}, {m1, ..., mk}]` of listed residues and moduli is read where its congruences are known to have a solution: where each modulus is known positive and every two known coprime, as the literal moduli of `ChineseRemainder[{a, b}, {3, 5}]` are, or where all are literals that Wolfram's solves. Elsewhere it is not read, since Wolfram's may stay unevaluated there. For the same reason [PrimitiveRoot]() is read only of literals where Wolfram's has a value, [NextPrime]()`[n, k]` where $k$ is known positive, [IntegerReverse](), [NumberDigit](), [IntegerDigits]() and [DigitCount]() of a base known to be at least 2, [Divisors]() and [DivisorSum]() of a number known positive, [QuotientRemainder]() of a divisor known not to be 0, [FrobeniusSolve]() of literal positive coefficients, and [PowersRepresentations]() of a power known positive.
 - A chain can end with a guarded clause when the conditions together cover the integer arguments, using common lower bounds to give the argument types. A literal zero case and a positive case can cover all natural numbers. With [IntegerLength]() in the environment, `IntegerLength[n, b] - 1` is a natural difference for a positive $n$ and $b \ge 2$.
 - The two-integer [ExtendedGCD]() returns the greatest common divisor and a pair of Bézout coefficients. An index path such as `ExtendedGCD[a, b][[2, 1]]` reads as projections of the nested pair.
 - Two definitions by structural recursion on a list, `f[{}]` and `f[{x_, rest___}]`, whose body calls `f` only on `{rest}`, are a definition by the recursor of [List](). Its result type is the type of the empty case, or the one `"Type"` gives as `{a} -> b`, and its elements are of any type where they can be.
@@ -972,7 +972,7 @@ A quotient by the current divisor is exact inside [DivisorSum]() or a sum or pro
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 563 constants -->
+<!-- => TypeTheoryEnvironment summary box: 588 constants -->
 
 Extend the environment with the reading of the weighted cofactor sum.
 
@@ -981,7 +981,7 @@ cofactorWeightOf[n_Integer?Positive] := DivisorSum[n, MoebiusMu[#]^2 n/# &];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[cofactorWeightOf]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 564 constants -->
+<!-- => TypeTheoryEnvironment summary box: 589 constants -->
 
 Decide the value in the extended environment.
 

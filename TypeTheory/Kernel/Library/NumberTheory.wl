@@ -111,6 +111,16 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                "rangeElement", "integerRangeIndex" and "integerRangeElement"; each takes the decision of the
 	                property at every k, which the instance search finds under the binder of k
 
+	digits, lists   IntegerDigits[n], IntegerDigits[n, b] and IntegerDigits[n, b, length], FromDigits[digits] and
+	                FromDigits[digits, b], the counts of each digit DigitCount[n] and DigitCount[n, b], Divisors[n],
+	                DivisorSum[n, f], FactorInteger[n], QuotientRemainder[m, n], PrimitiveRootList[n],
+	                IntegerPartitions[n] and IntegerPartitions[n, k], PowersRepresentations[n, k, p],
+	                FrobeniusSolve[{a1, ..., ak}, b] and EulerE[n], each by recursion on a count of steps or on a list,
+	                and the functions of one value CoprimeQ, MersennePrimeExponentQ, PrimitiveRoot, NumberDigit,
+	                IntegerReverse, PolygonalNumber, RamanujanTau, the bitwise BitNot, BitShiftLeft, BitShiftRight,
+	                BitGet, BitSet and BitClear, ThueMorse and RudinShapiro; each Wolfram's wherever Wolfram's has a
+	                value, a form of another number of arguments or of integers a string constant shown as the function
+
 The theorems the provers use, by tactic scripts:
 
 	division        "divisionIdentity", "remainderLess", "quotientUnique", "remainderUnique"
@@ -2467,5 +2477,262 @@ $numberTheoryDeclarations = {
 			n
 		]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	(* The digits of n in the base b, most significant first: "digitsFrom"[t, b, m, digits] takes t steps from (m, digits)
+	   to (Quotient[m, b], digits with Mod[m, b] in front) and gives the digits, so that from (n, {}) over
+	   IntegerLength[n, b] steps it gives the digits of a positive n; IntegerDigits[n] in base 10 and
+	   "integerDigitsInBase"[n, b] are {0} at 0, as Wolfram's, and over a given length "integerDigitsPadded"[n, b, length]
+	   gives the last digits padded with zeros to that length; each Wolfram's at every base of at least 2 *)
+	TypeTheoryDefinition["digitsFrom", Typed[
+		Function[{Typed[t, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[s, NonNegativeIntegers]}, NonNegativeIntegers -> {NonNegativeIntegers} -> {NonNegativeIntegers}],
+			Function[{Typed[m, NonNegativeIntegers], Typed[digits, {NonNegativeIntegers}]}, digits],
+			Function[{Typed[j, NonNegativeIntegers], Typed[step, NonNegativeIntegers -> {NonNegativeIntegers} -> {NonNegativeIntegers}]},
+				Function[{Typed[m, NonNegativeIntegers], Typed[digits, {NonNegativeIntegers}]}, step[Quotient[m, b], Prepend[Mod[m, b]][digits]]]
+			],
+			t
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers} -> {NonNegativeIntegers}
+	]],
+	TypeTheoryDefinition["integerDigitsInBase", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, If[n == 0, {0}, "digitsFrom"[IntegerLength[n, b], b, n, Typed[{}, {NonNegativeIntegers}]]]],
+		NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
+	]],
+	TypeTheoryDefinition[IntegerDigits, Typed[Function[{Typed[n, NonNegativeIntegers]}, "integerDigitsInBase"[n, 10]], NonNegativeIntegers -> {NonNegativeIntegers}]],
+	TypeTheoryDefinition["integerDigitsPadded", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]},
+			"digitsFrom"[length, b, n, Typed[{}, {NonNegativeIntegers}]]
+		],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
+	]],
+
+	(* The number whose digits in the base b are given, most significant first, "fromDigitsInBase"[digits, b], the sum of
+	   each digit times b to the number of the digits after it, by a fold from the first digit, and FromDigits[digits] in
+	   base 10; Wolfram's at every base, a digit at least the base included *)
+	TypeTheoryDefinition["fromDigitsInBase", Typed[
+		Function[{Typed[digits, {NonNegativeIntegers}], Typed[b, NonNegativeIntegers]}, InductiveRecursor[List][
+			Function[{Typed[l, {NonNegativeIntegers}]}, NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[value, NonNegativeIntegers]}, value],
+			Function[{Typed[d, NonNegativeIntegers], Typed[rest, {NonNegativeIntegers}], Typed[continue, NonNegativeIntegers -> NonNegativeIntegers]},
+				Function[{Typed[value, NonNegativeIntegers]}, continue[value b + d]]
+			],
+			digits
+		][0]],
+		{NonNegativeIntegers} -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[FromDigits, Typed[Function[{Typed[digits, {NonNegativeIntegers}]}, "fromDigitsInBase"[digits, 10]], {NonNegativeIntegers} -> NonNegativeIntegers]],
+
+	(* The numbers of each digit of n in the base b, "digitCountsInBase"[n, b], those of 1 through b - 1 and then of 0, as
+	   Wolfram's DigitCount[n, b] lists them, and "digitCounts"[n] in base 10 *)
+	TypeTheoryDefinition["digitCountsInBase", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, {NonNegativeIntegers}],
+			{DigitCount[n, b, 0]},
+			Function[{Typed[j, NonNegativeIntegers], Typed[counts, {NonNegativeIntegers}]}, Prepend[DigitCount[n, b, Subtract[b, j + 1]]][counts]],
+			Subtract[b, 1]
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
+	]],
+	TypeTheoryDefinition["digitCounts", Typed[Function[{Typed[n, NonNegativeIntegers]}, "digitCountsInBase"[n, 10]], NonNegativeIntegers -> {NonNegativeIntegers}]],
+
+	(* The divisors of n in increasing order, Divisors[n], each candidate from 1 to n that divides n, {} at 0, where
+	   Wolfram's stays unevaluated; DivisorSum[n, f], the sum of f over them, of an f with natural values, and
+	   "integerDivisorSum" of one with integer values, as MoebiusMu *)
+	TypeTheoryDefinition[Divisors, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, {NonNegativeIntegers}],
+			Typed[{}, {NonNegativeIntegers}],
+			Function[{Typed[d, NonNegativeIntegers], Typed[divisors, {NonNegativeIntegers}]}, If[Divisible[n, d + 1], Append[divisors, d + 1], divisors]],
+			n
+		]],
+		NonNegativeIntegers -> {NonNegativeIntegers}
+	]],
+	TypeTheoryDefinition[DivisorSum, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[f, NonNegativeIntegers -> NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[d, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, If[Divisible[n, d + 1], s + f[d + 1], s]],
+			n
+		]],
+		NonNegativeIntegers -> (NonNegativeIntegers -> NonNegativeIntegers) -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["integerDivisorSum", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[f, NonNegativeIntegers -> Integers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, Integers],
+			"integerOfNatural"[0],
+			Function[{Typed[d, NonNegativeIntegers], Typed[s, Integers]}, If[Divisible[n, d + 1], s + f[d + 1], s]],
+			n
+		]],
+		NonNegativeIntegers -> (NonNegativeIntegers -> Integers) -> Integers
+	]],
+
+	(* The factorization of n into powers of primes, FactorInteger[n], the pairs {p, IntegerExponent[n, p]} of the primes
+	   p that divide n in increasing order, and {{n, 1}} at 0 and 1, as Wolfram's *)
+	TypeTheoryDefinition[FactorInteger, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, If[n <= 1, {{n, 1}}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, {{NonNegativeIntegers}}],
+			Typed[{}, {{NonNegativeIntegers}}],
+			Function[{Typed[d, NonNegativeIntegers], Typed[factors, {{NonNegativeIntegers}}]},
+				If[Divisible[n, d + 1], If[PrimeQ[d + 1], Append[factors, {d + 1, IntegerExponent[n, d + 1]}], factors], factors]
+			],
+			n
+		]]],
+		NonNegativeIntegers -> {{NonNegativeIntegers}}
+	]],
+
+	(* The quotient and the remainder together, QuotientRemainder[m, n] of natural numbers and "integerQuotientRemainder"
+	   of integers, Wolfram's at every n but 0, where Wolfram's stays unevaluated *)
+	TypeTheoryDefinition[QuotientRemainder, Typed[
+		Function[{Typed[m, NonNegativeIntegers], Typed[n, NonNegativeIntegers]}, {Quotient[m, n], Mod[m, n]}],
+		NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
+	]],
+	TypeTheoryDefinition["integerQuotientRemainder", Typed[
+		Function[{Typed[x, Integers], Typed[y, Integers]}, {Quotient[x, y], Mod[x, y]}],
+		Integers -> Integers -> {Integers}
+	]],
+
+	(* The primitive roots modulo n in increasing order, PrimitiveRootList[n], the g from 1 below n whose order modulo n is
+	   EulerPhi[n], {} where there is none, as Wolfram's *)
+	TypeTheoryDefinition[PrimitiveRootList, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, {NonNegativeIntegers}],
+			Typed[{}, {NonNegativeIntegers}],
+			Function[{Typed[g, NonNegativeIntegers], Typed[roots, {NonNegativeIntegers}]},
+				If[g + 1 < n && MultiplicativeOrder["integerOfNatural"[g + 1], n] == EulerPhi[n], Append[roots, g + 1], roots]
+			],
+			n
+		]],
+		NonNegativeIntegers -> {NonNegativeIntegers}
+	]],
+
+	(* The partitions of n in Wolfram's order, from the largest part down: "partitionsWithin"[t, m, k], the partitions of m
+	   into parts at most k, by recursion on t of the function of m and k, {{}} at m = 0, and else for each largest part p
+	   from Min[m, k] down to 1 the partitions of m - p into parts at most p with p in front; each step takes at least 1
+	   from m, so t = n steps are enough from m = n. IntegerPartitions[n] is "partitionsWithin"[n, n, n], and
+	   "integerPartitionsAtMost"[n, k] keeps those of at most k parts, as Wolfram's IntegerPartitions[n, k] *)
+	TypeTheoryDefinition["partitionsWithin", Typed[
+		Function[{Typed[t, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[s, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> {{NonNegativeIntegers}}],
+			Function[{Typed[m, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, {Typed[{}, {NonNegativeIntegers}]}],
+			Function[{Typed[j, NonNegativeIntegers], Typed[within, NonNegativeIntegers -> NonNegativeIntegers -> {{NonNegativeIntegers}}]},
+				Function[{Typed[m, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, With[{largest = If[m <= k, m, k]},
+					If[m == 0, {Typed[{}, {NonNegativeIntegers}]}, InductiveRecursor[NonNegativeIntegers][
+						Function[{Typed[i, NonNegativeIntegers]}, {{NonNegativeIntegers}}],
+						Typed[{}, {{NonNegativeIntegers}}],
+						Function[{Typed[i, NonNegativeIntegers], Typed[found, {{NonNegativeIntegers}}]}, With[{part = Subtract[largest, i]},
+							Join[found, Map[Function[{Typed[rest, {NonNegativeIntegers}]}, Prepend[part][rest]], within[Subtract[m, part], part]]]
+						]],
+						largest
+					]]
+				]]
+			],
+			t
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {{NonNegativeIntegers}}
+	]],
+	TypeTheoryDefinition[IntegerPartitions, Typed[Function[{Typed[n, NonNegativeIntegers]}, "partitionsWithin"[n, n, n]], NonNegativeIntegers -> {{NonNegativeIntegers}}]],
+	TypeTheoryDefinition["integerPartitionsAtMost", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[List][
+			Function[{Typed[l, {{NonNegativeIntegers}}]}, {{NonNegativeIntegers}}],
+			Typed[{}, {{NonNegativeIntegers}}],
+			Function[{Typed[partition, {NonNegativeIntegers}], Typed[rest, {{NonNegativeIntegers}}], Typed[kept, {{NonNegativeIntegers}}]},
+				If[Length[partition] <= k, Prepend[partition][kept], kept]
+			],
+			IntegerPartitions[n]
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> {{NonNegativeIntegers}}
+	]],
+
+	(* The representations of n as a sum of k p-th powers of natural numbers in nondecreasing order, in Wolfram's
+	   lexicographic order: "powersRepresentationsFrom"[k, p, m, low], by recursion on k of the function of m and low, the
+	   least number allowed, {{}} at k = 0 where m is 0 and {} elsewhere, and at k + 1 for each x from low up to m with
+	   x^p <= m the representations of m - x^p by k powers from x with x in front; PowersRepresentations[n, k, p] is it
+	   from 0, and {} of no powers, as Wolfram's, even of 0 *)
+	TypeTheoryDefinition["powersRepresentationsFrom", Typed[
+		Function[{Typed[k, NonNegativeIntegers], Typed[p, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> {{NonNegativeIntegers}}],
+			Function[{Typed[m, NonNegativeIntegers], Typed[low, NonNegativeIntegers]}, If[m == 0, {Typed[{}, {NonNegativeIntegers}]}, Typed[{}, {{NonNegativeIntegers}}]]],
+			Function[{Typed[j, NonNegativeIntegers], Typed[fewer, NonNegativeIntegers -> NonNegativeIntegers -> {{NonNegativeIntegers}}]},
+				Function[{Typed[m, NonNegativeIntegers], Typed[low, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+					Function[{Typed[i, NonNegativeIntegers]}, {{NonNegativeIntegers}}],
+					Typed[{}, {{NonNegativeIntegers}}],
+					Function[{Typed[i, NonNegativeIntegers], Typed[found, {{NonNegativeIntegers}}]}, With[{x = low + i},
+						If[x^p <= m, Join[found, Map[Function[{Typed[rest, {NonNegativeIntegers}]}, Prepend[x][rest]], fewer[Subtract[m, x^p], x]]], found]
+					]],
+					Subtract[m + 1, low]
+				]]
+			],
+			k
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {{NonNegativeIntegers}}
+	]],
+	TypeTheoryDefinition[PowersRepresentations, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers], Typed[p, NonNegativeIntegers]},
+			If[k == 0, Typed[{}, {{NonNegativeIntegers}}], "powersRepresentationsFrom"[k, p, n, 0]]
+		],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {{NonNegativeIntegers}}
+	]],
+
+	(* The solutions in natural numbers of a1 x1 + ... + ak xk == b in Wolfram's lexicographic order, FrobeniusSolve[{a1,
+	   ..., ak}, b], by recursion on the coefficients of the function of b, {{}} at no coefficients where b is 0 and {}
+	   elsewhere, and of a first coefficient a for each x from 0 to Quotient[b, a] the solutions of the rest at b - a x
+	   with x in front; Wolfram's at every list of positive coefficients *)
+	TypeTheoryDefinition[FrobeniusSolve, Typed[
+		Function[{Typed[coefficients, {NonNegativeIntegers}], Typed[b, NonNegativeIntegers]}, InductiveRecursor[List][
+			Function[{Typed[l, {NonNegativeIntegers}]}, NonNegativeIntegers -> {{NonNegativeIntegers}}],
+			Function[{Typed[m, NonNegativeIntegers]}, If[m == 0, {Typed[{}, {NonNegativeIntegers}]}, Typed[{}, {{NonNegativeIntegers}}]]],
+			Function[{Typed[a, NonNegativeIntegers], Typed[rest, {NonNegativeIntegers}], Typed[solve, NonNegativeIntegers -> {{NonNegativeIntegers}}]},
+				Function[{Typed[m, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+					Function[{Typed[i, NonNegativeIntegers]}, {{NonNegativeIntegers}}],
+					Typed[{}, {{NonNegativeIntegers}}],
+					Function[{Typed[x, NonNegativeIntegers], Typed[found, {{NonNegativeIntegers}}]},
+						Join[found, Map[Function[{Typed[solution, {NonNegativeIntegers}]}, Prepend[x][solution]], solve[Subtract[m, a x]]]]
+					],
+					Quotient[m, a] + 1
+				]]
+			],
+			coefficients
+		][b]],
+		{NonNegativeIntegers} -> NonNegativeIntegers -> {{NonNegativeIntegers}}
+	]],
+
+	(* The Euler numbers by the Seidel-Entringer triangle of natural numbers: "entringerRow"[n], the row n, {1} at 0, and
+	   at n + 1 the sums of the first 0, 1, ..., n + 1 entries of the row n reversed, "prefixSums" from 0; the last entry
+	   of a row, the sum of the row before, is the zigzag number of n, and EulerE[n] is 0 at an odd n and at n = 2 m the
+	   zigzag number of n with the sign (-1)^m, Wolfram's at every natural number *)
+	TypeTheoryDefinition["prefixSums", Typed[
+		Function[{Typed[l, {NonNegativeIntegers}]}, InductiveRecursor[List][
+			Function[{Typed[r, {NonNegativeIntegers}]}, NonNegativeIntegers -> {NonNegativeIntegers}],
+			Function[{Typed[sum, NonNegativeIntegers]}, {sum}],
+			Function[{Typed[x, NonNegativeIntegers], Typed[rest, {NonNegativeIntegers}], Typed[continue, NonNegativeIntegers -> {NonNegativeIntegers}]},
+				Function[{Typed[sum, NonNegativeIntegers]}, Prepend[sum][continue[sum + x]]]
+			],
+			l
+		][0]],
+		{NonNegativeIntegers} -> {NonNegativeIntegers}
+	]],
+	TypeTheoryDefinition["naturalListTotal", Typed[
+		Function[{Typed[l, {NonNegativeIntegers}]}, InductiveRecursor[List][
+			Function[{Typed[r, {NonNegativeIntegers}]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[x, NonNegativeIntegers], Typed[rest, {NonNegativeIntegers}], Typed[total, NonNegativeIntegers]}, x + total],
+			l
+		]],
+		{NonNegativeIntegers} -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["entringerRow", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, {NonNegativeIntegers}],
+			{1},
+			Function[{Typed[j, NonNegativeIntegers], Typed[row, {NonNegativeIntegers}]}, "prefixSums"[Reverse[row]]],
+			n
+		]],
+		NonNegativeIntegers -> {NonNegativeIntegers}
+	]],
+	TypeTheoryDefinition[EulerE, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, With[{zigzag = If[n == 0, 1, "naturalListTotal"["entringerRow"[Subtract[n, 1]]]]},
+			If[Mod[n, 2] == 1, 0, If[Mod[n, 4] == 0, "integerOfNatural"[zigzag], -"integerOfNatural"[zigzag]]]
+		]],
+		NonNegativeIntegers -> Integers
 	]]
 }

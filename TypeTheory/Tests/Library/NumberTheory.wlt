@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, MultiplicativeOrder, ModularInverse, ChineseRemainder, LiouvilleLambda, DigitCount, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, CoprimeQ, MersennePrimeExponentQ, PrimitiveRoot, NumberDigit, IntegerReverse, PolygonalNumber, RamanujanTau, BitNot, BitShiftLeft, BitShiftRight, BitGet, BitSet, BitClear, ThueMorse, RudinShapiro, the integer square root and the Fibonacci, Lucas and Bell polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, MultiplicativeOrder, ModularInverse, ChineseRemainder, LiouvilleLambda, DigitCount, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, CoprimeQ, MersennePrimeExponentQ, PrimitiveRoot, NumberDigit, IntegerReverse, PolygonalNumber, RamanujanTau, BitNot, BitShiftLeft, BitShiftRight, BitGet, BitSet, BitClear, ThueMorse, RudinShapiro, IntegerDigits, FromDigits, Divisors, DivisorSum, FactorInteger, QuotientRemainder, PrimitiveRootList, IntegerPartitions, PowersRepresentations, FrobeniusSolve, EulerE, the integer square root and the Fibonacci, Lucas and Bell polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -1399,4 +1399,114 @@ VerificationTest[
 	True | ConstantArray[True, 10],
 	SameTest -> MatchQ,
 	TestID -> "More-number-theory-functions-read-where-Wolfram-s-has-a-value"
+]
+
+(* the functions of number theory whose values are lists, each Wolfram's wherever Wolfram's has a value, compared as the
+   expressions their normal forms are: IntegerDigits in its three forms, FromDigits in its two, the counts of each digit
+   DigitCount[n] and DigitCount[n, b], Divisors, DivisorSum, FactorInteger, QuotientRemainder, PrimitiveRootList,
+   IntegerPartitions[n] and IntegerPartitions[n, k], PowersRepresentations and FrobeniusSolve *)
+VerificationTest[
+	Select[
+		{
+			HoldComplete[IntegerDigits[0]], HoldComplete[IntegerDigits[1230]], HoldComplete[IntegerDigits[6, 2]], HoldComplete[IntegerDigits[0, 2]],
+			HoldComplete[IntegerDigits[123, 10, 5]], HoldComplete[IntegerDigits[123, 10, 2]], HoldComplete[IntegerDigits[5, 10, 0]],
+			HoldComplete[FromDigits[{}]], HoldComplete[FromDigits[{1, 2, 3}]], HoldComplete[FromDigits[{1, 12}]], HoldComplete[FromDigits[{1, 0, 1}, 2]],
+			HoldComplete[FromDigits[{1, 2}, 0]], HoldComplete[DigitCount[1223]], HoldComplete[DigitCount[0]], HoldComplete[DigitCount[5, 2]],
+			HoldComplete[DigitCount[10, 3]], HoldComplete[Divisors[1]], HoldComplete[Divisors[12]], HoldComplete[Divisors[7]],
+			HoldComplete[DivisorSum[12, Function[{Typed[d, NonNegativeIntegers]}, d]]], HoldComplete[DivisorSum[1, Function[{Typed[d, NonNegativeIntegers]}, d^2]]],
+			HoldComplete[FactorInteger[0]], HoldComplete[FactorInteger[1]], HoldComplete[FactorInteger[12]], HoldComplete[FactorInteger[360]],
+			HoldComplete[QuotientRemainder[7, 3]], HoldComplete[QuotientRemainder[0, 3]], HoldComplete[QuotientRemainder[-7, 3]],
+			HoldComplete[PrimitiveRootList[0]], HoldComplete[PrimitiveRootList[2]], HoldComplete[PrimitiveRootList[4]], HoldComplete[PrimitiveRootList[8]],
+			HoldComplete[PrimitiveRootList[18]], HoldComplete[IntegerPartitions[0]], HoldComplete[IntegerPartitions[1]], HoldComplete[IntegerPartitions[5]],
+			HoldComplete[IntegerPartitions[5, 2]], HoldComplete[IntegerPartitions[0, 2]], HoldComplete[IntegerPartitions[5, 0]],
+			HoldComplete[PowersRepresentations[25, 2, 2]], HoldComplete[PowersRepresentations[0, 2, 2]], HoldComplete[PowersRepresentations[50, 2, 2]],
+			HoldComplete[PowersRepresentations[9, 3, 2]], HoldComplete[PowersRepresentations[5, 1, 2]], HoldComplete[PowersRepresentations[0, 0, 2]],
+			HoldComplete[PowersRepresentations[4, 2, 1]], HoldComplete[FrobeniusSolve[{2, 3}, 12]], HoldComplete[FrobeniusSolve[{2, 3}, 1]],
+			HoldComplete[FrobeniusSolve[{1, 2, 3}, 4]], HoldComplete[FrobeniusSolve[{2, 3}, 0]], HoldComplete[FrobeniusSolve[{3}, 6]]
+		},
+		Function[call, Replace[call, HoldComplete[expression_] :>
+			TypeTheoryExpression[NormalForm[TypeTheoryTerm[expression, numbers]]] =!= ReleaseHold[call /. Typed[variable_Symbol, _] :> variable]
+		]]
+	],
+	{},
+	TestID -> "List-valued-number-theory-functions-compute-as-Wolfram-s"
+]
+
+(* EulerE and DivisorSum of a function with integer values, as MoebiusMu, take integer values *)
+VerificationTest[
+	{
+		Table[With[{n = n, value = EulerE[n]}, decidedValue[EulerE[n] == value]], {n, 0, 12}],
+		decidedValue[DivisorSum[12, MoebiusMu] == 0],
+		decidedValue[DivisorSum[1, MoebiusMu] == 1]
+	},
+	{ConstantArray[True, 13], True, True},
+	TestID -> "EulerE-and-integer-divisor-sums-compute-as-Wolfram-s"
+]
+
+VerificationTest[
+	Map[
+		Function[term, ToString[term, OutputForm]],
+		{
+			TypeTheoryTerm[IntegerDigits[6, 2], numbers], TypeTheoryTerm[IntegerDigits[123, 10, 5], numbers], TypeTheoryTerm[FromDigits[{1, 0, 1}, 2], numbers],
+			TypeTheoryTerm[DigitCount[1223], numbers], TypeTheoryTerm[DigitCount[5, 2], numbers], TypeTheoryTerm[DivisorSum[12, MoebiusMu], numbers],
+			TypeTheoryTerm[QuotientRemainder[-7, 3], numbers], TypeTheoryTerm[IntegerPartitions[5, 2], numbers]
+		}
+	],
+	{
+		"IntegerDigits[6, 2]", "IntegerDigits[123, 10, 5]", "FromDigits[{1, 0, 1}, 2]", "DigitCount[1223]", "DigitCount[5, 2]", "DivisorSum[12, MoebiusMu]",
+		"QuotientRemainder[-7, 3]", "IntegerPartitions[5, 2]"
+	},
+	TestID -> "List-forms-of-other-arities-show-as-the-functions"
+]
+
+(* TypeTheoryFormalize reads the functions whose values are lists where Wolfram's has a value, and elsewhere gives an
+   axiom: IntegerDigits and DigitCount of a base of at least 2, Divisors of a positive n, QuotientRemainder of a divisor
+   other than 0, FrobeniusSolve of positive coefficients and PowersRepresentations of a positive power *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[
+			{
+				paddedBinary, paddedInAnyBase, binaryDigitKinds, digitKindsInAnyBase, divisorCount, divisorCountOfAny, divisorTotalOfAny, tensSplit,
+				splitByAny, coinWays, coinWaysWithZero, squareWays, powerWays, partitionCount, primeFactorCount, eulerOfDouble
+			},
+			paddedBinary[n_Integer?NonNegative] := FromDigits[IntegerDigits[n, 2, 8]];
+			paddedInAnyBase[n_Integer?NonNegative, b_Integer?NonNegative] := FromDigits[IntegerDigits[n, b, 8]];
+			binaryDigitKinds[n_Integer?NonNegative] := Length[DigitCount[n, 2]];
+			digitKindsInAnyBase[n_Integer?NonNegative, b_Integer?NonNegative] := Length[DigitCount[n, b]];
+			divisorCount[n_Integer?Positive] := Length[Reverse[Divisors[n]]];
+			divisorCountOfAny[n_Integer?NonNegative] := Length[Reverse[Divisors[n]]];
+			divisorTotalOfAny[n_Integer?NonNegative] := DivisorSum[n, # &];
+			tensSplit[n_Integer?NonNegative] := FromDigits[QuotientRemainder[n, 10]];
+			splitByAny[n_Integer?NonNegative, m_Integer?NonNegative] := FromDigits[QuotientRemainder[n, m]];
+			coinWays[n_Integer?NonNegative] := Length[FrobeniusSolve[{2, 3}, n]];
+			coinWaysWithZero[n_Integer?NonNegative] := Length[FrobeniusSolve[{0, 3}, n]];
+			squareWays[n_Integer?NonNegative] := Length[PowersRepresentations[n, 2, 2]];
+			powerWays[n_Integer?NonNegative, p_Integer?NonNegative] := Length[PowersRepresentations[n, 2, p]];
+			partitionCount[n_Integer?NonNegative] := Length[IntegerPartitions[n]];
+			primeFactorCount[n_Integer?NonNegative] := Length[FactorInteger[n]];
+			eulerOfDouble[n_Integer?NonNegative] := EulerE[2 n];
+			{
+				formalizedValuesAgreeQ[paddedBinary, {{0}, {5}, {300}}],
+				MatchQ[Last[TypeTheoryFormalize[paddedInAnyBase, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[binaryDigitKinds, {{0}, {9}}],
+				MatchQ[Last[TypeTheoryFormalize[digitKindsInAnyBase, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[divisorCount, {{1}, {12}}],
+				MatchQ[Last[TypeTheoryFormalize[divisorCountOfAny, numbers]], _TypeTheoryAxiom],
+				MatchQ[Last[TypeTheoryFormalize[divisorTotalOfAny, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[tensSplit, {{0}, {7}, {123}}],
+				MatchQ[Last[TypeTheoryFormalize[splitByAny, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[coinWays, {{0}, {1}, {12}}],
+				MatchQ[Last[TypeTheoryFormalize[coinWaysWithZero, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[squareWays, {{0}, {25}}],
+				MatchQ[Last[TypeTheoryFormalize[powerWays, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[partitionCount, {{0}, {5}}],
+				formalizedValuesAgreeQ[primeFactorCount, {{1}, {12}}],
+				formalizedValuesAgreeQ[eulerOfDouble, {{0}, {3}}]
+			}
+		]
+	],
+	True | ConstantArray[True, 16],
+	SameTest -> MatchQ,
+	TestID -> "List-valued-functions-read-where-Wolfram-s-has-a-value"
 ]

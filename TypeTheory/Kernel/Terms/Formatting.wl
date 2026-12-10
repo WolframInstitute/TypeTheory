@@ -800,10 +800,10 @@ displayApplication[syntaxString["integerLess"], arguments_List] := syntaxHead[Le
 displayApplication[syntaxString["integerGreaterEqual"], arguments_List] := syntaxHead[GreaterEqual, arguments]
 displayApplication[syntaxString["integerGreater"], arguments_List] := syntaxHead[Greater, arguments]
 (* the second meanings of the functions of number theory, which TypeTheoryEnvironment["NumberTheory"] declares, show as
-   the functions they are: the integers' Divisible, GCD, PrimeQ, PowerMod and CoprimeQ, the polynomials Fibonacci[n, x],
-   LucasL[n, x] and BellB[n, x], the forms of other arities of PrimitiveRoot, NextPrime, NumberDigit, IntegerReverse,
-   PolygonalNumber, BitShiftLeft and BitShiftRight, and the integer roots of natural numbers as Floor[Sqrt[n]] and
-   Floor[Surd[n, k]] *)
+   the functions they are: the integers' Divisible, GCD, PrimeQ, PowerMod, CoprimeQ, DivisorSum and QuotientRemainder, the
+   polynomials Fibonacci[n, x], LucasL[n, x] and BellB[n, x], the forms of other arities of PrimitiveRoot, NextPrime,
+   NumberDigit, IntegerReverse, PolygonalNumber, BitShiftLeft, BitShiftRight, IntegerDigits, FromDigits, DigitCount and
+   IntegerPartitions, and the integer roots of natural numbers as Floor[Sqrt[n]] and Floor[Surd[n, k]] *)
 displayApplication[syntaxString["integerDivisible"], arguments_List] := syntaxHead[Divisible, arguments]
 displayApplication[syntaxString["integerGCD"], arguments_List] := syntaxHead[GCD, arguments]
 displayApplication[syntaxString["integerPrime"], arguments_List] := syntaxHead[PrimeQ, arguments]
@@ -819,6 +819,12 @@ displayApplication[syntaxString["integerReverseInBase" | "integerReversePadded"]
 displayApplication[syntaxString["polygonalNumberOfSides"], arguments_List] := syntaxHead[PolygonalNumber, arguments]
 displayApplication[syntaxString["bitShiftLeftOnce"], arguments_List] := syntaxHead[BitShiftLeft, arguments]
 displayApplication[syntaxString["bitShiftRightOnce"], arguments_List] := syntaxHead[BitShiftRight, arguments]
+displayApplication[syntaxString["integerDigitsInBase" | "integerDigitsPadded"], arguments_List] := syntaxHead[IntegerDigits, arguments]
+displayApplication[syntaxString["fromDigitsInBase"], arguments_List] := syntaxHead[FromDigits, arguments]
+displayApplication[syntaxString["digitCounts" | "digitCountsInBase"], arguments_List] := syntaxHead[DigitCount, arguments]
+displayApplication[syntaxString["integerDivisorSum"], arguments_List] := syntaxHead[DivisorSum, arguments]
+displayApplication[syntaxString["integerQuotientRemainder"], arguments_List] := syntaxHead[QuotientRemainder, arguments]
+displayApplication[syntaxString["integerPartitionsAtMost"], arguments_List] := syntaxHead[IntegerPartitions, arguments]
 displayApplication[syntaxString["integerSquareRoot"], {argument_}] := syntaxHead[Floor, {syntaxHead[Sqrt, {argument}]}]
 displayApplication[syntaxString["integerRoot"], arguments : {_, _}] := syntaxHead[Floor, {syntaxHead[Surd, arguments]}]
 displayApplication[syntaxString["integerOfNatural"], {literal : syntaxInteger[_Integer]}] := literal
