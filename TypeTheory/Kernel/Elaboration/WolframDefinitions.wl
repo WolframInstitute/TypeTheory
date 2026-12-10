@@ -428,7 +428,7 @@ $idiom = HoldPattern[
 		Apply[Times, DeleteCases[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer]] | LiouvilleLambda[_] |
 		(Equal | SameQ)[IntegerDigits[_] | IntegerDigits[_, _Integer], Reverse[IntegerDigits[_] | IntegerDigits[_, _Integer]]] |
 		(Equal | SameQ)[Reverse[IntegerDigits[_] | IntegerDigits[_, _Integer]], IntegerDigits[_] | IntegerDigits[_, _Integer]] |
-		Total[Power[IntegerDigits[_] | IntegerDigits[_, _Integer], _]] | Count[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] | DigitCount[_, _Integer, _Integer] |
+		Total[Power[IntegerDigits[_] | IntegerDigits[_, _Integer], _]] | Count[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] | DigitCount[___] |
 		FromDigits[Reverse[IntegerDigits[_]]] | FromDigits[Reverse[IntegerDigits[_, _Integer]], _Integer] |
 		FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer]] | FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] |
 		(IntegerReverse | IntegerLength | IntegerExponent)[_] | (IntegerReverse | IntegerLength | IntegerExponent)[_, _Integer] | IntegerExponent[_, _] |

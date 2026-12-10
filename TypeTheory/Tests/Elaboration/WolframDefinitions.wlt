@@ -1448,10 +1448,10 @@ VerificationTest[
 (* the number of the digits that are a digit d, DigitCount[n, b, d] and Count[IntegerDigits[n, b], d], 1 of d = 0 at 0,
    and the sum of the k-th powers of the digits, Total[IntegerDigits[n, b]^k], read as loops too: the binary weight,
    the zeros, the binary zeros, the sum of the squares of the digits, the Thue-Morse sequence, the sum of the cubes of
-   the ternary digits and the evil numbers compute as Wolfram does. DigitCount of a digit no base has, and the digits of
-   an integer not known natural, stay *)
+   the ternary digits and the evil numbers compute as Wolfram does. DigitCount of a digit no base has or of a base not
+   known, and the digits of an integer not known natural, stay *)
 VerificationTest[
-	Block[{binaryOnes, zeroDigits, binaryZeros, digitSquares, thueMorseTerm, ternaryCubes, evilNumberQ, outOfRangeDigit, integerSquares, numbers = TypeTheoryEnvironment["NumberTheory"]},
+	Block[{binaryOnes, zeroDigits, binaryZeros, digitSquares, thueMorseTerm, ternaryCubes, evilNumberQ, outOfRangeDigit, anyBaseOnes, integerSquares, numbers = TypeTheoryEnvironment["NumberTheory"]},
 		binaryOnes[n_Integer?NonNegative] := DigitCount[n, 2, 1];
 		zeroDigits[n_Integer?NonNegative] := Count[IntegerDigits[n], 0];
 		binaryZeros[n_Integer?NonNegative] := DigitCount[n, 2, 0];
@@ -1460,6 +1460,7 @@ VerificationTest[
 		ternaryCubes[n_Integer?NonNegative] := Total[IntegerDigits[n, 3]^3];
 		evilNumberQ[n_Integer?NonNegative] := EvenQ[DigitCount[n, 2, 1]];
 		outOfRangeDigit[n_Integer?NonNegative] := DigitCount[n, 10, 12];
+		anyBaseOnes[n_Integer?NonNegative, b_Integer?NonNegative] := DigitCount[n, b, 1];
 		integerSquares[x_Integer] := Total[IntegerDigits[x]^2];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
@@ -1478,13 +1479,13 @@ VerificationTest[
 								]]]
 							]
 						],
-						Map[Function[symbol, MatchQ[Last[TypeTheoryFormalize[symbol, numbers]], _TypeTheoryAxiom]], {outOfRangeDigit, integerSquares}]
+						Map[Function[symbol, MatchQ[Last[TypeTheoryFormalize[symbol, numbers]], _TypeTheoryAxiom]], {outOfRangeDigit, anyBaseOnes, integerSquares}]
 					}
 				]
 			]
 		]
 	],
-	True | {ConstantArray[True, 7], True, {True, True}},
+	True | {ConstantArray[True, 7], True, {True, True, True}},
 	SameTest -> MatchQ,
 	TestID -> "The-number-of-a-digit-and-the-sum-of-powers-of-the-digits-read-as-loops"
 ]
