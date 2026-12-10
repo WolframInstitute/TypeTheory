@@ -1592,3 +1592,19 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Rational-valued-functions-read-where-Wolfram-s-is-a-rational"
 ]
+
+(* the rounding of rationals, each Wolfram's at every rational: Floor lifted from the integers' quotient of a pair,
+   Ceiling, IntegerPart toward 0, FractionalPart, and Round to the nearest integer, a half to the even one; a claim
+   Wolfram's value refutes is decided false *)
+VerificationTest[
+	{
+		Select[
+			Tuples[{{Floor, Ceiling, IntegerPart, FractionalPart, Round}, {-7/3, -5/2, -3/2, -1/2, -1/3, 0, 1/3, 1/2, 3/2, 5/2, 7/3, 7/2, 4, -4, 22/7}}],
+			Apply[Function[{function, rational}, With[{value = function[rational]}, decidedValue[function[Typed[rational, Rationals]] == value] =!= True]]]
+		],
+		Map[Function[claim, decidedValue[claim]], {Round[Typed[5/2, Rationals]] == 3, Round[Typed[3/2, Rationals]] == 1, Floor[Typed[-1/2, Rationals]] == 0}],
+		TypeTheoryExpression[NormalForm[TypeTheoryTerm[{Floor[-7/3], Round[5/2], Ceiling[1/3]}, numbers]]]
+	},
+	{{}, {False, False, False}, {-3, 2, 1}},
+	TestID -> "Rounding-of-rationals-is-Wolfram-s"
+]

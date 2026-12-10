@@ -2870,5 +2870,98 @@ $numberTheoryDeclarations = {
 			Map[Function[{Typed[coefficient, Rationals]}, -coefficient], NumberDecompose["integerAbsoluteNatural"[x], units]]
 		]],
 		Integers -> {NonNegativeIntegers} -> {Rationals}
+	]],
+
+	(* Rounding a rational. Floor of the class of (a, b), the rational a/(b + 1), is the integers' Quotient[a, b + 1],
+	   lifted from pairs: a quotient keeps its value where the dividend and the divisor are multiplied by a positive
+	   number, among the natural numbers by the uniqueness of the quotient, of t (j + 1) by (s + 1) (j + 1) and of
+	   t (j + 1) + j for a negative dividend, and so among the integers by their cases; related pairs, a (d + 1) ==
+	   c (b + 1), then give Quotient[a (d + 1), (b + 1) (d + 1)] and Quotient[c (b + 1), (d + 1) (b + 1)], the same.
+	   Ceiling[x] is -Floor[-x], IntegerPart[x] rounds toward 0, FractionalPart[x] is x - IntegerPart[x], and Round[x]
+	   is the nearest integer, a half to the even one; each Wolfram's at every rational *)
+	numberTheoryTheorem["quotientCancellation",
+		ForAll[{Typed[t, NonNegativeIntegers], Typed[s, NonNegativeIntegers], Typed[j, NonNegativeIntegers]}, Quotient[t (j + 1), (s + 1) (j + 1)] == Quotient[t, s + 1]],
+		{
+			"Introduce"[t, s, j],
+			"Have"[positive, 1 <= s + 1], "LinearArithmetic",
+			"Have"[identity, t == (s + 1) Quotient[t, s + 1] + Mod[t, s + 1]], "Exact"["divisionIdentity"[t, s + 1]],
+			"Have"[bound, Mod[t, s + 1] < s + 1], "Exact"["remainderLess"[t, s + 1, positive]],
+			"Have"[below, Mod[t, s + 1] + 1 <= s + 1], "LinearArithmetic",
+			"Have"[nonnegative, 0 <= j], "LinearArithmetic",
+			"Have"[hr, Mod[t, s + 1] (j + 1) < (s + 1) (j + 1)], "NonlinearArithmetic",
+			"Have"[hn, t (j + 1) == (s + 1) (j + 1) Quotient[t, s + 1] + Mod[t, s + 1] (j + 1)], "NonlinearArithmetic",
+			"Exact"["quotientUnique"[t (j + 1), (s + 1) (j + 1), Quotient[t, s + 1], Mod[t, s + 1] (j + 1), hr, hn]]
+		}
+	],
+	numberTheoryTheorem["quotientCancellationShifted",
+		ForAll[{Typed[t, NonNegativeIntegers], Typed[s, NonNegativeIntegers], Typed[j, NonNegativeIntegers]}, Quotient[t (j + 1) + j, (s + 1) (j + 1)] == Quotient[t, s + 1]],
+		{
+			"Introduce"[t, s, j],
+			"Have"[positive, 1 <= s + 1], "LinearArithmetic",
+			"Have"[identity, t == (s + 1) Quotient[t, s + 1] + Mod[t, s + 1]], "Exact"["divisionIdentity"[t, s + 1]],
+			"Have"[bound, Mod[t, s + 1] < s + 1], "Exact"["remainderLess"[t, s + 1, positive]],
+			"Have"[below, Mod[t, s + 1] + 1 <= s + 1], "LinearArithmetic",
+			"Have"[nonnegative, 0 <= j], "LinearArithmetic",
+			"Have"[hr, Mod[t, s + 1] (j + 1) + j < (s + 1) (j + 1)], "NonlinearArithmetic",
+			"Have"[hn, t (j + 1) + j == (s + 1) (j + 1) Quotient[t, s + 1] + (Mod[t, s + 1] (j + 1) + j)], "NonlinearArithmetic",
+			"Exact"["quotientUnique"[t (j + 1) + j, (s + 1) (j + 1), Quotient[t, s + 1], Mod[t, s + 1] (j + 1) + j, hr, hn]]
+		}
+	],
+	numberTheoryTheorem["integerQuotientCancellation",
+		ForAll[{Typed[x, Integers], Typed[s, NonNegativeIntegers], Typed[j, NonNegativeIntegers]},
+			"integerQuotient"[x "integerOfNatural"[j + 1], "integerOfNatural"[(s + 1) (j + 1)]] == "integerQuotient"[x, "integerOfNatural"[s + 1]]
+		],
+		{
+			"Introduce"[x, s, j],
+			"Have"[divisor, (s + 1) (j + 1) == (s j + s + j) + 1], "NonlinearArithmetic",
+			"Rewrite"[divisor],
+			"Cases"["integerCases"[x]],
+			"Introduce"[w], "Cases"[w], "Introduce"[t, e], "Rewrite"[e],
+			"Rewrite"["integerOfNaturalMultiplication"[t, j + 1], "RightToLeft"],
+			"Rewrite"["integerQuotientOfNatural"[t (j + 1), s j + s + j]],
+			"Rewrite"["integerQuotientOfNatural"[t, s]],
+			"Rewrite"[divisor, "RightToLeft"],
+			"Rewrite"["quotientCancellation"[t, s, j]],
+			"Introduce"[w], "Cases"[w], "Introduce"[t, e], "Rewrite"[e],
+			"Have"[naturalProduct, (t + 1) (j + 1) == (t (j + 1) + j) + 1], "NonlinearArithmetic",
+			"Have"[product, "integerNegation"["integerOfNatural"[t + 1]] "integerOfNatural"[j + 1] == "integerNegation"["integerOfNatural"[(t + 1) (j + 1)]]],
+			"Rewrite"["integerOfNaturalMultiplication"[t + 1, j + 1]], "Ring",
+			"Rewrite"[product], "Rewrite"[naturalProduct],
+			"Rewrite"["integerQuotientOfNegative"[t (j + 1) + j, s j + s + j]],
+			"Rewrite"["integerQuotientOfNegative"[t, s]],
+			"Rewrite"[divisor, "RightToLeft"],
+			"Rewrite"["quotientCancellationShifted"[t, s, j]]
+		}
+	],
+	numberTheoryTheorem["rationalFloorRespects",
+		ForAll[{Typed[p, CartesianProductType[Integers, NonNegativeIntegers]], Typed[q, CartesianProductType[Integers, NonNegativeIntegers]]},
+			Implies["rationalRelation"[p, q], "integerQuotient"[p[[1]], "integerOfNatural"[p[[2]] + 1]] == "integerQuotient"[q[[1]], "integerOfNatural"[q[[2]] + 1]]]
+		],
+		{
+			"Introduce"[p, q, e],
+			"Have"[cross, p[[1]] "integerOfNatural"[q[[2]] + 1] == q[[1]] "integerOfNatural"[p[[2]] + 1]], "Exact"[e],
+			"Have"[commute, (q[[2]] + 1) (p[[2]] + 1) == (p[[2]] + 1) (q[[2]] + 1)], "NonlinearArithmetic",
+			"Rewrite"["integerQuotientCancellation"[p[[1]], p[[2]], q[[2]]], "RightToLeft"],
+			"Rewrite"["integerQuotientCancellation"[q[[1]], q[[2]], p[[2]]], "RightToLeft"],
+			"Rewrite"[cross],
+			"Rewrite"[commute]
+		}
+	],
+	TypeTheoryDefinition[Floor, Typed[
+		Function[{Typed[x, Rationals]}, QuotientLift[
+			Function[{Typed[p, CartesianProductType[Integers, NonNegativeIntegers]]}, "integerQuotient"[p[[1]], "integerOfNatural"[p[[2]] + 1]]],
+			"rationalFloorRespects",
+			x
+		]],
+		Rationals -> Integers
+	]],
+	TypeTheoryDefinition[Ceiling, Typed[Function[{Typed[x, Rationals]}, -Floor[-x]], Rationals -> Integers]],
+	TypeTheoryDefinition[IntegerPart, Typed[Function[{Typed[x, Rationals]}, If[x < Typed[0, Rationals], Ceiling[x], Floor[x]]], Rationals -> Integers]],
+	TypeTheoryDefinition[FractionalPart, Typed[Function[{Typed[x, Rationals]}, x - Typed[IntegerPart[x], Rationals]], Rationals -> Rationals]],
+	TypeTheoryDefinition[Round, Typed[
+		Function[{Typed[x, Rationals]}, With[{below = Floor[x]}, With[{excess = x - Typed[below, Rationals]},
+			If[excess < Typed[1/2, Rationals], below, If[Typed[1/2, Rationals] < excess, below + 1, If[Mod[below, 2] == 0, below, below + 1]]]
+		]]],
+		Rationals -> Integers
 	]]
 }
