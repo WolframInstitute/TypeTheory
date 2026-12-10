@@ -28,7 +28,7 @@ SetTypeTheoryEnvironment["NumberTheory"]
 Information[$TypeTheoryEnvironment, "Kinds"]
 ```
 
-<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 219, "Quotient" -> 4, "Theorem" -> 206, "Axiom" -> 4|> -->
+<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 275, "Quotient" -> 4, "Theorem" -> 206, "Axiom" -> 4|> -->
 
 Its axioms are identical to those of `"Integers"`; the number-theory library adds no axiom of its own:
 
@@ -148,13 +148,21 @@ NormalForm[TypeTheoryTerm[{Decide[RamanujanTau[2] == -24], Decide[RudinShapiro[1
 
 <!-- => {true, true} -->
 
-Functions whose values are lists give lists of natural numbers: the decimal digits of $1230$, the divisors of $12$, and the factorization $360 = 2^3 \cdot 3^2 \cdot 5$ as pairs of a prime and its exponent:
+Functions whose values are lists give lists of natural numbers: the decimal digits of $1230$ and the divisors of $12$:
 
 ```wl
-NormalForm[TypeTheoryTerm[{IntegerDigits[1230], Divisors[12], FactorInteger[360]}]]
+NormalForm[TypeTheoryTerm[{IntegerDigits[1230], Divisors[12]}]]
 ```
 
-<!-- => {{1, 2, 3, 0}, {1, 2, 3, 4, 6, 12}, {{2, 3}, {3, 2}, {5, 1}}} -->
+<!-- => {{1, 2, 3, 0}, {1, 2, 3, 4, 6, 12}} -->
+
+[FactorInteger]() gives the factorization $360 = 2^3 \cdot 3^2 \cdot 5$ as pairs of a prime and its exponent, a list of lists:
+
+```wl
+NormalForm[TypeTheoryTerm[FactorInteger[360]]]
+```
+
+<!-- => {{2, 3}, {3, 2}, {5, 1}} -->
 
 They come in Wolfram's order: the partitions of $5$ into at most two parts, the ways to write $25$ as a sum of two squares, $0^2 + 5^2$ and $3^2 + 4^2$, and the ways to make $12$ from $2$s and $3$s:
 
