@@ -20,7 +20,7 @@ Make `"NumberTheory"` the default environment with [SetTypeTheoryEnvironment](),
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 533 constants -->
+<!-- => TypeTheoryEnvironment summary box: 563 constants -->
 
 [Information]() summarizes the declarations by kind:
 
@@ -38,14 +38,15 @@ Information[$TypeTheoryEnvironment, "Axioms"] === Information[TypeTheoryEnvironm
 
 <!-- => True -->
 
-The library spans five families of functions, each defined from first principles over [Naturals]() and [Integers]():
+The library spans six families of functions, each defined from first principles over [Naturals]() and [Integers]():
 
 | Family | Symbols and constants |
 | --- | --- |
-| Divisibility and primes | [Divisible](), [EvenQ](), [OddQ](), [PrimeQ](), [CompositeQ](), [SquareFreeQ](), [PrimePowerQ](), [Prime](), [NextPrime]() |
-| GCD, Bézout and modular arithmetic | [GCD](), [ExtendedGCD](), [LCM](), [CoprimeQ](), [PowerMod](), [MultiplicativeOrder](), [ModularInverse](), [ChineseRemainder]() |
-| Arithmetic and digit functions | [DivisorSigma](), [EulerPhi](), [PrimePi](), [PrimeNu](), [PrimeOmega](), [MoebiusMu](), [CarmichaelLambda](), [LiouvilleLambda](), [IntegerExponent](), [IntegerLength](), [DigitCount]() |
-| Combinatorics and sequences | [Binomial](), [Factorial](), [Factorial2](), [CatalanNumber](), [Subfactorial](), [PartitionsP](), [PartitionsQ](), [StirlingS1](), [StirlingS2](), [BellB](), [Fibonacci](), [LucasL]() |
+| Divisibility and primes | [Divisible](), [EvenQ](), [OddQ](), [PrimeQ](), [CompositeQ](), [SquareFreeQ](), [PrimePowerQ](), [MersennePrimeExponentQ](), [Prime](), [NextPrime]() |
+| GCD, Bézout and modular arithmetic | [GCD](), [ExtendedGCD](), [LCM](), [CoprimeQ](), [PowerMod](), [MultiplicativeOrder](), [ModularInverse](), [PrimitiveRoot](), [ChineseRemainder]() |
+| Arithmetic and digit functions | [DivisorSigma](), [EulerPhi](), [PrimePi](), [PrimeNu](), [PrimeOmega](), [MoebiusMu](), [CarmichaelLambda](), [LiouvilleLambda](), [RamanujanTau](), [IntegerExponent](), [IntegerLength](), [DigitCount](), [NumberDigit](), [IntegerReverse]() |
+| Combinatorics and sequences | [Binomial](), [Factorial](), [Factorial2](), [CatalanNumber](), [Subfactorial](), [PartitionsP](), [PartitionsQ](), [StirlingS1](), [StirlingS2](), [BellB](), [Fibonacci](), [LucasL](), [PolygonalNumber](), [ThueMorse](), [RudinShapiro]() |
+| Bitwise operations | [BitLength](), [BitAnd](), [BitOr](), [BitXor](), [BitNot](), [BitShiftLeft](), [BitShiftRight](), [BitGet](), [BitSet](), [BitClear]() |
 | Quadratic characters and squares | [JacobiSymbol](), [KroneckerSymbol](), [SquaresR]() |
 
 Look at a few definitions and types directly in the environment. Divisibility on natural numbers is zero remainder:
@@ -122,6 +123,30 @@ NormalForm[TypeTheoryTerm[{ChineseRemainder[{2, 4}, {4, 6}], ChineseRemainder[{2
 
 <!-- => {10, 0} -->
 
+[PrimitiveRoot]() makes Wolfram's choice of a generator of the units: $3$ modulo $7$, and modulo $50$ the root $2$ modulo $25$ made odd, $27$. With a second argument it gives the least root from that number on, $3$ modulo $50$:
+
+```wl
+NormalForm[TypeTheoryTerm[{PrimitiveRoot[7], PrimitiveRoot[50], PrimitiveRoot[50, 1]}]]
+```
+
+<!-- => {3, 27, 3} -->
+
+Sequences that Wolfram computes from digits are definitions too. The binary digits of $11$, $1011$, hold three $1$s, so [ThueMorse]() is $1$ there; [IntegerReverse]() turns the binary digits of $6$, $110$, into $011$; and [BitShiftLeft]() by $3$ multiplies by $2^3$:
+
+```wl
+NormalForm[TypeTheoryTerm[{ThueMorse[11], IntegerReverse[6, 2], BitShiftLeft[5, 3]}]]
+```
+
+<!-- => {1, 3, 40} -->
+
+[RamanujanTau]() and [RudinShapiro]() take integer values. [RamanujanTau]() is computed from its expression in divisor sums, and $\tau(2) = -24$; the binary digits of $11$ hold one pair $11$, so [RudinShapiro]() is $-1$ there:
+
+```wl
+NormalForm[TypeTheoryTerm[{Decide[RamanujanTau[2] == -24], Decide[RudinShapiro[11] == -1]}]]
+```
+
+<!-- => {true, true} -->
+
 Closed propositions built from decidable predicates and integer equations are proved in a single `"Decide"` step. Here the kernel verifies that [ExtendedGCD]() on $240$ and $46$ returns $\gcd(240, 46) = 2$ with Bézout coefficients $-9$ and $47$ ($240 \cdot (-9) + 46 \cdot 47 = 2$):
 
 ```wl
@@ -165,7 +190,7 @@ twoSquaresTest[n_Integer?NonNegative] := SquaresR[2, n] > 0
 SetTypeTheoryEnvironment[TypeTheoryFormalize[twoSquaresTest]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 534 constants -->
+<!-- => TypeTheoryEnvironment summary box: 564 constants -->
 
 Inspect the checked definition:
 
@@ -185,7 +210,7 @@ primorialProduct[n_Integer?NonNegative] := Times @@ Prime[Range[PrimePi[n]]]
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primorialProduct]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 535 constants -->
+<!-- => TypeTheoryEnvironment summary box: 565 constants -->
 
 Evaluate $11\# = 2 \cdot 3 \cdot 5 \cdot 7 \cdot 11 = 2310$ inside the kernel:
 
@@ -209,7 +234,7 @@ By default [TypeTheoryFormalize]() reads the longest arity when shorter rules fo
 SetTypeTheoryEnvironment[TypeTheoryFormalize[digitalRootBase]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 536 constants -->
+<!-- => TypeTheoryEnvironment summary box: 566 constants -->
 
 ```wl
 TypeTheoryType[digitalRootBase]
@@ -228,7 +253,7 @@ primitiveRootCheck[___] := False
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primitiveRootCheck]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 537 constants -->
+<!-- => TypeTheoryEnvironment summary box: 567 constants -->
 
 Check that $3$ is a primitive root modulo $7$ while $2$ is not:
 

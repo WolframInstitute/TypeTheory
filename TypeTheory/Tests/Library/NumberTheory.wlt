@@ -1,7 +1,7 @@
 (* ::Package:: *)
 
 (* Tests for Library/NumberTheory.wl: the meanings of Divisible, EvenQ, OddQ, PrimeQ, PowerMod, Binomial, Factorial, GCD,
-   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, MultiplicativeOrder, ModularInverse, ChineseRemainder, LiouvilleLambda, DigitCount, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, the integer square root and the Fibonacci and Lucas polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
+   LCM, DivisorSigma, EulerPhi, PrimePi, Fibonacci, LucasL, MultiplicativeOrder, ModularInverse, ChineseRemainder, LiouvilleLambda, DigitCount, PrimeNu, PrimeOmega, SquareFreeQ, PrimePowerQ, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda, IntegerExponent and IntegerLength, CoprimeQ, MersennePrimeExponentQ, PrimitiveRoot, NumberDigit, IntegerReverse, PolygonalNumber, RamanujanTau, BitNot, BitShiftLeft, BitShiftRight, BitGet, BitSet, BitClear, ThueMorse, RudinShapiro, the integer square root and the Fibonacci, Lucas and Bell polynomials, the decisions of statements over a range, no axiom of their own, their closed instances decided as the Wolfram Language computes them, a forged proof still rejected, and the
    functions PureMath writes with them read as definitions. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -1298,4 +1298,105 @@ VerificationTest[
 	},
 	{True, False, True, False, True, False, True, False, True, True},
 	TestID -> "Statements-over-a-range-of-integers-and-far-ranges-are-decided-by-the-width"
+]
+
+(* more functions of number theory by their Wolfram Language names, each Wolfram's wherever Wolfram's has a value:
+   CoprimeQ of natural numbers and of integers, MersennePrimeExponentQ, PrimitiveRoot[n] and PrimitiveRoot[n, k],
+   NumberDigit, IntegerReverse in its three forms, PolygonalNumber in its two, RamanujanTau, BitNot, BitShiftLeft and
+   BitShiftRight in their two forms, BitGet, BitSet, BitClear, ThueMorse, RudinShapiro, NextPrime[n, k] and BellB[n, x];
+   PrimitiveRoot is 0 where Wolfram's stays unevaluated *)
+VerificationTest[
+	Select[
+		{
+			HoldComplete[CoprimeQ[0, 1]], HoldComplete[CoprimeQ[0, 0]], HoldComplete[CoprimeQ[1, 1]], HoldComplete[CoprimeQ[6, 35]],
+			HoldComplete[CoprimeQ[6, 15]], HoldComplete[CoprimeQ[-3, 6]], HoldComplete[CoprimeQ[-3, 4]], HoldComplete[CoprimeQ[0, -1]],
+			HoldComplete[MersennePrimeExponentQ[0]], HoldComplete[MersennePrimeExponentQ[1]], HoldComplete[MersennePrimeExponentQ[2]],
+			HoldComplete[MersennePrimeExponentQ[5]], HoldComplete[MersennePrimeExponentQ[11]], HoldComplete[MersennePrimeExponentQ[13]],
+			HoldComplete[PrimitiveRoot[2]], HoldComplete[PrimitiveRoot[4]], HoldComplete[PrimitiveRoot[6]], HoldComplete[PrimitiveRoot[7]],
+			HoldComplete[PrimitiveRoot[9]], HoldComplete[PrimitiveRoot[10]], HoldComplete[PrimitiveRoot[14]], HoldComplete[PrimitiveRoot[18]],
+			HoldComplete[PrimitiveRoot[25]], HoldComplete[PrimitiveRoot[50]],
+			HoldComplete[PrimitiveRoot[50, 1]], HoldComplete[PrimitiveRoot[9, 3]], HoldComplete[PrimitiveRoot[25, 4]], HoldComplete[PrimitiveRoot[7, 4]],
+			HoldComplete[PrimitiveRoot[2, 1]], HoldComplete[PrimitiveRoot[4, 1]],
+			HoldComplete[NumberDigit[1234, 0]], HoldComplete[NumberDigit[1234, 2]], HoldComplete[NumberDigit[1234, 5]], HoldComplete[NumberDigit[0, 0]],
+			HoldComplete[NumberDigit[255, 3, 2]], HoldComplete[NumberDigit[255, 8, 2]],
+			HoldComplete[IntegerReverse[1230]], HoldComplete[IntegerReverse[0]], HoldComplete[IntegerReverse[6, 2]], HoldComplete[IntegerReverse[123, 10, 5]],
+			HoldComplete[IntegerReverse[123, 10, 2]],
+			HoldComplete[PolygonalNumber[0]], HoldComplete[PolygonalNumber[4]], HoldComplete[PolygonalNumber[-3]], HoldComplete[PolygonalNumber[5, 3]],
+			HoldComplete[PolygonalNumber[0, 3]], HoldComplete[PolygonalNumber[-1, 4]], HoldComplete[PolygonalNumber[3, -2]],
+			HoldComplete[RamanujanTau[0]], HoldComplete[RamanujanTau[1]], HoldComplete[RamanujanTau[2]], HoldComplete[RamanujanTau[3]],
+			HoldComplete[RamanujanTau[5]], HoldComplete[RamanujanTau[6]],
+			HoldComplete[BitNot[0]], HoldComplete[BitNot[5]], HoldComplete[BitNot[-6]],
+			HoldComplete[BitShiftLeft[5]], HoldComplete[BitShiftLeft[5, 3]], HoldComplete[BitShiftRight[5]], HoldComplete[BitShiftRight[5, 2]],
+			HoldComplete[BitShiftRight[5, 10]], HoldComplete[BitGet[5, 0]], HoldComplete[BitGet[5, 1]], HoldComplete[BitGet[5, 10]],
+			HoldComplete[BitSet[5, 1]], HoldComplete[BitSet[5, 0]], HoldComplete[BitClear[5, 0]], HoldComplete[BitClear[5, 1]],
+			HoldComplete[ThueMorse[0]], HoldComplete[ThueMorse[7]], HoldComplete[ThueMorse[11]], HoldComplete[ThueMorse[16]],
+			HoldComplete[RudinShapiro[0]], HoldComplete[RudinShapiro[3]], HoldComplete[RudinShapiro[7]], HoldComplete[RudinShapiro[11]],
+			HoldComplete[RudinShapiro[14]], HoldComplete[RudinShapiro[15]],
+			HoldComplete[NextPrime[10, 1]], HoldComplete[NextPrime[10, 2]], HoldComplete[NextPrime[0, 1]], HoldComplete[NextPrime[1, 3]],
+			HoldComplete[BellB[3, 2]], HoldComplete[BellB[4, 1]], HoldComplete[BellB[0, 0]], HoldComplete[BellB[3, 0]]
+		},
+		Function[call, Replace[call, HoldComplete[expression_] :> With[{value = ReleaseHold[call]},
+			If[BooleanQ[value], decidedValue[expression] =!= value, decidedValue[expression == value] =!= True]
+		]]]
+	],
+	{},
+	TestID -> "More-number-theory-functions-compute-as-Wolfram-s"
+]
+
+VerificationTest[
+	Map[Function[n, decidedValue[PrimitiveRoot[n] == 0]], {0, 1, 8, 12, 15}],
+	{True, True, True, True, True},
+	TestID -> "PrimitiveRoot-is-0-where-there-is-none"
+]
+
+VerificationTest[
+	Map[
+		Function[term, ToString[term, OutputForm]],
+		{
+			TypeTheoryTerm[CoprimeQ[-3, 4], numbers], TypeTheoryTerm[PrimitiveRoot[50, 1], numbers], TypeTheoryTerm[NextPrime[10, 2], numbers],
+			TypeTheoryTerm[NumberDigit[255, 3, 2], numbers], TypeTheoryTerm[IntegerReverse[6, 2], numbers], TypeTheoryTerm[IntegerReverse[123, 10, 5], numbers],
+			TypeTheoryTerm[PolygonalNumber[5, 3], numbers], TypeTheoryTerm[BitShiftLeft[5], numbers], TypeTheoryTerm[BitShiftRight[5], numbers],
+			TypeTheoryTerm[BellB[3, 2], numbers]
+		}
+	],
+	{
+		"CoprimeQ[-3, 4]", "PrimitiveRoot[50, 1]", "NextPrime[10, 2]", "NumberDigit[255, 3, 2]", "IntegerReverse[6, 2]", "IntegerReverse[123, 10, 5]",
+		"PolygonalNumber[5, 3]", "BitShiftLeft[5]", "BitShiftRight[5]", "BellB[3, 2]"
+	},
+	TestID -> "Forms-of-other-arities-show-as-the-functions"
+]
+
+(* TypeTheoryFormalize reads the new functions where Wolfram's has a value: PrimitiveRoot of a literal, NextPrime[n, k] of
+   a positive k, IntegerReverse and NumberDigit of a base of at least 2; elsewhere it gives an axiom *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{rootOfFifty, rootOfAny, primeAfter, primeAfterAny, binaryReverse, reverseInAnyBase, coprimeCount, tauSum, thueMorseSum, rudinShapiroSum},
+			rootOfFifty[n_Integer?NonNegative] := n + PrimitiveRoot[50];
+			rootOfAny[n_Integer?Positive] := PrimitiveRoot[n];
+			primeAfter[n_Integer?NonNegative] := NextPrime[n, 2];
+			primeAfterAny[n_Integer?NonNegative, k_Integer?NonNegative] := NextPrime[n, k];
+			binaryReverse[n_Integer?NonNegative] := IntegerReverse[n, 2];
+			reverseInAnyBase[n_Integer?NonNegative, b_Integer?NonNegative] := IntegerReverse[n, b];
+			coprimeCount[n_Integer?Positive] := Count[Range[n], k_ /; CoprimeQ[k, n]];
+			tauSum[n_Integer?NonNegative] := Sum[RamanujanTau[k], {k, 1, n}];
+			thueMorseSum[n_Integer?NonNegative] := Sum[ThueMorse[k], {k, 0, n}];
+			rudinShapiroSum[n_Integer?NonNegative] := Sum[RudinShapiro[k], {k, 0, n}];
+			{
+				formalizedValuesAgreeQ[rootOfFifty, {{0}, {3}}],
+				MatchQ[Last[TypeTheoryFormalize[rootOfAny, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[primeAfter, {{0}, {10}, {13}}],
+				MatchQ[Last[TypeTheoryFormalize[primeAfterAny, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[binaryReverse, {{0}, {6}, {13}}],
+				MatchQ[Last[TypeTheoryFormalize[reverseInAnyBase, numbers]], _TypeTheoryAxiom],
+				formalizedValuesAgreeQ[coprimeCount, {{1}, {6}, {10}}],
+				formalizedValuesAgreeQ[tauSum, {{0}, {1}, {3}}],
+				formalizedValuesAgreeQ[thueMorseSum, {{0}, {5}, {12}}],
+				formalizedValuesAgreeQ[rudinShapiroSum, {{0}, {5}, {12}}]
+			}
+		]
+	],
+	True | ConstantArray[True, 10],
+	SameTest -> MatchQ,
+	TestID -> "More-number-theory-functions-read-where-Wolfram-s-has-a-value"
 ]

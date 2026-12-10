@@ -432,6 +432,7 @@ $idiom = HoldPattern[
 		FromDigits[Reverse[IntegerDigits[_]]] | FromDigits[Reverse[IntegerDigits[_, _Integer]], _Integer] |
 		FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer]] | FromDigits[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer] |
 		(IntegerReverse | IntegerLength | IntegerExponent)[_] | (IntegerReverse | IntegerLength | IntegerExponent)[_, _Integer] | IntegerExponent[_, _] |
+		IntegerReverse[_, _] | IntegerReverse[_, _, _] | NumberDigit[_, _, _] | PrimitiveRoot[___] | NextPrime[_, _] |
 		Floor[Sqrt[_] | Power[_, _]] | Floor[Log[_Integer, _] | Log2[_] | Log10[_]] | Multinomial[___] | BitShiftRight[_] | (BitShiftRight | BitShiftLeft)[_, _] |
 		IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] | MemberQ[{__Integer}, _] | (Min | Max)[_, __] |
 		(Sum | Product | Table)[_, _List, __List] | (AllTrue | AnyTrue | NoneTrue)[_Range, Function[_]] |
@@ -505,6 +506,27 @@ idiomRewritten[held : HoldComplete[IntegerExponent[number_, base_]], _] /;
 	MemberQ[$countingConstants, HoldComplete[IntegerExponent]] && atLeastTwoQ[HoldComplete[base]] && positiveExpressionQ[HoldComplete[number]] := held
 idiomRewritten[HoldComplete[IntegerExponent[arguments___]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerExponent]] :=
 	HoldComplete[Inactive[IntegerExponent][arguments]]
+(* PrimitiveRoot[n] and PrimitiveRoot[n, k] of literals where Wolfram's has a value, as the library's, and elsewhere given
+   the compiler inactive, and not read, since Wolfram's stays unevaluated where n has no primitive root, or none from
+   k, or at k = 0, where the library's is 0; the k-th prime above n, NextPrime[n, k], of a k known positive as the
+   library's, and else not read, since at k = 0 Wolfram's stays unevaluated where the library's is n *)
+idiomRewritten[held : HoldComplete[PrimitiveRoot[arguments__Integer]], _] /;
+	MemberQ[$countingConstants, HoldComplete[PrimitiveRoot]] && IntegerQ[Quiet[PrimitiveRoot[arguments]]] := held
+idiomRewritten[HoldComplete[PrimitiveRoot[arguments___]], _] /; MemberQ[$countingConstants, HoldComplete[PrimitiveRoot]] :=
+	HoldComplete[Inactive[PrimitiveRoot][arguments]]
+idiomRewritten[held : HoldComplete[NextPrime[_, count_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[NextPrime]] && positiveExpressionQ[HoldComplete[count]] := held
+idiomRewritten[HoldComplete[NextPrime[number_, count_]], _] /; MemberQ[$countingConstants, HoldComplete[NextPrime]] :=
+	HoldComplete[Inactive[NextPrime][number, count]]
+(* IntegerReverse[n, b], IntegerReverse[n, b, length] and NumberDigit[n, k, b] of a base b not known at least 2, where
+   Wolfram's stays unevaluated and the library's computes a value, given the compiler inactive, and not read; of a base
+   known at least 2 the idioms of digits or the library's constants read them *)
+idiomRewritten[HoldComplete[IntegerReverse[number_, base_, rest___]], _] /;
+	MemberQ[$countingConstants, HoldComplete[IntegerReverse]] && ! atLeastTwoQ[HoldComplete[base]] :=
+	HoldComplete[Inactive[IntegerReverse][number, base, rest]]
+idiomRewritten[HoldComplete[NumberDigit[number_, place_, base_]], _] /;
+	MemberQ[$countingConstants, HoldComplete[NumberDigit]] && ! atLeastTwoQ[HoldComplete[base]] :=
+	HoldComplete[Inactive[NumberDigit][number, place, base]]
 (* the number of digits of a natural e in a base b known at least 2, IntegerLength[e, b], and IntegerLength[e] of b = 10,
    as the library's IntegerLength where the environment declares it, 0 at 0 as Wolfram's, so that one constant stands
    for the function and the body of a loop may call it, as the sum of the digits to the power of their number does;
@@ -2059,7 +2081,8 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 		$formalizing = Append[$formalizing, held], $squareRootConstant = constantDeclaredQ[environment, HoldComplete["integerSquareRoot"]],
 		$countingConstants = Select[HoldComplete /@ Unevaluated[{
 			PrimePi, EulerPhi, DivisorSigma, CatalanNumber, PrimeNu, IntegerExponent, IntegerLength,
-			"fibonacciPolynomial", "lucasPolynomial", LiouvilleLambda, "integerRoot", DigitCount
+			"fibonacciPolynomial", "lucasPolynomial", LiouvilleLambda, "integerRoot", DigitCount, PrimitiveRoot, NextPrime, IntegerReverse,
+			NumberDigit
 		}], Function[name, constantDeclaredQ[environment, name]]]
 	},
 	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},
@@ -4868,7 +4891,8 @@ interpretedSubstitutions[bindings_List, locals_] := Map[
 (* whether a held term is a natural number: its variables, the iterator aside, binders of natural numbers, elements of
    binders of a subtype of them, as n〚"n"〛 of n_Integer?Positive, or a recursion's predecessor, and no subtraction,
    division or negative number in it, the integers' subtraction that a difference may read as among them, nor a function
-   whose values are integers below 0 too, as MoebiusMu, so that a sum of MoebiusMu[k] is a sum of integers *)
+   whose values are integers below 0 too, as MoebiusMu, StirlingS1, RamanujanTau or RudinShapiro, so that a sum of
+   MoebiusMu[k] is a sum of integers *)
 naturalTermQ[held_HoldComplete, HoldComplete[iterator_]] := With[
 	{
 		elementsTaken = ReplaceAll[held, HoldPattern[Part[symbol_Symbol, _String]] /; naturalSubtypeBinderQ[HoldComplete[symbol]] :> 0],
@@ -4876,7 +4900,11 @@ naturalTermQ[held_HoldComplete, HoldComplete[iterator_]] := With[
 		naturalBound = Cases[held, Typed[symbol_Symbol, NonNegativeIntegers] :> HoldComplete[symbol], {0, Infinity}]
 	},
 	And[
-		FreeQ[elementsTaken, Subtract | Minus | Divide | "integerSubtraction" | MoebiusMu | LiouvilleLambda | JacobiSymbol | KroneckerSymbol | _Rational | _Real | _Integer?Negative],
+		FreeQ[
+			elementsTaken,
+			Subtract | Minus | Divide | "integerSubtraction" | MoebiusMu | LiouvilleLambda | JacobiSymbol | KroneckerSymbol | StirlingS1 | RamanujanTau |
+				RudinShapiro | PolygonalNumber | BitNot | _Rational | _Real | _Integer?Negative
+		],
 		AllTrue[
 			Cases[elementsTaken, symbol_Symbol /; ! systemSymbolQ[symbol] :> HoldComplete[symbol], {1, Infinity}, Heads -> False],
 			Function[variable, Or[

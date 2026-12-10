@@ -1795,6 +1795,16 @@ $overloadedNames = <|
 	(* the sequences and, with a second argument, the polynomials, Fibonacci[n, x] and LucasL[n, x] *)
 	HoldComplete[Fibonacci] -> {HoldComplete[Fibonacci], HoldComplete["fibonacciPolynomial"]},
 	HoldComplete[LucasL] -> {HoldComplete[LucasL], HoldComplete["lucasPolynomial"]},
+	(* the forms of other arities, or of integers, of more functions of number theory *)
+	HoldComplete[BellB] -> {HoldComplete[BellB], HoldComplete["bellPolynomial"]},
+	HoldComplete[CoprimeQ] -> {HoldComplete[CoprimeQ], HoldComplete["integerCoprime"]},
+	HoldComplete[PrimitiveRoot] -> {HoldComplete[PrimitiveRoot], HoldComplete["primitiveRootFrom"]},
+	HoldComplete[NextPrime] -> {HoldComplete[NextPrime], HoldComplete["nextPrimeByCount"]},
+	HoldComplete[NumberDigit] -> {HoldComplete[NumberDigit], HoldComplete["numberDigitInBase"]},
+	HoldComplete[IntegerReverse] -> {HoldComplete[IntegerReverse], HoldComplete["integerReverseInBase"], HoldComplete["integerReversePadded"]},
+	HoldComplete[PolygonalNumber] -> {HoldComplete[PolygonalNumber], HoldComplete["polygonalNumberOfSides"]},
+	HoldComplete[BitShiftLeft] -> {HoldComplete[BitShiftLeft], HoldComplete["bitShiftLeftOnce"]},
+	HoldComplete[BitShiftRight] -> {HoldComplete[BitShiftRight], HoldComplete["bitShiftRightOnce"]},
 	HoldComplete[LessEqual] -> {HoldComplete[LessEqual], HoldComplete["integerLessEqual"], HoldComplete["rationalLessEqual"]},
 	HoldComplete[Less] -> {HoldComplete[Less], HoldComplete["integerLess"], HoldComplete["rationalLess"]},
 	HoldComplete[GreaterEqual] -> {HoldComplete[GreaterEqual], HoldComplete["integerGreaterEqual"], HoldComplete["rationalGreaterEqual"]},
@@ -1816,7 +1826,10 @@ $builtInMeanings = DeleteDuplicates[Catenate[Values[$overloadedNames]]]
 $arithmeticNames = HoldComplete /@ Unevaluated[{Plus, Times, Subtract, Power, Quotient, Mod, PowerMod, Divisible, LessEqual, Less, GreaterEqual, Greater}]
 
 (* the names that take their first meaning where nothing decides between them *)
-$defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{GCD, PrimeQ, Fibonacci, LucasL, Length, Lookup, Keys, Values, KeyExistsQ}]]
+$defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{
+	GCD, PrimeQ, Fibonacci, LucasL, BellB, CoprimeQ, PrimitiveRoot, NextPrime, NumberDigit, IntegerReverse, PolygonalNumber, BitShiftLeft,
+	BitShiftRight, Length, Lookup, Keys, Values, KeyExistsQ
+}]]
 
 (* a name with several meanings declared, or with one where the name itself is no constant, as -x where
    only the integers are declared *)

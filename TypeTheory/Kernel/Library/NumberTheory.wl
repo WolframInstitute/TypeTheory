@@ -2281,5 +2281,191 @@ $numberTheoryDeclarations = {
 			"Have"[ny, y == x + (k0 + 1) (j + 1)], "Exact"["integerOfNaturalInjective"[y, x + (k0 + 1) (j + 1), ey]],
 			"Rewrite"[ny], "Exact"["equalitySymmetry"["remainderAddMultiple"[x, j + 1, k0 + 1, pos]]]
 		}
-	]
+	],
+
+	(* Coprimality: CoprimeQ[a, b] of natural numbers, GCD[a, b] == 1, and "integerCoprime" of integers, of their absolute
+	   values as Wolfram's; each decided as the equation it is *)
+	TypeTheoryDefinition[CoprimeQ, Typed[
+		Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, GCD[a, b] == 1],
+		NonNegativeIntegers -> NonNegativeIntegers -> TypeUniverse[0]
+	]],
+	TypeTheoryDefinition["coprimeDecidable", Typed[
+		Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "naturalNumberEqualityDecidable"[GCD[a, b], 1]],
+		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Decidable[CoprimeQ[a, b]]]
+	], "Instance" -> True],
+	TypeTheoryDefinition["integerCoprime", Typed[
+		Function[{Typed[x, Integers], Typed[y, Integers]}, CoprimeQ["integerAbsoluteNatural"[x], "integerAbsoluteNatural"[y]]],
+		Integers -> Integers -> TypeUniverse[0]
+	]],
+	TypeTheoryDefinition["integerCoprimeDecidable", Typed[
+		Function[{Typed[x, Integers], Typed[y, Integers]}, "coprimeDecidable"["integerAbsoluteNatural"[x], "integerAbsoluteNatural"[y]]],
+		ForAll[{Typed[x, Integers], Typed[y, Integers]}, Decidable["integerCoprime"[x, y]]]
+	], "Instance" -> True],
+
+	(* The exponents of the Mersenne primes, the n with 2^n - 1 prime, decided by "primeDecidable" *)
+	TypeTheoryDefinition[MersennePrimeExponentQ, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, PrimeQ[Subtract[2^n, 1]]],
+		NonNegativeIntegers -> TypeUniverse[0]
+	]],
+	TypeTheoryDefinition["mersennePrimeExponentDecidable", Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, "primeDecidable"[Subtract[2^n, 1]]],
+		ForAll[{Typed[n, NonNegativeIntegers]}, Decidable[MersennePrimeExponentQ[n]]]
+	], "Instance" -> True],
+
+	(* The primitive roots modulo n, the units whose order is EulerPhi[n]. "primitiveRootFrom"[n, k], the least from k below
+	   n, a search among n - k candidates and 0 where none is, is PrimitiveRoot[n, k], Wolfram's at every k >= 1 where a
+	   root is. "oddPrimePowerRoot"[p, e] is the least root g modulo the odd prime p, or g + p where e >= 2 and g^(p - 1)
+	   is 1 modulo p^2, a root modulo every power of p. PrimitiveRoot[n] is Wolfram's choice: 1 at 2, 3 at 4, that root at
+	   an odd prime power, and at twice one that root or that root plus the odd prime power, whichever is odd; it is 0 at
+	   the n that have no primitive root, where Wolfram's stays unevaluated *)
+	TypeTheoryDefinition["primitiveRootFrom", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]},
+			"firstNaturalFrom"[Function[{Typed[g, NonNegativeIntegers]}, Decide[MultiplicativeOrder["integerOfNatural"[g], n] == EulerPhi[n]]], Subtract[n, k], k]
+		],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["oddPrimePowerRoot", Typed[
+		Function[{Typed[p, NonNegativeIntegers], Typed[e, NonNegativeIntegers]}, With[{g = "primitiveRootFrom"[p, 1]},
+			If[2 <= e && PowerMod[g, Subtract[p, 1], p^2] == 1, g + p, g]
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[PrimitiveRoot, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, With[{m = If[Mod[n, 2] == 0, Quotient[n, 2], n]},
+			If[n == 2, 1, If[n == 4, 3, If[Mod[n, 4] == 0, 0, If[3 <= m && PrimePowerQ[m],
+				With[{p = "firstNaturalFrom"[Function[{Typed[d, NonNegativeIntegers]}, Decide[Divisible[m, d]]], m, 2]},
+					With[{g = "oddPrimePowerRoot"[p, IntegerExponent[m, p]]}, If[m == n, g, If[Mod[g, 2] == 1, g, g + m]]]
+				],
+				0
+			]]]]
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
+
+	(* The digit of n at the place b^k, NumberDigit[n, k] in base 10 and "numberDigitInBase"[n, k, b] in the base b: the
+	   remainder of Quotient[n, b^k] by b, 0 above the leading digit, as Wolfram's *)
+	TypeTheoryDefinition[NumberDigit, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Mod[Quotient[n, 10^k], 10]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["numberDigitInBase", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Mod[Quotient[n, b^k], b]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+
+	(* The digits of n read backwards. "digitsReversedFrom"[t, b, m, r] takes t steps from (m, r) to (Quotient[m, b],
+	   r b + Mod[m, b]) and gives r, so that from (n, 0) over IntegerLength[n, b] steps it reverses the digits of n in the
+	   base b, IntegerReverse[n] in base 10 and "integerReverseInBase"[n, b], and over a given length the last digits of
+	   n padded with zeros to that length, "integerReversePadded"[n, b, length]; each Wolfram's at every base of at least 2 *)
+	TypeTheoryDefinition["digitsReversedFrom", Typed[
+		Function[{Typed[t, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[s, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[m, NonNegativeIntegers], Typed[r, NonNegativeIntegers]}, r],
+			Function[{Typed[j, NonNegativeIntegers], Typed[step, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]},
+				Function[{Typed[m, NonNegativeIntegers], Typed[r, NonNegativeIntegers]}, step[Quotient[m, b], r b + Mod[m, b]]]
+			],
+			t
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[IntegerReverse, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, "digitsReversedFrom"[IntegerLength[n, 10], 10, n, 0]],
+		NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["integerReverseInBase", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "digitsReversedFrom"[IntegerLength[n, b], b, n, 0]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["integerReversePadded", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]}, "digitsReversedFrom"[length, b, n, 0]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+
+	(* The polygonal numbers of integers: PolygonalNumber[n], the triangular number n (n + 1)/2, and
+	   "polygonalNumberOfSides"[r, n], ((r - 2) n^2 - (r - 4) n)/2, each an exact quotient, Wolfram's at every integer *)
+	TypeTheoryDefinition[PolygonalNumber, Typed[
+		Function[{Typed[n, Integers]}, Quotient[n (n + 1), 2]],
+		Integers -> Integers
+	]],
+	TypeTheoryDefinition["polygonalNumberOfSides", Typed[
+		Function[{Typed[r, Integers], Typed[n, Integers]}, Quotient[(r - 2) n^2 - (r - 4) n, 2]],
+		Integers -> Integers -> Integers
+	]],
+
+	(* Ramanujan's tau function, the coefficients of q (1 - q)^24 (1 - q^2)^24 ..., by its expression in divisor sums,
+	   756 tau(n) = 65 sigma_11(n) + 691 sigma_5(n) - 174132 Sum[sigma_5(k) sigma_5(n - k), {k, 1, n - 1}], an exact
+	   quotient of integers; the term k = 0 of the sum is 0, as sigma_5(0) is, and tau(0) is 0, as Wolfram's *)
+	TypeTheoryDefinition[RamanujanTau, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, Quotient[
+			"integerOfNatural"[65 DivisorSigma[11, n] + 691 DivisorSigma[5, n]] - "integerOfNatural"[174132 InductiveRecursor[NonNegativeIntegers][
+				Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+				0,
+				Function[{Typed[k, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, s + DivisorSigma[5, k] DivisorSigma[5, Subtract[n, k]]],
+				n
+			]],
+			"integerOfNatural"[756]
+		]],
+		NonNegativeIntegers -> Integers
+	]],
+
+	(* The other bitwise operations: BitNot[n] of an integer, -1 - n, whose binary digits in two's complement are those
+	   of n flipped; of natural numbers, BitShiftLeft[n, k], n 2^k, and BitShiftRight[n, k], Quotient[n, 2^k], and at
+	   k = 1 "bitShiftLeftOnce" and "bitShiftRightOnce"; BitGet[n, k], the binary digit of n at 2^k, and BitSet[n, k]
+	   and BitClear[n, k], n with that digit 1 and 0; each Wolfram's *)
+	TypeTheoryDefinition[BitNot, Typed[Function[{Typed[n, Integers]}, -1 - n], Integers -> Integers]],
+	TypeTheoryDefinition[BitShiftLeft, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, n 2^k],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["bitShiftLeftOnce", Typed[Function[{Typed[n, NonNegativeIntegers]}, 2 n], NonNegativeIntegers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[BitShiftRight, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Quotient[n, 2^k]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["bitShiftRightOnce", Typed[Function[{Typed[n, NonNegativeIntegers]}, Quotient[n, 2]], NonNegativeIntegers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[BitGet, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Mod[Quotient[n, 2^k], 2]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[BitSet, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, If[BitGet[n, k] == 1, n, n + 2^k]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[BitClear, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, If[BitGet[n, k] == 1, Subtract[n, 2^k], n]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+
+	(* The Thue-Morse sequence, the parity of the number of 1s among the binary digits of n, and the Rudin-Shapiro
+	   sequence, 1 or -1 by the parity of the number of the pairs 11 among them, the 1s of BitAnd[n, Quotient[n, 2]];
+	   each Wolfram's at every natural number *)
+	TypeTheoryDefinition[ThueMorse, Typed[Function[{Typed[n, NonNegativeIntegers]}, Mod[DigitCount[n, 2, 1], 2]], NonNegativeIntegers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[RudinShapiro, Typed[
+		Function[{Typed[n, NonNegativeIntegers]}, If[Mod[DigitCount[BitAnd[n, Quotient[n, 2]], 2, 1], 2] == 0, 1, -1]],
+		NonNegativeIntegers -> Integers
+	]],
+
+	(* The k-th prime above n, "nextPrimeByCount"[n, k], "nextPrime" k times from n: Wolfram's NextPrime[n, k] at every
+	   k >= 1, and n at k = 0, where Wolfram's stays unevaluated *)
+	TypeTheoryDefinition["nextPrimeByCount", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			n,
+			Function[{Typed[j, NonNegativeIntegers], Typed[q, NonNegativeIntegers]}, "nextPrime"[q]],
+			k
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+
+	(* The Bell polynomials of natural numbers, BellB[n, x] being the sum of StirlingS2[n, k] x^k over k <= n, the second
+	   meaning of BellB chosen by its two arguments as Fibonacci[n, x] is *)
+	TypeTheoryDefinition["bellPolynomial", Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[x, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
+			StirlingS2[n, 0],
+			Function[{Typed[k, NonNegativeIntegers], Typed[s, NonNegativeIntegers]}, s + StirlingS2[n, k + 1] x^(k + 1)],
+			n
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
+	]]
 }
