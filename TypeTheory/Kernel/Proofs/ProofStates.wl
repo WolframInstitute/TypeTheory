@@ -182,7 +182,7 @@ TypeTheoryTactic[\"Decide\"] proves a closed statement by computing its decision
 the prelude's decide == and <= of natural numbers, And, Or, Not, True and False, and an environment may declare more.\n\
 TypeTheoryTactic[\"FindInstance\"] proves Exists[{Typed[x1, Naturals], ...}, p] with witnesses that Wolfram's FindInstance finds, proving p of them by computing its decision.\n\
 TypeTheoryTactic[\"Witness\"] proves Exists[{Typed[x1, domain1], ...}, p], each domain the natural numbers or the integers, with values that Wolfram finds, \
-by FindInstance or among the smallest values, proving p of them by computing its decision, or leaving it as the goal where the decision does not compute; \
+by ExtendedGCD for linear integer equations, by FindInstance or among the smallest values, proving p of them by computing its decision, or leaving it as the goal where the decision does not compute; \
 TypeTheoryTactic[\"Witness\", v1, ...] takes the integers v1, ... as the values.\n\
 TypeTheoryTactic[\"Counterexample\"] proves Not[ForAll[{Typed[x1, domain1], ...}, p]], each domain the natural numbers or the integers, with values at which p fails \
 that Wolfram finds, the smallest first: the universal statement applied to them and to a proof of each premise of p gives the conclusion of p there, which a proof \
@@ -2299,8 +2299,9 @@ closeIfSidesSame[data_, goal_, type_] := If[
 
 
 (* "Witness": for a goal Exists[{Typed[x1, A1], ...}, p], each Ai the natural numbers or the integers of
-   TypeTheoryEnvironment["Integers"], values of the variables at which p holds, which Wolfram finds: FindInstance over the
-   integers, each natural number at least 0, or else the first values, smallest first, at which p evaluates to True.
+   TypeTheoryEnvironment["Integers"], values of the variables at which p holds. Try Bézout coefficients for an integer
+   linear equation, then FindInstance over the integers, each natural number at least 0, then the first values,
+   smallest first, at which p evaluates to True.
    "existsIntroduction" takes them, and "Decide" proves p of them where it decides it; otherwise p of them is left as the
    goal. "Witness", v1, ... takes the values given. The kernel computes the decision of the instance, so a wrong value
    makes the tactic fail, and never proves the goal. *)
@@ -2366,14 +2367,20 @@ witnessValues[data_, goal_, {variables_Association, body_, context_}, Automatic]
 ]
 witnessValues[data_, goal_, {variables_Association, _, _}, given_List] := checkedValues[data, goal, given, Values[variables]]
 
-bezoutWitnessValues::usage = "bezoutWitnessValues[condition, variables, domains] proposes Bézout coefficients for an integer linear equation with two variables and right-hand side 1, or gives None."
+bezoutWitnessValues::usage = "bezoutWitnessValues[condition, variables, domains] proposes integer witnesses for a linear equation by scaling Bézout coefficients, or gives None."
 
-bezoutWitnessValues[HoldPattern[Equal[left_, right_]], variables : {_, _}, {Integers, Integers}] := With[
-	{polynomial = Expand[left - right]},
-	If[ PolynomialQ[polynomial, variables],
-		With[{coefficients = (Coefficient[polynomial, #] & /@ variables), target = -(polynomial /. Thread[variables -> 0])},
-			If[ MemberQ[{-1, 1}, target] && AllTrue[coefficients, IntegerQ] && polynomial === coefficients . variables - target,
-				Replace[ExtendedGCD @@ coefficients, {{1, values_List} :> target values, _ -> None}],
+(* A product of two variable expressions or a power can expand to arbitrarily many terms. Leave those to the
+   general search. For a linear equation the coefficients of the gcd give witnesses for any multiple of it. *)
+bezoutWitnessValues[HoldPattern[Equal[left_, right_]], variables_List, {Integers ..}] := With[
+	{difference = left - right},
+	If[ FreeQ[difference, _Power] && FreeQ[difference, product_Times /; Count[product, Except[_Integer]] > 1] &&
+			PolynomialQ[difference, variables],
+		With[{coefficients = Coefficient[difference, #] & /@ variables, target = -(difference /. Thread[variables -> 0])},
+			If[ IntegerQ[target] && AllTrue[coefficients, IntegerQ] && Expand[difference] === coefficients . variables - target,
+				Replace[ExtendedGCD @@ coefficients, {
+					{divisor_Integer?Positive, values_List} /; Divisible[target, divisor] :> Quotient[target, divisor] values,
+					_ -> None
+				}],
 				None
 			]
 		],

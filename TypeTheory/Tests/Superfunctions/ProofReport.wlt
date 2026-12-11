@@ -69,3 +69,55 @@ VerificationTest[
 	{"Proved", 1, True, True},
 	TestID -> "ProofReport-replays-Bezout-coefficients-and-rejects-a-false-witness"
 ]
+
+VerificationTest[
+	Module[{report, witness, environment = TypeTheoryEnvironment["Integers"]},
+		report = TypeTheoryProofReport[
+			Exists[{Typed[x, Integers], Typed[y, Integers], Typed[z, Integers]}, 30 x + 42 y + 20 == 70 z + 6],
+			environment, ProgressReporting -> False
+		];
+		witness = report["Witness"];
+		{report["Status"], 30 witness["x"] + 42 witness["y"] - 70 witness["z"],
+			Head[Append[environment, TypeTheoryTheorem["scaledBezout", report["Proof"]]]],
+			First[TypeTheoryProof[Exists[{Typed[x, Integers], Typed[y, Integers]}, 6 x + 10 y == 3], environment, {"Witness"}]]}
+	],
+	{"Proved", -14, TypeTheoryEnvironment, "NoWitness"},
+	TestID -> "ProofReport-checks-scaled-integer-witnesses-and-rejects-an-indivisible-target"
+]
+
+(* A retry keeps its own input, answer and replay outcome. Disable the independent saturation proof so that a
+   certificate for a different conjecture leaves the goal open. *)
+VerificationTest[
+	Module[{text, answer, input, report, rejected, gaveUp, plain, evidence},
+		text = ReadString[FileNameJoin[{"TypeTheory", "Tests", "Proofs", "Fixtures", "DivisibleMultiple.tstp"}]];
+		answer = <|"Status" -> "Theorem", "UsedAxioms" -> {"definition_divisible", "divisionIdentity", "remainderMultiplication"}, "TPTP" -> text|>;
+		Block[
+			{
+				WolframInstitute`TypeTheory`PackageScope`$theoremProver = None,
+				WolframInstitute`TypeTheory`PackageScope`lemmaSaturationProof = Function[Null, Failure["SaturationUnused", <||>]],
+				WolframInstitute`TypeTheory`PackageScope`$clausalProver = Function[{problem, specs, option}, input = Last[problem]; answer]
+			},
+			report = TypeTheoryProofReport[
+				ForAll[{Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[q, NonNegativeIntegers]},
+					Implies[Divisible[n, m], Divisible[n q, m]]],
+				"NumberTheory", "Search" -> "FindProof", "Premises" -> {Divisible, "divisionIdentity", "remainderMultiplication"},
+				"IncludeProverEvidence" -> True, TimeConstraint -> 7
+			];
+			evidence = First[report["ProverEvidence"]];
+			answer["TPTP"] = StringReplace[text, "divisible($product(X0, X2), X1)" -> "divisible($product(X0, X2), X0)"];
+			rejected = TypeTheoryProofReport[report, TimeConstraint -> 9];
+			answer = <|"Status" -> "GaveUp"|>;
+			gaveUp = TypeTheoryProofReport[report];
+			plain = TypeTheoryProofReport[report, "IncludeProverEvidence" -> False]
+		];
+		{
+			report["Status"], evidence["Problem"] === input, evidence["Answer"]["TPTP"] === text,
+			evidence["TimeConstraint"], evidence["Replay"], rejected["Status"], Length[rejected["ProverEvidence"]],
+			First[rejected["ProverEvidence"]]["TimeConstraint"], FailureQ[First[rejected["ProverEvidence"]]["Replay"]],
+			gaveUp["Status"], First[gaveUp["ProverEvidence"]]["Answer"], First[gaveUp["ProverEvidence"]]["Replay"],
+			KeyExistsQ[plain, "ProverEvidence"]
+		}
+	],
+	{"Proved", True, True, 7, "Checked", "Undetermined", 1, 9, True, "Undetermined", <|"Status" -> "GaveUp"|>, None, False},
+	TestID -> "ProofReport-distinguishes-a-prover-answer-from-checked-replay-on-each-retry"
+]

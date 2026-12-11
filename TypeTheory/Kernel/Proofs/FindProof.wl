@@ -349,16 +349,26 @@ firstOrderProblem[environment_, formula_, premises_Association] := With[
    proved again; the premises it cites remain for the saturation where one is not. TFindProof stops at its own limit;
    the limit around it is a little later *)
 firstOrderProverAnswer[environment_, statement_, formula_, premises_Association, prover_, seconds_] := With[
-	{problem = firstOrderProblem[environment, formula, premises]},
-	Replace[
-		timeProofReportStage["ClausalSearchSeconds",
-			Quiet[TimeConstrained[prover["TPTP" -> tptpProblem @@ problem["Problem"], {"Status", "UsedAxioms", "TPTP"}, TimeConstraint -> seconds], seconds + 5, $Aborted]]
+	{problem = firstOrderProblem[environment, formula, premises], index = beginClausalReport[seconds]},
+	{response = timeProofReportStage["ClausalSearchSeconds", Quiet[TimeConstrained[
+		With[{text = tptpProblem @@ problem["Problem"]},
+			recordClausalEvidence[index, "Problem" -> text];
+			prover["TPTP" -> text, {"Status", "UsedAxioms", "TPTP"}, TimeConstraint -> seconds]
 		],
+		seconds + 5, $Aborted
+	]]]},
+	recordClausalEvidence[index, "Answer" -> response];
+	Replace[response,
 		{
-			answer_Association /; answer["Status"] === "Theorem" && ListQ[answer["UsedAxioms"]] :> <|
-				"UsedPremises" -> Lookup[AssociationThread[Values[problem["AxiomNames"]], Keys[problem["AxiomNames"]]], answer["UsedAxioms"], Nothing],
-				"Proof" -> timeProofReportStage["ClausalReplaySeconds", derivationProof[environment, statement, problem, Lookup[answer, "TPTP", None]]]
-			|>,
+			answer_Association /; answer["Status"] === "Theorem" && ListQ[answer["UsedAxioms"]] :> Module[{proof},
+				recordClausalEvidence[index, "Replay" -> Missing["Incomplete"]];
+				proof = timeProofReportStage["ClausalReplaySeconds", derivationProof[environment, statement, problem, Lookup[answer, "TPTP", None]]];
+				recordClausalEvidence[index, "Replay" -> If[FailureQ[proof], proof, "Checked"]];
+				<|
+					"UsedPremises" -> Lookup[AssociationThread[Values[problem["AxiomNames"]], Keys[problem["AxiomNames"]]], answer["UsedAxioms"], Nothing],
+					"Proof" -> proof
+				|>
+			],
 			answer_Association :> "the prover answers " <> ToString[Lookup[answer, "Status", Missing["Status"]], InputForm],
 			failure_Failure :> "the prover fails with " <> ToString[Lookup[Last[failure], "Tag", First[failure]], InputForm],
 			$Aborted :> "the prover runs past its time",
@@ -398,7 +408,7 @@ derivationProof[environment_, statement_, problem_Association, text_String] := c
 		}]
 	]
 ]]
-derivationProof[_, _, _, None] := catchKernelFailure[kernelFailure["NoProofText", "The prover gives no TSTP text of its proof.", {}]]
+derivationProof[_, _, _, _] := catchKernelFailure[kernelFailure["NoProofText", "The prover gives no TSTP text of its proof.", {}]]
 
 (* {proposition, proof} of a premise: a theorem or an axiom by its constant, a definition by its equation, which holds by
    reflexivity under its variables since the constant applied unfolds to its value; or None, as for a definition by

@@ -4,13 +4,19 @@ PackageExported[TypeTheoryProofReport]
 
 PackageScoped[timeProofReportStage]
 PackageScoped[$proofReportTimings]
+PackageScoped[beginClausalReport]
+PackageScoped[recordClausalEvidence]
 
 TypeTheoryProofReport::usage = "TypeTheoryProofReport[statement, environment] gives the typed statement, environment and evidence returned by TypeTheoryDetermine, or by TypeTheoryFindProof with \"Search\" -> \"FindProof\". The environment can be omitted.\n\
 TypeTheoryProofReport[report, options] retries the report's statement in its environment, with new options overriding the previous ones.\n\
-TypeTheoryProofReport[report, revisedStatement, options] searches a revised TypeTheoryTerm in the report's environment."
+TypeTheoryProofReport[report, revisedStatement, options] searches a revised TypeTheoryTerm in the report's environment.\n\
+With \"IncludeProverEvidence\" -> True the report keeps each clausal problem, the prover's answer and the outcome of checking its derivation."
 
 $proofReportTimings::usage = "$proofReportTimings holds elapsed seconds by stage during a reported proof search."
 timeProofReportStage::usage = "timeProofReportStage[stage, expression] evaluates expression and accumulates its time when a proof report is recording timings."
+beginClausalReport::usage = "beginClausalReport[seconds] starts a record of a clausal search when requested and gives its index, or None."
+recordClausalEvidence::usage = "recordClausalEvidence[index, rules] adds the rules to the record of a clausal search."
+$clausalEvidence::usage = "$clausalEvidence holds the clausal searches of the current proof report in order, or None."
 proofReportExpressionQ::usage = "proofReportExpressionQ[expression] tells whether the held expression is a proof report or a symbol with a proof report as its value."
 proofReportQ::usage = "proofReportQ[report] tells whether report contains the statement, environment and options needed to retry it."
 makeProofReport::usage = "makeProofReport[HoldComplete[statement], environment, options] searches the held statement and records the result."
@@ -18,7 +24,7 @@ retryProofReport::usage = "retryProofReport[report, revision, options] searches 
 proofReportResult::usage = "proofReportResult[result, search] gives the search result with a status and, on failure, the diagnostic."
 
 Options[TypeTheoryProofReport] = {
-	"Search" -> "Determine", "DetailedTimings" -> False,
+	"Search" -> "Determine", "DetailedTimings" -> False, "IncludeProverEvidence" -> False,
 	Method -> Automatic, TimeConstraint -> Automatic, ProgressReporting -> Automatic,
 	"Premises" -> Automatic, "MaxPremises" -> 16
 }
@@ -27,6 +33,19 @@ SetAttributes[{TypeTheoryProofReport, proofReportExpressionQ}, HoldFirst]
 SetAttributes[timeProofReportStage, HoldRest]
 
 $proofReportTimings = None
+$clausalEvidence = None
+
+(* A time slice can end inside the solver or inside replay. Keep the input and answer as each becomes available. *)
+beginClausalReport[seconds_] := If[ AssociationQ[$clausalEvidence],
+	With[{index = Length[$clausalEvidence] + 1},
+		$clausalEvidence[index] = <|"TimeConstraint" -> seconds, "Answer" -> Missing["Incomplete"], "Replay" -> None|>;
+		index
+	],
+	None
+]
+
+recordClausalEvidence[index_Integer, rules__Rule] := ($clausalEvidence[index] = Join[$clausalEvidence[index], <|rules|>])
+recordClausalEvidence[None, ___] := Null
 
 timeProofReportStage[stage_String, expression_] := If[ AssociationQ[$proofReportTimings],
 	With[{timed = AbsoluteTiming[expression]},
@@ -64,7 +83,10 @@ retryProofReport[report_Association, revision_, options_Association] := With[
 ]
 
 makeProofReport[HoldComplete[statement_], environmentSpecification_, options_Association] := Block[
-	{$proofReportTimings = If[TrueQ[Lookup[options, "DetailedTimings", False]], <||>, None]},
+	{
+		$proofReportTimings = If[TrueQ[Lookup[options, "DetailedTimings", False]], <||>, None],
+		$clausalEvidence = If[TrueQ[Lookup[options, "IncludeProverEvidence", False]], <||>, None]
+	},
 	Module[{search = Lookup[options, "Search", "Determine"], timed, resolved, environment, typed, rules, result},
 		timed = AbsoluteTiming[
 			resolved = timeProofReportStage["ElaborationSeconds", catchKernelFailure[resolveProposition[statement, environmentSpecification]]];
@@ -84,8 +106,11 @@ makeProofReport[HoldComplete[statement_], environmentSpecification_, options_Ass
 				]
 			]
 		];
-		If[ AssociationQ[Last[timed]] && AssociationQ[$proofReportTimings],
-			Append[Last[timed], "Timings" -> Append[$proofReportTimings, "TotalSeconds" -> First[timed]]],
+		If[ AssociationQ[Last[timed]],
+			Join[Last[timed],
+				If[AssociationQ[$proofReportTimings], <|"Timings" -> Append[$proofReportTimings, "TotalSeconds" -> First[timed]]|>, <||>],
+				If[AssociationQ[$clausalEvidence], <|"ProverEvidence" -> Values[$clausalEvidence]|>, <||>]
+			],
 			Last[timed]
 		]
 	]

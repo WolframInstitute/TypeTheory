@@ -26,11 +26,15 @@ RelatedTutorials: [DeterminingFermatsLittleTheorem]
 - The default uses [TypeTheoryDetermine](), whose evidence can include a proof or refutation, a counterexample, witnesses, or checked models. With `"Search" -> "FindProof"`, the report includes the premises selected and used, and a failed search includes its [Failure]() under `"Failure"`.
 - A retry starts a fresh search with the given budget. To add a condition on a bound variable, pass the full revised [TypeTheoryTerm](), such as the `"Statement"` from a candidate returned by [TypeTheoryAssumptions]().
 - With `"DetailedTimings" -> True`, the report includes total elapsed time and timings for completed stages, including elaboration, solver calls, replay and final checking where applicable.
+- With `"IncludeProverEvidence" -> True`, `"ProverEvidence"` lists the clausal searches in order. Each entry gives the solver's `"TimeConstraint"`, the exact TPTP input under `"Problem"` once generated, the raw `"Answer"` including any TSTP proof text, and `"Replay"`.
+- `"Replay"` is `"Checked"` when the kernel accepted the reconstructed derivation, a [Failure]() when reconstruction failed, or [None]() when replay was skipped. An interrupted solver call or replay leaves `Missing["Incomplete"]` for that stage.
+- The solver can answer `"Theorem"` even when replay fails. The search can still prove the goal independently from the cited premises. Read the report's `"Status"` for the overall result. Each retry collects its own evidence.
 
 | Option | Default | Effect |
 |---|---|---|
 | <code>"Search"</code> | <code>"Determine"</code> | the search to use, `"Determine"` or `"FindProof"` |
 | <code>"DetailedTimings"</code> | <code>False</code> | include elapsed seconds by stage |
+| <code>"IncludeProverEvidence"</code> | <code>False</code> | retain the inputs, answers and replay outcomes of clausal searches |
 | <code>[TimeConstraint]()</code> | <code>Automatic</code> | seconds for the Determine search or for the solver in FindProof, with the selected search's default used for <code>Automatic</code> |
 | <code>[Method]()</code> | <code>Automatic</code> | the selected search's method |
 | <code>[ProgressReporting]()</code> | <code>Automatic</code> | progress display for Determine |
@@ -42,17 +46,17 @@ RelatedTutorials: [DeterminingFermatsLittleTheorem]
 Find a counterexample to the claim that every natural number is smaller than its double.
 
 ```wl
-report = TypeTheoryProofReport[ForAll[{Typed[n, NonNegativeIntegers]}, n < 2 n]];
-report["Counterexample"]
+doublingReport = TypeTheoryProofReport[ForAll[{Typed[n, Naturals]}, n < 2 n]];
+doublingReport["Counterexample"]
 ```
 
 <!-- => <|"n" -> 0|> -->
 
-Retry with the hypothesis that the number is positive.
+Retry with the hypothesis that the number is positive. Give the new search up to 30 seconds.
 
 ```wl
-revised = TypeTheoryTerm[ForAll[{Typed[n, NonNegativeIntegers]}, Implies[0 < n, n < 2 n]], report["Environment"]];
-TypeTheoryProofReport[report, revised, TimeConstraint -> 30]["Status"]
+positiveDoubling = TypeTheoryTerm[ForAll[{Typed[n, Naturals]}, 0 < n \[Implies] n < 2 n], doublingReport["Environment"]];
+TypeTheoryProofReport[doublingReport, positiveDoubling, TimeConstraint -> 30]["Status"]
 ```
 
 <!-- => "Proved" -->
@@ -62,21 +66,35 @@ TypeTheoryProofReport[report, revised, TimeConstraint -> 30]["Status"]
 Find checked integer coefficients of a Bézout identity.
 
 ```wl
-report = TypeTheoryProofReport[Exists[{Typed[x, Integers], Typed[y, Integers]}, 35 x + 64 y == 1], "Integers"];
-35 report["Witness"]["x"] + 64 report["Witness"]["y"]
+bezoutReport = TypeTheoryProofReport[Exists[{Typed[x, Integers], Typed[y, Integers]}, 35 x + 64 y == 1], "Integers"];
+35 bezoutReport["Witness"]["x"] + 64 bezoutReport["Witness"]["y"]
 ```
 
 <!-- => 1 -->
 
 ## Scope
 
+### Integer Witnesses
+
+The coefficients $30$, $42$ and $-70$ have greatest common divisor $2$. Scale the Bézout identity to reach $-14$ and check the returned witnesses in the original equation.
+
+```wl
+linearReport = TypeTheoryProofReport[
+	Exists[{Typed[x, Integers], Typed[y, Integers], Typed[z, Integers]}, 30 x + 42 y + 20 == 70 z + 6],
+	"Integers"
+];
+With[{values = linearReport["Witness"]}, 30 values["x"] + 42 values["y"] + 20 == 70 values["z"] + 6]
+```
+
+<!-- => True -->
+
 ### Conditional Simplification
 
 Check that subtracting and then adding back a natural number preserves the original value when subtraction cannot truncate.
 
 ```wl
-TypeTheoryProofReport[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]},
-	Implies[b <= a, Subtract[a, b] + b == a]
+TypeTheoryProofReport[ForAll[{Typed[a, Naturals], Typed[b, Naturals]},
+	b <= a \[Implies] Subtract[a, b] + b == a
 ]]["Status"]
 ```
 
