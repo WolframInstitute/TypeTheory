@@ -315,6 +315,11 @@ provedStep[environment_, table_, records_, record_Association, proved_Associatio
 
 stepProof[environment_, table_, _, record_, _] /; KeyExistsQ[record, "Certificate"] :=
 	certificateLemmaProof[environment, table, record["Formula"], record["Certificate"]]
+(* A prover can omit the certificate for a simple arithmetic clause, such as a natural product being
+   nonnegative. Prove the clause from no premises by refuting its negation in the tableau. *)
+stepProof[environment_, table_, _, record_, _] /; Lookup[record, "Rule", None] === "arithmetic_lemma" &&
+		! KeyExistsQ[record, "Certificate"] && Lookup[record, "Parents", {}] === {} :=
+	catchKernelFailure[formulasClauseProof[environment, table, {}, record["Formula"]]]
 stepProof[environment_, table_, _, record_, _] /; Lookup[record, "Rule", None] === "trichotomy" := trichotomyProof[environment, table, record["Formula"]]
 stepProof[environment_, table_, records_, record_, proved_] /; Lookup[record, "Parents", {}] =!= {} := With[
 	{parents = Function[parent, {Lookup[Lookup[records, parent, <||>], "Formula", None], proved[parent]}] /@ record["Parents"]},

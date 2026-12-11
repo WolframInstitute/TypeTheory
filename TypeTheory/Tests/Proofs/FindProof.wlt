@@ -442,6 +442,21 @@ VerificationTest[
 	TestID -> "FindProof-first-order-route-proves-by-the-prover's-steps"
 ]
 
+(* The solver gives no certificate for the nonnegativity of the square in tv16. The replay has to prove it.
+   Replacing the lower bound by 1 would exclude zero and must fail even with the same arithmetic_lemma label. *)
+VerificationTest[
+	Module[{text, replay},
+		text = ReadString[FileNameJoin[{"TypeTheory", "Tests", "Proofs", "Fixtures", "PrimeDividesSquare.tstp"}]];
+		replay = Function[certificate, First[findProofReplay[
+			ForAll[{Typed[p, Naturals], Typed[a, Naturals]}, Implies[PrimeQ[p], Implies[Divisible[a a, p], Divisible[a, p]]]],
+			{"euclidLemma", Divisible}, {"euclidLemma", "definition_divisible"}, certificate
+		]]];
+		{replay[text], replay[StringReplace[text, "$product(sk_X1, sk_X1), 0), introduced" -> "$product(sk_X1, sk_X1), 1), introduced"]]}
+	],
+	{{}, "NoReproof"},
+	TestID -> "FindProof-reconstructs-an-uncertified-arithmetic-step-and-rejects-a-false-bound"
+]
+
 (* the same over the integers: evenAddition by the proof THVMLink's prover printed for it (Fixtures/EvenAddition.tstp),
    where $int is ℤ at every place an integer symbol of the problem takes, a Skolemization unfolds the definitions of
    EvenQ and integerDivisible, its other parents, at the sum of the Skolem constants, and a normalization follows from
