@@ -59,13 +59,13 @@ TypeTheoryExpression[NormalForm[TypeTheoryTerm[{Fibonacci[-5], NextPrime[-5], Bi
 
 <!-- => {5, -3, 6, 4, 5} -->
 
-The functions of digits and the falling factorials take Wolfram's arguments too: the digit sum of $-1234$, $1 + 2 + 3 + 4 = 10$, as Wolfram's discards the sign, the sum $5 + 6 = 11$ of the last two digits of $123456$, the falling factorial $5 \cdot 4 = 20$, the hyperfactorial of $-3$, which is $-4$ by Wolfram's rule for negative integers, $-5$ with its lowest bit flipped in two's complement, the $6$ abelian groups of order $72 = 2^3 \cdot 3^2$, and the multinomial coefficient $\frac{6!}{1!\,2!\,3!} = 60$:
+The functions of digits and the falling factorials take Wolfram's arguments too: the hyperfactorial of $-3$, which is $-4$ by Wolfram's rule for negative integers, $-5$ with its lowest bit flipped in two's complement, the digit sum of $-1234$, $1 + 2 + 3 + 4 = 10$, as Wolfram's discards the sign, the sum $5 + 6 = 11$ of the last two digits of $123456$, the falling factorial $5 \cdot 4 = 20$, the $6$ abelian groups of order $72 = 2^3 \cdot 3^2$, and the multinomial coefficient $\frac{6!}{1!\,2!\,3!} = 60$. A list takes the type of its first element, so the integers come first and the natural numbers after them are read as integers:
 
 ```wl
-TypeTheoryExpression[NormalForm[TypeTheoryTerm[{DigitSum[-1234], DigitSum[123456, 10, -2], FactorialPower[5, 2], Hyperfactorial[-3], BitFlip[-5, 0], FiniteAbelianGroupCount[72], Multinomial[1, 2, 3]}]]]
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[{Hyperfactorial[-3], BitFlip[-5, 0], DigitSum[-1234], DigitSum[123456, 10, -2], FactorialPower[5, 2], FiniteAbelianGroupCount[72], Multinomial[1, 2, 3]}]]]
 ```
 
-<!-- => {10, 11, 20, -4, -6, 6, 60} -->
+<!-- => {-4, -6, 10, 11, 20, 6, 60} -->
 
 [NumberExpand]() writes a number as its digits times the powers of the base they stand for. With a length shorter than the digits, the last term holds the rest, $14379 = 10000 + 4000 + 379$:
 
