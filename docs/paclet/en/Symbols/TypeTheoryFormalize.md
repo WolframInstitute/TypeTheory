@@ -1204,6 +1204,8 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+A condition on a whole call, such as `f[n_Integer, b_Integer] /; n >= 1 && b >= 2`, tests the arguments after the pattern has bound them. Placing the same condition on the right side of the rule gives the same test. [ExpressionEvaluate]() asks the Wolfram Language to decide it.
+
 The rules translate whatever the right side calls, quoted as it is:
 
 ```wl

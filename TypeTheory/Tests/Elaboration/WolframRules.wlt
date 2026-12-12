@@ -72,6 +72,29 @@ VerificationTest[
 	TestID -> "Heads-literals-repeated-names-alternatives-and-conditions-translate"
 ]
 
+(* The same guard can go on either side of SetDelayed. The two variables it names are bound by
+   the arguments in both cases. Their names and the body agree, so the two match terms agree. *)
+VerificationTest[
+	Block[{guardOnLeft, guardOnRight, guardedPattern, value},
+		guardOnLeft[n_Integer, b_Integer] /; n >= 1 && b >= 2 := IntegerLength[n, b];
+		guardOnRight[n_Integer, b_Integer] := IntegerLength[n, b] /; n >= 1 && b >= 2;
+		HoldPattern[guardedPattern[n_Integer, b_Integer]] /; n >= 1 && b >= 2 := IntegerLength[n, b];
+		value[declarations_] := Replace[declarations, {
+			{___, TypeTheoryDefinition[_, term_]} :> HoldComplete[term],
+			_ -> None
+		}];
+		With[{
+			left = value[TypeTheoryFormalize[guardOnLeft, "Meaning" -> "Rules"]],
+			right = value[TypeTheoryFormalize[guardOnRight, "Meaning" -> "Rules"]],
+			held = value[TypeTheoryFormalize[guardedPattern, "Meaning" -> "Rules"]]
+		},
+			left === right === held && ! FreeQ[left, ExpressionEvaluate]
+		]
+	],
+	True,
+	TestID -> "A-condition-on-the-whole-call-tests-the-bound-arguments"
+]
+
 (* a pattern inside an association, an atom, an environment without matches, as the constructive one, and another meaning
    are Failures; a search translates *)
 VerificationTest[

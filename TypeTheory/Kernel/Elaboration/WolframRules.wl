@@ -140,7 +140,11 @@ heldList[elements___] := HoldComplete /@ Unevaluated[{elements}]
    the Wolfram Language tries them: the splits of a sequence, shortest first, the permutations of the arguments of an
    Orderless head, and an Optional argument given before it is left out. *)
 
-(* the left side of a rule of f is f[...], whose head need not be tested *)
+(* A condition on the whole left side is tested after the arguments have bound their names. Only the
+   call itself supplies the arguments. In particular, Condition is never the head of the call to match. *)
+topMatch[HoldComplete[Verbatim[HoldPattern][call_]], final_] := topMatch[HoldComplete[call], final]
+topMatch[HoldComplete[Verbatim[Condition][call_, test_]], final_] :=
+	topMatch[HoldComplete[call], Function[environment, conditioned[final[environment], truthTest[HoldComplete[test], environment]]]]
 topMatch[HoldComplete[head_Symbol[arguments___]], final_] := argumentsMatch[HoldComplete[expression], HoldComplete[head], heldList[arguments], $rootEnvironment, final]
 
 patternMatch[HoldComplete[Verbatim[HoldPattern][p_]], v_, environment_, k_] := patternMatch[HoldComplete[p], v, environment, k]
