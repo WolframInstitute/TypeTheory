@@ -50,8 +50,15 @@ If[PacletObject["WolframInstitute/PureMath"]["Location"] =!= pureMathDirectory |
 ]
 
 base = TypeTheoryEnvironment["NumberTheory"]
-If[Head[base] =!= TypeTheoryEnvironment || ! MatchQ[TypeTheoryFormalize[WolframInstitute`PureMath`CongruentQ, base], {___, _TypeTheoryDefinition}],
-	Print["Building the base or reading CongruentQ failed."];
+(* Check the compiler and kernel without requiring any particular public name in the checkout. *)
+If[Head[base] =!= TypeTheoryEnvironment || ! TrueQ[Block[{twice},
+	twice[n_Integer?NonNegative] := n + n;
+	With[{declarations = TypeTheoryFormalize[twice, base]},
+		MatchQ[declarations, {TypeTheoryDefinition[twice, _]}] &&
+			Head[TypeTheoryEnvironment[base, declarations]] === TypeTheoryEnvironment
+	]
+]],
+	Print["Building the base or checking a local arithmetic definition failed."];
 	Exit[1]
 ]
 Print[{$Version, PacletObject["WolframInstitute/PureMath"]["Version"], PacletObject["WolframInstitute/TypeTheory"]["Version"],

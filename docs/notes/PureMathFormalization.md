@@ -18,7 +18,8 @@ The optional third argument is a JSON array of fully qualified names, for exampl
 `` ["WolframInstitute`PureMath`CongruentQ", "WolframInstitute`PureMath`HarshadNumberQ"] ``.
 Use the same names, package revisions, compiler and limits for a paired comparison. Each line records one
 target, its number of DownValues, the outcome, any diagnostic and elapsed wall time. The runner checks the
-selected paclet locations, builds `"NumberTheory"` and reads `CongruentQ` as a positive control.
+selected paclet locations, builds `"NumberTheory"` and checks a local arithmetic definition as a positive
+control. It never modifies the checkout or requires a specific revision or set of exports.
 
 For each target `f`, the runner calls `TypeTheoryFormalize[f, base]` with the default meaning and arity.
 It counts a definition only if the target itself is a `TypeTheoryDefinition` and the kernel accepts the
