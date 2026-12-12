@@ -20,7 +20,7 @@ Make `"NumberTheory"` the default environment with [SetTypeTheoryEnvironment](),
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 876 constants -->
+<!-- => TypeTheoryEnvironment summary box: 915 constants -->
 
 [Information]() summarizes the declarations by kind:
 
@@ -28,7 +28,7 @@ SetTypeTheoryEnvironment["NumberTheory"]
 Information[$TypeTheoryEnvironment, "Kinds"]
 ```
 
-<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 388, "Quotient" -> 4, "Theorem" -> 381, "Axiom" -> 4|> -->
+<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 427, "Quotient" -> 4, "Theorem" -> 381, "Axiom" -> 4|> -->
 
 Its axioms are identical to those of `"Integers"`; the number-theory library adds no axiom of its own:
 
@@ -42,14 +42,14 @@ The library spans eight families of functions, each defined from first principle
 
 | Family | Symbols and constants |
 | --- | --- |
-| Divisibility and primes | [Divisible](), [EvenQ](), [OddQ](), [PrimeQ](), [CompositeQ](), [SquareFreeQ](), [PrimePowerQ](), [MersennePrimeExponentQ](), [Prime](), [NextPrime]() |
+| Divisibility and primes | [Divisible](), [EvenQ](), [OddQ](), [PrimeQ](), [CompositeQ](), [SquareFreeQ](), [PrimePowerQ](), [MersennePrimeExponentQ](), [PerfectNumberQ](), [Prime](), [NextPrime]() |
 | GCD, Bézout and modular arithmetic | [GCD](), [ExtendedGCD](), [LCM](), [CoprimeQ](), [PowerMod](), [MultiplicativeOrder](), [ModularInverse](), [PrimitiveRoot](), [ChineseRemainder]() |
-| Arithmetic and digit functions | [DivisorSigma](), [EulerPhi](), [PrimePi](), [PrimeNu](), [PrimeOmega](), [MoebiusMu](), [CarmichaelLambda](), [LiouvilleLambda](), [RamanujanTau](), [IntegerExponent](), [IntegerLength](), [DigitCount](), [NumberDigit](), [IntegerReverse]() |
-| Combinatorics and sequences | [Binomial](), [Factorial](), [Factorial2](), [CatalanNumber](), [Subfactorial](), [PartitionsP](), [PartitionsQ](), [StirlingS1](), [StirlingS2](), [BellB](), [EulerE](), [Fibonacci](), [LucasL](), [PolygonalNumber](), [ThueMorse](), [RudinShapiro]() |
-| Bitwise operations | [BitLength](), [BitAnd](), [BitOr](), [BitXor](), [BitNot](), [BitShiftLeft](), [BitShiftRight](), [BitGet](), [BitSet](), [BitClear]() |
+| Arithmetic and digit functions | [DivisorSigma](), [EulerPhi](), [PrimePi](), [PrimeNu](), [PrimeOmega](), [MoebiusMu](), [CarmichaelLambda](), [LiouvilleLambda](), [RamanujanTau](), [IntegerExponent](), [IntegerLength](), [DigitCount](), [DigitSum](), [NumberDigit](), [IntegerReverse]() |
+| Combinatorics and sequences | [Binomial](), [Factorial](), [Factorial2](), [FactorialPower](), [Hyperfactorial](), [CatalanNumber](), [Subfactorial](), [PartitionsP](), [PartitionsQ](), [StirlingS1](), [StirlingS2](), [BellB](), [EulerE](), [Fibonacci](), [LucasL](), [PolygonalNumber](), [ThueMorse](), [RudinShapiro](), [FiniteAbelianGroupCount]() |
+| Bitwise operations | [BitLength](), [BitAnd](), [BitOr](), [BitXor](), [BitNot](), [BitShiftLeft](), [BitShiftRight](), [BitGet](), [BitSet](), [BitClear](), [BitFlip]() |
 | Quadratic characters and squares | [JacobiSymbol](), [KroneckerSymbol](), [SquaresR]() |
-| Lists of digits, divisors and partitions | [IntegerDigits](), [FromDigits](), [Divisors](), [DivisorSum](), [FactorInteger](), [QuotientRemainder](), [PrimitiveRootList](), [IntegerPartitions](), [PowersRepresentations](), [FrobeniusSolve]() |
-| Fractions and rounding | [HarmonicNumber](), [BernoulliB](), [ContinuedFraction](), [FromContinuedFraction](), [FareySequence](), [NumberDecompose](), [Numerator](), [Denominator](), [Floor](), [Ceiling](), [Round](), [IntegerPart](), [FractionalPart]() |
+| Lists of digits, divisors and partitions | [IntegerDigits](), [FromDigits](), [NumberExpand](), [NumberCompose](), [Divisors](), [DivisorSum](), [FactorInteger](), [QuotientRemainder](), [PrimitiveRootList](), [IntegerPartitions](), [PowersRepresentations](), [FrobeniusSolve]() |
+| Fractions and rounding | [HarmonicNumber](), [BernoulliB](), [ContinuedFraction](), [FromContinuedFraction](), [FareySequence](), [NumberDecompose](), [Convergents](), [Numerator](), [Denominator](), [NumeratorDenominator](), [Floor](), [Ceiling](), [Round](), [IntegerPart](), [FractionalPart]() |
 
 A function takes the arguments Wolfram's takes. One that Wolfram defines at every integer has a meaning for integers besides the one for natural numbers, which an integer argument takes, with Wolfram's value: at the absolute value, as $\varphi(-12) = \varphi(12)$, or by its own rule, as $F_{-n} = (-1)^{n+1} F_n$, the primes and their negatives for [NextPrime](), and two's complement for the bitwise operations:
 
@@ -58,6 +58,22 @@ TypeTheoryExpression[NormalForm[TypeTheoryTerm[{Fibonacci[-5], NextPrime[-5], Bi
 ```
 
 <!-- => {5, -3, 6, 4, 5} -->
+
+The functions of digits and the falling factorials take Wolfram's arguments too: the digit sum of $-1234$, $1 + 2 + 3 + 4 = 10$, as Wolfram's discards the sign, the sum $5 + 6 = 11$ of the last two digits of $123456$, the falling factorial $5 \cdot 4 = 20$, the hyperfactorial of $-3$, which is $-4$ by Wolfram's rule for negative integers, $-5$ with its lowest bit flipped in two's complement, and the $6$ abelian groups of order $72 = 2^3 \cdot 3^2$:
+
+```wl
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[{DigitSum[-1234], DigitSum[123456, 10, -2], FactorialPower[5, 2], Hyperfactorial[-3], BitFlip[-5, 0], FiniteAbelianGroupCount[72]}]]]
+```
+
+<!-- => {10, 11, 20, -4, -6, 6} -->
+
+[NumberExpand]() writes a number as its digits times the powers of the base they stand for. With a length shorter than the digits, the last term holds the rest, $14379 = 10000 + 4000 + 379$:
+
+```wl
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[{NumberExpand[14379], NumberExpand[14379, 10, 3]}]]]
+```
+
+<!-- => {{10000, 4000, 300, 70, 9}, {10000, 4000, 379}} -->
 
 Look at a few definitions and types directly in the environment. Divisibility on natural numbers is zero remainder:
 
@@ -189,6 +205,14 @@ NormalForm[TypeTheoryTerm[{Decide[EulerE[6] == -61], Decide[DivisorSum[12, Moebi
 
 <!-- => {true, true} -->
 
+A perfect number is the sum of its divisors below it: $28 = 1 + 2 + 4 + 7 + 14$ is, and $12$ is not, which [PerfectNumberQ]() decides:
+
+```wl
+NormalForm[TypeTheoryTerm[{Decide[PerfectNumberQ[28]], Decide[PerfectNumberQ[12]]}]]
+```
+
+<!-- => {true, false} -->
+
 The functions whose values are fractions compute rationals, which [TypeTheoryExpression]() reads from their normal forms: the harmonic number $H_4 = 1 + \frac12 + \frac13 + \frac14 = \frac{25}{12}$, the Bernoulli number $B_6 = \frac{1}{42}$, and the continued fraction $2 + \frac13 = \frac73$:
 
 ```wl
@@ -220,6 +244,14 @@ TypeTheoryExpression[NormalForm[TypeTheoryTerm[{{Numerator[-10/4], Denominator[-
 ```
 
 <!-- => {{-5, 2}, {3, 7, 16}} -->
+
+[Convergents]() gives the fractions that the first terms of the continued fraction make, $3$, $3 + \frac17 = \frac{22}{7}$ and $\frac{355}{113}$ itself:
+
+```wl
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[Convergents[355/113]]]]
+```
+
+<!-- => {3, 22/7, 355/113} -->
 
 [NumberDecompose]() takes rational units too, $\frac{22}{7} = 3 \cdot 1 + 1 \cdot \frac{1}{10} + \frac{30}{7} \cdot \frac{1}{100}$:
 
@@ -272,7 +304,7 @@ twoSquaresTest[n_Integer?NonNegative] := SquaresR[2, n] > 0
 SetTypeTheoryEnvironment[TypeTheoryFormalize[twoSquaresTest]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 877 constants -->
+<!-- => TypeTheoryEnvironment summary box: 916 constants -->
 
 Inspect the checked definition:
 
@@ -292,7 +324,7 @@ primorialProduct[n_Integer?NonNegative] := Times @@ Prime[Range[PrimePi[n]]]
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primorialProduct]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 878 constants -->
+<!-- => TypeTheoryEnvironment summary box: 917 constants -->
 
 Evaluate $11\# = 2 \cdot 3 \cdot 5 \cdot 7 \cdot 11 = 2310$ inside the kernel:
 
@@ -316,7 +348,7 @@ By default [TypeTheoryFormalize]() reads the longest arity when shorter rules fo
 SetTypeTheoryEnvironment[TypeTheoryFormalize[digitalRootBase]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 879 constants -->
+<!-- => TypeTheoryEnvironment summary box: 918 constants -->
 
 ```wl
 TypeTheoryType[digitalRootBase]
@@ -335,7 +367,7 @@ primitiveRootCheck[___] := False
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primitiveRootCheck]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 880 constants -->
+<!-- => TypeTheoryEnvironment summary box: 919 constants -->
 
 Check that $3$ is a primitive root modulo $7$ while $2$ is not:
 

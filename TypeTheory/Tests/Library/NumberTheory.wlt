@@ -1700,3 +1700,106 @@ VerificationTest[
 	{NonNegativeIntegers, NonNegativeIntegers -> NonNegativeIntegers, Integers -> Integers, Function[{x}, {EulerPhi[x], BitShiftLeft[x]}], Integers -> Integers, {5, 4}},
 	TestID -> "Integer-arguments-take-the-meanings-for-integers"
 ]
+
+(* the digit sums, the expansions by the powers of the base and their compositions, the flipped bits, the falling
+   factorials and hyperfactorials, the perfect numbers and the counts of abelian groups of integer arguments: each
+   Wolfram's, a value read from its normal form and a proposition decided both ways *)
+VerificationTest[
+	Select[
+		List @@ Map[
+			Function[expression, With[{wolfram = expression}, {
+				HoldForm[expression],
+				If[BooleanQ[wolfram], decidedValue[expression], TypeTheoryExpression[NormalForm[TypeTheoryTerm[expression, numbers]]]] === wolfram
+			}], HoldAll],
+			Hold[
+				DigitSum[1234], DigitSum[-1234], DigitSum[0], DigitSum[255, 2], DigitSum[-255, 16], DigitSum[123456, 10, 2], DigitSum[123456, 10, -2],
+				DigitSum[12, 10, 5], DigitSum[12, 10, -5], DigitSum[0, 10, 3], DigitSum[-123456, 10, 2], DigitSum[123456, 10, 0], DigitSum[1234, 10, -10], DigitSum[6, 2, 1],
+				NumberExpand[14379], NumberExpand[-14379], NumberExpand[0], NumberExpand[14379, 2], NumberExpand[255, 16], NumberExpand[-5, 2],
+				NumberExpand[14379, 10, 7], NumberExpand[14379, 10, 3], NumberExpand[0, 10, 3], NumberExpand[-14379, 10, 2],
+				NumberCompose[{1, 2, 3}, {100, 10, 1}], NumberCompose[{2, 3}, {100, 10, 1}], NumberCompose[{-1, 2}, {7, 1}],
+				BitFlip[5, 0], BitFlip[5, 1], BitFlip[0, 4], BitFlip[-5, 0], BitFlip[-5, 3], BitFlip[-1, 0],
+				FactorialPower[5, 2], FactorialPower[5, 0], FactorialPower[5, 7], FactorialPower[0, 0], FactorialPower[-3, 2], FactorialPower[10, 3, 2],
+				FactorialPower[10, 3, -2], FactorialPower[5, 2, 0], FactorialPower[-3, -2], FactorialPower[5, -1],
+				Hyperfactorial[0], Hyperfactorial[1], Hyperfactorial[2], Hyperfactorial[5], Hyperfactorial[-1], Hyperfactorial[-2], Hyperfactorial[-3], Hyperfactorial[-4],
+				PerfectNumberQ[6], PerfectNumberQ[28], PerfectNumberQ[496], PerfectNumberQ[12], PerfectNumberQ[1], PerfectNumberQ[0], PerfectNumberQ[-6],
+				FiniteAbelianGroupCount[0], FiniteAbelianGroupCount[1], FiniteAbelianGroupCount[8], FiniteAbelianGroupCount[16], FiniteAbelianGroupCount[72]
+			]
+		],
+		Function[result, Last[result] =!= True]
+	],
+	{},
+	TestID -> "Digit-sums-expansions-factorial-powers-and-perfect-numbers-are-Wolfram-s"
+]
+
+(* the convergents of a rational and of a list of integer or rational terms, the numerator and the denominator together,
+   and the falling factorials of rationals, at a negative count and with a rational step: each Wolfram's, which at more
+   terms than the rational has gives them all with the message ContinuedFraction::incomp *)
+VerificationTest[
+	{
+		Map[
+			Function[x, {
+				TypeTheoryExpression[NormalForm[TypeTheoryTerm[Convergents[x], numbers]]],
+				TypeTheoryExpression[NormalForm[TypeTheoryTerm[NumeratorDenominator[x], numbers]]]
+			} === {Convergents[x], NumeratorDenominator[x]}],
+			{355/113, -7/3, -10/4, 5, -5, 0}
+		],
+		Map[
+			Function[terms, TypeTheoryExpression[NormalForm[TypeTheoryTerm[Convergents[terms], numbers]]] === Convergents[terms]],
+			{{3, 7, 16}, {1, -2, 3}, {0}, {1/2, 3}}
+		],
+		Map[
+			Apply[Function[{x, count},
+				TypeTheoryExpression[NormalForm[TypeTheoryTerm[Convergents[x, count], numbers]]] === Quiet[Convergents[x, count], ContinuedFraction::incomp]
+			]],
+			{{355/113, 2}, {355/113, 10}}
+		],
+		Map[
+			Apply[Function[{x, k, step}, TypeTheoryExpression[NormalForm[TypeTheoryTerm[FactorialPower[x, k, step], numbers]]] === FactorialPower[x, k, step]]],
+			{{1/2, 3, 1}, {5, 2, 1/2}, {-3, -2, 1}, {5, -1, 1}, {7/2, -2, 1/3}}
+		],
+		Map[
+			Apply[Function[{x, k}, TypeTheoryExpression[NormalForm[TypeTheoryTerm[FactorialPower[x, k], numbers]]] === FactorialPower[x, k]]],
+			{{1/2, 3}, {-1/2, -2}}
+		]
+	},
+	{{True, True, True, True, True, True}, {True, True, True, True}, {True, True}, {True, True, True, True, True}, {True, True}},
+	TestID -> "Convergents-NumeratorDenominator-and-rational-factorial-powers-are-Wolfram-s"
+]
+
+(* a variable of the integers takes the meanings for integers, whose types are those of Wolfram's values, and every
+   meaning shows as the function it is a meaning of, with no name of a meaning *)
+VerificationTest[
+	{
+		Map[
+			Function[term, TypeTheoryExpression[TypeTheoryType[term]]],
+			{
+				TypeTheoryTerm[Function[{Typed[x, Integers]}, DigitSum[x, 10, -2]], numbers],
+				TypeTheoryTerm[Function[{Typed[x, Integers]}, FactorialPower[x, 3]], numbers],
+				TypeTheoryTerm[Function[{Typed[x, Integers]}, Hyperfactorial[x]], numbers],
+				TypeTheoryTerm[Function[{Typed[x, Integers]}, NumberExpand[x, 2]], numbers],
+				TypeTheoryTerm[Function[{Typed[x, Rationals]}, Convergents[x, 3]], numbers]
+			}
+		],
+		With[
+			{
+				shown = StringRiffle[Map[Function[term, ToString[term, OutputForm]], {
+					TypeTheoryTerm[Function[{Typed[x, Integers]}, DigitSum[x, 2]], numbers],
+					TypeTheoryTerm[Function[{Typed[x, Integers]}, NumberExpand[x, 10, 3]], numbers],
+					TypeTheoryTerm[Function[{Typed[x, Integers]}, BitFlip[x, 1]], numbers],
+					TypeTheoryTerm[Function[{Typed[x, Integers]}, FactorialPower[x, 2, 3]], numbers],
+					TypeTheoryTerm[Function[{Typed[x, Integers]}, NumberCompose[{x}, {x}]], numbers],
+					TypeTheoryTerm[Function[{Typed[x, Rationals]}, Convergents[x, 3]], numbers]
+				}], " "]
+			},
+			{
+				AllTrue[{"DigitSum[", "NumberExpand[", "BitFlip[", "FactorialPower[", "NumberCompose[", "Convergents["}, Function[name, StringContainsQ[shown, name]]],
+				StringContainsQ[shown, "integer" | "digitSum" | "numberExpand" | "rational" | "convergents"]
+			}
+		]
+	},
+	{
+		{Integers -> NonNegativeIntegers, Integers -> Integers, Integers -> Integers, Integers -> {Integers}, Rationals -> {Rationals}},
+		{True, False}
+	},
+	TestID -> "Integer-arguments-of-the-new-functions-take-their-meanings-for-integers"
+]

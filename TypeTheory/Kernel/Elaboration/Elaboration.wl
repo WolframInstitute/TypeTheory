@@ -1855,6 +1855,23 @@ $overloadedNames = <|
 	HoldComplete[BitGet] -> {HoldComplete[BitGet], HoldComplete["integerBitGet"]},
 	HoldComplete[BitSet] -> {HoldComplete[BitSet], HoldComplete["integerBitSet"]},
 	HoldComplete[BitClear] -> {HoldComplete[BitClear], HoldComplete["integerBitClear"]},
+	HoldComplete[BitFlip] -> {HoldComplete[BitFlip], HoldComplete["integerBitFlip"]},
+	HoldComplete[DigitSum] -> {
+		HoldComplete[DigitSum], HoldComplete["digitSumInBase"], HoldComplete["digitSumOfDigits"],
+		HoldComplete["integerDigitSum"], HoldComplete["integerDigitSumInBase"], HoldComplete["integerDigitSumOfDigits"]
+	},
+	HoldComplete[NumberExpand] -> {
+		HoldComplete[NumberExpand], HoldComplete["numberExpandInBase"], HoldComplete["numberExpandPadded"],
+		HoldComplete["integerNumberExpand"], HoldComplete["integerNumberExpandInBase"], HoldComplete["integerNumberExpandPadded"]
+	},
+	HoldComplete[NumberCompose] -> {HoldComplete[NumberCompose], HoldComplete["integerNumberCompose"]},
+	HoldComplete[FactorialPower] -> {
+		HoldComplete[FactorialPower], HoldComplete["integerFactorialPower"], HoldComplete["integerFactorialPowerStep"],
+		HoldComplete["rationalFactorialPower"], HoldComplete["rationalFactorialPowerStep"]
+	},
+	HoldComplete[Hyperfactorial] -> {HoldComplete[Hyperfactorial], HoldComplete["integerHyperfactorial"]},
+	HoldComplete[PerfectNumberQ] -> {HoldComplete[PerfectNumberQ], HoldComplete["integerPerfectNumber"]},
+	HoldComplete[Convergents] -> {HoldComplete[Convergents], HoldComplete["convergentsOfIntegerTerms"], HoldComplete["convergentsOfTerms"], HoldComplete["convergentsUpTo"]},
 	HoldComplete[LessEqual] -> {HoldComplete[LessEqual], HoldComplete["integerLessEqual"], HoldComplete["rationalLessEqual"]},
 	HoldComplete[Less] -> {HoldComplete[Less], HoldComplete["integerLess"], HoldComplete["rationalLess"]},
 	HoldComplete[GreaterEqual] -> {HoldComplete[GreaterEqual], HoldComplete["integerGreaterEqual"], HoldComplete["rationalGreaterEqual"]},
@@ -1883,7 +1900,8 @@ $defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{
 	CarmichaelLambda, PrimeNu, PrimeOmega, MoebiusMu, LiouvilleLambda, ThueMorse, DivisorSigma, IntegerExponent,
 	IntegerLength, Divisors, PrimitiveRootList, SquareFreeQ, PrimePowerQ, CompositeQ, MersennePrimeExponentQ, PrimePi,
 	PartitionsP, PartitionsQ, SquaresR, RamanujanTau, PowersRepresentations, CatalanNumber, Binomial, FactorInteger,
-	BitLength, BitAnd, BitOr, BitXor, BitGet, BitSet, BitClear, Length, Lookup, Keys, Values, KeyExistsQ
+	BitLength, BitAnd, BitOr, BitXor, BitGet, BitSet, BitClear, BitFlip, DigitSum, NumberExpand, NumberCompose, FactorialPower,
+	Hyperfactorial, PerfectNumberQ, Convergents, Length, Lookup, Keys, Values, KeyExistsQ
 }]]
 
 (* a name with several meanings declared, or with one where the name itself is no constant, as -x where

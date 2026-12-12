@@ -985,7 +985,7 @@ A quotient by the current divisor is exact inside [DivisorSum]() or a sum or pro
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 876 constants -->
+<!-- => TypeTheoryEnvironment summary box: 915 constants -->
 
 Extend the environment with the reading of the weighted cofactor sum.
 
@@ -994,7 +994,7 @@ cofactorWeightOf[n_Integer?Positive] := DivisorSum[n, MoebiusMu[#]^2 n/# &];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[cofactorWeightOf]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 877 constants -->
+<!-- => TypeTheoryEnvironment summary box: 916 constants -->
 
 Decide the value in the extended environment.
 
