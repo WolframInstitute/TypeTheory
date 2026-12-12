@@ -21,6 +21,7 @@ PackageScoped[determineResult]
 PackageScoped[instantiateUniversalCore]
 PackageScoped[negatedInstanceTerm]
 PackageScoped[tryBooleanCounterexample]
+PackageScoped[tryNumericCounterexample]
 
 
 (* ::Section:: *)
@@ -34,6 +35,7 @@ Options: Method -> Automatic (strictly offline heuristic; \"LLM\" or {\"Heuristi
 determineResult::usage = "determineResult[status, surfaceTerm, proof, counterexample, witness, models, decidable, method, details] gives the Association TypeTheoryDetermine returns."
 instantiateUniversalCore::usage = "instantiateUniversalCore[environment, statement, values] gives the closed core statement with its leading universal binders instantiated at the core terms values."
 negatedInstanceTerm::usage = "negatedInstanceTerm[environment, instance, universeParameters] gives the core proof term of the negation of the closed instance, decided by computation, or for an implication its premises decided true and its conclusion false; or a Failure."
+tryNumericCounterexample::usage = "tryNumericCounterexample[environment, statement, negation, parameters, limit] tests small numeric instances and returns a checked refutation if one can be proved, together with the search evidence."
 tryBooleanCounterexample::usage ="tryBooleanCounterexample[environment, universalCore, negatedStatement, universeParameters] refutes the universal statement over Booleans at a combination of their values that falsifies it, or gives a Failure."
 
 
@@ -351,7 +353,9 @@ tryNumericCounterexample[environment_, universalCore_, negStmt_, uParams_List, t
 			None,
 			search["Counterexamples"]
 		],
-		"Evidence" -> KeyTake[search, {"Checked", "Bound"}]
+		(* When a candidate disagrees with the proposition but its refutation fails to check,
+		   the other samples cannot be presented as an unbroken run of supporting evidence. *)
+		"Evidence" -> If[search["Counterexamples"] === {}, KeyTake[search, {"Checked", "Bound"}], None]
 	|>
 ]
 

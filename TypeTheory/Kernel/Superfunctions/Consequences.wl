@@ -75,6 +75,17 @@ findConsequences[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] :=
 			reportProgress["Checking proposition consistency...", 0.08];
 			negStmt = coreNegation[environment, coreStmt];
 			refProof = enhancedProveCore[environment, negStmt, uParams, remainingBudget[Min[budgetScaled[2], timeBudget / 5]]];
+			(* A named predicate can compute on numbers even when the proof strategies above do not
+			   unfold it. Search as in TypeTheoryDetermine. Only a checked proof of the negation can
+			   establish inconsistency. Bound both the evaluation and the proof of the instance. *)
+			If[ FailureQ[refProof] && useHeuristicQ[methodOpt] && MatchQ[coreStmt, _dependentFunctionType] && ! deadlineExceededQ[],
+				With[{limit = remainingBudget[Min[budgetScaled[3], timeBudget / 4]]},
+					refProof = Replace[TimeConstrained[
+						tryNumericCounterexample[environment, coreStmt, negStmt, uParams, limit]["Proof"],
+						limit, None
+					], Except[_TypeTheoryProof] :> refProof]
+				]
+			];
 			If[ ! FailureQ[refProof],
 				{<|
 					"Consequence" -> coreToTypeTheoryTerm[environment, <||>, coreFalse[]],

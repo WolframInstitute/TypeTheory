@@ -228,14 +228,14 @@ deduplicateRawAssumptionCandidates[candidates_List] := DeleteDuplicatesBy[candid
    time. The instances are about 400 tuples of the smallest values of natural numbers or integers, evaluated by the
    Wolfram Language; where the statement or a candidate does not translate, or no instance refutes the statement, the
    candidates are kept. *)
-counterexampleFiltered[environment_, varContext_, varIds_List, bodyCore_, candidates_List] := With[
+counterexampleFiltered[environment_, varContext_, varIds_List, bodyCore_, candidates_List] := TimeConstrained[With[
 	{domains = Map[Function[id, numberDomainExtended[environment, varContext, varContext[id]["Type"]]], varIds]},
 	If[ varIds === {} || Length[varIds] > 4 || ! SubsetQ[{NonNegativeIntegers, Integers}, domains],
 		candidates,
 		With[{variables = Table[Subscript[\[FormalX], k], {k, Length[varIds]}]},
 			{varMap = AssociationThread[varIds, variables]},
 			{body = Block[{$namedCalls = True}, corePropToWolfram[environment, varContext, varMap, bodyCore]]},
-			{counterexamples = If[ body === $Failed, {}, Take[Select[instanceTuples[domains, 400], Function[tuple, instanceTruth[body, variables, tuple] === False]], UpTo[20]]]},
+			{counterexamples = If[body === $Failed, {}, Select[instanceTuples[domains, 400], Function[tuple, instanceTruth[body, variables, tuple] === False], 20]]},
 			Select[candidates, Function[candidate, Or[
 				candidate["Scope"] =!= "Local",
 				With[{guard = Block[{$namedCalls = True}, corePropToWolfram[environment, varContext, varMap, candidate["CoreAssumption"]]]},
@@ -244,7 +244,7 @@ counterexampleFiltered[environment_, varContext_, varIds_List, bodyCore_, candid
 			]]]
 		]
 	]
-]
+], remainingBudget[budgetScaled[2]], candidates]
 
 (* Gates 1, 2, 3 for a single assumption candidate: the verified item, None when a gate rejects it, or
    Missing["TimedOut"] when its sufficiency proof ran out of time. proofBudget[] is that proof's time, reckoned when
@@ -884,26 +884,15 @@ predicateGuards[environment_, NonNegativeIntegers, variable_] := Join[
 ]
 
 predicateGuards[environment_, Integers, variable_] :=
-	Map[Function[predicate, Construct[application, coreConstant[predicate], variable]], environmentPredicates[environment, Integers]]
+	Map[Function[predicate, Construct[application, coreConstant[predicate], variable]], environmentPredicates[environment, Integers, True]]
 
 predicateGuards[_, _, _] := {}
-
-(* A proposed hypothesis is evidence only where both it and the premises already in the statement hold.
-   Keep a negation as the conclusion, even in a library that writes it as an implication of False. Do not
-   unfold a predicate to look for more premises: its own definition may well be an implication. *)
-guardedConclusion::usage = "guardedConclusion[statement, guards] gives the conclusion and guards with the statement's premises added."
-guardedConclusion[dependentFunctionType[_, premise_, conclusion_, _], guards_List] /;
-	conclusion =!= coreFalse[] && looseBoundRange[conclusion] === 0 :=
-	guardedConclusion[conclusion, Append[guards, premise]]
-guardedConclusion[statement_, guards_List] := {statement, guards}
 
 (* the guard where the search finds no counterexample under it, with the instances it found true; None otherwise *)
 predicateGuardCandidate[environment_, varContext_, varIds_, bodyCore_, guard_] := With[
 	{search = If[ deadlineExceededQ[],
 		<|"Counterexamples" -> {}, "Checked" -> 0|>,
-		With[{parts = guardedConclusion[bodyCore, {guard}]},
-			instanceSearch[environment, varContext, varIds, First[parts], Last[parts], 600, remainingBudget[budgetScaled[1]]]
-		]
+		instanceSearch[environment, varContext, varIds, bodyCore, {guard}, 600, remainingBudget[budgetScaled[1]]]
 	]},
 	If[ search["Counterexamples"] === {} && search["Checked"] > 0,
 		<|"Scope" -> "Local", "CoreAssumption" -> guard, "Method" -> "PredicateGuard", "Extra" -> <|"Evidence" -> KeyTake[search, {"Checked", "Bound"}]|>|>,
@@ -911,12 +900,16 @@ predicateGuardCandidate[environment_, varContext_, varIds_, bodyCore_, guard_] :
 	]
 ]
 
-(* the predicates of a domain, NonNegativeIntegers or Integers, that the environment names by symbols: constants of type
-   domain -> Prop, in the order they were declared; none from an environment of more than 5000 constants *)
-environmentPredicates[environment_, domain : NonNegativeIntegers | Integers] := If[ ! smallEnvironmentQ[environment],
+(* Predicates of the domain, in declaration order. For an integer variable include the integer
+   meanings of built-ins such as PrimeQ. A natural variable already has the original predicate,
+   so the integer version would give the same guard a second time. *)
+environmentPredicates[environment_, domain : NonNegativeIntegers | Integers, aliases_ : False] := If[ ! smallEnvironmentQ[environment],
 	{},
 	Select[
-		Cases[environmentNames[environment], HoldComplete[_Symbol]],
+		If[ aliases,
+			Select[environmentNames[environment], Function[name, MatchQ[instanceFunction[name], HoldComplete[_Symbol]]]],
+			Cases[environmentNames[environment], HoldComplete[_Symbol]]
+		],
 		Function[name, MatchQ[
 			Quiet[catchKernelFailure[constantStatementRecord[environment, name]["Type"]]],
 			dependentFunctionType[_, constantReference[HoldComplete[domain], {}], universeSort[0], _]
@@ -936,25 +929,30 @@ environmentPredicates[_, _] := {}
    with a remainder in it. A guard is a candidate where the instances show a counterexample to the statement, none under
    the guard, and at least three that meet it; the weakest come first, those the most instances meet, and four at most
    go on to their proofs. *)
-abduceComparisonGuards[environment_, varContext_, varIds_List, bodyCore_] := Module[
-	{domains, domain, variables, varMap, body, terms, values, tuples, truths, premiseTruths, sides, guards},
+abduceComparisonGuards[environment_, varContext_, varIds_List, bodyCore_] := TimeConstrained[Module[
+	{domains, domain, variables, varMap, body, premises, terms, values, tuples, truths, premiseTruths, sides, guards},
 	domains = Map[Function[id, numberDomainExtended[environment, varContext, varContext[id]["Type"]]], varIds];
 	If[ varIds === {} || Length[varIds] > 4 || Length[DeleteDuplicates[domains]] =!= 1 || ! MemberQ[{NonNegativeIntegers, Integers}, First[domains]] || deadlineExceededQ[],
 		{},
 		domain = First[domains];
 		variables = Table[Subscript[\[FormalX], k], {k, Length[varIds]}];
 		varMap = AssociationThread[varIds, variables];
-		body = Block[{$namedCalls = True}, corePropToWolfram[environment, varContext, varMap, bodyCore]];
+		{body, premises} = With[{parts = guardedConclusion[bodyCore, {}]},
+			Block[{$namedCalls = True}, {
+				corePropToWolfram[environment, varContext, varMap, First[parts]],
+				Map[Function[premise, corePropToWolfram[environment, varContext, varMap, premise]], Last[parts]]
+			}]
+		];
 		terms = comparisonTerms[domain, varIds, bodyCore];
 		tuples = instanceTuples[domains, 400];
-		If[ body === $Failed || Length[terms] < 2,
+		If[ body === $Failed || MemberQ[premises, $Failed] || Length[terms] < 2,
 			{},
-			truths = Map[Function[tuple, instanceTruth[body, variables, tuple]], tuples];
-			(* an instance meets a guard only where it meets the statement's premises too: a guard that contradicts them
-			   makes the statement hold vacuously *)
-			premiseTruths = With[{premise = Replace[body, {Implies[premise_, _] :> premise, _ -> True}]},
-				Map[Function[tuple, instanceTruth[premise, variables, tuple]], tuples]
+			(* Count a tuple only when all the premises hold. In particular a subtype guard can
+			   precede another implication. Test the conclusion only on tuples in its domain. *)
+			premiseTruths = With[{condition = And @@ premises},
+				Map[Function[tuple, instanceTruth[condition, variables, tuple]], tuples]
 			];
+			truths = MapThread[Function[{tuple, applies}, If[TrueQ[applies], instanceTruth[body, variables, tuple], None]], {tuples, premiseTruths}];
 			(* and no guard compares the two sides of the conclusion, a strengthening of it *)
 			sides = conclusionSides[bodyCore];
 			(* each term's value at each instance, the instances where every term has one *)
@@ -975,7 +973,7 @@ abduceComparisonGuards[environment_, varContext_, varIds_List, bodyCore_] := Mod
 				];
 				Take[
 					SortBy[
-						DeleteCases[Map[Function[guard, comparisonGuardCandidate[environment, domain, terms, values, truths, premiseTruths, guard, Max[Abs[Flatten[tuples]]]]], guards], None],
+						DeleteCases[Map[Function[guard, comparisonGuardCandidate[environment, domain, terms, values, truths, premiseTruths, guard, tuples]], guards], None],
 						Function[candidate, -candidate["Extra"]["Evidence"]["Checked"]]
 					],
 					UpTo[4]
@@ -983,10 +981,10 @@ abduceComparisonGuards[environment_, varContext_, varIds_List, bodyCore_] := Mod
 			]
 		]
 	]
-]
+], remainingBudget[budgetScaled[3]], {}]
 
 (* the guard as a candidate where no instance meeting it is a counterexample and at least three meet it, None otherwise *)
-comparisonGuardCandidate[environment_, domain_, terms_List, values_List, truths_List, premiseTruths_List, {relation_, first_Integer, second_Rule}, bound_] := With[
+comparisonGuardCandidate[environment_, domain_, terms_List, values_List, truths_List, premiseTruths_List, {relation_, first_Integer, second_Rule}, tuples_List] := With[
 	{
 		met = MapThread[
 			Function[{left, right, premise}, IntegerQ[left] && IntegerQ[right] && TrueQ[relation[left, right]] && TrueQ[premise]],
@@ -1007,7 +1005,7 @@ comparisonGuardCandidate[environment_, domain_, terms_List, values_List, truths_
 					Equal :> coreEquality[domainTypeCore[domain], left, right, {1}]
 				}],
 				"Method" -> "ComparisonGuard",
-				"Extra" -> <|"Evidence" -> <|"Checked" -> Count[met, True], "Bound" -> bound|>|>
+				"Extra" -> <|"Evidence" -> <|"Checked" -> Count[met, True], "Bound" -> Max[Abs[Flatten[Pick[tuples, met]]]]|>|>
 			|>
 		],
 		None

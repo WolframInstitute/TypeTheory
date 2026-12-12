@@ -28,6 +28,38 @@ VerificationTest[
 	TestID -> "Consequences-short-circuits-to-False-on-inconsistent-proposition"
 ]
 
+(* The test of a square is a definition over the integers. Applying it to the natural number 2
+   refutes the universal hypothesis. The result must be a proof of the negation in this environment. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{squareQ, numbers = TypeTheoryEnvironment["NumberTheory"], read, result},
+			squareQ[n_Integer] := n >= 0 && IntegerQ[Sqrt[n]];
+			read = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[squareQ, numbers]];
+			result = TypeTheoryConsequences[ForAll[{Typed[n, Naturals]}, squareQ[n]], read, ProgressReporting -> False, TimeConstraint -> 30];
+			Length[result] === 1 && TrueQ[First[result]["Inconsistent"]] &&
+				First[result]["Consequence"] === TypeTheoryTerm[False, read] && theoremAcceptedQ[read, First[result]["Proof"]]
+		]
+	],
+	True,
+	TestID -> "A-checked-numeric-instance-can-refute-a-hypothesis-about-a-named-function"
+]
+
+(* A counterexample reported by the running code is not a proof about a different definition. *)
+VerificationTest[
+	Module[{disagree, read, result},
+		disagree[_Integer] := False;
+		read = TypeTheoryEnvironment[prelude, {TypeTheoryDefinition[disagree, Function[{Typed[n, Naturals]}, 0 <= n]]}];
+		result = TypeTheoryConsequences[ForAll[{Typed[n, Naturals]}, disagree[n]], read, ProgressReporting -> False, TimeConstraint -> 5];
+		{
+			Head[read], disagree[0], theoremAcceptedQ[read, TypeTheoryProof[disagree[0], read, {"Decide"}]],
+			ListQ[result] && NoneTrue[result, TrueQ[#["Inconsistent"]] &]
+		}
+	],
+	{TypeTheoryEnvironment, False, True, True},
+	TestID -> "A-numeric-disagreement-alone-cannot-make-a-hypothesis-inconsistent"
+]
+
 VerificationTest[
 	With[{envF = TypeTheoryEnvironment[prelude, {TypeTheoryAxiom[involFn, NonNegativeIntegers -> NonNegativeIntegers]}]},
 		With[{res = TypeTheoryConsequences[ForAll[{Typed[x, NonNegativeIntegers]}, involFn[involFn[x]] == x], envF, TimeConstraint -> 30]},

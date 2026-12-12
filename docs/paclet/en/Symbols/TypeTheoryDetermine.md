@@ -25,7 +25,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - `"Status"` is one of `"Proved"`, `"Refuted"`, `"Independent"` or `"Undetermined"`.
 - `"ComputationallyDecidable"` is an orthogonal [True]()/[False]() field recording whether a [Decidable]() instance synthesizes for *proposition* in the environment, separate from whether a proof was found.
 - When `"Status"` is `"Undetermined"` in an environment without classical axioms (such as `"Constructive"`), `"Details"` reports `"ClassicallyProvable"` and `"RequiredAxioms"` if the proposition is provable in the prelude.
-- A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, the *k* instances with values up to *b* that hold, which proves nothing.
+- A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, where *k* counts instances satisfying all the premises and the conclusion, and *b* is the greatest absolute value tested on such an instance. A false premise gives no evidence. If an instance tests false and its refutation cannot be checked, the search omits the evidence. Finite checks do not prove the proposition.
 - Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient $q$ of $n = s q + r$, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
 - An equation of a type that is not a number type, which the instances at its subterms do not prove, is given to a first-order prover, as [TypeTheoryFindProof]() gives it, in a quarter of the time left, in an environment of at most 5000 constants: with the equations of the hypotheses and those of the environment's theorems that share its rarest constants, the prover completes equations that rewrite both ways, as associativity and commutativity, and finds instances at terms the equation does not show. Its proof is replayed step by step and checked by the kernel. The equations of the natural numbers, the integers and the rationals are left to the arithmetic tactics and the theorems' instances.
 - A negated proposition is proved by contradiction: a hypothesis meets its negation, every disjunct of a theorem's disjunctive conclusion meets one, or a negated equation meets the equation proved by arithmetic. An order of natural numbers, $x \le y$ or $x < y$, is proved by its two cases, the other one refuted so. A theorem's disjunctive conclusion is also split into its cases, each proved with the disjunct as a hypothesis, as the step of the division identity at $k + 1$.
@@ -437,13 +437,23 @@ TypeTheoryDetermine[PrimeQ[7919], TimeConstraint -> 30]
 
 <!-- => <|"Status" -> "Proved", "Statement" -> PrimeQ[7919], "Proof" -> Proof complete, ..., "Method" -> "Decide", ...|> -->
 
-To test a claim about Fibonacci numbers, the search computes each Fibonacci number before testing primality. At $n=5$ the value is $5$, and the kernel verifies the counterexample.
+To test a claim about Fibonacci numbers, the search computes each Fibonacci number before testing primality. An unevaluated call or a failure supplies no evidence. At $n=5$ the value is $5$, and the kernel verifies the counterexample.
 
 ```wl
 TypeTheoryDetermine[ForAll[{Typed[n, Naturals]}, n >= 5 \[Implies] ! PrimeQ[Fibonacci[n]]], TimeConstraint -> 30]
 ```
 
 <!-- => <|"Status" -> "Refuted", ..., "Proof" -> Proof complete, "Counterexample" -> <|"n" -> 5|>, ...|> -->
+
+The integer result of a formalized function can be tested in the same way. Selecting one item with repetition from $n$ kinds gives $\binom{n+1-1}{1}=n$. The first prime in the range $n\geq 3$ is $3$.
+
+```wl
+selectionsWithRepetition[n_Integer?NonNegative, k_Integer?NonNegative] := Binomial[n + k - 1, k];
+selectionEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[selectionsWithRepetition, "NumberTheory"]];
+TypeTheoryDetermine[ForAll[{Typed[n, Naturals]}, n >= 3 \[Implies] ! PrimeQ[selectionsWithRepetition[n, 1]]], selectionEnvironment, TimeConstraint -> 30]["Counterexample"]
+```
+
+<!-- => <|"n" -> 3|> -->
 
 Set the prelude back as the default:
 
@@ -535,7 +545,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[triangular]]
 The offline `"Heuristic"` method, the default, reads the equations of the definition off it, $t(0) = 0$ and $t(m + 1) = t(m) + m + 1$, and proves Gauss's formula by induction with them:
 
 ```wl
-TypeTheoryDetermine[ForAll[{n}, 2 triangular[n] == n (n + 1)]]
+TypeTheoryDetermine[ForAll[{n}, 2 triangular[n] == n (n + 1)], TimeConstraint -> 45]
 ```
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 2 triangular[n] == n (n + 1), "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->

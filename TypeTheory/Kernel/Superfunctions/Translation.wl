@@ -21,7 +21,9 @@ PackageScoped[elementView]
 PackageScoped[elementsRestored]
 PackageScoped[instanceLiteral]
 PackageScoped[instanceSearch]
+PackageScoped[guardedConclusion]
 PackageScoped[instanceTruth]
+PackageScoped[instanceFunction]
 PackageScoped[instanceTuples]
 PackageScoped[namedCall]
 PackageScoped[$namedCalls]
@@ -215,11 +217,29 @@ evaluatedByNameQ[HoldComplete[symbol_Symbol]] := MemberQ[$evaluatedByName, HoldC
 
 evaluatedByNameQ[_] := False
 
-namedCallQ[term_] := MatchQ[applicationSpine[term], {constantReference[name_HoldComplete, _], {__}} /; evaluatedByNameQ[name]]
+(* The integer meanings have string names in the library. Use only the known correspondences with
+   the Wolfram Language on all integer inputs. A user-supplied string is never parsed as code. *)
+instanceFunction::usage = "instanceFunction[name] gives the held function for testing a library constant on concrete inputs."
+instanceFunction[HoldComplete["integerPrime"]] := HoldComplete[PrimeQ]
+instanceFunction[HoldComplete["integerPrimePi"]] := HoldComplete[PrimePi]
+instanceFunction[HoldComplete["integerPrimePower"]] := HoldComplete[PrimePowerQ]
+instanceFunction[HoldComplete["integerSquareFree"]] := HoldComplete[SquareFreeQ]
+instanceFunction[HoldComplete["integerComposite"]] := HoldComplete[CompositeQ]
+instanceFunction[HoldComplete["integerEulerPhi"]] := HoldComplete[EulerPhi]
+instanceFunction[HoldComplete["integerMoebiusMu"]] := HoldComplete[MoebiusMu]
+instanceFunction[HoldComplete["integerCoprime"]] := HoldComplete[CoprimeQ]
+instanceFunction[HoldComplete["integerGCD"]] := HoldComplete[GCD]
+instanceFunction[HoldComplete["integerLCM"]] := HoldComplete[LCM]
+instanceFunction[HoldComplete["integerFibonacci"]] := HoldComplete[Fibonacci]
+instanceFunction[HoldComplete["integerLucasL"]] := HoldComplete[LucasL]
+instanceFunction[HoldComplete["integerBinomial"]] := HoldComplete[Binomial]
+instanceFunction[name_] := name
+
+namedCallQ[term_] := MatchQ[applicationSpine[term], {constantReference[name_HoldComplete, _], {__}} /; evaluatedByNameQ[instanceFunction[name]]]
 
 namedCallOf[environment_, context_, varMap_, term_] := Replace[applicationSpine[term], {
 	{constantReference[name_HoldComplete, _], arguments_List} :> With[{values = Map[Function[argument, coreExprToWolfram[environment, context, varMap, argument]], arguments]},
-		If[MemberQ[values, $Failed], $Failed, namedCall[name] @@ values]
+		If[MemberQ[values, $Failed], $Failed, namedCall[instanceFunction[name]] @@ values]
 	],
 	_ -> $Failed
 }]
@@ -348,10 +368,19 @@ wlExprToCoreIn[environment_, revVarMap_, domain : NonNegativeIntegers | Integers
 
 wlExprToCoreIn[_, _, _, _] := $Failed
 
+(* A tuple supplies evidence only where all the premises of the statement and any extra guards hold.
+   Keep a negation as the conclusion, even in a library that writes it as an implication of False. Do not
+   unfold a predicate to look for more premises: its own definition may well be an implication. *)
+guardedConclusion::usage = "guardedConclusion[statement, guards] gives the conclusion and guards with the statement's premises added."
+guardedConclusion[dependentFunctionType[_, premise_, conclusion_, _], guards_List] /;
+	conclusion =!= coreFalse[] && looseBoundRange[conclusion] === 0 :=
+	guardedConclusion[conclusion, Append[guards, premise]]
+guardedConclusion[statement_, guards_List] := {statement, guards}
+
 (* Search of instances, as the Wolfram Language computes them: the leading binders of natural numbers and integers of a
    universal statement take small values, the smallest first, and its body is evaluated, each constant named by a
    function of the language called by that name (instanceTruth). The instances it finds false are counterexamples to
-   try in the kernel, at most three; the instances it finds true are the evidence. A binder of a subtype {x ∶ A /; p} of
+   try in the kernel, at most three. Only instances satisfying the premises count as evidence. A binder of a subtype {x ∶ A /; p} of
    the natural numbers or the integers takes the numbers of A where p holds, its element in the body being the number;
    "Literals" gives the core values of a tuple, a subtype's element with the proof of its guard by computation. The
    search ends at the time limit, at the third counterexample, or at the third instance in a row that takes longer than
@@ -362,7 +391,8 @@ instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := With[{unpa
 ]
 
 instanceSearch[environment_, variableContext_Association, ids_List, statement_, conditions_List, count_Integer, timeLimit_] := Module[
-	{subtypes, context, domains, variables, body, guards},
+	{subtypes, context, domains, variables, conclusion, premises, body, guards},
+	{conclusion, premises} = guardedConclusion[statement, conditions];
 	subtypes = Select[Association[Map[Function[id, id -> subtypeParts[variableContext[id]["Type"]]], ids]], AssociationQ];
 	context = Association[KeyValueMap[Function[{id, entry}, id -> If[KeyExistsQ[subtypes, id], Append[entry, "Type" -> subtypes[id]["Base"]], entry]], variableContext]];
 	domains = Map[Function[id, numberDomainExtended[environment, context, context[id]["Type"]]], ids];
@@ -371,10 +401,10 @@ instanceSearch[environment_, variableContext_Association, ids_List, statement_, 
 		{$Failed, {}},
 		Block[{$namedCalls = True}, With[{variableMap = AssociationThread[ids, variables]},
 			{
-				corePropToWolfram[environment, context, variableMap, elementsAsNumbers[statement, Keys[subtypes]]],
+				corePropToWolfram[environment, context, variableMap, elementsAsNumbers[conclusion, Keys[subtypes]]],
 				Map[
 					Function[condition, corePropToWolfram[environment, context, variableMap, elementsAsNumbers[condition, Keys[subtypes]]]],
-					Join[KeyValueMap[Function[{id, parts}, betaNormalize[Construct[application, parts["Predicate"], freeVariable[id]]]], subtypes], conditions]
+					Join[KeyValueMap[Function[{id, parts}, betaNormalize[Construct[application, parts["Predicate"], freeVariable[id]]]], subtypes], premises]
 				]
 			}
 		]]
@@ -383,7 +413,7 @@ instanceSearch[environment_, variableContext_Association, ids_List, statement_, 
 		<|"Domains" -> domains, "Counterexamples" -> {}, "Checked" -> 0, "Bound" -> 0, "Literals" -> instanceLiterals[environment, ids, domains, subtypes]|>,
 		(* Test the guards with each instance, inside its time limit. A tuple outside the domain supplies
 		   no evidence, and no guard on a later tuple is run after the third counterexample. *)
-		With[{test = With[{conclusion = body}, If[And @@ guards, conclusion, None]]},
+		With[{test = With[{result = body}, If[And @@ guards, result, None]]},
 			Module[{counterexamples = {}, checked = 0, bound = 0, abortedInARow = 0},
 				TimeConstrained[
 					Catch[Scan[
@@ -463,13 +493,25 @@ subtypeLiteral[environment_, parts_Association, literal_] := Replace[
 	}
 ]
 
-(* Replace the heads of named calls, so the same pass reaches their arguments. Replacing the whole call in
-   PrimeQ[f[n]] would ask PrimeQ about the still inert namedCall of f. The variables have their values first. *)
+(* Replacing the head reaches nested calls too. Evaluate only the branches that the instance takes.
+   If a call stays unevaluated or gives a failure, even a surrounding predicate like PrimeQ must not
+   turn it into evidence. An instance with no value is neither confirmed nor a counterexample. *)
 instanceTruth[body_, variables_List, values_List] := Quiet[TimeConstrained[
-	ReplaceAll[ReplaceAll[body, Thread[variables -> values]], namedCall[HoldComplete[function_Symbol]] :> function],
+	Catch[ReplaceAll[ReplaceAll[body, Thread[variables -> values]], namedCall -> instanceCall], instanceTruth],
 	0.5,
 	$Aborted
 ]]
+
+instanceCall::usage = "instanceCall[held][arguments] computes a named call on concrete data or skips this instance."
+instanceCall[HoldComplete[function_Symbol]][arguments___] := If[ AllTrue[{arguments}, instanceValueQ],
+	With[{value = function[arguments]}, If[instanceValueQ[value], value, Throw[$Failed, instanceTruth]]],
+	Throw[$Failed, instanceTruth]
+]
+
+instanceValueQ::usage = "instanceValueQ[value] tests for exact data that can be passed to another call in an instance."
+instanceValueQ[True | False | _Integer | _Rational | _String] := True
+instanceValueQ[values_List] := AllTrue[values, instanceValueQ]
+instanceValueQ[_] := False
 
 (* about count tuples of values, the smallest first: the natural numbers from 0, the integers 0, 1, -1, 2, -2, ... *)
 instanceTuples[domains_List, count_Integer] := With[{size = Max[2, Floor[count^(1 / Length[domains])]]},

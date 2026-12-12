@@ -118,7 +118,7 @@ From the inequalities $a \le b$ and $b \le a$, forward chaining applies antisymm
 TypeTheoryConsequences[aOrd <= bOrd && bOrd <= aOrd]
 ```
 
-<!-- => {<|"Consequence" -> aOrd == bOrd, "Statement" -> aOrd <= bOrd ∧ bOrd <= aOrd ⇒ aOrd == bOrd, "Proof" -> Proof complete, "Method" -> "ForwardChaining", "Inconsistent" -> False, "Verified" -> True|>} -->
+<!-- => {<|"Consequence" -> aOrd == bOrd, "Statement" -> aOrd <= bOrd ∧ bOrd <= aOrd ⇒ aOrd == bOrd, "Proof" -> Proof complete, "Method" -> "LemmaForwardChaining", "Inconsistent" -> False, "Verified" -> True|>} -->
 
 Set the prelude back as the default:
 
@@ -177,6 +177,17 @@ TypeTheoryConsequences[ForAll[{n}, n^2 <= 2^n]]
 
 <!-- => {<|"Consequence" -> False, "Statement" -> (∀_n∶ℕ n^2 <= 2^n) ⇒ False, "Proof" -> Proof complete, "Method" -> "InconsistencyShortCircuit", "Inconsistent" -> True, "Verified" -> True|>} -->
 
+A predicate defined by a Wolfram Language function can be tested at small numbers. The assertion that every natural number is a square fails at $2$. The search uses the running function to find a candidate and the kernel checks a proof from its formalized definition.
+
+```wl
+wholeSquareQ[n_Integer] := n >= 0 && IntegerQ[Sqrt[n]];
+squareEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[wholeSquareQ, "NumberTheory"]];
+squareConsequences = TypeTheoryConsequences[ForAll[{Typed[n, Naturals]}, wholeSquareQ[n]], squareEnvironment, TimeConstraint -> 30];
+First[squareConsequences]["Inconsistent"]
+```
+
+<!-- => True -->
+
 ## Options
 
 ### Method
@@ -224,7 +235,7 @@ SetTypeTheoryEnvironment[{TypeTheoryAxiom[aOrd, Naturals], TypeTheoryAxiom[bOrd,
 consequences = TypeTheoryConsequences[aOrd <= bOrd && bOrd <= aOrd]
 ```
 
-<!-- => {<|"Consequence" -> aOrd == bOrd, "Statement" -> aOrd <= bOrd ∧ bOrd <= aOrd ⇒ aOrd == bOrd, "Proof" -> Proof complete, "Method" -> "ForwardChaining", "Inconsistent" -> False, "Verified" -> True|>} -->
+<!-- => {<|"Consequence" -> aOrd == bOrd, "Statement" -> aOrd <= bOrd ∧ bOrd <= aOrd ⇒ aOrd == bOrd, "Proof" -> Proof complete, "Method" -> "LemmaForwardChaining", "Inconsistent" -> False, "Verified" -> True|>} -->
 
 Every consequence's proof passes [TypeTheoryCheck]() against its `"Statement"`:
 

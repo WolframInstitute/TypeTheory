@@ -53,6 +53,57 @@ VerificationTest[
 	TestID -> "An-instance-evaluates-a-named-function-inside-a-named-predicate"
 ]
 
+(* The library uses separate constants for the integer meanings. In particular Fibonacci[-4] is -3,
+   which is prime in the integers. *)
+VerificationTest[
+	With[{statement = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+		ForAll[{Typed[n, Integers]}, n < 0 \[Implies] ! PrimeQ[Fibonacci[n]]], congruences
+	]},
+		WolframInstitute`TypeTheory`PackageScope`instanceSearch[congruences, statement["CoreStatement"], 12, 5]["Counterexamples"]
+	],
+	{{-3}, {-4}, {-5}},
+	TestID -> "The-integer-meanings-of-primality-and-Fibonacci-are-tested-at-signed-values"
+]
+
+(* The mathematical definition is total, but the Wolfram implementation computes only one of the
+   inputs. PrimeQ must not count an unevaluated call or a Failure as evidence of compositeness. *)
+VerificationTest[
+	Module[{partial, environment, statement, result},
+		partial[1] := 7;
+		partial[2] := Failure["Outside", <||>];
+		environment = TypeTheoryEnvironment[congruences, {
+			TypeTheoryDefinition[partial, Function[{Typed[n, Naturals]}, 7]]
+		}];
+		statement = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[n, Naturals]}, PrimeQ[partial[n]]], environment
+		];
+		result = WolframInstitute`TypeTheory`PackageScope`instanceSearch[environment, statement["CoreStatement"], 6, 5];
+		{result["Counterexamples"], result["Checked"]}
+	],
+	{{}, 1},
+	TestID -> "An-uncomputed-argument-gives-no-evidence-for-a-surrounding-predicate"
+]
+
+(* A universal implication holds vacuously outside its premises. Those inputs supply no evidence
+   for the conclusion. Only 3, 5 and 7 meet both premises. A final negation is the conclusion. *)
+VerificationTest[
+	Module[{visits = {}, belowTen, environment, statement, result, vacuous, empty},
+		belowTen[value_Integer] := (AppendTo[visits, value]; value < 10);
+		environment = TypeTheoryEnvironment[congruences, {TypeTheoryDefinition[belowTen, Function[{Typed[n, Naturals]}, n < 10]]}];
+		statement = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[n, Naturals]}, Implies[2 < n, Implies[PrimeQ[n], belowTen[n]]]], environment
+		];
+		result = WolframInstitute`TypeTheory`PackageScope`instanceSearch[environment, statement["CoreStatement"], 10, 5];
+		vacuous = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[n, Naturals]}, Implies[10 <= n, ! belowTen[n]]], environment
+		];
+		empty = WolframInstitute`TypeTheory`PackageScope`instanceSearch[environment, vacuous["CoreStatement"], 10, 5];
+		{result["Checked"], result["Bound"], empty["Checked"], empty["Bound"], visits}
+	],
+	{3, 7, 0, 0, {3, 5, 7}},
+	TestID -> "Only-instances-that-meet-every-premise-count-as-evidence-for-a-conclusion"
+]
+
 (* Test a guard only as far as the search goes. Its values at 0 and 1 supply no evidence. *)
 VerificationTest[
 	Module[{visits = 0, aboveOne, environment, statement, result},

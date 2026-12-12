@@ -160,8 +160,48 @@ VerificationTest[
 	TestID -> "Determine-checks-the-refutation-of-a-predicate-on-a-computed-value"
 ]
 
+(* Multiset coefficients are integers because the upper argument of Binomial can be -1. A prime
+   test of such a result uses the integer predicate, even if both inputs were natural numbers. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{multisets, read, result},
+			multisets[n_Integer?NonNegative, k_Integer?NonNegative] := Binomial[n + k - 1, k];
+			read = TypeTheoryEnvironment[congruences, TypeTheoryFormalize[multisets, congruences]];
+			result = TypeTheoryDetermine[
+				ForAll[{Typed[n, Naturals]}, n >= 3 \[Implies] ! PrimeQ[multisets[n, 1]]],
+				read, ProgressReporting -> False, TimeConstraint -> 30
+			];
+			{result["Status"], result["Counterexample"], theoremAcceptedQ[read, result["Proof"]]}
+		]
+	],
+	True | {"Refuted", <|"n" -> 3|>, True},
+	SameTest -> MatchQ,
+	TestID -> "Determine-checks-primality-of-a-formalized-integer-result"
+]
+
 (* Fermat's little theorem, out of the heuristics' reach, is undetermined with the evidence of the instances it holds on,
    PrimeQ evaluated by its name *)
+(* A live predicate can have an opaque formal meaning. Here it confirms the first instance
+   but fails on the next three. None of those computations certifies a refutation. *)
+VerificationTest[
+	Block[{onlyZero, environment, statement, core, samples, attempt},
+		onlyZero[n_Integer] := n == 0;
+		environment = TypeTheoryEnvironment[prelude, {TypeTheoryAxiom[onlyZero, Naturals -> TypeUniverse[0]]}];
+		statement = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[n, Naturals]}, onlyZero[n]], environment
+		];
+		core = statement["CoreStatement"];
+		samples = WolframInstitute`TypeTheory`PackageScope`instanceSearch[environment, core, 10, 3];
+		attempt = WolframInstitute`TypeTheory`PackageScope`tryNumericCounterexample[
+			environment, core, WolframInstitute`TypeTheory`PackageScope`coreNegation[environment, core], {}, 3
+		];
+		{samples["Checked"], samples["Counterexamples"], attempt["Proof"], attempt["Evidence"]}
+	],
+	{1, {{1}, {2}, {3}}, None, None},
+	TestID -> "Uncertified-counterexamples-leave-neither-a-refutation-nor-supporting-evidence"
+]
+
 VerificationTest[
 	With[{result = TypeTheoryDetermine[ForAll[{Typed[p, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[PrimeQ[p], "congruent"[a^p, a, p]]], congruences, ProgressReporting -> False]},
 		{result["Status"], Lookup[Lookup[result["Details"], "Evidence", <||>], "Checked", 0] > 100}

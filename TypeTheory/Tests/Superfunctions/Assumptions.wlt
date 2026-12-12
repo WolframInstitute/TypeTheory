@@ -178,6 +178,41 @@ VerificationTest[
 	TestID -> "Assumptions-extracts-hole-closing-assumptions-from-open-TypeTheoryProof"
 ]
 
+(* A prime greater than 3 is coprime to 6. Only primes above 3 count toward this
+   hypothesis about integers, so the two smaller primes are absent from its evidence. *)
+VerificationTest[
+	With[{found = TypeTheoryAssumptions[
+		ForAll[{Typed[p, Integers]}, Implies[3 < p, CoprimeQ[p, 6]]],
+		congruences, "IncludeOpen" -> True, TimeConstraint -> 30, ProgressReporting -> False
+	]},
+		With[{guards = Select[found, Function[item, item["Method"] === "PredicateGuard"]]},
+			Length[guards] === 1 && (assumptionReadsQ[guards, "integerPrime"[p]] || assumptionReadsQ[guards, PrimeQ[p]]) &&
+				With[{evidence = First[guards]["Evidence"]},
+					First[guards]["Verified"] === False && evidence["Checked"] > 0 &&
+						evidence["Checked"] === PrimePi[evidence["Bound"]] - 2
+				]
+		]
+	],
+	True,
+	TestID -> "Predicate-guards-of-integers-can-use-primality-on-the-stated-domain"
+]
+
+(* A later premise can rule out a comparison that would otherwise make every instance true.
+   Neither the modulus nor the base can be zero. The nine primes up to 23 have 23 positive
+   bases each, so their guard has at most 207 examples, even if the search exhausts its sample. *)
+VerificationTest[
+	With[{found = TypeTheoryAssumptions[ForAll[{Typed[n, Naturals], Typed[a, Naturals]},
+		Implies[n >= 1, Implies[a >= 1, "congruent"[a^n, a, n]]]
+	], congruences, "IncludeOpen" -> True, TimeConstraint -> 60, ProgressReporting -> False]},
+		With[{guards = Select[found, Function[item, item["Method"] === "PredicateGuard"]]},
+			assumptionReadsQ[guards, PrimeQ[n]] && ! assumptionReadsQ[found, a == 0] && ! assumptionReadsQ[found, n == 0] &&
+				AllTrue[guards, Function[item, 0 < Lookup[item, "Evidence", <||>]["Checked"] <= 207]]
+		]
+	],
+	True,
+	TestID -> "Neither-comparison-nor-predicate-guards-count-cases-excluded-by-a-later-premise"
+]
+
 (* The missing hypothesis of the naive conjecture is the environment's PrimeQ, open with its evidence.
    The search takes n and a from 0 to 23. At most the 9 prime moduli times 24 bases count. *)
 VerificationTest[

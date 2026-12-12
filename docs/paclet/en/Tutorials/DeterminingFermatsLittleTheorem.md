@@ -73,9 +73,9 @@ $2^4 - 2 = 14$, which $4$ does not divide. The search tries the elements of the 
 TypeTheoryAssumptions[ForAll[{Typed[n, Subtype[n |-> n > 0]], Typed[a, Naturals]}, congruentQ[a^n, a, n]], "IncludeOpen" -> True]
 ```
 
-<!-- => {<|"Assumption" -> PrimeQ[n〚element〛], "Statement" -> ∀_n∶{n ∶ ℕ /; n > 0} ∀_a∶ℕ PrimeQ[n〚element〛] ⇒ congruentQ[a^n〚element〛, a, n], "Proof" -> None, "Witness" -> None, "Scope" -> "Local", "Method" -> "PredicateGuard", "Verified" -> False, "Evidence" -> <|"Checked" -> 576, "Bound" -> 23|>|>, <|"Assumption" -> a == 0, ...|>} -->
+<!-- => {<|"Assumption" -> PrimeQ[n〚element〛], "Statement" -> ∀_n∶{n ∶ ℕ /; n > 0} ∀_a∶ℕ PrimeQ[n〚element〛] ⇒ congruentQ[a^n〚element〛, a, n], "Proof" -> None, "Witness" -> None, "Scope" -> "Local", "Method" -> "PredicateGuard", "Verified" -> False, "Evidence" -> <|"Checked" -> 216, "Bound" -> 23|>|>, <|"Assumption" -> a == 0, ...|>} -->
 
-The first guard is [PrimeQ]() of the natural number the modulus holds, open: no proof yet, but 576 instances checked. The second, $a = 0$, makes the statement true but says nothing about the modulus.
+The first guard is [PrimeQ]() of the natural number the modulus holds. The nine primes up to 23 and the 24 values of $a$ from 0 to 23 give 216 checks. The guard remains open. The other proposal, $a = 0$, makes the statement true but says nothing about the modulus.
 
 ## The Theorem, Undetermined
 
@@ -85,9 +85,9 @@ With the guard, the search finds no counterexample, and the provers alone find n
 TypeTheoryDetermine[ForAll[{Typed[p, Subtype[p |-> p > 0]], Typed[a, Naturals]}, PrimeQ[p] \[Implies] congruentQ[a^p, a, p]]]
 ```
 
-<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_p∶{p ∶ ℕ /; p > 0} ∀_a∶ℕ PrimeQ[p〚element〛] ⇒ congruentQ[a^p〚element〛, a, p], "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> None, "Constructive" -> None, "ComputationallyDecidable" -> True, "Method" -> "SearchExhausted", "Details" -> <|"Evidence" -> <|"Checked" -> 1892, "Bound" -> 43|>|>|> -->
+<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_p∶{p ∶ ℕ /; p > 0} ∀_a∶ℕ PrimeQ[p〚element〛] ⇒ congruentQ[a^p〚element〛, a, p], "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> None, "Constructive" -> None, "ComputationallyDecidable" -> True, "Method" -> "SearchExhausted", "Details" -> <|"Evidence" -> <|"Checked" -> 616, "Bound" -> 43|>|>|> -->
 
-That is the honest answer before any lemma exists. The theorem needs an outline.
+The search tested the 14 primes through 43 at each of 44 values of $a$. The 616 instances give evidence for the conclusion. A proof for every prime needs an outline.
 
 ## The Outline
 
