@@ -59,7 +59,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A quotient of factorials `n!/k!` in the body of a [Sum](), [Product]() or [Table]() whose iterator *k* runs up to *n*, as in `Sum[n!/k!, {k, 0, n}]`, the number of the arrangements of *n* things, is read as [Quotient]()`[n!, k!]`, exact since $k!$ divides $n!$ where $k \le n$, and so is one under a condition that says $k \le n$, of an [If]() or of the left side, as in the Lah numbers `Binomial[n - 1, k - 1] n!/k!` of `k_Integer /; 1 <= k <= n`; past the bound it stays a quotient of rational numbers. A product with a factorial $(n + j)!$ over a literal *c*, of factors that are integers wherever the left side allows *n*, is read as the [Quotient]() where *c* divides it at each such *n*: *c* divides $m!$ from the least such *m*, Kempner's number of *c*, on, and the values of *n* below it are computed. So `(n - 1) n!/2` of a positive *n*, the Lah numbers $L(n, 2)$, is `Quotient[(n - 1) n!, 2]`, as is `(n - 1)!/2` of `n_Integer /; n >= 3`, the ways to seat *n* guests at a round table up to reflection; `n!/2` of a natural *n*, $1/2$ at 0 and 1, stays. `n!/(k! (n - 2 k)! 2^k)`, the number of the involutions of *n* things with *k* pairs, is read as `Binomial[n, 2 k] Quotient[(2 k)!, k! 2^k]`, the ways to choose the things paired times the ways to pair them, equal at every pair of natural numbers.
 - [AllTrue]() of a predicate over `Range[m]` or `Range[l, m]`, which the compiler would lower to a loop, is the proposition that every *k* with $l \le k \le m$ has it, $l = 1$ for `Range[m]`; [AnyTrue]() is that some *k* has it, and [NoneTrue]() that none has. *k* is a natural number where *l*, *m* and the predicate's other variables are and nothing subtracts, and an integer otherwise. The predicate is a pure function of one variable, which names *k*, a pure function with `#`, whose *k* is `rangeElement` and whose body is read as a named one's, so that `AnyTrue[Range[0, Floor[Sqrt[n]]], IntegerQ[Sqrt[n - #^2]] &]` is whether *n* is a sum of two squares, or the name of a function, as [Positive](). A quantifier inside the predicate of another is a proposition inside the other's, the outer variable counted natural inside it where it is natural. Over a [Range]() with a step, or a list that is no [Range](), the function is an axiom. Where the predicate has a decision, <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> decides the proposition, of natural numbers or of integers, in as many steps as the range has numbers, so [Decide]() computes a closed instance as Wolfram does.
 - Definitions each but the last with a condition, `f[x_ /; c] := a`, and [If]() in a body, are [If]() by the decision of the condition, a [Decidable]() instance that elaboration finds. So are definitions that call none of them with literal arguments: an integer or a string literal at an argument is the condition that the argument is that value, so that `f[x_, 0] := x; f[x_, y_] := x + y` is `If[y == 0, x, x + y]`, and an argument with no name, as `f[_Integer]`, is given one. A condition of an argument that names an argument before it, as `k_Integer /; 1 <= k <= n` after `n_`, is a condition of the whole definition, as Wolfram tests it with both names bound, and a chain of comparisons, `1 <= k <= n`, is the conjunction of the comparisons of neighbors, `1 <= k && k <= n`; the conditions of the left side hold in the right side, so that they make its integer names natural and bound them above there, as those of an [If]() do in its branches. A predicate's values [True]() and [False]() are its condition, `f[0] := True; f[_Integer] := False` the proposition that its argument is 0. [If]() is a definition of the prelude by the recursor of [Decidable](), and is declared with the definition where the environment has no [If](), as the constructive one. [Which]() whose last condition is [True]() is the [If]()s it chooses by, the last its value; [Max]() and [Min]() of two values are the [If]() on whether the first is at most the second, of more the pairs from the left, and so are those of integers where the compiler leaves them to the evaluator, as in the bound of a [Sum](), and [Abs]() the [If]() on whether its argument is at least 0, so that each computes as Wolfram does and the prover splits a statement about it into the cases.
-- A type that `"Type"` gives decides the arguments, also where the heads of the patterns, as `_Integer`, would give them another. Without one, the heads decide: an argument of `x_Integer` is an integer, and a body that takes it as a natural number, as [PrimePowerQ]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> does, is no definition, since Wolfram calls the function with any integer. The axiom's reason names each such argument and the remedies: the pattern test `x_Integer?NonNegative`, which makes it a natural number, or the type to give. A condition before the call that bounds the argument below by a natural number, as in `p > 2 && PrimePowerQ[p]`, `n >= 0 && IntegerQ[Sqrt[n]]` or `If[q > 1, PrimePowerQ[q], False]`, makes it one there: the call takes its natural part, which is the argument where the condition holds, and the function is a definition of the integers.
+- A type that `"Type"` gives decides the arguments, also where the heads of the patterns, as `_Integer`, would give them another. Without one, the heads decide: an argument of `x_Integer` is an integer, and a body that takes it as a natural number, as [Factorial]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> does, is no definition, since Wolfram calls the function with any integer. The axiom's reason names each such argument and the remedies: the pattern test `x_Integer?NonNegative`, which makes it a natural number, or the type to give. A condition before the call that bounds the argument below by a natural number, as in `n >= 0 && n! < 100` or `n >= 0 && IntegerQ[Sqrt[n]]`, makes it one there: the call takes its natural part, which is the argument where the condition holds, and the function is a definition of the integers.
 - Otherwise it is a [TypeTheoryAxiom]() with `"Implementation" -> symbol`: the Wolfram Language computes it, and the kernel never does. A function that calls itself through another function is an axiom, and a function whose rules take different numbers of arguments can need `"Arity"` to select the mathematical function to read.
 - The axiom's `"Annotation"` says why its definitions are not read, as `<|"NotRead" -> tag, "Message" -> sentence|>`, and <code>[Information]()[*environment*, "Annotations"]</code> lists it. The tag is `"Call"` for a call of a function with no meaning in the environment, `"Pattern"` for a pattern with no counterpart, `"Form"` for a part of the body with none, `"Recursion"` for a recursion that is not read, `"Definitions"` for several definitions that are no recursion and no chain of conditions, `"Domain"` for a call whose domain condition is unverified, `"Type"` for a value read that does not type, and `"Lowering"` where the compiler does not lower the definitions.
 - The option `"Type" -> type` gives the type the constant must have, and <code>[TypeTheoryFormalize]()[[Typed]()[*symbol*, *type*], ...]</code> is the same: a definition is checked against it, and where none checks, the axiom takes it. Without it, an axiom's type is `Expressions -> ... -> Expressions`, one [Expressions]() for each argument, [Expressions]() being the type of any Wolfram Language expression: the inductive type of expressions of the prelude, and an axiom, declared with the coercions of the environment's numbers into it, where the environment lacks it, as the constructive environment does.
@@ -757,48 +757,48 @@ NormalForm[TypeTheoryTerm[euclideanGCD[84, 36]]]
 
 <!-- => 12 -->
 
-[PrimePowerQ]() of the environment is a predicate of natural numbers. A function of `x_Integer` that calls it is no definition, since Wolfram calls it with any integer and the body takes only natural numbers; the axiom's annotation says how to write one:
+[Factorial]() of the environment is a function of natural numbers, as Wolfram's factorial of a negative integer is no integer. A function of `x_Integer` that calls it is no definition, since Wolfram calls it with any integer and the body takes only natural numbers; the axiom's annotation says how to write one:
 
 ```wl
-primePowerArgumentQ[x_Integer] := PrimePowerQ[x];
-Information[TypeTheoryEnvironment[TypeTheoryFormalize[primePowerArgumentQ]], "Annotations"]
+factorialArgument[x_Integer] := x!;
+Information[TypeTheoryEnvironment[TypeTheoryFormalize[factorialArgument]], "Annotations"]
 ```
 
-<!-- => <|primePowerArgumentQ -> <|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give "Type" -> NonNegativeIntegers -> TypeUniverse[0]."|>|> -->
+<!-- => <|factorialArgument -> <|"NotRead" -> "Type", "Message" -> "x is an integer (x_Integer), and the body takes it as a natural number: write x_Integer?NonNegative, or give "Type" -> NonNegativeIntegers -> NonNegativeIntegers."|>|> -->
 
 With the pattern test [NonNegative](), the argument is a natural number, and the function a definition:
 
 ```wl
-naturalPrimePowerQ[x_Integer?NonNegative] := PrimePowerQ[x];
-TypeTheoryFormalize[naturalPrimePowerQ]
+naturalFactorial[x_Integer?NonNegative] := x!;
+TypeTheoryFormalize[naturalFactorial]
 ```
 
-<!-- => {definition naturalPrimePowerQ := (x ∶ ℕ) ↦ PrimePowerQ[x]} -->
+<!-- => {definition naturalFactorial := (x ∶ ℕ) ↦ x!} -->
 
-A condition before the call that bounds the argument below by a natural number makes it one there. The call takes its natural part, the first of its normal pair, which is the argument itself where $p > 2$, and the function is a definition of the integers:
+A condition before the call that bounds the argument below by a natural number makes it one there. The call takes its natural part, the first of its normal pair, which is the argument itself where $n \ge 0$, and the function is a definition of the integers:
 
 ```wl
-oddPrimePowerArgumentQ[p_Integer] := p > 2 && PrimePowerQ[p];
-TypeTheoryFormalize[oddPrimePowerArgumentQ]
+smallFactorialQ[n_Integer] := n >= 0 && n! < 100;
+TypeTheoryFormalize[smallFactorialQ]
 ```
 
-<!-- => {definition oddPrimePowerArgumentQ := (p ∶ ℤ) ↦ (p > 2 ∧ PrimePowerQ[integerNormalPair[p]〚1〛])} -->
+<!-- => {definition smallFactorialQ := (n ∶ ℤ) ↦ (n ≥ 0 ∧ integerNormalPair[n]〚1〛! < 100)} -->
 
 Extend the default with the definition:
 
 ```wl
-SetTypeTheoryEnvironment[TypeTheoryFormalize[oddPrimePowerArgumentQ]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[smallFactorialQ]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
 
-It is false at a negative integer, as Wolfram's is, and true at an odd prime power:
+It is false at a negative integer, as Wolfram's is, and true where the factorial is below 100:
 
 ```wl
-Map[Function[p, NormalForm[TypeTheoryTerm[Decide[oddPrimePowerArgumentQ[p]]]]], {-7, 2, 7}]
+Map[Function[n, NormalForm[TypeTheoryTerm[Decide[smallFactorialQ[n]]]]], {-7, 4, 5}]
 ```
 
-<!-- => {false, false, true} -->
+<!-- => {false, true, false} -->
 
 A quantifier over a [Range]() is decided where its predicate is. Whether $n$ is a sum of two squares reads as two quantifiers, the second inside the first's predicate:
 
