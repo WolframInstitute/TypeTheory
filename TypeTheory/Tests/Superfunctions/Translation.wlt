@@ -38,3 +38,34 @@ VerificationTest[
 	{True, True, False},
 	TestID -> "A-named-call-stays-inert-on-a-variable-and-computes-on-numbers"
 ]
+
+(* PrimeQ would give False on an unevaluated call. Its argument must be the value of Fibonacci. *)
+VerificationTest[
+	With[{statement = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+		ForAll[{Typed[n, Naturals]}, ! PrimeQ[Fibonacci[n]]], congruences
+	]},
+		KeyTake[
+			WolframInstitute`TypeTheory`PackageScope`instanceSearch[congruences, statement["CoreStatement"], 8, 5],
+			{"Counterexamples", "Checked", "Bound"}
+		]
+	],
+	<|"Counterexamples" -> {{3}, {4}, {5}}, "Checked" -> 3, "Bound" -> 5|>,
+	TestID -> "An-instance-evaluates-a-named-function-inside-a-named-predicate"
+]
+
+(* Test a guard only as far as the search goes. Its values at 0 and 1 supply no evidence. *)
+VerificationTest[
+	Module[{visits = 0, aboveOne, environment, statement, result},
+		aboveOne[value_Integer] := (visits++; value > 1);
+		environment = TypeTheoryEnvironment[congruences, {
+			TypeTheoryDefinition[aboveOne, Function[{Typed[n, Naturals]}, n > 1]]
+		}];
+		statement = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[n, Subtype[Function[{Typed[k, Naturals]}, aboveOne[k]]]]}, n["element"] < 3], environment
+		];
+		result = WolframInstitute`TypeTheory`PackageScope`instanceSearch[environment, statement["CoreStatement"], 100, 5];
+		{result["Counterexamples"], result["Checked"], result["Bound"], visits}
+	],
+	{{{3}, {4}, {5}}, 1, 5, 6},
+	TestID -> "Only-instances-reached-by-the-search-test-their-subtype-guard"
+]

@@ -337,16 +337,19 @@ negatedInstanceTerm[environment_, inst_, uParams_List] := With[{direct = proveFr
 tryNumericCounterexample[environment_, universalCore_, negStmt_, uParams_List, timeLimit_] := With[
 	{search = instanceSearch[environment, universalCore, 2000, timeLimit]},
 	<|
-		"Proof" -> Replace[
-			SelectFirst[
-				Map[
-					Function[values, With[{literals = search["Literals"][values]}, If[MemberQ[literals, $Failed], $Failed, refuteByInstance[environment, universalCore, negStmt, uParams, literals]]]],
-					search["Counterexamples"]
-				],
-				Function[proof, ! FailureQ[proof]],
-				None
-			],
-			Except[_TypeTheoryProof] -> None
+		(* Checking a second or third instance can cost the rest of the search's time. Try the next only
+		   where a guard or the negation could not be decided on the previous one. *)
+		"Proof" -> Fold[
+			Function[{proof, values}, If[ MatchQ[proof, _TypeTheoryProof] || deadlineExceededQ[],
+				proof,
+				With[{literals = search["Literals"][values]},
+					If[ MemberQ[literals, $Failed], None,
+						Replace[refuteByInstance[environment, universalCore, negStmt, uParams, literals], Except[_TypeTheoryProof] -> None]
+					]
+				]
+			]],
+			None,
+			search["Counterexamples"]
 		],
 		"Evidence" -> KeyTake[search, {"Checked", "Bound"}]
 	|>

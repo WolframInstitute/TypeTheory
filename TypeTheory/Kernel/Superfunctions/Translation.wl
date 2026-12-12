@@ -44,7 +44,7 @@ domainTypeCore::usage = "domainTypeCore[domain] gives the core type of NonNegati
 instanceLiteral::usage = "instanceLiteral[domain, value] gives the core literal of the integer value in domain."
 elementView::usage = "elementView[environment, context, ids, body] gives <|\"Context\", \"Body\", \"Subtypes\"|>, the statement over the variables ids as the searches of the Wolfram Language read it: each variable of a subtype {x ∶ A /; p} of type A, its element the variable itself and its guard a premise of the body; \"Subtypes\" the ids of those variables."
 elementsRestored::usage = "elementsRestored[term, ids] gives the term of an element view with each variable of ids, a variable of a subtype, as its element again."
-instanceSearch::usage = "instanceSearch[environment, coreStatement, count, timeLimit] evaluates the universal statement over natural numbers, integers and subtypes of them at about count small values within timeLimit seconds, a subtype's values those of its guard, and gives <|\"Domains\", \"Counterexamples\" -> at most three value tuples, \"Checked\" -> the instances found true, \"Bound\", \"Literals\"|>, \"Literals\" the function that gives the core values of a tuple, $Failed for a guard not decided."
+instanceSearch::usage = "instanceSearch[environment, coreStatement, count, timeLimit] evaluates the universal statement over natural numbers, integers and subtypes of them at about count small values within timeLimit seconds, a subtype's values those of its guard, and gives <|\"Domains\", \"Counterexamples\" -> at most three value tuples, \"Checked\" -> the instances found true, \"Bound\", \"Literals\"|>, \"Literals\" the function that gives the core values of a tuple, $Failed for a guard not decided. instanceSearch[environment, context, ids, body, conditions, count, timeLimit] tests the body only at values that meet the conditions."
 instanceTruth::usage = "instanceTruth[body, variables, values] gives the value of the Wolfram Language condition body with the variables replaced by the values and each namedCall made: True, False, or what it gives otherwise."
 instanceTuples::usage = "instanceTuples[domains, count] gives about count tuples of values of the domains, NonNegativeIntegers or Integers, the smallest first."
 namedCall::usage = "namedCall[HoldComplete[f]][arguments] stands for the call f[arguments], made once instanceTruth puts numbers in."
@@ -357,29 +357,37 @@ wlExprToCoreIn[_, _, _, _] := $Failed
    search ends at the time limit, at the third counterexample, or at the third instance in a row that takes longer than
    an instance may, and "Bound" is the largest value of the instances it evaluated. Untrusted: the kernel decides each
    counterexample again, and evidence proves nothing. *)
-instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := Module[{unpacked, ids, subtypes, context, domains, variables, body, guards},
-	unpacked = peelLeadingDataBinders[environment, <||>, coreStmt];
-	ids = unpacked["VariableIds"];
-	subtypes = Select[Association[Map[Function[id, id -> subtypeParts[unpacked["Context"][id]["Type"]]], ids]], AssociationQ];
-	context = Association[KeyValueMap[Function[{id, entry}, id -> If[KeyExistsQ[subtypes, id], Append[entry, "Type" -> subtypes[id]["Base"]], entry]], unpacked["Context"]]];
+instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := With[{unpacked = peelLeadingDataBinders[environment, <||>, coreStmt]},
+	instanceSearch[environment, unpacked["Context"], unpacked["VariableIds"], unpacked["Body"], {}, count, timeLimit]
+]
+
+instanceSearch[environment_, variableContext_Association, ids_List, statement_, conditions_List, count_Integer, timeLimit_] := Module[
+	{subtypes, context, domains, variables, body, guards},
+	subtypes = Select[Association[Map[Function[id, id -> subtypeParts[variableContext[id]["Type"]]], ids]], AssociationQ];
+	context = Association[KeyValueMap[Function[{id, entry}, id -> If[KeyExistsQ[subtypes, id], Append[entry, "Type" -> subtypes[id]["Base"]], entry]], variableContext]];
 	domains = Map[Function[id, numberDomainExtended[environment, context, context[id]["Type"]]], ids];
 	variables = Table[Subscript[\[FormalX], k], {k, Length[ids]}];
 	{body, guards} = If[ ids === {} || Length[ids] > 4 || ! SubsetQ[{NonNegativeIntegers, Integers}, domains],
 		{$Failed, {}},
 		Block[{$namedCalls = True}, With[{variableMap = AssociationThread[ids, variables]},
 			{
-				corePropToWolfram[environment, context, variableMap, elementsAsNumbers[unpacked["Body"], Keys[subtypes]]],
-				KeyValueMap[Function[{id, parts}, corePropToWolfram[environment, context, variableMap, betaNormalize[Construct[application, parts["Predicate"], freeVariable[id]]]]], subtypes]
+				corePropToWolfram[environment, context, variableMap, elementsAsNumbers[statement, Keys[subtypes]]],
+				Map[
+					Function[condition, corePropToWolfram[environment, context, variableMap, elementsAsNumbers[condition, Keys[subtypes]]]],
+					Join[KeyValueMap[Function[{id, parts}, betaNormalize[Construct[application, parts["Predicate"], freeVariable[id]]]], subtypes], conditions]
+				]
 			}
 		]]
 	];
 	If[ body === $Failed || MemberQ[guards, $Failed],
 		<|"Domains" -> domains, "Counterexamples" -> {}, "Checked" -> 0, "Bound" -> 0, "Literals" -> instanceLiterals[environment, ids, domains, subtypes]|>,
-		With[{tuples = Select[instanceTuples[domains, count], Function[values, AllTrue[guards, Function[guard, instanceTruth[guard, variables, values] === True]]]]},
+		(* Test the guards with each instance, inside its time limit. A tuple outside the domain supplies
+		   no evidence, and no guard on a later tuple is run after the third counterexample. *)
+		With[{test = With[{conclusion = body}, If[And @@ guards, conclusion, None]]},
 			Module[{counterexamples = {}, checked = 0, bound = 0, abortedInARow = 0},
 				TimeConstrained[
 					Catch[Scan[
-						Function[values, Replace[instanceTruth[body, variables, values], {
+						Function[values, Replace[instanceTruth[test, variables, values], {
 							False :> (
 								abortedInARow = 0;
 								bound = Max[bound, Abs[values]];
@@ -393,7 +401,7 @@ instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := Module[{un
 							$Aborted :> (abortedInARow++; If[abortedInARow >= 3, Throw[Null, instanceSearch]]),
 							_ :> Null
 						}]],
-						tuples
+						instanceTuples[domains, count]
 					], instanceSearch],
 					timeLimit
 				];
@@ -455,10 +463,10 @@ subtypeLiteral[environment_, parts_Association, literal_] := Replace[
 	}
 ]
 
-(* the body's value at the values: the variables replaced, then each named call made; True, False, or what it gives
-   where it is neither, as an unevaluated call *)
+(* Replace the heads of named calls, so the same pass reaches their arguments. Replacing the whole call in
+   PrimeQ[f[n]] would ask PrimeQ about the still inert namedCall of f. The variables have their values first. *)
 instanceTruth[body_, variables_List, values_List] := Quiet[TimeConstrained[
-	ReplaceAll[ReplaceAll[body, Thread[variables -> values]], namedCall[HoldComplete[function_]][arguments___] :> function[arguments]],
+	ReplaceAll[ReplaceAll[body, Thread[variables -> values]], namedCall[HoldComplete[function_Symbol]] :> function],
 	0.5,
 	$Aborted
 ]]

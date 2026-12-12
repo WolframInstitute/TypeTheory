@@ -437,6 +437,14 @@ TypeTheoryDetermine[PrimeQ[7919], TimeConstraint -> 30]
 
 <!-- => <|"Status" -> "Proved", "Statement" -> PrimeQ[7919], "Proof" -> Proof complete, ..., "Method" -> "Decide", ...|> -->
 
+To test a claim about Fibonacci numbers, the search computes each Fibonacci number before testing primality. At $n=5$ the value is $5$, and the kernel verifies the counterexample.
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[n, Naturals]}, n >= 5 \[Implies] ! PrimeQ[Fibonacci[n]]], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Refuted", ..., "Proof" -> Proof complete, "Counterexample" -> <|"n" -> 5|>, ...|> -->
+
 Set the prelude back as the default:
 
 ```wl

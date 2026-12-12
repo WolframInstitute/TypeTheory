@@ -178,13 +178,14 @@ VerificationTest[
 	TestID -> "Assumptions-extracts-hole-closing-assumptions-from-open-TypeTheoryProof"
 ]
 
-(* the missing hypothesis of the naive conjecture is the environment's PrimeQ, open with its evidence *)
+(* The missing hypothesis of the naive conjecture is the environment's PrimeQ, open with its evidence.
+   The search takes n and a from 0 to 23. At most the 9 prime moduli times 24 bases count. *)
 VerificationTest[
 	With[{found = TypeTheoryAssumptions[ForAll[{Typed[n, NonNegativeIntegers], Typed[a, NonNegativeIntegers]}, Implies[1 <= n, "congruent"[a^n, a, n]]], congruences, "IncludeOpen" -> True, ProgressReporting -> False]},
 		With[{guards = Select[found, Function[item, item["Method"] === "PredicateGuard"]]},
 			{
 				Map[Function[item, Replace[item["Assumption"], TypeTheoryTerm[term_, ___] :> HoldForm[term]]], guards],
-				AllTrue[guards, Function[item, ! TrueQ[item["Verified"]] && Lookup[item, "Evidence", <||>]["Checked"] > 100]]
+				AllTrue[guards, Function[item, ! TrueQ[item["Verified"]] && 100 < Lookup[item, "Evidence", <||>]["Checked"] <= 216]]
 			}
 		]
 	],

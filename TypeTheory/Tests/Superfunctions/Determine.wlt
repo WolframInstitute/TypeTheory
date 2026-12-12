@@ -147,6 +147,19 @@ VerificationTest[
 	TestID -> "Determine-refutes-the-odd-guard-at-9"
 ]
 
+(* A prime test of a computed argument. The search must actually compute the inner call before testing
+   primality, and the refutation must still check against both definitions. *)
+VerificationTest[
+	With[{result = TypeTheoryDetermine[
+		ForAll[{Typed[n, Naturals]}, n >= 5 \[Implies] ! PrimeQ[Fibonacci[n]]],
+		congruences, ProgressReporting -> False, TimeConstraint -> 30
+	]},
+		{result["Status"], result["Counterexample"], theoremAcceptedQ[congruences, result["Proof"]]}
+	],
+	{"Refuted", <|"n" -> 5|>, True},
+	TestID -> "Determine-checks-the-refutation-of-a-predicate-on-a-computed-value"
+]
+
 (* Fermat's little theorem, out of the heuristics' reach, is undetermined with the evidence of the instances it holds on,
    PrimeQ evaluated by its name *)
 VerificationTest[

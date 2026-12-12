@@ -888,11 +888,22 @@ predicateGuards[environment_, Integers, variable_] :=
 
 predicateGuards[_, _, _] := {}
 
+(* A proposed hypothesis is evidence only where both it and the premises already in the statement hold.
+   Keep a negation as the conclusion, even in a library that writes it as an implication of False. Do not
+   unfold a predicate to look for more premises: its own definition may well be an implication. *)
+guardedConclusion::usage = "guardedConclusion[statement, guards] gives the conclusion and guards with the statement's premises added."
+guardedConclusion[dependentFunctionType[_, premise_, conclusion_, _], guards_List] /;
+	conclusion =!= coreFalse[] && looseBoundRange[conclusion] === 0 :=
+	guardedConclusion[conclusion, Append[guards, premise]]
+guardedConclusion[statement_, guards_List] := {statement, guards}
+
 (* the guard where the search finds no counterexample under it, with the instances it found true; None otherwise *)
 predicateGuardCandidate[environment_, varContext_, varIds_, bodyCore_, guard_] := With[
 	{search = If[ deadlineExceededQ[],
 		<|"Counterexamples" -> {}, "Checked" -> 0|>,
-		instanceSearch[environment, makeDependentFunctionType[varContext, varIds, coreImplication[guard, bodyCore]], 600, remainingBudget[budgetScaled[1]]]
+		With[{parts = guardedConclusion[bodyCore, {guard}]},
+			instanceSearch[environment, varContext, varIds, First[parts], Last[parts], 600, remainingBudget[budgetScaled[1]]]
+		]
 	]},
 	If[ search["Counterexamples"] === {} && search["Checked"] > 0,
 		<|"Scope" -> "Local", "CoreAssumption" -> guard, "Method" -> "PredicateGuard", "Extra" -> <|"Evidence" -> KeyTake[search, {"Checked", "Bound"}]|>|>,

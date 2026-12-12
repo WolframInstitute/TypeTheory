@@ -31,6 +31,7 @@ Versions 0.86.0 to 0.88.0 and 0.91.0.
 
 ### Fixed
 
+- **Instance searches evaluate nested calls and count examples that meet the hypotheses.** `TypeTheoryDetermine` tests a predicate on the computed value of its argument and stops checking counterexamples once the kernel accepts a refutation. `TypeTheoryAssumptions` counts evidence for a proposed predicate only where that predicate and the existing premises hold.
 - **TSTP replay handles more quantified and equality inferences.** The tableau waits for witnesses before instantiating universals and negated existentials. Superposition and paramodulation are reconstructed with equality substitution and checked by the kernel. The typed certificates for `primeGcdDichotomy` and `primeDividesCube` replay.
 
 ### Performance
