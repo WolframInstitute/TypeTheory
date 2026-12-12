@@ -772,6 +772,16 @@ NormalForm[TypeTheoryTerm[integerReversed[2026], TypeTheoryEnvironment["NumberTh
 
 <!-- => 6202 -->
 
+A digit base can also be an argument. The single definition of `admissibleRadixQ` gives the reader both its integer type and its lower bound. On this domain the digit sum of a positive number is positive. For example, $12$ is divisible by the sum of its decimal digits, $1+2=3$.
+
+```wl
+admissibleRadixQ[b_] := IntegerQ[b] && b >= 2;
+digitSumDividesQ[n_Integer?Positive, b_?admissibleRadixQ] := Divisible[n, DigitSum[n, b]];
+NormalForm[TypeTheoryTerm[Decide[digitSumDividesQ[12, 10]], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[digitSumDividesQ, "NumberTheory"]]]]
+```
+
+<!-- => true -->
+
 The factorials of the digits of 145 add up to 145 itself, $1! + 4! + 5! = 1 + 24 + 120$, one of the four numbers that do:
 
 ```wl
@@ -1018,6 +1028,8 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Predecessor recursions with a positive base | the evaluation rules match the literal base and the guarded recursive case | an argument of the subtype $n \ge m$ passes $n-m$ to the recursor when $m$ is the literal base and the step starts at $m+1$ |
 | Recursions over earlier values | a sum or product calls the function at each earlier index it uses | the recursor keeps previous values, and the reading checks the indices of the recursive calls against the range |
 | Sequential local bindings | a [Module]() can give compiler locals values in order | each expression uses the preceding local values, and the reading checks the resulting term |
+| Empty argument lists | `{}` has head [List]() and `f[]` has head `f` | the reader preserves the head in either case. A parameterless definition gives a constant |
+| Integer tests | a predicate tests an argument when the rule is tried | a single test of [IntegerQ]() and a literal lower bound gives a subtype, such as a base $b \ge 2$ for [DigitSum]() |
 | Arity | rule matching selects a clause using the length of the argument list | `"Arity" -> n` selects the fixed clauses for $n$ arguments. A short rule that only supplies literal defaults lets the reading infer the full argument list |
 | Integer cases | [Switch]() tests cases in order | integer literals are equality tests in nested [If]() expressions, and a final `_` supplies the remaining value |
 | Guarded clauses | rule matching takes the first case whose condition holds | the last case may have a guard when the conditions cover the shared domain, as a literal zero case followed by a positive case covers all natural numbers |

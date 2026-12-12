@@ -156,23 +156,31 @@ idiomsRewrittenOnce[statements_List] := Map[idiomsRewrittenIn, statements]
 idiomsRewrittenIn[statement : HoldComplete[SetDelayed[Verbatim[HoldPattern][_], _]]] /; argumentConditionsLifted[statement] =!= statement :=
 	idiomsRewrittenIn[argumentConditionsLifted[statement]]
 
-(* the statement, HoldPattern[f[arguments]] := rhs or HoldPattern[f[arguments] /; c] := rhs as definitionStatements
-   gives it, with each condition on an argument that names a pattern name of the arguments before it and none of those
-   after it taken off the argument and put on the whole left side, before the condition it had: Wolfram tests the
-   conditions of the arguments before that of the whole, with the same names bound *)
+(* Read integer tests before the idioms on the right, so a digit base tested by baseQ has the same bounds
+   as b_Integer /; b >= 2. Lift a condition referring to an earlier argument to the whole left side, before
+   any condition it already had. The compiler reads a condition on an argument as a function of it alone. *)
 argumentConditionsLifted[statement : HoldComplete[SetDelayed[Verbatim[HoldPattern][left_], rhs_]]] := Replace[
 	leftCallAndConditions[HoldComplete[left]],
 	{HoldComplete[head_[arguments___]], conditions_List} :> With[
-		{parts = heldParts[HoldComplete[arguments]]},
+		{original = heldParts[HoldComplete[arguments]]},
+		{parts = Map[integerTestArgument, original]},
 		With[
 			{lifts = MapIndexed[Function[{part, position}, liftedCondition[part, Take[parts, First[position] - 1], Drop[parts, First[position]]]], parts]},
-			If[ Catenate[Map[Last, lifts]] === {},
-				statement,
-				Replace[
-					{Join[HoldComplete[head], Join @@ Map[First, lifts]], heldConjunction[Join[Catenate[Map[Last, lifts]], conditions]]},
-					{HoldComplete[function_, pieces___], HoldComplete[condition_]} :> ReplaceAll[
-						HoldComplete[rewrittenDefinition[heldPatternOf[conditionOf[function[pieces], condition]], rhs]],
-						{rewrittenDefinition -> SetDelayed, heldPatternOf -> HoldPattern, conditionOf -> Condition}
+			With[{lifted = Catenate[Map[Last, lifts]]},
+				If[ lifted === {} && parts === original,
+					statement,
+					Replace[
+						{Join[HoldComplete[head], Join @@ Map[First, lifts]], Join[lifted, conditions]},
+						{
+							{HoldComplete[function_, pieces___], {}} :> ReplaceAll[
+								HoldComplete[rewrittenDefinition[heldPatternOf[function[pieces]], rhs]],
+								{rewrittenDefinition -> SetDelayed, heldPatternOf -> HoldPattern}
+							],
+							{HoldComplete[function_, pieces___], tests_List} :> Replace[heldConjunction[tests], HoldComplete[condition_] :> ReplaceAll[
+								HoldComplete[rewrittenDefinition[heldPatternOf[conditionOf[function[pieces], condition]], rhs]],
+								{rewrittenDefinition -> SetDelayed, heldPatternOf -> HoldPattern, conditionOf -> Condition}
+							]]
+						}
 					]
 				]
 			]
@@ -180,6 +188,41 @@ argumentConditionsLifted[statement : HoldComplete[SetDelayed[Verbatim[HoldPatter
 	]
 ]
 argumentConditionsLifted[statement_] := statement
+
+(* A tested blank such as b_?baseQ. Inspect only a single plain definition of the test, never evaluating
+   it. A comparison alone implies an integer domain only on an argument already matched by _Integer. *)
+integerTestArgument::usage = "integerTestArgument[argument] gives the equivalent integer pattern of a test for integers or integers above a literal bound, or the argument unchanged."
+integerTestArgument[argument : HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, blank : Verbatim[Blank][] | Verbatim[Blank][Integer]], test_]]] :=
+	Replace[integerTestBound[HoldComplete[test], HoldComplete[blank] === HoldComplete[Blank[Integer]]], {
+		Integers :> ReplaceAll[HoldComplete[patternOf[name, Blank[Integer]]], patternOf -> Pattern],
+		bound_Integer :> ReplaceAll[
+			HoldComplete[conditionOf[patternOf[name, Blank[Integer]], name >= bound]],
+			{patternOf -> Pattern, conditionOf -> Condition}
+		],
+		_ -> argument
+	}]
+integerTestArgument[argument_] := argument
+
+integerTestBound::usage = "integerTestBound[test, integer] gives Integers, a literal lower bound, or None for a held pattern test."
+integerTestBound[HoldComplete[IntegerQ], _] := Integers
+integerTestBound[HoldComplete[Function[body_]], integer_] := integerTestBody[HoldComplete[Slot[1]], HoldComplete[body], integer]
+integerTestBound[HoldComplete[test_Symbol], integer_] /; ! systemSymbolQ[test] && OwnValues[test] === {} && UpValues[test] === {} &&
+	MemberQ[{{}, {Protected}}, Attributes[test]] := Replace[definitionStatements[test], {
+		{HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Pattern][variable_Symbol, Verbatim[Blank][]]]], body_]]} :>
+			integerTestBody[HoldComplete[variable], HoldComplete[body], integer],
+		_ -> None
+	}]
+integerTestBound[_, _] := None
+
+integerTestBody::usage = "integerTestBody[variable, body, integer] reads an exact integer test and optional lower bound of its own argument."
+integerTestBody[variable_, HoldComplete[IntegerQ[x_]], _] /; variable === HoldComplete[x] := Integers
+integerTestBody[variable_, HoldComplete[And[IntegerQ[x_], condition_]], _] /; variable === HoldComplete[x] :=
+	integerTestBody[variable, HoldComplete[condition], True]
+integerTestBody[variable_, HoldComplete[GreaterEqual[x_, k_Integer] | LessEqual[k_Integer, x_]], True] /; variable === HoldComplete[x] := k
+integerTestBody[variable_, HoldComplete[Greater[x_, k_Integer] | Less[k_Integer, x_]], True] /; variable === HoldComplete[x] := k + 1
+integerTestBody[variable_, HoldComplete[Positive[x_]], True] /; variable === HoldComplete[x] := 1
+integerTestBody[variable_, HoldComplete[NonNegative[x_]], True] /; variable === HoldComplete[x] := 0
+integerTestBody[_, _, _] := None
 
 (* {HoldComplete[f[arguments]], conditions} of a held left side f[arguments] /; c, each condition held *)
 leftCallAndConditions[HoldComplete[Verbatim[Condition][inner_, condition_]]] :=
@@ -219,7 +262,11 @@ idiomsRewrittenIn[HoldComplete[SetDelayed[lhs_, rhs_]]] := With[
 	},
 	Block[
 		{
-			$positiveNames = Union[positives, Keys[Select[iterators, Positive]]],
+			$positiveNames = Fold[
+				Function[{names, condition}, positiveUnder[condition, Complement[integers, reboundNames[HoldComplete[rhs]]], names]],
+				Union[positives, Keys[Select[iterators, Positive]]],
+				leftConditions[HoldComplete[lhs]]
+			],
 			$naturalNames = Fold[
 				Function[{names, condition}, naturalUnder[condition, Complement[integers, reboundNames[HoldComplete[rhs]]], names]],
 				Union[naturals, Keys[iterators]],
@@ -365,12 +412,12 @@ underCondition[condition_HoldComplete, guarded_List, held_HoldComplete, integers
 	guardedIdiomsReplaced[held, integers, guarded]
 ]
 
-(* held code with the idioms of its head and of each of its arguments rewritten (guardedIdiomsReplaced); a Function,
-   Module, With or Block gets here with the bounds of the iterators it names again forgotten, as its names are others *)
+(* Rewrite the head and arguments in one held sequence. For {} or f[] the head alone still gives a
+   HoldComplete. Joining the arguments separately would give an ordinary empty list and lose the statement. *)
 headAndArgumentsReplaced[HoldComplete[head_[arguments___]], integers_List, guarded_List] := Replace[
-	Join[
-		guardedIdiomsReplaced[HoldComplete[head], integers, guarded],
-		Join @@ Map[Function[argument, guardedIdiomsReplaced[argument, integers, guarded]], heldParts[HoldComplete[arguments]]]
+	Join @@ Prepend[
+		Map[Function[argument, guardedIdiomsReplaced[argument, integers, guarded]], heldParts[HoldComplete[arguments]]],
+		guardedIdiomsReplaced[HoldComplete[head], integers, guarded]
 	],
 	HoldComplete[rewrittenHead_, rewrittenArguments___] :> HoldComplete[rewrittenHead[rewrittenArguments]]
 ]
@@ -407,7 +454,7 @@ lowerBoundsOf[positives_List, naturals_List, iterators_Association, conditions_L
 		Map[Function[name, <|name -> 1|>], positives],
 		Map[Function[name, <|name -> 0|>], naturals],
 		{iterators},
-		Cases[Catenate[Map[conditionBounds, conditions]], {name_HoldComplete, HoldComplete[bound_Integer]} /; MemberQ[integers, name] :> <|name -> bound|>]
+		Cases[Catenate[Map[integerConditionBounds, conditions]], {name_HoldComplete, HoldComplete[bound_Integer]} /; MemberQ[integers, name] :> <|name -> bound|>]
 	],
 	Max
 ]
@@ -462,6 +509,7 @@ $idiom = HoldPattern[
 		(Sum | Product)[_, {_Symbol, Divisors[_]}] | DivisorSum[_, _] | DivisorSum[_, _, _] | Total[Map[_, Divisors[_]] | Power[Divisors[_], _]] |
 		Length[Select[Divisors[_], _]] | Count[Divisors[_], _] | Sum[If[Divisible[_, _Symbol], _, 0], {_Symbol, __}] |
 		(Total | Length | First | Last | Max | Min)[IntegerDigits[_] | IntegerDigits[_, _Integer]] | Apply[Plus | Times, IntegerDigits[_] | IntegerDigits[_, _Integer]] |
+		DigitSum[_] | DigitSum[_, _] | Total[IntegerDigits[_, _Symbol]] | Apply[Plus, IntegerDigits[_, _Symbol]] |
 		Total[Map[_, IntegerDigits[_] | IntegerDigits[_, _Integer]]] | Apply[Plus | Times, Map[_, IntegerDigits[_] | IntegerDigits[_, _Integer]]] | PalindromeQ[_] |
 		Apply[Times, DeleteCases[IntegerDigits[_] | IntegerDigits[_, _Integer], _Integer]] | LiouvilleLambda[_] |
 		(Equal | SameQ)[IntegerDigits[_] | IntegerDigits[_, _Integer], Reverse[IntegerDigits[_] | IntegerDigits[_, _Integer]]] |
@@ -733,9 +781,9 @@ factorFold["Least", HoldComplete[number_]] := With[{value = Unique[foldValue], d
 	scopesMade[HoldComplete[Fold[loopFunction[{value, divisor}, If[value == 1 && divisor >= 2 && Divisible[number, divisor], divisor, value]], 1, Range[number]]]]
 ]
 
-(* whether a held base is known at least 2: a literal of at least 2, or If[x >= 2, x, k] of one, the greater of x and k,
-   as Max, which the environment does not declare, would be *)
+(* A literal, an integer argument with a known lower bound, or If[x >= 2, x, k] with k at least 2. *)
 atLeastTwoQ[HoldComplete[base_Integer]] := base >= 2
+atLeastTwoQ[held : HoldComplete[_Symbol]] := Lookup[$lowerBounds, Key[held], 0] >= 2
 atLeastTwoQ[HoldComplete[If[GreaterEqual[value_, 2], value_, bound_Integer]]] := bound >= 2
 atLeastTwoQ[HoldComplete[If[Greater[value_, 1], value_, bound_Integer]]] := bound >= 2
 atLeastTwoQ[_HoldComplete] := False
@@ -958,6 +1006,18 @@ idiomRewritten[held : HoldComplete[DigitCount[number_, base_Integer, digit_Integ
 	held
 idiomRewritten[held : HoldComplete[(Total | Apply | Length | First | Last | Max | Min | FromDigits | IntegerReverse | IntegerLength | IntegerExponent | Count | DigitCount)[__]], _] :=
 	With[{read = digitReading[held]}, read /; read =!= None]
+(* A digit sum in a base given by an argument. Reading the digits in base 1 adds them, so an environment
+   with the two list operations already suffices. Where DigitSum is declared use that constant directly. *)
+idiomRewritten[HoldComplete[Total[IntegerDigits[number_, base_Symbol]] | Apply[Plus, IntegerDigits[number_, base_Symbol]]], _] /;
+	atLeastTwoQ[HoldComplete[base]] && MemberQ[$countingConstants, HoldComplete[IntegerDigits]] := HoldComplete[DigitSum[number, base]]
+idiomRewritten[HoldComplete[DigitSum[number_]], _] /;
+	! MemberQ[$countingConstants, HoldComplete[DigitSum]] && MemberQ[$countingConstants, HoldComplete[IntegerDigits]] :=
+	HoldComplete[FromDigits[IntegerDigits[number], 1]]
+idiomRewritten[HoldComplete[DigitSum[number_, base_]], _] /; ! atLeastTwoQ[HoldComplete[base]] :=
+	HoldComplete[Inactive[DigitSum][number, base]]
+idiomRewritten[HoldComplete[DigitSum[number_, base_]], _] /;
+	atLeastTwoQ[HoldComplete[base]] && ! MemberQ[$countingConstants, HoldComplete[DigitSum]] && MemberQ[$countingConstants, HoldComplete[IntegerDigits]] :=
+	HoldComplete[FromDigits[IntegerDigits[number, base], 1]]
 (* the counts of every digit of a natural e, DigitCount[e] in base 10 and DigitCount[e, b] in a base b known at least 2,
    as the library's lists; DigitCount elsewhere, of a digit the base has not or of a base below 2, where Wolfram's stays
    unevaluated, given the compiler inactive, and not read *)
@@ -2182,7 +2242,7 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 		$countingConstants = Select[HoldComplete /@ Unevaluated[{
 			PrimePi, EulerPhi, DivisorSigma, CatalanNumber, PrimeNu, IntegerExponent, IntegerLength,
 			"fibonacciPolynomial", "lucasPolynomial", LiouvilleLambda, "integerRoot", DigitCount, PrimitiveRoot, NextPrime, IntegerReverse,
-			NumberDigit, IntegerDigits, Divisors, DivisorSum, QuotientRemainder, FrobeniusSolve, PowersRepresentations, FromContinuedFraction,
+			NumberDigit, IntegerDigits, DigitSum, Divisors, DivisorSum, QuotientRemainder, FrobeniusSolve, PowersRepresentations, FromContinuedFraction,
 			FareySequence, NumberDecompose
 		}], Function[name, constantDeclaredQ[environment, name]]]
 	},
@@ -2388,14 +2448,14 @@ guardedBody[environment_, HoldComplete[(junction : And | Or)[parts__]], symbols_
 	HoldComplete[guarded___] :> HoldComplete[junction[guarded]]
 ]
 guardedBody[environment_, HoldComplete[callee_[arguments___]], symbols_List, natural_List] := Replace[
-	Join[
-		HoldComplete[callee],
-		Join @@ naturalPartsPassed[
+	Join @@ Prepend[
+		naturalPartsPassed[
 			environment,
 			HoldComplete[callee],
 			Map[Function[argument, guardedBody[environment, argument, symbols, natural]], heldParts[HoldComplete[arguments]]],
 			Intersection[symbols, natural]
-		]
+		],
+		HoldComplete[callee]
 	],
 	HoldComplete[function_, parts___] :> HoldComplete[function[parts]]
 ]
@@ -4975,6 +5035,9 @@ translatedCore[coreForm["CallDynamic"][head_, arguments_List], locals_] /; Match
    unevaluated *)
 translatedCore[coreForm["CallDynamic"][head_, _], _] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[DivisorSigma]], ___]] :=
 	Throw[notRead["Call", $divisorSigmaRefusal], untranslatable]
+
+translatedCore[coreForm["CallDynamic"][head_, _], _] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[DigitSum | IntegerDigits]], ___]] :=
+	Throw[notRead["Domain", "Its digit base is not known to be at least 2. Give the base an integer pattern with that lower bound."], untranslatable]
 
 $divisorSigmaRefusal = "It calls DivisorSigma[k, n] of a k not known natural or an n not known positive, where the library's DivisorSigma is not Wolfram's."
 translatedCore[form_, _] := Throw[notRead["Form", "Its body has " <> formDescription[form] <> ", which the reading does not translate."], untranslatable]

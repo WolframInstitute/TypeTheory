@@ -71,6 +71,68 @@ VerificationTest[
 	TestID -> "Reading-definitions-puts-nothing-on-the-context-path"
 ]
 
+(* A digit base can be tested by its own predicate, a condition, or a pure function. In each case
+   the integer bound is part of the type and the digit sum computes without an auxiliary axiom. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{validRadixQ, divisibleByDigitsQ, digitsIn, digitsByTest, decimalSum, fewFactorsQ, environment = TypeTheoryEnvironment["NumberTheory"]},
+			validRadixQ[b_] := IntegerQ[b] && b >= 2;
+			divisibleByDigitsQ[n_Integer?Positive] := divisibleByDigitsQ[n, 10];
+			divisibleByDigitsQ[n_Integer?Positive, b_?validRadixQ] := Divisible[n, DigitSum[n, b]];
+			divisibleByDigitsQ[___] := False;
+			digitsIn[n_Integer, b_Integer /; b >= 2] := Total[IntegerDigits[n, b]];
+			digitsByTest[n_Integer?NonNegative, b_Integer?(# > 1 &)] := Plus @@ IntegerDigits[n, b];
+			decimalSum[n_?IntegerQ] := DigitSum[n];
+			fewFactorsQ[n_Integer /; n >= 2, k_Integer?Positive] := PrimeOmega[n] <= k;
+			fewFactorsQ[___] := False;
+			With[{declarations = Join[
+				TypeTheoryFormalize[divisibleByDigitsQ, environment], TypeTheoryFormalize[digitsIn, environment],
+				TypeTheoryFormalize[digitsByTest, environment], TypeTheoryFormalize[decimalSum, environment], TypeTheoryFormalize[fewFactorsQ, environment]
+			]},
+				MatchQ[declarations, {Repeated[_TypeTheoryDefinition, {5}]}] && With[{read = TypeTheoryEnvironment[environment, declarations]},
+					Head[read] === TypeTheoryEnvironment && AllTrue[{
+						TypeTheoryTerm[Decide[divisibleByDigitsQ[12, 10]], read],
+						TypeTheoryTerm[Decide[! divisibleByDigitsQ[13, 10]], read],
+						TypeTheoryTerm[Decide[digitsIn[-13, 2] == 3], read],
+						TypeTheoryTerm[Decide[digitsIn[0, 3] == 0], read],
+						TypeTheoryTerm[Decide[digitsByTest[17, 3] == 5], read],
+						TypeTheoryTerm[Decide[decimalSum[-42] == 6], read],
+						TypeTheoryTerm[Decide[fewFactorsQ[6, 2]], read],
+						TypeTheoryTerm[Decide[! fewFactorsQ[8, 2]], read]
+					}, Function[term, First[NormalForm[term]] === "true"]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Integer-tests-supply-the-domain-of-digit-bases-and-prime-factor-counts"
+]
+
+(* Neither a comparison on its own nor the success of one clause proves a base is an integer at least 2.
+   The reader inspects held definitions and must never try the predicate on sample inputs. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{weakQ, ambiguousQ, observedQ, observed = False, weak, ambiguous, observedBase, zeroPossible, environment = TypeTheoryEnvironment["NumberTheory"]},
+			weakQ[x_] := x >= 2;
+			ambiguousQ[1] := True;
+			ambiguousQ[x_] := IntegerQ[x] && x >= 2;
+			observedQ[x_] := (observed = True; IntegerQ[x] && x >= 2);
+			weak[n_Integer, b_?weakQ] := DigitSum[n, b];
+			ambiguous[n_Integer, b_?ambiguousQ] := DigitSum[n, b];
+			observedBase[n_Integer, b_?observedQ] := DigitSum[n, b];
+			zeroPossible[n_Integer?NonNegative] := PrimeOmega[n];
+			AllTrue[{
+				TypeTheoryFormalize[weak, environment], TypeTheoryFormalize[ambiguous, environment],
+				TypeTheoryFormalize[observedBase, environment], TypeTheoryFormalize[zeroPossible, environment]
+			}, MatchQ[{___, _TypeTheoryAxiom}]] && ! observed
+		]
+	],
+	True,
+	TestID -> "A-digit-base-needs-an-integer-bound-in-one-unconditional-test"
+]
+
 VerificationTest[
 	If[ PacletFind["Wolfram/KernelCompiler"] === {},
 		True,
@@ -129,6 +191,44 @@ VerificationTest[
 	],
 	True,
 	TestID -> "Fixed-arity-readings-select-rules-and-recognize-literal-default-forwarding"
+]
+
+(* Rebuilding an expression with no arguments must keep the entire statement held. A nested call
+   can have a value of its own. Reading its caller must not run it, even in a branch of a condition. *)
+VerificationTest[
+	Block[{ran = False, event, withEmptyArguments},
+		event[] := (ran = True; 1);
+		withEmptyArguments[n_Integer] := If[n > 0, {event[], {}}, {}];
+		With[{source = WolframInstitute`TypeTheory`PackageScope`definitionStatements[withEmptyArguments]},
+			WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[source] === source && ! ran
+		]
+	],
+	True,
+	TestID -> "Reading-empty-lists-and-calls-without-arguments-preserves-holding"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{one, increment, singleton, environment = TypeTheoryEnvironment["Prelude"]},
+			one[] := 1;
+			increment[n_Integer?NonNegative] := n + one[];
+			singleton[n_Integer?NonNegative] := If[n == 0, {}, {n}];
+			With[{
+				step = TypeTheoryFormalize[increment, environment],
+				list = TypeTheoryFormalize[singleton, environment, "Type" -> (Naturals -> {Naturals})]
+			},
+				MatchQ[step, {_TypeTheoryDefinition, _TypeTheoryDefinition}] && MatchQ[list, {_TypeTheoryDefinition}] &&
+					With[{read = TypeTheoryEnvironment[environment, Join[step, list]]},
+						First[NormalForm[TypeTheoryTerm[increment[4], read]]] === 5 &&
+							DefinitionallyEqualQ[TypeTheoryTerm[singleton[0], read], TypeTheoryTerm[Typed[{}, {Naturals}], read]] &&
+							DefinitionallyEqualQ[TypeTheoryTerm[singleton[4], read], TypeTheoryTerm[{4}, read]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "A-call-without-arguments-and-an-empty-list-in-a-branch-reach-the-compiler"
 ]
 
 (* The cases must cover the common domain, which can include a lower bound shared by every branch. *)

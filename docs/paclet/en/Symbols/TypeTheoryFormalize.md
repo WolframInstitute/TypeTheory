@@ -32,6 +32,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A pattern test, `n_Integer?Positive`, is a condition, `Positive[n]` read as `n > 0`, and `n_Integer?NonNegative` gives the argument the natural numbers. In a definition alone, or before a catch-all, a condition that bounds an integer argument from below is its type. A bound of 0, `n >= 0` or `?NonNegative`, gives the natural numbers. A bound of 1 or more, `?Positive` or `n > 1`, gives the [Subtype]() of the natural numbers where the condition holds, `n ∶ {n ∶ ℕ /; n > 1}`. The body then reads the natural number of the argument as a part, `n[["n"]]`, shown as `n〚"n"〛`, and passes the argument itself to a function whose parameter is of a subtype, `divisorSum[n]` in `perfectQ[n_Integer?Positive] := divisorSum[n] == 2 n`, where the subtypes agree. The integers the condition excludes are outside the type, and such a condition leaves the conditions. A definition with other conditions is read as its body where they hold. Where they do not, a definition for any arguments after it, `f[___] := False`, gives the value, so that a predicate with its conditions and such a catch-all is their conjunction with its body; with no catch-all, a predicate is false there, and any other function is its body everywhere, the conditions then the domain on which the definition is the function.
 - A difference `a - b` of natural numbers is their subtraction, which stops at 0, only where $a \ge b$ is known where it is written: under a condition or an [If]() branch that says so, as `y - x` in `If[x <= y, y - x, x - y]` or `n - 1` after a definition for `f[0]`, or for an argument of a [Subtype]() such as `n_Integer?Positive`, and `a - 1` of an *a* known positive, a power of a positive base to a natural exponent, a factorial, or a product of such, as the Mersenne numbers `2^n - 1` of a natural *n*. Elsewhere it is the integers' difference, as Wolfram's is, so that `n - 5 == 0` is false at $n = 3$; in an environment without the integers such a definition is an axiom that says why.
 - `&&`, `||` and `!` are the connectives, an [If]() whose branch is [True]() or [False]() one of them, and [SameQ]() and [UnsameQ]() of two values equality and inequality.
+- A named test such as `radixQ[b_] := IntegerQ[b] && b >= 2` gives `b_?radixQ` the same domain as `b_Integer /; b >= 2`. The reader inspects the single definition of the test without running it. The bound also suffices for `b_Integer?(# > 1 &)`. In `"NumberTheory"`, [DigitSum]() and `Total[IntegerDigits[n, b]]` can then use the variable base *b*.
 - [Switch]() of a pure integer expression with integer literal cases and a final `_` reads as nested [If]() expressions, in case order. With [PrimePi]() in the environment, `Times @@ Prime[Range[PrimePi[n]]]` and its mapped form read as the product of the primes up to the natural number $n$. The empty product is 1.
 - In `"NumberTheory"`, [SquaresR]() of natural numbers is a count by dimension, and [PrimeQ]() and [GCD]() on integer arguments use their absolute values. [MultiplicativeOrder]() and [ModularInverse]() read as bounded searches when the modulus is known positive and the arguments are known coprime, for example after `CoprimeQ[a, m]` has succeeded. [ChineseRemainder]()`[{r1, ..., rk}, {m1, ..., mk}]` of listed residues and moduli is read where its congruences are known to have a solution: where each modulus is known positive and every two known coprime, as the literal moduli of `ChineseRemainder[{a, b}, {3, 5}]` are, or where all are literals that Wolfram's solves. Elsewhere it is not read, since Wolfram's may stay unevaluated there. For the same reason [PrimitiveRoot]() is read only of literals where Wolfram's has a value, [NextPrime]()`[n, k]` where $k$ is known positive, [IntegerReverse](), [NumberDigit](), [IntegerDigits]() and [DigitCount]() of a base known to be at least 2, [Divisors]() and [DivisorSum]() of a number known positive, [QuotientRemainder]() of a divisor known not to be 0, [FrobeniusSolve]() of literal positive coefficients, [PowersRepresentations]() of a power known positive, [FromContinuedFraction]() of a list whose terms after the first are known positive, [FareySequence]() of an order known positive, and [NumberDecompose]() of literal decreasing positive units.
 - A chain can end with a guarded clause when the conditions together cover the integer arguments, using common lower bounds to give the argument types. A literal zero case and a positive case can cover all natural numbers. With [IntegerLength]() in the environment, `IntegerLength[n, b] - 1` is a natural difference for a positive $n$ and $b \ge 2$.
@@ -715,6 +716,18 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+A test on the second argument restricts the digit base to integers at least two. The binary digits of $13$ are $1,1,0,1$. [IntegerDigits]() uses the same digits for $-13$.
+
+```wl
+digitRadixQ[b_] := IntegerQ[b] && b >= 2;
+sumInRadix[n_Integer, b_?digitRadixQ] := Total[IntegerDigits[n, b]];
+NormalForm[TypeTheoryTerm[sumInRadix[-13, 2], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[sumInRadix, "NumberTheory"]]]]
+```
+
+<!-- => 3 -->
+
+---
+
 Euclid's algorithm calls itself on $(b, a \bmod b)$, which is no structural recursion. Its second argument decreases at every call, $a \bmod b < b$ where $b \ne 0$, which the number theory environment proves. Make it the default:
 
 ```wl
@@ -1138,6 +1151,17 @@ TypeTheoryFormalize[norm, "Type" -> Expressions -> Expressions]
 <!-- => {axiom norm : Expressions → Expressions} -->
 
 ### Arity
+
+The empty list and a call with no arguments both have a head. The reader keeps the head while it translates the surrounding expression. Here `stepUnit[]` supplies the constant $1$.
+
+```wl
+stepUnit[] := 1;
+advanceByOne[n_Integer?NonNegative] := n + stepUnit[];
+stepEnvironment = TypeTheoryEnvironment["Prelude", TypeTheoryFormalize[advanceByOne, "Prelude"]];
+NormalForm[TypeTheoryTerm[advanceByOne[4], stepEnvironment]]
+```
+
+<!-- => 5 -->
 
 Select the two-argument rules of a symbol that also has a one-argument form.
 
