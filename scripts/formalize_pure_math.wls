@@ -1,21 +1,23 @@
 #!/usr/bin/env wolframscript
 (* ::Package:: *)
 
-(* Measure the mathematical reading of the public Wolfram Language definitions of a PureMath checkout.
+(* Measure the public Wolfram Language definitions of a PureMath checkout.
 
-       wolframscript -f scripts/formalize_pure_math.wls path/to/PureMath output.jsonl [names.json]
+       wolframscript -f scripts/formalize_pure_math.wls path/to/PureMath output.jsonl [names.json] [--rules]
 
    The first argument is the directory containing PacletInfo.wl. The optional JSON file is a list of fully
    qualified public names, for repeating a comparison on exactly the same symbols. Each symbol starts from the
    same NumberTheory environment, without importing any hand declarations. The kernel checks the entire list
    returned for a definition. Keep separate the definitions which also brought in axioms, the opaque fallback
    axioms, and the symbols with no DownValues. Each reading has 30 seconds and 2.5 GB. A timeout is a measurement
-   limit, never a failed translation.
+   limit, never a failed translation. With --rules, measure the one-step expression rewrites independently.
    The paclet Wolfram/KernelCompiler must be installed or its directory given by KERNELCOMPILER_DIR. *)
 
-arguments = Rest[$ScriptCommandLine]
+given = Rest[$ScriptCommandLine]
+rules = Last[given, None] === "--rules"
+arguments = If[rules, Most[given], given]
 If[! MemberQ[{2, 3}, Length[arguments]],
-	Print["Expected a PureMath paclet directory, a new output file and optionally a JSON list of names."];
+	Print["Expected a PureMath paclet directory, a new output file, an optional JSON list of names and optionally --rules."];
 	Exit[1]
 ]
 {pureMathDirectory, ledger} = Map[ExpandFileName, Take[arguments, 2]]
@@ -64,6 +66,7 @@ If[Head[base] =!= TypeTheoryEnvironment || ! TrueQ[Block[{twice},
 Print[{$Version, PacletObject["WolframInstitute/PureMath"]["Version"], PacletObject["WolframInstitute/TypeTheory"]["Version"],
 	PacletObject["Wolfram/KernelCompiler"]["Version"], WolframInstitute`TypeTheory`PackageScope`compiledKernelAvailableQ[]}]
 Print[Length[selectedNames], " of ", Length[publicNames], " public names, ", Length[base], " constants."]
+If[rules, Print["Measuring one-step rewrites of expressions."]]
 
 outcome::usage = "outcome[kind, tag, reason] records the reading and its diagnostic."
 outcome[kind_String, tag_String : "", reason_String : ""] := <|"Kind" -> kind, "Tag" -> tag, "Reason" -> StringTake[reason, UpTo[600]]|>
@@ -90,11 +93,30 @@ classifyReading[declarations_List, held_HoldComplete] := Replace[
 classifyReading[failure_Failure, _] := failureOutcome["Failure", failure]
 classifyReading[_, _] := outcome["Unexpected"]
 
+(* rulesDeclarations checks the entire list in the kernel before returning it. Record the named rewrite
+   separately, including whether there are tests that ask the evaluator for their truth values. *)
+classifyRules::usage = "classifyRules[declarations, name] checks for the one-step rewrite of the public function name."
+classifyRules[declarations_List, name_String] := With[{target = "DownValues[" <> Last[StringSplit[name, "`"]] <> "]"},
+	If[ MatchQ[declarations, {___, TypeTheoryDefinition[target, _]}],
+		Join[outcome["RuleDefinition"], <|
+			"EvaluatorTests" -> ! FreeQ[declarations, ExpressionEvaluate],
+			"AuxiliaryAxioms" -> Count[declarations, _TypeTheoryAxiom]
+		|>],
+		outcome["NoTargetDeclaration"]
+	]
+]
+classifyRules[failure_Failure, _] := failureOutcome["Failure", failure]
+classifyRules[_, _] := outcome["Unexpected"]
+
 (* The public names can have values of their own. Introduce the symbol only under a holding head. *)
 readSymbol::usage = "readSymbol[name] reads the DownValues of a public name in the base environment."
 readSymbol[name_String] := Replace[ToExpression[name, InputForm, HoldComplete], held : HoldComplete[symbol_Symbol] :>
 	With[{count = Length[DownValues[symbol]]}, Append[
-		If[count === 0, outcome["NoDownValues"], classifyReading[TypeTheoryFormalize[symbol, base], held]],
+		Which[
+			count === 0, outcome["NoDownValues"],
+			rules, classifyRules[TypeTheoryFormalize[symbol, base, "Meaning" -> "Rules"], name],
+			True, classifyReading[TypeTheoryFormalize[symbol, base], held]
+		],
 		"DownValues" -> count
 	]]
 ]
