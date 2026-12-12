@@ -1862,8 +1862,10 @@ $overloadedNames = <|
 	},
 	HoldComplete[NumberExpand] -> {
 		HoldComplete[NumberExpand], HoldComplete["numberExpandInBase"], HoldComplete["numberExpandPadded"],
-		HoldComplete["integerNumberExpand"], HoldComplete["integerNumberExpandInBase"], HoldComplete["integerNumberExpandPadded"]
+		HoldComplete["integerNumberExpand"], HoldComplete["integerNumberExpandInBase"], HoldComplete["integerNumberExpandPadded"],
+		HoldComplete["rationalNumberExpand"], HoldComplete["rationalNumberExpandInBase"], HoldComplete["rationalNumberExpandPadded"]
 	},
+	HoldComplete[Multinomial] -> {HoldComplete[Multinomial], HoldComplete["integerMultinomial"]},
 	HoldComplete[NumberCompose] -> {HoldComplete[NumberCompose], HoldComplete["integerNumberCompose"]},
 	HoldComplete[FactorialPower] -> {
 		HoldComplete[FactorialPower], HoldComplete["integerFactorialPower"], HoldComplete["integerFactorialPowerStep"],
@@ -1901,7 +1903,7 @@ $defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{
 	IntegerLength, Divisors, PrimitiveRootList, SquareFreeQ, PrimePowerQ, CompositeQ, MersennePrimeExponentQ, PrimePi,
 	PartitionsP, PartitionsQ, SquaresR, RamanujanTau, PowersRepresentations, CatalanNumber, Binomial, FactorInteger,
 	BitLength, BitAnd, BitOr, BitXor, BitGet, BitSet, BitClear, BitFlip, DigitSum, NumberExpand, NumberCompose, FactorialPower,
-	Hyperfactorial, PerfectNumberQ, Convergents, Length, Lookup, Keys, Values, KeyExistsQ
+	Hyperfactorial, PerfectNumberQ, Convergents, Multinomial, Length, Lookup, Keys, Values, KeyExistsQ
 }]]
 
 (* a name with several meanings declared, or with one where the name itself is no constant, as -x where

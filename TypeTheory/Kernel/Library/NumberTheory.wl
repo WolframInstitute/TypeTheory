@@ -105,11 +105,14 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                for 2^e with e >= 3; Wolfram's at every natural number, 0 at 0
 	DigitSum        DigitSum[n], DigitSum[n, b] and DigitSum[n, b, k], the sum of the digits, of the first k or of the last
 	                -k; NumberExpand[n], NumberExpand[n, b] and NumberExpand[n, b, length], the digits times the powers
-	                of the base they stand for; NumberCompose[coefficients, units], the sum of their products; each
-	                Wolfram's at every base of at least 2
+	                of the base they stand for, of integers and of rationals, whose last term is the rest;
+	                NumberCompose[coefficients, units], the sum of their products; each Wolfram's at every base of at
+	                least 2
 	FactorialPower  FactorialPower[n, k], the falling factorial, and Hyperfactorial[n], 1^1 2^2 ... n^n, of natural
 	                numbers; of integers, FactorialPower[x, k, h] with a step, and of rationals, 1 / ((x + h) ... (x +
 	                |k| h)) at a negative k; each Wolfram's where Wolfram's is a number
+	Multinomial     Multinomial[n1, ..., nk] of a sequence of natural numbers or integers, the product of the binomials
+	                Binomial[ni + ... + nk, ni]; Wolfram's at every sequence of integers
 	PerfectNumberQ  of natural numbers: 1 <= n and DivisorSigma[1, n] == 2 n, decided by "perfectNumberDecidable";
 	                FiniteAbelianGroupCount[n], the product of the partitions of the exponents of the primes in n, 0 at 0
 	Convergents     Convergents[x], Convergents[x, n] and Convergents[{a1, ..., ak}], by the recurrence of the numerators
@@ -2857,6 +2860,26 @@ $numberTheoryDeclarations = {
 		NonNegativeIntegers -> NonNegativeIntegers
 	]],
 
+	(* The multinomial coefficient, Multinomial[n1, ..., nk] = (n1 + ... + nk)! / (n1! ... nk!) of a sequence of natural
+	   numbers, the product over the counts n of Binomial[n + t, n], t the total of the counts after n, by recursion on
+	   their list; Wolfram's at every sequence of natural numbers. Multinomial[] with no argument reads as the function,
+	   as every name given no argument does, where Wolfram's is 1, its value at the empty sequence *)
+	TypeTheoryDefinition["naturalMultinomialOfList", Typed[
+		Function[{Typed[counts, {NonNegativeIntegers}]}, InductiveRecursor[List][
+			Function[{Typed[l, {NonNegativeIntegers}]}, NonNegativeIntegers],
+			1,
+			Function[{Typed[n, NonNegativeIntegers], Typed[rest, {NonNegativeIntegers}], Typed[product, NonNegativeIntegers]},
+				Binomial[n + "naturalListTotal"[rest], n] product
+			],
+			counts
+		]],
+		{NonNegativeIntegers} -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition[Multinomial, Typed[
+		Function[{Typed[counts, NonNegativeIntegers...]}, "naturalMultinomialOfList"["listOfSequence"[counts]]],
+		NonNegativeIntegers... -> NonNegativeIntegers
+	]],
+
 	(* A perfect number is a positive n whose divisors add up to 2 n, decided by the decisions of the order and the
 	   equation; Wolfram's PerfectNumberQ at every natural number, false at 0. The number of the abelian groups of order n,
 	   FiniteAbelianGroupCount[n], the product over the primes p of the partitions of the exponent of p in n, by recursion
@@ -3408,6 +3431,47 @@ $numberTheoryDeclarations = {
 		Rationals -> Integers -> Rationals
 	]],
 
+	(* NumberExpand of a rational, by place values: the term at the place value w is Floor[r / w] w of what the terms
+	   before leave, r, and the last term the rest itself, "rationalExpandFrom"[t, b][r, w] giving t + 1 terms. The first
+	   place is b^(e - 1), e the number of the digits of the integer part and at least 1, which is the length where none is
+	   given, as Wolfram's NumberExpand[123/10] is {10, 23/10} and NumberExpand[1/3, 10, 3] is {0, 3/10, 1/30}; a negative
+	   rational has the terms of its absolute value negated; each Wolfram's at every base of at least 2 and every length of
+	   at least 1 *)
+	TypeTheoryDefinition["rationalExpandFrom", Typed[
+		Function[{Typed[t, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[s, NonNegativeIntegers]}, Rationals -> Rationals -> {Rationals}],
+			Function[{Typed[r, Rationals], Typed[w, Rationals]}, {r}],
+			Function[{Typed[j, NonNegativeIntegers], Typed[next, Rationals -> Rationals -> {Rationals}]}, Function[{Typed[r, Rationals], Typed[w, Rationals]},
+				With[{term = Typed[Floor[r / w], Rationals] w}, Prepend[term][next[r - term, w / Typed["integerOfNatural"[b], Rationals]]]]
+			]],
+			t
+		]],
+		NonNegativeIntegers -> NonNegativeIntegers -> Rationals -> Rationals -> {Rationals}
+	]],
+	TypeTheoryDefinition["rationalIntegerDigits", Typed[
+		Function[{Typed[x, Rationals], Typed[b, NonNegativeIntegers]}, With[{n = "integerAbsoluteNatural"[Floor[x]]}, If[n == 0, 1, IntegerLength[n, b]]]],
+		Rationals -> NonNegativeIntegers -> NonNegativeIntegers
+	]],
+	TypeTheoryDefinition["rationalNumberExpandPadded", Typed[
+		Function[{Typed[x, Rationals], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]},
+			With[{magnitude = If[x < Typed[0, Rationals], -x, x]}, With[
+				{terms = "rationalExpandFrom"[Subtract[length, 1], b, magnitude, Typed["integerOfNatural"[b^Subtract["rationalIntegerDigits"[magnitude, b], 1]], Rationals]]},
+				If[x < Typed[0, Rationals], Map[Function[{Typed[term, Rationals]}, -term], terms], terms]
+			]]
+		],
+		Rationals -> NonNegativeIntegers -> NonNegativeIntegers -> {Rationals}
+	]],
+	TypeTheoryDefinition["rationalNumberExpandInBase", Typed[
+		Function[{Typed[x, Rationals], Typed[b, NonNegativeIntegers]},
+			"rationalNumberExpandPadded"[x, b, "rationalIntegerDigits"[If[x < Typed[0, Rationals], -x, x], b]]
+		],
+		Rationals -> NonNegativeIntegers -> {Rationals}
+	]],
+	TypeTheoryDefinition["rationalNumberExpand", Typed[
+		Function[{Typed[x, Rationals]}, "rationalNumberExpandInBase"[x, 10]],
+		Rationals -> {Rationals}
+	]],
+
 	(* The greedy decomposition of a rational by rational units, "rationalNumberDecompose"[x, {u1, ..., uk}]: Floor of
 	   what the units before leave over each unit, and over the last the rest, as Wolfram's NumberDecompose of a
 	   rational, NumberDecompose[22/7, {1, 1/10, 1/100}] being {3, 1, 30/7}; a negative rational has the decomposition of
@@ -3790,5 +3854,29 @@ $numberTheoryDeclarations = {
 	TypeTheoryDefinition["integerPerfectNumberDecidable", Typed[
 		Function[{Typed[x, Integers]}, "perfectNumberDecidable"[If[x < 0, 0, "integerAbsoluteNatural"[x]]]],
 		ForAll[{Typed[x, Integers]}, Decidable["integerPerfectNumber"[x]]]
-	], "Instance" -> True]
+	], "Instance" -> True],
+
+	(* Multinomial of a sequence of integers, the same product of binomials by the binomials of integers, which is
+	   Wolfram's at every sequence of integers, as Multinomial[-3, 1] is -2 and Multinomial[-1, 2] is 0 *)
+	TypeTheoryDefinition["integerMultinomialOfList", Typed[
+		Function[{Typed[counts, {Integers}]}, InductiveRecursor[List][
+			Function[{Typed[l, {Integers}]}, Integers],
+			"integerOfNatural"[1],
+			Function[{Typed[n, Integers], Typed[rest, {Integers}], Typed[product, Integers]}, With[
+				{total = InductiveRecursor[List][
+					Function[{Typed[l, {Integers}]}, Integers],
+					"integerOfNatural"[0],
+					Function[{Typed[m, Integers], Typed[others, {Integers}], Typed[sum, Integers]}, m + sum],
+					rest
+				]},
+				"integerBinomial"[n + total, n] product
+			]],
+			counts
+		]],
+		{Integers} -> Integers
+	]],
+	TypeTheoryDefinition["integerMultinomial", Typed[
+		Function[{Typed[counts, Integers...]}, "integerMultinomialOfList"["listOfSequence"[counts]]],
+		Integers... -> Integers
+	]]
 }

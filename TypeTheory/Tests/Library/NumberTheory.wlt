@@ -1702,7 +1702,8 @@ VerificationTest[
 ]
 
 (* the digit sums, the expansions by the powers of the base and their compositions, the flipped bits, the falling
-   factorials and hyperfactorials, the perfect numbers and the counts of abelian groups of integer arguments: each
+   factorials and hyperfactorials, the multinomial coefficients, the perfect numbers and the counts of abelian groups
+   of integer arguments: each
    Wolfram's, a value read from its normal form and a proposition decided both ways *)
 VerificationTest[
 	Select[
@@ -1722,7 +1723,9 @@ VerificationTest[
 				FactorialPower[10, 3, -2], FactorialPower[5, 2, 0], FactorialPower[-3, -2], FactorialPower[5, -1],
 				Hyperfactorial[0], Hyperfactorial[1], Hyperfactorial[2], Hyperfactorial[5], Hyperfactorial[-1], Hyperfactorial[-2], Hyperfactorial[-3], Hyperfactorial[-4],
 				PerfectNumberQ[6], PerfectNumberQ[28], PerfectNumberQ[496], PerfectNumberQ[12], PerfectNumberQ[1], PerfectNumberQ[0], PerfectNumberQ[-6],
-				FiniteAbelianGroupCount[0], FiniteAbelianGroupCount[1], FiniteAbelianGroupCount[8], FiniteAbelianGroupCount[16], FiniteAbelianGroupCount[72]
+				FiniteAbelianGroupCount[0], FiniteAbelianGroupCount[1], FiniteAbelianGroupCount[8], FiniteAbelianGroupCount[16], FiniteAbelianGroupCount[72],
+				Multinomial[3], Multinomial[2, 3], Multinomial[1, 2, 3], Multinomial[0, 0], Multinomial[-1, 2], Multinomial[2, -3, 4], Multinomial[-2, -3],
+				Multinomial[-1], Multinomial[-1, -1], Multinomial[5, -1], Multinomial[0, -1], Multinomial[-3, 1]
 			]
 		],
 		Function[result, Last[result] =!= True]
@@ -1732,7 +1735,8 @@ VerificationTest[
 ]
 
 (* the convergents of a rational and of a list of integer or rational terms, the numerator and the denominator together,
-   and the falling factorials of rationals, at a negative count and with a rational step: each Wolfram's, which at more
+   the falling factorials of rationals, at a negative count and with a rational step, and the expansions of rationals by
+   place values, whose last term is the rest: each Wolfram's, which at more
    terms than the rational has gives them all with the message ContinuedFraction::incomp *)
 VerificationTest[
 	{
@@ -1760,9 +1764,20 @@ VerificationTest[
 		Map[
 			Apply[Function[{x, k}, TypeTheoryExpression[NormalForm[TypeTheoryTerm[FactorialPower[x, k], numbers]]] === FactorialPower[x, k]]],
 			{{1/2, 3}, {-1/2, -2}}
+		],
+		Map[
+			Function[x, TypeTheoryExpression[NormalForm[TypeTheoryTerm[NumberExpand[x], numbers]]] === NumberExpand[x]],
+			{5/4, -5/4, 123/10, 1/3, -22/7}
+		],
+		Map[
+			Function[arguments, TypeTheoryExpression[NormalForm[TypeTheoryTerm[NumberExpand @@ arguments, numbers]]] === NumberExpand @@ arguments],
+			{{1/8, 2}, {5/4, 2}, {5/4, 10, 3}, {5/4, 10, 5}, {1/3, 10, 3}, {123/10, 10, 4}, {1/8, 2, 4}, {3/8, 2, 2}, {22/7, 10, 2}, {1/100, 10, 4}, {-5/4, 10, 3}, {1/3, 3, 2}}
 		]
 	},
-	{{True, True, True, True, True, True}, {True, True, True, True}, {True, True}, {True, True, True, True, True}, {True, True}},
+	{
+		{True, True, True, True, True, True}, {True, True, True, True}, {True, True}, {True, True, True, True, True}, {True, True},
+		{True, True, True, True, True}, {True, True, True, True, True, True, True, True, True, True, True, True}
+	},
 	TestID -> "Convergents-NumeratorDenominator-and-rational-factorial-powers-are-Wolfram-s"
 ]
 
@@ -1788,11 +1803,13 @@ VerificationTest[
 					TypeTheoryTerm[Function[{Typed[x, Integers]}, BitFlip[x, 1]], numbers],
 					TypeTheoryTerm[Function[{Typed[x, Integers]}, FactorialPower[x, 2, 3]], numbers],
 					TypeTheoryTerm[Function[{Typed[x, Integers]}, NumberCompose[{x}, {x}]], numbers],
-					TypeTheoryTerm[Function[{Typed[x, Rationals]}, Convergents[x, 3]], numbers]
+					TypeTheoryTerm[Function[{Typed[x, Rationals]}, Convergents[x, 3]], numbers],
+					TypeTheoryTerm[Function[{Typed[x, Rationals]}, NumberExpand[x, 10, 3]], numbers],
+					TypeTheoryTerm[Function[{Typed[x, Integers]}, Multinomial[x, 2]], numbers]
 				}], " "]
 			},
 			{
-				AllTrue[{"DigitSum[", "NumberExpand[", "BitFlip[", "FactorialPower[", "NumberCompose[", "Convergents["}, Function[name, StringContainsQ[shown, name]]],
+				AllTrue[{"DigitSum[", "NumberExpand[", "BitFlip[", "FactorialPower[", "NumberCompose[", "Convergents[", "Multinomial["}, Function[name, StringContainsQ[shown, name]]],
 				StringContainsQ[shown, "integer" | "digitSum" | "numberExpand" | "rational" | "convergents"]
 			}
 		]

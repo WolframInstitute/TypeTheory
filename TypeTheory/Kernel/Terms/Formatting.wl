@@ -832,7 +832,7 @@ displayApplication[syntaxString["fareyElement"], arguments_List] := syntaxHead[F
 displayApplication[syntaxString["integerNumberDecompose" | "rationalNumberDecompose"], arguments_List] := syntaxHead[NumberDecompose, arguments]
 displayApplication[syntaxString["continuedFractionUpTo"], arguments_List] := syntaxHead[ContinuedFraction, arguments]
 displayApplication[syntaxString["digitSumInBase" | "digitSumOfDigits"], arguments_List] := syntaxHead[DigitSum, arguments]
-displayApplication[syntaxString["numberExpandInBase" | "numberExpandPadded"], arguments_List] := syntaxHead[NumberExpand, arguments]
+displayApplication[syntaxString["numberExpandInBase" | "numberExpandPadded" | "rationalNumberExpand" | "rationalNumberExpandInBase" | "rationalNumberExpandPadded"], arguments_List] := syntaxHead[NumberExpand, arguments]
 displayApplication[syntaxString["convergentsOfIntegerTerms" | "convergentsOfTerms" | "convergentsUpTo"], arguments_List] := syntaxHead[Convergents, arguments]
 displayApplication[syntaxString["rationalFactorialPower" | "rationalFactorialPowerStep"], arguments_List] := syntaxHead[FactorialPower, arguments]
 (* the meanings for integers of the functions of number theory show as the functions *)
@@ -887,6 +887,7 @@ displayApplication[syntaxString["integerNumberCompose"], arguments_List] := synt
 displayApplication[syntaxString["integerFactorialPower" | "integerFactorialPowerStep"], arguments_List] := syntaxHead[FactorialPower, arguments]
 displayApplication[syntaxString["integerHyperfactorial"], arguments_List] := syntaxHead[Hyperfactorial, arguments]
 displayApplication[syntaxString["integerPerfectNumber"], arguments_List] := syntaxHead[PerfectNumberQ, arguments]
+displayApplication[syntaxString["integerMultinomial"], arguments_List] := syntaxHead[Multinomial, arguments]
 displayApplication[syntaxString["integerSquareRoot"], {argument_}] := syntaxHead[Floor, {syntaxHead[Sqrt, {argument}]}]
 displayApplication[syntaxString["integerRoot"], arguments : {_, _}] := syntaxHead[Floor, {syntaxHead[Surd, arguments]}]
 displayApplication[syntaxString["integerOfNatural"], {literal : syntaxInteger[_Integer]}] := literal

@@ -20,7 +20,7 @@ Make `"NumberTheory"` the default environment with [SetTypeTheoryEnvironment](),
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 915 constants -->
+<!-- => TypeTheoryEnvironment summary box: 924 constants -->
 
 [Information]() summarizes the declarations by kind:
 
@@ -28,7 +28,7 @@ SetTypeTheoryEnvironment["NumberTheory"]
 Information[$TypeTheoryEnvironment, "Kinds"]
 ```
 
-<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 427, "Quotient" -> 4, "Theorem" -> 381, "Axiom" -> 4|> -->
+<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 436, "Quotient" -> 4, "Theorem" -> 381, "Axiom" -> 4|> -->
 
 Its axioms are identical to those of `"Integers"`; the number-theory library adds no axiom of its own:
 
@@ -45,7 +45,7 @@ The library spans eight families of functions, each defined from first principle
 | Divisibility and primes | [Divisible](), [EvenQ](), [OddQ](), [PrimeQ](), [CompositeQ](), [SquareFreeQ](), [PrimePowerQ](), [MersennePrimeExponentQ](), [PerfectNumberQ](), [Prime](), [NextPrime]() |
 | GCD, Bézout and modular arithmetic | [GCD](), [ExtendedGCD](), [LCM](), [CoprimeQ](), [PowerMod](), [MultiplicativeOrder](), [ModularInverse](), [PrimitiveRoot](), [ChineseRemainder]() |
 | Arithmetic and digit functions | [DivisorSigma](), [EulerPhi](), [PrimePi](), [PrimeNu](), [PrimeOmega](), [MoebiusMu](), [CarmichaelLambda](), [LiouvilleLambda](), [RamanujanTau](), [IntegerExponent](), [IntegerLength](), [DigitCount](), [DigitSum](), [NumberDigit](), [IntegerReverse]() |
-| Combinatorics and sequences | [Binomial](), [Factorial](), [Factorial2](), [FactorialPower](), [Hyperfactorial](), [CatalanNumber](), [Subfactorial](), [PartitionsP](), [PartitionsQ](), [StirlingS1](), [StirlingS2](), [BellB](), [EulerE](), [Fibonacci](), [LucasL](), [PolygonalNumber](), [ThueMorse](), [RudinShapiro](), [FiniteAbelianGroupCount]() |
+| Combinatorics and sequences | [Binomial](), [Factorial](), [Factorial2](), [FactorialPower](), [Hyperfactorial](), [Multinomial](), [CatalanNumber](), [Subfactorial](), [PartitionsP](), [PartitionsQ](), [StirlingS1](), [StirlingS2](), [BellB](), [EulerE](), [Fibonacci](), [LucasL](), [PolygonalNumber](), [ThueMorse](), [RudinShapiro](), [FiniteAbelianGroupCount]() |
 | Bitwise operations | [BitLength](), [BitAnd](), [BitOr](), [BitXor](), [BitNot](), [BitShiftLeft](), [BitShiftRight](), [BitGet](), [BitSet](), [BitClear](), [BitFlip]() |
 | Quadratic characters and squares | [JacobiSymbol](), [KroneckerSymbol](), [SquaresR]() |
 | Lists of digits, divisors and partitions | [IntegerDigits](), [FromDigits](), [NumberExpand](), [NumberCompose](), [Divisors](), [DivisorSum](), [FactorInteger](), [QuotientRemainder](), [PrimitiveRootList](), [IntegerPartitions](), [PowersRepresentations](), [FrobeniusSolve]() |
@@ -59,13 +59,13 @@ TypeTheoryExpression[NormalForm[TypeTheoryTerm[{Fibonacci[-5], NextPrime[-5], Bi
 
 <!-- => {5, -3, 6, 4, 5} -->
 
-The functions of digits and the falling factorials take Wolfram's arguments too: the digit sum of $-1234$, $1 + 2 + 3 + 4 = 10$, as Wolfram's discards the sign, the sum $5 + 6 = 11$ of the last two digits of $123456$, the falling factorial $5 \cdot 4 = 20$, the hyperfactorial of $-3$, which is $-4$ by Wolfram's rule for negative integers, $-5$ with its lowest bit flipped in two's complement, and the $6$ abelian groups of order $72 = 2^3 \cdot 3^2$:
+The functions of digits and the falling factorials take Wolfram's arguments too: the digit sum of $-1234$, $1 + 2 + 3 + 4 = 10$, as Wolfram's discards the sign, the sum $5 + 6 = 11$ of the last two digits of $123456$, the falling factorial $5 \cdot 4 = 20$, the hyperfactorial of $-3$, which is $-4$ by Wolfram's rule for negative integers, $-5$ with its lowest bit flipped in two's complement, the $6$ abelian groups of order $72 = 2^3 \cdot 3^2$, and the multinomial coefficient $\frac{6!}{1!\,2!\,3!} = 60$:
 
 ```wl
-TypeTheoryExpression[NormalForm[TypeTheoryTerm[{DigitSum[-1234], DigitSum[123456, 10, -2], FactorialPower[5, 2], Hyperfactorial[-3], BitFlip[-5, 0], FiniteAbelianGroupCount[72]}]]]
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[{DigitSum[-1234], DigitSum[123456, 10, -2], FactorialPower[5, 2], Hyperfactorial[-3], BitFlip[-5, 0], FiniteAbelianGroupCount[72], Multinomial[1, 2, 3]}]]]
 ```
 
-<!-- => {10, 11, 20, -4, -6, 6} -->
+<!-- => {10, 11, 20, -4, -6, 6, 60} -->
 
 [NumberExpand]() writes a number as its digits times the powers of the base they stand for. With a length shorter than the digits, the last term holds the rest, $14379 = 10000 + 4000 + 379$:
 
@@ -253,6 +253,14 @@ TypeTheoryExpression[NormalForm[TypeTheoryTerm[Convergents[355/113]]]]
 
 <!-- => {3, 22/7, 355/113} -->
 
+[NumberExpand]() takes rationals too, by place values from the first digit of the integer part, the last term holding the rest: $\frac13 = 0 + \frac{3}{10} + \frac{1}{30}$:
+
+```wl
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[NumberExpand[1/3, 10, 3]]]]
+```
+
+<!-- => {0, 3/10, 1/30} -->
+
 [NumberDecompose]() takes rational units too, $\frac{22}{7} = 3 \cdot 1 + 1 \cdot \frac{1}{10} + \frac{30}{7} \cdot \frac{1}{100}$:
 
 ```wl
@@ -304,7 +312,7 @@ twoSquaresTest[n_Integer?NonNegative] := SquaresR[2, n] > 0
 SetTypeTheoryEnvironment[TypeTheoryFormalize[twoSquaresTest]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 916 constants -->
+<!-- => TypeTheoryEnvironment summary box: 925 constants -->
 
 Inspect the checked definition:
 
@@ -324,7 +332,7 @@ primorialProduct[n_Integer?NonNegative] := Times @@ Prime[Range[PrimePi[n]]]
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primorialProduct]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 917 constants -->
+<!-- => TypeTheoryEnvironment summary box: 926 constants -->
 
 Evaluate $11\# = 2 \cdot 3 \cdot 5 \cdot 7 \cdot 11 = 2310$ inside the kernel:
 
@@ -348,7 +356,7 @@ By default [TypeTheoryFormalize]() reads the longest arity when shorter rules fo
 SetTypeTheoryEnvironment[TypeTheoryFormalize[digitalRootBase]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 918 constants -->
+<!-- => TypeTheoryEnvironment summary box: 927 constants -->
 
 ```wl
 TypeTheoryType[digitalRootBase]
@@ -367,7 +375,7 @@ primitiveRootCheck[___] := False
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primitiveRootCheck]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 919 constants -->
+<!-- => TypeTheoryEnvironment summary box: 928 constants -->
 
 Check that $3$ is a primitive root modulo $7$ while $2$ is not:
 
