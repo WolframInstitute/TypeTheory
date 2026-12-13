@@ -652,6 +652,17 @@ NormalForm[TypeTheoryTerm[twoAdicValuation[24], TypeTheoryEnvironment["NumberThe
 
 <!-- => 3 -->
 
+A call can determine the number of arguments of a helper. Here `stepSize` has a trailing integer default. The body of `nextIndex` uses its one-argument form, so the resulting definition adds two.
+
+```wl
+stepSize[n_Integer, s_Integer : 2] := n + s;
+nextIndex[n_Integer] := stepSize[n];
+indexEnvironment = TypeTheoryEnvironment["Integers", TypeTheoryFormalize[nextIndex, "Integers"]];
+NormalForm[TypeTheoryTerm[nextIndex[5], indexEnvironment]]
+```
+
+<!-- => 7 -->
+
 A condition may stand on an argument, where it is a condition of its definition, and the halves it makes exact are quotients. Stern's diatomic sequence halves its argument, $s(2 m) = s(m)$ and $s(2 m + 1) = s(m) + s(m + 1)$: under `EvenQ[n]`, `n/2` is `Quotient[n, 2]`, and under `OddQ[n]`, `(n - 1)/2` and `(n + 1)/2` are `Quotient[n, 2]` and `Quotient[n, 2] + 1`. The four definitions cover the natural numbers, the parity being the remainder by 2, and each call lowers an $n \ge 2$; $s(11) = s(5) + s(6) = 3 + 2$:
 
 ```wl
@@ -1086,7 +1097,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Sequential local bindings | a [Module]() can give compiler locals values in order | each expression uses the preceding local values, and the reading checks the resulting term |
 | Empty argument lists | `{}` has head [List]() and `f[]` has head `f` | the reader preserves the head in either case. A parameterless definition gives a constant |
 | Integer tests | a predicate tests an argument when the rule is tried | a single test of [IntegerQ]() and a literal lower bound gives a subtype, such as a base $b \ge 2$ for [DigitSum]() |
-| Arity | rule matching selects a clause using the length of the argument list | `"Arity" -> n` selects the fixed clauses for $n$ arguments. A short rule that only supplies literal defaults lets the reading infer the full argument list |
+| Arity | rule matching selects a clause using the length of the argument list | `"Arity" -> n` selects the fixed clauses for $n$ arguments. When several counts are possible, the failure lists the choices under `"FixedArities"`. A direct call can also supply this arity. A single rule with trailing integer defaults takes the full argument list unless a shorter arity is selected |
 | Integer cases | [Switch]() tests cases in order | integer literals are equality tests in nested [If]() expressions, and a final `_` supplies the remaining value |
 | Guarded clauses | rule matching takes the first case whose condition holds | the last case may have a guard when the conditions cover the shared domain, as a literal zero case followed by a positive case covers all natural numbers |
 | Overflow | a typed entry leaves for the generic code, which computes the exact value | none in ℤ; in [TypeTheoryEnvironment]()`["Machine"]`, the leave is a value, `Failure["IntegerOverflow", <||>]` |

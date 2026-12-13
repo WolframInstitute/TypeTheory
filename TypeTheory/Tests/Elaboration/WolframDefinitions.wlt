@@ -156,20 +156,26 @@ VerificationTest[
 VerificationTest[
 	If[ PacletFind["Wolfram/KernelCompiler"] === {},
 		True,
-		Block[{sequentialBindings, nestedBindings, globalAssignment, saved, mixedArity, usesMixedArity, prelude = TypeTheoryEnvironment["Prelude"]},
+		Block[{sequentialBindings, nestedBindings, globalAssignment, saved, mixedArity, usesMixedArity, usesBoth, prelude = TypeTheoryEnvironment["Prelude"]},
 			sequentialBindings[n_Integer?NonNegative] := Module[{successor = n + 1, product}, product = successor successor; product + successor];
 			nestedBindings[n_Integer?NonNegative] := With[{b = n + 2}, With[{c = b^2}, b + c]];
 			globalAssignment[n_Integer?NonNegative] := (saved = n; n + 1);
 			mixedArity[n_Integer?NonNegative] := n + 1;
 			mixedArity[n_Integer?NonNegative, k_Integer?NonNegative] := n k;
 			usesMixedArity[n_Integer?NonNegative] := Module[{m = n + 1}, mixedArity[m]];
-			With[{local = TypeTheoryFormalize[sequentialBindings, prelude], nested = TypeTheoryFormalize[nestedBindings, prelude]},
+			usesBoth[n_Integer?NonNegative] := mixedArity[n] + mixedArity[n, 2];
+			With[{
+				local = TypeTheoryFormalize[sequentialBindings, prelude], nested = TypeTheoryFormalize[nestedBindings, prelude],
+				direct = TypeTheoryFormalize[usesMixedArity, prelude]
+			},
 				MatchQ[Last[local], _TypeTheoryDefinition] && MatchQ[Last[nested], _TypeTheoryDefinition] &&
 					MatchQ[Last[TypeTheoryFormalize[globalAssignment, prelude]], _TypeTheoryAxiom] &&
-					MatchQ[Last[TypeTheoryFormalize[usesMixedArity, prelude]],
-						TypeTheoryAxiom[usesMixedArity, __, "Annotation" -> KeyValuePattern[{"NotRead" -> "Call", "Message" -> _?(StringContainsQ["mixedArity"])}]]
+					MatchQ[direct, {TypeTheoryDefinition[mixedArity, _], TypeTheoryDefinition[usesMixedArity, _]}] &&
+					MatchQ[Last[TypeTheoryFormalize[usesBoth, prelude]],
+						TypeTheoryAxiom[usesBoth, __, "Annotation" -> KeyValuePattern[{"NotRead" -> "Call", "Message" -> _?(StringContainsQ["mixedArity"])}]]
 					] &&
-					With[{environment = TypeTheoryEnvironment[prelude, Join[local, nested]]},
+					With[{environment = TypeTheoryEnvironment[prelude, Join[local, nested, direct]]},
+						First[NormalForm[TypeTheoryTerm[usesMixedArity[3], environment]]] === 5 &&
 						First[NormalForm[TypeTheoryTerm[sequentialBindings[5], environment]]] === 42 &&
 							First[NormalForm[TypeTheoryTerm[nestedBindings[2], environment]]] === 20
 					]
@@ -178,6 +184,32 @@ VerificationTest[
 	],
 	True,
 	TestID -> "Compiler-local-bindings-translate-without-discarding-a-global-assignment"
+]
+
+(* A helper with a variable pattern and one fixed arity is still opaque at that arity.
+   Its caller can use the axiom, with the original annotation. An explicit selection
+   must not silently drop a variable pattern, nor select another fixed arity instead. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{classified, usesClassified, otherArity, prelude = TypeTheoryEnvironment["Prelude"]},
+			classified[x_Integer] := x;
+			classified[_, __] := False;
+			usesClassified[x_] := ListQ[classified[x]];
+			otherArity[x_] := ListQ[classified[x, x]];
+			With[{declarations = TypeTheoryFormalize[usesClassified, prelude]},
+				MatchQ[declarations, {___, TypeTheoryAxiom[classified, Expressions -> Expressions, __,
+					"Annotation" -> KeyValuePattern["NotRead" -> "Pattern"]], ___, TypeTheoryDefinition[usesClassified, _]}] &&
+					Head[TypeTheoryEnvironment[prelude, declarations]] === TypeTheoryEnvironment &&
+					MatchQ[TypeTheoryFormalize[classified, prelude, "Arity" -> 1], Failure["AmbiguousArity", _]] &&
+					TypeTheoryFormalize[classified, prelude, "Arity" -> 3]["FixedArities"] === {} &&
+					MatchQ[Last[TypeTheoryFormalize[otherArity, prelude]], TypeTheoryAxiom[otherArity, __,
+						"Annotation" -> KeyValuePattern["NotRead" -> "Call"]]]
+			]
+		]
+	],
+	True,
+	TestID -> "Calling-an-opaque-helper-keeps-its-annotation-without-removing-a-variable-pattern"
 ]
 
 (* A short default rule leaves a full-arity reading, and a requested arity selects independent clauses. *)
@@ -192,15 +224,18 @@ VerificationTest[
 			byArity[n_Integer?NonNegative, m_Integer?NonNegative] := n m;
 			With[{
 				default = TypeTheoryFormalize[arithmeticDefault, prelude],
+				ambiguous = TypeTheoryFormalize[byArity, prelude],
+				absent = TypeTheoryFormalize[byArity, prelude, "Arity" -> 3],
 				zero = TypeTheoryFormalize[byArity, prelude, "Arity" -> 0],
 				one = TypeTheoryFormalize[byArity, prelude, "Arity" -> 1],
 				two = TypeTheoryFormalize[byArity, prelude, "Arity" -> 2]
 			},
 				And[
 					AllTrue[{default, zero, one, two}, MatchQ[{___, _TypeTheoryDefinition}]],
-					MatchQ[TypeTheoryFormalize[byArity, prelude], Failure["Unformalizable", _]],
+					MatchQ[ambiguous, Failure["Unformalizable", _]] && ambiguous["FixedArities"] === {0, 1, 2},
+					StringContainsQ[ambiguous["Message"], "Arity"],
 					MatchQ[TypeTheoryFormalize[byArity, prelude, "Arity" -> -1], Failure["InvalidOption", _]],
-					MatchQ[TypeTheoryFormalize[byArity, prelude, "Arity" -> 3], Failure["NoFixedArity", _]],
+					MatchQ[absent, Failure["NoFixedArity", _]] && absent["FixedArities"] === {0, 1, 2},
 					First[NormalForm[TypeTheoryTerm[arithmeticDefault[5, 10], TypeTheoryEnvironment[prelude, default]]]] === 15,
 					First[NormalForm[TypeTheoryTerm[byArity[], TypeTheoryEnvironment[prelude, zero]]]] === 7,
 					First[NormalForm[TypeTheoryTerm[byArity[5], TypeTheoryEnvironment[prelude, one]]]] === 6,
@@ -211,6 +246,105 @@ VerificationTest[
 	],
 	True,
 	TestID -> "Fixed-arity-readings-select-rules-and-recognize-literal-default-forwarding"
+]
+
+(* A one-argument form can supply a literal to a definition with a subtype in either position.
+   Applying the full function checks that literal. It cannot turn a call outside the subtype into
+   a value or silently widen the domain of the shorter rule. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{inBase, decimalDigits, byFactor, outside, wider, numbers = TypeTheoryEnvironment["NumberTheory"]},
+			inBase[n_Integer?Positive] := inBase[n, 10];
+			inBase[n_Integer?Positive, b_Integer /; b >= 2] := DigitSum[n, b];
+			decimalDigits[n_Integer?Positive] := inBase[n];
+			byFactor[n_Integer] := byFactor[3, n];
+			byFactor[k_Integer, n_Integer] := k n;
+			outside[n_Integer] := outside[n, 0];
+			outside[n_Integer, b_Integer /; b >= 2] := n + b;
+			wider[n_Integer] := wider[n, 2];
+			wider[n_Integer?Positive, b_Integer] := n + b;
+			With[{
+				direct = TypeTheoryFormalize[inBase, numbers, "Arity" -> 1],
+				called = TypeTheoryFormalize[decimalDigits, numbers],
+				prefix = TypeTheoryFormalize[byFactor, numbers, "Arity" -> 1]
+			},
+				MatchQ[direct, {_TypeTheoryDefinition}] && MatchQ[called, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+					MatchQ[prefix, {_TypeTheoryDefinition}] &&
+					MatchQ[TypeTheoryFormalize[outside, numbers, "Arity" -> 1], {___, _TypeTheoryAxiom}] &&
+					MatchQ[TypeTheoryFormalize[wider, numbers, "Arity" -> 1], {___, _TypeTheoryAxiom}] &&
+					With[{read = TypeTheoryEnvironment[numbers, Join[called, prefix]]},
+						AllTrue[{
+							TypeTheoryTerm[Decide[inBase[123] == 6], read],
+							TypeTheoryTerm[Decide[decimalDigits[19] == 10], read],
+							TypeTheoryTerm[Decide[byFactor[-2] == -6], read]
+						}, Function[term, First[NormalForm[term]] === "true"]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "A-short-form-applies-the-full-definition-and-checks-the-default-argument"
+]
+
+(* Read the full form or just the arguments supplied by the caller. The two shorter forms use
+   different suffixes of defaults, which can occur in the guards as well as the value. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{affine, guarded, usesDefault, leading, environment = TypeTheoryEnvironment["Integers"]},
+			affine[n_Integer, k_Integer : 2, b_Integer : 3] := k n + b;
+			guarded[n_Integer, k_Integer : 2] /; k >= 2 := n + k;
+			usesDefault[n_Integer] := affine[n];
+			leading[n_Integer] := leading[3, n];
+			leading[k_Integer, n_Integer] := k n;
+			With[{
+				full = TypeTheoryFormalize[affine, environment],
+				two = TypeTheoryFormalize[affine, environment, "Arity" -> 2],
+				one = TypeTheoryFormalize[affine, environment, "Arity" -> 1],
+				called = TypeTheoryFormalize[usesDefault, environment],
+				tested = TypeTheoryFormalize[guarded, environment, "Arity" -> 1],
+				prefix = TypeTheoryFormalize[leading, environment]
+			},
+				AllTrue[{full, two, one, called, tested, prefix}, MatchQ[{__TypeTheoryDefinition}]] &&
+					AllTrue[{
+						TypeTheoryTerm[Decide[affine[4, 5, 6] == 26], TypeTheoryEnvironment[environment, full]],
+						TypeTheoryTerm[Decide[affine[4, 5] == 23], TypeTheoryEnvironment[environment, two]],
+						TypeTheoryTerm[Decide[affine[4] == 11], TypeTheoryEnvironment[environment, one]],
+						TypeTheoryTerm[Decide[usesDefault[4] == 11], TypeTheoryEnvironment[environment, called]],
+						TypeTheoryTerm[Decide[guarded[4] == 6], TypeTheoryEnvironment[environment, tested]],
+						TypeTheoryTerm[Decide[leading[4, 5] == 20], TypeTheoryEnvironment[environment, prefix]]
+					}, Function[term, First[NormalForm[term]] === "true"]]
+			]
+		]
+	],
+	True,
+	TestID -> "A-fixed-call-supplies-only-its-omitted-literal-defaults"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{computed, dynamicDefault, misplaced, reordered, repeated, ran = False, environment = TypeTheoryEnvironment["Integers"]},
+			(* Define the default's code after installation of the pattern. Otherwise SetDelayed
+			   itself evaluates the default while it sets up the left side. *)
+			computed[n_Integer, k_Integer : dynamicDefault[]] := n + k;
+			dynamicDefault[] := (ran = True; 2);
+			misplaced[k_Integer : 2, n_Integer] := n + k;
+			reordered[n_Integer, m_Integer] := reordered[m, 2, n];
+			reordered[n_Integer, k_Integer, m_Integer] := n k + m;
+			repeated[n_Integer] := repeated[n, n];
+			repeated[m_Integer, n_Integer] := m n;
+			AllTrue[{
+				TypeTheoryFormalize[computed, environment, "Arity" -> 1],
+				TypeTheoryFormalize[misplaced, environment, "Arity" -> 1],
+				TypeTheoryFormalize[reordered, environment],
+				TypeTheoryFormalize[repeated, environment]
+			}, FailureQ] && ! ran
+		]
+	],
+	True,
+	TestID -> "Computed-defaults-and-rearranged-arguments-do-not-select-a-fixed-form"
 ]
 
 (* Rebuilding an expression with no arguments must keep the entire statement held. A nested call

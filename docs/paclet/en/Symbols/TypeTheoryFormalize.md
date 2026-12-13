@@ -1176,6 +1176,30 @@ TypeTheoryFormalize[arityProduct, "Arity" -> 2]
 
 With the default `"Arity" -> Automatic`, [TypeTheoryFormalize]() reads the longest form when the shorter rules pass their arguments in order and supply integer, rational or string literals as defaults. The resulting definition takes the full argument list. A zero-argument reading gives a constant.
 
+A single definition can also give trailing arguments literal integer defaults with [Optional](). At a shorter arity, only the omitted arguments take those defaults. At full arity both the slope and the intercept must be supplied.
+
+```wl
+affineValue[n_Integer, a_Integer : 2, b_Integer : 3] := a n + b;
+oneInput = TypeTheoryEnvironment["Integers", TypeTheoryFormalize[affineValue, "Integers", "Arity" -> 1]];
+allInputs = TypeTheoryEnvironment["Integers", TypeTheoryFormalize[affineValue, "Integers"]];
+{NormalForm[TypeTheoryTerm[affineValue[4], oneInput]], NormalForm[TypeTheoryTerm[affineValue[4, 5, 6], allInputs]]}
+```
+
+<!-- => {11, 26} -->
+
+When a definition calls a helper at just one fixed arity, the reader selects that arity for the helper. A definition that needs two distinct arities of the same undeclared helper can instead give an axiom with the reason `"Call"`.
+
+A separate short rule can supply a literal to the full rule. The literal must satisfy the longer rule's argument type. Here 10 is a valid digit base.
+
+```wl
+baseLength[n_Integer?Positive] := baseLength[n, 10];
+baseLength[n_Integer?Positive, b_Integer /; b >= 2] := IntegerLength[n, b];
+decimalLengthEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[baseLength, "NumberTheory", "Arity" -> 1]];
+NormalForm[TypeTheoryTerm[baseLength[2026], decimalLengthEnvironment]]
+```
+
+<!-- => 4 -->
+
 ### Meaning
 
 The rules of a function, a rewriting of expressions:
@@ -1586,15 +1610,18 @@ TypeTheoryFormalize[evenQ]
 
 ---
 
-Definitions that take different numbers of arguments need a type:
+These rules give different functions of one and two arguments. Ask for the counts that the `"Arity"` option can select.
 
 ```wl
 norm[x_] := Abs[x];
 norm[x_, y_] := Sqrt[x^2 + y^2];
-TypeTheoryFormalize[norm]
+normFailure = TypeTheoryFormalize[norm];
+{FailureQ[normFailure], normFailure["FixedArities"]}
 ```
 
-<!-- => Failure["Unformalizable", ...] -->
+<!-- => {True, {1, 2}} -->
+
+Each count selects a set of rules. The reader still has to translate those rules. A variable pattern that can affect the result can leave no count to select.
 
 ---
 

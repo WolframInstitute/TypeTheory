@@ -169,25 +169,28 @@ argumentConditionsLifted[statement : HoldComplete[SetDelayed[Verbatim[HoldPatter
 			With[{lifted = Catenate[Map[Last, lifts]]},
 				If[ lifted === {} && parts === original,
 					statement,
-					Replace[
-						{Join[HoldComplete[head], Join @@ Map[First, lifts]], Join[lifted, conditions]},
-						{
-							{HoldComplete[function_, pieces___], {}} :> ReplaceAll[
-								HoldComplete[rewrittenDefinition[heldPatternOf[function[pieces]], rhs]],
-								{rewrittenDefinition -> SetDelayed, heldPatternOf -> HoldPattern}
-							],
-							{HoldComplete[function_, pieces___], tests_List} :> Replace[heldConjunction[tests], HoldComplete[condition_] :> ReplaceAll[
-								HoldComplete[rewrittenDefinition[heldPatternOf[conditionOf[function[pieces], condition]], rhs]],
-								{rewrittenDefinition -> SetDelayed, heldPatternOf -> HoldPattern, conditionOf -> Condition}
-							]]
-						}
-					]
+					statementFromParts[HoldComplete[head], Map[First, lifts], Join[lifted, conditions], HoldComplete[rhs]]
 				]
 			]
 		]
 	]
 ]
 argumentConditionsLifted[statement_] := statement
+
+statementFromParts::usage = "statementFromParts[head, arguments, conditions, body] rebuilds one held definition without evaluating its patterns, tests or body."
+statementFromParts[head_HoldComplete, arguments_List, conditions_List, HoldComplete[body_]] := Replace[
+	{Join @@ Prepend[arguments, head], conditions},
+	{
+		{HoldComplete[function_, pieces___], {}} :> ReplaceAll[
+			HoldComplete[rewrittenDefinition[heldPatternOf[function[pieces]], body]],
+			{rewrittenDefinition -> SetDelayed, heldPatternOf -> HoldPattern}
+		],
+		{HoldComplete[function_, pieces___], tests_List} :> Replace[heldConjunction[tests], HoldComplete[condition_] :> ReplaceAll[
+			HoldComplete[rewrittenDefinition[heldPatternOf[conditionOf[function[pieces], condition]], body]],
+			{rewrittenDefinition -> SetDelayed, heldPatternOf -> HoldPattern, conditionOf -> Condition}
+		]]
+	}
+]
 
 (* A tested blank such as b_?baseQ. Inspect only a single plain definition of the test, never evaluating
    it. A comparison alone implies an integer domain only on an argument already matched by _Integer. *)
@@ -2246,32 +2249,87 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 			FareySequence, NumberDecompose
 		}], Function[name, constantDeclaredQ[environment, name]]]
 	},
-	Replace[conditionalLoopsRead[environment, idiomsRewritten[definitionStatements[symbol]]], {statements_List, values_Association} :> Block[{$loopValues = values},
-		Replace[lowerRewritten[statements], {
-			failure_Failure /; type =!= None :> {implementedAxiom[held, type, notRead["Lowering", failureSentence[failure]]]},
-			failure_Failure :> failure,
-			program_ :> With[{definitions = Cases[Lookup[First[program], fullName @@ held, {}], coreForm["Definition"][___]]},
-				With[{selected = definitionsAtArity[held, definitions, arity]},
-					If[selected === definitions, formalizeProgram[environment, held, type, selected], branchingProgram[environment, held, type, selected]]
+	formalizeStatements[environment, held, type, arity, fixedOptionalArguments[definitionStatements[symbol], arity]]
+]
+
+formalizeStatements::usage = "formalizeStatements[environment, name, type, arity, source] reads the held statements into declarations at the requested type and arity."
+
+formalizeStatements[environment_, held_, type_, arity_, source_List] := Replace[conditionalLoopsRead[environment, idiomsRewritten[source]], {statements_List, values_Association} :> Block[{$loopValues = values},
+	Replace[lowerRewritten[statements], {
+		failure_Failure /; type =!= None :> {implementedAxiom[held, type, notRead["Lowering", failureSentence[failure]]]},
+		failure_Failure :> failure,
+		program_ :> With[{definitions = Cases[Lookup[First[program], fullName @@ held, {}], coreForm["Definition"][___]]},
+			With[{selected = definitionsAtArity[held, definitions, arity]},
+				If[ selected === definitions,
+					formalizeProgram[environment, held, type, selected],
+					Replace[forwardedReading[environment, held, type, definitions, selected, arity],
+						Except[{___, _TypeTheoryDefinition}] :> branchingProgram[environment, held, type, selected]]
 				]
 			]
-		}]
-	]]
+		]
+	}]
+]]
+
+(* A single clause ending in optional named blanks with literal integer defaults. The compiler otherwise
+   sends the whole match back to the evaluator. At a fixed arity keep the supplied patterns and substitute
+   only the omitted defaults, in the guards as well as the body. Automatic takes all arguments explicitly.
+   Leave overlapping clauses, sequences, reordered arguments and defaults computed by code to the compiler. *)
+fixedOptionalArguments::usage = "fixedOptionalArguments[statements, arity] gives the fixed form of one definition with trailing integer defaults where it is unambiguous."
+fixedOptionalArguments[statements : {HoldComplete[SetDelayed[Verbatim[HoldPattern][left_], body_]]}, arity_] /; ! FreeQ[HoldComplete[left], _Optional] :=
+	Replace[leftCallAndConditions[HoldComplete[left]], {
+		{HoldComplete[head_Symbol[arguments___]], conditions_List} /; FreeQ[Attributes[head], Flat | Orderless] :> With[
+			{parts = heldParts[HoldComplete[arguments]]},
+			{required = LengthWhile[parts, FreeQ[#, _Optional] &], count = Replace[arity, Automatic :> Length[parts]]},
+			If[ required <= count <= Length[parts] &&
+				FreeQ[parts, _BlankSequence | _BlankNullSequence | _Repeated | _RepeatedNull | _OptionsPattern | _PatternSequence | _OrderlessPatternSequence] &&
+				DuplicateFreeQ[Cases[parts, Verbatim[Pattern][name_Symbol, _] :> HoldComplete[name], Infinity]] &&
+				AllTrue[Drop[parts, required], MatchQ[HoldComplete[Verbatim[Optional][
+					Verbatim[Pattern][_Symbol, Verbatim[Blank][] | Verbatim[Blank][Integer]], _Integer
+				]]]],
+				Replace[withIntegerDefaults[HoldComplete[head], Take[parts, count], Drop[parts, count], conditions, HoldComplete[body]], None -> statements],
+				statements
+			]
+		],
+		_ :> statements
+	}]
+fixedOptionalArguments[statements_List, _] := statements
+
+withIntegerDefaults::usage = "withIntegerDefaults[head, given, omitted, conditions, body] fills omitted integer arguments unless the statement binds one of their names again."
+withIntegerDefaults[head_HoldComplete, given_List, omitted_List, conditions_List, body_HoldComplete] := With[
+	{
+		patterns = Replace[given, HoldComplete[Verbatim[Optional][pattern_, _]] :> HoldComplete[pattern], {1}],
+		names = Cases[omitted, Verbatim[Pattern][name_Symbol, _] :> HoldComplete[name], Infinity],
+		defaults = Cases[omitted, HoldComplete[Verbatim[Optional][Verbatim[Pattern][name_Symbol, _], value_Integer]] :> (HoldPattern[name] :> value)]
+	},
+	{statement = statementFromParts[head, patterns, conditions, body]},
+	If[ names === {} || Intersection[names, Join[
+			{head}, reboundNames[statement], Cases[statement, Verbatim[Pattern][name_Symbol, _] :> HoldComplete[name], Infinity]
+		]] === {},
+		{ReplaceAll[statement, defaults]},
+		None
+	]
 ]
 
 (* An explicit arity selects fixed match programs and any ordinary catch-all. Automatic selects the longest form
-   only where each shorter form passes its own positions unchanged and appends literal defaults. *)
+   only where each shorter form passes its own positions unchanged and supplies literal defaults. *)
 definitionsAtArity::usage = "definitionsAtArity[held, definitions, arity] selects the applicable compiler definitions for a fixed or inferred arity."
 
 definitionsAtArity[held_HoldComplete, definitions_List, arity_Integer] := With[
 	{arities = Map[Function[definition, FirstCase[definitionArities[{definition}], _Integer, None]], definitions]},
 	If[ ! MemberQ[arities, arity],
-		kernelFailure["NoFixedArity", "`1` has no fixed definition with `2` arguments.", {HoldForm @@ held, arity}]
+		arityFailure[held, definitions, arity]
 	];
-	If[ ! AllTrue[Pick[definitions, arities, None], catchAllQ],
-		kernelFailure["AmbiguousArity", "`1` has a variable-arity pattern that can affect the requested reading.", {HoldForm @@ held}]
-	];
-	Pick[definitions, Map[Function[count, count === arity || count === None], arities]]
+	Which[
+		AllTrue[Pick[definitions, arities, None], catchAllQ],
+			Pick[definitions, Map[Function[count, count === arity || count === None], arities]],
+		(* Inside a call, the sole fixed arity agrees with the caller. Keep the whole program as
+		   Automatic does, including any variable patterns and their reason for an opaque helper.
+		   An explicit choice by the user still requires a selection of unambiguous clauses. *)
+		Length[$formalizing] > 1 && DeleteCases[Union[arities], None] === {arity},
+			definitions,
+		True,
+			kernelFailure["AmbiguousArity", "`1` has a variable-arity pattern that can affect the requested reading.", {HoldForm @@ held}]
+	]
 ]
 definitionsAtArity[held_HoldComplete, definitions_List, Automatic] := With[
 	{arities = definitionArities[definitions]},
@@ -2288,6 +2346,29 @@ definitionsAtArity[held_HoldComplete, definitions_List, Automatic] := With[
 	]
 ]
 
+(* List only counts the user can actually select. A variable pattern beside
+   the fixed clauses can affect them, unless it is an ordinary catch-all. *)
+arityFailure::usage = "arityFailure[name, definitions, arity] reports the fixed argument counts selectable with the Arity option."
+
+arityFailure[held_, definitions_List, arity_] := With[
+	{choices = If[AllTrue[definitions, Function[definition, catchAllQ[definition] || definitionArities[{definition}] =!= {}]],
+		definitionArities[definitions], {}]},
+	{message = Which[
+		arity === Automatic && choices =!= {},
+			"The fixed argument counts of `1` are `2`. Select one with \"Arity\" or give a function type with \"Type\".",
+		arity === Automatic,
+			"The definitions of `1` have no single argument count. Read the patterns with \"Meaning\" -> \"Rules\" or give a function type with \"Type\".",
+		choices =!= {},
+			"`1` has no fixed definition of arity `3`. Select one of `2` with \"Arity\".",
+		True,
+			"`1` has no fixed definition of arity `3`. Read the patterns with \"Meaning\" -> \"Rules\"."
+	]},
+	throwFailure[Failure[If[arity === Automatic, "Unformalizable", "NoFixedArity"], <|
+		"MessageTemplate" -> messageTemplate[message], "MessageParameters" -> {HoldForm @@ held, choices, arity},
+		"FixedArities" -> choices
+	|>]]
+]
+
 (* The shorter definition's only action is to call the same symbol at the full arity with its parameters in order. *)
 defaultForwardingQ::usage = "defaultForwardingQ[held, definition, arity] tests whether a shorter definition forwards with literal default arguments."
 
@@ -2302,8 +2383,8 @@ defaultForwardingQ[held_HoldComplete, definition_, arity_Integer] := Replace[
 				Keys[named] === Range[count],
 				Replace[levelStripped[definitionBody[definition]], {
 					(coreForm["Call"] | coreForm["Continue"])[callee, arguments_List] :> With[{parts = Map[levelStripped, arguments]},
-						Length[parts] === arity && Take[parts, count] === Map[coreForm["Local"], Values[named]] &&
-							AllTrue[Drop[parts, count], MatchQ[coreForm["Constant"][_Integer | _Rational | _String]]]
+						Length[parts] === arity &&
+							DeleteCases[parts, coreForm["Constant"][_Integer | _Rational | _String]] === Map[coreForm["Local"], Values[named]]
 					],
 					_ -> False
 				}]
@@ -2311,6 +2392,45 @@ defaultForwardingQ[held_HoldComplete, definition_, arity_Integer] := Replace[
 		],
 		_ -> False
 	}
+]
+
+(* At the shorter arity f[n_] := f[n, 10] is an application of the full definition, not recursion
+   on n. Apply the checked function itself, so the two arities need no second name in the environment.
+   Both the short form's binders and every literal default must check against the full definition. *)
+forwardedReading::usage = "forwardedReading[environment, name, type, definitions, selected, arity] reads a shorter call that supplies literal defaults to a longer definition."
+forwardedReading[environment_, held_, type_, definitions_List, selected_List, arity_Integer] := With[
+	{rules = DeleteCases[selected, _?catchAllQ], longest = Last[definitionArities[definitions], 0]},
+	If[ arity < longest && Length[rules] === 1 && defaultForwardingQ[held, First[rules], longest],
+		catchKernelFailure[Catch[
+			With[{clause = withGuardedTypes[clauseParts[definitionInstructions[First[rules]]]]},
+				If[ clause["Guard"] === None,
+					Replace[branchingProgram[environment, held, None, definitionsAtArity[held, definitions, longest]], {
+						{helpers___, TypeTheoryDefinition[_, function : Function[{parameters__}, _]]} /; Length[HoldComplete[parameters]] === longest :>
+							With[{value = forwardedValue[clause, levelStripped[definitionBody[First[rules]]], HoldComplete[function], heldParts[HoldComplete[parameters]]]},
+								With[{declarations = {helpers, definitionOf[held, value, type]}},
+									If[Head[Quiet[TypeTheoryEnvironment[environment, declarations]]] === TypeTheoryEnvironment, declarations, None]
+								]
+							],
+						_ -> None
+					}],
+					None
+				]
+			],
+			untranslatable
+		]],
+		None
+	]
+]
+forwardedReading[_, _, _, _, _, _] := None
+
+forwardedValue::usage = "forwardedValue[clause, call, function, parameters] applies a checked function to the clause's variables and literal defaults."
+forwardedValue[clause_, (coreForm["Call"] | coreForm["Continue"])[_, arguments_List], function_HoldComplete, parameters_List] := With[
+	{binders = subtypeBinders[chainBinders[{clause}], clause]},
+	{locals = clauseLocals[clause, binders], symbols = AssociationThread[Values[clause["Locals"]], Lookup[binders, "Symbol"]]},
+	{values = MapThread[Function[{argument, parameter},
+		translatedCore[levelStripped[argument], If[MatchQ[parameter, HoldComplete[Typed[_, _Subtype]]], symbols, locals]]
+	], {arguments, parameters}]},
+	Replace[Join @@ Prepend[values, function], HoldComplete[body_, supplied___] :> functionOfBinders[binders][HoldComplete[body[supplied]]]]
 ]
 
 (* the values of the loops with a condition read in the definitions being formalized, by the names of their recursions *)
@@ -2365,7 +2485,7 @@ formalizeProgramOnce[environment_, held_, type_, definitions_List] := Replace[tr
    another is given (typeReason) *)
 candidateDeclarations[environment_, held_, type_, definitions_, calls_, candidatesOf_] :=
 	candidateDeclarations[environment, held, type, definitions, calls, candidatesOf, Function[{extended, candidates}, typeReason[extended, held, type, candidates]]]
-candidateDeclarations[environment_, held_, type_, definitions_, calls_, candidatesOf_, reasonOf_] := Replace[calledDeclarations[environment, held, calls], {
+candidateDeclarations[environment_, held_, type_, definitions_, calls_, candidatesOf_, reasonOf_] := Replace[calledDeclarations[environment, held, calls, definitions], {
 	declarations_List :> With[{extended = TypeTheoryEnvironment[environment, declarations]},
 		With[{candidates = candidatesOf[extended]},
 			Replace[
@@ -2646,7 +2766,7 @@ fallbackDeclarations[_, held_, None, {}, _] :=
 	kernelFailure["Unformalizable", "`1` has no definitions to formalize: define it, or give its type with \"Type\".", {HoldForm @@ held}]
 fallbackDeclarations[environment_, held_, None, definitions_, reason_] := Replace[definitionArities[definitions], {
 	{arity_Integer} :> Append[missingDeclarations[environment, expressionsDeclarations[environment]], implementedAxiom[held, expressionsType[arity], reason]],
-	_ :> kernelFailure["Unformalizable", "The definitions of `1` do not take one number of arguments: give its type with \"Type\".", {HoldForm @@ held}]
+	_ :> arityFailure[held, definitions, Automatic]
 }]
 fallbackDeclarations[_, held_, type_HoldComplete, _, reason_] := {implementedAxiom[held, type, reason]}
 
@@ -2667,9 +2787,9 @@ declarationName[(TypeTheoryAxiom | TypeTheoryDefinition)[name_, ___]] := HoldCom
 
 (* the declarations the calls of a body need: the signatures of the built-ins not declared yet, and the formalization of
    the other symbols first; the reason, notRead, where a call has neither *)
-calledDeclarations[environment_, held_, calls_List] := Catch[
+calledDeclarations[environment_, held_, calls_List, definitions_List] := Catch[
 	Fold[
-		Function[{declarations, call}, Join[declarations, calledDeclaration[TypeTheoryEnvironment[environment, declarations], held, call]]],
+		Function[{declarations, call}, Join[declarations, calledDeclaration[TypeTheoryEnvironment[environment, declarations], held, call, definitions]]],
 		{},
 		DeleteDuplicates[calls]
 	],
@@ -2677,7 +2797,7 @@ calledDeclarations[environment_, held_, calls_List] := Catch[
 	Function[{value, tag}, value]
 ]
 
-calledDeclaration[environment_, held_, call_HoldComplete] := Which[
+calledDeclaration[environment_, held_, call_HoldComplete, definitions_List] := Which[
 	constantDeclaredQ[environment, call],
 		{},
 	call === held,
@@ -2699,11 +2819,22 @@ calledDeclaration[environment_, held_, call_HoldComplete] := Which[
 	systemSymbolQ @@ call,
 		Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which has no meaning in the environment."], untranslatable],
 	True,
-		Replace[catchKernelFailure[formalize[environment, call, None]], {
+		Replace[catchKernelFailure[formalize[environment, call, None, calledArity[call, definitions]]], {
 			declarations_List :> declarations,
 			failure_Failure :> Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which is not formalized: " <> failureSentence[failure]], untranslatable],
 			_ :> Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which is not formalized."], untranslatable]
 		}]
+]
+
+(* The clauses being read supply the arity of a direct call, even when the helper itself has unrelated
+   definitions of other arities. One constant cannot stand for two of those definitions. *)
+calledArity::usage = "calledArity[call, definitions] gives the common arity of the direct calls in the selected definitions, or Automatic for an indirect reference."
+calledArity[call_HoldComplete, definitions_List] := With[{name = fullName @@ call},
+	Replace[Union[Cases[definitions, coreForm["Call" | "Continue"][name, arguments_List] :> Length[arguments], Infinity]], {
+		{} -> Automatic,
+		{arity_Integer} :> arity,
+		_ :> Throw[notRead["Call", "It calls " <> heldName @@ call <> " with different numbers of arguments."], untranslatable]
+	}]
 ]
 
 SetAttributes[systemSymbolQ, HoldAllComplete]
