@@ -68,6 +68,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - On integer arguments, [Factor]() of a polynomial with rational coefficients reads as the polynomial. An explicit integer domain can satisfy a condition that excludes reals, complexes, rationals and strings by head.
 - On the factorization of a positive integer, [AllTrue](), [AnyTrue]() and [NoneTrue]() test the values obtained from its prime divisors. At 1, each tests the value from the single pair $\{1,1\}$ that [FactorInteger]() returns. A literal added to a list of exponents is applied to each exponent before taking the product.
 - A factor projection that explicitly returns the empty list at 1 keeps that value in sums, products and quantifiers. In particular, every exponent in that empty list satisfies any given predicate.
+- For `f[x_] := f[x, x]`, the setting `"Arity" -> 1` with an explicit type can use a two-argument clause that accepts the entire domain in both places. Any other clause must be disjoint from the calls being read.
 - [Table]() can start at zero or one and run to a natural number. With indices 0 through $n-1$, it has exactly $n$ entries. Each entry can be an integer polynomial of the index and integer arguments with positive exponents, or a call such as `Fibonacci[k]` or `BernoulliB[k]`.
 - [AllTrue]() can test whether every run of a given digit in [IntegerDigits]() has even length, using [Cases]() on the groups given by [Split](). The base must be at least 2.
 - [NestWhileList]() with [All]() and a finite step count can follow a function on positive integers through the first zero or repeated value. The list includes the starting value and the value that stopped the iteration. For a step count that can also be [Infinity](), use `"Type"` to restrict the count to [Naturals]().
@@ -813,6 +814,40 @@ SetTypeTheoryEnvironment["Prelude"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+Use the number theory environment to work with lists of integers.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+A one-argument definition can pass its argument twice to the two-argument definition of the same function. Specify the domain and choose the one-argument form.
+
+```wl
+pairSums[v_List] := pairSums[v, v];
+pairSums[v_List, w_List] := Union[Flatten[Outer[Plus, v, w]]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[pairSums, "Type" -> {Integers} -> {Integers}, "Arity" -> 1]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The same entry can occur twice in a sum. The two copies of $1$ in the input give just one copy of $2$ in the result.
+
+```wl
+TypeTheoryProof[pairSums[{1, -2, 1}] == {-4, -1, 2}, {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 

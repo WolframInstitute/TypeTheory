@@ -2735,6 +2735,49 @@ structuralPredicate[environment_, held : HoldComplete[symbol_Symbol], type_, sta
 	]
 ]
 
+(* At a list domain, an additional two-argument call whose second
+   argument must be an integer cannot match either of the calls in
+   the diagonal reading. *)
+separateCountClauseQ::usage = "separateCountClauseQ[statement, domain] tests for a count argument that cannot be a list."
+
+separateCountClauseQ[HoldComplete[SetDelayed[Verbatim[HoldPattern][_Symbol[_,
+	Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]] |
+	Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], _]
+]], _]], HoldComplete[{Integers} | Subtype[Function[{Typed[_Symbol, {Integers}]}, _]]]] := True
+separateCountClauseQ[_, _] := False
+
+(* At a specified unary type, a definition f[x_] := f[x, x] can be read
+   by applying the two-argument function at equal inputs. Each pattern
+   must cover the supplied domain. Neither rule may compete with another
+   rule at its own arity, and the longer body may not call f. *)
+diagonalDeclaration::usage = "diagonalDeclaration[environment, name, type, clauses] reads a unary call at two copies of its argument or gives None."
+
+diagonalDeclaration[environment_, held : HoldComplete[head_Symbol], type : HoldComplete[domain_ -> result_], clauses_List] /;
+	Length[clauses] >= 2 && FreeQ[Attributes[head], Flat | Orderless | Listable] := With[
+	{binaryType = HoldComplete[domain -> domain -> result], rules = Select[clauses, Function[clause, ! separateCountClauseQ[clause, HoldComplete[domain]]]]},
+	{short = Cases[rules,
+		statement : HoldComplete[SetDelayed[Verbatim[HoldPattern][head[pattern_]], head[x_Symbol, x_Symbol]]] /;
+			Cases[HoldComplete[pattern], Verbatim[Pattern][name_Symbol, _] :> HoldComplete[name], Infinity] === {HoldComplete[x]} &&
+			domainCoveredQ[HoldComplete[pattern], HoldComplete[domain]] :> statement
+	]},
+	Replace[If[Length[rules] === 2 && Length[short] === 1, Complement[rules, short], {}], {
+		{statement_} /; TrueQ[Last[restrictedStatement[statement, binaryType]]] :>
+			Replace[catchKernelFailure[formalizeStatements[environment, held, binaryType, 2, restrictedStatements[{statement}, binaryType]]], {
+				{helpers___TypeTheoryDefinition, TypeTheoryDefinition[head, value_]} :> With[
+					{argument = Unique[repeatedArgument]},
+					{declarations = {helpers, definitionOf[held, HoldComplete[Function[{Typed[argument, domain]}, value[argument, argument]]], type]}},
+					withStoreCleanup[If[Head[Quiet[TypeTheoryEnvironment[environment, declarations]]] === TypeTheoryEnvironment, declarations, None]]
+				],
+				_ -> None
+			}],
+		_ -> None
+	}]
+]
+diagonalDeclaration[_, _, _, _] := None
+
+formalizeStatements[environment_, held_, type_HoldComplete, 1, source : {_, _, ___}] :=
+	With[{declarations = diagonalDeclaration[environment, held, type, source]}, declarations /; ListQ[declarations]]
+
 formalizeStatements::usage = "formalizeStatements[environment, name, type, arity, source] reads the held statements into declarations at the requested type and arity."
 
 formalizeStatements[environment_, held_, type_, arity_, source_List] := Replace[conditionalLoopsRead[environment, idiomsRewritten[source]], {statements_List, values_Association} :> Block[{$loopValues = values},

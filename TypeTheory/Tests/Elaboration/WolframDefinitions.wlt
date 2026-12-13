@@ -3963,3 +3963,45 @@ VerificationTest[
 	True,
 	TestID -> "Only-a-call-returning-an-integer-or-natural-can-be-refined-by-a-sign-test"
 ]
+
+(* A one-argument clause may feed the same data to both arguments of
+   a helper of the same name. The binary reading must apply throughout
+   the specified domain. A third clause with a count cannot match two
+   lists, whereas one taking a particular list can. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{integerListQ, sums, narrower, square, wrong, base = TypeTheoryEnvironment["NumberTheory"]},
+			integerListQ[v_] := VectorQ[v, IntegerQ];
+			sums[x_?integerListQ] := sums[x, x];
+			sums[x_?integerListQ, y_?integerListQ] := Union[Flatten[Outer[Plus, x, y]]];
+			sums[x_?integerListQ, k_Integer?Positive] := k;
+			square[n_Integer] := square[n, n];
+			square[n_Integer, m_Integer] := n m;
+			narrower[n_Integer] := narrower[n, n];
+			narrower[n_Integer?Positive, m_Integer?Positive] := n m;
+			wrong[x_?integerListQ] := wrong[x, x];
+			wrong[x_?integerListQ, y_?integerListQ] := Union[Flatten[Outer[Plus, x, y]]];
+			wrong[x_?integerListQ, {0}] := {1};
+			With[{declarations = Join[
+				TypeTheoryFormalize[sums, base, "Type" -> {Integers} -> {Integers}, "Arity" -> 1],
+				TypeTheoryFormalize[square, base, "Type" -> Integers -> Integers, "Arity" -> 1]
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				AllTrue[{
+					TypeTheoryFormalize[narrower, base, "Type" -> Integers -> Integers, "Arity" -> 1],
+					TypeTheoryFormalize[wrong, base, "Type" -> {Integers} -> {Integers}, "Arity" -> 1]
+				}, Function[reading, ! MatchQ[reading, {___, _TypeTheoryDefinition}]]] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[
+						sums[{}] == Typed[{}, {Integers}] && sums[{1, -2, 1}] == {-4, -1, 2} &&
+							square[-3] == 9 && square[0] == 0,
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "A-call-repeating-the-same-argument-needs-a-binary-clause-on-the-whole-domain"
+]
