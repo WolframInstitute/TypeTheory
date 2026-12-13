@@ -33,6 +33,8 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A difference `a - b` of natural numbers is their subtraction, which stops at 0, only where $a \ge b$ is known where it is written: under a condition or an [If]() branch that says so, as `y - x` in `If[x <= y, y - x, x - y]` or `n - 1` after a definition for `f[0]`, or for an argument of a [Subtype]() such as `n_Integer?Positive`, and `a - 1` of an *a* known positive, a power of a positive base to a natural exponent, a factorial, or a product of such, as the Mersenne numbers `2^n - 1` of a natural *n*. Elsewhere it is the integers' difference, as Wolfram's is, so that `n - 5 == 0` is false at $n = 3$; in an environment without the integers such a definition is an axiom that says why.
 - `&&`, `||` and `!` are the connectives, an [If]() whose branch is [True]() or [False]() one of them, and [SameQ]() and [UnsameQ]() of two values equality and inequality.
 - A named test such as `radixQ[b_] := IntegerQ[b] && b >= 2` gives `b_?radixQ` the same domain as `b_Integer /; b >= 2`. The reader inspects the single definition of the test without running it. The bound also suffices for `b_Integer?(# > 1 &)`. In `"NumberTheory"`, [DigitSum]() and `Total[IntegerDigits[n, b]]` can then use the variable base *b*.
+- A test such as `m > 0` on a computed integer lets a later call in the same branch pass *m* as a positive natural number. The same test can guard the next operand of [And](). With [Or](), the next operand uses the negation of the earlier test.
+- [Differences]() of the primes at consecutive positive indices gives the gaps in order, one for each index before the last.
 - [Switch]() of a pure integer expression with integer literal cases and a final `_` reads as nested [If]() expressions, in case order. With [PrimePi]() in the environment, `Times @@ Prime[Range[PrimePi[n]]]` and its mapped form read as the product of the primes up to the natural number $n$. The empty product is 1.
 - In `"NumberTheory"`, [SquaresR]() of natural numbers is a count by dimension, and [PrimeQ]() and [GCD]() on integer arguments use their absolute values. [MultiplicativeOrder]() and [ModularInverse]() read as bounded searches when the modulus is known positive and the arguments are known coprime, for example after `CoprimeQ[a, m]` has succeeded. [ChineseRemainder]()`[{r1, ..., rk}, {m1, ..., mk}]` of listed residues and moduli is read where its congruences are known to have a solution: where each modulus is known positive and every two known coprime, as the literal moduli of `ChineseRemainder[{a, b}, {3, 5}]` are, or where all are literals that Wolfram's solves. Elsewhere it is not read, since Wolfram's may stay unevaluated there. For the same reason [PrimitiveRoot]() is read only of literals where Wolfram's has a value, [NextPrime]()`[n, k]` where $k$ is known positive, [IntegerReverse](), [NumberDigit](), [IntegerDigits]() and [DigitCount]() of a base known to be at least 2, [Divisors]() and [DivisorSum]() of a number known positive, [QuotientRemainder]() of a divisor known not to be 0, [FrobeniusSolve]() of literal positive coefficients, [PowersRepresentations]() of a power known positive, [FromContinuedFraction]() of a list whose terms after the first are known positive, [FareySequence]() of an order known positive, and [NumberDecompose]() of literal decreasing positive units.
 - A chain can end with a guarded clause when the conditions together cover the integer arguments, using common lower bounds to give the argument types. A literal zero case and a positive case can cover all natural numbers. With [IntegerLength]() in the environment, `IntegerLength[n, b] - 1` is a natural difference for a positive $n$ and $b \ge 2$.
@@ -915,6 +917,26 @@ Map[Function[n, NormalForm[TypeTheoryTerm[Decide[smallFactorialQ[n]]]]], {-7, 4,
 ```
 
 <!-- => {false, true, false} -->
+
+A condition can also guard a computed value. The sum of the proper divisors of 1 is 0. Check that the sum is positive before passing it back to a function on positive integers.
+
+```wl
+properSum[n_Integer?Positive] := DivisorSigma[1, n] - n;
+amicableQ[n_Integer?Positive] := With[{m = properSum[n]}, m =!= n && m > 0 && properSum[m] === n];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[amicableQ]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The numbers 1 and 6 are excluded. The numbers 220 and 284 are partners.
+
+```wl
+Map[Function[n, NormalForm[TypeTheoryTerm[Decide[amicableQ[n]]]]], {1, 6, 220, 284}]
+```
+
+<!-- => {false, false, true, true} -->
+
+The test `m > 0` applies only to the same value in the branch where it holds. The test `m >= 0` would still allow zero. The test `m != 0` would still allow negative integers.
 
 A quantifier over a [Range]() is decided where its predicate is. Whether $n$ is a sum of two squares reads as two quantifiers, the second inside the first's predicate:
 

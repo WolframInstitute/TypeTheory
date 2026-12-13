@@ -512,6 +512,7 @@ $idiom = HoldPattern[
 		Total[Select[Range[__], _]] | Apply[Plus | Times, Select[Range[__], _]] | (Sum | Product)[_, {_Symbol, Select[Range[__] | Divisors[_], _]}] | (product_Times /; namedQuotientQ[HoldComplete[product]]) | Sum[If[_, 1, 0], {_Symbol, __}] |
 		Total[Range[__]] | Apply[Plus | Times | LCM | GCD, Range[__] | Table[_, _List]] |
 		Apply[Times, Prime[Range[PrimePi[_]]] | Map[Prime, Range[PrimePi[_]]]] | Times[_, Apply[Times, Map[_Function, _]]] | Factor[_] | Switch[_, __] |
+		Differences[Prime[Range[_, _]]] |
 		(Total | Length)[Divisors[_]] | Apply[Plus, Divisors[_]] | DivisorSigma[_, _] | (PrimeNu | PrimeOmega | Prime)[_] |
 		(Length | Total | Max | Min | First | Last)[FactorInteger[_] | Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
 		Apply[Plus | Times | GCD | LCM, Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
@@ -594,6 +595,16 @@ idiomRewritten[HoldComplete[(operation : Sum | Product)[body_, {divisor_Symbol, 
 		HoldComplete[operation[If[Divisible[a, divisor], body, neutral], {divisor, Divisors[b]}]],
 		HoldComplete[operation[If[Divisible[b, divisor], body, neutral], {divisor, Divisors[a]}]]
 	]
+]
+
+(* The consecutive differences of the primes from lower to upper have
+   indices lower through upper - 1. Subtraction is exact since primes increase. *)
+idiomRewritten[HoldComplete[Differences[Prime[Range[lower_, upper_]]]], _] /;
+	positiveExpressionQ[HoldComplete[lower]] && naturalExpressionQ[HoldComplete[upper], $naturalNames] := With[
+	{gaps = Unique[primeGaps], index = Unique[primeIndex]},
+	HoldComplete[Fold[Function[{gaps, index},
+		If[lower <= index && index < upper, Append[gaps, Subtract[Prime[index + 1], Prime[index]]], gaps]
+	], {}, Range[upper]]]
 ]
 
 (* Selecting the primes by their indices or by primality yields the same product, including the empty product. *)
@@ -2801,12 +2812,13 @@ typeReason[environment_, held_, type_, {value_, ___}] := notRead["Type", Replace
    natural numbers alone for a function Wolfram calls with any integer, and the reason says how to write one
    (valuesTypeReason) *)
 valueCandidates[environment_, type_, values_List] := DeleteDuplicates[Catenate[Map[
-	Function[value, {
+	Function[value, With[{passed = subtypeArgumentsPassed[environment, value]}, {
 		value,
 		If[type === None, Nothing, withoutHeadTypes[value]],
-		subtypeArgumentsPassed[environment, value],
-		guardedArgumentsPassed[environment, value]
-	}],
+		passed,
+		guardedArgumentsPassed[environment, value],
+		If[passed === value, Nothing, guardedArgumentsPassed[environment, passed]]
+	}]],
 	values
 ]]]
 
@@ -2818,48 +2830,50 @@ valueCandidates[environment_, type_, values_List] := DeleteDuplicates[Catenate[M
    again keeps its name there, so it is not guarded *)
 guardedArgumentsPassed[environment_, value : HoldComplete[Function[{binders___}, body_]]] := With[
 	{
-		integerSymbols = Complement[
-			Cases[HoldComplete[binders], HoldPattern[Typed[symbol_Symbol, Integers]] :> HoldComplete[symbol]],
-			reboundNames[HoldComplete[body]]
+		integerSymbols = Join[
+			Complement[
+				Cases[HoldComplete[binders], HoldPattern[Typed[symbol_Symbol, Integers]] :> HoldComplete[symbol]],
+				reboundNames[HoldComplete[body]]
+			],
+			guardedCalls[HoldComplete[body]]
 		]
 	},
 	If[ integerSymbols === {} || ! constantDeclaredQ[environment, HoldComplete["integerNormalPair"]],
 		value,
-		Replace[guardedBody[environment, HoldComplete[body], integerSymbols, {}], HoldComplete[guarded_] :> HoldComplete[Function[{binders}, guarded]]]
+		Replace[guardedBody[environment, HoldComplete[body], integerSymbols, {{}, {}}], HoldComplete[guarded_] :> HoldComplete[Function[{binders}, guarded]]]
 	]
 ]
 guardedArgumentsPassed[_, value_] := value
 
-(* a held term with the integer symbols that the conditions around it make natural numbers, natural, passed as their
-   natural parts at the parameters of natural numbers of the calls in it: the branches of an If under its condition and
-   its negation, each conjunct of && under those before it, and each disjunct of || under the negations of those before
-   it *)
-guardedBody[environment_, HoldComplete[If[condition_, then_, else_]], symbols_List, natural_List] := Replace[
+(* Each branch can use the bounds its condition implies. A later conjunct can
+   use the earlier ones, a later disjunct their negations. Keep nonnegative
+   arguments and strictly positive ones separate. *)
+guardedBody[environment_, HoldComplete[If[condition_, then_, else_]], symbols_List, bounds_List] := Replace[
 	{
-		guardedBody[environment, HoldComplete[condition], symbols, natural],
-		guardedBody[environment, HoldComplete[then], symbols, naturalUnder[HoldComplete[condition], symbols, natural]],
-		guardedBody[environment, HoldComplete[else], symbols, naturalUnder[HoldComplete[Not[condition]], symbols, natural]]
+		guardedBody[environment, HoldComplete[condition], symbols, bounds],
+		guardedBody[environment, HoldComplete[then], symbols, argumentBounds[HoldComplete[condition], symbols, bounds]],
+		guardedBody[environment, HoldComplete[else], symbols, argumentBounds[HoldComplete[Not[condition]], symbols, bounds]]
 	},
 	{HoldComplete[test_], HoldComplete[yes_], HoldComplete[no_]} :> HoldComplete[If[test, yes, no]]
 ]
-guardedBody[environment_, HoldComplete[(junction : And | Or)[parts__]], symbols_List, natural_List] := Replace[
+guardedBody[environment_, HoldComplete[(junction : And | Or)[parts__]], symbols_List, bounds_List] := Replace[
 	Join @@ First[Fold[
 		Function[{state, part}, {
 			Append[First[state], guardedBody[environment, part, symbols, Last[state]]],
-			naturalUnder[If[junction === And, part, negatedCondition[part]], symbols, Last[state]]
+			argumentBounds[If[junction === And, part, negatedCondition[part]], symbols, Last[state]]
 		}],
-		{{}, natural},
+		{{}, bounds},
 		heldParts[HoldComplete[parts]]
 	]],
 	HoldComplete[guarded___] :> HoldComplete[junction[guarded]]
 ]
-guardedBody[environment_, HoldComplete[callee_[arguments___]], symbols_List, natural_List] := Replace[
+guardedBody[environment_, HoldComplete[callee_[arguments___]], symbols_List, bounds_List] := Replace[
 	Join @@ Prepend[
 		naturalPartsPassed[
 			environment,
 			HoldComplete[callee],
-			Map[Function[argument, guardedBody[environment, argument, symbols, natural]], heldParts[HoldComplete[arguments]]],
-			Intersection[symbols, natural]
+			Map[Function[argument, guardedBody[environment, argument, symbols, bounds]], heldParts[HoldComplete[arguments]]],
+			bounds
 		],
 		HoldComplete[callee]
 	],
@@ -2867,11 +2881,11 @@ guardedBody[environment_, HoldComplete[callee_[arguments___]], symbols_List, nat
 ]
 guardedBody[_, held_HoldComplete, _, _] := held
 
-(* the integer symbols natural where the condition holds too: those it bounds below by a natural number, as n >= 0 and
+(* the integers bounded below by a natural number where the condition holds, as n >= 0 and
    p > 2 do, of bounds that hold of integers, so not x != 0, which conditionBounds takes as x >= 1 of a natural x *)
 naturalUnder[condition_HoldComplete, symbols_List, natural_List] := Union[natural, Cases[
 	integerConditionBounds[condition],
-	{HoldComplete[symbol_Symbol], HoldComplete[k_Integer]} /; k >= 0 && MemberQ[symbols, HoldComplete[symbol]] :> HoldComplete[symbol]
+	{argument_HoldComplete, HoldComplete[k_Integer]} /; k >= 0 && MemberQ[symbols, argument] :> argument
 ]]
 
 (* Positivity from an earlier condition permits factor projections in the next branch or conjunct. *)
@@ -2888,21 +2902,46 @@ integerConditionBounds[condition_HoldComplete] := conditionBounds[
 	condition /. (Not[Equal[_, 0] | Equal[0, _]] | Unequal[_, 0] | Unequal[0, _]) -> True
 ]
 
-(* the arguments of a call, each an integer symbol natural where the call is, passed as its natural part where the
-   callee's parameter is a natural number; the arguments as they are where none is such a symbol or the callee has no
-   type of as many arguments *)
-naturalPartsPassed[_, _, arguments_List, {}] := arguments
-naturalPartsPassed[environment_, HoldComplete[callee_], arguments_List, natural_List] := If[
+(* A positive argument may itself be a computed integer, as in f[n] > 0 && g[f[n]].
+   Track the exact same call and do not transport a condition across a binding. *)
+guardedCalls::usage = "guardedCalls[body] lists calls of named functions whose values can be bounded by conditions in the same scope."
+
+guardedCalls[body_HoldComplete] := If[
+	FreeQ[body, If | And | Or] || ! FreeQ[body, Function | ForAll | Exists | With | Block | Module | Sum | Product | Table | Do],
+	{},
+	DeleteDuplicates[Cases[body, call : head_Symbol[___] /; ! systemSymbolQ[head] :> HoldComplete[call], Infinity]]
+]
+
+argumentBounds::usage = "argumentBounds[condition, arguments, bounds] adds the arguments known nonnegative and those known positive where condition holds."
+
+argumentBounds[condition_, arguments_List, {natural_List, positive_List}] :=
+	{naturalUnder[condition, arguments, natural], positiveUnder[condition, arguments, positive]}
+
+(* For a positive integer m, the predecessor of its absolute value followed by
+   successor is m. The successor always inhabits the positive subtype. Use it
+   only where a guard makes the value positive and the parameter asks for it. *)
+boundedArgument::usage = "boundedArgument[argument, domain, natural, positive] passes a guarded integer at a parameter for a natural number or a positive natural number."
+
+boundedArgument[argument : HoldComplete[value_], HoldComplete[NonNegativeIntegers | Naturals], natural_List, _] /;
+	MemberQ[natural, argument] := HoldComplete["integerNormalPair"[value][[1]]]
+boundedArgument[argument : HoldComplete[value_], HoldComplete[Subtype[Function[{Typed[x_Symbol, NonNegativeIntegers]},
+	Greater[x_Symbol, 0] | GreaterEqual[x_Symbol, 1]
+]]], _, positive_List] /; MemberQ[positive, argument] :=
+	HoldComplete[Typed[
+		"subtype"[NaturalNumberPredecessor["integerAbsoluteNatural"[value]] + 1,
+			"lessEqualSuccessor"["lessEqualZero"[NaturalNumberPredecessor["integerAbsoluteNatural"[value]]]]],
+		Subtype[Function[{Typed[positiveValue, NonNegativeIntegers]}, positiveValue > 0]]
+	]]
+boundedArgument[argument_, _, _, _] := argument
+
+naturalPartsPassed[_, _, arguments_List, {{}, {}}] := arguments
+naturalPartsPassed[environment_, HoldComplete[callee_], arguments_List, {natural_List, positive_List}] := If[
 	NoneTrue[arguments, Function[argument, MemberQ[natural, argument]]],
 	arguments,
 	Replace[Quiet[TypeTheoryType[TypeTheoryTerm[callee, environment]]], {
 		TypeTheoryTerm[type_, ___] :> Replace[curriedParts[HoldComplete[type], Length[arguments]], {
 			{domains_List, _} :> MapThread[
-				Function[{argument, domain}, If[
-					MemberQ[natural, argument] && MatchQ[domain, HoldComplete[NonNegativeIntegers | Naturals]],
-					Replace[argument, HoldComplete[symbol_] :> HoldComplete["integerNormalPair"[symbol][[1]]]],
-					argument
-				]],
+				Function[{argument, domain}, boundedArgument[argument, domain, natural, positive]],
 				{arguments, domains}
 			],
 			_ -> arguments
@@ -5783,7 +5822,11 @@ iteratedApplication[name_String, start_HoldComplete, bound_HoldComplete, step_Ho
    value before it is, and else the integers. Of nested pairs, as a loop over several locals has them, the pairs of the
    types of their parts, each the natural numbers where its initial value is one and its step is one where the parts
    taken as natural numbers are: the most parts that can be, from all those whose initial values are natural numbers *)
-iteratedType[HoldComplete[{}], HoldComplete[If[_, Append[iteratedValue, iterationIndex | Plus[iterationIndex, 1]], iteratedValue]]] :=
+iteratedType[HoldComplete[{}], HoldComplete[If[_, Append[iteratedValue,
+	iterationIndex | Plus[iterationIndex, 1] | Subtract[
+		Prime[Plus[Plus[iterationIndex, 1], 1] | Plus[iterationIndex, 1, 1] | Plus[iterationIndex, 2]],
+		Prime[Plus[iterationIndex, 1]]
+	]], iteratedValue]]] :=
 	HoldComplete[{NonNegativeIntegers}]
 iteratedType[start_HoldComplete, step_HoldComplete] := With[{starts = pairParts[start], steps = pairParts[step]},
 	If[ Length[starts] >= 2 && Length[starts] === Length[steps],

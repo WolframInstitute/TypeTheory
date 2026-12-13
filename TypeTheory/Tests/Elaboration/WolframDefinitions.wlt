@@ -2893,6 +2893,80 @@ VerificationTest[
 	TestID -> "The-reason-an-axiom-keeps-names-its-term-on-one-line-without-contexts"
 ]
 
+(* A positive argument and a computed positive argument can occur in the
+   same expression. The second call requires its own strict inequality. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{properSum, amicableQ, declarations, environment},
+			properSum[n_Integer?Positive] := DivisorSigma[1, n] - n;
+			amicableQ[n_Integer?Positive] := With[{m = properSum[n]}, m =!= n && m > 0 && properSum[m] === n];
+			amicableQ[___] := False;
+			declarations = TypeTheoryFormalize[amicableQ, "NumberTheory"];
+			MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] && (
+				environment = TypeTheoryEnvironment["NumberTheory", declarations];
+				AllTrue[{
+					TypeTheoryProof[! amicableQ[1], environment, {"Decide"}],
+					TypeTheoryProof[! amicableQ[6], environment, {"Decide"}],
+					TypeTheoryProof[amicableQ[220], environment, {"Decide"}],
+					TypeTheoryProof[amicableQ[284], environment, {"Decide"}]
+				}, Function[proof, MatchQ[proof, _TypeTheoryProof] && proof["Goals"] === {}]]
+			)
+		]
+	],
+	True,
+	TestID -> "A-positive-value-computed-by-a-function-can-be-passed-back-to-it-under-a-guard"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{offset, successor, branch, alternative, weak, negative, other, reversed, read},
+			offset[n_Integer?Positive] := n - 2;
+			successor[m_Integer?Positive] := m + 1;
+			branch[n_Integer?Positive] := With[{m = offset[n]}, If[m > 0, successor[m], 0]];
+			alternative[n_Integer?Positive] := With[{m = offset[n]}, m <= 0 || successor[m] > 1];
+			weak[n_Integer?Positive] := With[{m = offset[n]}, If[m >= 0, successor[m], 0]];
+			negative[n_Integer?Positive] := With[{m = offset[n]}, m != 0 && successor[m] > 0];
+			other[n_Integer?Positive] := With[{m = offset[n]}, m > 0 && successor[offset[n + 1]] > 0];
+			reversed[n_Integer?Positive] := With[{m = offset[n]}, If[m > 0, 0, successor[m]]];
+			read = Map[Function[name, TypeTheoryFormalize[name, "NumberTheory"]], {branch, alternative, weak, negative, other, reversed}];
+			AllTrue[Take[read, 2], MatchQ[{__TypeTheoryDefinition}]] && AllTrue[Drop[read, 2], MatchQ[{___, _TypeTheoryAxiom}]] &&
+				With[{environment = TypeTheoryEnvironment["NumberTheory", First[read]]},
+					AllTrue[{
+						TypeTheoryProof[branch[1] == 0, environment, {"Decide"}],
+						TypeTheoryProof[branch[2] == 0, environment, {"Decide"}],
+						TypeTheoryProof[branch[3] == 2, environment, {"Decide"}]
+					}, Function[proof, MatchQ[proof, _TypeTheoryProof] && proof["Goals"] === {}]]
+				]
+		]
+	],
+	True,
+	TestID -> "A-sign-bound-is-local-to-the-tested-call-and-to-the-branch-where-it-holds"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{primeDifferences, descending, declarations},
+			primeDifferences[m_Integer?Positive, n_Integer?Positive] /; m <= n := Differences[Prime[Range[m, n]]];
+			descending[n_Integer?Positive] := Fold[Function[{v, i}, If[i < n, Append[v, Subtract[Prime[i], Prime[i + 1]]], v]], {}, Range[n]];
+			declarations = TypeTheoryFormalize[primeDifferences, "NumberTheory"];
+			MatchQ[declarations, {_TypeTheoryDefinition}] &&
+				MatchQ[TypeTheoryFormalize[descending, "NumberTheory"], {___, _TypeTheoryAxiom}] &&
+				With[{environment = TypeTheoryEnvironment["NumberTheory", declarations]},
+					AllTrue[{
+						TypeTheoryProof[primeDifferences[1, 1] == {}, environment, {"Reflexivity"}],
+						TypeTheoryProof[primeDifferences[1, 4] == {1, 2, 2}, environment, {"Reflexivity"}],
+						TypeTheoryProof[primeDifferences[2, 5] == {2, 2, 4}, environment, {"Reflexivity"}]
+					}, Function[proof, MatchQ[proof, _TypeTheoryProof] && proof["Goals"] === {}]]
+				]
+		]
+	],
+	True,
+	TestID -> "Differences-of-consecutive-primes-have-the-indices-of-the-smaller-primes"
+]
+
 (* a recursion on a natural number whose step subtracts, of a value at 0 that is a natural number, reads with results in
    the integers, where in the natural numbers its step would not type, and computes as Wolfram's: Sylvester's sequence
    s(n) = s(n - 1)^2 - s(n - 1) + 1 from 2, by two definitions and by an If, a recursion that goes below 0,
