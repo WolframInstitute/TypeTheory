@@ -20,7 +20,7 @@ VerificationTest[
 		Information[translated["Environment"], "Rules"]["Name"],
 		MatchQ[TypeTheoryCheck[translated["Environment"]], _Success]
 	},
-	{{117, 118, "MartinLofTypeTheory"}, {QuotientType}, "MartinLofTypeTheory", True},
+	{{118, 119, "MartinLofTypeTheory"}, {QuotientType}, "MartinLofTypeTheory", True},
 	TestID -> "The-constructive-prelude-translates-to-Martin-Lof-type-theory"
 ]
 

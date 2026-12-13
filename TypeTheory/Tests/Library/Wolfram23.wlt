@@ -34,7 +34,7 @@ VerificationTest[
 			! MemberQ[Keys[wolfram23], #] &
 		]
 	},
-	{TypeTheoryEnvironment, 1090, {}},
+	{TypeTheoryEnvironment, 1092, {}},
 	TestID -> "The-Wolfram23-environment-has-the-framework-and-the-relabelings-from-System-3-to-System-0"
 ]
 
