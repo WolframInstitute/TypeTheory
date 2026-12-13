@@ -269,18 +269,38 @@ readExample[name_String, arguments_List] := Replace[ToExpression[name, InputForm
 	]
 ]
 
+(* Inspect calls under HoldComplete. A bare name, or calls at different arities,
+   do not select a definition. A failed selection can still have an ordinary
+   reading, for instance when a pattern accepts any number of arguments. *)
+statementArity::usage = "statementArity[request, statement] gives the number of arguments in a direct call if all such calls agree."
+
+statementArity[HoldComplete[Typed[symbol_Symbol, _]], statement_] := statementArity[HoldComplete[symbol], statement]
+statementArity[HoldComplete[symbol_Symbol], statement_HoldComplete] := Replace[
+	DeleteDuplicates[Cases[statement, HoldPattern[symbol[arguments___]] :> Length[HoldComplete[arguments]], {1, Infinity}, Heads -> True]],
+	{{count_Integer} :> count, _ -> Automatic}
+]
+
+statementReading::usage = "statementReading[request, statement, environment] gives the declarations and the arity, if selected by the calls in the statement."
+
+statementReading[request : HoldComplete[function_], statement_, environment_] := With[
+	{arity = statementArity[request, statement]},
+	{fixed = If[IntegerQ[arity], TypeTheoryFormalize[function, environment, "Arity" -> arity], None]},
+	If[MatchQ[fixed, {__TypeTheoryDefinition}], {fixed, arity}, {TypeTheoryFormalize[function, environment], Automatic}]
+]
+
 (* Share helpers only within one statement. Keep the requested type explicit when
    it matters and never silently use an earlier helper at a different type. *)
-extendReading::usage = "extendReading[state, request] adds the requested definition and its helpers if the kernel accepts them without new axioms."
+extendReading::usage = "extendReading[state, request, statement] adds the requested definition and its helpers if the kernel accepts them without new axioms."
 
-extendReading[state_Association, request : HoldComplete[function_]] := With[
+extendReading[state_Association, request_HoldComplete, statement_] := With[
 	{name = statementName[request], environment = state["Environment"]},
 	Which[
 		MemberQ[state["Names"], name], If[ MatchQ[request, HoldComplete[_Symbol]],
 			state,
 			Throw[Append[outcome["AlreadyDeclared", "", "Put a typed request before the functions that use it."], "Function" -> name], extendReading]
 		],
-		True, With[{declarations = TypeTheoryFormalize[function, environment]},
+		True, With[{reading = statementReading[request, statement, environment]},
+			{declarations = First[reading], arity = Last[reading]},
 			{names = Cases[declarations, TypeTheoryDefinition[symbol_, ___] :> dependencyName[HoldComplete[symbol]]]},
 			Which[
 				FailureQ[declarations], Throw[Append[failureOutcome["ReadingFailed", declarations], "Function" -> name], extendReading],
@@ -289,7 +309,10 @@ extendReading[state_Association, request : HoldComplete[function_]] := With[
 					<|"Function" -> name, "AxiomDetails" -> axiomDetails[declarations]|>], extendReading],
 				! MemberQ[names, name], Throw[Append[outcome["NoTargetDeclaration"], "Function" -> name], extendReading],
 				True, Replace[TypeTheoryEnvironment[environment, declarations], {
-					next_TypeTheoryEnvironment :> <|"Environment" -> next, "Names" -> Join[state["Names"], names]|>,
+					next_TypeTheoryEnvironment :> <|
+						"Environment" -> next, "Names" -> Join[state["Names"], names],
+						"SelectedArities" -> If[IntegerQ[arity], Append[state["SelectedArities"], name -> arity], state["SelectedArities"]]
+					|>,
 					failure_Failure :> Throw[failureOutcome["DefinitionRejected", failure], extendReading],
 					_ :> Throw[outcome["Unexpected"], extendReading]
 				}]
@@ -368,12 +391,15 @@ readRewrite[_, _] := outcome["BadRewriteExample"]
 readStatement::usage = "readStatement[requests, statement] reads the required functions in order and asks for a checked proof or refutation."
 
 readStatement[functions_List, held : HoldComplete[statement_]] := Catch[
-	With[{reading = Fold[extendReading, <|"Environment" -> base, "Names" -> {}|>, functions]},
+	With[{reading = Fold[
+		Function[{state, request}, extendReading[state, request, held]],
+		<|"Environment" -> base, "Names" -> {}, "SelectedArities" -> <||>|>, functions
+	]},
 		{environment = reading["Environment"]},
-		Append[statementOutcome[
+		Join[statementOutcome[
 			TypeTheoryProofReport[statement, environment, TimeConstraint -> 30, ProgressReporting -> False],
 			held, environment
-		], "Declarations" -> reading["Names"]]
+		], KeyTake[reading, {"SelectedArities"}], <|"Declarations" -> reading["Names"]|>]
 	],
 	extendReading
 ]

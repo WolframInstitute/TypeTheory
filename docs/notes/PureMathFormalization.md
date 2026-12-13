@@ -170,6 +170,12 @@ numbers. Enter function names as they resolve after both packages load, with an 
 necessary. The runner checks them against the public names of the supplied package. Choose functions
 suitable for direct evaluation, since the search can evaluate instances.
 
+When all direct calls to a requested function have the same number of arguments, the runner first
+tries that `"Arity"`. For example, `AkaikeInformationCriterion[-5, 2]` asks for the two-argument
+definition. A successful selection appears in `SelectedArities` under the full name of the function.
+A bare name or conflicting call lengths leave the choice to `Automatic`. The same fallback applies
+if the selected reading cannot give definitions alone. This matters for variable-length patterns.
+
 Each row starts with a fresh `NumberTheory` environment. A reading that adds an axiom stops the row
 before proof search. Shared definitions such as `AliquotSum` are added once. A request for a specific
 type must come before any reading that declares the same name as a helper.

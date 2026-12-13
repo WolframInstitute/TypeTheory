@@ -103,6 +103,10 @@
 			QuasiDistributionQ[v] \[Implies] TotalVariationNorm[v] == 1]},
 	{"signWitness", {QuadraticResidueQ},
 		Exists[{Typed[n, Integers]}, Sign[n] < 0 && PrimeQ[Abs[n]] && QuadraticResidueQ[n, 3]]},
+	(* The two-argument definition is selected from the calls in the statement. *)
+	{"informationPenalty", {Typed[AkaikeInformationCriterion,
+		Integers -> Subtype[Typed[u, Naturals] |-> u > 0] -> Integers]},
+		AkaikeInformationCriterion[-5, 2] == 14 && AkaikeInformationCriterion[0, 1] == 2},
 	{"smoothCount", {Typed[SmoothNumberCount,
 		Subtype[Typed[y, Naturals] |-> y > 0] -> Subtype[Typed[b, Naturals] |-> b > 0] -> Naturals]},
 		SmoothNumberCount[10, 3] == 7 && SmoothNumberCount[6, 2] == 3},
