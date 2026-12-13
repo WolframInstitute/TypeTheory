@@ -311,7 +311,15 @@ SetTypeTheoryEnvironment[{TypeTheoryTheorem[CompileClosedCorrect, compileClosedP
 
 ## What Is Native and What Is Encoded
 
-The inductive syntax, recursion, evaluation and stack machine are all native to the kernel, so closed expressions compile and run by computation without axioms. Local variable binding, however, is encoded with de Bruijn indices and an explicit slot map rather than by functions of expressions.
+The inductive syntax, recursion, evaluation and stack machine are all native to the kernel, so closed expressions compile and run by computation without axioms. [TypeTheoryAxiomClosure]() confirms that `CompileClosedCorrect` rests on no axioms at all:
+
+```wl
+TypeTheoryAxiomClosure[TypeTheoryTerm[CompileClosedCorrect]]
+```
+
+<!-- => <||> -->
+
+Local variable binding, however, is encoded with de Bruijn indices and an explicit slot map rather than by functions of expressions.
 
 In a framework that supports higher-order abstract syntax natively, a local binder could be a constructor taking a function `Term -> Term` as its body, letting the ambient language handle scoping and substitution automatically. This kernel refuses such a constructor:
 

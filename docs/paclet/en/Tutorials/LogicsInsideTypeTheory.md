@@ -271,7 +271,13 @@ SetTypeTheoryEnvironment[{TypeTheoryTheorem[AxiomTNotDerivable, axiomTNotDerivab
 
 ## What Is Native and What Is Encoded
 
-In this deep embedding, formulas and derivations of $\mathbf{K}$ are inductive data, and Kripke satisfaction is an ordinary function defined by recursion. That lets the kernel prove metatheorems about the object logic, such as soundness and the unprovability of $\Box p_0 \to p_0$, with no extra axioms beyond the prelude's classical logic (which `"doubleNegationElimination"` uses for the classical propositional axiom).
+In this deep embedding, formulas and derivations of $\mathbf{K}$ are inductive data, and Kripke satisfaction is an ordinary function defined by recursion. That lets the kernel prove metatheorems about the object logic, such as soundness and the unprovability of $\Box p_0 \to p_0$, using only the three prelude axioms that `"doubleNegationElimination"` rests on: `"choice"`, `"quotientSoundness"` and `"propositionalExtensionality"`. [TypeTheoryAxiomClosure]() lists them explicitly:
+
+```wl
+TypeTheoryAxiomClosure[TypeTheoryTerm[ModalSoundness]]
+```
+
+<!-- => <|"choice" -> "Signature", "quotientSoundness" -> "Proposition", "propositionalExtensionality" -> "Proposition"|> -->
 
 What this encoding gives up is modal computation at the level of types. In a native modal type theory, $\Box A$ is a type former of the kernel itself, with modal contexts and box introduction and elimination rules whose terms compute directly. Because [TypeTheoryRules]() has no modal type former, a term of type `ModalDerivation[ModalBox[a]]` is only a syntax tree representing a derivation, not a boxed program that reduces, and every logical step of the object logic must be written out explicitly as constructor applications rather than as functions in the ambient type theory.
 
