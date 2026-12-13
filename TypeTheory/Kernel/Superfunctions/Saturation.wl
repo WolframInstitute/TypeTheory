@@ -235,27 +235,31 @@ disjunctTargetProof[environment_, coreStatement_, universeParameters_List] := Wi
 				(* each disjunct alone, and then the cases of excluded middle on the left *)
 				Replace[firstSuccess[Map[
 					Function[choice, Function[With[
-						{proof = lemmaSaturationProof[
-							environment,
-							makeDependentFunctionType[context, ids, Fold[Function[{rest, hypothesis}, coreImplication[hypothesis, rest]], First[choice], Reverse[telescope["Premises"]]]],
-							universeParameters
+						{term = FirstCase[
+							Transpose[{telescope["Premises"], telescope["HypothesisIds"]}],
+							{premise_, id_} /; premise === First[choice] :> freeVariable[id],
+							Replace[lemmaSaturationProof[
+								environment,
+								makeDependentFunctionType[context, ids, Fold[Function[{rest, hypothesis}, coreImplication[hypothesis, rest]], First[choice], Reverse[telescope["Premises"]]]],
+								universeParameters
+							], proof_TypeTheoryProof :> makeApplication[completedProofTerm[proof], locals]]
 						]},
-						If[ FailureQ[proof],
-							proof,
+						If[ FailureQ[term],
+							term,
 							With[{state = newProofState[environment, coreStatement, universeParameters]},
 								verifyProofInKernel[
 									environment,
 									coreStatement,
 									universeParameters,
 									proofState @ solveGoal[First[state], First[First[state]["Goals"]],
-										makeLambda[context, telescope["Order"], makeApplication[coreConstant[HoldComplete[Last[choice]]], {left, right, makeApplication[completedProofTerm[proof], locals]}]],
+										makeLambda[context, telescope["Order"], makeApplication[coreConstant[Last[choice]], {left, right, term}]],
 										{}
 									]
 								]
 							]
 						]
 					]]],
-					{{left, "orIntroductionLeft"}, {right, "orIntroductionRight"}}
+					{{left, HoldComplete["orIntroductionLeft"]}, {right, HoldComplete["orIntroductionRight"]}}
 				]], _Failure :> excludedMiddleCases[environment, coreStatement, universeParameters, telescope, ids, locals, left, right]]
 			]
 		],
@@ -397,30 +401,34 @@ conjunctionSaturationProof[environment_, coreStatement_, universeParameters_List
 		]],
 		{telescope["HypothesisIds"], telescope["Premises"]}
 	]];
-	folded = Map[
-		Function[pair, With[{casts = castsFolded[First[pair], {}]}, {casts["Term"], foldedHypothesisProof[telescope["Context"], casts["Steps"], Last[pair]]}]],
-		split
-	];
-	If[ Length[split] == Length[telescope["Premises"]] && folded === split && castsFolded[telescope["Target"], {}]["Steps"] === {} &&
-			! conjunctionQ[weakHeadNormalForm[environment, telescope["Context"], telescope["Target"]]],
-		If[TrueQ[$conjunctTacticsOnly], Failure["NoConjunctions", <||>], saturationProofOf[environment, coreStatement, universeParameters]],
-		With[{proof = conjunctTargetProof[environment, telescope["Context"], ids, Map[First, folded], telescope["Target"], universeParameters]},
-			If[ FailureQ[proof],
-				proof,
-				With[{state = newProofState[environment, coreStatement, universeParameters]},
-					verifyProofInKernel[
-						environment,
-						coreStatement,
-						universeParameters,
-						proofState @ solveGoal[First[state], First[First[state]["Goals"]],
-							makeLambda[telescope["Context"], telescope["Order"], makeApplication[proof, Join[Map[freeVariable, ids], Map[Last, folded]]]],
-							{}
+	Replace[If[TrueQ[$conjunctTacticsOnly], None,
+		Quiet[catchKernelFailure[oppositeOrdersProof[environment, coreStatement, universeParameters, telescope, split]]]
+	], Except[_TypeTheoryProof] :> (
+		folded = Map[
+			Function[pair, With[{casts = castsFolded[First[pair], {}]}, {casts["Term"], foldedHypothesisProof[telescope["Context"], casts["Steps"], Last[pair]]}]],
+			split
+		];
+		If[ Length[split] == Length[telescope["Premises"]] && folded === split && castsFolded[telescope["Target"], {}]["Steps"] === {} &&
+				! conjunctionQ[weakHeadNormalForm[environment, telescope["Context"], telescope["Target"]]],
+			If[TrueQ[$conjunctTacticsOnly], Failure["NoConjunctions", <||>], saturationProofOf[environment, coreStatement, universeParameters]],
+			With[{proof = conjunctTargetProof[environment, telescope["Context"], ids, Map[First, folded], telescope["Target"], universeParameters]},
+				If[ FailureQ[proof],
+					proof,
+					With[{state = newProofState[environment, coreStatement, universeParameters]},
+						verifyProofInKernel[
+							environment,
+							coreStatement,
+							universeParameters,
+							proofState @ solveGoal[First[state], First[First[state]["Goals"]],
+								makeLambda[telescope["Context"], telescope["Order"], makeApplication[proof, Join[Map[freeVariable, ids], Map[Last, folded]]]],
+								{}
+							]
 						]
 					]
 				]
 			]
 		]
-	]
+	)]
 ]
 
 conjunctionQ[application[application[constantReference[HoldComplete[And], _], _], _]] := True

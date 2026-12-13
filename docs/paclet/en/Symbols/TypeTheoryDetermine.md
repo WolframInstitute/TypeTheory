@@ -220,6 +220,41 @@ TypeTheoryDetermine[ForAll[{a, b, d}, Divisible[a, d] \[Implies] Divisible[a b, 
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_d∶ℕ Divisible[a, d] ⇒ Divisible[a b, d], "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
+Two predicates can compare the same numbers in opposite orders. For a positive integer $n$, <code>[DivisorSigma]()[0, *n*]</code> counts its positive divisors. Define predicates for having more or fewer than two.
+
+```wl
+manyDivisorsQ[n_Integer?NonNegative] := DivisorSigma[0, n] > 2;
+SetTypeTheoryEnvironment[TypeTheoryFormalize[manyDivisorsQ]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+fewDivisorsQ[n_Integer?NonNegative] := DivisorSigma[0, n] < 2;
+SetTypeTheoryEnvironment[TypeTheoryFormalize[fewDivisorsQ]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The predicates cannot both hold. Give each search 30 seconds.
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[n, Naturals]}, ! (manyDivisorsQ[n] && fewDivisorsQ[n])], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, ...|> -->
+
+If the count differs from two, one predicate must hold. When both weak inequalities hold, antisymmetry would give equality, which the premise rules out.
+
+```wl
+TypeTheoryDetermine[
+    ForAll[{Typed[n, Naturals]}, DivisorSigma[0, n] != 2 \[Implies] (manyDivisorsQ[n] || fewDivisorsQ[n])],
+    TimeConstraint -> 30
+]
+```
+
+<!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, ...|> -->
+
 Set the prelude back as the default:
 
 ```wl

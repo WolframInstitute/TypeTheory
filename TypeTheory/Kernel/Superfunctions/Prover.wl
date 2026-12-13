@@ -18,6 +18,7 @@ PackageScoped[closeGoalBasic]
 PackageScoped[enhancedProveCore]
 PackageScoped[exponentVariableQ]
 PackageScoped[makeHeldName]
+PackageScoped[oppositeOrdersProof]
 PackageScoped[proveFromCore]
 
 
@@ -796,6 +797,130 @@ antisymmetryInstance[environment_, name_HoldComplete, {first_, second_}] := Repl
 		dependentFunctionType[_, _, dependentFunctionType[_, _, body_, _], _] :> Replace[
 			instantiateBoundVariable[instantiateBoundVariable[body, second], first],
 			{dependentFunctionType[_, one_, dependentFunctionType[_, other_, conclusion_, _], _] /; looseBoundRange[other] == 0 && looseBoundRange[conclusion] == 0 :> {one, other, conclusion}, _ -> None}
+		],
+		_ -> None
+	}
+]
+
+(* Predicates of the same two numbers often compare them in opposite orders.
+   Try the orders before generating instances of unrelated theorems. Work only
+   with the terms of the two projections or the two alternatives. *)
+oppositeOrdersProof::usage = "oppositeOrdersProof[environment, statement, parameters, telescope, parts] tries an order contradiction or a strict alternative from a disequality."
+
+oppositeOrdersProof[environment_, statement_, parameters_List, telescope_, parts_List] := With[
+	{context = telescope["Context"], order = telescope["Order"]},
+	Replace[Replace[telescope["Target"], {
+		target : application[application[constantReference[HoldComplete[Or], _], left_], right_] /; parts =!= {} :>
+			alternativesByOrder[environment, context, parts, target, left, right],
+		constantReference[HoldComplete[False], _] /; Length[parts] >= 2 && Length[parts] <= 24 :>
+			contradictoryParts[environment, context, Select[order, Function[id, ! MemberQ[telescope["HypothesisIds"], id]]], parts, parameters],
+		_ -> None
+	}], {
+		None -> Failure["NoOppositeOrders", <||>],
+		term_ :> termProof[environment, statement, parameters, makeLambda[context, order, term]]
+	}]
+]
+
+(* Keep the operands intact. A user definition may hide a comparison, and
+   the order written with > is the reverse of the one with <. *)
+comparisonSides::usage = "comparisonSides[environment, atom] gives the canonical head and sides of an order written directly or one definition deep."
+
+comparisonSides[environment_, atom_] := Replace[writtenComparison[atom], None /; MatchQ[atom, _application] :>
+	writtenComparison[Quiet[catchKernelFailure[unfoldedOnce[environment, atom]]]]
+]
+
+writtenComparison::usage = "writtenComparison[atom] gives the two sides from smaller to larger, or None."
+
+writtenComparison[application[application[constantReference[head : HoldComplete[Less | LessEqual | "integerLess" | "integerLessEqual"], _], x_], y_]] :=
+	{head, x, y}
+writtenComparison[application[application[constantReference[HoldComplete[Greater], _], x_], y_]] := {HoldComplete[Less], y, x}
+writtenComparison[application[application[constantReference[HoldComplete[GreaterEqual], _], x_], y_]] := {HoldComplete[LessEqual], y, x}
+writtenComparison[application[application[constantReference[HoldComplete["integerGreater"], _], x_], y_]] := {HoldComplete["integerLess"], y, x}
+writtenComparison[application[application[constantReference[HoldComplete["integerGreaterEqual"], _], x_], y_]] := {HoldComplete["integerLessEqual"], y, x}
+writtenComparison[_] := None
+
+(* Projecting a conjunction can expose both a proposition and its negation.
+   Otherwise compare the two orders x < y and y < x or y <= x by arithmetic.
+   Do not ask arithmetic to expand any other premise. *)
+contradictoryParts::usage = "contradictoryParts[environment, context, variables, parts, parameters] gives a proof of False from the parts of a conjunction."
+
+contradictoryParts[environment_, context_, variables_List, parts_List, parameters_] := Replace[
+	FirstCase[parts, {application[constantReference[HoldComplete[Not], _], denied_], denial_} /; MemberQ[parts, {denied, _}] :>
+		makeApplication[denial, {Last[FirstCase[parts, {denied, _}]]}], None],
+	None :> With[
+		{orders = Map[Function[pair, {comparisonSides[environment, First[pair]], Last[pair]}], parts]},
+		FirstCase[orders,
+			{{strict : HoldComplete[Less | "integerLess"], a_, b_}, first_} :> With[
+				{weak = If[strict === HoldComplete[Less], HoldComplete[LessEqual], HoldComplete["integerLessEqual"]]},
+				{reverse = FirstCase[orders, {{strict | weak, b, a}, _}, None]},
+				opposedOrderTerm[environment, context, variables, parameters, {strict, a, b, first}, reverse] /; reverse =!= None
+			],
+			None
+		]
+	]
+]
+
+opposedOrderTerm::usage = "opposedOrderTerm[environment, context, variables, parameters, first, second] applies the linear refutation of two opposing orders to their proofs."
+
+opposedOrderTerm[environment_, context_, variables_, parameters_, {head_, a_, b_, first_}, {{other_, _, _}, second_}] := With[
+	{one = makeApplication[coreConstant[head], {a, b}], two = makeApplication[coreConstant[other], {b, a}]},
+	{goal = makeDependentFunctionType[context, variables, coreImplication[one, coreImplication[two, coreFalse[]]]]},
+	Replace[hypothesesRefutation[environment, goal, parameters], {
+		proof_TypeTheoryProof :> makeApplication[completedProofTerm[proof], Join[Map[freeVariable, variables], {first, second}]],
+		_ -> None
+	}]
+]
+
+(* If x and y differ, x < y or y < x. Apply totality twice. In the case
+   x <= y and y <= x, antisymmetry contradicts the named disequality. *)
+alternativesByOrder::usage = "alternativesByOrder[environment, context, parts, target, left, right] proves a disjunction of opposite strict orders from a disequality."
+
+alternativesByOrder[environment_, context_, parts_, target_, left_, right_] := Replace[
+	{comparisonSides[environment, left], comparisonSides[environment, right]}, {
+		{{strict : HoldComplete[Less | "integerLess"], a_, b_}, {other_, b_, a_}} /; strict === other :> With[
+			{total = If[strict === HoldComplete[Less], HoldComplete["lessEqualTotality"], HoldComplete["integerLessEqualTotality"]],
+			 anti = If[strict === HoldComplete[Less], HoldComplete["lessEqualAntisymmetry"], HoldComplete["integerLessEqualAntisymmetry"]]},
+			If[constantDeclaredQ[environment, total] && constantDeclaredQ[environment, anti],
+				With[{equation = Last[antisymmetryInstance[environment, anti, {a, b}], None],
+					  reverse = Last[antisymmetryInstance[environment, anti, {b, a}], None]},
+					FirstCase[Replace[parts, {
+						{comparison : application[application[application[constantReference[HoldComplete[Unequal], _], _], _], _], proof_} :>
+							{unfoldedOnce[environment, comparison], proof}
+					}, {1}],
+						{application[constantReference[HoldComplete[Not], _], denied : (equation | reverse)], denial_} :>
+							eliminateOrder[environment, context, target, total, {a, b},
+								Function[forward, eliminateOrder[environment, context, target, total, {b, a},
+									Function[backward, With[
+										{equality = makeApplication[coreConstant[anti], If[denied === equation,
+											{a, b, forward, backward}, {b, a, backward, forward}]]},
+										makeApplication[coreConstant[HoldComplete["falseElimination"]], {target, makeApplication[denial, {equality}]}]
+									]],
+									Function[smaller, makeApplication[coreConstant[HoldComplete["orIntroductionLeft"]], {left, right, smaller}]]
+								]],
+								Function[larger, makeApplication[coreConstant[HoldComplete["orIntroductionRight"]], {left, right, larger}]]
+							],
+						None
+					]
+				], None
+			]
+		],
+		_ -> None
+	}
+]
+
+eliminateOrder::usage = "eliminateOrder[environment, context, target, theorem, arguments, onWeak, onStrict] builds the proof of target by the two cases of totality."
+
+eliminateOrder[environment_, context_, target_, theorem_, arguments_, onWeak_, onStrict_] := Replace[
+	totalityInstance[environment, theorem, arguments], {
+		{weak_, strict_} :> With[
+			{whole = freshFreeVariable[], disjunction = makeApplication[coreConstant[HoldComplete[Or]], {weak, strict}],
+			 minor = Function[{proposition, body}, With[{id = freshFreeVariable[]},
+				makeLambda[extendContext[context, id, HoldComplete["case"], proposition, "Explicit"], {id}, body[freeVariable[id]]]
+			 ]]},
+			makeApplication[recursorInto[environment, HoldComplete[Or], context, target], {
+				weak, strict, makeLambda[extendContext[context, whole, HoldComplete["order"], disjunction, "Explicit"], {whole}, target],
+				minor[weak, onWeak], minor[strict, onStrict], makeApplication[coreConstant[theorem], arguments]
+			}]
 		],
 		_ -> None
 	}

@@ -17,6 +17,53 @@ congruences = TypeTheoryEnvironment["NumberTheory", {
 	TypeTheoryDefinition["congruent", Function[{Typed[a, Integers], Typed[b, Integers], Typed[m, NonNegativeIntegers]}, m > 0 && Divisible[a - b, m]]]
 }]
 
+(* A premise already proving a disjunct supplies the corresponding introduction
+   even in an environment without excluded middle. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["Constructive", {
+		TypeTheoryAxiom["leftClaim", TypeUniverse[0]],
+		TypeTheoryAxiom["rightClaim", TypeUniverse[0]]
+	}]},
+		Map[
+			Function[goal, theoremAcceptedQ[environment,
+				WolframInstitute`TypeTheory`PackageScope`lemmaSaturationProof[environment, goal["CoreStatement"], goal["UniverseParameters"]]
+			]],
+			{
+				WolframInstitute`TypeTheory`PackageScope`resolveProposition[Implies["leftClaim", "leftClaim" || "rightClaim"], environment],
+				WolframInstitute`TypeTheory`PackageScope`resolveProposition[Implies["rightClaim", "leftClaim" || "rightClaim"], environment],
+				WolframInstitute`TypeTheory`PackageScope`resolveProposition["leftClaim" || "rightClaim", environment],
+				WolframInstitute`TypeTheory`PackageScope`resolveProposition[Implies["leftClaim", "rightClaim" || "rightClaim"], environment]
+			}
+		]
+	],
+	{True, True, False, False},
+	TestID -> "Saturation-can-introduce-either-disjunct-from-an-assumption-without-excluded-middle"
+]
+
+(* The statements compare the same operands inside different predicates.
+   The two strict orders are incompatible and exhaust just the unequal case. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment[congruences, {
+		TypeTheoryDefinition["moreDivisors", Function[{Typed[n, Naturals]}, DivisorSigma[0, n] > 2]],
+		TypeTheoryDefinition["fewerDivisors", Function[{Typed[n, Naturals]}, DivisorSigma[0, n] < 2]]
+	}]},
+		Map[Function[result, {result["Status"], theoremAcceptedQ[environment, result["Proof"]]}], {
+			TypeTheoryDetermine[ForAll[{Typed[n, Naturals]}, ! ("moreDivisors"[n] && "fewerDivisors"[n])],
+				environment, ProgressReporting -> False, TimeConstraint -> 30],
+			TypeTheoryDetermine[ForAll[{Typed[n, Naturals]}, Implies[DivisorSigma[0, n] != 2, "moreDivisors"[n] || "fewerDivisors"[n]]],
+				environment, ProgressReporting -> False, TimeConstraint -> 30],
+			TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[! (x == y), x < y || x > y]],
+				environment, ProgressReporting -> False, TimeConstraint -> 30],
+			TypeTheoryDetermine[ForAll[{Typed[x, Naturals], Typed[y, Naturals]}, Implies[x != 1, x < y || x > y]],
+				environment, ProgressReporting -> False, TimeConstraint -> 30],
+			TypeTheoryDetermine[ForAll[{Typed[x, Naturals], Typed[y, Naturals]}, Implies[x != y, x < y || x < y]],
+				environment, ProgressReporting -> False, TimeConstraint -> 30]
+		}]
+	],
+	{{"Proved", True}, {"Proved", True}, {"Proved", True}, {"Refuted", True}, {"Refuted", True}},
+	TestID -> "Determine-checks-opposite-strict-orders-against-the-same-terms-and-the-same-disequality"
+]
+
 (* Fermat's little theorem as an outline of statements, each proved by Determine from those before it, which the
    environment assumes: Pascal's rule for the partial sums of (a + 1)^n, the binomial theorem, the sums below a prime,
    the freshman's dream and Fermat's little theorem; the library has the Binomial identities and the cancellation of a
