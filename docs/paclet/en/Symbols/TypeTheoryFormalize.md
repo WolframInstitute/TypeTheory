@@ -75,6 +75,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A [While]() whose test is no counter, as Euclid's `Module[{x = a, y = b}, While[y != 0, {x, y} = {y, Mod[x, y]}]; x]`, may never end, so it is read as the recursion on its locals, `loop[x_, y_] := If[y != 0, loop[y, Mod[x, y]], x]`, through fuel, as a recursion by a decreasing argument is: where [TypeTheoryTermination]() proves that a natural number among the locals decreases at each step the test allows, the loop is the value of that recursion at the locals' initial values. Each local is a natural number where its initial value is one and its steps keep it one while the test holds, as `m -= d` does while `m >= d`, and an integer otherwise, so a sum of negated digits holds its values below 0. A loop that ends only while a local stays positive, as halving `While[EvenQ[m], m = m/2]`, which at 0 never ends, is read where the local starts positive, as from `n_Integer?Positive`, and its step keeps it so while the test holds: a quotient `Quotient[m, k]`, or `m/k` and `m /= k` where the test says that *k* divides *m*, as [EvenQ]()`[m]`, [Divisible]()`[m, k]` or `Mod[m, k] == 0` do. Its recursion's test then has `m >= 1` too, which every step of a run meets. The part of a positive *e* free of a literal base *b* of at least 2, `e/b^IntegerExponent[e, b]` or `Quotient[e, b^IntegerExponent[e, b]]`, as the odd part `n/2^IntegerExponent[n, 2]`, is such a loop, `While[Divisible[m, b], m = Quotient[m, b]]` from *e*. A search whose counter counts up by 1 from a literal toward an argument that a condition bounds below by it, and whose test fails where the counter reaches the argument, as the smallest factor `Module[{p = 2}, While[Mod[n, p] != 0, p++]; p]` of `n_Integer /; n >= 2`, has nothing that decreases, but its counter never passes the argument: its recursion has a local beside the counter that counts down from the argument, and a test that asks it to stay above the start, which agrees with the loop's own on every state of a run. From 2 for `n_Integer?Positive`, where Wolfram's loop never ends at $n = 1$, it stays an axiom. A loop whose decrease is not proved, as `While[m > 0, m = m + 1]`, or `While[Divisible[m, p], m = Quotient[m, p]]`, which at $p = 1$ never ends, stays an axiom.
 - [NestWhile]()`[f, x, test]`, and the number and the last of the values of [NestWhileList]()`[f, x, test]`, of a function and a test of one variable, are read as the [While]() loop that computes them, `Module[{v = x}, While[test[v], v = f[v]]; v]`, which counts the values from 1 for [Length](), and so through fuel as such a loop is.
 - With a fixed positive integer power and a base known to be at least two, [MemberQ]() can test whether the [NestWhileList]() of sums of powers of digits reaches 1. The test `UnsameQ, All` stops at the first repeated value. The definition compares two iterates with a finite bound on the number of steps.
+- The patterns `x_Integer | x_Rational` and `x_Rational | x_Integer` both give the type [Rationals](). To compute the period of a rational number in base $b \ge 2$, [FixedPoint]() can remove common factors of the denominator and the base before [MultiplicativeOrder]() gives the period. A denominator reduced to 1 gives period zero.
 - The digits of a natural number *e* in a base *b*, a literal of at least 2 and 10 where none is given, are read as the [While]() loop that takes them from the last, `While[m > 0, ...; m = Quotient[m, b]]`, through fuel as the loops above: `Total[IntegerDigits[e, b]]` and `Plus @@ IntegerDigits[e, b]` are the sum of the digits, `Times @@ IntegerDigits[e, b]` their product, [Length]() their number, [First](), [Last](), [Max]() and [Min]() the leading, the last, the greatest and the least digit, [IntegerReverse]()`[e, b]` and `FromDigits[Reverse[IntegerDigits[e, b]], b]` the number of the digits reversed, [IntegerLength]()`[e, b]` the number of digits, 0 at 0, a call of the environment's `IntegerLength` where it declares it, as `"NumberTheory"` does, so that the body of a loop may call it, as `Total[IntegerDigits[n]^IntegerLength[n]]` of a positive *n*, whose power is then positive, does, and [IntegerExponent]()`[e, b]` of an *e* known positive, as `2 n` or `n (n + 1)` of a positive *n*, the number of its last digits that are 0, since Wolfram's is `Infinity` at 0, a call of the environment's `IntegerExponent` where it declares it, as `"NumberTheory"` does, and not read there of an *e* not known positive or of a base not a literal of at least 2; [DigitCount]()`[e, b, d]` of a digit *d* and `Count[IntegerDigits[e, b], d]` the number of the digits that are *d*, 1 of *d* = 0 at 0, whose digits are `{0}`, `Total[IntegerDigits[e, b]^k]` of a positive *k* the sum of the *k*-th powers of the digits, `Total[f /@ IntegerDigits[e, b]]` and `Plus @@ (f /@ IntegerDigits[e, b])` of a function *f* of one variable the sum of *f* at each digit, and `Times @@` their product, *f*`[0]` at 0, whose digits are `{0}`, [PalindromeQ]()`[e]`, which Wolfram defines as `IntegerReverse[e] == e`, that equation, and so `PalindromeQ[IntegerDigits[e, b]]` and `IntegerDigits[e, b] == Reverse[IntegerDigits[e, b]]` are `IntegerReverse[e, b] == e`, since the leading digit of *e* is not 0, and [FromDigits]()`[IntegerDigits[e, b], c]` of a literal *c* of at least 2, 10 where none is given, the digits read in the base *c*, as `FromDigits[IntegerDigits[n, 2]]` reads the binary digits of *n* as a decimal number, and *e* itself where *c* is *b*. *e* is natural where its names are tested [NonNegative]() or [Positive](); the digits of another stay an axiom.
 - For positive integer `n`, the [IntegerPart]() of the exact iteration `NestWhile[(# + n/#)/2 &, 1, Abs[#2 - #1] >= 1 &, 2]` is the integer square root of `n`. The start can also be another positive integer literal, `n`, or `2^Quotient[IntegerLength[n, 2] + 1, 2]`.
 - [Floor]()`[Sqrt[e]]` of a natural number *e*, its integer square root, is read as the integer square root that <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines, where the environment declares it, by Newton's iteration: from $x = e$, *x* steps to $\lfloor (x + \lfloor e/x \rfloor)/2 \rfloor$ until $x^2 \le e$. Elsewhere it is read as that iteration written as a loop: *x* from *e* and *y* from `Quotient[e + 1, 2]`, and while $0 < y < x$, `x = y` and `y = Quotient[x + Quotient[e, x], 2]`, so that *x* falls at each step by the test itself. [IntegerQ]()`[Sqrt[e]]` is whether that root squared is *e*; of a difference $x - y$ of natural numbers, which may be negative, it is whether some $r \le x$ has $r^2 + y = x$, an [AnyTrue]() over `Range[0, x]` that subtracts nothing. A trial division up to the root, `AllTrue[Range[2, Floor[Sqrt[n]]], ...]`, is the proposition with the root as its bound. `Floor[Sqrt[e - k^2]]` of a natural *k* at most `Floor[Sqrt[e]]`, by the iterator of a sum or a condition, is the root of a natural number, read under the condition $k^2 \le e$, which holds there, as in the lattice points of a disc, `Sum[Floor[Sqrt[n - k^2]], {k, 0, Floor[Sqrt[n]]}]`.
@@ -799,6 +800,40 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[shiftedSquares]]
 
 ```wl
 TypeTheoryProof[shiftedSquares[4] == Typed[{1, 0, 1, 4, 9}, {Integers}], {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+Find the length of the repeating block in a rational expansion. Remove the factors of the denominator that divide the base. If the denominator left over is 1, the expansion terminates.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+expansionPeriod[x_Rational | x_Integer, b_Integer] /; b >= 2 := With[
+    {c = FixedPoint[#/GCD[#, b] &, Denominator[x]]},
+    If[c === 1, 0, MultiplicativeOrder[b, c]]
+];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[expansionPeriod]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+In base 10, $1/8$ terminates and $1/27$ repeats the three digits 037. In base 3, $1/27$ terminates.
+
+```wl
+TypeTheoryProof[expansionPeriod[1/8, 10] == 0 && expansionPeriod[1/27, 10] == 3 && expansionPeriod[1/27, 3] == 0, {"Decide"}]
 ```
 
 <!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->

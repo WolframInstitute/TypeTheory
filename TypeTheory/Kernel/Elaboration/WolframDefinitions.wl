@@ -158,6 +158,21 @@ idiomsRewrittenIn[HoldComplete[SetDelayed[Verbatim[HoldPattern][
 	{}, HoldComplete[body]
 ]
 
+(* If d is a positive denominator and the base is at least two,
+   d/GCD[d, base] either equals d or is at most half of it. Its
+   binary digit count therefore bounds the number of strict steps. *)
+idiomsRewrittenIn[HoldComplete[SetDelayed[Verbatim[HoldPattern][
+	Verbatim[Condition][head_Symbol[Verbatim[Pattern][x_Symbol, Verbatim[Blank][Rational]], Verbatim[Pattern][b_Symbol, Verbatim[Blank][Integer]]],
+		GreaterEqual[b_Symbol, 2]]
+], Verbatim[With][
+	{Verbatim[Set][c_Symbol, FixedPoint[Function[Times[Slot[1], Power[GCD[Slot[1], b_Symbol], -1]]], Denominator[x_Symbol]]]},
+	If[SameQ[c_Symbol, 1], 0, MultiplicativeOrder[b_Symbol, c_Symbol]]
+]]]] /; DuplicateFreeQ[{HoldComplete[x], HoldComplete[b], HoldComplete[c]}] && MemberQ[$countingConstants, HoldComplete[IntegerLength]] :=
+	statementFromParts[HoldComplete[head], {
+		ReplaceAll[HoldComplete[patternOf[x, Blank[Rational]]], patternOf -> Pattern],
+		ReplaceAll[HoldComplete[patternOf[b, Blank[Integer]]], patternOf -> Pattern]
+	}, {HoldComplete[b >= 2]}, HoldComplete[Inactive[digitPeriod][x, b]]]
+
 (* a definition with a condition on an argument that names an argument before it, f[n_, k_Integer /; 1 <= k <= n], as
    the one with that condition on the whole (argumentConditionsLifted): the compiler reads the condition of an argument
    as a function of that argument alone *)
@@ -202,7 +217,7 @@ statementFromParts[head_HoldComplete, arguments_List, conditions_List, HoldCompl
 
 (* A tested blank such as b_?baseQ. Inspect only a single plain definition of the test, never evaluating
    it. A comparison alone implies an integer domain only on an argument already matched by _Integer. *)
-integerTestArgument::usage = "integerTestArgument[argument] gives the equivalent integer pattern of a test for integers or integers above a literal bound, or the argument unchanged."
+integerTestArgument::usage = "integerTestArgument[argument] gives the number pattern for an integer test or an alternative of integers and rationals, or the argument unchanged."
 integerTestArgument[argument : HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, blank : Verbatim[Blank][] | Verbatim[Blank][Integer]], test_]]] :=
 	Replace[integerTestBound[HoldComplete[test], HoldComplete[blank] === HoldComplete[Blank[Integer]]], {
 		Integers :> ReplaceAll[HoldComplete[patternOf[name, Blank[Integer]]], patternOf -> Pattern],
@@ -212,6 +227,14 @@ integerTestArgument[argument : HoldComplete[Verbatim[PatternTest][Verbatim[Patte
 		],
 		_ -> argument
 	}]
+
+(* Both alternatives name the same argument. Their union includes
+   the integers, as the library's type of rational numbers does. *)
+integerTestArgument[HoldComplete[Verbatim[Alternatives][Verbatim[Pattern][x_Symbol, Verbatim[Blank][Rational]], Verbatim[Pattern][x_Symbol, Verbatim[Blank][Integer]]]]] :=
+	ReplaceAll[HoldComplete[patternOf[x, Blank[Rational]]], patternOf -> Pattern]
+integerTestArgument[HoldComplete[Verbatim[Alternatives][Verbatim[Pattern][x_Symbol, Verbatim[Blank][Integer]], Verbatim[Pattern][x_Symbol, Verbatim[Blank][Rational]]]]] :=
+	ReplaceAll[HoldComplete[patternOf[x, Blank[Rational]]], patternOf -> Pattern]
+
 integerTestArgument[argument_] := argument
 
 integerTestBound::usage = "integerTestBound[test, integer] gives Integers, a literal lower bound, or None for a held pattern test."
@@ -5839,6 +5862,27 @@ translatedCore[coreForm["CallDynamic"][head_, {list_, element_}], locals_] /;
 	listMembership[list, element, Integers, locals]
 translatedCore[coreForm["Call"]["System`MemberQ", {list_, element_}], locals_] :=
 	listMembership[list, element, NonNegativeIntegers, locals]
+
+digitPeriod::usage = "digitPeriod marks the order of the base modulo the remaining denominator, or zero when that denominator is one."
+
+(* The fixed point is positive and coprime to the base. Consequently
+   the order exists whenever the remaining denominator exceeds one. *)
+translatedCore[coreForm["CallDynamic"][head_, {argument_, radix_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[digitPeriod]], ___]] :=
+	Replace[{translatedCore[argument, locals], translatedCore[radix, locals]},
+		{HoldComplete[value_], HoldComplete[base_]} :> HoldComplete[
+			With[{remaining = InductiveRecursor[NonNegativeIntegers][
+				Function[{Typed[step, NonNegativeIntegers]}, NonNegativeIntegers],
+				Denominator[value],
+				Function[{Typed[step, NonNegativeIntegers], Typed[current, NonNegativeIntegers]},
+					Quotient[current, GCD[current, base]]
+				],
+				IntegerLength[Denominator[value], 2]
+			]},
+				If[remaining == 1, 0, MultiplicativeOrder[base, remaining]]
+			]
+		]
+	]
 
 (* A table maps the function to an increasing list. Each new index is
    appended to the list for the previous upper bound. *)

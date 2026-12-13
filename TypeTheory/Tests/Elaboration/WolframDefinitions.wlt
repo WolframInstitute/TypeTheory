@@ -3695,3 +3695,43 @@ VerificationTest[
 	True,
 	TestID -> "The-two-divisors-in-a-selection-reach-a-positive-parameter-only-at-a-valid-index"
 ]
+
+(* Removing common factors of the base leaves either one or a
+   denominator coprime to the base. Both orders of alternatives cover
+   exactly the rationals. A change to the order calculation matters. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{period, reversed, unguarded, swapped, base = TypeTheoryEnvironment["NumberTheory"]},
+			period[x_Rational | x_Integer, b_Integer] /; b >= 2 := With[
+				{c = FixedPoint[#/GCD[#, b] &, Denominator[x]]},
+				If[c === 1, 0, MultiplicativeOrder[b, c]]
+			];
+			reversed[x_Integer | x_Rational] := Denominator[x];
+			unguarded[x_Rational | x_Integer, b_Integer] := With[
+				{c = FixedPoint[#/GCD[#, b] &, Denominator[x]]},
+				If[c === 1, 0, MultiplicativeOrder[b, c]]
+			];
+			swapped[x_Rational | x_Integer, b_Integer] /; b >= 2 := With[
+				{c = FixedPoint[#/GCD[#, b] &, Denominator[x]]},
+				If[c === 1, 0, MultiplicativeOrder[c, b]]
+			];
+			With[{declarations = Join[TypeTheoryFormalize[period, base], TypeTheoryFormalize[reversed, base]]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[unguarded, base], {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[swapped, base], {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[period[1/3, 1], read]]] &&
+					TypeTheoryProof[
+						period[0, 10] == 0 && period[1/2, 2] == 0 && period[1/2, 3] == 1 &&
+						period[23/56, 6] == 2 && period[-5/7, 8] == 1 && period[1/27, 10] == 3 &&
+						reversed[-2] == 1 && reversed[3/5] == 5,
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Periods-of-rational-expansions-use-the-coprime-denominator-and-the-given-base"
+]
