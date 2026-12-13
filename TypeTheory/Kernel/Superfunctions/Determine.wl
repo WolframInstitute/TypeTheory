@@ -353,7 +353,7 @@ tryNumericCounterexample[environment_, universalCore_, negStmt_, uParams_List, t
 		],
 		(* When a candidate disagrees with the proposition but its refutation fails to check,
 		   the other samples cannot be presented as an unbroken run of supporting evidence. *)
-		"Evidence" -> If[search["Counterexamples"] === {}, KeyTake[search, {"Checked", "Bound"}], None]
+		"Evidence" -> If[search["Counterexamples"] === {}, KeyTake[search, {"Checked", "Bound", "MaximumLength"}], None]
 	|>
 ]
 

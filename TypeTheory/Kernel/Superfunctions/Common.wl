@@ -545,7 +545,9 @@ extractCounterexampleFromProof[environment_, universalCore_, proof_TypeTheoryPro
 				arguments = First[SortBy[spine, -Length[#] &]];
 				binderNames = universalBinderNames[environment, <||>, universalCore];
 				pairs = MapThread[
-					Function[{name, arg}, If[ MatchQ[counterexampleValue[arg], _Integer | True | False], name -> counterexampleValue[arg], Nothing]],
+					Function[{name, arg}, With[{value = counterexampleValue[arg]},
+						If[MatchQ[value, _Integer | True | False | {___Integer}], name -> value, Nothing]
+					]],
 					{Take[binderNames, Min[Length[binderNames], Length[arguments]]], Take[arguments, Min[Length[binderNames], Length[arguments]]]}
 				];
 				If[pairs === {}, None, Association[pairs]]
@@ -554,9 +556,14 @@ extractCounterexampleFromProof[environment_, universalCore_, proof_TypeTheoryPro
 	]
 ]
 
-(* the value of a literal, and of a subtype's element, subtype[x, h], that of x *)
+(* Recover a list only when its spine ends at the empty list and every entry is a literal. *)
 counterexampleValue[argument_] := Replace[applicationSpine[argument], {
-	{constantReference[HoldComplete["subtype"], _], {_, _, element_, _}} :> coreLiteralToValue[element],
+	{constantReference[HoldComplete["subtype"], _], {_, _, element_, _}} :> counterexampleValue[element],
+	{constantReference[HoldComplete["{}"], _], {_}} :> {},
+	{constantReference[HoldComplete["Prepend"], _], {_, first_, tail_}} :> Replace[
+		{coreLiteralToValue[first], counterexampleValue[tail]},
+		{{value_Integer, rest : {___Integer}} :> Prepend[rest, value], _ -> None}
+	],
 	_ :> coreLiteralToValue[argument]
 }]
 

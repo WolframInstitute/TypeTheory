@@ -203,6 +203,53 @@ VerificationTest[
 	TestID -> "Determine-checks-primality-of-a-formalized-integer-result"
 ]
 
+(* Both arguments are subtypes. One receives a variable and the other a positive
+   literal. Up to 2 there is just one prime. Up to 3 there are two. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{fewFactors, read, result},
+			fewFactors[n_Integer /; n >= 2, k_Integer?Positive] := Select[Range[2, n], PrimeOmega[#] <= k &];
+			read = TypeTheoryEnvironment[congruences, TypeTheoryFormalize[fewFactors, congruences]];
+			result = TypeTheoryDetermine[
+				ForAll[{Typed[n, Subtype[Function[{Typed[u, Naturals]}, u >= 2]]]}, Length[fewFactors[n, 1]] == 1],
+				read, ProgressReporting -> False, TimeConstraint -> 30
+			];
+			{result["Status"], result["Counterexample"], theoremAcceptedQ[read, result["Proof"]]}
+		]
+	],
+	True | {"Refuted", <|"n" -> 3|>, True},
+	SameTest -> MatchQ,
+	TestID -> "Instances-of-a-list-valued-function-pass-concrete-subtype-arguments-as-numbers"
+]
+
+(* A short word can refute a universal claim. Its entries and the empty list are recovered
+   from the proof term. The conjecture on the first entry first fails at {-1}. *)
+VerificationTest[
+	Module[{firstOrZero, environment, negative, empty},
+		firstOrZero[values_List] := First[Append[values, 0]];
+		environment = TypeTheoryEnvironment[congruences, {
+			TypeTheoryDefinition[firstOrZero, Function[{Typed[word, {Integers}]}, InductiveRecursor[List][
+				Function[{Typed[items, {Integers}]}, Integers],
+				0,
+				Function[{Typed[value, Integers], Typed[tail, {Integers}], Typed[result, Integers]}, value],
+				word
+			]]]
+		}];
+		negative = TypeTheoryDetermine[
+			ForAll[{Typed[word, {Integers}]}, firstOrZero[word] >= 0],
+			environment, ProgressReporting -> False, TimeConstraint -> 30
+		];
+		empty = TypeTheoryDetermine[
+			ForAll[{Typed[items, {Naturals}]}, 0 < Length[items]],
+			environment, ProgressReporting -> False, TimeConstraint -> 30
+		];
+		Map[Function[result, {result["Status"], result["Counterexample"], theoremAcceptedQ[environment, result["Proof"]]}], {negative, empty}]
+	],
+	{{"Refuted", <|"word" -> {-1}|>, True}, {"Refuted", <|"items" -> {}|>, True}},
+	TestID -> "Determine-checks-short-list-counterexamples-and-recovers-them-from-the-proof"
+]
+
 (* Fermat's little theorem, out of the heuristics' reach, is undetermined with the evidence of the instances it holds on,
    PrimeQ evaluated by its name *)
 (* A live predicate can have an opaque formal meaning. Here it confirms the first instance

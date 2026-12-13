@@ -104,6 +104,54 @@ VerificationTest[
 	TestID -> "Only-instances-that-meet-every-premise-count-as-evidence-for-a-conclusion"
 ]
 
+(* Pass the natural value of a literal with a positive guard to the function.
+   Keep the guard of the variable separate from the proof on the literal. *)
+VerificationTest[
+	Module[{positiveSum, environment, statement},
+		positiveSum[n_Integer?Positive, k_Integer?Positive] := n + k;
+		environment = TypeTheoryEnvironment[congruences, {
+			TypeTheoryDefinition[positiveSum, Function[{
+				Typed[n, Subtype[Function[{Typed[u, Naturals]}, u > 0]]],
+				Typed[k, Subtype[Function[{Typed[v, Naturals]}, v > 0]]]
+			}, n["element"] + k["element"]]]
+		}];
+		statement = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[n, Subtype[Function[{Typed[u, Naturals]}, u > 0]]]}, positiveSum[n, 1] == 2], environment
+		];
+		KeyTake[
+			WolframInstitute`TypeTheory`PackageScope`instanceSearch[environment, statement["CoreStatement"], 8, 5],
+			{"Counterexamples", "Checked", "Bound"}
+		]
+	],
+	<|"Counterexamples" -> {{2}, {3}, {4}}, "Checked" -> 1, "Bound" -> 4|>,
+	TestID -> "An-instance-passes-the-element-of-a-constant-subtype-argument"
+]
+
+(* A list is one argument. At this bound the empty list, the four one-element lists and
+   the first three two-element lists are tried. Length must wait for the instance too. *)
+VerificationTest[
+	With[{statement = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+		ForAll[{Typed[word, {Naturals}]}, Length[Append[Reverse[word], 1]] == Length[word] + 1], congruences
+	]},
+		KeyTake[
+			WolframInstitute`TypeTheory`PackageScope`instanceSearch[congruences, statement["CoreStatement"], 8, 5],
+			{"Counterexamples", "Checked", "Bound", "MaximumLength"}
+		]
+	],
+	<|"Counterexamples" -> {}, "Checked" -> 8, "Bound" -> 3, "MaximumLength" -> 2|>,
+	TestID -> "Instances-of-a-list-include-the-empty-list-and-record-the-largest-length-checked"
+]
+
+VerificationTest[
+	With[{statement = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+		ForAll[{Typed[n, Naturals]}, Length[Join[{n, 0}, IntegerDigits[n]]] == 3], congruences
+	]},
+		WolframInstitute`TypeTheory`PackageScope`instanceSearch[congruences, statement["CoreStatement"], 18, 5]["Counterexamples"]
+	],
+	{{10}, {11}, {12}},
+	TestID -> "Lengths-of-list-literals-and-lists-returned-by-named-calls-use-the-concrete-arguments"
+]
+
 (* Test a guard only as far as the search goes. Its values at 0 and 1 supply no evidence. *)
 VerificationTest[
 	Module[{visits = 0, aboveOne, environment, statement, result},
