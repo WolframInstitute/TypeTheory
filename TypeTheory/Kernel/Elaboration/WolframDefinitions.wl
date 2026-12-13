@@ -3177,7 +3177,7 @@ guardedArgumentsPassed[environment_, value : HoldComplete[Function[{binders___},
 				Cases[HoldComplete[binders], HoldPattern[Typed[symbol_Symbol, Integers]] :> HoldComplete[symbol]],
 				reboundNames[HoldComplete[body]]
 			],
-			guardedCalls[HoldComplete[body]]
+			guardedCalls[environment, HoldComplete[body]]
 		]
 	},
 	If[ integerSymbols === {} || ! constantDeclaredQ[environment, HoldComplete["integerNormalPair"]],
@@ -3244,14 +3244,27 @@ integerConditionBounds[condition_HoldComplete] := conditionBounds[
 	condition /. (Not[Equal[_, 0] | Equal[0, _]] | Unequal[_, 0] | Unequal[0, _]) -> True
 ]
 
-(* A positive argument may itself be a computed integer, as in f[n] > 0 && g[f[n]].
-   Track the exact same call and do not transport a condition across a binding. *)
-guardedCalls::usage = "guardedCalls[body] lists calls of named functions whose values can be bounded by conditions in the same scope."
+(* Only an integer or natural result can be passed as its natural part. Calls of
+   opaque expression-valued helpers often occur in nested conditions.
+   Keep the original reading in that case. *)
+integerCallQ::usage = "integerCallQ[environment, call] tests whether a named function returns an integer or natural at the given number of arguments."
 
-guardedCalls[body_HoldComplete] := If[
-	FreeQ[body, If | And | Or] || ! FreeQ[body, Function | ForAll | Exists | With | Block | Module | Sum | Product | Table | Do],
+integerCallQ[environment_, HoldComplete[head_Symbol[arguments___]]] := MatchQ[
+	Replace[Quiet[TypeTheoryType[TypeTheoryTerm[head, environment]]],
+		TypeTheoryTerm[type_, ___] :> curriedParts[HoldComplete[type], Length[HoldComplete[arguments]]]],
+	{_List, HoldComplete[Integers | NonNegativeIntegers | Naturals]}
+]
+
+guardedCalls::usage = "guardedCalls[environment, body] lists calls with integer results that conditions in the same scope can bound."
+
+guardedCalls[environment_, body_HoldComplete] := If[
+	FreeQ[body, If | And | Or] || FreeQ[body, Less | Greater | GreaterEqual | LessEqual | Equal | Unequal | Positive] ||
+		! FreeQ[body, Function | ForAll | Exists | With | Block | Module | Sum | Product | Table | Do],
 	{},
-	DeleteDuplicates[Cases[body, call : head_Symbol[___] /; ! systemSymbolQ[head] :> HoldComplete[call], Infinity]]
+	Select[
+		DeleteDuplicates[Cases[body, call : head_Symbol[___] /; ! systemSymbolQ[head] :> HoldComplete[call], Infinity]],
+		Function[call, integerCallQ[environment, call]]
+	]
 ]
 
 argumentBounds::usage = "argumentBounds[condition, arguments, bounds] adds the arguments known nonnegative and those known positive where condition holds."

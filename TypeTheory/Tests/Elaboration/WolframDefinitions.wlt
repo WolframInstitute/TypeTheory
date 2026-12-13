@@ -3939,3 +3939,27 @@ VerificationTest[
 	True,
 	TestID -> "A-sum-back-in-the-set-can-use-one-entry-twice-also-modulo-a-positive-integer"
 ]
+
+(* A condition on a computed integer can refine its domain. The same
+   syntax around an opaque expression cannot provide a natural number.
+   A repeated call should be considered only once and never evaluated. *)
+VerificationTest[
+	Module[{numberAt, objectAt, hits = 0},
+		With[{
+			environment = TypeTheoryEnvironment["NumberTheory", {
+				TypeTheoryAxiom[numberAt, Integers -> Integers],
+				TypeTheoryAxiom[objectAt, Expressions -> Expressions]
+			}],
+			calls = Symbol["WolframInstitute`TypeTheory`Elaboration`WolframDefinitions`Private`guardedCalls"]
+		},
+			numberAt[n_] := (hits++; n);
+			objectAt[n_] := (hits++; n);
+			calls[environment, HoldComplete[objectAt[n] > 0 && numberAt[n] > 0 && numberAt[n] == 3]] ===
+				{HoldComplete[numberAt[n]]} &&
+				calls[environment, HoldComplete[If[Positive[numberAt[n]], 1, 0]]] === {HoldComplete[numberAt[n]]} &&
+				calls[environment, HoldComplete[If[Positive[objectAt[n]], 1, 0]]] === {} && hits === 0
+		]
+	],
+	True,
+	TestID -> "Only-a-call-returning-an-integer-or-natural-can-be-refined-by-a-sign-test"
+]
