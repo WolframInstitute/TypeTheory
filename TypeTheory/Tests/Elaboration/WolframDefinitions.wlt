@@ -4005,3 +4005,52 @@ VerificationTest[
 	True,
 	TestID -> "A-call-repeating-the-same-argument-needs-a-binary-clause-on-the-whole-domain"
 ]
+
+(* A finite table contributes its literal entries and only its actual keys.
+   The signed entries have a common type even when the first is positive. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{byPosition, byKey, values = {1, 4, 14}, sparse = <|5 -> {3, -1}, 1 -> {2}|>, base = TypeTheoryEnvironment["Integers"]},
+			byPosition[n_Integer] /; 1 <= n <= Length[values] := values[[n]];
+			byKey[n_Integer?Positive] /; KeyExistsQ[sparse, n] := sparse[n];
+			byKey[n_Integer?Positive] /; ! KeyExistsQ[sparse, n] && Message[byKey::missing, n] := Null;
+			With[{declarations = Join[TypeTheoryFormalize[byPosition, base], TypeTheoryFormalize[byKey, base]]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[byPosition[1] == 1 && byPosition[3] == 14 && byKey[5] == {3, -1} && byKey[1] == {2}, read, {"Decide"}]["Goals"] === {} &&
+					AllTrue[{
+						TypeTheoryTerm[byPosition[0], read], TypeTheoryTerm[byPosition[4], read], TypeTheoryTerm[byKey[2], read]
+					}, Function[term, FailureQ[TypeTheoryType[term]]]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Tables-of-integers-and-integer-lists-have-only-the-keys-in-their-guards"
+]
+
+(* The guard must describe the same table as the body. The reader never
+   computes a value to turn a delayed entry into a literal. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{unevaluatedKey, otherTable, mixed, overlapping, calls = 0,
+			index = <|1 -> 7|>, values = <|2 -> 8|>, table, base = TypeTheoryEnvironment["Integers"]},
+			table = <|1 :> (calls++; 7)|>;
+			unevaluatedKey[n_Integer?Positive] /; KeyExistsQ[table, n] := table[n];
+			otherTable[n_Integer?Positive] /; KeyExistsQ[index, n] := values[n];
+			mixed[n_Integer?Positive] /; KeyExistsQ[index, n] := index[n];
+			mixed[n_Integer, "Square"] := n^2;
+			overlapping[n_Integer?Positive] /; KeyExistsQ[index, n] := index[n];
+			overlapping[n_Integer?Positive, k_:1] := n k;
+			AllTrue[{
+				TypeTheoryFormalize[unevaluatedKey, base], TypeTheoryFormalize[otherTable, base],
+				TypeTheoryFormalize[mixed, base], TypeTheoryFormalize[overlapping, base, "Arity" -> 1]
+			}, Function[reading, ! MatchQ[reading, {___, _TypeTheoryDefinition}]]] && calls === 0 &&
+				MatchQ[TypeTheoryFormalize[mixed, base, "Arity" -> 1], {_TypeTheoryDefinition}]
+		]
+	],
+	True,
+	TestID -> "A-selected-key-cannot-evaluate-a-delayed-entry-or-ignore-another-applicable-rule"
+]

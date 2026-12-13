@@ -1412,6 +1412,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Exact quotients | [And]() stops at the first false test and [Or]() at the first true test | earlier tests justify a quotient only in the branch that reaches it |
 | Primes through a bound | [PrimePi]() gives the number of primes to list | a selection up to the bound gives the primes. With at least two, a fold can keep the largest gap |
 | A repeated argument | `f[x]` calls `f[x, x]` | At a specified unary type, the two-argument function takes the same value in both places. Its patterns must cover the domain. |
+| Fixed tables | [Part]() uses a position and an association uses a key | A subtype requires a valid position or a stored positive integer key. Comparisons select a literal integer or a list of integers. |
 | Tables | [Table]() evaluates a body for successive indices | A recursion on the length uses [Prepend]() to build the indices in order from zero or one. [Map]() applies the body to those indices. A table from zero through $n-1$ is empty for $n=0$. A difference that can be negative uses integer subtraction, even inside a power |
 | Repeating digits | [FixedPoint]() repeatedly divides a denominator $d$ by $\gcd(d,b)$ for a base $b \ge 2$ | every strict step at least halves the denominator. Its binary length bounds the iteration before [MultiplicativeOrder]() is used |
 | Digit runs | [Split]() groups consecutive equal digits | a recursion tracks whether the open run has even length and whether a previous run ended at odd length |

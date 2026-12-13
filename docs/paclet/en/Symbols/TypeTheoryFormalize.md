@@ -69,6 +69,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - On the factorization of a positive integer, [AllTrue](), [AnyTrue]() and [NoneTrue]() test the values obtained from its prime divisors. At 1, each tests the value from the single pair $\{1,1\}$ that [FactorInteger]() returns. A literal added to a list of exponents is applied to each exponent before taking the product.
 - A factor projection that explicitly returns the empty list at 1 keeps that value in sums, products and quantifiers. In particular, every exponent in that empty list satisfies any given predicate.
 - For `f[x_] := f[x, x]`, the setting `"Arity" -> 1` with an explicit type can use a two-argument clause that accepts the entire domain in both places. Any other clause must be disjoint from the calls being read.
+- A lookup in a fixed list under `1 <= n <= Length[values]`, or in an association under `KeyExistsQ[values, n]` for positive integer *n*, gives a function on the stored indices. The values must be literal integers or lists of integers. The reading inspects the table without evaluating delayed entries.
 - [Table]() can start at zero or one and run to a natural number. With indices 0 through $n-1$, it has exactly $n$ entries. Each entry can be an integer polynomial of the index and integer arguments with positive exponents, or a call such as `Fibonacci[k]` or `BernoulliB[k]`.
 - [AllTrue]() can test whether every run of a given digit in [IntegerDigits]() has even length, using [Cases]() on the groups given by [Split](). The base must be at least 2.
 - [NestWhileList]() with [All]() and a finite step count can follow a function on positive integers through the first zero or repeated value. The list includes the starting value and the value that stopped the iteration. For a step count that can also be [Infinity](), use `"Type"` to restrict the count to [Naturals]().
@@ -824,6 +825,32 @@ SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+A function can look up a value in a fixed table. Here only lengths 1 and 3 have a stored list of steps. The [KeyExistsQ]() condition restricts the argument to those two keys.
+
+```wl
+walkTable = <|1 -> {1}, 3 -> {1, -1, 1}|>;
+storedSteps[n_Integer?Positive] /; KeyExistsQ[walkTable, n] := walkTable[n];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[storedSteps]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The two entries have the same type. The step $-1$ makes both entries lists of integers.
+
+```wl
+TypeTheoryProof[storedSteps[1] == {1} && storedSteps[3] == {1, -1, 1}, {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete -->
+
+The argument 2 lies between the keys. It fails the condition on the argument type.
+
+```wl
+TypeTheoryType[TypeTheoryTerm[storedSteps[2]]]
+```
+
+<!-- => Failure["TypeMismatch", ...] -->
 
 A one-argument definition can pass its argument twice to the two-argument definition of the same function. Specify the domain and choose the one-argument form.
 

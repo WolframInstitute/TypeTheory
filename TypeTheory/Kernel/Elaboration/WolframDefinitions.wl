@@ -2778,6 +2778,103 @@ diagonalDeclaration[_, _, _, _] := None
 formalizeStatements[environment_, held_, type_HoldComplete, 1, source : {_, _, ___}] :=
 	With[{declarations = diagonalDeclaration[environment, held, type, source]}, declarations /; ListQ[declarations]]
 
+(* A guarded lookup in a fixed table has a finite domain. Inspect the
+   value while held. Neither a computation of the table nor a delayed
+   entry is run to get a definition. *)
+integerTableValues::usage = "integerTableValues[table, kind] gives the integer keys of a literal list or association and the integers or lists of integers stored there."
+
+integerTableValues[HoldComplete[table_Symbol], List] := Replace[OwnValues[table], {
+	{Verbatim[RuleDelayed][_, values : {(_Integer | {___Integer}) ..}]} :> Thread[Range[Length[values]] -> values],
+	_ -> None
+}]
+integerTableValues[HoldComplete[table_Symbol], Association] := Replace[OwnValues[table], {
+	{Verbatim[RuleDelayed][_, Verbatim[Association][entries : Verbatim[Rule][_Integer, _Integer | {___Integer}] ..]]} :> SortBy[{entries}, First],
+	_ -> None
+}]
+
+integerTableDomain::usage = "integerTableDomain[values] gives the common type of the numbers or lists of numbers stored in a table."
+
+integerTableDomain[values : {__Integer}] := If[Min[values] < 0, Integers, NonNegativeIntegers]
+integerTableDomain[values : {{___Integer} ..}] := {If[Min[Flatten[values]] < 0, Integers, NonNegativeIntegers]}
+integerTableDomain[_] := None
+
+integerTableCases::usage = "integerTableCases[entries, domain] gives a balanced tree of comparisons selecting the entry for a key in the table."
+
+integerTableCases[{entry_Rule}, domain_] := With[{value = Last[entry]}, HoldComplete[Typed[value, domain]]]
+integerTableCases[entries_List, domain_] := With[{middle = Quotient[Length[entries], 2]},
+	{first = Take[entries, middle], second = Drop[entries, middle]},
+	With[{bound = First[Last[first]]},
+		Replace[{integerTableCases[first, domain], integerTableCases[second, domain]}, {
+			{HoldComplete[left_], HoldComplete[right_]} :> HoldComplete[If[tableIndex["element"] <= bound, left, right]]
+		}]
+	]
+]
+
+integerTableDeclaration::usage = "integerTableDeclaration[environment, name, type, entries] checks a finite table at the subtype of its keys."
+
+integerTableDeclaration[environment_, name_, type_, entries : {__Rule}] /; First[First[entries]] > 0 &&
+	DuplicateFreeQ[Map[First, entries]] && integerTableDomain[Map[Last, entries]] =!= None := With[
+	{keys = Map[First, entries], domain = integerTableDomain[Map[Last, entries]]},
+	{guard = Which[
+		Length[keys] === 1, With[{key = First[keys]}, HoldComplete[tableIndex == key]],
+		keys === Range[Length[keys]], With[{size = Length[keys]}, HoldComplete[1 <= tableIndex && tableIndex <= size]],
+		True, Replace[Apply[Join, Map[Function[key, HoldComplete[tableIndex == key]], keys]], HoldComplete[conditions__] :> HoldComplete[Or[conditions]]]
+	]},
+	Replace[{guard, integerTableCases[entries, domain]}, {
+		{HoldComplete[condition_], HoldComplete[body_]} :> With[
+			{declarations = {definitionOf[name, HoldComplete[Function[{
+				Typed[tableIndex, Subtype[Function[{Typed[tableIndex, NonNegativeIntegers]}, condition]]]}, body]], type]}},
+			withStoreCleanup[If[Head[Quiet[TypeTheoryEnvironment[environment, declarations]]] === TypeTheoryEnvironment, declarations, None]]
+		],
+		_ -> None
+	}]
+]
+integerTableDeclaration[_, _, _, _] := None
+
+integerTableEntries::usage = "integerTableEntries[statement] recognizes a guarded lookup of a literal entry by its index."
+
+integerTableEntries[HoldComplete[SetDelayed[Verbatim[HoldPattern][Verbatim[Condition][
+	head_Symbol[Verbatim[Pattern][n_Symbol, Verbatim[Blank][Integer]]],
+	LessEqual[1, n_Symbol, Length[table_Symbol]]]], Verbatim[Part][table_Symbol, n_Symbol]]]] /;
+	FreeQ[Attributes[head], Flat | Orderless] && ! MemberQ[{HoldComplete[n], HoldComplete[head]}, HoldComplete[table]] :=
+	integerTableValues[HoldComplete[table], List]
+integerTableEntries[HoldComplete[SetDelayed[Verbatim[HoldPattern][Verbatim[Condition][
+	head_Symbol[Verbatim[PatternTest][Verbatim[Pattern][n_Symbol, Verbatim[Blank][Integer]], Positive]],
+	KeyExistsQ[table_Symbol, n_Symbol]]], table_Symbol[n_Symbol]]]] /;
+	FreeQ[Attributes[head], Flat | Orderless] && ! MemberQ[{HoldComplete[n], HoldComplete[head]}, HoldComplete[table]] :=
+	integerTableValues[HoldComplete[table], Association]
+integerTableEntries[_] := None
+
+(* Other rules may be ignored at arity one only when they cannot take
+   one argument. Do not ignore a default, a sequence or a competing key. *)
+otherTableArityQ::usage = "otherTableArityQ[statement] tests whether a clause requires at least two ordinary arguments."
+
+otherTableArityQ[HoldComplete[SetDelayed[Verbatim[HoldPattern][left_], _]]] := Replace[
+	leftCallAndConditions[HoldComplete[left]], {
+		{HoldComplete[_Symbol[arguments__]], _} :> Length[HoldComplete[arguments]] > 1 &&
+			FreeQ[HoldComplete[arguments], _Optional | _BlankNullSequence | _BlankSequence | _Repeated | _RepeatedNull |
+				_OptionsPattern | _PatternSequence | _OrderlessPatternSequence | _Alternatives | _Sequence],
+		_ -> False
+	}
+]
+otherTableArityQ[_] := False
+
+(* A second clause can report a missing key. It cannot change a
+   lookup for any member of the declared domain. *)
+missingKeyMessageQ::usage = "missingKeyMessageQ[statements] tests for a table lookup followed by a message on the complementary keys."
+
+missingKeyMessageQ[{
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][Verbatim[Condition][head_Symbol[_], KeyExistsQ[table_Symbol, _]]], _]],
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][Verbatim[Condition][
+		head_Symbol[Verbatim[PatternTest][Verbatim[Pattern][n_Symbol, Verbatim[Blank][Integer]], Positive]],
+		And[Not[KeyExistsQ[table_Symbol, n_Symbol]], Message[MessageName[head_Symbol, _String], n_Symbol]]]], Null]]
+}] := True
+missingKeyMessageQ[_] := False
+
+formalizeStatements[environment_, held_, type_, arity : Automatic | 1, source : {__}] /;
+	(Length[source] === 1 || missingKeyMessageQ[source] || (arity === 1 && AllTrue[Rest[source], otherTableArityQ])) :=
+	With[{table = integerTableDeclaration[environment, held, type, integerTableEntries[First[source]]]}, table /; ListQ[table]]
+
 formalizeStatements::usage = "formalizeStatements[environment, name, type, arity, source] reads the held statements into declarations at the requested type and arity."
 
 formalizeStatements[environment_, held_, type_, arity_, source_List] := Replace[conditionalLoopsRead[environment, idiomsRewritten[source]], {statements_List, values_Association} :> Block[{$loopValues = values},
