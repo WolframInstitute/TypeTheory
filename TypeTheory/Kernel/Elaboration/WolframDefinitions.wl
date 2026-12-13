@@ -637,7 +637,7 @@ $idiom = HoldPattern[
 		IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] | MemberQ[{__Integer} | _Fold | _NestWhileList, _] | (Min | Max)[_, __] |
 		(Sum | Product | Table)[_, _List, __List] | (AllTrue | AnyTrue | NoneTrue)[_Range, Function[_]] |
 		(LessEqual | Less | GreaterEqual | Greater | Equal)[_, _, __] | Inequality[_, _, _, __] | (Sum | Product)[_, {_Symbol, _Integer, Except[_List]}] |
-		IntegerPart[NestWhile[_, _, _, 2]] | NestWhile[_, _, _] | (Length | Last)[NestWhileList[_, _, _]] |
+		NestWhileList[_, _, _, All, _] | IntegerPart[NestWhile[_, _, _, 2]] | NestWhile[_, _, _] | (Length | Last)[NestWhileList[_, _, _]] |
 		Module[{__}, _CompoundExpression]
 ]
 
@@ -1477,6 +1477,12 @@ idiomRewritten[HoldComplete[IntegerQ[Sqrt[Plus[terms__]]]], _] := With[
 		subtracted =!= {} && added =!= HoldComplete[] &&
 		naturalExpressionQ[heldSum[added], $naturalNames] && naturalExpressionQ[heldSum[Apply[Join, subtracted]], $naturalNames]
 ]
+idiomRewritten[HoldComplete[NestWhileList[f_Symbol, initial_, Function[
+	And[UnsameQ[Last[{SlotSequence[1]}], 0], UnsameQ[SlotSequence[1]]]
+], All, steps_]], _] /; naturalExpressionQ[HoldComplete[initial], $naturalNames] &&
+	naturalExpressionQ[HoldComplete[steps], $naturalNames] && ! systemSymbolQ[f] :=
+	HoldComplete[Inactive[distinctOrbit][Function[{point}, f[point]], initial, steps]]
+
 (* NestWhile[f, x, test], f applied from x while test holds, and of the list of its values NestWhileList[f, x, test]
    the number of the values, Length, and the last, Last, as the While loop that steps a local of its own from x, and
    counts the values from 1 for Length (nestWhileLoop); the reading reads the loop through fuel where a local falls at
@@ -2842,6 +2848,13 @@ restrictedPattern[HoldComplete[Verbatim[Pattern][name_Symbol, Verbatim[Blank][]]
 restrictedPattern[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, Verbatim[Blank][]], Positive]],
 	HoldComplete[Subtype[Function[{Typed[x_Symbol, NonNegativeIntegers]}, Greater[x_Symbol, 0] | GreaterEqual[x_Symbol, 1]]]]] :=
 	ReplaceAll[HoldComplete[PatternTest[patternOf[name, Blank[Integer]], Positive]], patternOf -> Pattern]
+
+(* A supplied natural type selects the finite counts in the alternative
+   with Infinity. An unbounded iteration has no such interpretation. *)
+restrictedPattern[HoldComplete[Verbatim[Pattern][k_Symbol, Verbatim[Alternatives][
+	Verbatim[PatternTest][Verbatim[Blank][Integer], NonNegative], Infinity | DirectedInfinity[1]
+]]], HoldComplete[NonNegativeIntegers]] :=
+	ReplaceAll[HoldComplete[PatternTest[patternOf[k, Blank[Integer]], NonNegative]], patternOf -> Pattern]
 
 restrictedPattern[pattern_, _] := pattern
 
@@ -5500,6 +5513,11 @@ knownAtLeastQ[_HoldComplete, HoldComplete[0]] := True
 knownAtLeastQ[HoldComplete[j_Integer], HoldComplete[k_Integer]] := j >= k
 knownAtLeastQ[HoldComplete[Plus[___, j_Integer, ___]], HoldComplete[k_Integer]] /; j >= k := True
 knownAtLeastQ[minuend_HoldComplete, HoldComplete[1]] /; positiveTermQ[minuend] := True
+(* The sum includes the positive number itself. This tests that
+   the same expression is subtracted, with exponent exactly one. *)
+knownAtLeastQ[HoldComplete[DivisorSigma[1, x_]], HoldComplete[x_]] /;
+	MemberQ[$countingConstants, HoldComplete[DivisorSigma]] && positiveTermQ[HoldComplete[x]] := True
+
 knownAtLeastQ[minuend_HoldComplete, subtrahend_HoldComplete] := boundedAtLeastQ[minuend, subtrahend]
 
 (* whether a >= b is known by a bound of the conditions where a - b is read or of the subtype of a's binder *)
@@ -5882,6 +5900,36 @@ translatedCore[coreForm["CallDynamic"][head_, {argument_, radix_}], locals_] /;
 				If[remaining == 1, 0, MultiplicativeOrder[base, remaining]]
 			]
 		]
+	]
+
+distinctOrbit::usage = "distinctOrbit marks the values through the first zero or repeated value, up to a given number of steps."
+
+(* At most count applications, retaining the initial value and the
+   first zero or repetition. The step function is applied only to
+   positive natural numbers. Earlier entries can be kept in either
+   order since only membership matters. *)
+translatedCore[coreForm["CallDynamic"][head_, {function_, initial_, steps_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[distinctOrbit]], ___]] :=
+	Replace[{appliedFunction[levelStripped[function], locals, 1, "NestWhileList"],
+		translatedCore[initial, locals], translatedCore[steps, locals]},
+		{{{variable_HoldComplete}, body_HoldComplete}, HoldComplete[start_], HoldComplete[count_]} :>
+			Replace[{
+				substitutedBody[termOfBody[body], {variable -> positiveNatural[HoldComplete[current]]}],
+				membershipTerm[HoldComplete[seen], HoldComplete[current], NonNegativeIntegers]
+			},
+				{HoldComplete[value_], HoldComplete[repeated_]} :> HoldComplete[
+					InductiveRecursor[NonNegativeIntegers][
+						Function[{Typed[step, NonNegativeIntegers]}, {NonNegativeIntegers} -> NonNegativeIntegers -> {NonNegativeIntegers}],
+						Function[{Typed[seen, {NonNegativeIntegers}], Typed[current, NonNegativeIntegers]}, {current}],
+						Function[{Typed[step, NonNegativeIntegers], Typed[more, {NonNegativeIntegers} -> NonNegativeIntegers -> {NonNegativeIntegers}]},
+							Function[{Typed[seen, {NonNegativeIntegers}], Typed[current, NonNegativeIntegers]},
+								If[current == 0 || repeated, {current}, Prepend[current][more[Prepend[current][seen], value]]]
+							]
+						],
+						count
+					][{}, start]
+				]
+			]
 	]
 
 (* A table maps the function to an increasing list. Each new index is

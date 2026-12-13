@@ -68,6 +68,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A factor projection that explicitly returns the empty list at 1 keeps that value in sums, products and quantifiers. In particular, every exponent in that empty list satisfies any given predicate.
 - [Table]() can start at zero or one and run to a natural number. With indices 0 through $n-1$, it has exactly $n$ entries. Each entry can be an integer polynomial of the index and integer arguments with positive exponents, or a call such as `Fibonacci[k]` or `BernoulliB[k]`.
 - [AllTrue]() can test whether every run of a given digit in [IntegerDigits]() has even length, using [Cases]() on the groups given by [Split](). The base must be at least 2.
+- [NestWhileList]() with [All]() and a finite step count can follow a function on positive integers through the first zero or repeated value. The list includes the starting value and the value that stopped the iteration. For a step count that can also be [Infinity](), use `"Type"` to restrict the count to [Naturals]().
 - [NestList]() can form successive rows of partial sums starting with `{1}` or iterate `1/(2 Floor[#] + 1 - #) &` starting at 1. In both forms the list has positive length.
 - [Nest]()`[f, x, n]` of a natural number *n* is the recursion on *n* whose value at 0 is *x* and at $k + 1$ is *f* of the value at *k*, and [Fold]()`[f, x, Range[n]]` the recursion whose value at $k + 1$ is *f* of the value at *k* and of $k + 1$, or of *k* for `Range[0, n]`, *f* a function of its variables, a pure function or a name, as [Times](); the compiler would lower either to a loop. The recursion names its binders `iterationIndex` and `iteratedValue`, and a [Fold]() over a range that starts at neither 0 nor 1 leaves an axiom.
 - A [Do]() loop that accumulates the one local of a [Module](), `Module[{s = 0}, Do[s += k, {k, n}]; s]` or `Module[{s}, s = 1; Do[...]; result]`, is read as the [Fold]() or [Nest]() it computes: an update `s = e`, `s += e`, `s -= e`, `s *= e`, `s++` or `s--`, under [If]() where it is conditional, is a function of *s* and the iterator *k*, the loop over `{k, n}` or `{k, l, m}` of integers is `Fold[Function[{s, k}, ...], init, Range[...]]` and over `{n}` is `Nest[Function[s, ...], init, n]`, and the result is read with *s* written as that value. A loop over a list, or whose update assigns another name, leaves an axiom.
@@ -1037,6 +1038,40 @@ NormalForm[TypeTheoryTerm[biunitaryFactors[12]]]
 ```
 
 <!-- => {1, 3, 4, 12} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+Iterate the sum of proper divisors. Each step takes a positive integer. Stop as soon as the list ends in zero or contains a repeated value. The definition also accepts an infinite step limit. Restrict it to a finite number of steps for the recursion.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+properDivisorStep[n_Integer?Positive] := DivisorSigma[1, n] - n;
+properDivisorWalk[n_Integer?Positive, k : (_Integer?NonNegative | Infinity)] :=
+    NestWhileList[properDivisorStep, n, (Last[{##}] =!= 0 && UnsameQ[##]) &, All, k];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[properDivisorWalk,
+    "Type" -> Subtype[Typed[u, Naturals] |-> u > 0] -> Naturals -> {Naturals}]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Starting at 8 the list reaches zero. Starting at 6 the first step repeats the initial value. Starting at 12 the limit of three steps stops the calculation.
+
+```wl
+TypeTheoryProof[properDivisorWalk[8, 4] == {8, 7, 1, 0} && properDivisorWalk[6, 5] == {6, 6} && properDivisorWalk[12, 3] == {12, 16, 15, 9}, {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

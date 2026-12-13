@@ -3735,3 +3735,65 @@ VerificationTest[
 	True,
 	TestID -> "Periods-of-rational-expansions-use-the-coprime-denominator-and-the-given-base"
 ]
+
+(* A positive integer is one of its own divisors. Only the sum
+   with exponent one and this same subtrahend has the stated bound. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{properSum, fewer, different, base = TypeTheoryEnvironment["NumberTheory"]},
+			properSum[n_Integer?Positive] := DivisorSigma[1, n] - n;
+			fewer[n_Integer?Positive] := DivisorSigma[0, n] - n;
+			different[n_Integer?Positive, m_Integer?Positive] := DivisorSigma[1, n] - m;
+			With[{declarations = Join[
+				TypeTheoryFormalize[properSum, base],
+				TypeTheoryFormalize[fewer, base],
+				TypeTheoryFormalize[different, base]
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[
+						Typed[properSum[1], Naturals] == 0 && properSum[12] == 16 &&
+						fewer[5] == -3 && different[3, 5] == -1,
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Only-the-sum-of-the-divisors-has-the-number-itself-as-a-lower-bound"
+]
+
+(* The final test sees the entire list. A repeated value or zero
+   belongs to the result, but the next value must never be taken. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{properSum, walk, endless, different, base = TypeTheoryEnvironment["NumberTheory"]},
+			properSum[n_Integer?Positive] := DivisorSigma[1, n] - n;
+			walk[n_Integer?Positive, k : (_Integer?NonNegative | Infinity)] :=
+				NestWhileList[properSum, n, (Last[{##}] =!= 0 && UnsameQ[##]) &, All, k];
+			endless[n_Integer?Positive] := NestWhileList[properSum, n, (Last[{##}] =!= 0 && UnsameQ[##]) &, All];
+			different[n_Integer?Positive, k_Integer?NonNegative] := NestWhileList[properSum, n, UnsameQ, All, k];
+			With[{declarations = TypeTheoryFormalize[walk, base, "Arity" -> 2,
+				"Type" -> Subtype[Typed[u, Naturals] |-> u > 0] -> Naturals -> {Naturals}
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[walk, base], {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[endless, base], {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[different, base], {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[walk[0, 3], read]]] &&
+					TypeTheoryProof[
+						walk[1, 0] == {1} && walk[1, 5] == {1, 0} && walk[6, 5] == {6, 6} &&
+						walk[12, 3] == {12, 16, 15, 9} && walk[8, 4] == {8, 7, 1, 0},
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Finite-orbits-include-the-first-zero-or-repeat-and-respect-the-step-limit"
+]
