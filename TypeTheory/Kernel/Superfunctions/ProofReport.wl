@@ -21,7 +21,7 @@ proofReportExpressionQ::usage = "proofReportExpressionQ[expression] tells whethe
 proofReportQ::usage = "proofReportQ[report] tells whether report contains the statement, environment and options needed to retry it."
 makeProofReport::usage = "makeProofReport[HoldComplete[statement], environment, options] searches the held statement and records the result."
 retryProofReport::usage = "retryProofReport[report, revision, options] searches the original statement or a revision in the report's environment."
-proofReportResult::usage = "proofReportResult[result, search] gives the search result with a status and, on failure, the diagnostic."
+proofReportResult::usage = "proofReportResult[result, search] gives the search result, with the axiom closure of a completed proof or a diagnostic on failure."
 
 Options[TypeTheoryProofReport] = {
 	"Search" -> "Determine", "DetailedTimings" -> False, "IncludeProverEvidence" -> False,
@@ -118,7 +118,16 @@ makeProofReport[HoldComplete[statement_], environmentSpecification_, options_Ass
 
 proofReportResult[result_Failure, _] := <|
 	"Status" -> "Undetermined", "Proof" -> None, "Failure" -> result,
-	"Premises" -> Lookup[Last[result], "Premises", {}], "UsedPremises" -> {}
+	"Premises" -> Lookup[Last[result], "Premises", {}], "UsedPremises" -> {},
+	"Axioms" -> None, "Constructive" -> None
 |>
-proofReportResult[result_Association, "FindProof"] := Append[result, "Status" -> "Proved"]
+proofReportResult[result_Association, "FindProof"] := With[{proof = Lookup[result, "Proof", None]},
+	If[ MatchQ[proof, _TypeTheoryProof] && proof["Goals"] === {},
+		Join[result, <|"Status" -> "Proved"|>, proofAxiomSummary[proof]],
+		proofReportResult[Failure["ProofIncomplete", <|
+			"MessageTemplate" -> "The prover did not return a finished proof.",
+			"Premises" -> Lookup[result, "Premises", {}]
+		|>], "FindProof"]
+	]
+]
 proofReportResult[result_Association, "Determine"] := result

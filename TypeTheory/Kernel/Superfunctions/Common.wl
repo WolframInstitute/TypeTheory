@@ -115,7 +115,7 @@ nameToKey::usage = "nameToKey[HoldComplete[name]] gives the string of the name n
 nameToKey[other] gives ToString[other]."
 peelLeadingDataBinders::usage = "peelLeadingDataBinders[environment, context, term] gives <|\"Context\", \"VariableIds\", \"Body\"|>, the leading binders of term that are no propositions as free variables and the body under them."
 pendingAbstraction::usage = "pendingAbstraction[context, ids, body] stands in a partial proof term for the abstraction of body over the free variables ids of context, made once the proof is finished (verifyProofInKernel)."
-proofAxiomSummary::usage = "proofAxiomSummary[proof] gives <|\"Axioms\" -> closure, \"Constructive\" -> bool|>, the axioms the proof uses and whether none of them is classical."
+proofAxiomSummary::usage = "proofAxiomSummary[proof] gives <|\"Axioms\" -> closure, \"Constructive\" -> bool|>, the axioms the proof uses and whether none is classical. Both values are None if the closure is unavailable."
 remainingBudget::usage = "remainingBudget[fallback] gives fallback seconds bounded by the time left before $superfunctionDeadline, at least 0.2.\n\
 remainingBudget[] uses a fallback of 5 seconds."
 reportProgress::usage = "reportProgress[text, fraction] sets the text and the fraction the progress display of the running superfunction shows.\n\
@@ -495,19 +495,17 @@ decidableInstanceQ[environment_, coreStatement_, universeParameters_List] := If[
 	]
 ]
 
-(* Extract axiom closure and constructivity boolean from a verified proof *)
-proofAxiomSummary[proof_TypeTheoryProof] := Module[{axioms, nonConstructive},
-	axioms = Quiet[TypeTheoryAxiomClosure[proof]];
-	If[ AssociationQ[axioms],
-		nonConstructive = {"choice", "propositionalExtensionality", "quotientSoundness", "excludedMiddle", "functionExtensionality"};
-		<|
-			"Axioms" -> axioms,
-			"Constructive" -> ! AnyTrue[Keys[axioms], Function[key, MemberQ[nonConstructive, key]]]
-		|>,
-
-		<|"Axioms" -> <||>, "Constructive" -> True|>
-	]
-]
+(* A failed query tells us nothing about the proof's dependencies. A
+   checked empty closure is an empty association. *)
+proofAxiomSummary[proof_TypeTheoryProof] := Replace[Quiet[TypeTheoryAxiomClosure[proof]], {
+	axioms_Association :> <|
+		"Axioms" -> axioms,
+		"Constructive" -> DisjointQ[Keys[axioms], {
+			"choice", "propositionalExtensionality", "quotientSoundness", "excludedMiddle", "functionExtensionality"
+		}]
+	|>,
+	_ -> <|"Axioms" -> None, "Constructive" -> None|>
+}]
 
 (* Convert a core value literal to a plain Wolfram Language value *)
 coreLiteralToValue[naturalLiteral[n_Integer]] := n

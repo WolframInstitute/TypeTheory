@@ -24,6 +24,7 @@ RelatedTutorials: [DeterminingFermatsLittleTheorem]
 
 - The report includes the typed `"Statement"`, `"Environment"`, `"Status"`, `"Search"` and `"SearchOptions"`, along with the evidence returned by the search.
 - The default uses [TypeTheoryDetermine](), whose evidence can include a proof or refutation, a counterexample, witnesses, or checked models. With `"Search" -> "FindProof"`, the report includes the premises selected and used, and a failed search includes its [Failure]() under `"Failure"`.
+- With either search, `"Axioms"` gives [TypeTheoryAxiomClosure]() of the proof. An empty association means the proof uses no axioms. `"Constructive"` is [True]() if the closure contains none of the classical principles listed by [TypeTheoryDetermine](). Both entries are [None]() when there is no proof or its closure is unavailable.
 - A retry starts a fresh search with the given budget. To add a condition on a bound variable, pass the full revised [TypeTheoryTerm](), such as the `"Statement"` from a candidate returned by [TypeTheoryAssumptions]().
 - With `"DetailedTimings" -> True`, the report includes total elapsed time and timings for completed stages, including elaboration, solver calls, replay and final checking where applicable.
 - With `"IncludeProverEvidence" -> True`, `"ProverEvidence"` lists the clausal searches in order. Each entry gives the solver's `"TimeConstraint"`, the exact TPTP input under `"Problem"` once generated, the raw `"Answer"` including any TSTP proof text, and `"Replay"`.
@@ -73,6 +74,20 @@ bezoutReport = TypeTheoryProofReport[Exists[{Typed[x, Integers], Typed[y, Intege
 <!-- => 1 -->
 
 ## Scope
+
+### Axioms Used by a Proof
+
+Ask [TypeTheoryFindProof]() to prove reflexivity. The empty association shows that
+the proof uses no axioms.
+
+```wl
+KeyTake[
+	TypeTheoryProofReport[ForAll[{Typed[n, Naturals]}, n == n], "Search" -> "FindProof", Method -> "FindEquationalProof"],
+	{"Status", "Axioms", "Constructive"}
+]
+```
+
+<!-- => <|"Status" -> "Proved", "Axioms" -> <||>, "Constructive" -> True|> -->
 
 ### Integer Witnesses
 

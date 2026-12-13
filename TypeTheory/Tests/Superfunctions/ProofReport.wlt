@@ -151,3 +151,41 @@ VerificationTest[
 	{"Proved", <|"n" -> -2|>, "Refuted", <|"n" -> -2|>, TypeTheoryEnvironment, True},
 	TestID -> "Reports-read-negative-witnesses-and-counterexamples-back-from-checked-proofs"
 ]
+
+(* A selected theorem can itself rest on axioms. The report must use
+   the proof term even when the prover lists only that theorem. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["Prelude", {
+		TypeTheoryAxiom["endomorphism", Naturals -> Naturals],
+		TypeTheoryAxiom["fixesEach", ForAll[{Typed[n, Naturals]}, "endomorphism"[n] == n]],
+		TypeTheoryTheorem["fixesTwice", ForAll[{Typed[n, Naturals]}, "endomorphism"["endomorphism"[n]] == n],
+			Function[{Typed[n, Naturals]}, "equalityTransitivity"["fixesEach"["endomorphism"[n]], "fixesEach"[n]]]]
+	}]},
+		{report = TypeTheoryProofReport[
+			ForAll[{Typed[n, Naturals]}, "endomorphism"["endomorphism"["endomorphism"["endomorphism"[n]]]] == n],
+			environment, "Search" -> "FindProof", Method -> "FindEquationalProof", "Premises" -> {"fixesTwice"}
+		]},
+		{
+			report["Status"], report["UsedPremises"], Sort[Keys[report["Axioms"]]],
+			report["Axioms"] === TypeTheoryAxiomClosure[report["Proof"]]
+		}
+	],
+	{"Proved", {"fixesTwice"}, {"endomorphism", "fixesEach"}, True},
+	TestID -> "ProofReport-shows-the-axioms-behind-a-premise-used-by-FindProof"
+]
+
+(* An unfinished proof has no closure. Do not mistake this for an
+   axiom-free proof. *)
+VerificationTest[
+	With[{
+		open = TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n == n], TypeTheoryEnvironment["Prelude"]],
+		invalid = TypeTheoryProofReport[2 + 2 == 5, "Search" -> "FindProof", "Premises" -> "invalid"]
+	},
+		{
+			Lookup[WolframInstitute`TypeTheory`PackageScope`proofAxiomSummary[open], {"Axioms", "Constructive"}],
+			Lookup[invalid, {"Status", "Axioms", "Constructive"}]
+		}
+	],
+	{{None, None}, {"Undetermined", None, None}},
+	TestID -> "Incomplete-proofs-and-unsuccessful-searches-claim-no-axiom-summary"
+]

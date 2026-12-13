@@ -139,6 +139,7 @@ Compare `Status` with `Kind`. The first records the result of `TypeTheoryProofRe
 asks the kernel to accept a theorem of the supplied proposition for `Proved` or its negation for
 `Refuted`. Only a successful check gives `Kind` equal to `"Checked"`. In the weight example
 the word `{0}` has weight 0 and length 1, so a checked refutation is the expected result.
+The `ProofAxioms` field comes from the checked proof's axiom closure. An empty list means no axioms, while a JSON null means no closure was available. For example, an integer comparison can use quotient soundness even when the functions in the statement introduced no axioms.
 The ledger keeps the requested functions, their types if supplied, the held proposition,
 the method and any reported witness or counterexample. The proof search has 30 seconds.
 The entire row has 75 seconds and 2.5 GB. The process exits unsuccessfully if any row is unchecked.
