@@ -577,7 +577,7 @@ $idiom = HoldPattern[
 	Table[_, {__}] | NestList[_, _, _] |
 	Boole[_] | (Floor | Ceiling)[product_Times /; quotientParts[productFactors[HoldComplete[product]]] =!= None] | Total[Table[_, _List]] |
 		Select[Range[__] | Divisors[_], _] | Length[Select[Range[__], _Function | _Symbol]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]] |
-		Count[Range[__], Verbatim[PatternTest][Verbatim[Blank][], _Symbol]] | CoprimeQ[_, _] |
+		Count[Range[__], Verbatim[PatternTest][Verbatim[Blank][], _Symbol | _Function]] | CoprimeQ[_, _] |
 		Total[Select[Range[__], _]] | Apply[Plus | Times, Select[Range[__], _]] | (Sum | Product)[_, {_Symbol, Select[Range[__] | Divisors[_], _]}] | (product_Times /; namedQuotientQ[HoldComplete[product]]) | Sum[If[_, 1, 0], {_Symbol, __}] |
 		Total[Range[__]] | Apply[Plus | Times | LCM | GCD, Range[__] | Table[_, _List]] |
 		Apply[Times, Prime[Range[PrimePi[_]]] | Map[Prime, Range[PrimePi[_]]]] | Times[_, Apply[Times, Map[_Function, _]]] | Union[_PowerMod] | Factor[_] | Switch[_, __] |
@@ -610,7 +610,7 @@ $idiom = HoldPattern[
 		IntegerReverse[_, _] | IntegerReverse[_, _, _] | NumberDigit[_, _, _] | PrimitiveRoot[___] | NextPrime[_, _] |
 		IntegerDigits[_, _] | IntegerDigits[_, _, _] | Divisors[_] | QuotientRemainder[_, _] | FrobeniusSolve[_, _] | PowersRepresentations[_, _, _] |
 		FromContinuedFraction[_] | FareySequence[_] | FareySequence[_, _] | NumberDecompose[_, _] |
-		Floor[Sqrt[_] | Power[_, _]] | Floor[Log[_Integer, _] | Log2[_] | Log10[_]] | Multinomial[___] | BitShiftRight[_] | (BitShiftRight | BitShiftLeft)[_, _] |
+		Floor[_Symbol | Sqrt[_] | Power[_, _]] | SameQ[Max[_Intersection], _Integer] | Floor[Log[_Integer, _] | Log2[_] | Log10[_]] | Multinomial[___] | BitShiftRight[_] | (BitShiftRight | BitShiftLeft)[_, _] |
 		IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] | MemberQ[{__Integer} | _Fold | _NestWhileList, _] | (Min | Max)[_, __] |
 		(Sum | Product | Table)[_, _List, __List] | (AllTrue | AnyTrue | NoneTrue)[_Range, Function[_]] |
 		(LessEqual | Less | GreaterEqual | Greater | Equal)[_, _, __] | Inequality[_, _, _, __] | (Sum | Product)[_, {_Symbol, _Integer, Except[_List]}] |
@@ -1467,6 +1467,24 @@ idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[variable_Sym
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[body_]]]], _] := With[{element = Unique[selectedElement]},
 	Replace[ReplaceAll[HoldComplete[body], HoldPattern[Slot[1]] -> element], HoldComplete[property_] :> HoldComplete[Sum[If[property, 1, 0], {element, bounds}]]]
 ]
+(* Test a pure predicate on each value, once. A predicate with other
+   slots or a nested binder needs its own reading. *)
+idiomRewritten[HoldComplete[Count[Range[bounds__], Verbatim[PatternTest][Verbatim[Blank][], predicate_Function]]], _] /;
+	FreeQ[HoldComplete[predicate], _SlotSequence | Slot[Except[1]] | _Module | _With | _Block] := With[
+	{element = Unique[selectedElement]},
+	Replace[heldApplication[HoldComplete[predicate], element], {
+		HoldComplete[test_] /; FreeQ[HoldComplete[test], _Function | _Slot | _SlotSequence] :>
+			HoldComplete[Sum[If[test, 1, 0], {element, bounds}]],
+		_ -> None
+	}]
+]
+
+idiomRewritten[HoldComplete[Floor[number_Symbol]], integers_List] /;
+	MemberQ[integers, HoldComplete[number]] := HoldComplete[number]
+
+idiomRewritten[HoldComplete[SameQ[Max[Intersection[first_, second_]], maximum_Integer?Positive]], _] :=
+	HoldComplete[Inactive[commonMaximum][first, second, maximum]]
+
 idiomRewritten[HoldComplete[Count[Range[bounds__], Verbatim[Condition][Verbatim[Pattern][variable_Symbol, Verbatim[Blank][]], condition_]]], _] := HoldComplete[Sum[If[condition, 1, 0], {variable, bounds}]]
 (* a predicate by its name, Length[Select[Range[n], PrimeQ]] or Count[Range[n], _?PrimeQ], called at a symbol of its
    own *)
@@ -2708,7 +2726,7 @@ domainCoveredQ[HoldComplete[Verbatim[Condition][Verbatim[Pattern][name_Symbol, V
 	HoldComplete[Subtype[Function[{Typed[u_Symbol, NonNegativeIntegers]}, GreaterEqual[u_Symbol, k_Integer]]]]] /; k >= 0 := True
 domainCoveredQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], NonNegative]],
 	HoldComplete[NonNegativeIntegers]] := True
-domainCoveredQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], Positive]],
+domainCoveredQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][] | Verbatim[Blank][Integer]], Positive]],
 	HoldComplete[Subtype[Function[{Typed[u_Symbol, NonNegativeIntegers]}, Greater[u_Symbol, 0]]]]] := True
 domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, {Verbatim[BlankSequence][] | Verbatim[BlankSequence][Integer]}]],
 	HoldComplete[Subtype[Function[{Typed[u_Symbol, {Integers}]}, Greater[Length[u_Symbol], 0]]]]] := True
@@ -2797,6 +2815,10 @@ restrictedPattern[pattern : HoldComplete[
 
 restrictedPattern[HoldComplete[Verbatim[Pattern][name_Symbol, Verbatim[Blank][]]], HoldComplete[Integers]] :=
 	ReplaceAll[HoldComplete[patternOf[name, Blank[Integer]]], patternOf -> Pattern]
+
+restrictedPattern[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, Verbatim[Blank][]], Positive]],
+	HoldComplete[Subtype[Function[{Typed[x_Symbol, NonNegativeIntegers]}, Greater[x_Symbol, 0] | GreaterEqual[x_Symbol, 1]]]]] :=
+	ReplaceAll[HoldComplete[PatternTest[patternOf[name, Blank[Integer]], Positive]], patternOf -> Pattern]
 
 restrictedPattern[pattern_, _] := pattern
 
@@ -3050,7 +3072,8 @@ valueCandidates[environment_, type_, values_List] := DeleteDuplicates[Catenate[M
 		If[type === None, Nothing, withoutHeadTypes[value]],
 		passed,
 		guardedArgumentsPassed[environment, value],
-		If[passed === value, Nothing, guardedArgumentsPassed[environment, passed]]
+		If[passed === value, Nothing, guardedArgumentsPassed[environment, passed]],
+		stepArgumentsPassed[environment, passed]
 	}]],
 	values
 ]]]
@@ -3150,9 +3173,16 @@ argumentBounds::usage = "argumentBounds[condition, arguments, bounds] adds the a
 argumentBounds[condition_, arguments_List, {natural_List, positive_List}] :=
 	{naturalUnder[condition, arguments, natural], positiveUnder[condition, arguments, positive]}
 
-(* For a positive integer m, the predecessor of its absolute value followed by
-   successor is m. The successor always inhabits the positive subtype. Use it
-   only where a guard makes the value positive and the parameter asks for it. *)
+(* A positive natural is the successor of its predecessor. Use this
+   representation only where a guard or a recursion ensures positivity. *)
+positiveNatural::usage = "positiveNatural[value] gives a known positive value with a proof of its positive subtype."
+
+positiveNatural[HoldComplete[value_]] := HoldComplete[Typed[
+	"subtype"[NaturalNumberPredecessor[value] + 1,
+		"lessEqualSuccessor"["lessEqualZero"[NaturalNumberPredecessor[value]]]],
+	Subtype[Function[{Typed[positiveValue, NonNegativeIntegers]}, positiveValue > 0]]
+]]
+
 boundedArgument::usage = "boundedArgument[argument, domain, natural, positive] passes a guarded integer at a parameter for a natural number or a positive natural number."
 
 boundedArgument[argument : HoldComplete[value_], HoldComplete[NonNegativeIntegers | Naturals], natural_List, _] /;
@@ -3160,11 +3190,7 @@ boundedArgument[argument : HoldComplete[value_], HoldComplete[NonNegativeInteger
 boundedArgument[argument : HoldComplete[value_], HoldComplete[Subtype[Function[{Typed[x_Symbol, NonNegativeIntegers]},
 	Greater[x_Symbol, 0] | GreaterEqual[x_Symbol, 1]
 ]]], _, positive_List] /; MemberQ[positive, argument] :=
-	HoldComplete[Typed[
-		"subtype"[NaturalNumberPredecessor["integerNormalPair"[value]["first"]] + 1,
-			"lessEqualSuccessor"["lessEqualZero"[NaturalNumberPredecessor["integerNormalPair"[value]["first"]]]]],
-		Subtype[Function[{Typed[positiveValue, NonNegativeIntegers]}, positiveValue > 0]]
-	]]
+	positiveNatural[HoldComplete["integerNormalPair"[value]["first"]]]
 boundedArgument[argument_, _, _, _] := argument
 
 naturalPartsPassed[_, _, arguments_List, {{}, {}}] := arguments
@@ -3181,6 +3207,47 @@ naturalPartsPassed[environment_, HoldComplete[callee_], arguments_List, {natural
 		}],
 		_ -> arguments
 	}]
+]
+
+(* A step of a recursion with n steps has 0 <= i < n. Hence i + 1 and
+   Quotient[n, i + 1] are positive. A function inside the step may bind
+   the same names again. Only use the bound when no name is shadowed. *)
+stepArgumentsPassed::usage = "stepArgumentsPassed[environment, value] passes the positive index of a range and its complementary divisor to functions requiring positive arguments."
+
+stepArgumentsPassed[environment_, value_HoldComplete] := If[
+	FreeQ[value, HoldPattern[InductiveRecursor[NonNegativeIntegers][_, _, _, _]]] ||
+		FreeQ[value, HoldPattern[callee_Symbol[___, Plus[_, 1] | Quotient[_, Plus[_, 1]], ___]] /; ! systemSymbolQ[callee]],
+	value,
+	ReplaceAll[value, DeleteDuplicates[Cases[value,
+		call : HoldPattern[InductiveRecursor[NonNegativeIntegers][motive_, start_,
+			Function[{Typed[i_Symbol, NonNegativeIntegers], Typed[accumulator_Symbol, type_]}, step_], count_]] /;
+			FreeQ[HoldComplete[count], HoldPattern[i] | HoldPattern[accumulator]] :>
+			Replace[positiveStep[environment, HoldComplete[step], HoldComplete[i], HoldComplete[count]],
+				HoldComplete[result_] :> (HoldPattern[call] :> InductiveRecursor[NonNegativeIntegers][motive, start,
+					Function[{Typed[i, NonNegativeIntegers], Typed[accumulator, type]}, result], count])],
+		{1, Infinity}
+	]]]
+]
+
+positiveStep::usage = "positiveStep[environment, body, index, count] passes positive arguments in a single recursion step."
+
+positiveStep[environment_, body_HoldComplete, index : HoldComplete[i_], HoldComplete[count_]] := With[
+	{
+		bound = Join[reboundNames[body], Cases[body, Typed[name_Symbol, _] :> HoldComplete[name], Infinity]],
+		names = Cases[HoldComplete[count], symbol_Symbol :> HoldComplete[symbol], Infinity]
+	},
+	If[ MemberQ[bound, index],
+		body,
+		With[{positive = {HoldComplete[i + 1], If[DisjointQ[bound, names], HoldComplete[Quotient[count, i + 1]], Nothing]}},
+			ReplaceAll[body, DeleteDuplicates[Cases[body,
+				call : HoldPattern[callee_Symbol[___, Plus[i, 1] | Quotient[count, Plus[i, 1]], ___]] /;
+					! systemSymbolQ[callee] && ! MemberQ[bound, HoldComplete[callee]] :>
+					Replace[subtypeArgumentsCall[environment, HoldComplete[call], {}, positive],
+						HoldComplete[result_] :> (HoldPattern[call] :> result)],
+				{1, Infinity}
+			]]]
+		]
+	]
 ]
 
 (* the value with its arguments untyped, for a type given that the heads of its patterns, as _Integer, would contradict,
@@ -3291,7 +3358,7 @@ subtypeArgumentsPassed[environment_, value : HoldComplete[Function[{binders___},
 subtypeArgumentsPassed[_, value_] := value
 
 (* the call with the elements of the subtype binders passed as the binders where the callee's parameter is of a subtype *)
-subtypeArgumentsCall[environment_, call : HoldComplete[callee_Symbol[arguments___]], subtypeSymbols_List] := Replace[
+subtypeArgumentsCall[environment_, call : HoldComplete[callee_Symbol[arguments___]], subtypeSymbols_List, positive_List : {}] := Replace[
 	Quiet[TypeTheoryType[TypeTheoryTerm[callee, environment]]],
 	{
 		TypeTheoryTerm[type_, ___] :> Replace[curriedParts[HoldComplete[type], Length[HoldComplete[arguments]]], {
@@ -3299,6 +3366,8 @@ subtypeArgumentsCall[environment_, call : HoldComplete[callee_Symbol[arguments__
 				Join[HoldComplete[callee], Join @@ MapThread[
 					Function[{argument, domain}, Replace[{argument, domain}, {
 						{HoldComplete[Part[element_Symbol, _String]], HoldComplete[_Subtype]} /; MemberQ[subtypeSymbols, HoldComplete[element]] :> HoldComplete[element],
+						{held_HoldComplete, HoldComplete[Subtype[Function[{Typed[x_Symbol, NonNegativeIntegers]}, Greater[x_Symbol, 0] | GreaterEqual[x_Symbol, 1]]]]} /;
+							MemberQ[positive, held] :> positiveNatural[held],
 						_ :> argument
 					}]],
 					{List @@ Map[HoldComplete, HoldComplete[arguments]], domains}
@@ -5750,18 +5819,20 @@ translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
 listMembership::usage = "listMembership[list, element, type, locals] reads membership of an integer or a natural number by recursion on the list."
 
 listMembership[list_, element_, type_, locals_] :=
-	Replace[{translatedCore[levelStripped[list], locals], translatedCore[levelStripped[element], locals]}, {
-		{HoldComplete[items_], HoldComplete[value_]} :> HoldComplete[
-			InductiveRecursor[List][
-				Function[{Typed[remaining, {type}]}, NonNegativeIntegers],
-				0,
-				Function[{Typed[item, type], Typed[tail, {type}], Typed[found, NonNegativeIntegers]},
-					If[value == item, 1, found]
-				],
-				items
-			] == 1
-		]
-	}]
+	membershipTerm[translatedCore[levelStripped[list], locals], translatedCore[levelStripped[element], locals], type]
+
+membershipTerm::usage = "membershipTerm[list, element, type] gives the term testing for the element in the list."
+
+membershipTerm[HoldComplete[items_], HoldComplete[value_], type_] := HoldComplete[
+	InductiveRecursor[List][
+		Function[{Typed[remaining, {type}]}, NonNegativeIntegers],
+		0,
+		Function[{Typed[item, type], Typed[tail, {type}], Typed[found, NonNegativeIntegers]},
+			If[value == item, 1, found]
+		],
+		items
+	] == 1
+]
 
 translatedCore[coreForm["CallDynamic"][head_, {list_, element_}], locals_] /;
 	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListMember]], ___]] :=
@@ -5878,6 +5949,44 @@ translatedCore[coreForm["CallDynamic"][head_, {length_}], locals_] /;
 			NaturalNumberPredecessor[n]
 		][{1}]
 	]]
+
+(* The maximum of an empty intersection is not a positive integer.
+   Starting with zero gives the right test against a positive literal
+   for both an empty intersection and one containing zero. *)
+translatedCore[coreForm["CallDynamic"][head_, arguments : {_, _, _}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[commonMaximum]], ___]] :=
+	Apply[commonMaximum, Map[Function[argument, translatedCore[levelStripped[argument], locals]], arguments]]
+
+commonMaximum::usage = "commonMaximum[first, second, maximum] tests whether maximum is the largest common member of two lists of naturals."
+
+commonMaximum[HoldComplete[items_], others_HoldComplete, HoldComplete[maximum_]] := Replace[
+	membershipTerm[others, HoldComplete[candidate], NonNegativeIntegers],
+	HoldComplete[member_] :> HoldComplete[
+		InductiveRecursor[List][
+			Function[{Typed[remaining, {NonNegativeIntegers}]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[candidate, NonNegativeIntegers], Typed[rest, {NonNegativeIntegers}], Typed[best, NonNegativeIntegers]},
+				If[best < candidate && member, candidate, best]
+			],
+			items
+		] == maximum
+	]
+]
+
+(* The predicate of a selection can arrive as held syntax instead of
+   compiler calls. Expand the same test there, inside the held term. *)
+commonMaximumTests::usage = "commonMaximumTests[held] reads the maximum of an intersection in a held predicate."
+
+commonMaximumTests[held_HoldComplete] := If[ FreeQ[held, Inactive[commonMaximum]],
+	held,
+	ReplaceAll[held, DeleteDuplicates[Cases[held,
+		call : HoldPattern[Inactive[commonMaximum][first_, second_, maximum_]] :> Replace[
+			commonMaximum[HoldComplete[first], HoldComplete[second], HoldComplete[maximum]],
+			HoldComplete[result_] :> (HoldPattern[call] :> result)
+		],
+		{1, Infinity}
+	]]]
+]
 
 (* Unitize replaces each nonzero integer by 1. Its total is the number of such entries, read
    by recursion on the list. This also infers the argument of a helper f[v_] := Total[Unitize[v]]. *)
@@ -6129,7 +6238,7 @@ termOfBody[held_HoldComplete, localHeads_List : {}] := (
 				DeleteDuplicates[Cases[held, Inactive[name_String] :> HoldComplete[name], {0, Infinity}]]
 			]
 		];
-		ReplaceAll[quantified, {readPart[part_] :> part, Inactive[name_String] :> name}]
+		commonMaximumTests[ReplaceAll[quantified, {readPart[part_] :> part, Inactive[name_String] :> name}]]
 	]
 )
 

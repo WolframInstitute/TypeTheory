@@ -978,6 +978,39 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+A divisor $d$ of $n$ is unitary when $d$ and $n/d$ are coprime. A biunitary divisor is one for which 1 is the only common unitary divisor of $d$ and $n/d$.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+unitaryFactors[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
+biunitaryFactors[n_Integer?Positive] := Select[Divisors[n],
+    Max[Intersection[unitaryFactors[#], unitaryFactors[n/#]]] === 1 &];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[biunitaryFactors]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Both arguments of `unitaryFactors` are positive at each selected divisor. At $n=12$, the divisors 2 and 6 are excluded because they share the unitary divisor 2.
+
+```wl
+NormalForm[TypeTheoryTerm[biunitaryFactors[12]]]
+```
+
+<!-- => {1, 3, 4, 12} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
 Can distinct proper divisors of a positive integer sum to the integer itself? At 4 the only proper divisors are 1 and 2. At 12 one can use $2+4+6$.
 
 ```wl

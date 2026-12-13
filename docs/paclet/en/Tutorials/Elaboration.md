@@ -954,6 +954,22 @@ SetTypeTheoryEnvironment["Integers"]
 
 <!-- => TypeTheoryEnvironment summary box -->
 
+A pure test in [Count]() contributes 1 when it succeeds and 0 otherwise. Its argument runs through the range. Here the type restricts a positive number to a positive integer, so [Floor]() leaves it unchanged.
+
+```wl
+countEven[x_?Positive] := Count[Range[Floor[x]], _?(EvenQ[#] &)];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[countEven,
+    "Type" -> Subtype[Typed[u, Naturals] |-> u > 0] -> Naturals]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+NormalForm[TypeTheoryTerm[countEven[10]]]
+```
+
+<!-- => 5 -->
+
 A [Do]() loop that accumulates a local of [Module]() is the [Fold]() it computes, its update `s += k^2` the function $(s, k) \mapsto s + k^2$. The sum of the squares of $1, \ldots, 4$ is 30:
 
 ```wl
@@ -1345,6 +1361,8 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | A type error | a failure of compilation, or a refused argument | a [Failure]() of elaboration; the kernel accepts nothing it has not checked |
 | What runs | machine code | reduction in the kernel, or the Wolfram Language for an axiom with an `"Implementation"` |
 | Prime powers | [MapThread]() pairs the primes with products from [FoldList]() | a [Fold]() tests each prime against the product of the preceding prime powers |
+| Counting matches | [Count]() tests each integer in a range against a pure predicate | the sum has a term of 1 for a match and 0 otherwise |
+| Divisor pairs | [Select]() tests a divisor and its complementary divisor | both are positive. The largest common member of two lists of naturals can be compared to a positive literal even when their intersection is empty |
 | Common divisors | [Divisors]() lists the divisors of the greatest common divisor | with one argument positive, a sum or product keeps the divisors of that argument which divide the other |
 | Factored polynomials | [Factor]() changes the form of a polynomial | on integer arguments its value is unchanged. An explicit type can rule out excluded heads |
 | Newton iteration | [NestWhile]() compares consecutive exact values | [IntegerPart]() of the iteration for the positive square root uses the integer square root when the change is less than one |

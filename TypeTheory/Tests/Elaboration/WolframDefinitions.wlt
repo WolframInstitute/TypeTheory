@@ -3636,3 +3636,62 @@ VerificationTest[
 	True,
 	TestID -> "The-sum-of-absolute-values-uses-the-integer-meaning-on-an-integer-vector"
 ]
+
+(* A positive argument without an integer pattern can be restricted
+   explicitly. Count applies its test to each element of the range. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{count, residues, base = TypeTheoryEnvironment["NumberTheory"]},
+			count[x_?Positive] := Count[Range[Floor[x]], _?(EvenQ[#] &)];
+			residues[n_Integer?NonNegative] := Count[Range[n], _?(Mod[#, 3] == 1 &)];
+			With[{declarations = Join[
+				TypeTheoryFormalize[count, base, "Type" -> Subtype[Typed[x, Naturals] |-> x > 0] -> Naturals],
+				TypeTheoryFormalize[residues, base]
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[count[0], read]]] &&
+					TypeTheoryProof[
+						count[1] == 0 && count[10] == 5 && residues[0] == 0 && residues[10] == 4,
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Counting-matches-of-a-pure-test-in-a-range-respects-the-specified-domain"
+]
+
+(* Both factors of a positive integer are positive. This matters when
+   the selection calls a function whose parameter is a subtype. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{unitary, common, twice, unsafe, zero, base = TypeTheoryEnvironment["NumberTheory"]},
+			unitary[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
+			common[n_Integer?Positive] := Max[Intersection[unitary[n], unitary[8]]] === 1;
+			twice[n_Integer?Positive] := Select[Divisors[n], Max[Intersection[unitary[#], unitary[n/#]]] === 1 &];
+			unsafe[n_Integer?Positive] := Select[Range[n + 1], Length[unitary[Quotient[n, #]]] == 1 &];
+			zero[n_Integer?Positive] := Max[Intersection[unitary[n], unitary[8]]] === 0;
+			With[{declarations = TypeTheoryFormalize[twice, base]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[unsafe, base], {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[zero, base], {__TypeTheoryDefinition}] &&
+				With[{withFactors = TypeTheoryEnvironment[base, declarations]},
+					{next = TypeTheoryFormalize[common, withFactors]},
+					MatchQ[next, {_TypeTheoryDefinition}] &&
+					With[{read = TypeTheoryEnvironment[withFactors, next]},
+						TypeTheoryProof[common[6] && ! common[8], read, {"Decide"}]["Goals"] === {} &&
+						AllTrue[{1, 2, 4, 6, 12, 16}, Function[n, With[{expected = twice[n]},
+							DefinitionallyEqualQ[TypeTheoryTerm[twice[n], read], TypeTheoryTerm[expected, read]]
+						]]]
+					]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "The-two-divisors-in-a-selection-reach-a-positive-parameter-only-at-a-valid-index"
+]
