@@ -7,7 +7,7 @@ commits and releases that build one feature are one line.
 
 ## 2026-W50 (December 7 to 13), in progress
 
-Versions 0.86.0 to 0.88.0, 0.91.0 and 0.92.0.
+Versions 0.86.0 to 0.88.0, 0.91.0, 0.92.0 and 0.92.1.
 
 ### Added
 
@@ -34,7 +34,7 @@ Versions 0.86.0 to 0.88.0, 0.91.0 and 0.92.0.
 
 ### Fixed
 
-- **Literals in subtype arguments and theorem statements.** A list of integer literals takes its element type from an expected subtype of lists, with the predicate checked by computation. A theorem declaration now handles natural literals passed to integer or subtype parameters as the proof does, including in an application with every argument supplied.
+- **Literals in subtype arguments and theorem statements (0.92.1).** A list of integer literals takes its element type from an expected subtype of lists, with the predicate checked by computation. A theorem declaration now handles natural literals passed to integer or subtype parameters as the proof does, including in an application with every argument supplied.
 - **The formalizer keeps empty lists and zero-argument calls held (0.92.0).** Definitions containing `{}`, an empty list of locals or a call such as `one[]` reach the compiler with their original structure.
 - **A condition on the whole left side of a rule tests the bound arguments (0.92.0).** With `"Meaning" -> "Rules"`, `TypeTheoryFormalize` reads the same match for a guard on the call or on the right side, including a call inside `HoldPattern`.
 - **Instance searches evaluate nested calls and count examples that meet the hypotheses (0.92.0).** `TypeTheoryDetermine` and `TypeTheoryAssumptions` test a predicate on the computed value of its argument, including integer arguments of number theory functions. They skip unevaluated calls and count only instances satisfying all the premises. `TypeTheoryDetermine` stops after the first checked refutation. `TypeTheoryConsequences` can also find a numerical counterexample and prove the assumptions inconsistent.
