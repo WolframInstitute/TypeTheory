@@ -308,16 +308,19 @@ VerificationTest[
 			repeated[n_, k_] := 7;
 			With[{declarations = Join[
 				TypeTheoryFormalize[signed, environment, "Type" -> Integers -> Integers],
-				TypeTheoryFormalize[exception, environment, "Type" -> Integers -> Integers]
+				TypeTheoryFormalize[exception, environment, "Type" -> Integers -> Integers],
+				TypeTheoryFormalize[guarded, environment, "Type" -> Integers -> Integers]
 			]},
-				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
-					MatchQ[TypeTheoryFormalize[guarded, environment, "Type" -> Integers -> Integers], {___, _TypeTheoryAxiom}] &&
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition, _TypeTheoryDefinition}] &&
 					MatchQ[TypeTheoryFormalize[repeated, environment, "Type" -> Integers -> Integers -> Integers], {___, _TypeTheoryAxiom}] &&
 					With[{read = TypeTheoryEnvironment[environment, declarations]},
 						AllTrue[{
 							TypeTheoryTerm[Decide[signed[-4] == -2], read],
 							TypeTheoryTerm[Decide[exception[0] == 19], read],
-							TypeTheoryTerm[Decide[exception[2] == 3], read]
+							TypeTheoryTerm[Decide[exception[2] == 3], read],
+							TypeTheoryTerm[Decide[guarded[-4] == 2], read],
+							TypeTheoryTerm[Decide[guarded[0] == 2], read],
+							TypeTheoryTerm[Decide[guarded[3] == 4], read]
 						}, Function[term, First[NormalForm[term]] === "true"]]
 					]
 			]
