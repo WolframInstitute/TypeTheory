@@ -7,10 +7,12 @@ commits and releases that build one feature are one line.
 
 ## 2026-W50 (December 7 to 13), in progress
 
-Versions 0.86.0 to 0.88.0, 0.91.0, 0.92.0 and 0.92.1.
+Versions 0.86.0 to 0.88.0, 0.91.0, 0.92.0, 0.92.1 and 0.93.0.
 
 ### Added
 
+- **`Abs` and `Sign` of natural numbers, integers and rationals (0.93.0).** `"NumberTheory"` defines both by their Wolfram Language names, the sign of a rational as an integer, and `TypeTheoryFormalize` reads `Abs` in a definition as a case on the sign of its argument.
+- **`Decide` settles equality of lists and conditional propositions (0.93.0).** The prelude and every environment built on it decide `l1 == l2` for lists whose entries have decidable equality, entry by entry, and `If[c, p, q]` from decisions of both branches, so `DecideAt` can settle a conditional on a variable before it is instantiated.
 - **`TypeTheoryProofReport` records a search and retries it (0.92.0).** Keep the statement, environment and options, then try a revised statement in the same environment. Optional timings and prover evidence distinguish an external answer from a proof checked by the kernel.
 - **`TypeTheoryFormalize` reads predicates that specify an integer domain (0.92.0).** A named test such as `radixQ[b_] := IntegerQ[b] && b >= 2` or a pure test on an integer pattern can supply a lower bound. The reading uses the bound for digit sums in a variable base and the positivity required by prime factor counts.
 - **`"NumberTheory"` covers the rest of Wolfram's computable integer and rational number theory (0.92.0).** `DigitSum` in its three forms, the first or the last *k* digits included, `NumberExpand` of integers and of rationals by place values and `NumberCompose`, `BitFlip`, `FactorialPower` with and without a step, of negative counts and rational arguments, `Hyperfactorial` with Wolfram's rule at negative integers, `Multinomial` of any number of natural or integer counts, `PerfectNumberQ`, decided, `FiniteAbelianGroupCount`, `Convergents` of a rational, of its first *n* terms or of a list of terms, and `NumeratorDenominator`: each Wolfram's at natural, integer and rational arguments where Wolfram's is a number, and each internal meaning shows as the Wolfram function it is a meaning of.
@@ -34,6 +36,7 @@ Versions 0.86.0 to 0.88.0, 0.91.0, 0.92.0 and 0.92.1.
 
 ### Fixed
 
+- **Instance search gives up at once on a goal whose class arguments are all unknown (0.93.0).** A search for an instance such as a decision of a proposition not yet known tried every instance to the depth limit, and the axiom closure of some finished proofs ran for half an hour; such a goal now has no instance.
 - **Literals in subtype arguments and theorem statements (0.92.1).** A list of integer literals takes its element type from an expected subtype of lists, with the predicate checked by computation. A theorem declaration now handles natural literals passed to integer or subtype parameters as the proof does, including in an application with every argument supplied.
 - **The formalizer keeps empty lists and zero-argument calls held (0.92.0).** Definitions containing `{}`, an empty list of locals or a call such as `one[]` reach the compiler with their original structure.
 - **A condition on the whole left side of a rule tests the bound arguments (0.92.0).** With `"Meaning" -> "Rules"`, `TypeTheoryFormalize` reads the same match for a guard on the call or on the right side, including a call inside `HoldPattern`.
