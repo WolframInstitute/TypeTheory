@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/RulesAndComputation
 Keywords: [rules, computation, axiom, rewrite rule, definitional equality, Prop, proof irrelevance, quotient, Martin-Löf, calculus of inductive constructions]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [TypeTheoryIntroduction, Paradoxes, HomotopyTypeTheory, ThePrelude]
+RelatedTutorials: [TypeTheoryIntroduction, Paradoxes, HomotopyTypeTheory, ThePrelude, Quantities, CompilerCorrectness, LogicsInsideTypeTheory]
 ---
 
 A type theory has two parts. Its rules say what the kernel allows and what it computes; its declarations say what an environment assumes. [TypeTheoryRules]() holds the rules as a value, and every [TypeTheoryEnvironment]() carries the rules it was started with. This tutorial shows how each kind of constant computes, what the rules change, and how a [TypeTheoryRewriteRule]() makes an axiom compute, as the lift of a quotient does and as paths do in homotopy type theory.
@@ -383,6 +383,24 @@ TypeTheoryTranslate[TypeTheoryEnvironment["HomotopyTypeTheory"], TypeTheoryRules
 ```
 
 <!-- => Success["Translated", ...] -->
+
+## What the Rules Leave Out
+
+There are two ways a proof engine can cover a logical or type-theoretic framework. It covers a framework natively when the kernel's own judgments enforce its rules and perform its computation directly, as this kernel does for inductive types, quotients, cubical paths and quantities. It covers a framework by encoding when the framework is built as a theory inside an environment, either by declaring axioms (as <code>[TypeTheoryEnvironment]()["ZFC"]</code> does in [Zermelo-Fraenkel Set Theory](tutorial/ZermeloFraenkelSetTheory)) or by defining inductive types for the object language's formulas and derivations.
+
+One limit applies to every choice of rules. The calculus of inductive constructions with its universe hierarchy has a fixed proof-theoretic strength, so its own consistency and principles beyond that strength cannot be proved inside it without extra axioms. Whenever a theorem relies on such an axiom, [TypeTheoryAxiomClosure]() lists it explicitly.
+
+The table below lists features that [TypeTheoryRules]() does not provide natively, together with what an encoding gives up compared with rules that had the feature built in:
+
+| Feature | What the kernel lacks | What an encoding gives up |
+| --- | --- | --- |
+| Coinductive types | Greatest fixed points and guarded corecursion ([Infinite Objects](tutorial/InfiniteObjects)) | Streams and infinite trees must be encoded as functions of naturals or coalgebras; bisimilarity requires an explicit proof instead of coinductive computation |
+| Induction-recursion and induction-induction | Simultaneous declaration of a type and a decoding function, or mutually dependent inductive types | Only standard mutual and nested inductive types are native; codes and their interpretations must be staged in separate declarations or encoded with indices |
+| Cumulative universes | Automatic lifting of a type from $\mathrm{Type}\,u$ into $\mathrm{Type}\,(u + 1)$ (see [TypeUniverse]()) | A type in one universe does not inhabit a higher universe by subsumption; the reader must insert explicit lifting wrappers or universe-polymorphic definitions |
+| Equality reflection | Turning any proved equation $a = b$ into a definitional equality | The theorems of extensional type theory carry over through function extensionality and proof irrelevance, but its definitional equalities do not, so terms must transport along equality proofs explicitly |
+| Modal and directed type theories | Native modal type formers $\Box A$ or asymmetric directed hom-types ([Logics Inside Type Theory](tutorial/LogicsInsideTypeTheory)) | Modalities can be studied as an object logic of formulas, models and derivations, but $\Box A$ is data rather than a type former whose terms compute |
+| Full linear logic | Linear binders that must be used exactly once, with linear connectives and exponentials | [Erased and Affine Variables](tutorial/Quantities) provides only the quantities $0$, $1$ (at most once) and $\infty$, so affine variables may still be dropped without being consumed |
+| Binders as functions | Higher-order abstract syntax with negative constructor fields such as $(T \to T) \to T$ ([A Compiler and Its Proof](tutorial/CompilerCorrectness)) | Strict positivity forbids negative self-reference, so object-language binders must be encoded explicitly (for example with de Bruijn indices), and the reader must define and prove shifting and substitution |
 
 ## Summary
 
