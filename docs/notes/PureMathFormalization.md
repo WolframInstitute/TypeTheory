@@ -25,11 +25,16 @@ For each target `f`, the runner calls `TypeTheoryFormalize[f, base]` with the de
 It counts a definition only if the target itself is a `TypeTheoryDefinition` and the kernel accepts the
 whole list of declarations over `base`. A successful reading of a helper alone earns no credit. The
 `AuxiliaryAxioms` count includes every axiom in the list. Zero means no new axioms beyond those of the
-base. A definition can still cover a restricted domain or just one arity. Agreement with the running
+base. `AxiomDetails` gives the names of those axioms and the diagnostic for each helper that did not
+translate. A definition can still cover a restricted domain or just one arity. Agreement with the running
 Wolfram Language function and proofs of mathematical properties require separate checks.
 
 An `Axiom` row records an opaque implementation and why the body could not be read. A `Failure` means the
-reader did not produce even that fallback. Names with no DownValues have their own category. Each attempt
+reader did not produce even that fallback. When a failure reports several possible argument counts,
+`FixedArities` gives the counts that the `"Arity"` option can select. A count selects clauses, and
+checking a definition at that count is a separate measurement. Names with no DownValues have their own
+category. For those names the ledger counts OwnValues, SubValues and UpValues separately. A symbol can, for example, have property
+accessors of the form `object[x][property]` without having a definition for `object[x]`. Each attempt
 has 30 seconds and 2.5 GB. The runner records time and memory limits separately and exits unsuccessfully
 on rejected definitions, missing targets or unrecognized results. It closes the file after every name.
 
@@ -42,11 +47,100 @@ wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath rewr
 ```
 
 In this mode `TypeTheoryFormalize` itself checks the declarations in the kernel. A `RuleDefinition` is the
-named function `"DownValues[f]"` from an expression to an optional expression. It implements one rewrite
-by the first matching rule. The right side is quoted. A rule can check even when its right side uses a
+named function `"DownValues[f]"` from an expression to an optional expression. If only property calls
+such as `SphericalPolygon[points]["Vertices"]` have rules, the function is named `"SubValues[f]"`.
+`RuleSource` identifies the table and `Rules` gives its length. With both tables present, the reading
+uses `DownValues`. The function performs one rewrite by the first matching rule. The right side is quoted. A rule can check even when its right side uses a
 function with no mathematical reading in the environment. The `EvaluatorTests` flag records whether the
 term mentions `ExpressionEvaluate`, as it can for a condition or pattern test. Report these results
 independently of mathematical definitions and of checked proofs.
+
+### Comparing argument counts
+
+For a symbol with several forms, choose the argument counts to read independently. For example, save
+the following as `counts.json`.
+
+```json
+{
+  "WolframInstitute`PureMath`DigitalRoot": [1, 2],
+  "WolframInstitute`PureMath`HarshadNumberQ": [1, 2]
+}
+```
+
+```sh
+wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath forms.jsonl counts.json --arities
+```
+
+The runner passes each count to `"Arity"` in a fresh reading of the same symbol. The ledger contains one
+row per name and count. A fixed form can check even when the automatic reading cannot choose a type.
+Keep the count of accepted forms separate from the count of public symbols. Use the same input file
+on both sides of a comparison.
+
+### Checking concrete calls
+
+A reading can type-check and still disagree with the running function. The `--examples` mode takes a
+JSON object whose keys are fully qualified public names and whose values are lists of argument tuples.
+Each argument is an integer or a list of integers. For example, save the following as `examples.json`.
+
+```json
+{
+  "WolframInstitute`PureMath`CongruentQ": [[-5, 1, 3], [2, 3, 2]],
+  "WolframInstitute`PureMath`LahNumber": [[5, 2]],
+  "WolframInstitute`PureMath`MotzkinNumber": [[4]]
+}
+```
+
+```sh
+wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath proofs.jsonl examples.json --examples
+```
+
+Only this mode calls the selected functions. Choose examples suitable for direct evaluation. Each row
+starts from the original base and asks for the arity of that call. A definition with an auxiliary axiom
+is skipped. The script runs the function, then tries to prove the predicate or its negation, or equality
+with the computed integer, rational or list of integers. A `Checked` row requires a closed proof accepted
+as a new theorem by the kernel. A proof failure can also mean the argument is outside the formalized
+domain, or that the selected tactic did not decide the goal. The process exits unsuccessfully if any
+example is unchecked. Each row has 30 seconds and 2.5 GB including reading, evaluation and proof checking.
+
+A proof in this ledger covers one concrete call. Establishing agreement on every input would require
+a separate argument. An explicit arity can succeed where the automatic reading cannot, so
+these rows do not change the export census.
+
+### Sharing helpers in a statement
+
+For a statement about several functions, extend one environment in sequence. Reading each from the
+original base can declare the same helper twice. For example, `AbundantQ` and `DeficientQ` both call
+`AliquotSum`. Run the following in a fresh kernel after loading the two local paclets.
+
+```wl
+base = TypeTheoryEnvironment["NumberTheory"];
+extend::usage = "extend[environment, function] extends the environment when all the declarations are definitions."
+extend[environment_TypeTheoryEnvironment, function_Symbol] := With[
+	{declarations = TypeTheoryFormalize[function, environment]},
+	If[MatchQ[declarations, {__TypeTheoryDefinition}],
+		TypeTheoryEnvironment[environment, declarations],
+		Failure["Reading", <|"Function" -> HoldComplete[function], "Declarations" -> declarations|>]
+	]
+]
+extend[failure_Failure, _] := failure
+numbers = Fold[extend, base, {AbundantQ, DeficientQ}];
+```
+
+Here the second reading can use `AliquotSum` from the first. The example deliberately stops on any
+new axiom. Its diagnostic includes the original declarations and their annotations. On success a
+single statement can use both functions.
+
+```wl
+result = TypeTheoryDetermine[
+	ForAll[{Typed[n, Subtype[Function[{Typed[u, Naturals]}, u > 0]]]}, AbundantQ[n] || DeficientQ[n]],
+	numbers, TimeConstraint -> 30
+];
+KeyTake[result, {"Status", "Counterexample"}]
+```
+
+A positive integer need not be abundant or deficient. The proper divisors of 6 sum to 6. Check a
+reported refutation by extending `numbers` with `TypeTheoryTheorem["refutation", result["Proof"]]`.
+The per-symbol census always starts afresh so that its result is independent of export order.
 
 ## Baseline on 2026-12-12
 
@@ -76,3 +170,20 @@ No attempt hit either limit. The largest group of opaque axioms was pattern matc
 reader could not assign a single arity, and for 585 it found no compiler definition for the target even
 though the symbol has DownValues. These are first diagnostics. Resolving a pattern can reveal another
 obstacle in the body, so measure each change again on the same names.
+
+## Comparison with the 0.92.0 kernel
+
+The same 4,189 public names and limits were measured with 924 constants in the base. This run used
+a development checkout before the version bump. Its kernel and tests are identical to the ones in
+`v0.92.0` (`6fb913e7`). The earlier baseline's kernel and tests match `v0.91.0` (`b6d9feb0`).
+
+| Scope | Public | Checked definitions | Of these, no added axioms | Opaque axioms | Failures | No DownValues |
+|---|---:|---:|---:|---:|---:|---:|
+| Number theory | 554 | 34 | 29 | 373 | 113 | 34 |
+| All fields | 4,189 | 93 | 42 | 2,748 | 1,151 | 197 |
+
+All 74 previous definitions still checked. Of the 19 additional definitions, three needed no new
+axioms. The number of auxiliary axioms increased for one retained definition,
+`CompositionAlgebraDerivations`, from two to three. A helper can become a definition whose own
+dependencies include several opaque functions. This is why the comparison tracks auxiliary axioms
+as well as the target's classification. Neither run hit a time or memory limit.
