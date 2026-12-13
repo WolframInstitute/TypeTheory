@@ -248,3 +248,31 @@ VerificationTest[
 	{{{}, 10, 5}, {{}, 10, 5}, {{}, 9, 10}, {{}, 11, 10}},
 	TestID -> "Named-integer-types-remain-signed-and-divisor-searches-skip-undefined-inputs"
 ]
+
+(* Even two samples per variable would give 4096 tuples here. A small
+   request still reaches each variable and stops at the requested count. *)
+VerificationTest[
+	With[{
+		numbers = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[a, Naturals], Typed[b, Naturals], Typed[c, Naturals], Typed[d, Naturals],
+				Typed[e, Naturals], Typed[f, Naturals], Typed[g, Naturals], Typed[h, Naturals],
+				Typed[i, Naturals], Typed[j, Naturals], Typed[k, Naturals], Typed[l, Naturals]},
+				a + b + c + d + e + f + g + h + i + j + k + l <= 1], congruences
+		],
+		mixed = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[items, {Integers}], Typed[a, Naturals], Typed[b, Naturals], Typed[c, Naturals],
+				Typed[d, Naturals], Typed[e, Naturals], Typed[f, Naturals], Typed[g, Naturals]},
+				Length[items] + a + b + c + d + e + f + g <= 1], congruences
+		]
+	},
+		With[{sample = WolframInstitute`TypeTheory`PackageScope`instanceSearch},
+			{
+				Lookup[sample[congruences, numbers["CoreStatement"], 13, 5], {"Counterexamples", "Checked", "Bound"}],
+				Lookup[sample[congruences, mixed["CoreStatement"], 9, 5], {"Counterexamples", "Checked", "Bound", "MaximumLength"}],
+				Lookup[sample[congruences, mixed["CoreStatement"], 1, 5], {"Checked", "MaximumLength"}]
+			}
+		]
+	],
+	{{{}, 13, 1}, {{}, 9, 1, 1}, {1, 0}},
+	TestID -> "Many-binders-do-not-expand-the-product-beyond-the-instance-budget"
+]

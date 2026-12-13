@@ -707,3 +707,31 @@ VerificationTest[
 	{"Proved", True},
 	TestID -> "Determine-proves-a-group's-right-identity-by-a-first-order-prover's-completion"
 ]
+
+(* A list and eleven natural numbers have more binary tuples than the
+   search budget. The first list of length one suffices in both directions. *)
+VerificationTest[
+	With[{
+		witness = TypeTheoryProofReport[
+			Exists[{Typed[items, {Integers}], Typed[a, Naturals], Typed[b, Naturals], Typed[c, Naturals],
+				Typed[d, Naturals], Typed[e, Naturals], Typed[f, Naturals], Typed[g, Naturals],
+				Typed[h, Naturals], Typed[i, Naturals], Typed[j, Naturals], Typed[k, Naturals]},
+				Length[items] > a + b + c + d + e + f + g + h + i + j + k],
+			integers, ProgressReporting -> False, TimeConstraint -> 30
+		],
+		negative = TypeTheoryDetermine[
+			ForAll[{Typed[items, {Integers}], Typed[a, Naturals], Typed[b, Naturals], Typed[c, Naturals],
+				Typed[d, Naturals], Typed[e, Naturals], Typed[f, Naturals], Typed[g, Naturals],
+				Typed[h, Naturals], Typed[i, Naturals], Typed[j, Naturals], Typed[k, Naturals]},
+				Length[items] <= a + b + c + d + e + f + g + h + i + j + k],
+			integers, ProgressReporting -> False, TimeConstraint -> 30
+		]
+	},
+		{
+			{witness["Status"], witness["Method"], Lookup[witness["Witness"], "items"], theoremAcceptedQ[integers, witness["Proof"]]},
+			{negative["Status"], negative["Method"], Lookup[negative["Counterexample"], "items"], theoremAcceptedQ[integers, negative["Proof"]]}
+		}
+	],
+	{{"Proved", "InstanceSearch", {0}, True}, {"Refuted", "InstanceSearch", {0}, True}},
+	TestID -> "Many-numeric-binders-admit-checked-list-witnesses-and-counterexamples"
+]

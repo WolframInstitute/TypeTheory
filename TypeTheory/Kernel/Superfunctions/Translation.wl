@@ -441,7 +441,7 @@ instanceSearch[environment_, variableContext_Association, ids_List, statement_, 
 	context = Association[KeyValueMap[Function[{id, entry}, id -> If[KeyExistsQ[subtypes, id], Append[entry, "Type" -> subtypes[id]["Base"]], entry]], variableContext]];
 	domains = Map[Function[id, instanceDomain[environment, context, context[id]["Type"]]], ids];
 	variables = Table[Subscript[\[FormalX], k], {k, Length[ids]}];
-	{body, guards} = If[ ids === {} || Length[ids] > 4 || ! AllTrue[domains, MatchQ[NonNegativeIntegers | Integers | {NonNegativeIntegers | Integers}]],
+	{body, guards} = If[ ids === {} || ! AllTrue[domains, MatchQ[NonNegativeIntegers | Integers | {NonNegativeIntegers | Integers}]],
 		{$Failed, {}},
 		Block[{$namedCalls = True}, With[{variableMap = AssociationThread[ids, variables]},
 			{
@@ -608,31 +608,48 @@ instanceValueQ[True | False | _Integer | _Rational | _String] := True
 instanceValueQ[values_List] := AllTrue[values, instanceValueQ]
 instanceValueQ[_] := False
 
-(* about count tuples of values, the smallest first: the natural numbers from 0, the integers 0, 1, -1, 2, -2, ... *)
-instanceTuples[domains_List, count_Integer] := With[{size = Max[2, Floor[count^(1 / Length[domains])]]},
-	SortBy[
-		Tuples[Map[Function[domain, Take[If[domain === Integers, Prepend[Riffle[Range[size], -Range[size]], 0], Range[0, size]], UpTo[size]]], domains]],
-		{Max[Abs[#]] &, Total[Abs[#]] &, Count[#, _?Negative] &}
-	]
+(* Even two values per variable give 2^k tuples for k variables. When this
+   exceeds the sample count, enumerate only the first requested subsets of
+   positions to change. These start with the empty subset, then singletons.
+   The first two values are 0 and 1 for a number, {} and {0} for a list. *)
+instanceTuples[domains_List, count_Integer] := Which[
+	count <= 0, {},
+	domains === {}, {{}},
+	Length[domains] >= IntegerLength[count, 2], sparseInstances[domains, count],
+	True, instanceProduct[domains, Floor[count^(1 / Length[domains])]]
+]
+
+sparseInstances::usage = "sparseInstances[domains, count] varies the fewest arguments first, without forming the whole product of their first two values."
+
+sparseInstances[domains_List, count_Integer] := With[
+	{
+		first = Map[Function[domain, If[ListQ[domain], {}, 0]], domains],
+		changes = MapIndexed[Function[{domain, index}, First[index] -> If[ListQ[domain], {0}, 1]], domains]
+	},
+	Map[Function[parts, ReplacePart[first, parts]], Subsets[changes, All, count]]
+]
+
+(* In the complete product, use at most size values per variable. *)
+instanceProduct::usage = "instanceProduct[domains, size] gives the product of the samples of each domain, smallest tuples first."
+
+instanceProduct[domains_List, size_Integer] := SortBy[
+	Tuples[Map[Function[domain, Take[If[domain === Integers, Prepend[Riffle[Range[size], -Range[size]], 0], Range[0, size]], UpTo[size]]], domains]],
+	{Max[Abs[#]] &, Total[Abs[#]] &, Count[#, _?Negative] &}
 ]
 
 (* A single list binder. Try short lists first, including the empty list and negative integer
    entries. The fixed length limit keeps the number of tuples independent of large input bounds. *)
-instanceTuples[{{domain : NonNegativeIntegers | Integers}}, count_Integer] := With[
+instanceTuples[{{domain : NonNegativeIntegers | Integers}}, count_Integer?Positive] := With[
 	{alphabet = If[domain === Integers, {0, 1, -1, 2, -2}, {0, 1, 2, 3}]},
 	Map[List, Take[Catenate[Table[Tuples[alphabet, size], {size, 0, 4}]], UpTo[count]]]
 ]
 
-(* Bound each variable before forming the product of the samples. For a list,
-   both its length and its entries contribute to the order of the tuples. *)
-instanceTuples[domains_List, count_Integer] /; Length[domains] > 1 && AnyTrue[domains, ListQ] := With[
-	{size = Max[2, Floor[count^(1 / Length[domains])]]},
-	SortBy[
-		Tuples[Map[Function[domain, Map[First, instanceTuples[{domain}, size]]], domains]],
-		Function[tuple, With[{entries = Flatten[tuple], lengths = Cases[tuple, list_List :> Length[list]]},
-			{Max[0, Abs[entries], lengths], Total[Abs[entries]] + Total[lengths], Count[entries, _?Negative]}
-		]]
-	]
+(* Both the length and the entries of a list contribute to the order of the tuples. *)
+instanceProduct[domains_List, size_Integer] /; AnyTrue[domains, ListQ] := SortBy[
+	Tuples[Map[Function[domain, Map[First, instanceTuples[{domain}, size]]], domains]],
+	Function[tuple, With[{entries = Flatten[tuple], lengths = Cases[tuple, list_List :> Length[list]]},
+		{Max[0, Abs[entries], lengths], Total[Abs[entries]] + Total[lengths], Count[entries, _?Negative]}
+	]]
 ]
 
 (* the core literal of a value in its domain *)
