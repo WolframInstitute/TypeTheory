@@ -601,6 +601,21 @@ TypeTheoryProof[containsEntry[-2, {1, -2}] && ! containsEntry[2, {1, -2}] && ! c
 
 <!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
 
+Count each integer at its last occurrence. The count equals the length of the list exactly when [DuplicateFreeQ]() holds. For a positive modulus, the same count applied to the remainders gives the number of distinct residue classes. For example, $-1$ and $2$ represent the same class modulo 3. Modulo 4 they represent two different classes, even if $-1$ occurs twice.
+
+```wl
+classCount[v : {___Integer}, m_Integer?Positive] := Length[Union[Mod[v, m]]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[classCount]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+TypeTheoryProof[classCount[{-1, 2}, 3] == 1 && classCount[{-1, 2, -1}, 4] == 2, {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
+
 The sum of squared differences remembers the preceding entry. The first entry contributes nothing. This gives zero both for a singleton and for an empty list.
 
 ```wl
@@ -1407,6 +1422,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Explicit domain | a blank such as `k_` accepts any argument | a supplied type can restrict `k` to the natural numbers before reading the body. The first clause alone suffices when it accepts the whole chosen domain without a guard |
 | Lists of integers | `{___Integer}` matches a list of zero or more integers | the argument has type `{Integers}`. The [Total]() of its [Unitize]() is a recursion on that list |
 | Vectors | [VectorQ]() can test each entry | a specified nonempty list of integers suffices when the entry test accepts every integer |
+| Distinct entries | [DuplicateFreeQ]() can guard a named list of integers | recursion counts the entries absent from the tail. After [Mod]() by a positive integer the count gives the number of represented residue classes |
 | Integer lists | [Total]() adds the entries and [MemberQ]() tests for a value | recursion starts with zero or no match on the empty list. In the number theory environment, `Total[Abs[v]]` takes the absolute value of each entry before adding |
 | Nonempty lists | `v : {__Integer}` needs at least one integer | the domain is a [Subtype]() of integer lists with positive length. Its elements have a minimum and maximum |
 | Numeric tests | [NumericQ]() includes approximate numbers | an explicit type can restrict a numeric argument to natural numbers, integers or rationals, or a numeric list to integers |

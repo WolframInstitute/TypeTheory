@@ -46,6 +46,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A string pattern `s_String` has type `Strings`. A list pattern `v_List` gives a list of expressions and `v : {___Integer}` a list of integers, including the empty list. `Total[Unitize[v]]` counts its nonzero entries.
 - `v : {__Integer}` requires at least one entry. Its type is a [Subtype]() of integer lists with positive length. The reader can take [Min]() and [Max]() on this domain.
 - On a list of integers, `Total[v]` gives the integer sum, `Total[Abs[v]]` gives the sum of the absolute values in the number theory environment and `MemberQ[v, a]` tests for an integer value. A [VectorQ]() argument can be restricted to nonempty lists of integers when the test on each entry accepts all integers.
+- [DuplicateFreeQ]() on a list of integers compares its length with the number of distinct entries. It can guard a definition when it tests the argument itself. `Length[Union[Mod[v, m]]]` counts the residue classes represented by the entries of *v* for a positive modulus *m*.
 - On a list of integers, `Length[DeleteDuplicates[v]]` counts distinct entries and `Total[Differences[v]^2]` sums squared consecutive differences. Both give zero on the empty list. `Total[v^k]` requires a positive integer exponent because a zero entry to the power zero is indeterminate.
 - [NumericQ]() accepts approximate numbers as well as exact ones. A specified type can restrict a numeric argument to natural numbers, integers or rationals. A sequence of numeric entries can be restricted to integers, keeping any nonempty condition.
 - Two definitions by structural recursion on a list, `f[{}]` and `f[{x_, rest___}]`, whose body calls `f` only on `{rest}`, are a definition by the recursor of [List](). Its result type is the type of the empty case, or the one `"Type"` gives as `{a} -> b`, and its elements are of any type where they can be.
@@ -870,6 +871,39 @@ The binary expansion of 9 is $1001$. Doubling it appends a single zero, so 18 fa
 ```
 
 <!-- => {1, 0} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+Test whether distinct integers miss at least one residue class modulo every prime. It suffices to check primes no larger than the length of the list. A list of length $k$ can cover at most $k$ classes.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+missesResidues[v : {__Integer}] /; DuplicateFreeQ[v] :=
+    AllTrue[Prime[Range[PrimePi[Length[v]]]], Length[Union[Mod[v, #]]] < # &];
+missesResidues[___] := False;
+SetTypeTheoryEnvironment[TypeTheoryFormalize[missesResidues]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The list $\{0,2,6\}$ misses a class modulo 2 and a class modulo 3. Replacing 6 by 4 covers all three classes modulo 3. Repeating an entry fails the guard.
+
+```wl
+TypeTheoryProof[missesResidues[{0, 2, 6}] && ! missesResidues[{0, 2, 4}] && ! missesResidues[{1, 1}], {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

@@ -3797,3 +3797,63 @@ VerificationTest[
 	True,
 	TestID -> "Finite-orbits-include-the-first-zero-or-repeat-and-respect-the-step-limit"
 ]
+
+(* Union and DeleteDuplicates count the same integer entries.
+   With a positive modulus, compare the residues as integers. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{entries, different, classes, unrestricted, base = TypeTheoryEnvironment["NumberTheory"]},
+			entries[v : {___Integer}] := Length[Union[v]];
+			different[v : {___Integer}] := DuplicateFreeQ[v];
+			classes[v : {___Integer}, m_Integer?Positive] := Length[Union[Mod[v, m]]];
+			unrestricted[v : {___Integer}, m_Integer] := Length[Union[Mod[v, m]]];
+			With[{declarations = Join[
+				TypeTheoryFormalize[entries, base],
+				TypeTheoryFormalize[different, base],
+				TypeTheoryFormalize[classes, base]
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[unrestricted, base], {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[
+						entries[{}] == 0 && entries[{-1, 2, -1, 2}] == 2 &&
+						different[{}] && different[{-1, 1}] && ! different[{1, -2, 1}] &&
+						classes[{}, 2] == 0 && classes[{-1, 2, -3, 0}, 3] == 2 && classes[{-1, 1}, 1] == 1,
+						read, {"Decide"}
+					]["Goals"] === {} && FailureQ[TypeTheoryType[TypeTheoryTerm[classes[{0}, 0], read]]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Duplicate-tests-and-residue-counts-compare-negative-entries-as-integers"
+]
+
+(* A distinct tuple of length k misses a residue at every prime
+   greater than k. Test the smaller primes including k itself. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{admissible, altered, base = TypeTheoryEnvironment["NumberTheory"]},
+			admissible[v : {__Integer}] /; DuplicateFreeQ[v] :=
+				AllTrue[Prime[Range[PrimePi[Length[v]]]], Length[Union[Mod[v, #]]] < # &];
+			admissible[___] := False;
+			altered[v : {__Integer}] /; DuplicateFreeQ[Reverse[v]] := True;
+			altered[___] := False;
+			With[{declarations = TypeTheoryFormalize[admissible, base]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[altered, base], {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[
+						admissible[{-2}] && admissible[{0, 2}] && admissible[{0, -2, -6}] &&
+						! admissible[{0, 1}] && ! admissible[{0, 2, 4}] && ! admissible[{1, 1}],
+						read, {"Decide"}
+					]["Goals"] === {} && FailureQ[TypeTheoryType[TypeTheoryTerm[admissible[{}], read]]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "A-guarded-prime-tuple-misses-a-residue-at-each-prime-up-to-its-length"
+]

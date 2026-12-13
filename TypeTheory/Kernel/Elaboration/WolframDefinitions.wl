@@ -295,13 +295,24 @@ integerListComparisonQ[HoldComplete[(Equal | Unequal | Less | Greater | LessEqua
 	MemberQ[nonempty, HoldComplete[name]]
 integerListComparisonQ[_, _, _] := False
 
+(* On a list of integers, SameQ and integer equality agree. Translate
+   the guard only where the pattern binds the entire list by name. *)
+integerListConditions::usage = "integerListConditions[left] reads the condition that the entries of an integer list are distinct."
+
+integerListConditions[left_HoldComplete] := ReplaceAll[ReplaceAll[left,
+	HoldPattern[Verbatim[Condition][call_, DuplicateFreeQ[name_Symbol]]] /;
+		MemberQ[lhsArguments[HoldComplete[call]],
+			HoldComplete[Verbatim[Pattern][name, {Verbatim[BlankSequence][Integer] | Verbatim[BlankNullSequence][Integer]}]]
+		] :> rewrittenGuard[call, Length[name] == Inactive[integerListDistinctCount][name]]
+], rewrittenGuard -> Condition]
+
 (* Mark these operations only on a list of integers, with a nonempty
    pattern for Min and Max. A binder in the body can hide the argument. *)
 integerListOperations::usage = "integerListOperations[left, body] marks reductions of an integer list for recursion on the list."
 
 integerListOperations[left_HoldComplete, body_HoldComplete] := If[
 	FreeQ[left, Verbatim[BlankSequence][Integer] | Verbatim[BlankNullSequence][Integer]] ||
-		FreeQ[body, HoldPattern[(Min | Max | Length | Total)[_] | MemberQ[_, _]]],
+		FreeQ[body, HoldPattern[(Min | Max | Length | Total | DuplicateFreeQ)[_] | MemberQ[_, _]]],
 	body,
 	With[{
 		nonempty = Cases[left, Verbatim[Pattern][name_Symbol, {Verbatim[BlankSequence][Integer]}] :> HoldComplete[name], Infinity],
@@ -322,7 +333,17 @@ integerListOperations[left_HoldComplete, body_HoldComplete] := If[
 					Inactive[integerListMember][name, entry],
 			HoldPattern[Min[name_Symbol]] /; MemberQ[nonemptyLists, HoldComplete[name]] :> Inactive[integerListMinimum][name],
 			HoldPattern[Max[name_Symbol]] /; MemberQ[nonemptyLists, HoldComplete[name]] :> Inactive[integerListMaximum][name],
-			HoldPattern[Length[DeleteDuplicates[name_Symbol]]] /; MemberQ[lists, HoldComplete[name]] :>
+			HoldPattern[DuplicateFreeQ[name_Symbol]] /; MemberQ[lists, HoldComplete[name]] :>
+				Equal[Length[name], Inactive[integerListDistinctCount][name]],
+			HoldPattern[Length[Union[Mod[name_Symbol, modulus : _Symbol | _Integer]]]] /;
+				MemberQ[lists, HoldComplete[name]] && positiveExpressionQ[HoldComplete[modulus]] &&
+				FreeQ[rebound, HoldComplete[modulus]] :> Inactive[residueClassCount][name, modulus],
+			HoldPattern[AllTrue[Prime[Range[PrimePi[Length[bound_Symbol]]]],
+				Function[Less[Length[Union[Mod[name_Symbol, Slot[1]]]], Slot[1]]]]] /;
+				MemberQ[$countingConstants, HoldComplete[PrimePi]] &&
+				MemberQ[lists, HoldComplete[bound]] && MemberQ[lists, HoldComplete[name]] :>
+				Inactive[missingPrimeResidues][name, Length[bound]],
+			HoldPattern[Length[(DeleteDuplicates | Union)[name_Symbol]]] /; MemberQ[lists, HoldComplete[name]] :>
 				Inactive[integerListDistinctCount][name],
 			HoldPattern[Total[Differences[name_Symbol]^2]] /; MemberQ[lists, HoldComplete[name]] :>
 				Inactive[integerListVariation][name],
@@ -373,7 +394,7 @@ idiomsRewrittenIn[HoldComplete[SetDelayed[lhs_, rhs_]]] := With[
 			exactQuotientsRewritten[
 				ReplaceAll[
 					Replace[
-						{idiomsReplaced[HoldComplete[lhs], integers], guardedIdiomsReplaced[integerListOperations[HoldComplete[lhs], HoldComplete[rhs]], integers, Complement[integers, reboundNames[HoldComplete[rhs]]]]},
+						{idiomsReplaced[integerListConditions[HoldComplete[lhs]], integers], guardedIdiomsReplaced[integerListOperations[HoldComplete[lhs], HoldComplete[rhs]], integers, Complement[integers, reboundNames[HoldComplete[rhs]]]]},
 						{HoldComplete[left_], HoldComplete[right_]} :> HoldComplete[rewrittenDefinition[left, right]]
 					],
 					rewrittenDefinition -> SetDelayed
@@ -5778,25 +5799,48 @@ translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
 
 (* Count each entry at its last occurrence. Equality of exact integers gives
    the same classes as SameQ in DeleteDuplicates. *)
-translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
-	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListDistinctCount]], ___]] :=
-	Replace[translatedCore[argument, locals], HoldComplete[list_] :> HoldComplete[
+distinctIntegerCount::usage = "distinctIntegerCount[list] counts the entries of an integer list that do not occur later."
+
+distinctIntegerCount[HoldComplete[list_]] := Replace[
+	membershipTerm[HoldComplete[following], HoldComplete[candidate], Integers],
+	HoldComplete[repeated_] :> HoldComplete[
 		InductiveRecursor[List][
 			Function[{Typed[items, {Integers}]}, NonNegativeIntegers],
 			0,
-			Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[count, NonNegativeIntegers]},
-				If[InductiveRecursor[List][
-					Function[{Typed[remaining, {Integers}]}, NonNegativeIntegers],
-					0,
-					Function[{Typed[next, Integers], Typed[rest, {Integers}], Typed[found, NonNegativeIntegers]},
-						If[item == next, 1, found]
-					],
-					tail
-				] == 1, count, count + 1]
+			Function[{Typed[candidate, Integers], Typed[following, {Integers}], Typed[count, NonNegativeIntegers]},
+				If[repeated, count, count + 1]
 			],
 			list
 		]
-	]]
+	]
+]
+
+translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListDistinctCount]], ___]] :=
+	distinctIntegerCount[translatedCore[argument, locals]]
+
+residueClassCount::usage = "residueClassCount marks the number of distinct residues of a list of integers at a positive modulus."
+missingPrimeResidues::usage = "missingPrimeResidues marks a test for a missing residue at every prime up to a bound."
+
+(* Each residue modulo a positive integer k is between 0 and k - 1.
+   Fewer than k classes means at least one of the classes is missing. *)
+residueCountTerm::usage = "residueCountTerm[list, modulus] counts the distinct residues of the entries of list."
+
+residueCountTerm[HoldComplete[list_], HoldComplete[modulus_]] := distinctIntegerCount[HoldComplete[
+	Map[Function[{Typed[entry, Integers]}, "integerMod"[entry, "integerOfNatural"[modulus]]], list]
+]]
+
+translatedCore[coreForm["CallDynamic"][head_, {argument_, modulus_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[residueClassCount]], ___]] :=
+	residueCountTerm[translatedCore[argument, locals], translatedCore[modulus, locals]]
+
+translatedCore[coreForm["CallDynamic"][head_, {argument_, limit_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[missingPrimeResidues]], ___]] :=
+	Replace[{residueCountTerm[translatedCore[argument, locals], HoldComplete[prime]], translatedCore[limit, locals]},
+		{HoldComplete[count_], HoldComplete[bound_]} :> HoldComplete[
+			ForAll[{Typed[prime, NonNegativeIntegers]}, Implies[1 <= prime && prime <= bound, ! PrimeQ[prime] || count < prime]]
+		]
+	]
 
 (* The recursive value takes the previous entry and a flag which is zero
    at the first entry alone. The square is nonnegative, so the first part
