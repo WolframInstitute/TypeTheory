@@ -27,7 +27,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 ## Details & Options
 
 - The definitions are read by the compiler of the WolframKernel project, from the paclet Wolfram/KernelCompiler, which TypeTheory loads when it first formalizes a symbol. Where it is missing, [TypeTheoryFormalize]() gives a [Failure]() tagged `"KernelCompilerMissing"` that names how to install it.
-- [TypeTheoryFormalize]() has the [HoldAll]() attribute: *symbol* is a symbol with [DownValues](), which are read and never evaluated.
+- [TypeTheoryFormalize]() has the [HoldAll]() attribute. It reads the [DownValues]() of *symbol* without running their right sides. With `"Meaning" -> "Rules"`, a symbol without [DownValues]() can also supply [SubValues]().
 - A symbol is a [TypeTheoryDefinition]() where it has one definition, its arguments bound by plain patterns or by `_Integer` and `_Rational`, and its body arithmetic, list literals, string literals, calls of built-ins that have a signature, and calls of other symbols, formalized first and declared before it. Its arguments are the variables of the body; any other symbol in the body, as `t` in `D[y, t]`, has no counterpart, and the function is an axiom.
 - A pattern test, `n_Integer?Positive`, is a condition, `Positive[n]` read as `n > 0`, and `n_Integer?NonNegative` gives the argument the natural numbers. In a definition alone, or before a catch-all, a condition that bounds an integer argument from below is its type. A bound of 0, `n >= 0` or `?NonNegative`, gives the natural numbers. A bound of 1 or more, `?Positive` or `n > 1`, gives the [Subtype]() of the natural numbers where the condition holds, `n ∶ {n ∶ ℕ /; n > 1}`. The body then reads the natural number of the argument as a part, `n[["n"]]`, shown as `n〚"n"〛`, and passes the argument itself to a function whose parameter is of a subtype, `divisorSum[n]` in `perfectQ[n_Integer?Positive] := divisorSum[n] == 2 n`, where the subtypes agree. The integers the condition excludes are outside the type, and such a condition leaves the conditions. A definition with other conditions is read as its body where they hold. Where they do not, a definition for any arguments after it, `f[___] := False`, gives the value, so that a predicate with its conditions and such a catch-all is their conjunction with its body; with no catch-all, a predicate is false there, and any other function is its body everywhere, the conditions then the domain on which the definition is the function.
 - A difference `a - b` of natural numbers is their subtraction, which stops at 0, only where $a \ge b$ is known where it is written: under a condition or an [If]() branch that says so, as `y - x` in `If[x <= y, y - x, x - y]` or `n - 1` after a definition for `f[0]`, or for an argument of a [Subtype]() such as `n_Integer?Positive`, and `a - 1` of an *a* known positive, a power of a positive base to a natural exponent, a factorial, or a product of such, as the Mersenne numbers `2^n - 1` of a natural *n*. Elsewhere it is the integers' difference, as Wolfram's is, so that `n - 5 == 0` is false at $n = 3$; in an environment without the integers such a definition is an axiom that says why.
@@ -80,6 +80,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - The rounding `"real64Result"`, the whole number below a rational and the square root are axioms with an `"Implementation"`: the Wolfram Language computes them, with <code>[NormalForm]()[*term*, "Implementations" -> True]</code>, and the kernel never does, so [TypeTheoryAxiomClosure]() of a theorem about real code names them. The specification of the rounding is a fourth axiom, the proposition `"real64ResultNearest"`: from $2^{1024} - 2^{970}$ on the leave, and below it a machine real that none is nearer than, the even one of two as near. `"real64PlusCommutativity"` and `"real64TimesCommutativity"` are theorems. `"real64NearestQ"` is the Boolean the kernel computes for a rational and a machine real $m \cdot 2^a / 2^b$, whether the real is the rounding of the rational, so that a value the Wolfram Language computed is one the kernel can check; `scripts/real64_nearest_grid.wl` holds it to the machine's own arithmetic. The model has no NaN and no infinity, since typed code leaves before it holds one, and it takes -0. for 0: a theorem states the equality of numbers.
 - The compiled meaning needs one definition and the types of its arguments: `x_Integer` and `x_Real` say their own, and others are given with the function. It gives a [Failure]() tagged `"NoTypedEntry"` otherwise, saying to give the types, or where the compiler gives no typed entry, as for [Total]() of machine reals; `"TypedResult"` for a result given that is not the one the compiler finds, `"TypedArguments"` for a number of types other than the arguments', and `"TypedSignature"` for types not written {*types*} -> *result*. Typed code with a machine real in an environment without the reals gives `"NoMachineReals"`, a type other than the machine integers, the machine reals, the Booleans and their vectors `"UnmodeledType"`, a step the model does not have yet, as a loop in a branch of an [If](), `"UnmodeledOperation"`, and `"Meaning" -> "Compiled"` in an environment without the machine integers `"NoMachineIntegers"`.
 - The option `"Meaning"` is `"Function"`, the default outside the machine environment, for a constant that is the function *symbol* computes, `"Compiled"` for what its compiled code computes, or `"Rules"` for its rules, its [DownValues](), as a rewriting of expressions: the definition named `"DownValues[symbol]"` gives the expression that an expression rewrites to by the first rule that matches it, and `"none"` where none does and the expression stays as it is. The rules are terms of an environment with the Wolfram Language's expressions and matches, the prelude or one that extends it, as the integers do; another, such as the constructive environment, gives a [Failure]() tagged `"RulesEnvironment"`.
+- A symbol with [SubValues]() and no [DownValues]() gives `"SubValues[symbol]"`. Its rules match a call such as `polygon[v]["Vertices"]`, including the head `polygon[v]`. When a symbol has both tables, `"Rules"` uses its [DownValues]().
 - The rules are [MatchFirst]() of the [MatchSum]() of the matches of the rules, in the order the Wolfram Language tries them. The left side of each rule is translated from its pattern: the lengths and parts of the expression by [Length](), [Arguments]() and [MatchPart](), its heads and literals by [SameQ](), sequences by every split, an [Orderless]() head by every order, alternatives by [MatchSum](), exceptions by [MatchQ](), and conditions by [SameQ]() of their [ExpressionEvaluate]() and `True`. The right side is quoted as it is, its pattern variables the parts they match, whatever it calls: the rules give one step of evaluation. The tutorial *Patterns and Rewriting* goes through every pattern.
 - The atoms of the rules are data of the type [Atoms](), which nothing declares, so the kernel computes every test but a condition or a pattern test, which only the Wolfram Language evaluates.
 - [KeyValuePattern]() does not translate, as an [Association]() is an atom, and gives a [Failure]() tagged `"Untranslatable"`.
@@ -1194,7 +1195,7 @@ SetTypeTheoryEnvironment[rules]
 
 <!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
-The kernel computes them: an expression with two arguments or more rewrites to the list of them:
+The kernel matches the entire expression. A call of `listed` with at least two arguments rewrites to the list of them.
 
 ```wl
 NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1, 2]]]]
@@ -1202,7 +1203,15 @@ NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1, 2]]]]
 
 <!-- => some[{1, 2}] -->
 
-And one with fewer stays as it is:
+A call of another head stays as it is, even with two arguments.
+
+```wl
+NormalForm[TypeTheoryTerm["DownValues[listed]"[anotherHead[1, 2]]]]
+```
+
+<!-- => none ∶ Option[Expressions] -->
+
+So does a call of `listed` with fewer arguments.
 
 ```wl
 NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1]]]]
@@ -1228,7 +1237,32 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+An object can have rules for its properties while the object itself stays unevaluated. [SubValues]() holds the property rules. The vertices belong to a `polygonShape`, so an object with a different head fails to match.
+
+```wl
+polygonShape[points_List]["Vertices"] := points;
+shapeEnvironment = TypeTheoryEnvironment["Prelude", TypeTheoryFormalize[polygonShape, "Meaning" -> "Rules"]];
+{
+    NormalForm[TypeTheoryTerm["SubValues[polygonShape]"[Unevaluated[polygonShape[{1, 2, 3}]["Vertices"]]], shapeEnvironment]],
+    NormalForm[TypeTheoryTerm["SubValues[polygonShape]"[Unevaluated[otherShape[{1, 2, 3}]["Vertices"]]], shapeEnvironment]]
+}
+```
+
+<!-- => {some[{1, 2, 3}], none ∶ Option[Expressions]} -->
+
+---
+
 A condition on a whole call, such as `f[n_Integer, b_Integer] /; n >= 1 && b >= 2`, tests the arguments after the pattern has bound them. Placing the same condition on the right side of the rule gives the same test. [ExpressionEvaluate]() asks the Wolfram Language to decide it.
+
+A test on a sequence applies to each of its members. Matching `{__?NumericQ}` requires at least one member and asks [ExpressionEvaluate]() to test each one.
+
+```wl
+numericRow[row : {__?NumericQ}] := row;
+rowRules = TypeTheoryFormalize[numericRow, "Meaning" -> "Rules"];
+{MatchQ[rowRules, {___, _TypeTheoryDefinition}], FreeQ[rowRules, ExpressionEvaluate]}
+```
+
+<!-- => {True, False} -->
 
 The rules translate whatever the right side calls, quoted as it is:
 

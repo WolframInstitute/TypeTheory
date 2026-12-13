@@ -72,27 +72,99 @@ VerificationTest[
 	TestID -> "Heads-literals-repeated-names-alternatives-and-conditions-translate"
 ]
 
-(* The same guard can go on either side of SetDelayed. The two variables it names are bound by
-   the arguments in both cases. Their names and the body agree, so the two match terms agree. *)
+(* A symbol's rewrite matches the outer head, including when both expressions have no arguments.
+   A pattern named for the entire expression binds it once, independently of its arity. *)
 VerificationTest[
-	Block[{guardOnLeft, guardOnRight, guardedPattern, value},
-		guardOnLeft[n_Integer, b_Integer] /; n >= 1 && b >= 2 := IntegerLength[n, b];
-		guardOnRight[n_Integer, b_Integer] := IntegerLength[n, b] /; n >= 1 && b >= 2;
-		HoldPattern[guardedPattern[n_Integer, b_Integer]] /; n >= 1 && b >= 2 := IntegerLength[n, b];
-		value[declarations_] := Replace[declarations, {
-			{___, TypeTheoryDefinition[_, term_]} :> HoldComplete[term],
-			_ -> None
-		}];
-		With[{
-			left = value[TypeTheoryFormalize[guardOnLeft, "Meaning" -> "Rules"]],
-			right = value[TypeTheoryFormalize[guardOnRight, "Meaning" -> "Rules"]],
-			held = value[TypeTheoryFormalize[guardedPattern, "Meaning" -> "Rules"]]
-		},
-			left === right === held && ! FreeQ[left, ExpressionEvaluate]
+	Block[{pairItem, unitTag, containerHead, other},
+		pairItem[x_, y_] := x;
+		unitTag[] := 1;
+		entry_containerHead := Hold[entry];
+		With[{environment = rulesEnvironment[Join[
+			TypeTheoryFormalize[pairItem, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[unitTag, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[containerHead, "Meaning" -> "Rules"]
+		]]},
+			With[{none = TypeTheoryTerm[Typed["none", Option[Expressions]], environment]},
+				DefinitionallyEqualQ[TypeTheoryTerm["DownValues[pairItem]"[Unevaluated[pairItem[a, b]]], environment], TypeTheoryTerm[Typed["some"[a], Option[Expressions]], environment]] &&
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[pairItem]"[Unevaluated[other[a, b]]], environment], none] &&
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[unitTag]"[Unevaluated[other[]]], environment], none] &&
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[containerHead]"[Unevaluated[containerHead[a]]], environment],
+						TypeTheoryTerm["some"[Unevaluated[Hold[containerHead[a]]]], environment]]
+			]
 		]
 	],
 	True,
+	TestID -> "Rules-reject-a-different-head-and-bind-a-pattern-for-the-whole-expression"
+]
+
+(* A property call matches the whole head, including its arguments, and the property.
+   A symbol with both kinds of rules keeps its ordinary DownValues reading. *)
+VerificationTest[
+	Block[{polygon, otherShape, mixed, points, field, plain},
+		polygon[points_List]["Vertices"] := points;
+		polygon[points_List]["Pair", field_] := {points, field};
+		mixed[0] := plain;
+		mixed[points_List]["Vertices"] := points;
+		With[{environment = rulesEnvironment[Join[
+			TypeTheoryFormalize[polygon, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[mixed, "Meaning" -> "Rules"]
+		]]},
+			With[{none = TypeTheoryTerm[Typed["none", Option[Expressions]], environment]},
+				And[
+					DefinitionallyEqualQ[TypeTheoryTerm["SubValues[polygon]"[Unevaluated[polygon[{a, b}]["Vertices"]]], environment],
+						TypeTheoryTerm["some"[Unevaluated[{a, b}]], environment]],
+					DefinitionallyEqualQ[TypeTheoryTerm["SubValues[polygon]"[Unevaluated[polygon[{a}]["Pair", b]]], environment],
+						TypeTheoryTerm["some"[Unevaluated[{{a}, b}]], environment]],
+					DefinitionallyEqualQ[TypeTheoryTerm["SubValues[polygon]"[Unevaluated[otherShape[{a}]["Vertices"]]], environment], none],
+					DefinitionallyEqualQ[TypeTheoryTerm["SubValues[polygon]"[Unevaluated[polygon[a]["Vertices"]]], environment], none],
+					DefinitionallyEqualQ[TypeTheoryTerm["SubValues[polygon]"[Unevaluated[polygon[{a}]["Area"]]], environment], none],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[mixed]"[Unevaluated[mixed[0]]], environment],
+						TypeTheoryTerm["some"[Unevaluated[plain]], environment]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Property-rules-match-the-head-of-a-call-and-ordinary-rules-keep-precedence"
+]
+
+(* The same guard can go on either side of SetDelayed. Keep the head fixed so the three match terms
+   agree, including the test of the expression's head. *)
+VerificationTest[
+	Block[{guardedPattern, left, right, held},
+		guardedPattern[n_Integer, b_Integer] /; n >= 1 && b >= 2 := IntegerLength[n, b];
+		left = TypeTheoryFormalize[guardedPattern, "Meaning" -> "Rules"];
+		Clear[guardedPattern];
+		guardedPattern[n_Integer, b_Integer] := IntegerLength[n, b] /; n >= 1 && b >= 2;
+		right = TypeTheoryFormalize[guardedPattern, "Meaning" -> "Rules"];
+		Clear[guardedPattern];
+		HoldPattern[guardedPattern[n_Integer, b_Integer]] /; n >= 1 && b >= 2 := IntegerLength[n, b];
+		held = TypeTheoryFormalize[guardedPattern, "Meaning" -> "Rules"];
+		left === right === held && MatchQ[left, {___, _TypeTheoryDefinition}] && ! FreeQ[left, ExpressionEvaluate]
+	],
+	True,
 	TestID -> "A-condition-on-the-whole-call-tests-the-bound-arguments"
+]
+
+(* A test of every element has the same reading as a repeated tested blank. The evaluator is
+   needed for a nonempty test, but the kernel alone knows whether an empty sequence matches. *)
+VerificationTest[
+	Block[{numericEntries, tested, repeated, allowEmpty, read},
+		numericEntries[x : {__?NumericQ}] := x;
+		tested = TypeTheoryFormalize[numericEntries, "Meaning" -> "Rules"];
+		Clear[numericEntries];
+		numericEntries[x : {(_?NumericQ) ..}] := x;
+		repeated = TypeTheoryFormalize[numericEntries, "Meaning" -> "Rules"];
+		allowEmpty[x___Integer?EvenQ] := {x};
+		read = rulesEnvironment[Join[tested, TypeTheoryFormalize[allowEmpty, "Meaning" -> "Rules"]]];
+		MatchQ[tested, {___, _TypeTheoryDefinition}] && tested === repeated && ! FreeQ[tested, ExpressionEvaluate] &&
+			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[numericEntries]"[Unevaluated[numericEntries[{}]]], read],
+				TypeTheoryTerm[Typed["none", Option[Expressions]], read]] &&
+			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[allowEmpty]"[Unevaluated[allowEmpty[]]], read],
+				TypeTheoryTerm["some"[Unevaluated[{}]], read]]
+	],
+	True,
+	TestID -> "PatternTest-matches-every-member-of-a-sequence-and-preserves-the-minimum-length"
 ]
 
 (* a pattern inside an association, an atom, an environment without matches, as the constructive one, and another meaning

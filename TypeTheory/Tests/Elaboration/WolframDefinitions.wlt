@@ -71,6 +71,26 @@ VerificationTest[
 	TestID -> "Reading-definitions-puts-nothing-on-the-context-path"
 ]
 
+(* A rule can bind the whole expression. It has DownValues even though it has no fixed call
+   pattern from which the mathematical reader could infer an arity. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{container, accessor, missing, environment = TypeTheoryEnvironment["Prelude"]},
+			entry_container /; Length[Unevaluated[entry]] > 0 := Hold[entry];
+			accessor[data_]["Field"] := data;
+			With[{bound = TypeTheoryFormalize[container, environment], nested = TypeTheoryFormalize[accessor, environment],
+				absent = TypeTheoryFormalize[missing, environment]},
+				MatchQ[bound, Failure["Unformalizable", _]] && StringContainsQ[bound["Message"], "DownValues"] &&
+					MatchQ[nested, Failure["Unformalizable", _]] && StringContainsQ[nested["Message"], "SubValues"] &&
+					MatchQ[absent, Failure["Unformalizable", _]] && StringContainsQ[absent["Message"], "has no definitions"]
+			]
+		]
+	],
+	True,
+	TestID -> "Missing-compiler-entries-distinguish-whole-expression-rules-from-missing-definitions"
+]
+
 (* A digit base can be tested by its own predicate, a condition, or a pure function. In each case
    the integer bound is part of the type and the digit sum computes without an auxiliary axiom. *)
 VerificationTest[

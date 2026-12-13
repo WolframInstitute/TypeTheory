@@ -159,7 +159,13 @@ NormalForm[TypeTheoryTerm[Replace[a + b + 1, x_ + 1 :> x]]]
 
 <!-- => {"blank", f[1]} -->
 
-A condition, `x_ /; test`, and a pattern test, `x_?test`, are [SameQ]() of the [ExpressionEvaluate]() of the test and `True`, which only the Wolfram Language evaluates: a rewriting by one computes in the kernel up to that test.
+A condition, `x_ /; test`, and a pattern test, `x_?test`, compare [ExpressionEvaluate]() of the test with `True` using [SameQ](). The Wolfram Language evaluates the test. For a sequence such as `__?NumericQ`, each member must pass. The kernel alone can reject the empty sequence.
+
+```wl
+NormalForm[TypeTheoryTerm[Replace[f[], f[__?NumericQ] :> 1]]]
+```
+
+<!-- => f[] -->
 
 ## ReplaceAll and ReplaceRepeated
 
@@ -220,17 +226,18 @@ $TypeTheoryEnvironment["DownValues[swapped]"]
 
 <!-- => definition DownValues[swapped] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchSum[...]] -->
 
-The kernel computes which rule applies:
+The kernel checks the head as well as the arguments. The last expression has the right number of arguments for the first rule but a different head.
 
 ```wl
 {
     NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1, 2]]]],
     NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1, 2, 3]]]],
-    NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1]]]]
+    NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1]]]],
+    NormalForm[TypeTheoryTerm["DownValues[swapped]"[otherHead[1, 2]]]]
 }
 ```
 
-<!-- => {some[{2, 1}], some[{{2, 3}, 1}], none ∶ Option[Expressions]} -->
+<!-- => {some[{2, 1}], some[{{2, 3}, 1}], none ∶ Option[Expressions], none ∶ Option[Expressions]} -->
 
 [SetTypeTheoryEnvironment]() makes the prelude the default again:
 
@@ -239,6 +246,16 @@ SetTypeTheoryEnvironment["Prelude"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+Rules for a call whose head is itself a call are [SubValues](). If the symbol has no [DownValues](), `"Meaning" -> "Rules"` reads these rules. In `shape[points]["Vertices"]`, the head `shape[points]` supplies the points and the outer call selects the property.
+
+```wl
+shape[points_List]["Vertices"] := points;
+propertyEnvironment = TypeTheoryEnvironment["Prelude", TypeTheoryFormalize[shape, "Meaning" -> "Rules"]];
+NormalForm[TypeTheoryTerm["SubValues[shape]"[Unevaluated[shape[{a, b}]["Vertices"]]], propertyEnvironment]]
+```
+
+<!-- => some[{a, b}] -->
 
 ## Possible Issues
 

@@ -4,8 +4,9 @@
 WolframRules: the rules of a Wolfram Language symbol as a term of TypeTheoryEnvironment["WolframLanguage"], what
 TypeTheoryFormalize[f, "Meaning" -> "Rules"] declares.
 
-The rules of f, its DownValues, are a definition of type Expressions -> Option[Expressions]: the expression f[...]
-rewrites to by the first rule that matches it, "none" where none does and the expression stays as it is. It is
+The rules of f are its DownValues, or its SubValues when only calls of the form f[...][...] have a value.
+The definition has type Expressions -> Option[Expressions]. It gives the right side of the first matching rule,
+or "none" where the expression stays as it is. It is
 
 	Function[{Typed[expression, Expressions]}, MatchFirst[MatchSum[rule1, MatchSum[rule2, ...]]]]
 
@@ -47,7 +48,7 @@ PackageScoped[rulesMatchFunction]
 
 
 rulesMatchFunction::usage = "rulesMatchFunction[{HoldComplete[rule], ...}] gives HoldComplete of the term of type Expressions -> Match[Expressions] whose results are those of the rules at an expression, in order, or {\"Untranslatable\", rule} for the first rule that does not translate."
-rulesDeclarations::usage = "rulesDeclarations[environment, HoldComplete[symbol]] gives the declarations of the rules of symbol: the atoms they use, then the definition of type Expressions -> Option[Expressions] named \"DownValues[symbol]\"."
+rulesDeclarations::usage = "rulesDeclarations[environment, HoldComplete[symbol]] gives the declarations of the rules of symbol: the atoms they use, then the definition of type Expressions -> Option[Expressions] named \"DownValues[symbol]\" or, for a symbol with only SubValues, \"SubValues[symbol]\"."
 
 
 (* ::Section:: *)
@@ -58,26 +59,37 @@ rulesDeclarations[environment_, held : HoldComplete[symbol_Symbol]] := Which[
 	! constantDeclaredQ[environment, HoldComplete[MatchFirst]],
 		kernelFailure["RulesEnvironment", "The rules of `1` are terms of an environment that declares Expressions and MatchFirst, as the prelude does.", {HoldForm[symbol]}],
 	True,
-		Replace[Reap[translatedRules[held], atomDeclaration], {
-			{value_HoldComplete, atoms_} :> With[{declarations = Append[missingDeclarations[environment, DeleteDuplicates[Catenate[Catenate[atoms]]]], rulesDefinition[held, value]]},
+		Replace[ruleTable[held], {source_String, statements_List} :> Replace[Reap[translatedRules[statements], atomDeclaration], {
+			{value_HoldComplete, atoms_} :> With[{declarations = Append[missingDeclarations[environment, DeleteDuplicates[Catenate[Catenate[atoms]]]], rulesDefinition[source, held, value]]},
 				If[ FailureQ[Quiet[TypeTheoryEnvironment[environment, declarations]]],
 					kernelFailure["Unformalizable", "The rules of `1` translate to a term that does not check.", {HoldForm[symbol]}],
 					declarations
 				]
 			],
 			{{"Untranslatable", rule_}, _} :> kernelFailure["Untranslatable", "The rule `1` does not translate: its pattern has a part without a counterpart in matches.", {rule}]
-		}]
+		}]]
+]
+
+(* Keep the original reading wherever a symbol has DownValues. For an accessor such as
+   shape[vertices]["Vertices"], match the whole expression down through the head at position 0. *)
+ruleTable::usage = "ruleTable[held] gives the name of the value table and its statements in matching order."
+
+ruleTable[HoldComplete[symbol_Symbol]] := With[{statements = definitionStatements[symbol]},
+	If[statements === {} && SubValues[symbol] =!= {},
+		{"SubValues", Cases[SubValues[symbol], rule_RuleDelayed :> HoldComplete[rule]]},
+		{"DownValues", statements}
+	]
 ]
 
 (* by the symbol's name, without its context, which is where it was defined and would change the name with it; the atoms
    keep their full names, as two symbols of one name in two contexts are different expressions *)
-rulesName[HoldComplete[symbol_Symbol]] := "DownValues[" <> SymbolName[Unevaluated[symbol]] <> "]"
+rulesName[source_String, HoldComplete[symbol_Symbol]] := source <> "[" <> SymbolName[Unevaluated[symbol]] <> "]"
 
-rulesDefinition[held_, HoldComplete[value_]] := With[{name = rulesName[held]}, TypeTheoryDefinition[name, Typed[value, Expressions -> Option[Expressions]]]]
+rulesDefinition[source_String, held_, HoldComplete[value_]] := With[{name = rulesName[source, held]}, TypeTheoryDefinition[name, Typed[value, Expressions -> Option[Expressions]]]]
 
 (* the value of the rules, or {"Untranslatable", rule} for the first rule that does not translate *)
-translatedRules[HoldComplete[symbol_Symbol]] := Catch[
-	Replace[Function[statement, ruleMatch[fullName[symbol], statement]] /@ definitionStatements[symbol], {
+translatedRules[statements_List] := Catch[
+	Replace[ruleMatch /@ statements, {
 		{} :> HoldComplete[Function[{Typed[expression, Expressions]}, Typed["none", Option[Expressions]]]],
 		matches_List :> firstMatch[sumOf[matches]]
 	}],
@@ -90,22 +102,20 @@ matchFunction[HoldComplete[sum_]] := HoldComplete[Function[{Typed[expression, Ex
 (* rules written as a term, lhs -> rhs and lhs :> rhs, as Replace takes them: the function from an expression to the
    results of every rule that matches it, in order, the left side of each matched as a whole, head included *)
 rulesMatchFunction[rules_List] := Catch[
-	Replace[Function[rule, standaloneRuleMatch[rule]] /@ rules, {
+	Replace[ruleMatch /@ rules, {
 		{} :> HoldComplete[Function[{Typed[expression, Expressions]}, Typed[{}, Match[Expressions]]]],
 		matches_List :> matchFunction[sumOf[matches]]
 	}],
 	untranslatableRule
 ]
 
-standaloneRuleMatch[HoldComplete[(Rule | RuleDelayed)[lhs_, rhs_]]] := Replace[
-	Catch[Block[{$partCount = 0}, patternMatch[HoldComplete[lhs], HoldComplete[expression], $rootEnvironment, ruleFinal[HoldComplete[rhs]]]], untranslatable],
-	Except[_HoldComplete] :> Throw[{"Untranslatable", HoldForm[lhs :> rhs]}, untranslatableRule]
-]
-
-(* the match of one rule: its left side, a pattern, matched at the expression, then its right side, quoted, as one value *)
-ruleMatch[_String, HoldComplete[SetDelayed[Verbatim[HoldPattern][lhs_], rhs_]]] := Replace[
-	Catch[Block[{$partCount = 0}, topMatch[HoldComplete[lhs], ruleFinal[HoldComplete[rhs]]]], untranslatable],
-	Except[_HoldComplete] :> Throw[{"Untranslatable", HoldForm[lhs := rhs]}, untranslatableRule]
+(* DownValues and standalone rules match the entire left side. An expression of the right length
+   can still have the wrong head, and x_f binds the whole expression rather than its arguments. *)
+ruleMatch[HoldComplete[(Rule | RuleDelayed)[lhs_, rhs_]]] := ruleMatch[HoldComplete[lhs], HoldComplete[rhs], HoldForm[lhs :> rhs]]
+ruleMatch[HoldComplete[SetDelayed[Verbatim[HoldPattern][lhs_], rhs_]]] := ruleMatch[HoldComplete[lhs], HoldComplete[rhs], HoldForm[lhs := rhs]]
+ruleMatch[left_HoldComplete, right_HoldComplete, source_] := Replace[
+	Catch[Block[{$partCount = 0}, patternMatch[left, HoldComplete[expression], $rootEnvironment, ruleFinal[right]]], untranslatable],
+	Except[_HoldComplete] :> Throw[{"Untranslatable", source}, untranslatableRule]
 ]
 
 (* a right side lhs := value /; test is the value where the test is True *)
@@ -139,13 +149,6 @@ heldList[elements___] := HoldComplete /@ Unevaluated[{elements}]
    which gives the match of what follows. A pattern that matches in several ways has a MatchSum of its ways, in the order
    the Wolfram Language tries them: the splits of a sequence, shortest first, the permutations of the arguments of an
    Orderless head, and an Optional argument given before it is left out. *)
-
-(* A condition on the whole left side is tested after the arguments have bound their names. Only the
-   call itself supplies the arguments. In particular, Condition is never the head of the call to match. *)
-topMatch[HoldComplete[Verbatim[HoldPattern][call_]], final_] := topMatch[HoldComplete[call], final]
-topMatch[HoldComplete[Verbatim[Condition][call_, test_]], final_] :=
-	topMatch[HoldComplete[call], Function[environment, conditioned[final[environment], truthTest[HoldComplete[test], environment]]]]
-topMatch[HoldComplete[head_Symbol[arguments___]], final_] := argumentsMatch[HoldComplete[expression], HoldComplete[head], heldList[arguments], $rootEnvironment, final]
 
 patternMatch[HoldComplete[Verbatim[HoldPattern][p_]], v_, environment_, k_] := patternMatch[HoldComplete[p], v, environment, k]
 patternMatch[HoldComplete[Verbatim[Blank][]], _, environment_, k_] := k[environment]
@@ -237,12 +240,13 @@ defaultValue[_, _, _] := None
 (* a pattern that takes a sequence of arguments, and one that takes a run of them in one way, which a fixed number of
    arguments around it leaves no choice for *)
 sequencePatternQ[HoldComplete[Verbatim[Pattern][_Symbol, p_]]] := sequencePatternQ[HoldComplete[p]]
-sequencePatternQ[HoldComplete[(Verbatim[Condition] | Verbatim[HoldPattern] | Verbatim[Longest] | Verbatim[Shortest])[p_, ___]]] := sequencePatternQ[HoldComplete[p]]
+sequencePatternQ[HoldComplete[(Verbatim[Condition] | Verbatim[PatternTest] | Verbatim[HoldPattern] | Verbatim[Longest] | Verbatim[Shortest])[p_, ___]]] := sequencePatternQ[HoldComplete[p]]
 sequencePatternQ[HoldComplete[_BlankSequence | _BlankNullSequence | _Repeated | _RepeatedNull | _PatternSequence | _OrderlessPatternSequence | _OptionsPattern]] := True
 sequencePatternQ[HoldComplete[Verbatim[Alternatives][alternatives__]]] := AnyTrue[heldList[alternatives], sequencePatternQ]
 sequencePatternQ[_] := False
 
 simpleSequenceQ[HoldComplete[Verbatim[Pattern][_Symbol, p_]]] := simpleSequenceQ[HoldComplete[p]]
+simpleSequenceQ[HoldComplete[Verbatim[PatternTest][p_, _]]] := simpleSequenceQ[HoldComplete[p]]
 simpleSequenceQ[HoldComplete[(Verbatim[HoldPattern] | Verbatim[Longest] | Verbatim[Shortest])[p_]]] := simpleSequenceQ[HoldComplete[p]]
 simpleSequenceQ[HoldComplete[_BlankSequence | _BlankNullSequence | _OptionsPattern]] := True
 simpleSequenceQ[HoldComplete[(Verbatim[Repeated] | Verbatim[RepeatedNull])[p_, ___]]] := FreeQ[Unevaluated[p], _Pattern]
@@ -281,6 +285,7 @@ lengthAtLeast[0] := Function[e, HoldComplete[True], HoldAllComplete]
 lengthAtLeast[n_Integer] := Function[e, HoldComplete[Decide[n <= Length[{Arguments[e]}]]], HoldAllComplete]
 
 minimumLength[HoldComplete[(Verbatim[Pattern] | Verbatim[HoldPattern] | Verbatim[Longest] | Verbatim[Shortest])[___, p_]]] := minimumLength[HoldComplete[p]]
+minimumLength[HoldComplete[Verbatim[PatternTest][p_, _]]] := minimumLength[HoldComplete[p]]
 minimumLength[HoldComplete[_BlankSequence | _Repeated]] := 1
 minimumLength[_] := 0
 
@@ -375,6 +380,12 @@ sequenceMatch[HoldComplete[Verbatim[Pattern][x_Symbol, p_]], s_, environment_, k
 		bindTerm[sequenceValue[s], HoldComplete[x], HoldComplete[Expressions...], k[withName[inner, name, {HoldComplete[x], "Sequence"}]]]
 	]]
 ]
+(* A test on a sequence, as in {__?NumericQ}, is a test of each of its members. Bind the
+   sequence only once. An empty sequence has no member on which to run a test. *)
+sequenceMatch[HoldComplete[Verbatim[PatternTest][p_, test_]], s_, environment_, k_] /; sequencePatternQ[HoldComplete[p]] :=
+	sequenceMatch[HoldComplete[p], s, environment, Function[inner,
+		conditioned[k[inner], everyMatch[HoldComplete[PatternTest[Blank[], test]], s, inner]]
+	]]
 sequenceMatch[HoldComplete[Verbatim[Condition][p_, c_]], s_, environment_, k_] := sequenceMatch[HoldComplete[p], s, environment, Function[inner, conditioned[k[inner], truthTest[HoldComplete[c], inner]]]]
 sequenceMatch[HoldComplete[(Verbatim[HoldPattern] | Verbatim[Longest] | Verbatim[Shortest])[p_]], s_, environment_, k_] := sequenceMatch[HoldComplete[p], s, environment, k]
 sequenceMatch[HoldComplete[Verbatim[BlankSequence][]], s_, environment_, k_] := conditioned[k[environment], lengthOfAtLeast[s, 1]]
