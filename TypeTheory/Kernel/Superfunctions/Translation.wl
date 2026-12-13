@@ -214,7 +214,8 @@ $evaluatedByName = HoldComplete /@ Unevaluated[{
 	PrimeQ, EvenQ, OddQ, GCD, LCM, Factorial, Binomial, EulerPhi, PrimePi, Fibonacci, LucasL, CoprimeQ, SquareFreeQ,
 	PrimeNu, PrimeOmega, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime,
 	PartitionsP, PartitionsQ, PrimePowerQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, BitFlip, IntegerDigits,
-	IntegerLength, DigitSum, PerfectNumberQ, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda
+	IntegerLength, DigitSum, PerfectNumberQ, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda,
+	Divisors, DivisorSigma, IntegerExponent, FactorInteger, QuotientRemainder, LiouvilleLambda
 }]
 
 evaluatedByNameQ[HoldComplete[symbol_Symbol]] := MemberQ[$evaluatedByName, HoldComplete[symbol]] ||
@@ -244,6 +245,15 @@ instanceFunction[HoldComplete["integerLCM"]] := HoldComplete[LCM]
 instanceFunction[HoldComplete["integerFibonacci"]] := HoldComplete[Fibonacci]
 instanceFunction[HoldComplete["integerLucasL"]] := HoldComplete[LucasL]
 instanceFunction[HoldComplete["integerBinomial"]] := HoldComplete[Binomial]
+instanceFunction[HoldComplete["integerDivisors"]] := HoldComplete[Divisors]
+instanceFunction[HoldComplete["integerDivisorSigma"]] := HoldComplete[DivisorSigma]
+instanceFunction[HoldComplete["integerExponentOfInteger"]] := HoldComplete[IntegerExponent]
+instanceFunction[HoldComplete["integerQuotientRemainder"]] := HoldComplete[QuotientRemainder]
+instanceFunction[HoldComplete["integerPrimeNu"]] := HoldComplete[PrimeNu]
+instanceFunction[HoldComplete["integerPrimeOmega"]] := HoldComplete[PrimeOmega]
+instanceFunction[HoldComplete["integerCarmichaelLambda"]] := HoldComplete[CarmichaelLambda]
+instanceFunction[HoldComplete["integerLiouvilleLambda"]] := HoldComplete[LiouvilleLambda]
+
 instanceFunction[name_] := name
 
 namedCallQ[term_] := MatchQ[applicationSpine[term], {constantReference[name_HoldComplete, _], {__}} /; evaluatedByNameQ[instanceFunction[name]]]
@@ -427,7 +437,7 @@ instanceSearch[environment_, coreStmt_, count_Integer, timeLimit_] := With[{unpa
 instanceSearch[environment_, variableContext_Association, ids_List, statement_, conditions_List, count_Integer, timeLimit_] := Module[
 	{subtypes, context, domains, variables, conclusion, premises, body, guards},
 	{conclusion, premises} = guardedConclusion[statement, conditions];
-	subtypes = Select[Association[Map[Function[id, id -> subtypeParts[variableContext[id]["Type"]]], ids]], AssociationQ];
+	subtypes = instanceSubtypes[environment, variableContext, ids];
 	context = Association[KeyValueMap[Function[{id, entry}, id -> If[KeyExistsQ[subtypes, id], Append[entry, "Type" -> subtypes[id]["Base"]], entry]], variableContext]];
 	domains = Map[Function[id, instanceDomain[environment, context, context[id]["Type"]]], ids];
 	variables = Table[Subscript[\[FormalX], k], {k, Length[ids]}];
@@ -438,7 +448,7 @@ instanceSearch[environment_, variableContext_Association, ids_List, statement_, 
 				corePropToWolfram[environment, context, variableMap, elementsAsNumbers[conclusion, Keys[subtypes]]],
 				Map[
 					Function[condition, corePropToWolfram[environment, context, variableMap, elementsAsNumbers[condition, Keys[subtypes]]]],
-					Join[KeyValueMap[Function[{id, parts}, betaNormalize[Construct[application, parts["Predicate"], freeVariable[id]]]], subtypes], premises]
+					Join[instanceGuards[subtypes], premises]
 				]
 			}
 		]]
@@ -484,10 +494,33 @@ instanceSearch[environment_, variableContext_Association, ids_List, statement_, 
 	]
 ]
 
+(* Unfold aliases for lists and subtypes, but stop at the named number
+   domains. Unfolding Integers itself would expose its quotient and lose
+   the information needed to enumerate signed values. *)
+instanceType::usage = "instanceType[environment, context, type] unfolds aliases of a type used by the instance search."
+
+instanceType[environment_, context_, name_constantReference] := FixedPoint[
+	Function[type, If[ MatchQ[type, constantReference[Except[HoldComplete[NonNegativeIntegers | Integers | Rationals]], _]],
+		reduceHead[environment, context, type],
+		type
+	]],
+	name
+]
+instanceType[_, _, type_] := type
+
+instanceSubtypes::usage = "instanceSubtypes[environment, context, ids] gives the subtypes of the indicated variables by identifier."
+
+instanceSubtypes[environment_, context_, ids_List] := Select[
+	AssociationMap[Function[id, subtypeParts[instanceType[environment, context, context[id]["Type"]]]], ids],
+	AssociationQ
+]
+
 instanceDomain::usage = "instanceDomain[environment, context, type] gives the number domain of a binder or of the elements of a list binder."
-instanceDomain[environment_, context_, application[constantReference[HoldComplete[List], _], element_]] :=
-	{numberDomainExtended[environment, context, element]}
-instanceDomain[environment_, context_, type_] := numberDomainExtended[environment, context, type]
+
+instanceDomain[environment_, context_, type_] := Replace[instanceType[environment, context, type], {
+	application[constantReference[HoldComplete[List], _], element_] :> {numberDomainExtended[environment, context, instanceType[environment, context, element]]},
+	domain_ :> numberDomainExtended[environment, context, domain]
+}]
 
 (* <|"Levels", "Base", "Predicate"|> of a subtype {x ∶ A /; p}, the universe levels, A and p, or None for another type *)
 subtypeParts[application[application[constantReference[HoldComplete[Subtype], levels_List], base_], predicate_]] := <|"Levels" -> levels, "Base" -> base, "Predicate" -> predicate|>
@@ -496,17 +529,26 @@ subtypeParts[_] := None
 (* the body with the element of each subtype variable among ids as the variable itself, of the subtype's base type *)
 elementsAsNumbers[body_, ids_List] := ReplaceAll[body, projection[HoldComplete[Subtype], 0, freeVariable[id_ /; MemberQ[ids, id]]] :> freeVariable[id]]
 
+(* Read the guards in binder order. A bound on a later value can involve the
+   element of an earlier subtype variable. *)
+instanceGuards::usage = "instanceGuards[subtypes] gives the predicates on the values of subtype variables, with earlier subtype elements replaced by their values."
+
+instanceGuards[subtypes_Association] := KeyValueMap[
+	Function[{id, parts}, elementsAsNumbers[betaNormalize[Construct[application, parts["Predicate"], freeVariable[id]]], Keys[subtypes]]],
+	subtypes
+]
+
 (* The statement as the searches of the Wolfram Language read it: a variable of a subtype {x ∶ ℕ /; p} a natural number,
    its element the variable itself and its guard a premise of the body, so that ∀ m ∶ {m ∶ ℕ /; m > 0}, congruentQ[a^m, a, m]
    is ∀ m ∶ ℕ, m > 0 ⇒ congruentQ[a^m, a, m], the call evaluated at the number m *)
 elementView[environment_, context_Association, ids_List, body_] := With[
-	{subtypes = Select[Association[Map[Function[id, id -> subtypeParts[context[id]["Type"]]], ids]], AssociationQ]},
+	{subtypes = instanceSubtypes[environment, context, ids]},
 	<|
 		"Context" -> Association[KeyValueMap[Function[{id, entry}, id -> If[KeyExistsQ[subtypes, id], Append[entry, "Type" -> subtypes[id]["Base"]], entry]], context]],
 		"Body" -> Fold[
 			Function[{conclusion, guard}, coreImplication[guard, conclusion]],
 			elementsAsNumbers[body, Keys[subtypes]],
-			Reverse[KeyValueMap[Function[{id, parts}, betaNormalize[Construct[application, parts["Predicate"], freeVariable[id]]]], subtypes]]
+			Reverse[instanceGuards[subtypes]]
 		],
 		"Subtypes" -> Keys[subtypes]
 	|>
@@ -515,17 +557,20 @@ elementView[environment_, context_Association, ids_List, body_] := With[
 (* a term of the element view with each of the subtype variables ids as its element again, m〚element〛 *)
 elementsRestored[term_, ids_List] := ReplaceAll[term, freeVariable[id_ /; MemberQ[ids, id]] :> projection[HoldComplete[Subtype], 0, freeVariable[id]]]
 
-(* the core values of a tuple of numbers for the variables ids: a literal of its domain, and for a subtype variable the
-   subtype's element with the proof of its guard, decided by computation; $Failed where a guard is not decided *)
-instanceLiterals[environment_, ids_List, domains_List, subtypes_Association] := Function[values,
-	MapThread[
-		Function[{id, domain, value}, If[ KeyExistsQ[subtypes, id],
-			subtypeLiteral[environment, subtypes[id], instanceLiteral[domain, value]],
-			instanceLiteral[domain, value]
-		]],
-		{ids, domains, values}
-	]
-]
+(* Read each value as a literal in its domain. For a subtype, prove
+   the guard by computation. A later guard can mention earlier values,
+   so substitute their closed terms, including any proofs of bounds. *)
+instanceLiterals[environment_, ids_List, domains_List, subtypes_Association] := Function[values, Values[Fold[
+	Function[{earlier, entry}, With[
+		{id = First[entry], literal = Apply[instanceLiteral, Rest[entry]]},
+		Append[earlier, id -> If[ KeyExistsQ[subtypes, id],
+			subtypeLiteral[environment, ReplaceAll[subtypes[id], freeVariable[key_] /; KeyExistsQ[earlier, key] :> earlier[key]], literal],
+			literal
+		]]
+	]],
+	<||>,
+	MapThread[List, {ids, domains, values}]
+]]]
 
 subtypeLiteral[environment_, parts_Association, literal_] := Replace[
 	proveFromCore[environment, betaNormalize[Construct[application, parts["Predicate"], literal]], {}, {TypeTheoryTactic["Decide"]}],
@@ -547,6 +592,12 @@ instanceTruth[body_, variables_List, values_List] := Quiet[TimeConstrained[
 instanceCall::usage = "instanceCall[held][arguments] computes a named call on concrete data or skips this instance."
 (* Test digits by the Wolfram Language only where its base agrees with the library. *)
 instanceCall[HoldComplete[IntegerDigits | IntegerLength | DigitSum]][_, base_Integer, ___] /; base < 2 := Throw[$Failed, instanceTruth]
+(* Skip inputs on which the library has a total value but the evaluator
+   has no corresponding integer or list of integers. *)
+instanceCall[HoldComplete[IntegerExponent]][x_Integer, b_Integer] /; x == 0 || b < 2 := Throw[$Failed, instanceTruth]
+instanceCall[HoldComplete[Divisors]][0] := Throw[$Failed, instanceTruth]
+instanceCall[HoldComplete[DivisorSigma | QuotientRemainder]][_, 0] := Throw[$Failed, instanceTruth]
+
 instanceCall[HoldComplete[function_Symbol]][arguments___] := If[ AllTrue[{arguments}, instanceValueQ],
 	With[{value = function[arguments]}, If[instanceValueQ[value], value, Throw[$Failed, instanceTruth]]],
 	Throw[$Failed, instanceTruth]

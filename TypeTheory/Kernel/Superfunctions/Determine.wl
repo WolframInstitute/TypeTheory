@@ -101,11 +101,16 @@ determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_,
 	If[ AssociationQ[result],
 		result,
 
-		(* 2. Quick counterexample probe on universal statements *)
-		result = If[ useHeuristicQ[methodOpt] && ! deadlineExceededQ[] && MatchQ[weakHeadNormalForm[environment, <||>, coreStmt], _dependentFunctionType],
-			reportProgress["Probing for counterexamples...", 0.25];
-			tryQuickCounterexample[environment, coreStmt, negStmt, uParams, surfaceTerm, compDecidable, remainingBudget[Min[2, timeBudget / 4]]],
-			None
+		(* 2. An instance can refute a universal statement or prove existence. *)
+		result = Which[
+			! useHeuristicQ[methodOpt] || deadlineExceededQ[], None,
+			MatchQ[coreStmt, application[application[constantReference[HoldComplete[Exists], _], _], _lambdaAbstraction]],
+				reportProgress["Looking for a witness...", 0.25];
+				tryInstanceWitness[environment, coreStmt, uParams, surfaceTerm, compDecidable],
+			MatchQ[weakHeadNormalForm[environment, <||>, coreStmt], _dependentFunctionType],
+				reportProgress["Probing for counterexamples...", 0.25];
+				tryQuickCounterexample[environment, coreStmt, negStmt, uParams, surfaceTerm, compDecidable, remainingBudget[Min[2, timeBudget / 4]]],
+			True, None
 		];
 		If[ AssociationQ[result],
 			result,
@@ -331,26 +336,71 @@ negatedInstanceTerm[environment_, inst_, uParams_List] := With[{direct = proveFr
 	]
 ]
 
+(* Search for a counterexample to the universal exclusion of a witness.
+   A successful test supplies only a tuple to try. Decide the original body
+   at that tuple, then check the existential introductions in the kernel. *)
+tryInstanceWitness::usage = "tryInstanceWitness[environment, statement, levels, surface, decidable] tries small witnesses of a closed existential statement."
+
+tryInstanceWitness[environment_, statement_, levels_, surface_, decidable_] := With[{limit = remainingBudget[budgetScaled[5]]},
+	Replace[
+		TimeConstrained[
+			Quiet[catchKernelFailure[With[
+				{search = instanceSearch[environment, witnessExclusion[environment, statement], 2000, Min[2, limit / 3]]},
+				checkedInstance[search, Function[literals, proveExistence[environment, statement, levels, literals]]]
+			]]],
+			limit, None
+		],
+		{
+			proof_TypeTheoryProof :> determineResult["Proved", surface, proof, None,
+				extractWitnessFromProof[environment, statement, proof], None, decidable, "InstanceSearch", <||>],
+			_ -> None
+		}
+	]
+]
+
+witnessExclusion::usage = "witnessExclusion[environment, statement] excludes every tuple of values of the leading existential binders."
+
+witnessExclusion[environment_, application[application[constantReference[HoldComplete[Exists], _], domain_],
+		lambdaAbstraction[name_, _, body_, binder_]]] :=
+	Construct[dependentFunctionType, name, domain, witnessExclusion[environment, body], binder]
+witnessExclusion[environment_, body_] := coreNegation[environment, body]
+
+proveExistence::usage = "proveExistence[environment, statement, levels, values] checks the proof of existence from a proposed tuple."
+
+proveExistence[environment_, statement_, levels_, values : {__}] := With[
+	{goal = freshMetavariableId[], data = First[newProofState[environment, statement, levels]]},
+	Replace[witnessedProof[environment, <||>, statement, values, goal], {
+		{term_, instance_} :> verifyProofInKernel[environment, statement, levels,
+			TypeTheoryTactic["Decide"][proofState[solveGoal[
+				data, First[data["Goals"]], term, {goal -> <|"Context" -> <||>, "Type" -> instance, "Case" -> None|>}
+			]]]
+		],
+		_ -> Failure["NoExistentialBinder", <||>]
+	}]
+]
+
+(* Try a second or third tuple only if the previous one failed. A test can
+   agree with the predicate in the evaluator but fail to check in the kernel. *)
+checkedInstance::usage = "checkedInstance[search, prove] checks proposed instances in order until one gives a proof."
+
+checkedInstance[search_Association, prove_] := Fold[
+	Function[{proof, values}, If[ MatchQ[proof, _TypeTheoryProof] || deadlineExceededQ[],
+		proof,
+		With[{literals = search["Literals"][values]},
+			If[MemberQ[literals, $Failed], None, Replace[catchKernelFailure[prove[literals]], Except[_TypeTheoryProof] -> None]]
+		]
+	]],
+	None,
+	search["Counterexamples"]
+]
+
 (* A refutation of a universal statement over natural numbers and integers by an instance the search finds false and
    the kernel decides, the first of at most three that it decides; None where the search finds none, and the evidence
    either way, as instanceSearch gives it *)
 tryNumericCounterexample[environment_, universalCore_, negStmt_, uParams_List, timeLimit_] := With[
 	{search = instanceSearch[environment, universalCore, 2000, timeLimit]},
 	<|
-		(* Checking a second or third instance can cost the rest of the search's time. Try the next only
-		   where a guard or the negation could not be decided on the previous one. *)
-		"Proof" -> Fold[
-			Function[{proof, values}, If[ MatchQ[proof, _TypeTheoryProof] || deadlineExceededQ[],
-				proof,
-				With[{literals = search["Literals"][values]},
-					If[ MemberQ[literals, $Failed], None,
-						Replace[refuteByInstance[environment, universalCore, negStmt, uParams, literals], Except[_TypeTheoryProof] -> None]
-					]
-				]
-			]],
-			None,
-			search["Counterexamples"]
-		],
+		"Proof" -> checkedInstance[search, Function[literals, refuteByInstance[environment, universalCore, negStmt, uParams, literals]]],
 		(* When a candidate disagrees with the proposition but its refutation fails to check,
 		   the other samples cannot be presented as an unbroken run of supporting evidence. *)
 		"Evidence" -> If[search["Counterexamples"] === {}, KeyTake[search, {"Checked", "Bound", "MaximumLength"}], None]

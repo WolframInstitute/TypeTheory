@@ -145,6 +145,7 @@ PackageScoped[rationalTypeQ]
 PackageScoped[runTactics]
 PackageScoped[solveGoal]
 PackageScoped[statementQ]
+PackageScoped[witnessedProof]
 
 
 (* ::Section:: *)
@@ -236,6 +237,7 @@ rationalTypeQ[environment, context, type] gives True if type is the rationals."
 runTactics::usage = "runTactics[state, tactics] applies the tactics to the proof state state in turn, stopping at the first Failure."
 solveGoal::usage = "solveGoal[data, goal, term, newGoals] gives the proof state data with goal assigned term and the goals newGoals, a list of id -> <|\"Context\", \"Type\", \"Case\"|>, added in front."
 statementQ::usage = "statementQ[Unevaluated[expression]] gives True if expression can be a statement: not an Association and free of patterns outside rules."
+witnessedProof::usage = "witnessedProof[environment, context, statement, terms, goal] gives the proof by the witnesses in terms and the instance to prove at the metavariable goal."
 
 
 (* ::Section:: *)

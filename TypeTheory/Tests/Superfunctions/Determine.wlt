@@ -250,6 +250,91 @@ VerificationTest[
 	TestID -> "Determine-checks-short-list-counterexamples-and-recovers-them-from-the-proof"
 ]
 
+(* A witness is read back from the checked term. This includes the empty
+   list and the element of a named subtype. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment[congruences, {
+		TypeTheoryDefinition["integerWord", Typed[{Integers}, TypeUniverse[1]]],
+		TypeTheoryDefinition["shortWord", Subtype[Function[{Typed[v, {Integers}]}, Length[v] == 1]]],
+		TypeTheoryDefinition["wordAlias", "shortWord"]
+	}]},
+		With[{
+			empty = TypeTheoryDetermine[
+				Exists[{Typed[v, "integerWord"]}, Length[v] == 0], environment, ProgressReporting -> False, TimeConstraint -> 30
+			],
+			single = TypeTheoryDetermine[
+				Exists[{Typed[v, "wordAlias"]}, Length[v["element"]] == 1], environment, ProgressReporting -> False, TimeConstraint -> 30
+			],
+			counter = TypeTheoryDetermine[
+				ForAll[{Typed[v, "wordAlias"]}, Length[v["element"]] > 1], environment, ProgressReporting -> False, TimeConstraint -> 30
+			]
+		},
+			{
+				{empty["Status"], empty["Witness"], theoremAcceptedQ[environment, empty["Proof"]]},
+				{single["Status"], single["Witness"], theoremAcceptedQ[environment, single["Proof"]]},
+				{counter["Status"], counter["Counterexample"], theoremAcceptedQ[environment, counter["Proof"]]}
+			}
+		]
+	],
+	{{"Proved", <|"v" -> {}|>, True}, {"Proved", <|"v" -> {0}|>, True}, {"Refuted", <|"v" -> {0}|>, True}},
+	TestID -> "Determine-recovers-lists-and-elements-of-named-subtypes-from-the-checked-proof"
+]
+
+(* The evaluator disagrees with each definition at the first two samples.
+   It may propose a value, but only a proof at that value can settle the goal. *)
+VerificationTest[
+	Module[{atTwo, belowThree, reading, witness, counter},
+		atTwo[_Integer] := True;
+		belowThree[_Integer] := False;
+		reading = TypeTheoryEnvironment[congruences, {
+			TypeTheoryDefinition[atTwo, Function[{Typed[n, Naturals]}, n == 2]],
+			TypeTheoryDefinition[belowThree, Function[{Typed[n, Naturals]}, n < 3]]
+		}];
+		witness = TypeTheoryDetermine[
+			Exists[{Typed[n, Naturals]}, atTwo[n]], reading, TimeConstraint -> 30, ProgressReporting -> False
+		];
+		counter = TypeTheoryDetermine[
+			ForAll[{Typed[n, Subtype[Typed[u, Naturals] |-> u > 0]]}, belowThree[n["element"]]], reading, TimeConstraint -> 30, ProgressReporting -> False
+		];
+		With[{positiveProof = witness["Proof"], negativeProof = counter["Proof"]},
+			{
+				{witness["Method"], witness["Witness"], Head[TypeTheoryEnvironment[reading, {
+					TypeTheoryTheorem["someNumber", Exists[{Typed[n, Naturals]}, atTwo[n]], positiveProof]
+				}]] === TypeTheoryEnvironment},
+				{counter["Method"], counter["Counterexample"], Head[TypeTheoryEnvironment[reading, {
+					TypeTheoryTheorem["notEveryNumber", Not[ForAll[{Typed[n, Subtype[Typed[u, Naturals] |-> u > 0]]}, belowThree[n["element"]]]], negativeProof]
+				}]] === TypeTheoryEnvironment}
+			}
+		]
+	],
+	{{"InstanceSearch", <|"n" -> 2|>, True}, {"InstanceSearch", <|"n" -> 3|>, True}},
+	TestID -> "The-third-proposed-witness-or-counterexample-can-be-the-first-that-checks"
+]
+
+(* The second guard depends on the first subtype value. Substituting
+   only the second argument would leave the first one free in its proof. *)
+VerificationTest[
+	With[{
+		witness = TypeTheoryDetermine[
+			Exists[{Typed[n, Subtype[Typed[u, Naturals] |-> u > 0]], Typed[m, Subtype[Typed[v, Naturals] |-> v > n["element"]]]},
+				n["element"] == 1 && m["element"] == 2],
+			congruences, ProgressReporting -> False, TimeConstraint -> 30
+		],
+		counter = TypeTheoryDetermine[
+			ForAll[{Typed[n, Subtype[Typed[u, Naturals] |-> u > 0]], Typed[m, Subtype[Typed[v, Naturals] |-> v > n["element"]]]},
+				m["element"] > n["element"] + 1],
+			congruences, ProgressReporting -> False, TimeConstraint -> 30
+		]
+	},
+		{
+			{witness["Status"], witness["Witness"], theoremAcceptedQ[congruences, witness["Proof"]]},
+			{counter["Status"], counter["Counterexample"], theoremAcceptedQ[congruences, counter["Proof"]]}
+		}
+	],
+	{{"Proved", <|"n" -> 1, "m" -> 2|>, True}, {"Refuted", <|"n" -> 1, "m" -> 2|>, True}},
+	TestID -> "A-later-subtype-guard-can-depend-on-an-earlier-subtype-element"
+]
+
 (* A count increases by zero or one at each entry. Induction uses the
    actual step, so doubling that count must not yield the same bound. *)
 VerificationTest[

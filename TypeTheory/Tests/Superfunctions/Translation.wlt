@@ -217,3 +217,34 @@ VerificationTest[
 	{{{3}, {4}, {5}}, 1, 5, 6},
 	TestID -> "Only-instances-reached-by-the-search-test-their-subtype-guard"
 ]
+
+(* A named copy of the integers is still sampled as signed integers. At
+   zero the number-theory environment totalizes Divisors and QuotientRemainder
+   but the Wolfram Language has no list to compare. Count neither instance. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment[congruences, {
+		TypeTheoryDefinition["signedDomain", Typed[Integers, TypeUniverse[1]]]
+	}]},
+		With[{
+			divisors = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+				ForAll[{Typed[n, "signedDomain"]}, Length[Divisors[n]] == DivisorSigma[0, n]], environment
+			],
+			remainder = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+				ForAll[{Typed[n, Integers]}, Length[QuotientRemainder[13, n]] == 2], environment
+			],
+			bases = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+				ForAll[{Typed[b, Naturals]}, IntegerExponent[1, b] == 0], environment
+			],
+			factors = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+				ForAll[{Typed[n, Naturals]}, Length[FactorInteger[n]] >= 1], environment
+			]
+		},
+			Map[Function[statement, Lookup[
+				WolframInstitute`TypeTheory`PackageScope`instanceSearch[environment, statement["CoreStatement"], 11, 5],
+				{"Counterexamples", "Checked", "Bound"}
+			]], {divisors, remainder, bases, factors}]
+		]
+	],
+	{{{}, 10, 5}, {{}, 10, 5}, {{}, 9, 10}, {{}, 11, 10}},
+	TestID -> "Named-integer-types-remain-signed-and-divisor-searches-skip-undefined-inputs"
+]

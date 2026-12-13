@@ -121,3 +121,33 @@ VerificationTest[
 	{"Proved", True, True, 7, "Checked", "Undetermined", 1, 9, True, "Undetermined", <|"Status" -> "GaveUp"|>, None, False},
 	TestID -> "ProofReport-distinguishes-a-prover-answer-from-checked-replay-on-each-retry"
 ]
+
+(* Check both directions against the actual statements. A different
+   proposition cannot use the proof just because the witness has its type. *)
+VerificationTest[
+	With[{congruences = TypeTheoryEnvironment["NumberTheory"]},
+		{
+			witness = TypeTheoryProofReport[
+				Exists[{Typed[n, Integers]}, n < 0 && IntegerExponent[n, 2] == 1],
+				congruences, TimeConstraint -> 30, ProgressReporting -> False
+			],
+			counter = TypeTheoryProofReport[
+				ForAll[{Typed[n, Integers]}, Implies[n < 0, Length[Divisors[n]] == 1]],
+				congruences, TimeConstraint -> 30, ProgressReporting -> False
+			]
+		},
+		{positiveProof = witness["Proof"], negativeProof = counter["Proof"]},
+		{
+			witness["Status"], witness["Witness"], counter["Status"], counter["Counterexample"],
+			Head[TypeTheoryEnvironment[congruences, {
+				TypeTheoryTheorem["signedWitness", Exists[{Typed[n, Integers]}, n < 0 && IntegerExponent[n, 2] == 1], positiveProof],
+				TypeTheoryTheorem["multipleDivisors", ! ForAll[{Typed[n, Integers]}, Implies[n < 0, Length[Divisors[n]] == 1]], negativeProof]
+			}]],
+			FailureQ[TypeTheoryEnvironment[congruences, {
+				TypeTheoryTheorem["changedWitness", Exists[{Typed[n, Integers]}, n < 0 && IntegerExponent[n, 2] == 2], positiveProof]
+			}]]
+		}
+	],
+	{"Proved", <|"n" -> -2|>, "Refuted", <|"n" -> -2|>, TypeTheoryEnvironment, True},
+	TestID -> "Reports-read-negative-witnesses-and-counterexamples-back-from-checked-proofs"
+]

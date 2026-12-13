@@ -545,7 +545,7 @@ extractCounterexampleFromProof[environment_, universalCore_, proof_TypeTheoryPro
 				arguments = First[SortBy[spine, -Length[#] &]];
 				binderNames = universalBinderNames[environment, <||>, universalCore];
 				pairs = MapThread[
-					Function[{name, arg}, With[{value = counterexampleValue[arg]},
+					Function[{name, arg}, With[{value = instanceValueFromCore[arg]},
 						If[MatchQ[value, _Integer | True | False | {___Integer}], name -> value, Nothing]
 					]],
 					{Take[binderNames, Min[Length[binderNames], Length[arguments]]], Take[arguments, Min[Length[binderNames], Length[arguments]]]}
@@ -557,11 +557,13 @@ extractCounterexampleFromProof[environment_, universalCore_, proof_TypeTheoryPro
 ]
 
 (* Recover a list only when its spine ends at the empty list and every entry is a literal. *)
-counterexampleValue[argument_] := Replace[applicationSpine[argument], {
-	{constantReference[HoldComplete["subtype"], _], {_, _, element_, _}} :> counterexampleValue[element],
+instanceValueFromCore::usage = "instanceValueFromCore[term] reads a witness or counterexample, including a list or the element of a subtype."
+
+instanceValueFromCore[argument_] := Replace[applicationSpine[argument], {
+	{constantReference[HoldComplete["subtype"], _], {_, _, element_, _}} :> instanceValueFromCore[element],
 	{constantReference[HoldComplete["{}"], _], {_}} :> {},
 	{constantReference[HoldComplete["Prepend"], _], {_, first_, tail_}} :> Replace[
-		{coreLiteralToValue[first], counterexampleValue[tail]},
+		{coreLiteralToValue[first], instanceValueFromCore[tail]},
 		{{value_Integer, rest : {___Integer}} :> Prepend[rest, value], _ -> None}
 	],
 	_ :> coreLiteralToValue[argument]
@@ -598,7 +600,7 @@ extractWitnessFromProof[environment_, existentialCore_, proof_TypeTheoryProof] :
 
 extractExistsWitnessValues[term_] := Replace[applicationSpine[term], {
 	{constantReference[HoldComplete["existsIntroduction"], _], {_, _, witness_, rest_}} :>
-		Prepend[extractExistsWitnessValues[rest], coreLiteralToValue[witness]],
+		Prepend[extractExistsWitnessValues[rest], Replace[instanceValueFromCore[witness], None :> coreLiteralToValue[witness]]],
 	_ :> {}
 }]
 

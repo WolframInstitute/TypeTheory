@@ -88,6 +88,39 @@ With[{values = linearReport["Witness"]}, 30 values["x"] + 42 values["y"] + 20 ==
 
 <!-- => True -->
 
+### A Witness from a Search
+
+Find a negative integer divisible by 2 exactly once. Use the number theory environment and give the search 30 seconds.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+valuationReport = TypeTheoryProofReport[
+    Exists[{Typed[n, Integers]}, n < 0 && IntegerExponent[n, 2] == 1],
+    TimeConstraint -> 30
+]
+```
+
+<!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, "Witness" -> <|"n" -> -2|>, ...|> -->
+
+The witness is read from the proof. Check the exponent of 2 in that integer with the Wolfram Language.
+
+```wl
+IntegerExponent[valuationReport["Witness"]["n"], 2]
+```
+
+<!-- => 1 -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
 ### Conditional Simplification
 
 Check that subtracting and then adding back a natural number preserves the original value when subtraction cannot truncate.
