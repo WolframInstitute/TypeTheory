@@ -3372,8 +3372,8 @@ VerificationTest[
 				With[{read = TypeTheoryEnvironment[environment, declarations]},
 					FailureQ[TypeTheoryType[TypeTheoryTerm[largest[2], read]]] &&
 					DefinitionallyEqualQ[TypeTheoryTerm[sift[2], read], TypeTheoryTerm[{2}, read]] &&
-					AllTrue[{3, 4, 5, 7, 10, 12, 17}, Function[n, With[{values = sift[n]},
-						First[NormalForm[TypeTheoryTerm[largest[n], read]]] === largest[n] &&
+					AllTrue[{3, 4, 5, 7, 10, 12, 17}, Function[n, With[{values = sift[n], gap = largest[n]},
+						TypeTheoryProof[largest[n] == gap, read, {"Decide"}]["Goals"] === {} &&
 						DefinitionallyEqualQ[TypeTheoryTerm[sift[n], read], TypeTheoryTerm[values, read]]
 					]]]
 				]
