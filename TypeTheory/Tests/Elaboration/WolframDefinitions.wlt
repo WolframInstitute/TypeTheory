@@ -3926,7 +3926,7 @@ VerificationTest[
 				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
 				! MatchQ[TypeTheoryFormalize[unguarded, base], {__TypeTheoryDefinition}] &&
 				With[{read = TypeTheoryEnvironment[base, declarations]},
-					FailureQ[TypeTheoryTerm[noResidue[{1}, 0], read]] &&
+					FailureQ[TypeTheoryType[TypeTheoryTerm[noResidue[{1}, 0], read]]] &&
 					TypeTheoryProof[
 						noSum[{}] && noSum[{-1, 1}] && ! noSum[{1, 2}] && ! noSum[{0}] &&
 						noResidue[{1, 1}, 2] && ! noResidue[{-1, 1}, 3] && ! noResidue[{1}, 1],
