@@ -94,7 +94,7 @@ Each argument is an integer or a list of integers. For example, save the followi
 wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath proofs.jsonl examples.json --examples
 ```
 
-Only this mode calls the selected functions. Choose examples suitable for direct evaluation. Each row
+Like `--statements`, this mode calls the selected functions. Choose examples suitable for direct evaluation. Each row
 starts from the original base and asks for the arity of that call. A definition with an auxiliary axiom
 is skipped. The script runs the function, then tries to prove the predicate or its negation, or equality
 with the computed integer, rational or list of integers. A `Checked` row requires a closed proof accepted
@@ -105,6 +105,43 @@ example is unchecked. Each row has 30 seconds and 2.5 GB including reading, eval
 A proof in this ledger covers one concrete call. Establishing agreement on every input would require
 a separate argument. An explicit arity can succeed where the automatic reading cannot, so
 these rows do not change the export census.
+
+### Checking statements
+
+Use `--statements` to test claims about several definitions together. Supply a trusted Wolfram
+Language file containing one list. Each entry gives a distinct label, the functions to read in order
+and the exact proposition to check. For example, save the following as `queries.wl`.
+
+```wl
+{
+	{"perfect", {AbundantQ, DeficientQ}, ! AbundantQ[6] && ! DeficientQ[6]},
+	{"weight", {HammingWeight}, ForAll[{Typed[word, {Integers}]}, HammingWeight[word] == Length[word]]},
+	{"sum", {Typed[SummatoryDivisor, Naturals -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> Naturals]},
+		SummatoryDivisor[0, 6] == 14}
+}
+```
+
+```bash
+wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath claims.jsonl queries.wl --statements
+```
+
+The runner reads the input under `HoldComplete`, so the last proposition still mentions
+`SummatoryDivisor` when the proof search begins. That reading restricts the exponent to the natural
+numbers. Enter function names as they resolve after both packages load, with an explicit context if
+necessary. The runner checks them against the public names of the supplied package. Choose functions
+suitable for direct evaluation, since the search can evaluate instances.
+
+Each row starts with a fresh `NumberTheory` environment. A reading that adds an axiom stops the row
+before proof search. Shared definitions such as `AliquotSum` are added once. A request for a specific
+type must come before any reading that declares the same name as a helper.
+
+Compare `Status` with `Kind`. The first records the result of `TypeTheoryProofReport`. The runner then
+asks the kernel to accept a theorem of the supplied proposition for `Proved` or its negation for
+`Refuted`. Only a successful check gives `Kind` equal to `"Checked"`. In the weight example
+the word `{0}` has weight 0 and length 1, so a checked refutation is the expected result.
+The ledger keeps the requested functions, their types if supplied, the held proposition,
+the method and any reported witness or counterexample. The proof search has 30 seconds.
+The entire row has 75 seconds and 2.5 GB. The process exits unsuccessfully if any row is unchecked.
 
 ### Sharing helpers in a statement
 

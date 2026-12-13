@@ -6,6 +6,7 @@
        wolframscript -f scripts/formalize_pure_math.wls path/to/PureMath output.jsonl [names.json] [--rules]
        wolframscript -f scripts/formalize_pure_math.wls path/to/PureMath forms.jsonl counts.json --arities
        wolframscript -f scripts/formalize_pure_math.wls path/to/PureMath proofs.jsonl examples.json --examples
+       wolframscript -f scripts/formalize_pure_math.wls path/to/PureMath claims.jsonl queries.wl --statements
 
    The first argument is the directory containing PacletInfo.wl. The optional JSON file is a list of fully
    qualified public names, for repeating a comparison on exactly the same symbols. Each symbol starts from the
@@ -14,17 +15,20 @@
    axioms, and the symbols with no DownValues. Each reading has 30 seconds and 2.5 GB. A timeout is a measurement
    limit, never a failed translation. With --rules, measure the one-step expression rewrites independently.
    With --arities, pass an object mapping public names to the argument counts to read independently.
-   With --examples, pass an object mapping public names to lists of argument tuples. Only this mode calls the
-   functions. It tries to prove each value on the specified arguments, never using a new axiom.
+   With --examples, pass an object mapping public names to lists of argument tuples. It tries to
+   prove each value on the specified arguments. With --statements, supply a trusted Wolfram Language list of
+   {identifier, {functions}, statement} triples. Each search has 30 seconds and each complete attempt 75 seconds.
+   Both modes can call the package functions. Neither permits the reading to introduce an axiom.
    The paclet Wolfram/KernelCompiler must be installed or its directory given by KERNELCOMPILER_DIR. *)
 
 given = Rest[$ScriptCommandLine]
 rules = Last[given, None] === "--rules"
 examples = Last[given, None] === "--examples"
 arities = Last[given, None] === "--arities"
-arguments = If[rules || examples || arities, Most[given], given]
-If[! MemberQ[{2, 3}, Length[arguments]] || ((examples || arities) && Length[arguments] =!= 3),
-	Print["Expected a PureMath paclet directory and a new output file, followed by [names.json] [--rules], counts.json --arities or examples.json --examples."];
+statements = Last[given, None] === "--statements"
+arguments = If[rules || examples || arities || statements, Most[given], given]
+If[! MemberQ[{2, 3}, Length[arguments]] || ((examples || arities || statements) && Length[arguments] =!= 3),
+	Print["Expected a PureMath paclet directory and a new output file, followed by [names.json] [--rules], counts.json --arities, examples.json --examples or queries.wl --statements."];
 	Exit[1]
 ]
 {pureMathDirectory, ledger} = Map[ExpandFileName, Take[arguments, 2]]
@@ -46,7 +50,39 @@ $ContextPath = Prepend[DeleteCases[$ContextPath, "WolframInstitute`TypeTheory`"]
 publicNames = Block[{$ContextPath = {"System`"}},
 	Select[Names["WolframInstitute`PureMath`*"], StringCount[#, "`"] === 2 &]
 ]
-selection = If[Length[arguments] === 3, Import[Last[arguments], "RawJSON"], publicNames]
+
+(* Read the specification under HoldComplete. In particular a closed predicate
+   must reach the prover as written, even when it would evaluate immediately. *)
+statementName::usage = "statementName[request] gives the fully qualified public name in a held request."
+
+statementName[HoldComplete[Typed[symbol_Symbol, _]]] := statementName[HoldComplete[symbol]]
+statementName[HoldComplete[symbol_Symbol]] := Context[Unevaluated[symbol]] <> SymbolName[Unevaluated[symbol]]
+
+statementEntries::usage = "statementEntries[file] reads named statements with their required functions held."
+
+statementEntries[file_String] := With[{source = Quiet[Import[file, "Text"]]},
+	{held = If[StringQ[source], Quiet[ToExpression[source, InputForm, HoldComplete]], $Failed]},
+	If[ ! MatchQ[held, HoldComplete[{{_String, {(_Symbol | Typed[_Symbol, _]) ..}, _} ..}]],
+		Print["Expected a list of {identifier, {functions}, statement} triples, with a string identifier and one or more symbols or typed symbols."];
+		Exit[1]
+	];
+	With[{entries = Cases[held, {id_String, {requests__}, statement_} :> With[
+		{functions = Cases[HoldComplete[requests], request_ :> HoldComplete[request], {1}]},
+		<|"Id" -> id, "Functions" -> Map[statementName, functions], "Requests" -> functions, "Statement" -> HoldComplete[statement]|>
+	], {2}]},
+		If[ ! DuplicateFreeQ[Lookup[entries, "Id"]] || MemberQ[Lookup[entries, "Id"], ""] || ! AllTrue[Lookup[entries, "Functions"], DuplicateFreeQ],
+			Print["Use distinct nonempty identifiers and request each function once per statement."];
+			Exit[1]
+		];
+		entries
+	]
+]
+
+selection = Which[
+	statements, statementEntries[Last[arguments]],
+	Length[arguments] === 3, Import[Last[arguments], "RawJSON"],
+	True, publicNames
+]
 If[examples && ! (AssociationQ[selection] && AllTrue[Values[selection], MatchQ[{{(_Integer | {___Integer}) ...} ..}]]),
 	Print["Expected an object mapping public names to nonempty lists of argument lists. Arguments must be integers or lists of integers."];
 	Exit[1]
@@ -57,7 +93,11 @@ If[arities && ! (AssociationQ[selection] && AllTrue[Values[selection], Function[
 	Print["Expected an object mapping public names to nonempty lists of distinct nonnegative argument counts."];
 	Exit[1]
 ]
-selectedNames = If[examples || arities, Keys[selection], selection]
+selectedNames = Which[
+	statements, DeleteDuplicates[Catenate[Lookup[selection, "Functions"]]],
+	examples || arities, Keys[selection],
+	True, selection
+]
 If[! MatchQ[selectedNames, {__String}] || ! DuplicateFreeQ[selectedNames] || ! SubsetQ[publicNames, selectedNames],
 	Print["Expected distinct public names from the loaded package. Public name count ", Length[publicNames], "."];
 	If[ListQ[selectedNames], Print["Missing ", Take[Complement[selectedNames, publicNames], UpTo[10]]]];
@@ -87,6 +127,7 @@ Print[Length[selectedNames], " of ", Length[publicNames], " public names, ", Len
 If[rules, Print["Measuring one-step rewrites of expressions."]]
 If[arities, Print["Reading ", Total[Length /@ Values[selection]], " forms at the specified argument counts."]]
 If[examples, Print["Checking proofs of ", Total[Length /@ Values[selection]], " concrete calls against their Wolfram Language values."]]
+If[statements, Print["Checking ", Length[selection], " statements against shared definitions."]]
 
 outcome::usage = "outcome[kind, tag, reason] records the reading and its diagnostic."
 outcome[kind_String, tag_String : "", reason_String : ""] := <|"Kind" -> kind, "Tag" -> tag, "Reason" -> StringTake[reason, UpTo[600]]|>
@@ -94,7 +135,8 @@ outcome[kind_String, tag_String : "", reason_String : ""] := <|"Kind" -> kind, "
 failureOutcome::usage = "failureOutcome[kind, failure] records the failure of a reading or a kernel check."
 failureOutcome[kind_String, failure_Failure] := Join[
 	outcome[kind, ToString[First[failure]], Replace[failure["Message"], Except[_String] -> ""]],
-	KeyTake[Last[failure], "FixedArities"]
+	KeyTake[Last[failure], "FixedArities"],
+	Replace[Lookup[Last[failure], "Cause", None], {cause_Failure :> <|"Cause" -> ToString[First[cause]]|>, _ -> <||>}]
 ]
 
 (* Keep the original reading of every opaque helper. A short name alone can refer to
@@ -174,26 +216,31 @@ readSymbol[name_String, arity_] := Replace[ToExpression[name, InputForm, HoldCom
 
 (* A closed example of a predicate must prove the correct polarity. Values must agree by
    computation. Check the resulting proof again by admitting it as a theorem in the same environment. *)
-checkedExample::usage = "checkedExample[proof, environment] tests a closed proof by adding a theorem to the environment."
-checkedExample[proof_TypeTheoryProof, environment_] := If[ proof["Goals"] === {},
-	Replace[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["sampleCheck", proof]}], {
+checkedExample::usage = "checkedExample[proof, environment, statement] checks the proof of the specified statement as a theorem."
+checkedExample[proof_TypeTheoryProof, environment_, HoldComplete[statement_]] := If[ proof["Goals"] === {},
+	Replace[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["sampleCheck", statement, proof]}], {
 		_TypeTheoryEnvironment :> outcome["Checked"],
 		failure_Failure :> failureOutcome["ProofRejected", failure],
 		_ :> outcome["Unexpected"]
 	}],
 	outcome["OpenGoals"]
 ]
-checkedExample[failure_Failure, _] := failureOutcome["ProofFailed", failure]
-checkedExample[_, _] := outcome["Unexpected"]
+checkedExample[failure_Failure, _, _] := failureOutcome["ProofFailed", failure]
+checkedExample[_, _, _] := outcome["Unexpected"]
+
+proveValue::usage = "proveValue[statement, environment, tactic] proves a concrete value or predicate with the given tactic."
+
+proveValue[held : HoldComplete[statement_], environment_, tactic_String] :=
+	checkedExample[TypeTheoryProof[statement, environment, {tactic}], environment, held]
 
 proveExample::usage = "proveExample[name, arguments, environment] compares one concrete call with its value in the running package."
 proveExample[HoldComplete[symbol_Symbol], arguments_List, environment_] := Replace[arguments, {values___} :> With[
 	{answer = symbol[values]},
 	Append[Which[
-		answer === True, checkedExample[TypeTheoryProof[symbol[values], environment, {"Decide"}], environment],
-		answer === False, checkedExample[TypeTheoryProof[! symbol[values], environment, {"Decide"}], environment],
-		MatchQ[answer, _Integer | _Rational], checkedExample[TypeTheoryProof[symbol[values] == answer, environment, {"Decide"}], environment],
-		MatchQ[answer, {___Integer}], checkedExample[TypeTheoryProof[symbol[values] == answer, environment, {"Reflexivity"}], environment],
+		answer === True, proveValue[HoldComplete[symbol[values]], environment, "Decide"],
+		answer === False, proveValue[HoldComplete[! symbol[values]], environment, "Decide"],
+		MatchQ[answer, _Integer | _Rational], proveValue[HoldComplete[symbol[values] == answer], environment, "Decide"],
+		MatchQ[answer, {___Integer}], proveValue[HoldComplete[symbol[values] == answer], environment, "Reflexivity"],
 		True, outcome["UnsupportedResult"]
 	], "Value" -> StringTake[ToString[answer, InputForm], UpTo[300]]]
 ]]
@@ -217,36 +264,127 @@ readExample[name_String, arguments_List] := Replace[ToExpression[name, InputForm
 	]
 ]
 
-(* Release the temporary stores on every outcome, including a guard interrupting the reading. *)
-measureSymbol::usage = "measureSymbol[name] writes one bounded reading to the ledger. A second argument specifies an argument count or the arguments of a concrete example."
-measureSymbol[name_String, inputs_ : Automatic] := With[
-	{measurement = AbsoluteTiming[WolframInstitute`TypeTheory`PackageScope`withStoreCleanup[
-		TimeConstrained[MemoryConstrained[
-			Quiet[If[examples, readExample[name, inputs], readSymbol[name, inputs]]],
-			2500000000, outcome["MemoryCapped"]
-		], 30, outcome["TimedOut"]]
-	]]},
-	(* Write the JSON bytes directly. A text stream with the kernel's default encoding may replace
-	   a Unicode type in a diagnostic by a Wolfram Language escape, which is invalid JSON. *)
-	With[{stream = OpenAppend[ledger, BinaryFormat -> True], record = Join[
-		<|"Name" -> name|>,
-		Which[
-			examples, <|"Arguments" -> inputs, "Arity" -> Length[inputs]|>,
-			arities, <|"Arity" -> inputs|>,
-			True, <||>
+(* Share helpers only within one statement. Keep the requested type explicit when
+   it matters and never silently use an earlier helper at a different type. *)
+extendReading::usage = "extendReading[state, request] adds the requested definition and its helpers if the kernel accepts them without new axioms."
+
+extendReading[state_Association, request : HoldComplete[function_]] := With[
+	{name = statementName[request], environment = state["Environment"]},
+	Which[
+		MemberQ[state["Names"], name], If[ MatchQ[request, HoldComplete[_Symbol]],
+			state,
+			Throw[Append[outcome["AlreadyDeclared", "", "Put a typed request before the functions that use it."], "Function" -> name], extendReading]
 		],
-		Last[measurement], <|"Seconds" -> First[measurement]|>
-	]},
-		BinaryWrite[stream, Append[Normal[ExportByteArray[record, "RawJSON", "Compact" -> True]], 10], "Byte"];
-		Close[stream];
+		True, With[{declarations = TypeTheoryFormalize[function, environment]},
+			{names = Cases[declarations, TypeTheoryDefinition[symbol_, ___] :> dependencyName[HoldComplete[symbol]]]},
+			Which[
+				FailureQ[declarations], Throw[Append[failureOutcome["ReadingFailed", declarations], "Function" -> name], extendReading],
+				! ListQ[declarations], Throw[outcome["Unexpected"], extendReading],
+				! FreeQ[declarations, _TypeTheoryAxiom], Throw[Join[outcome["Axioms"],
+					<|"Function" -> name, "AxiomDetails" -> axiomDetails[declarations]|>], extendReading],
+				! MemberQ[names, name], Throw[Append[outcome["NoTargetDeclaration"], "Function" -> name], extendReading],
+				True, Replace[TypeTheoryEnvironment[environment, declarations], {
+					next_TypeTheoryEnvironment :> <|"Environment" -> next, "Names" -> Join[state["Names"], names]|>,
+					failure_Failure :> Throw[failureOutcome["DefinitionRejected", failure], extendReading],
+					_ :> Throw[outcome["Unexpected"], extendReading]
+				}]
+			]
+		]
+	]
+]
+
+(* A witness can be a term without a JSON encoding. Keep integers and lists
+   of integers as data, and give any other term in input form. *)
+reportedValue::usage = "reportedValue[result] gives a JSON value for a counterexample or witness."
+
+reportedValue[None] := Null
+reportedValue[values_Association] := Map[reportedValue, values]
+reportedValue[values_List] := Map[reportedValue, values]
+reportedValue[value : (_Integer | _String | True | False)] := value
+reportedValue[value_] := ToString[value, InputForm]
+
+(* The search status and the independent check are separate. Check the original
+   proposition or its negation explicitly, including the direction of a refutation. *)
+statementOutcome::usage = "statementOutcome[report, statement, environment] checks a returned proof against the requested statement in the same environment."
+
+statementOutcome[report_Association, held : HoldComplete[statement_], environment_] := With[
+	{status = Lookup[report, "Status", "Unknown"], proof = Lookup[report, "Proof", None]},
+	Join[
+		Which[
+			status === "Proved", checkedExample[proof, environment, held],
+			status === "Refuted", checkedExample[proof, environment, HoldComplete[! statement]],
+			FailureQ[Lookup[report, "Failure", None]], failureOutcome["SearchFailed", report["Failure"]],
+			True, outcome["Open"]
+		],
+		<|"Status" -> status, "Method" -> Lookup[report, "Method", ""],
+			"Counterexample" -> reportedValue[Lookup[report, "Counterexample", None]],
+			"Witness" -> reportedValue[Lookup[report, "Witness", None]],
+			"ProofAxioms" -> Replace[Lookup[report, "Axioms", None], {names_Association :> reportedValue[Keys[names]], _ -> Null}],
+			"Evidence" -> Lookup[Lookup[report, "Details", <||>], "Evidence", Null],
+			"Constructive" -> Replace[Lookup[report, "Constructive", None], None -> Null]|>
+	]
+]
+statementOutcome[failure_Failure, _, _] := failureOutcome["SearchFailed", failure]
+statementOutcome[_, _, _] := outcome["Unexpected"]
+
+readStatement::usage = "readStatement[requests, statement] reads the required functions in order and asks for a checked proof or refutation."
+
+readStatement[functions_List, held : HoldComplete[statement_]] := Catch[
+	With[{reading = Fold[extendReading, <|"Environment" -> base, "Names" -> {}|>, functions]},
+		{environment = reading["Environment"]},
+		Append[statementOutcome[
+			TypeTheoryProofReport[statement, environment, TimeConstraint -> 30, ProgressReporting -> False],
+			held, environment
+		], "Declarations" -> reading["Names"]]
+	],
+	extendReading
+]
+
+(* Release temporary stores on every outcome, including an interrupted attempt. *)
+measure::usage = "measure[description, reading, seconds] writes a bounded reading to the ledger and gives its outcome."
+SetAttributes[measure, HoldRest]
+
+measure[description_Association, reading_, seconds_Integer] := With[
+	{measurement = AbsoluteTiming[WolframInstitute`TypeTheory`PackageScope`withStoreCleanup[
+		TimeConstrained[MemoryConstrained[Quiet[reading], 2500000000, outcome["MemoryCapped"]], seconds, outcome["TimedOut"]]
+	]]},
+	(* A text stream with the kernel's default encoding may replace Unicode in a diagnostic
+	   by a Wolfram Language escape, which is invalid JSON. Write the JSON bytes directly. *)
+	With[{record = Join[description, Last[measurement], <|"Seconds" -> First[measurement]|>]},
+		{bytes = ExportByteArray[record, "RawJSON", "Compact" -> True]},
+		If[Head[bytes] =!= ByteArray, Print["Cannot encode the result for ", description]; Exit[3]];
+		With[{stream = OpenAppend[ledger, BinaryFormat -> True]},
+			BinaryWrite[stream, Append[Normal[bytes], 10], "Byte"];
+			Close[stream]
+		];
 		record["Kind"]
 	]
 ]
 
-kinds = If[examples || arities,
-	Catenate[KeyValueMap[Function[{name, cases}, Map[Function[inputs, measureSymbol[name, inputs]], cases]], selection]],
-	Map[measureSymbol, selectedNames]
+measureSymbol::usage = "measureSymbol[name] writes one bounded reading to the ledger. A second argument specifies an argument count or the arguments of a concrete example."
+
+measureSymbol[name_String, inputs_ : Automatic] := measure[
+	Join[<|"Name" -> name|>, Which[
+		examples, <|"Arguments" -> inputs, "Arity" -> Length[inputs]|>,
+		arities, <|"Arity" -> inputs|>,
+		True, <||>
+	]],
+	If[examples, readExample[name, inputs], readSymbol[name, inputs]],
+	30
+]
+
+kinds = Which[
+	statements, Map[Function[entry, measure[
+		Join[KeyTake[entry, {"Id", "Functions"}], <|
+			"Requests" -> Map[Function[held, ToString[held, InputForm]], entry["Requests"]],
+			"Statement" -> ToString[entry["Statement"], InputForm]
+		|>],
+		readStatement[entry["Requests"], entry["Statement"]],
+		75
+	]], selection],
+	examples || arities, Catenate[KeyValueMap[Function[{name, cases}, Map[Function[inputs, measureSymbol[name, inputs]], cases]], selection]],
+	True, Map[measureSymbol, selectedNames]
 ]
 Print[Counts[kinds]]
-passed = If[examples, AllTrue[kinds, # === "Checked" &], FreeQ[kinds, "DefinitionRejected" | "Unexpected" | "NoTargetDeclaration"]]
+passed = If[examples || statements, AllTrue[kinds, # === "Checked" &], FreeQ[kinds, "DefinitionRejected" | "Unexpected" | "NoTargetDeclaration"]]
 Exit[If[passed, 0, 2]]
