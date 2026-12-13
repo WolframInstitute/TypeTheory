@@ -34,6 +34,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - `&&`, `||` and `!` are the connectives, an [If]() whose branch is [True]() or [False]() one of them, and [SameQ]() and [UnsameQ]() of two values equality and inequality.
 - A named test such as `radixQ[b_] := IntegerQ[b] && b >= 2` gives `b_?radixQ` the same domain as `b_Integer /; b >= 2`. The reader inspects the single definition of the test without running it. The bound also suffices for `b_Integer?(# > 1 &)`. In `"NumberTheory"`, [DigitSum]() and `Total[IntegerDigits[n, b]]` can then use the variable base *b*.
 - A test such as `m > 0` on a computed integer lets a later call in the same branch pass *m* as a positive natural number. The same test can guard the next operand of [And](). With [Or](), the next operand uses the negation of the earlier test.
+- [Union]() of [PowerMod]() applied to a range from zero through a positive modulus divided by a positive integer gives the distinct residues in increasing order for a positive integer exponent. A test by [MemberQ]() can use this list.
 - [Differences]() of the primes at consecutive positive indices gives the gaps in order, one for each index before the last.
 - [Switch]() of a pure integer expression with integer literal cases and a final `_` reads as nested [If]() expressions, in case order. With [PrimePi]() in the environment, `Times @@ Prime[Range[PrimePi[n]]]` and its mapped form read as the product of the primes up to the natural number $n$. The empty product is 1.
 - In `"NumberTheory"`, [SquaresR]() of natural numbers is a count by dimension, and [PrimeQ]() and [GCD]() on integer arguments use their absolute values. [MultiplicativeOrder]() and [ModularInverse]() read as bounded searches when the modulus is known positive and the arguments are known coprime, for example after `CoprimeQ[a, m]` has succeeded. [ChineseRemainder]()`[{r1, ..., rk}, {m1, ..., mk}]` of listed residues and moduli is read where its congruences are known to have a solution: where each modulus is known positive and every two known coprime, as the literal moduli of `ChineseRemainder[{a, b}, {3, 5}]` are, or where all are literals that Wolfram's solves. Elsewhere it is not read, since Wolfram's may stay unevaluated there. For the same reason [PrimitiveRoot]() is read only of literals where Wolfram's has a value, [NextPrime]()`[n, k]` where $k$ is known positive, [IntegerReverse](), [NumberDigit](), [IntegerDigits]() and [DigitCount]() of a base known to be at least 2, [Divisors]() and [DivisorSum]() of a number known positive, [QuotientRemainder]() of a divisor known not to be 0, [FrobeniusSolve]() of literal positive coefficients, [PowersRepresentations]() of a power known positive, [FromContinuedFraction]() of a list whose terms after the first are known positive, [FareySequence]() of an order known positive, and [NumberDecompose]() of literal decreasing positive units.
@@ -807,6 +808,54 @@ TypeTheoryType[entrySpread[{}]]
 ```
 
 <!-- => Failure["TypeMismatch", ...] -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+The squares modulo a positive integer $m$ are already represented by the integers from 0 through $\lfloor m/2\rfloor$. The remaining integers give the same residues by symmetry.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+squareClasses[m_Integer?Positive] := Union[PowerMod[Range[0, m/2], 2, m]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[squareClasses]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The reading checks each candidate in increasing order and includes it once. At modulus 1 the only residue is 0.
+
+```wl
+{NormalForm[TypeTheoryTerm[squareClasses[8]]], NormalForm[TypeTheoryTerm[squareClasses[1]]]}
+```
+
+<!-- => {{0, 1, 4}, {0}} -->
+
+Use [MemberQ]() on the computed list to test a signed integer.
+
+```wl
+hasSquareRootQ[a_Integer, m_Integer?Positive] := MemberQ[squareClasses[m], Mod[a, m]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[hasSquareRootQ]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The integer $-1$ is a square modulo 5 and has no square root modulo 3.
+
+```wl
+TypeTheoryProof[hasSquareRootQ[-1, 5] && ! hasSquareRootQ[-1, 3], {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

@@ -545,7 +545,7 @@ $idiom = HoldPattern[
 		Count[Range[__], Verbatim[PatternTest][Verbatim[Blank][], _Symbol]] | CoprimeQ[_, _] |
 		Total[Select[Range[__], _]] | Apply[Plus | Times, Select[Range[__], _]] | (Sum | Product)[_, {_Symbol, Select[Range[__] | Divisors[_], _]}] | (product_Times /; namedQuotientQ[HoldComplete[product]]) | Sum[If[_, 1, 0], {_Symbol, __}] |
 		Total[Range[__]] | Apply[Plus | Times | LCM | GCD, Range[__] | Table[_, _List]] |
-		Apply[Times, Prime[Range[PrimePi[_]]] | Map[Prime, Range[PrimePi[_]]]] | Times[_, Apply[Times, Map[_Function, _]]] | Factor[_] | Switch[_, __] |
+		Apply[Times, Prime[Range[PrimePi[_]]] | Map[Prime, Range[PrimePi[_]]]] | Times[_, Apply[Times, Map[_Function, _]]] | Union[_PowerMod] | Factor[_] | Switch[_, __] |
 		Differences[Prime[Range[_, _]]] |
 		(Total | Length)[Divisors[_]] | Apply[Plus, Divisors[_]] | DivisorSigma[_, _] | (PrimeNu | PrimeOmega | Prime)[_] |
 		(Length | Total | Max | Min | First | Last)[FactorInteger[_] | Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
@@ -887,6 +887,17 @@ idiomRewritten[HoldComplete[Times[Power[number_Symbol, exponent_Symbol], Apply[T
 			loopFunction[{value, divisor}, If[Divisible[number, divisor] && PrimeQ[divisor],
 				Quotient[value, divisor^exponent] NaturalNumberPredecessor[divisor^exponent], value]],
 			number^exponent, Range[number]
+		]]]]
+	]
+
+(* Union of modular powers in a range gives the residues in increasing order,
+   with each one present only once. The result is a selection of candidates
+   from 0 to m - 1. The inner bound is the floor of m/d, including for odd m. *)
+idiomRewritten[HoldComplete[Union[PowerMod[Range[0, Times[modulus_Symbol, Power[divisor_Integer, -1]]],
+	exponent_Integer, modulus_Symbol]]], _] /; divisor > 0 && exponent > 0 && positiveExpressionQ[HoldComplete[modulus]] :=
+	With[{candidate = Unique[residueCandidate], input = Unique[powerInput]},
+		scopesMade[HoldComplete[Select[Range[0, modulus - 1], loopFunction[candidate,
+			AnyTrue[Range[0, Quotient[modulus, divisor]], loopFunction[input, PowerMod[input, exponent, modulus] == candidate]]
 		]]]]
 	]
 
@@ -5552,6 +5563,23 @@ translatedCore[coreForm["CallDynamic"][head_, {argument_, exponent_}], locals_] 
 		]
 	]]
 
+(* Membership of a number in a computed list of natural numbers. The value stored
+   by the recursion is 1 once a matching entry has been seen. The list argument
+   must type check as a list of naturals and the comparison as an equality. *)
+translatedCore[coreForm["Call"]["System`MemberQ", {list_, element_}], locals_] :=
+	Replace[{translatedCore[levelStripped[list], locals], translatedCore[levelStripped[element], locals]}, {
+		{HoldComplete[items_], HoldComplete[value_]} :> HoldComplete[
+			InductiveRecursor[List][
+				Function[{Typed[remaining, {NonNegativeIntegers}]}, NonNegativeIntegers],
+				0,
+				Function[{Typed[item, NonNegativeIntegers], Typed[tail, {NonNegativeIntegers}], Typed[found, NonNegativeIntegers]},
+					If[value == item, 1, found]
+				],
+				items
+			] == 1
+		]
+	}]
+
 (* Unitize replaces each nonzero integer by 1. Its total is the number of such entries, read
    by recursion on the list. This also infers the argument of a helper f[v_] := Total[Unitize[v]]. *)
 translatedCore[coreForm["Call"]["System`Total", {terms_}], locals_] /;
@@ -5930,6 +5958,13 @@ heldRangeQuantifier[HoldComplete[(operation : Sum | Product)[body_, {index_Symbo
 heldRangeQuantifier[HoldComplete[(operation : Sum | Product)[___]]] :=
 	Throw[notRead["Form", "Its body has a " <> SymbolName[operation] <> " inside another expression whose iterator starts at neither 0 nor 1."], untranslatable]
 
+(* For integral n >= 0, Range[0, n - 1] has n entries, including the empty
+   range at zero. The caller still checks that the count is natural. *)
+countFromZero::usage = "countFromZero[upper] gives the number of integers from 0 through the upper bound."
+
+countFromZero[HoldComplete[Plus[value_, -1] | Subtract[value_, 1] | "integerSubtraction"[value_, 1]]] := HoldComplete[value]
+countFromZero[HoldComplete[upper_]] := HoldComplete[upper + 1]
+
 (* The iteration's recursion, InductiveRecursor at the count of a step of iterationIndex and iteratedValue, the value
    before it. Its values are natural numbers where the initial value is one, and the step is one where the value
    before it is, and else integers; a count that is no natural number is not read *)
@@ -5944,7 +5979,7 @@ iteration[coreForm["Interpret"][HoldComplete[Inactive[Fold]], ___], {function_, 
 		{{{value_HoldComplete, element_HoldComplete}, body_HoldComplete}, {upper_HoldComplete} | {HoldComplete[1], upper_HoldComplete}} :>
 			iteratedApplication["Fold", translatedCore[initial, locals], upper, substitutedBody[body, {value -> HoldComplete[iteratedValue], element -> HoldComplete[iterationIndex + 1]}]],
 		{{{value_HoldComplete, element_HoldComplete}, body_HoldComplete}, {HoldComplete[0], HoldComplete[upper_]}} :>
-			iteratedApplication["Fold", translatedCore[initial, locals], HoldComplete[upper + 1], substitutedBody[body, {value -> HoldComplete[iteratedValue], element -> HoldComplete[iterationIndex]}]],
+			iteratedApplication["Fold", translatedCore[initial, locals], countFromZero[HoldComplete[upper]], substitutedBody[body, {value -> HoldComplete[iteratedValue], element -> HoldComplete[iterationIndex]}]],
 		_ :> Throw[notRead["Form", "Its body has a Fold over a Range that starts at neither 0 nor 1."], untranslatable]
 	}
 ]

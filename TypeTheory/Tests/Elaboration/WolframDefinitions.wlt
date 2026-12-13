@@ -3268,3 +3268,58 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "Stern-s-sequence-by-literal-cases-and-conditions-on-its-argument-reads-through-fuel"
 ]
+
+(* Compute a list in ascending order with no repetitions, then test a signed
+   value modulo m against the computed list. Missing 0 would break m = 1. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{squares, member, cubes, unknownSign, unrestricted, pattern, environment = TypeTheoryEnvironment["NumberTheory"]},
+			squares[m_Integer?Positive] := Union[PowerMod[Range[0, m/2], 2, m]];
+			member[a_Integer, m_Integer?Positive] := MemberQ[squares[m], Mod[a, m]];
+			member[___] := False;
+			cubes[m_Integer?Positive] := Union[PowerMod[Range[0, m/3], 3, m]];
+			unknownSign[m_Integer] := Union[PowerMod[Range[0, m/2], 2, m]];
+			unrestricted[m_Integer?NonNegative] := Union[PowerMod[Range[0, m/2], 2, m]];
+			pattern[m_Integer?Positive] := MemberQ[squares[m], _Integer];
+			With[{declarations = Join[TypeTheoryFormalize[member, environment], TypeTheoryFormalize[cubes, environment]]},
+				MatchQ[declarations, {__TypeTheoryDefinition}] &&
+				AllTrue[{unknownSign, unrestricted, pattern}, Function[symbol,
+					! MatchQ[TypeTheoryFormalize[symbol, environment], {__TypeTheoryDefinition}]
+				]] && With[{read = TypeTheoryEnvironment[environment, declarations]},
+					AllTrue[{1, 2, 3, 5, 6, 8}, Function[m, With[{sq = squares[m], cb = cubes[m]},
+						DefinitionallyEqualQ[TypeTheoryTerm[squares[m], read], TypeTheoryTerm[sq, read]] &&
+						DefinitionallyEqualQ[TypeTheoryTerm[cubes[m], read], TypeTheoryTerm[cb, read]]
+					]]] &&
+					First[NormalForm[TypeTheoryTerm[Decide[member[-1, 5]], read]]] === "true" &&
+					First[NormalForm[TypeTheoryTerm[Decide[member[-1, 3]], read]]] === "false" &&
+					FailureQ[TypeTheoryType[TypeTheoryTerm[member[0, 0], read]]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Modular-powers-are-listed-once-in-order-and-membership-compares-the-signed-remainder"
+]
+
+(* The number of indices in 0 through n - 1 is n, also at n = 0. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{evens, unbounded, environment = TypeTheoryEnvironment["NumberTheory"]},
+			evens[n_Integer?NonNegative] := Select[Range[0, n - 1], EvenQ];
+			unbounded[n_Integer] := Select[Range[0, n - 1], EvenQ];
+			With[{declarations = TypeTheoryFormalize[evens, environment]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[unbounded, environment], {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[environment, declarations]},
+					DefinitionallyEqualQ[TypeTheoryTerm[evens[0], read], TypeTheoryTerm[Typed[{}, {Naturals}], read]] &&
+					DefinitionallyEqualQ[TypeTheoryTerm[evens[1], read], TypeTheoryTerm[{0}, read]] &&
+					DefinitionallyEqualQ[TypeTheoryTerm[evens[7], read], TypeTheoryTerm[{0, 2, 4, 6}, read]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Selection-from-zero-through-a-natural-predecessor-also-works-for-the-empty-range"
+]
