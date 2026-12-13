@@ -2249,7 +2249,50 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 			FareySequence, NumberDecompose
 		}], Function[name, constantDeclaredQ[environment, name]]]
 	},
-	formalizeStatements[environment, held, type, arity, fixedOptionalArguments[definitionStatements[symbol], arity]]
+	With[{statements = fixedOptionalArguments[definitionStatements[symbol], arity]},
+		{read = Replace[formalizeStatements[environment, held, type, arity, statements],
+			opaque : {___, _TypeTheoryAxiom} /; MatchQ[arity, Automatic | 1] && MatchQ[type, None | HoldComplete[Expressions -> TypeUniverse[0]]] :>
+				structuralPredicate[environment, held, type, statements, opaque]
+		]},
+		If[ type === None || ! MatchQ[read, {___, _TypeTheoryAxiom}],
+			read,
+			With[{restricted = restrictedStatements[statements, type]},
+				If[restricted === statements, read, Replace[
+					catchKernelFailure[formalizeStatements[environment, held, type, arity, restricted]],
+					Except[{___, _TypeTheoryDefinition}] -> read
+				]]
+			]
+		]
+	]
+]
+
+(* A predicate may recognize a set of expressions by their structure alone.
+   Read the patterns which give True as one match on the argument. There
+   must be a final False for every other argument, and no evaluator test. *)
+structuralPredicate::usage = "structuralPredicate[environment, name, type, statements, fallback] tries a predicate of an expression by matching the patterns that return True."
+
+structuralPredicate[environment_, held : HoldComplete[symbol_Symbol], type_, statements_List, fallback_] := If[
+	Length[statements] < 2 ||
+		! MatchQ[Last[statements], HoldComplete[SetDelayed[Verbatim[HoldPattern][symbol[
+			Verbatim[Blank][] | Verbatim[BlankNullSequence][]
+		]], False]]] ||
+		! FreeQ[Attributes[symbol], Flat | Orderless | Listable] ||
+		! constantDeclaredQ[environment, HoldComplete[MatchQ]],
+	fallback,
+	With[{patterns = Cases[Most[statements],
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][symbol[pattern_]], True]] :> HoldComplete[RuleDelayed[pattern, True]]
+	]},
+		If[Length[patterns] =!= Length[statements] - 1 || ! FreeQ[patterns, _Optional | _OptionsPattern],
+			fallback,
+			Replace[rulesMatchFunction[patterns], {
+				HoldComplete[Function[{Typed[argument_, Expressions]}, matches_]] /; FreeQ[HoldComplete[matches], ExpressionEvaluate] :>
+					With[{declarations = {definitionOf[held, HoldComplete[Function[{Typed[argument, Expressions]}, MatchQ[matches] == "true"]], type]}},
+						If[Head[Quiet[TypeTheoryEnvironment[environment, declarations]]] === TypeTheoryEnvironment, declarations, fallback]
+					],
+				_ -> fallback
+			}]
+		]
+	]
 ]
 
 formalizeStatements::usage = "formalizeStatements[environment, name, type, arity, source] reads the held statements into declarations at the requested type and arity."
@@ -2269,6 +2312,59 @@ formalizeStatements[environment_, held_, type_, arity_, source_List] := Replace[
 		]
 	}]
 ]]
+
+(* A type supplied by the caller can restrict a pattern before idioms on its right
+   are read. Keep the ordinary reading when it succeeds. In particular Automatic
+   never turns the exponent of an unrestricted sum into a natural number. *)
+restrictedStatements::usage = "restrictedStatements[statements, type] makes the domains in an explicit function type available to the reading of the patterns."
+
+restrictedStatements[statements_List, type_HoldComplete] := With[
+	{entries = Map[Function[statement, restrictedStatement[statement, type]], statements]},
+	If[entries =!= {} && TrueQ[Last[First[entries]]], {First[First[entries]]}, Map[First, entries]]
+]
+
+(* Keep the first rule alone only where its distinct plain arguments match the whole
+   requested domain in order, and neither side can reject a match by a condition. *)
+restrictedStatement::usage = "restrictedStatement[statement, type] gives the restricted statement and whether it covers the requested argument types."
+
+restrictedStatement[statement : HoldComplete[SetDelayed[Verbatim[HoldPattern][left_], body_]], type_] := Replace[
+	leftCallAndConditions[HoldComplete[left]], {
+		{HoldComplete[head_Symbol[arguments__]], conditions_List} /; FreeQ[Attributes[head], Flat | Orderless] :> With[
+			{parts = heldParts[HoldComplete[arguments]]},
+			Replace[curriedParts[type, Length[parts]], {
+				{domains_List, HoldComplete[Except[_Rule]]} :> With[
+					{patterns = MapThread[restrictedPattern, {parts, domains}]},
+					{
+						If[parts === patterns, statement, statementFromParts[HoldComplete[head], patterns, conditions, HoldComplete[body]]],
+						conditions === {} && FreeQ[HoldComplete[body], _Condition | HoldPattern[head]] &&
+							DuplicateFreeQ[Cases[parts, Verbatim[Pattern][name_Symbol, _] :> HoldComplete[name], Infinity]] &&
+							And @@ MapThread[domainCoveredQ, {parts, domains}]
+					}
+				],
+				_ -> {statement, False}
+			}]
+		],
+		_ -> {statement, False}
+	}
+]
+restrictedStatement[statement_, _] := {statement, False}
+
+domainCoveredQ::usage = "domainCoveredQ[pattern, domain] tests whether a plain argument pattern accepts every value of a specified domain."
+
+domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][]]], HoldComplete[Integers | NonNegativeIntegers | Strings | {Integers}]] := True
+domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]]], HoldComplete[Integers | NonNegativeIntegers]] := True
+domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][List]]], HoldComplete[{_}]] := True
+domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][String]]], HoldComplete[Strings]] := True
+domainCoveredQ[_, _] := False
+
+restrictedPattern::usage = "restrictedPattern[pattern, domain] restricts a named blank to an explicitly supplied natural number or integer list type."
+
+restrictedPattern[HoldComplete[Verbatim[Pattern][name_Symbol, Verbatim[Blank][] | Verbatim[Blank][Integer]] |
+	Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, Verbatim[Blank][]], NonNegative]], HoldComplete[NonNegativeIntegers]] :=
+	ReplaceAll[HoldComplete[PatternTest[patternOf[name, Blank[Integer]], NonNegative]], patternOf -> Pattern]
+restrictedPattern[HoldComplete[Verbatim[Pattern][name_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]]], HoldComplete[{Integers}]] :=
+	ReplaceAll[HoldComplete[patternOf[name, {BlankNullSequence[Integer]}]], patternOf -> Pattern]
+restrictedPattern[pattern_, _] := pattern
 
 (* A single clause ending in optional named blanks with literal integer defaults. The compiler otherwise
    sends the whole match back to the evaluator. At a fixed arity keep the supplied patterns and substitute
@@ -4603,6 +4699,16 @@ lastValue[clause_, body_, binders_, otherwise_] := With[{locals = clauseLocals[c
 	]
 ]
 
+(* The compiler tests a list pattern v : {___Integer} at the path of a single argument.
+   Only a sequence covering the entire list, with no minimum length, has type {Integers}.
+   Keep a nonempty pattern and a sequence after a fixed prefix distinct. *)
+clauseParts[{
+	before___, coreForm["MinLength"][{position_Integer}, 0], coreForm["HeadIs"][{position_Integer}, "System`List"],
+	coreForm["Sequence"][{position_Integer}, 1, 0, "System`Integer"], after___
+}] := With[{parts = clauseParts[{before, after}]},
+	Append[parts, "Heads" -> Append[parts["Heads"], position -> {"System`Integer"}]]
+]
+
 (* The parts of a definition's match program: its arity, the local of each argument by position, the name of each, the
    head that types it, the positions a pattern test NonNegative of an integer gives the natural numbers, and its
    conditions joined by And, or None; anything else does not translate. A pattern test x_?test binds its argument once
@@ -4714,7 +4820,10 @@ listRecursionValue[parts_, elementBinders_HoldComplete, elementTypeHeld_HoldComp
 
 headType[None] := None
 headType["System`Integer"] := HoldComplete[Integers]
+headType[{"System`Integer"}] := HoldComplete[{Integers}]
 headType["System`Rational"] := HoldComplete[Rationals]
+headType["System`String"] := HoldComplete[Strings]
+headType["System`List"] := HoldComplete[{Expressions}]
 headType[head_String] := Throw[
 	notRead["Pattern", "An argument of head " <> Last[StringSplit[head, "`"]] <> " has no type the reading gives: give the type with \"Type\"."],
 	untranslatable
@@ -5058,6 +5167,23 @@ coprimeArgumentsQ[HoldComplete[a_], HoldComplete[m_]] := AnyTrue[
 	$branchConditions,
 	MatchQ[HoldComplete[Equal[GCD[a, m] | GCD[m, a], 1] | Equal[1, GCD[a, m] | GCD[m, a]]]]
 ]
+
+(* Unitize replaces each nonzero integer by 1. Its total is the number of such entries, read
+   by recursion on the list. This also infers the argument of a helper f[v_] := Total[Unitize[v]]. *)
+translatedCore[coreForm["Call"]["System`Total", {terms_}], locals_] /;
+	MatchQ[levelStripped[terms], coreForm["Call"]["System`Unitize", {_}]] :=
+	Replace[levelStripped[terms], coreForm["Call"]["System`Unitize", {values_}] :>
+		Replace[translatedCore[levelStripped[values], locals], HoldComplete[list_] :> HoldComplete[
+			InductiveRecursor[List][
+				Function[{Typed[items, {Integers}]}, NonNegativeIntegers],
+				0,
+				Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[count, NonNegativeIntegers]},
+					If[item == 0, count, count + 1]
+				],
+				list
+			]
+		]]
+	]
 
 translatedCore[coreForm["Call"][callee_String, arguments_List], locals_] := With[{head = ToExpression[callee, InputForm, HoldComplete]},
 	If[! MemberQ[$surfaceHeads, callee], Sow[head, untranslatedCall]];

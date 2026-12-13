@@ -37,6 +37,8 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - In `"NumberTheory"`, [SquaresR]() of natural numbers is a count by dimension, and [PrimeQ]() and [GCD]() on integer arguments use their absolute values. [MultiplicativeOrder]() and [ModularInverse]() read as bounded searches when the modulus is known positive and the arguments are known coprime, for example after `CoprimeQ[a, m]` has succeeded. [ChineseRemainder]()`[{r1, ..., rk}, {m1, ..., mk}]` of listed residues and moduli is read where its congruences are known to have a solution: where each modulus is known positive and every two known coprime, as the literal moduli of `ChineseRemainder[{a, b}, {3, 5}]` are, or where all are literals that Wolfram's solves. Elsewhere it is not read, since Wolfram's may stay unevaluated there. For the same reason [PrimitiveRoot]() is read only of literals where Wolfram's has a value, [NextPrime]()`[n, k]` where $k$ is known positive, [IntegerReverse](), [NumberDigit](), [IntegerDigits]() and [DigitCount]() of a base known to be at least 2, [Divisors]() and [DivisorSum]() of a number known positive, [QuotientRemainder]() of a divisor known not to be 0, [FrobeniusSolve]() of literal positive coefficients, [PowersRepresentations]() of a power known positive, [FromContinuedFraction]() of a list whose terms after the first are known positive, [FareySequence]() of an order known positive, and [NumberDecompose]() of literal decreasing positive units.
 - A chain can end with a guarded clause when the conditions together cover the integer arguments, using common lower bounds to give the argument types. A literal zero case and a positive case can cover all natural numbers. With [IntegerLength]() in the environment, `IntegerLength[n, b] - 1` is a natural difference for a positive $n$ and $b \ge 2$.
 - The two-integer [ExtendedGCD]() returns the greatest common divisor and a pair of Bézout coefficients. An index path such as `ExtendedGCD[a, b][[2, 1]]` reads as projections of the nested pair.
+- A predicate that returns [True]() for the given patterns and [False]() for every other argument can have type `Expressions -> TypeUniverse[0]`. This reading requires the patterns to match by structure alone. Use [Unevaluated]() to give the predicate an expression.
+- A string pattern `s_String` has type `Strings`. A list pattern `v_List` gives a list of expressions and `v : {___Integer}` a list of integers, including the empty list. `Total[Unitize[v]]` counts its nonzero entries.
 - Two definitions by structural recursion on a list, `f[{}]` and `f[{x_, rest___}]`, whose body calls `f` only on `{rest}`, are a definition by the recursor of [List](). Its result type is the type of the empty case, or the one `"Type"` gives as `{a} -> b`, and its elements are of any type where they can be.
 - Two definitions by recursion on a natural number, `f[0]` and `f[n_]`, whose body calls `f` only on `n - 1`, perhaps with `n_Integer` and a condition every positive `n` meets, as `n > 0` or the pattern test `n_Integer?Positive`, are a definition by the recursor of the natural numbers, of the type its zero case gives the result, or the one `"Type"` gives. So is one definition whose body is an [If]() on whether `n` is 0, `f[n_] := If[n == 0, a, b]` or `If[n > 0, b, a]`, with `n_Integer?NonNegative` or `n >= 0` where `n` is an integer, and a body `f[n] = value` that remembers the value it gives is read as *value*. Values at 0, ..., *c* - 1 and a definition that calls `f` on `n - 1`, ..., `n - c`, as the Fibonacci numbers are defined, are the recursion of the *c* values before `n`, kept as nested [CartesianProductType]() pairs, so that `f[n + 2]` is `f[n + 1] + f[n]` by definition. Where the values at 0 are natural numbers and the step is an integer, as Sylvester's `s[n - 1]^2 - s[n - 1] + 1` and `4 a[n - 1] - a[n - 2]` subtract, the results are integers. Other arguments, passed on unchanged in the recursive call as in `power[x_, 0] = 1; power[x_, n_] := x power[x, n - 1]`, are arguments of the definition outside the recursion. Where the recursive call changes them, as Pascal's rule `b[n - 1, k - 1] + b[n - 1, k]` or an accumulator `f[n - 1, 2 a]`, the recursion's value at each `n` is a function of the other arguments, and the call `f[n - 1, e]` is that function at `e`; its type is the one `"Type"` gives, or that of the case at 0 as a function of the other arguments, each of which then has a type, as `k_Integer` gives, or with no head the integers, where the environment has them. The recursion may be written with literal arguments, as Pascal's rule commonly is, `b[n_, 0] := 1; b[0, k_] := 0; b[n_, k_] := b[n - 1, k - 1] + b[n - 1, k]`: a definition with 0 at `n` is a case at 0, one with a pattern there a case of every `n`, and an integer literal at another argument the condition that the argument is that integer, so that `b[0, k]` is `If[k == 0, 1, 0]` and `b[n + 1, k]` is `If[k == 0, 1, b[n, k - 1] + b[n, k]]`.
 - A predecessor recursion can start at a positive literal $m$. Where the base case is at $m$ and the recursive clause starts at $m+1$, the argument has the subtype $n \ge m$ and the reading recurs on $n-m$. The other arguments keep the same domains in the two clauses, as in the Josephus recurrence with $J(1,k)=0$ for positive $k$.
@@ -717,6 +719,32 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+A predicate can recognize an expression by its head and arguments. The pattern below accepts a pair with an integer first argument. The final rule rejects every other expression.
+
+```wl
+markedPairQ[markedPair[_Integer, _]] := True;
+markedPairQ[___] := False;
+pairEnvironment = TypeTheoryEnvironment["Prelude", TypeTheoryFormalize[markedPairQ, "Prelude"]];
+{NormalForm[TypeTheoryTerm[Decide[markedPairQ[Unevaluated[markedPair[1, a]]]], pairEnvironment]],
+ NormalForm[TypeTheoryTerm[Decide[markedPairQ[Unevaluated[markedPair["one", a]]]], pairEnvironment]]}
+```
+
+<!-- => {true, false} -->
+
+---
+
+A word of integers can include negative entries. Its Hamming weight counts all entries other than zero. [Unitize]() replaces each of them by 1.
+
+```wl
+wordWeight[word : {___Integer}] := Total[Unitize[word]];
+wordEnvironment = TypeTheoryEnvironment["Integers", TypeTheoryFormalize[wordWeight, "Integers"]];
+{NormalForm[TypeTheoryTerm[wordWeight[{}], wordEnvironment]], NormalForm[TypeTheoryTerm[wordWeight[{0, -3, 0, 7}], wordEnvironment]]}
+```
+
+<!-- => {0, 2} -->
+
+---
+
 A test on the second argument restricts the digit base to integers at least two. The binary digits of $13$ are $1,1,0,1$. [IntegerDigits]() uses the same digits for $-13$.
 
 ```wl
@@ -1126,6 +1154,21 @@ TypeTheoryFormalize[Typed[square, Naturals -> Naturals]]
 ```
 
 <!-- => {definition square : ℕ → ℕ := x ↦ x^2 + 1} -->
+
+---
+
+The exponent in this sum has no pattern restriction. Specify natural exponents and positive upper bounds to read the sum in the natural numbers. With exponent 0 it counts the divisors of each integer up to 6.
+
+```wl
+divisorTotals[k_, n_Integer?Positive] := Sum[DivisorSigma[k, m], {m, 1, n}];
+totalsEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[divisorTotals, "NumberTheory",
+    "Type" -> Naturals -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> Naturals]];
+NormalForm[TypeTheoryTerm[divisorTotals[0, 6], totalsEnvironment]]
+```
+
+<!-- => 14 -->
+
+The chosen type applies only to this definition in `totalsEnvironment`. The original function can still take other exponents.
 
 ---
 

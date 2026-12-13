@@ -91,6 +91,146 @@ VerificationTest[
 	TestID -> "Missing-compiler-entries-distinguish-whole-expression-rules-from-missing-definitions"
 ]
 
+(* A predicate may be decided by the shape of an unevaluated expression.
+   Its patterns must give True and its last clause must give False. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{cell, cellQ, heldTest, guardedQ, partialQ, attempts = 0, prelude = TypeTheoryEnvironment["Prelude"]},
+			cellQ[cell[_Integer, _]] := True;
+			cellQ[cell[0]] := True;
+			cellQ[___] := False;
+			heldTest[x_] := (attempts++; True);
+			guardedQ[cell[x_?heldTest]] := True;
+			guardedQ[___] := False;
+			partialQ[cell[_String]] := True;
+			With[{declarations = TypeTheoryFormalize[cellQ, prelude]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
+					MatchQ[TypeTheoryFormalize[cellQ, prelude, "Arity" -> 1], {_TypeTheoryDefinition}] &&
+					FailureQ[TypeTheoryFormalize[cellQ, prelude, "Arity" -> 2]] &&
+					! MatchQ[TypeTheoryFormalize[guardedQ, prelude], {_TypeTheoryDefinition}] && attempts === 0 &&
+					! MatchQ[TypeTheoryFormalize[partialQ, prelude], {_TypeTheoryDefinition}] &&
+					With[{environment = TypeTheoryEnvironment[prelude, declarations]},
+						AllTrue[{
+							TypeTheoryTerm[Decide[cellQ[Unevaluated[cell[0]]]], environment],
+							TypeTheoryTerm[Decide[cellQ[Unevaluated[cell[1, z]]]], environment],
+							TypeTheoryTerm[Decide[! cellQ[Unevaluated[cell["a", z]]]], environment],
+							TypeTheoryTerm[Decide[! cellQ[Unevaluated[other[1, z]]]], environment],
+							TypeTheoryTerm[Decide[! cellQ[Unevaluated[cell[]]]], environment]
+						}, Function[term, First[NormalForm[term]] === "true"]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Total-structural-predicates-recognize-held-expressions-without-running-pattern-tests"
+]
+
+(* A sequence within a list is a single argument. Its type includes the empty list only for ___.
+   The helper for the weight is inferred from its body, just as when called through another symbol. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{nonzeroCount, weight, appendWords, countItems, stringIdentity, nonempty, prefix, integers = TypeTheoryEnvironment["Integers"]},
+			nonzeroCount[v_] := Total[Unitize[v]];
+			weight[word : {___Integer}] := nonzeroCount[word];
+			appendWords[v : {___Integer}, w : {___Integer}] := Join[v, w];
+			countItems[v_List] := Length[v];
+			stringIdentity[s_String] := s;
+			nonempty[v : {__Integer}] := Length[v];
+			prefix[{first_Integer, rest___Integer}] := first;
+			With[{declarations = Join[
+				TypeTheoryFormalize[weight, integers], TypeTheoryFormalize[appendWords, integers],
+				TypeTheoryFormalize[countItems, integers], TypeTheoryFormalize[stringIdentity, integers]
+			]},
+				MatchQ[declarations, {Repeated[_TypeTheoryDefinition, {5}]}] &&
+					AllTrue[{TypeTheoryFormalize[nonempty, integers], TypeTheoryFormalize[prefix, integers]}, MatchQ[{___, _TypeTheoryAxiom}]] &&
+					With[{read = TypeTheoryEnvironment[integers, declarations]},
+						First[TypeTheoryType[TypeTheoryTerm[weight, read]]] === ({Integers} -> NonNegativeIntegers) &&
+							First[TypeTheoryType[TypeTheoryTerm[countItems, read]]] === ({Expressions} -> NonNegativeIntegers) &&
+							First[TypeTheoryType[TypeTheoryTerm[stringIdentity, read]]] === (Strings -> Strings) &&
+							First[NormalForm[TypeTheoryTerm[weight[{}], read]]] === 0 &&
+							First[NormalForm[TypeTheoryTerm[weight[{-3, 0, 0, 7}], read]]] === 2 &&
+							First[NormalForm[TypeTheoryTerm[weight[appendWords[{0, -1}, {2, 1}]], read]]] === 3 &&
+							FailureQ[TypeTheoryType[TypeTheoryTerm[weight[{1, "two"}], read]]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "String-and-list-patterns-and-nonzero-counts-have-computing-definitions"
+]
+
+(* The type is the caller's choice of domain. It can supply the exponent of the divisor
+   sum or the element type of a list. A broader exponent does not acquire a natural type. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{sums, count, weight, environment = TypeTheoryEnvironment["NumberTheory"]},
+			sums[k_, n_Integer?Positive] := Sum[DivisorSigma[k, m], {m, 1, n}];
+			weight[word_List] := Total[Unitize[word]];
+			count[word_List] := Length[word];
+			With[{declarations = Join[
+				TypeTheoryFormalize[sums, environment, "Type" -> Naturals -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> Naturals],
+				TypeTheoryFormalize[weight, environment, "Type" -> {Integers} -> Naturals],
+				TypeTheoryFormalize[count, environment, "Type" -> {Integers} -> Naturals]
+			]},
+				MatchQ[declarations, {Repeated[_TypeTheoryDefinition, {3}]}] &&
+					AllTrue[{
+						TypeTheoryFormalize[sums, environment],
+						TypeTheoryFormalize[sums, environment, "Type" -> Integers -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> Naturals],
+						TypeTheoryFormalize[count, environment, "Type" -> Integers -> Integers]
+					}, MatchQ[{___, _TypeTheoryAxiom}]] &&
+					With[{read = TypeTheoryEnvironment[environment, declarations]},
+						First[NormalForm[TypeTheoryTerm[sums[0, 6], read]]] === 14 &&
+							First[NormalForm[TypeTheoryTerm[sums[1, 6], read]]] === 33 &&
+							First[NormalForm[TypeTheoryTerm[sums[2, 4], read]]] === 37 &&
+							First[NormalForm[TypeTheoryTerm[weight[{0, -1, 2}], read]]] === 2 &&
+							First[NormalForm[TypeTheoryTerm[count[{}], read]]] === 0 &&
+							FailureQ[TypeTheoryType[TypeTheoryTerm[sums[-1, 4], read]]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "An-explicit-type-can-restrict-the-reading-to-natural-exponents-and-integer-lists"
+]
+
+(* Only a first clause that covers the entire requested domain makes later clauses
+   irrelevant. A literal exception must survive, as must a guard on the right. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{signed, exception, guarded, repeated, environment = TypeTheoryEnvironment["Integers"]},
+			signed[n_Integer] := n + 2;
+			signed[n_Rational] := -1;
+			exception[0] := 19;
+			exception[n_Integer] := n + 1;
+			guarded[n_Integer] := n + 1 /; n > 0;
+			guarded[n_] := 2;
+			repeated[n_Integer, n_Integer] := n;
+			repeated[n_, k_] := 7;
+			With[{declarations = Join[
+				TypeTheoryFormalize[signed, environment, "Type" -> Integers -> Integers],
+				TypeTheoryFormalize[exception, environment, "Type" -> Integers -> Integers]
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+					MatchQ[TypeTheoryFormalize[guarded, environment, "Type" -> Integers -> Integers], {___, _TypeTheoryAxiom}] &&
+					MatchQ[TypeTheoryFormalize[repeated, environment, "Type" -> Integers -> Integers -> Integers], {___, _TypeTheoryAxiom}] &&
+					With[{read = TypeTheoryEnvironment[environment, declarations]},
+						AllTrue[{
+							TypeTheoryTerm[Decide[signed[-4] == -2], read],
+							TypeTheoryTerm[Decide[exception[0] == 19], read],
+							TypeTheoryTerm[Decide[exception[2] == 3], read]
+						}, Function[term, First[NormalForm[term]] === "true"]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "The-first-of-several-clauses-must-cover-the-requested-type-before-the-others-can-be-ignored"
+]
+
 (* A digit base can be tested by its own predicate, a condition, or a pure function. In each case
    the integer bound is part of the type and the digit sum computes without an auxiliary axiom. *)
 VerificationTest[
@@ -821,15 +961,15 @@ VerificationTest[
 (* an axiom that stands for definitions the reading does not translate says why in its annotation, by a tag that groups
    the reasons and a sentence, which Information[environment, "Annotations"] lists *)
 VerificationTest[
-	Block[{framed, stringSize, euclid, summed, integers = TypeTheoryEnvironment["Integers"]},
+	Block[{framed, symbolic, euclid, summed, integers = TypeTheoryEnvironment["Integers"]},
 		framed[x_] := Framed[x];
-		stringSize[s_String] := StringLength[s];
+		symbolic[s_Symbol] := s;
 		euclid[a_, 0] := a;
 		euclid[a_, b_] := euclid[b, Mod[a, b]];
 		summed[n_Integer?NonNegative, m_Integer?NonNegative] := Sum[k, {k, 0, n - m}];
 		If[ PacletFind["Wolfram/KernelCompiler"] === {},
 			True,
-			With[{reasons = Map[Function[symbol, Last[TypeTheoryFormalize[symbol, integers]], HoldFirst], Unevaluated[{framed, stringSize, euclid, summed}]]},
+			With[{reasons = Map[Function[symbol, Last[TypeTheoryFormalize[symbol, integers]], HoldFirst], Unevaluated[{framed, symbolic, euclid, summed}]]},
 				{
 					Map[Function[axiom, Replace[axiom, TypeTheoryAxiom[___, "Annotation" -> annotation_, ___] :> Lookup[annotation, "NotRead"]]], reasons],
 					AllTrue[reasons, Function[axiom, MatchQ[axiom, TypeTheoryAxiom[___, "Annotation" -> KeyValuePattern["Message" -> _String], ___]]]],
