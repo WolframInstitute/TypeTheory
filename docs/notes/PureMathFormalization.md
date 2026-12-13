@@ -55,6 +55,33 @@ function with no mathematical reading in the environment. The `EvaluatorTests` f
 term mentions `ExpressionEvaluate`, as it can for a condition or pattern test. Report these results
 independently of mathematical definitions and of checked proofs.
 
+### Checking one-step results
+
+Use `--rule-examples` with a trusted Wolfram Language list of inputs and expected results.
+Each row gives a label, the symbol whose rules to use, and an arrow from the input to a singleton
+list containing the result. An empty list after the arrow requests a check that no rule matched.
+Thus `-> {{}}` expects the value `{}`, while `-> {}` expects no match.
+
+```wl
+{
+	{"domain", {MapDomain}, MapDomain[Mapping[f, source, target]] -> {source}},
+	{"wrongHead", {MapDomain}, MapCodomain[Mapping[f, source, target]] -> {}}
+}
+```
+
+[The sample file](../../scripts/pure_math_rewrites.wl) also tests property calls, including a
+derivative whose result still contains `D`. The inputs and the expected expressions stay held.
+
+```bash
+wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath matches.jsonl scripts/pure_math_rewrites.wl --rule-examples
+```
+
+For the first example, the runner proves that the matching function returns
+`"some"[Unevaluated[source]]`. For the second, it proves that the same function returns
+`Typed["none", Option[Expressions]]`. It admits the exact equality as a theorem in each case.
+A reading that needs an auxiliary axiom or a call to `ExpressionEvaluate` stops before the
+comparison. A checked row establishes one rewrite. It makes no claim about evaluating the result.
+
 ### Comparing argument counts
 
 For a symbol with several forms, choose the argument counts to read independently. For example, save

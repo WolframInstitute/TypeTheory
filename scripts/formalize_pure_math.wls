@@ -7,6 +7,7 @@
        wolframscript -f scripts/formalize_pure_math.wls path/to/PureMath forms.jsonl counts.json --arities
        wolframscript -f scripts/formalize_pure_math.wls path/to/PureMath proofs.jsonl examples.json --examples
        wolframscript -f scripts/formalize_pure_math.wls path/to/PureMath claims.jsonl queries.wl --statements
+       wolframscript -f scripts/formalize_pure_math.wls path/to/PureMath matches.jsonl matches.wl --rule-examples
 
    The first argument is the directory containing PacletInfo.wl. The optional JSON file is a list of fully
    qualified public names, for repeating a comparison on exactly the same symbols. Each symbol starts from the
@@ -19,16 +20,19 @@
    prove each value on the specified arguments. With --statements, supply a trusted Wolfram Language list of
    {identifier, {functions}, statement} triples. Each search has 30 seconds and each complete attempt 75 seconds.
    Both modes can call the package functions. Neither permits the reading to introduce an axiom.
+   With --rule-examples each triple is {identifier, {symbol}, input -> {output}} for a one-step rewrite
+   or {identifier, {symbol}, input -> {}} for no match. Only rules without evaluator tests or new axioms qualify.
    The paclet Wolfram/KernelCompiler must be installed or its directory given by KERNELCOMPILER_DIR. *)
 
 given = Rest[$ScriptCommandLine]
 rules = Last[given, None] === "--rules"
 examples = Last[given, None] === "--examples"
 arities = Last[given, None] === "--arities"
-statements = Last[given, None] === "--statements"
+ruleExamples = Last[given, None] === "--rule-examples"
+statements = Last[given, None] === "--statements" || ruleExamples
 arguments = If[rules || examples || arities || statements, Most[given], given]
 If[! MemberQ[{2, 3}, Length[arguments]] || ((examples || arities || statements) && Length[arguments] =!= 3),
-	Print["Expected a PureMath paclet directory and a new output file, followed by [names.json] [--rules], counts.json --arities, examples.json --examples or queries.wl --statements."];
+	Print["Expected a PureMath paclet directory and a new output file, followed by [names.json] [--rules], counts.json --arities, examples.json --examples, queries.wl --statements or matches.wl --rule-examples."];
 	Exit[1]
 ]
 {pureMathDirectory, ledger} = Map[ExpandFileName, Take[arguments, 2]]
@@ -127,7 +131,7 @@ Print[Length[selectedNames], " of ", Length[publicNames], " public names, ", Len
 If[rules, Print["Measuring one-step rewrites of expressions."]]
 If[arities, Print["Reading ", Total[Length /@ Values[selection]], " forms at the specified argument counts."]]
 If[examples, Print["Checking proofs of ", Total[Length /@ Values[selection]], " concrete calls against their Wolfram Language values."]]
-If[statements, Print["Checking ", Length[selection], " statements against shared definitions."]]
+If[statements, Print["Checking ", Length[selection], If[ruleExamples, " one-step rewrites.", " statements against shared definitions."]]]
 
 outcome::usage = "outcome[kind, tag, reason] records the reading and its diagnostic."
 outcome[kind_String, tag_String : "", reason_String : ""] := <|"Kind" -> kind, "Tag" -> tag, "Reason" -> StringTake[reason, UpTo[600]]|>
@@ -327,6 +331,39 @@ statementOutcome[report_Association, held : HoldComplete[statement_], environmen
 statementOutcome[failure_Failure, _, _] := failureOutcome["SearchFailed", failure]
 statementOutcome[_, _, _] := outcome["Unexpected"]
 
+(* A one-step rewrite compares quoted expressions. A singleton list
+   specifies a match, and {} means that no left side should match. *)
+rewriteEquality::usage = "rewriteEquality[name, input, result] gives the required result of one application of the matching function."
+
+rewriteEquality[name_String, HoldComplete[input_], HoldComplete[{result_}]] :=
+	HoldComplete[name[Unevaluated[input]] == "some"[Unevaluated[result]]]
+rewriteEquality[name_String, HoldComplete[input_], HoldComplete[{}]] :=
+	HoldComplete[name[Unevaluated[input]] == Typed["none", Option[Expressions]]]
+
+readRewrite::usage = "readRewrite[functions, rule] checks one held expression against a structural rewrite and its expected result."
+
+readRewrite[{HoldComplete[symbol_Symbol]}, HoldComplete[Rule[input_, result : {} | {_}]]] := Replace[
+	TypeTheoryFormalize[symbol, base, "Meaning" -> "Rules"], {
+		declarations : {___, TypeTheoryDefinition[name_String, _]} :> Join[
+			Which[
+				! FreeQ[declarations, _TypeTheoryAxiom], outcome["AuxiliaryAxioms"],
+				! FreeQ[declarations, ExpressionEvaluate], outcome["EvaluatorTests"],
+				True, Replace[TypeTheoryEnvironment[base, declarations], {
+					environment_TypeTheoryEnvironment :> proveValue[
+						rewriteEquality[name, HoldComplete[input], HoldComplete[result]], environment, "Reflexivity"
+					],
+					failure_Failure :> failureOutcome["DefinitionRejected", failure],
+					_ -> outcome["Unexpected"]
+				}]
+			],
+			<|"Rewrite" -> name, "ExpectedMatch" -> (HoldComplete[result] =!= HoldComplete[{}])|>
+		],
+		failure_Failure :> failureOutcome["Failure", failure],
+		_ -> outcome["NoTargetDeclaration"]
+	}
+]
+readRewrite[_, _] := outcome["BadRewriteExample"]
+
 readStatement::usage = "readStatement[requests, statement] reads the required functions in order and asks for a checked proof or refutation."
 
 readStatement[functions_List, held : HoldComplete[statement_]] := Catch[
@@ -379,7 +416,7 @@ kinds = Which[
 			"Requests" -> Map[Function[held, ToString[held, InputForm]], entry["Requests"]],
 			"Statement" -> ToString[entry["Statement"], InputForm]
 		|>],
-		readStatement[entry["Requests"], entry["Statement"]],
+		If[ruleExamples, readRewrite, readStatement][entry["Requests"], entry["Statement"]],
 		75
 	]], selection],
 	examples || arities, Catenate[KeyValueMap[Function[{name, cases}, Map[Function[inputs, measureSymbol[name, inputs]], cases]], selection]],
