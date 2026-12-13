@@ -167,7 +167,7 @@ SetTypeTheoryEnvironment["Integers"]
 <!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 ```wl
-NormalForm[TypeTheoryTerm[Typed[{1, -2}, Subtype[Typed[v, {Integers}] |-> Length[v] == 2]]]]
+TypeTheoryTerm[Typed[{1, -2}, Subtype[Typed[v, {Integers}] |-> Length[v] == 2]]]
 ```
 
 <!-- => subtype[{1, -2}, decideSoundness[equalityReflexivity[true]]] ∶ {v ∶ {ℤ} /; Length[v] == 2} -->

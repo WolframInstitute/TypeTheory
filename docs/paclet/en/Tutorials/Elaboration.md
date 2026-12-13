@@ -411,7 +411,7 @@ TypeTheoryType[Typed[0, Subtype[Typed[k, Naturals] |-> k > 0]]]
 
 <!-- => Failure["TypeMismatch", ...] -->
 
-A list of integer literals gets its proof the same way. The expected subtype supplies the element type before the list is read, so the entry $1$ is an integer like $-3$, and the proof that the list is nonempty is the decision of its length. The lists of integers come with the integers:
+A list of integer literals gets its proof the same way. The expected subtype supplies the element type before the list is read, so the entry $1$ is an integer like $-3$, and the proof that the list is nonempty is the decision of its length. The lists of integers come with the integers, and the term is shown as elaborated, since the normal form of an integer is its class of pairs of natural numbers:
 
 ```wl
 SetTypeTheoryEnvironment["Integers"]
@@ -420,7 +420,7 @@ SetTypeTheoryEnvironment["Integers"]
 <!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 ```wl
-NormalForm[TypeTheoryTerm[Typed[{1, -3}, Subtype[Typed[v, {Integers}] |-> Length[v] > 0]]]]
+TypeTheoryTerm[Typed[{1, -3}, Subtype[Typed[v, {Integers}] |-> Length[v] > 0]]]
 ```
 
 <!-- => subtype[{1, -3}, decideSoundness[equalityReflexivity[true]]] ∶ {v ∶ {ℤ} /; Length[v] > 0} -->
