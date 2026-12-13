@@ -61,7 +61,7 @@ statementName[HoldComplete[symbol_Symbol]] := Context[Unevaluated[symbol]] <> Sy
 statementEntries::usage = "statementEntries[file] reads named statements with their required functions held."
 
 statementEntries[file_String] := With[{source = Quiet[Import[file, "Text"]]},
-	{held = If[StringQ[source], Quiet[ToExpression[source, InputForm, HoldComplete]], $Failed]},
+	{held = If[StringQ[source], Quiet[ToExpression["(" <> source <> "\n)", InputForm, HoldComplete]], $Failed]},
 	If[ ! MatchQ[held, HoldComplete[{{_String, {(_Symbol | Typed[_Symbol, _]) ..}, _} ..}]],
 		Print["Expected a list of {identifier, {functions}, statement} triples, with a string identifier and one or more symbols or typed symbols."];
 		Exit[1]

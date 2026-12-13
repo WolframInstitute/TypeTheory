@@ -143,6 +143,20 @@ The ledger keeps the requested functions, their types if supplied, the held prop
 the method and any reported witness or counterexample. The proof search has 30 seconds.
 The entire row has 75 seconds and 2.5 GB. The process exits unsuccessfully if any row is unchecked.
 
+A ready-to-run set of questions is in [pure_math_statements.wl](../../scripts/pure_math_statements.wl).
+Its comments and blank lines are part of the input file. The runner parses the file as one held
+expression. Run it from the TypeTheory repository root with a fresh output file.
+
+```bash
+wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath statements.jsonl scripts/pure_math_statements.wl --statements
+```
+
+Look for `"Kind": "Checked"` in every row. The cases whose labels start with `refute` should have
+`"Status": "Refuted"` and all others should have `"Status": "Proved"`. These labels express the
+expectations of this example file. The search sees only the proposition. In `refuteDichotomy`,
+for instance, the two predicates share a sum of proper divisors. At 6 the sum equals the number
+itself, so 6 is neither abundant nor deficient.
+
 ### Sharing helpers in a statement
 
 For a statement about several functions, extend one environment in sequence. Reading each from the
