@@ -316,6 +316,23 @@ $wolframLanguageDeclarations = Join[{
 	   "confirmBind" continues one with the value it has or passes its failure on, which Enclose and Confirm are written
 	   with *)
 	$ifDeclaration,
+	(* Deciding a conditional proposition when the condition is still
+	   symbolic requires a decision for each possible branch. *)
+	TypeTheoryDefinition[
+		"ifDecidable",
+		Function[{
+			TypedImplicit[p, TypeUniverse[0]], TypedImplicit[q, TypeUniverse[0]], TypedImplicit[r, TypeUniverse[0]],
+			Annotation[Typed[condition, Decidable[p]], "InstanceImplicit"],
+			Annotation[Typed[whenTrue, Decidable[q]], "InstanceImplicit"],
+			Annotation[Typed[whenFalse, Decidable[r]], "InstanceImplicit"]
+		}, InductiveRecursor[Decidable][
+			Function[{Typed[d, Decidable[p]]}, Decidable[Construct[If, TypeUniverse[0], p, d, q, r]]],
+			Function[{Typed[h, Not[p]]}, whenFalse],
+			Function[{Typed[h, p]}, whenTrue],
+			condition
+		]],
+		"Instance" -> True
+	],
 	TypeTheoryInductiveType[Failure, TypeUniverse[1], {"failure" -> (Strings -> Expressions -> Failure)}],
 	TypeTheoryDefinition["confirmBind", Typed[
 		Function[{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[v + 1]], Typed[e, A | Failure], Typed[k, A -> B | Failure]},

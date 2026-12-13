@@ -339,3 +339,57 @@ VerificationTest[
 	{{}, {{3, 2}, {2, 1}, {2}, {2}, {}, {2, 2}}, True},
 	TestID -> "Dimensions-is-a-class-and-agrees-with-the-Wolfram-Languages-on-every-expression"
 ]
+
+(* Resolve the decision before the condition has a value. Both branches
+   can be true or false. A missing decision on either side must block it. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment[wolfram, {
+		TypeTheoryDefinition["checkBranch", Function[{Typed[n, Naturals], Typed[m, Naturals]},
+			Decide[If[n == 0, m == 2, m == 3]]
+		]]
+	}]},
+		{
+			WeakHeadNormalForm[TypeTheoryTerm["checkBranch"[0, 2], environment]],
+			WeakHeadNormalForm[TypeTheoryTerm["checkBranch"[0, 3], environment]],
+			WeakHeadNormalForm[TypeTheoryTerm["checkBranch"[1, 3], environment]],
+			WeakHeadNormalForm[TypeTheoryTerm["checkBranch"[1, 2], environment]],
+			MatchQ[TypeTheoryType[TypeTheoryTerm[
+				Function[{Typed[n, Naturals]}, Decide[If[n == 0, Nonempty[Naturals], n == 1]]], environment
+			]], Failure["NoInstance", _Association]],
+			MatchQ[TypeTheoryType[TypeTheoryTerm[
+				Function[{Typed[n, Naturals]}, Decide[If[n == 0, n == 1, Nonempty[Naturals]]]], environment
+			]], Failure["NoInstance", _Association]]
+		} === {
+			TypeTheoryTerm["true", environment], TypeTheoryTerm["false", environment],
+			TypeTheoryTerm["true", environment], TypeTheoryTerm["false", environment], True, True
+		}
+	],
+	True,
+	TestID -> "Conditional-propositions-need-decisions-for-both-symbolic-branches"
+]
+
+(* Count the integers through n whose prime divisors are at most b. At a
+   symbolic step the test at 1 cannot reduce before the decision is built. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["NumberTheory", {
+		TypeTheoryDefinition["smallFactors", Function[{Typed[n, Naturals], Typed[b, Naturals]},
+			n > 0 && (n == 1 || If[n == 1, 1 <= b,
+				ForAll[{Typed[d, Naturals]}, Implies[1 <= d && d <= n, ! (Divisible[n, d] && PrimeQ[d]) || d <= b]]
+			])
+		]],
+		TypeTheoryDefinition["countSmallFactors", Function[{Typed[n, Naturals], Typed[b, Naturals]},
+			InductiveRecursor[Naturals][
+				Function[{Typed[k, Naturals]}, Naturals], 0,
+				Function[{Typed[k, Naturals], Typed[total, Naturals]}, total + If["smallFactors"[k + 1, b], 1, 0]],
+				n
+			]
+		]]
+	}]},
+		TypeTheoryProof[
+			"countSmallFactors"[0, 2] == 0 && "countSmallFactors"[6, 2] == 3 && "countSmallFactors"[10, 3] == 7,
+			environment, {"Decide"}
+		]["Goals"]
+	],
+	{},
+	TestID -> "A-conditional-on-the-index-of-a-sum-is-decidable-before-instantiation"
+]
