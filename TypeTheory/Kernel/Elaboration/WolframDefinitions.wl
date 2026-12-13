@@ -396,6 +396,19 @@ guardedPartsReplaced[HoldComplete[(construct : Sum | Product | Table)[body_, ite
 	},
 	{HoldComplete[rewrittenBody_], HoldComplete[rewrittenIterators___]} :> HoldComplete[construct[rewrittenBody, rewrittenIterators]]
 ]
+(* Only the step of a fold binds the range element. In particular a selection over Range[n] can
+   test PrimeOmega at the element because it starts at 1. Keep the initial value and bound outside. *)
+guardedPartsReplaced[HoldComplete[Fold[Function[{value_Symbol, element_Symbol}, body_], initial_, range : Range[_] | Range[1, _]]], integers_List, guarded_List] /;
+	! MemberQ[reboundNames[HoldComplete[body]], HoldComplete[element]] := Replace[
+	{
+		Block[{$positiveNames = Append[$positiveNames, HoldComplete[element]], $naturalNames = Append[$naturalNames, HoldComplete[element]]},
+			guardedIdiomsReplaced[HoldComplete[Function[{value, element}, body]], integers, guarded]
+		],
+		guardedIdiomsReplaced[HoldComplete[initial], integers, guarded],
+		guardedIdiomsReplaced[HoldComplete[range], integers, guarded]
+	},
+	{HoldComplete[step_], HoldComplete[start_], HoldComplete[bounds_]} :> HoldComplete[Fold[step, start, bounds]]
+]
 guardedPartsReplaced[held : HoldComplete[(Function | Module | With | Block)[___]], integers_List, guarded_List] := Block[
 	{$upperBounds = KeyDrop[$upperBounds, Replace[boundNames[held], Verbatim[HoldPattern][symbol_] :> HoldComplete[symbol], {1}]]},
 	headAndArgumentsReplaced[held, integers, guarded]
@@ -494,17 +507,19 @@ idiomsRewrittenIn[statement_] := statement
 
 $idiom = HoldPattern[
 	Boole[_] | (Floor | Ceiling)[product_Times /; quotientParts[productFactors[HoldComplete[product]]] =!= None] | Total[Table[_, _List]] |
-		Length[Select[Range[__], _Function | _Symbol]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]] |
+		Select[Range[__] | Divisors[_], _] | Length[Select[Range[__], _Function | _Symbol]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]] |
 		Count[Range[__], Verbatim[PatternTest][Verbatim[Blank][], _Symbol]] | CoprimeQ[_, _] |
 		Total[Select[Range[__], _]] | Apply[Plus | Times, Select[Range[__], _]] | (Sum | Product)[_, {_Symbol, Select[Range[__] | Divisors[_], _]}] | (product_Times /; namedQuotientQ[HoldComplete[product]]) | Sum[If[_, 1, 0], {_Symbol, __}] |
 		Total[Range[__]] | Apply[Plus | Times | LCM | GCD, Range[__] | Table[_, _List]] |
-		Apply[Times, Prime[Range[PrimePi[_]]] | Map[Prime, Range[PrimePi[_]]]] | Switch[_, __] |
+		Apply[Times, Prime[Range[PrimePi[_]]] | Map[Prime, Range[PrimePi[_]]]] | Times[_, Apply[Times, Map[_Function, _]]] | Factor[_] | Switch[_, __] |
 		(Total | Length)[Divisors[_]] | Apply[Plus, Divisors[_]] | DivisorSigma[_, _] | (PrimeNu | PrimeOmega | Prime)[_] |
 		(Length | Total | Max | Min | First | Last)[FactorInteger[_] | Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
 		Apply[Plus | Times | GCD | LCM, Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
 		Part[FactorInteger[_], 1 | -1, 1] | First[(First | Last)[FactorInteger[_]]] | Part[(First | Last)[FactorInteger[_]], 1] |
 		(Total | Max | Min)[Map[_, FactorInteger[_]] | MapApply[_, FactorInteger[_]] | Apply[_, FactorInteger[_], {1}]] |
 		Apply[Plus | Times | GCD | LCM, Map[_, FactorInteger[_]] | MapApply[_, FactorInteger[_]] | Apply[_, FactorInteger[_], {1}]] |
+		Apply[And, MapThread[_Function, {_, Most[_FoldList]}]] |
+		Verbatim[With][{Verbatim[Set][_Symbol, _FactorInteger]}, Apply[And, _MapThread]] |
 		Apply[Plus | Times | GCD | LCM, _Plus] | (AllTrue | AnyTrue | NoneTrue)[Except[_Range], _] |
 		Total[_Symbol[_]] | Apply[Plus | Times, _Symbol[_]] |
 		Times[_, Power[Power[_Integer, IntegerExponent[_, _Integer]], -1]] | Times[Power[Power[_Integer, IntegerExponent[_, _Integer]], -1], _] |
@@ -525,10 +540,10 @@ $idiom = HoldPattern[
 		IntegerDigits[_, _] | IntegerDigits[_, _, _] | Divisors[_] | QuotientRemainder[_, _] | FrobeniusSolve[_, _] | PowersRepresentations[_, _, _] |
 		FromContinuedFraction[_] | FareySequence[_] | FareySequence[_, _] | NumberDecompose[_, _] |
 		Floor[Sqrt[_] | Power[_, _]] | Floor[Log[_Integer, _] | Log2[_] | Log10[_]] | Multinomial[___] | BitShiftRight[_] | (BitShiftRight | BitShiftLeft)[_, _] |
-		IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] | MemberQ[{__Integer}, _] | (Min | Max)[_, __] |
+		IntegerQ[Sqrt[_]] | (Fibonacci | LucasL)[_, _] | MemberQ[{__Integer} | _Fold | _NestWhileList, _] | (Min | Max)[_, __] |
 		(Sum | Product | Table)[_, _List, __List] | (AllTrue | AnyTrue | NoneTrue)[_Range, Function[_]] |
 		(LessEqual | Less | GreaterEqual | Greater | Equal)[_, _, __] | Inequality[_, _, _, __] | (Sum | Product)[_, {_Symbol, _Integer, Except[_List]}] |
-		NestWhile[_, _, _] | (Length | Last)[NestWhileList[_, _, _]] |
+		IntegerPart[NestWhile[_, _, _, 2]] | NestWhile[_, _, _] | (Length | Last)[NestWhileList[_, _, _]] |
 		Module[{__}, _CompoundExpression]
 ]
 
@@ -552,6 +567,35 @@ idiomRewritten[HoldComplete[Apply[Plus, Table[body_, iterator_List]]], _] := Hol
 idiomRewritten[HoldComplete[Apply[Times, Table[body_, iterator_List]]], _] := HoldComplete[Product[body, iterator]]
 idiomRewritten[HoldComplete[Total[Range[bounds__]] | Apply[Plus, Range[bounds__]]], _] := rangeOperation[Sum, HoldComplete[bounds]]
 idiomRewritten[HoldComplete[Apply[Times, Range[bounds__]]], _] := rangeOperation[Product, HoldComplete[bounds]]
+(* Factoring an exact numeric polynomial leaves its value unchanged. Keep
+   symbolic arguments and possible poles outside this reading. *)
+idiomRewritten[HoldComplete[Factor[polynomial_]], integers_List] /;
+	rationalPolynomialQ[HoldComplete[polynomial], integers] := HoldComplete[polynomial]
+
+rationalPolynomialQ::usage = "rationalPolynomialQ[expression, integers] tests for a polynomial with rational coefficients in names of integer type."
+
+rationalPolynomialQ[HoldComplete[_Integer | _Rational], _] := True
+rationalPolynomialQ[name : HoldComplete[_Symbol], integers_] := MemberQ[integers, name]
+rationalPolynomialQ[HoldComplete[(Plus | Times | Minus | Subtract)[terms__]], integers_] :=
+	AllTrue[heldParts[HoldComplete[terms]], Function[term, rationalPolynomialQ[term, integers]]]
+rationalPolynomialQ[HoldComplete[Power[n_Integer, _Integer?Negative]], _] := n =!= 0
+rationalPolynomialQ[HoldComplete[Power[value_, _Integer?Positive]], integers_] := rationalPolynomialQ[HoldComplete[value], integers]
+rationalPolynomialQ[_, _] := False
+
+(* A common positive divisor divides the positive argument and the other
+   integer. Enumerate the divisors of the positive one so an exact quotient
+   by the bound divisor is visible to the existing sum reading. *)
+idiomRewritten[HoldComplete[(operation : Sum | Product)[body_, {divisor_Symbol, Divisors[GCD[a_Symbol, b_Symbol]]}]], integers_List] /;
+	FreeQ[HoldComplete[a, b], HoldPattern[divisor]] &&
+		MemberQ[integers, HoldComplete[a]] && MemberQ[integers, HoldComplete[b]] &&
+		(positiveExpressionQ[HoldComplete[a]] || positiveExpressionQ[HoldComplete[b]]) := With[
+	{neutral = If[operation === Sum, 0, 1]},
+	If[ positiveExpressionQ[HoldComplete[b]],
+		HoldComplete[operation[If[Divisible[a, divisor], body, neutral], {divisor, Divisors[b]}]],
+		HoldComplete[operation[If[Divisible[b, divisor], body, neutral], {divisor, Divisors[a]}]]
+	]
+]
+
 (* Selecting the primes by their indices or by primality yields the same product, including the empty product. *)
 idiomRewritten[HoldComplete[Apply[Times, Prime[Range[PrimePi[upper_]]] | Map[Prime, Range[PrimePi[upper_]]]]], _] /;
 	MemberQ[$countingConstants, HoldComplete[PrimePi]] && naturalExpressionQ[HoldComplete[upper], $naturalNames] :=
@@ -749,6 +793,69 @@ idiomRewritten[HoldComplete[(Min | First)[list_]], _] /; MatchQ[factorList[HoldC
    {{1, 1}} (factorPairs, factorAggregate) *)
 idiomRewritten[HoldComplete[(aggregate : Total | Max | Min)[list_] | Apply[aggregate : Plus | Times | GCD | LCM, list_]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerExponent]] :=
 	With[{read = factorAggregate[aggregate, factorPairs[HoldComplete[list]]]}, read /; read =!= None]
+(* The primes of n and the products of the prime powers before each one. The fold keeps
+   their product while every test passes. Zero records a failure and stays zero. At 1 the
+   single row of FactorInteger still calls the test on 1 and the empty product. *)
+idiomRewritten[HoldComplete[Verbatim[With][{Verbatim[Set][factors_Symbol, FactorInteger[number_]]},
+	tests : Apply[And, MapThread[test_Function, {_, Most[_FoldList]}]]
+]], integers_] /; FreeQ[HoldComplete[test], HoldPattern[factors]] := With[
+	{expanded = ReplaceAll[HoldComplete[tests], HoldPattern[factors] :> FactorInteger[number]]},
+	With[{read = idiomRewritten[expanded, integers]}, read /; read =!= expanded]
+]
+idiomRewritten[HoldComplete[Apply[And, MapThread[condition_Function, {primes_, Most[FoldList[Times, 1,
+	MapApply[Power, FactorInteger[number_]] | Apply[Power, FactorInteger[number_], {1}]
+]]}]]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerExponent]] &&
+	factorList[HoldComplete[primes]] === {"Primes", HoldComplete[number]} && positiveExpressionQ[HoldComplete[number]] :=
+	With[{read = factorPrefixTest[HoldComplete[number], HoldComplete[condition]]}, read /; read =!= None]
+
+factorPrefixTest::usage = "factorPrefixTest[number, condition] reads the test of each prime factor and the product of the preceding prime powers, or gives None."
+
+factorPrefixTest[HoldComplete[number_], condition_HoldComplete] := With[
+	{prime = Unique[factorPrime], prefix = Unique[foldValue]},
+	Replace[pairBody["Arguments", condition, prime, prefix], {
+		test_HoldComplete :> Replace[{
+			ReplaceAll[test, {HoldPattern[prime] :> 1, HoldPattern[prefix] :> 1}],
+			ReplaceAll[test, HoldPattern[prefix] :> If[prefix > 0, prefix, 1]]
+		}, {HoldComplete[atOne_], HoldComplete[atPrime_]} :> scopesMade[HoldComplete[If[number == 1, atOne, Fold[
+			loopFunction[{prefix, prime}, If[Divisible[number, prime] && PrimeQ[prime],
+				If[atPrime, prefix prime^IntegerExponent[number, If[prime >= 2, prime, 2]], 0], prefix
+			]], 1, Range[number]
+		] > 0]]]],
+		_ -> None
+	}]
+]
+
+(* A positive integral power of a natural argument is already a natural bound. *)
+idiomRewritten[HoldComplete[Floor[Power[value_Symbol, exponent_Integer?Positive]]], _] /;
+	MemberQ[$naturalNames, HoldComplete[value]] := HoldComplete[value^exponent]
+
+(* A product of 1 - 1/p^k over the distinct prime divisors of positive n,
+   with the factor n^k outside. Each divisor's power still divides the running
+   value when its quotient is taken. The form without a base case at 1 gives
+   zero there because FactorInteger[1] contributes a row with first entry 1. *)
+idiomRewritten[HoldComplete[Times[Power[number_Symbol, exponent_Symbol], Apply[Times, Map[
+	Function[Plus[1, Times[-1, Power[Slot[1], Times[-1, exponent_Symbol]]]]], primes_
+]]]], _] /; factorList[HoldComplete[primes]] === {"Primes", HoldComplete[number]} &&
+	positiveExpressionQ[HoldComplete[number]] && MemberQ[$naturalNames, HoldComplete[exponent]] :=
+	With[{value = Unique[foldValue], divisor = Unique[divisorElement]},
+		scopesMade[HoldComplete[If[number == 1, 0, Fold[
+			loopFunction[{value, divisor}, If[Divisible[number, divisor] && PrimeQ[divisor],
+				Quotient[value, divisor^exponent] NaturalNumberPredecessor[divisor^exponent], value]],
+			number^exponent, Range[number]
+		]]]]
+	]
+
+(* For a positive n, multiply n by 1 + c/p at each distinct prime divisor p. Each divisor still divides
+   the accumulator when its turn comes, so the quotient is exact. FactorInteger[1] supplies {{1, 1}},
+   hence the raw product at 1 is 1 + c. A separate definition at 1 can give a different value. *)
+idiomRewritten[HoldComplete[Times[number_, Apply[Times, Map[Function[Plus[1, Times[c_Integer, Power[Slot[1], -1]]]], primes_]]]], _] /;
+	c >= 0 && factorList[HoldComplete[primes]] === {"Primes", HoldComplete[number]} && positiveExpressionQ[HoldComplete[number]] :=
+	With[{value = Unique[foldValue], divisor = Unique[divisorElement]},
+		scopesMade[HoldComplete[If[number == 1, 1 + c, Fold[
+			loopFunction[{value, divisor}, If[Divisible[number, divisor] && PrimeQ[divisor], Quotient[value, divisor] (divisor + c), value]],
+			number, Range[number]
+		]]]]
+	]
 (* the part of a positive e free of a base b of at least 2, e/b^IntegerExponent[e, b] or Quotient[e, b^IntegerExponent[e,
    b]], as the odd part n/2^IntegerExponent[n, 2], as the loop that divides by b while b divides the local, which the
    reading reads through fuel, the local positive in its test; the loop's Module is written loopModule until the rule
@@ -1049,6 +1156,19 @@ idiomRewritten[HoldComplete[
 		(Equal | SameQ)[IntegerDigits[number_, base___Integer], Reverse[IntegerDigits[number_, base___Integer]]] |
 		(Equal | SameQ)[Reverse[IntegerDigits[number_, base___Integer]], IntegerDigits[number_, base___Integer]]
 ], _] /; Length[{base}] <= 1 && naturalExpressionQ[HoldComplete[number], $naturalNames] := HoldComplete[IntegerReverse[number, base] == number]
+(* Stop at the first repetition of the sums of powers of digits. The value 1 is
+   fixed. A starting value 0 stays 0. Only use this reading in a valid integer base. *)
+idiomRewritten[HoldComplete[MemberQ[NestWhileList[
+	Function[Total[Power[IntegerDigits[Slot[1]], exponent_Integer?Positive]]], number_, UnsameQ, All
+], 1]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] &&
+	MemberQ[$countingConstants, HoldComplete[IntegerDigits]] && MemberQ[$countingConstants, HoldComplete[IntegerLength]] :=
+	HoldComplete[Inactive[digitPowerOrbit][number, 10, exponent]]
+idiomRewritten[HoldComplete[MemberQ[NestWhileList[
+	Function[Total[Power[IntegerDigits[Slot[1], base : _Integer | _Symbol], exponent_Integer?Positive]]], number_, UnsameQ, All
+], 1]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] && atLeastTwoQ[HoldComplete[base]] &&
+	MemberQ[$countingConstants, HoldComplete[IntegerDigits]] && MemberQ[$countingConstants, HoldComplete[IntegerLength]] :=
+	HoldComplete[Inactive[digitPowerOrbit][number, base, exponent]]
+
 (* whether an integer x is one of the integers listed, MemberQ[{k1, ..., km}, x] of m >= 1, as x == k1 || ... || x == km:
    MemberQ compares by SameQ, which on integers is Equal; x is an integer by its form (integerFormQ). Of an empty list
    it stays MemberQ, as the proposition False, Typed[False, TypeUniverse[0]], does not pass the compiler and a bare
@@ -1133,6 +1253,15 @@ idiomRewritten[HoldComplete[(quantifier : AllTrue | AnyTrue | NoneTrue)[range_Ra
 		HoldComplete[predicate_] :> ReplaceAll[HoldComplete[quantifier[range, predicateFunction[rangeElement, predicate]]], predicateFunction -> Function]
 	]
 
+(* For positive n and x, the next Newton iterate y = (x + n/x)/2 satisfies y^2 = n + (x-y)^2.
+   After the first step it decreases toward Sqrt[n], by at least 1 on every continuing step.
+   At the stopping test n <= y^2 < n+1, so y and Sqrt[n] have the same integer part. *)
+idiomRewritten[HoldComplete[IntegerPart[NestWhile[
+	Function[Times[Plus[Slot[1], Times[number_Symbol, Power[Slot[1], -1]]], Power[2, -1]]],
+	start_, Function[GreaterEqual[Abs[Plus[Slot[2], Times[-1, Slot[1]]]], 1]], 2
+]]], _] /; positiveExpressionQ[HoldComplete[number]] &&
+	MatchQ[HoldComplete[start], HoldComplete[_Integer?Positive | number | Power[2, Quotient[Plus[IntegerLength[number, 2], 1], 2]]]] :=
+	integerSquareRootOf[HoldComplete[number]]
 (* the integer square root of a natural number e, Floor[Sqrt[e]] (integerSquareRootOf), and whether e is a square,
    IntegerQ[Sqrt[e]], as whether that root squared is e *)
 idiomRewritten[HoldComplete[Floor[Sqrt[number_]]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] := integerSquareRootOf[HoldComplete[number]]
@@ -1201,6 +1330,30 @@ idiomRewritten[HoldComplete[(operation : Sum | Product)[body_, {element_Symbol, 
 	With[{read = selectionReduced[operation, HoldComplete[predicate], HoldComplete[bounds], {element, HoldComplete[body], None}]}, read /; read =!= None]
 idiomRewritten[HoldComplete[(operation : Sum | Product)[body_, {element_Symbol, Select[Divisors[number_], predicate_]}]], _] /; positiveExpressionQ[HoldComplete[number]] :=
 	With[{read = selectionReduced[operation, HoldComplete[predicate], HoldComplete[1, number], {element, HoldComplete[body], HoldComplete[number]}]}, read /; read =!= None]
+(* A fold of subset sums starts with the empty subset. Bit s of the accumulator indicates
+   whether s is reachable. Including d shifts the bits left by d, union is BitOr and reduction
+   modulo 2^(n+1) drops just the sums above n. The proper divisors of positive n are the divisors
+   encountered in Range[n-1]. The final membership test asks for bit n. *)
+idiomRewritten[HoldComplete[MemberQ[Fold[
+	Function[Union[Slot[1], Select[Plus[Slot[1], Slot[2]], Function[LessEqual[Slot[1], number_Symbol]]]]],
+	{0}, Most[Divisors[number_Symbol]]
+], number_Symbol]], _] /; positiveExpressionQ[HoldComplete[number]] && MemberQ[$countingConstants, HoldComplete[BitOr]] :=
+	With[{bits = Unique[foldValue], divisor = Unique[divisorElement]},
+		scopesMade[HoldComplete[OddQ[Quotient[
+			Fold[loopFunction[{bits, divisor}, If[Divisible[number, divisor],
+				Mod[BitOr[bits, bits 2^divisor], 2^(number + 1)], bits
+			]], 1, Range[number - 1]],
+			2^number
+		]]]]
+	]
+(* A selection that returns the list itself, in increasing order. Fold starts at 1 for a positive
+   lower bound. Testing the lower bound first keeps the original predicate on its stated domain. *)
+idiomRewritten[HoldComplete[Select[Range[upper_], predicate_]], _] :=
+	With[{read = selectedList[HoldComplete[predicate], 1, HoldComplete[upper], False]}, read /; read =!= None]
+idiomRewritten[HoldComplete[Select[Range[lower_Integer?NonNegative, upper_], predicate_]], _] :=
+	With[{read = selectedList[HoldComplete[predicate], lower, HoldComplete[upper], False]}, read /; read =!= None]
+idiomRewritten[HoldComplete[Select[Divisors[number_], predicate_]], _] /; positiveExpressionQ[HoldComplete[number]] :=
+	With[{read = selectedList[HoldComplete[predicate], 1, HoldComplete[number], True]}, read /; read =!= None]
 (* CoprimeQ[a, b], which Wolfram defines as GCD[a, b] == 1, CoprimeQ[0, 0] false *)
 idiomRewritten[HoldComplete[CoprimeQ[a_, b_]], _] := HoldComplete[GCD[a, b] == 1]
 (* a count over a range, Sum[If[c, 1, 0], {k, ...}], however it was written, with Select, Count, Boole or Sum, as the
@@ -1280,6 +1433,28 @@ heldApplication[HoldComplete[Function[variable_Symbol | {variable_Symbol}, body_
 heldApplication[HoldComplete[Function[body_]], argument_Symbol] /; FreeQ[HoldComplete[body], Function] := ReplaceAll[HoldComplete[body], HoldPattern[Slot[1]] -> argument]
 heldApplication[HoldComplete[name_Symbol], argument_Symbol] := HoldComplete[name[argument]]
 heldApplication[_, _] := None
+
+selectedList::usage = "selectedList[predicate, lower, upper, divisors] gives a fold that collects matching elements of a natural range, optionally restricted to divisors of its upper bound."
+selectedList[predicate_HoldComplete, lower_Integer, HoldComplete[upper_], divisors_] := With[
+	{element = Unique[selectedElement], list = Unique[foldValue]},
+	{test = heldApplication[predicate, element]},
+	Replace[
+		If[divisors, divisorBody[test, HoldComplete[upper], HoldComplete[element]], test],
+		{
+			HoldComplete[property_] /; FreeQ[HoldComplete[property], _Slot | _SlotSequence] :> Replace[{
+				Which[
+					divisors, HoldComplete[Divisible[upper, element] && property],
+					lower > 1, HoldComplete[element >= lower && property],
+					True, HoldComplete[property]
+				],
+				If[lower === 0, HoldComplete[Range[0, upper]], HoldComplete[Range[upper]]]
+			}, {HoldComplete[condition_], HoldComplete[range_]} :> scopesMade[HoldComplete[
+				Fold[loopFunction[{list, element}, If[condition, Append[list, element], list]], {}, range]
+			]]],
+			_ -> None
+		}
+	]
+]
 
 (* the Sum or the Product over the bounds of If[property, value, unit]: the value the element itself where no body is
    given, or the body at its own iterator, and where a number is given the property that the element divides it as
@@ -1708,6 +1883,7 @@ rangeOperation[operation_, HoldComplete[bounds__]] := With[{element = Unique[ran
 positiveExpressionQ[held_HoldComplete] := Replace[held, {
 	HoldComplete[number_Integer] :> number > 0,
 	HoldComplete[name_Symbol] :> MemberQ[$positiveNames, HoldComplete[name]],
+	HoldComplete[If[Greater[name_Symbol, 0], name_Symbol, _Integer?Positive]] :> True,
 	HoldComplete[Plus[name_Symbol, offset_Integer?Negative] | Plus[offset_Integer?Negative, name_Symbol]] :> With[
 		{lower = Lookup[$lowerBounds, Key[HoldComplete[name]], None]},
 		IntegerQ[lower] && lower + offset > 0
@@ -2246,7 +2422,7 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 			PrimePi, EulerPhi, DivisorSigma, CatalanNumber, PrimeNu, IntegerExponent, IntegerLength,
 			"fibonacciPolynomial", "lucasPolynomial", LiouvilleLambda, "integerRoot", DigitCount, PrimitiveRoot, NextPrime, IntegerReverse,
 			NumberDigit, IntegerDigits, DigitSum, Divisors, DivisorSum, QuotientRemainder, FrobeniusSolve, PowersRepresentations, FromContinuedFraction,
-			FareySequence, NumberDecompose
+			FareySequence, NumberDecompose, BitOr
 		}], Function[name, constantDeclaredQ[environment, name]]]
 	},
 	With[{statements = fixedOptionalArguments[definitionStatements[symbol], arity]},
@@ -2364,6 +2540,20 @@ restrictedPattern[HoldComplete[Verbatim[Pattern][name_Symbol, Verbatim[Blank][] 
 	ReplaceAll[HoldComplete[PatternTest[patternOf[name, Blank[Integer]], NonNegative]], patternOf -> Pattern]
 restrictedPattern[HoldComplete[Verbatim[Pattern][name_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]]], HoldComplete[{Integers}]] :=
 	ReplaceAll[HoldComplete[patternOf[name, {BlankNullSequence[Integer]}]], patternOf -> Pattern]
+(* On a caller-supplied integer domain, a guard excluding only incompatible
+   heads always succeeds. Test the held pattern, never the evaluator. *)
+restrictedPattern[HoldComplete[Verbatim[Condition][Verbatim[Pattern][name_Symbol, Verbatim[Blank][]],
+	Not[MatchQ[name_Symbol, excluded_]]]], domain : HoldComplete[Integers | NonNegativeIntegers]] /;
+	excludesIntegersQ[HoldComplete[excluded]] :=
+	Replace[ReplaceAll[HoldComplete[patternOf[name, Blank[Integer]]], patternOf -> Pattern],
+		pattern_HoldComplete :> restrictedPattern[pattern, domain]]
+
+excludesIntegersQ::usage = "excludesIntegersQ[pattern] tests whether a blank or each of its alternatives requires a head other than Integer."
+
+excludesIntegersQ[HoldComplete[Verbatim[Blank][Real | Complex | Rational | String | List | Symbol]]] := True
+excludesIntegersQ[HoldComplete[Verbatim[Alternatives][patterns__]]] := AllTrue[heldParts[HoldComplete[patterns]], excludesIntegersQ]
+excludesIntegersQ[_] := False
+
 restrictedPattern[pattern_, _] := pattern
 
 (* A single clause ending in optional named blanks with literal integer defaults. The compiler otherwise
@@ -3691,7 +3881,9 @@ chainOrCatchAllTranslation[definitions_List, cover_ : False] := If[ catchAllQ[La
 	Replace[Catch[translatedCore[definitionBody[Last[definitions]], <||>], untranslatable, Function[{value, tag}, value]], {
 		otherwise_HoldComplete :> If[ Length[definitions] == 2,
 			singleTranslation[First[definitions], otherwise],
-			chainTranslation[Most[definitions], otherwise]
+			(* Once the full reading has failed, try the fixed clauses on their shared domain.
+			   The coverage check must show there is no argument left for the catch-all. *)
+			If[TrueQ[cover], chainTranslation[Most[definitions], None, True], chainTranslation[Most[definitions], otherwise]]
 		],
 		reason_ :> reason
 	}],
@@ -5260,6 +5452,42 @@ translatedCore[coreForm["CallDynamic"][head_, arguments : {_, _}], locals_] /; M
    the element it folds in, or of k for Range[0, n], whose n + 1 elements start at 0 *)
 translatedCore[coreForm["CallDynamic"][head_, arguments : {_, _, _}], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[Nest | Fold]], ___]] :=
 	iteration[levelStripped[head], Map[levelStripped, arguments], locals]
+translatedCore[coreForm["CallDynamic"][head_, arguments : {_, _, _}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[digitPowerOrbit]], ___]] :=
+	Apply[digitPowerOrbit, Map[Function[argument, translatedCore[levelStripped[argument], locals]], arguments]]
+
+(* For a d-digit number in base b, the sum of k-th powers is at most d (b - 1)^k.
+   If d >= 2 k + 2 this is below b^(d - 1), since d <= 2^(d - 1 - k).
+   Below that length the image has fewer than 2 k + 2 digits. Thus after
+   the first step the positive values stay in 1 through
+   (IntegerLength[n, b] + 2 k + 2) b^k. The two iterates at i and 2 i + 1 meet
+   within that many steps: after the initial segment they agree when i + 1
+   is a multiple of the period. Their common value is 1 exactly when 1 is visited. *)
+digitPowerOrbit::usage = "digitPowerOrbit[number, base, exponent] gives the test for reaching one by summing powers of digits until a value repeats."
+
+digitPowerOrbit[HoldComplete[number_], HoldComplete[base_], HoldComplete[exponent_]] := HoldComplete[
+	Function[{Typed[advance, NonNegativeIntegers -> NonNegativeIntegers]},
+		InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[steps, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[slow, NonNegativeIntegers], Typed[fast, NonNegativeIntegers]}, slow],
+			Function[{Typed[index, NonNegativeIntegers], Typed[rest, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers]},
+				Function[{Typed[slow, NonNegativeIntegers], Typed[fast, NonNegativeIntegers]},
+					If[slow == fast, slow, rest[advance[slow], advance[advance[fast]]]]
+				]
+			],
+			(IntegerLength[number, base] + 2 exponent + 2) base^exponent
+		][number, advance[number]] == 1
+	][Function[{Typed[value, NonNegativeIntegers]},
+		InductiveRecursor[List][
+			Function[{Typed[digits, {NonNegativeIntegers}]}, NonNegativeIntegers], 0,
+			Function[{Typed[digit, NonNegativeIntegers], Typed[tail, {NonNegativeIntegers}], Typed[total, NonNegativeIntegers]},
+				digit^exponent + total
+			],
+			IntegerDigits[value, base]
+		]
+	]]
+]
+
 (* the initial values of a loop over several locals, which the reading gives the compiler inactive, as nested pairs, and
    the loop's result, a function of the tuple after the loop, read at that tuple *)
 translatedCore[coreForm["CallDynamic"][head_, arguments : {_, __}], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[localsTuple]], ___]] :=
@@ -5532,7 +5760,7 @@ iteration[coreForm["Interpret"][HoldComplete[Inactive[operation_]], ___], _, _] 
 	Throw[notRead["Form", "Its body has a " <> SymbolName[operation] <> " that is not over a Range."], untranslatable]
 
 iteratedApplication[name_String, start_HoldComplete, bound_HoldComplete, step_HoldComplete] := (
-	If[ ! naturalTermQ[bound, HoldComplete[iteratedValue]],
+	If[ ! naturalBoundQ[bound, HoldComplete[iteratedValue]],
 		Throw[notRead["Form", "Its body has a " <> name <> " whose count is no natural number."], untranslatable]
 	];
 	With[{term = termOfBody[step]}, Replace[
@@ -5555,6 +5783,8 @@ iteratedApplication[name_String, start_HoldComplete, bound_HoldComplete, step_Ho
    value before it is, and else the integers. Of nested pairs, as a loop over several locals has them, the pairs of the
    types of their parts, each the natural numbers where its initial value is one and its step is one where the parts
    taken as natural numbers are: the most parts that can be, from all those whose initial values are natural numbers *)
+iteratedType[HoldComplete[{}], HoldComplete[If[_, Append[iteratedValue, iterationIndex | Plus[iterationIndex, 1]], iteratedValue]]] :=
+	HoldComplete[{NonNegativeIntegers}]
 iteratedType[start_HoldComplete, step_HoldComplete] := With[{starts = pairParts[start], steps = pairParts[step]},
 	If[ Length[starts] >= 2 && Length[starts] === Length[steps],
 		nestedPairs[Map[Function[natural, If[natural, HoldComplete[NonNegativeIntegers], HoldComplete[Integers]]], naturalParts[starts, steps]], CartesianProductType],

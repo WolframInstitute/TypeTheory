@@ -2501,6 +2501,283 @@ VerificationTest[
 	TestID -> "Sums-and-products-over-a-selection-the-part-free-of-a-base-and-the-sum-of-the-primes-read"
 ]
 
+(* Test each prime against the divisors of the product of earlier prime powers.
+   At 20 the prime 5 follows 4 and passes. At 10 it follows 2 and fails.
+   A gap in the fixed clauses cannot be discarded with the catch-all. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{prefixesQ, gapQ, environment = TypeTheoryEnvironment["NumberTheory"]},
+			prefixesQ[1] := True;
+			prefixesQ[n_Integer?Positive] := With[{factors = FactorInteger[n]},
+				And @@ MapThread[#1 <= 1 + DivisorSigma[1, #2] &, {First /@ factors, Most[FoldList[Times, 1, Power @@@ factors]]}]
+			];
+			prefixesQ[___] := False;
+			gapQ[1] := True;
+			gapQ[n_Integer /; n >= 3] := Fold[Plus, 0, Range[n]] > 0;
+			gapQ[___] := False;
+			With[{declarations = TypeTheoryFormalize[prefixesQ, environment]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] && MatchQ[TypeTheoryFormalize[gapQ, environment], {___, _TypeTheoryAxiom}] &&
+					With[{read = TypeTheoryEnvironment[environment, declarations]},
+						AllTrue[{
+							TypeTheoryTerm[Decide[prefixesQ[1]], read],
+							TypeTheoryTerm[Decide[! prefixesQ[9]], read],
+							TypeTheoryTerm[Decide[! prefixesQ[10]], read],
+							TypeTheoryTerm[Decide[prefixesQ[20]], read]
+						}, Function[term, First[NormalForm[term]] === "true"]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Prime-factors-can-be-tested-against-the-product-of-earlier-prime-powers"
+]
+
+(* The divisors of GCD[n, q] are exactly the positive divisors of q that divide n,
+   including all of them at n = 0. Without a positive argument the GCD can vanish. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{commonSum, commonProduct, unbounded, environment = TypeTheoryEnvironment["NumberTheory"]},
+			commonSum[q_Integer?Positive, n_Integer] := Sum[d MoebiusMu[q/d], {d, Divisors[GCD[n, q]]}];
+			commonProduct[q_Integer?Positive, n_Integer] := Product[d, {d, Divisors[GCD[q, n]]}];
+			unbounded[n_Integer, q_Integer] := Sum[d, {d, Divisors[GCD[n, q]]}];
+			With[{declarations = Join[TypeTheoryFormalize[commonSum, environment], TypeTheoryFormalize[commonProduct, environment]]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] && MatchQ[TypeTheoryFormalize[unbounded, environment], {___, _TypeTheoryAxiom}] &&
+					With[{read = TypeTheoryEnvironment[environment, declarations]},
+						AllTrue[{
+							TypeTheoryTerm[Decide[commonSum[2, -1] == -1], read],
+							TypeTheoryTerm[Decide[commonSum[3, 0] == 2], read],
+							TypeTheoryTerm[Decide[commonSum[4, 2] == -2], read],
+							TypeTheoryTerm[Decide[commonProduct[6, -6] == 36], read]
+						}, Function[term, First[NormalForm[term]] === "true"]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "A-sum-or-product-over-common-divisors-needs-a-positive-bound"
+]
+
+(* The excluded heads are disjoint from the specified integer domain.
+   Factoring preserves a polynomial there. A quotient can have a pole. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{centeredNumber, excludesIntegers, pole, environment = TypeTheoryEnvironment["NumberTheory"]},
+			centeredNumber[r_Integer /; r >= 3, n_ /; ! MatchQ[n, _Real | _Complex | _Rational | _String]] := Factor[r n (n - 1)/2 + 1];
+			excludesIntegers[n_ /; ! MatchQ[n, _Integer | _String]] := Factor[n^2 + 1];
+			pole[n_Integer] := Factor[n/n];
+			With[{declarations = TypeTheoryFormalize[centeredNumber, environment,
+				"Type" -> Subtype[Function[{Typed[u, Naturals]}, u >= 3]] -> Integers -> Integers]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+					AllTrue[{TypeTheoryFormalize[centeredNumber, environment], TypeTheoryFormalize[pole, environment],
+						TypeTheoryFormalize[excludesIntegers, environment, "Type" -> Naturals -> Naturals]}, MatchQ[{___, _TypeTheoryAxiom}]] &&
+					With[{read = TypeTheoryEnvironment[environment, declarations]},
+						First[NormalForm[TypeTheoryTerm[Decide[centeredNumber[4, -2] == 13], read]]] === "true" &&
+							First[NormalForm[TypeTheoryTerm[Decide[centeredNumber[5, 2] == 6], read]]] === "true"
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "An-explicit-integer-domain-can-exclude-incompatible-heads-and-factor-a-polynomial"
+]
+
+(* A test on the whole orbit asks whether the iteration ever reaches one. In base 3
+   the orbit of 2 alternates with 4. In base 10 the sum of the cubes fixes 153. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{reachesOneQ, decimalQ, cubesQ, partialQ, zeroPowerQ, shortTestQ, environment = TypeTheoryEnvironment["NumberTheory"]},
+			reachesOneQ[n_Integer?Positive] := reachesOneQ[n, 10];
+			reachesOneQ[n_Integer?Positive, b_Integer /; b >= 2] := MemberQ[NestWhileList[Total[IntegerDigits[#, b]^2] &, n, UnsameQ, All], 1];
+			reachesOneQ[___] := False;
+			decimalQ[n_Integer?NonNegative] := MemberQ[NestWhileList[Total[IntegerDigits[#]^2] &, n, UnsameQ, All], 1];
+			cubesQ[n_Integer?Positive, b_Integer /; b >= 2] := MemberQ[NestWhileList[Total[IntegerDigits[#, b]^3] &, n, UnsameQ, All], 1];
+			partialQ[n_Integer?NonNegative, b_Integer] := MemberQ[NestWhileList[Total[IntegerDigits[#, b]^2] &, n, UnsameQ, All], 1];
+			zeroPowerQ[n_Integer?NonNegative] := MemberQ[NestWhileList[Total[IntegerDigits[#]^0] &, n, UnsameQ, All], 1];
+			shortTestQ[n_Integer?NonNegative] := MemberQ[NestWhileList[Total[IntegerDigits[#]^2] &, n, UnsameQ, 2], 1];
+			With[{
+				ordinary = Join[TypeTheoryFormalize[reachesOneQ, environment], TypeTheoryFormalize[decimalQ, environment], TypeTheoryFormalize[cubesQ, environment]],
+				short = TypeTheoryFormalize[reachesOneQ, environment, "Arity" -> 1]
+			},
+				MatchQ[ordinary, {Repeated[_TypeTheoryDefinition, {3}]}] && MatchQ[short, {_TypeTheoryDefinition}] &&
+					AllTrue[{TypeTheoryFormalize[partialQ, environment], TypeTheoryFormalize[zeroPowerQ, environment], TypeTheoryFormalize[shortTestQ, environment]},
+						MatchQ[{___, _TypeTheoryAxiom}]] &&
+					With[{read = TypeTheoryEnvironment[environment, ordinary], forwarded = TypeTheoryEnvironment[environment, short]},
+						AllTrue[{
+							TypeTheoryTerm[Decide[reachesOneQ[2, 2]], read],
+							TypeTheoryTerm[Decide[! reachesOneQ[2, 3]], read],
+							TypeTheoryTerm[Decide[! decimalQ[0]], read],
+							TypeTheoryTerm[Decide[decimalQ[1]], read],
+							TypeTheoryTerm[Decide[! cubesQ[153, 10]], read],
+							TypeTheoryTerm[Decide[reachesOneQ[13]], forwarded],
+							TypeTheoryTerm[Decide[! reachesOneQ[4]], forwarded]
+						}, Function[term, First[NormalForm[term]] === "true"]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Reaching-one-in-a-digit-power-orbit-needs-a-valid-base-and-the-first-repeated-value"
+]
+
+(* Proper divisors, each used at most once. At 1 there are none. At 6 and 12 a subset exists,
+   and at 4 the proper divisors sum only to 3. Calling the predicate passes the positive binder. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{subsetTotalQ, noSubsetQ, smallerLimitQ, environment = TypeTheoryEnvironment["NumberTheory"]},
+			subsetTotalQ[n_Integer?Positive] := MemberQ[Fold[Union[#1, Select[#1 + #2, # <= n &]] &, {0}, Most[Divisors[n]]], n];
+			subsetTotalQ[___] := False;
+			noSubsetQ[n_Integer?Positive] := ! subsetTotalQ[n];
+			smallerLimitQ[n_Integer?Positive] := MemberQ[Fold[Union[#1, Select[#1 + #2, # < n &]] &, {0}, Most[Divisors[n]]], n];
+			With[{declarations = TypeTheoryFormalize[noSubsetQ, environment]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+					MatchQ[TypeTheoryFormalize[smallerLimitQ, environment], {___, _TypeTheoryAxiom}] &&
+					With[{read = TypeTheoryEnvironment[environment, declarations]},
+						AllTrue[{
+							TypeTheoryTerm[Decide[noSubsetQ[1]], read],
+							TypeTheoryTerm[Decide[noSubsetQ[4]], read],
+							TypeTheoryTerm[Decide[subsetTotalQ[6]], read],
+							TypeTheoryTerm[Decide[subsetTotalQ[12]], read]
+						}, Function[term, First[NormalForm[term]] === "true"]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Bounded-subset-sums-of-proper-divisors-test-membership-by-their-bits"
+]
+
+(* A selection returns the elements themselves in order, even when the range starts above 1.
+   In a divisor predicate, the quotient by the selected element is exact. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{fewFactors, unitary, evenFromZero, environment = TypeTheoryEnvironment["NumberTheory"]},
+			fewFactors[n_Integer /; n >= 2, k_Integer?Positive] := Select[Range[2, n], PrimeOmega[#] <= k &];
+			unitary[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
+			evenFromZero[n_Integer?NonNegative] := Select[Range[0, n], EvenQ];
+			With[{declarations = Join[
+				TypeTheoryFormalize[fewFactors, environment], TypeTheoryFormalize[unitary, environment],
+				TypeTheoryFormalize[evenFromZero, environment]
+			]},
+				MatchQ[declarations, {Repeated[_TypeTheoryDefinition, {3}]}] && With[{read = TypeTheoryEnvironment[environment, declarations]},
+					AllTrue[{
+						{TypeTheoryTerm[fewFactors[8, 1], read], TypeTheoryTerm[{2, 3, 5, 7}, read]},
+						{TypeTheoryTerm[fewFactors[6, 2], read], TypeTheoryTerm[{2, 3, 4, 5, 6}, read]},
+						{TypeTheoryTerm[unitary[1], read], TypeTheoryTerm[{1}, read]},
+						{TypeTheoryTerm[unitary[12], read], TypeTheoryTerm[{1, 3, 4, 12}, read]},
+						{TypeTheoryTerm[evenFromZero[0], read], TypeTheoryTerm[{0}, read]},
+						{TypeTheoryTerm[evenFromZero[5], read], TypeTheoryTerm[{0, 2, 4}, read]}
+					}, Function[pair, TrueQ[DefinitionallyEqualQ @@ pair]]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Selection-from-a-range-or-the-divisors-of-a-positive-number-gives-an-ordered-list"
+]
+
+(* The stopping inequality is essential. For example, from x = 1 at n = 3 a tolerance of 2
+   returns 2 rather than the integer square root 1. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{wholeRoot, loose, unsafe, environment = TypeTheoryEnvironment["NumberTheory"]},
+			wholeRoot[0] := 0;
+			wholeRoot[n_Integer?Positive] :=
+				IntegerPart[NestWhile[(# + n/#)/2 &, 2^Quotient[IntegerLength[n, 2] + 1, 2], Abs[#2 - #1] >= 1 &, 2]];
+			loose[n_Integer?Positive] := IntegerPart[NestWhile[(# + n/#)/2 &, 1, Abs[#2 - #1] >= 2 &, 2]];
+			unsafe[n_Integer?Positive] := IntegerPart[NestWhile[(# + n/#)/2 &, 0, Abs[#2 - #1] >= 1 &, 2]];
+			With[{declarations = TypeTheoryFormalize[wholeRoot, environment]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+					MatchQ[TypeTheoryFormalize[loose, environment], {___, _TypeTheoryAxiom}] &&
+					MatchQ[TypeTheoryFormalize[unsafe, environment], {___, _TypeTheoryAxiom}] &&
+					With[{read = TypeTheoryEnvironment[environment, declarations]},
+						AllTrue[{0, 1, 2, 3, 4, 8, 9, 15, 16, 17}, Function[value,
+							First[NormalForm[TypeTheoryTerm[wholeRoot[value], read]]] === wholeRoot[value]
+						]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Integer-part-of-exact-Newton-iteration-stopping-within-one-is-the-integer-square-root"
+]
+
+(* A product can divide the accumulator first because every prime in the list occurs only once.
+   At 1, the raw list has a factor 1. A separate clause at 1 has priority over the product. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{primeProduct, scaledProduct, wrongList, zeroPossible, modularProductQ, numbers = TypeTheoryEnvironment["NumberTheory"]},
+			primeProduct[1] := 1;
+			primeProduct[n_Integer?Positive] := n Times @@ ((1 + 1/#) & /@ FactorInteger[n][[All, 1]]);
+			scaledProduct[n_Integer?Positive] := n Times @@ ((1 + 2/#) & /@ (First /@ FactorInteger[n]));
+			wrongList[n_Integer?Positive] := n Times @@ ((1 + 1/#) & /@ (Last /@ FactorInteger[n]));
+			zeroPossible[n_Integer?NonNegative] := n Times @@ ((1 + 1/#) & /@ (First /@ FactorInteger[n]));
+			modularProductQ[p_Integer] /; p > 1 && PrimeQ[p] := Fold[Mod[#1 #2, p^2] &, 1, Range[p - 1]] == p^2 - 1;
+			modularProductQ[___] := False;
+			With[{readings = Function[symbol, TypeTheoryFormalize[symbol, numbers]] /@ {primeProduct, scaledProduct, modularProductQ}},
+				AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] &&
+					AllTrue[{TypeTheoryFormalize[wrongList, numbers], TypeTheoryFormalize[zeroPossible, numbers]}, MatchQ[{___, _TypeTheoryAxiom}]] &&
+					With[{environment = TypeTheoryEnvironment[numbers, Catenate[readings]]},
+						AllTrue[{
+							TypeTheoryTerm[Decide[primeProduct[1] == 1], environment],
+							TypeTheoryTerm[Decide[primeProduct[4] == 6], environment],
+							TypeTheoryTerm[Decide[primeProduct[12] == 24], environment],
+							TypeTheoryTerm[Decide[scaledProduct[1] == 3], environment],
+							TypeTheoryTerm[Decide[scaledProduct[12] == 40], environment],
+							TypeTheoryTerm[Decide[! modularProductQ[3]], environment],
+							TypeTheoryTerm[Decide[! modularProductQ[4]], environment],
+							TypeTheoryTerm[Decide[modularProductQ[5]], environment]
+						}, Function[term, First[NormalForm[term]] === "true"]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Products-over-distinct-prime-divisors-and-fold-counts-with-known-lower-bounds"
+]
+
+(* A supplied natural type restricts a power in a product or a range bound.
+   The product over the row at 1 gives 0 unless a separate clause supplies its value. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{totientProduct, rawProduct, latticeCount, numbers = TypeTheoryEnvironment["NumberTheory"]},
+			totientProduct[k_, 1] := 1;
+			totientProduct[k_, n_Integer?Positive] := n^k Times @@ ((1 - #^(-k)) & /@ (First /@ FactorInteger[n]));
+			rawProduct[k_Integer?NonNegative, n_Integer?Positive] := n^k Times @@ ((1 - #^(-k)) & /@ (First /@ FactorInteger[n]));
+			latticeCount[d_Integer?Positive, r_?NonNegative] := Sum[SquaresR[d, k], {k, 0, Floor[r^2]}];
+			With[{declarations = Join[
+				TypeTheoryFormalize[totientProduct, numbers, "Type" -> Naturals -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> Naturals],
+				TypeTheoryFormalize[rawProduct, numbers],
+				TypeTheoryFormalize[latticeCount, numbers, "Type" -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> Naturals -> Naturals]
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+					With[{environment = TypeTheoryEnvironment[numbers, declarations]},
+						AllTrue[{
+							TypeTheoryTerm[Decide[totientProduct[0, 1] == 1], environment],
+							TypeTheoryTerm[Decide[rawProduct[0, 1] == 0], environment],
+							TypeTheoryTerm[Decide[totientProduct[0, 6] == 0], environment],
+							TypeTheoryTerm[Decide[rawProduct[1, 6] == 2], environment],
+							TypeTheoryTerm[Decide[totientProduct[2, 12] == 96], environment],
+							TypeTheoryTerm[Decide[latticeCount[2, 0] == 1], environment],
+							TypeTheoryTerm[Decide[latticeCount[2, 2] == 13], environment]
+						}, Function[term, First[NormalForm[term]] === "true"]] &&
+							FailureQ[TypeTheoryType[TypeTheoryTerm[totientProduct[-1, 6], environment]]]
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Natural-exponents-and-squared-radius-bounds-read-at-an-explicit-type"
+]
+
 (* Integer switches preserve the first matching case, and indexed prime products include the empty product. *)
 VerificationTest[
 	If[ PacletFind["Wolfram/KernelCompiler"] === {},

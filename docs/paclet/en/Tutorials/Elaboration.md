@@ -740,6 +740,18 @@ NormalForm[TypeTheoryTerm[divisorCount[12], TypeTheoryEnvironment["NumberTheory"
 
 <!-- => 6 -->
 
+A selection can also give the list of matching values. A divisor $d$ of $n$ is unitary when $d$ and $n/d$ are coprime. For $n = 12$ the divisors 2 and 6 fail this test.
+
+```wl
+coprimeFactors[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
+coprimeEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[coprimeFactors, "NumberTheory"]];
+NormalForm[TypeTheoryTerm[coprimeFactors[12], coprimeEnvironment]]
+```
+
+<!-- => {1, 3, 4, 12} -->
+
+The sums of subsets of the proper divisors of $n$ can be recorded by the bits of a natural number. The initial value 1 records the empty sum. For a divisor $d$, multiplying the old value by $2^d$ shifts each attainable sum up by $d$. [BitOr]() keeps both choices, so each divisor is used at most once. Reduction modulo $2^{n+1}$ discards sums larger than $n$. The final test reads bit $n$.
+
 The property may be a function's name, as [PrimeQ]() in `Length[Select[Range[n], PrimeQ]]`, and [CoprimeQ]()`[a, b]` is `GCD[a, b] == 1`, as Wolfram defines it. A count of the primes up to $n$, or of the numbers up to $n$ coprime to $n$, is then a call of the environment's [PrimePi]() or [EulerPhi](), however it is written, and a count of the prime divisors of a positive $n$, as `Count[Divisors[n], _?PrimeQ]`, a call of [PrimeNu](). The sum and the product of the elements of a range with a property, as the primorial `Times @@ Select[Range[n], PrimeQ]`, and a sum or a product over such a selection, or over the divisors of a positive $n$ with a property, are the [Sum]() or the [Product]() over the range of an [If](). What a definition takes of [FactorInteger]()`[n]` is read the same way: the number of its primes, the sum of its exponents, the sum and the product of its primes, as `Times @@ First /@ FactorInteger[n]`, and the greatest and the least prime, each 1 at $n = 1$, as Wolfram's, and with [IntegerExponent]() in the environment any other total, product, greatest or least of a function of the pairs, as `Total[Times @@@ FactorInteger[n]]`, as a sum, a product or a fold over the primes that divide $n$. Euler's totient of 12 counts 1, 5, 7 and 11:
 
 ```wl
@@ -902,6 +914,32 @@ NormalForm[TypeTheoryTerm[integerRootOf[2026], TypeTheoryEnvironment["NumberTheo
 ```
 
 <!-- => 45 -->
+
+A positive integer $n$ is practical if every smaller positive integer is a sum of distinct divisors of $n$. Read its prime powers in increasing order of the prime. If the divisors of the product so far represent every sum from 0 to $s$, the next prime $p$ must satisfy $p\le s+1$ to avoid a gap at $s+1$. When it does, adding $p$ times each available sum covers the next interval without gaps. The same argument applies to the remaining powers of $p$. For $20=2^2\cdot5$ that product before 5 is 4, with divisor sum 7. For $10=2\cdot5$ it is 2, with divisor sum 3. The test passes at 20 and fails at 10.
+
+```wl
+allDivisorSumsQ[1] := True;
+allDivisorSumsQ[n_Integer?Positive] := With[{factors = FactorInteger[n]},
+    And @@ MapThread[#1 <= 1 + DivisorSigma[1, #2] &, {First /@ factors, Most[FoldList[Times, 1, Power @@@ factors]]}]
+];
+allDivisorSumsQ[___] := False;
+divisorSumsEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[allDivisorSumsQ, "NumberTheory"]];
+{NormalForm[TypeTheoryTerm[Decide[allDivisorSumsQ[20]], divisorSumsEnvironment]],
+ NormalForm[TypeTheoryTerm[Decide[allDivisorSumsQ[10]], divisorSumsEnvironment]]}
+```
+
+<!-- => {true, false} -->
+
+An exact Newton iteration gives the same answer when it stops at two consecutive values less than one apart. For $n>0$ the next value $y=(x+n/x)/2$ satisfies $y^2=n+(x-y)^2$. Thus the stopping test gives $n \le y^2<n+1$, so $y$ and $\sqrt n$ have the same integer part. The separate rule covers zero.
+
+```wl
+newtonRoot[0] := 0;
+newtonRoot[n_Integer?Positive] := IntegerPart[NestWhile[(# + n/#)/2 &, 2^Quotient[IntegerLength[n, 2] + 1, 2], Abs[#2 - #1] >= 1 &, 2]];
+rootEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[newtonRoot, "NumberTheory"]];
+{NormalForm[TypeTheoryTerm[newtonRoot[0], rootEnvironment]], NormalForm[TypeTheoryTerm[newtonRoot[15], rootEnvironment]], NormalForm[TypeTheoryTerm[newtonRoot[16], rootEnvironment]]}
+```
+
+<!-- => {0, 3, 4} -->
 
 For an exact root of literal degree $k \ge 3$, [TypeTheoryFormalize]() reads `Floor[n^(1/k)]` on natural numbers as the library's integer root, which shows as `Floor[Surd[n, k]]`. Bisection finds the greatest $r$ with $r^k \le n$. For $n=26$, the integer cube root is 2.
 
@@ -1102,6 +1140,10 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Inference | forward, from the types of the arguments and of the built-ins | unification of metavariables: implicit arguments, untyped binders, universe levels |
 | A type error | a failure of compilation, or a refused argument | a [Failure]() of elaboration; the kernel accepts nothing it has not checked |
 | What runs | machine code | reduction in the kernel, or the Wolfram Language for an axiom with an `"Implementation"` |
+| Prime powers | [MapThread]() pairs the primes with products from [FoldList]() | a [Fold]() tests each prime against the product of the preceding prime powers |
+| Common divisors | [Divisors]() lists the divisors of the greatest common divisor | with one argument positive, a sum or product keeps the divisors of that argument which divide the other |
+| Factored polynomials | [Factor]() changes the form of a polynomial | on integer arguments its value is unchanged. An explicit type can rule out excluded heads |
+| Newton iteration | [NestWhile]() compares consecutive exact values | [IntegerPart]() of the iteration for the positive square root uses the integer square root when the change is less than one |
 | Exact integer idioms | the Wolfram Language evaluates exact roots and division by a divisor | a definition by bisection reads `Floor[n^(1/k)]` over natural numbers, and [Quotient]() reads division by a current divisor inside a divisor sum |
 | Predecessor recursions with a positive base | the evaluation rules match the literal base and the guarded recursive case | an argument of the subtype $n \ge m$ passes $n-m$ to the recursor when $m$ is the literal base and the step starts at $m+1$ |
 | Recursions over earlier values | a sum or product calls the function at each earlier index it uses | the recursor keeps previous values, and the reading checks the indices of the recursive calls against the range |
@@ -1118,7 +1160,12 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Heads and sequences in rules | the head participates in a match and a test on a sequence applies to each member | the match checks the head and length. A test such as `__?NumericQ` uses [ExpressionEvaluate]() for the members |
 | Object properties | [SubValues]() holds rules for expressions like `polygon[v]["Vertices"]` | without [DownValues](), the rules match the property's name and the head `polygon[v]` |
 | Conditions on rules | the evaluator tests a condition after binding the names it uses | the match binds the arguments once and tests the condition with [ExpressionEvaluate](), on either side of the rule |
+| Exact products over prime divisors | the factors $1+c/p$ and $1-1/p^k$ can be rational | start with $n$ or $n^k$. For each distinct prime divisor $p$, divide by $p$ or $p^k$ before multiplying by $p+c$ or $p^k-1$ |
+| Subset sums of proper divisors | a [Fold]() keeps the sums up to $n$ as a list | bit $s$ records that $s$ is a sum. For each divisor $d$, [BitOr]() combines the old bits with a copy shifted left by $d$ places |
+| Selections | [Select]() tests each element in order | a [Fold]() appends each matching natural number. In a divisor predicate, [Quotient]() gives the cofactor |
 | Indexed prime products | the primes are generated by index and multiplied | `Times @@ Prime[Range[PrimePi[n]]]` multiplies the primes up to the natural number $n$, starting at 1 |
+| Digit iteration | [NestWhileList]() retains earlier values to test for a repetition | for sums of positive powers of digits, 1 is fixed. Two iterates suffice to decide whether 1 occurs before the first repetition |
+| Integer powers | a radius can be any nonnegative number | for a natural radius $r$, the upper bound `Floor[r^2]` in a sum is $r^2$ |
 | Explicit domain | a blank such as `k_` accepts any argument | a supplied type can restrict `k` to the natural numbers before reading the body. The first clause alone suffices when it accepts the whole chosen domain without a guard |
 | Lists of integers | `{___Integer}` matches a list of zero or more integers | the argument has type `{Integers}`. The [Total]() of its [Unitize]() is a recursion on that list |
 | Heads of arguments | a head, `x_Integer`, tested by the match program on each call; an argument of another head is not matched | the argument's type, `x ∶ ℤ`, which a body that takes natural numbers, as [Factorial]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code>, does not take: such a function stays an axiom, unless a pattern test `x_Integer?NonNegative` makes the argument a natural number or `"Type"` gives a type, which decides the arguments over their heads; a condition before a call that bounds the argument below by a natural number, as `n >= 0 && IntegerQ[Sqrt[n]]`, makes it one there, the call taking its natural part |
