@@ -111,6 +111,8 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	FactorialPower  FactorialPower[n, k], the falling factorial, and Hyperfactorial[n], 1^1 2^2 ... n^n, of natural
 	                numbers; of integers, FactorialPower[x, k, h] with a step, and of rationals, 1 / ((x + h) ... (x +
 	                |k| h)) at a negative k; each Wolfram's where Wolfram's is a number
+	Abs, Sign       of natural numbers, integers and rationals, Wolfram's at every one; Abs of an integer is an integer,
+	                Sign of a rational an integer
 	Multinomial     Multinomial[n1, ..., nk] of a sequence of natural numbers or integers, the product of the binomials
 	                Binomial[ni + ... + nk, ni]; Wolfram's at every sequence of integers
 	PerfectNumberQ  of natural numbers: 1 <= n and DivisorSigma[1, n] == 2 n, decided by "perfectNumberDecidable";
@@ -3136,6 +3138,27 @@ $numberTheoryDeclarations = {
 		Function[{Typed[x, Rationals]}, With[{below = Floor[x]}, With[{excess = x - Typed[below, Rationals]},
 			If[excess < Typed[1/2, Rationals], below, If[Typed[1/2, Rationals] < excess, below + 1, If[Mod[below, 2] == 0, below, below + 1]]]
 		]]],
+		Rationals -> Integers
+	]],
+
+	(* The absolute value and the sign, each Wolfram's at every natural number, integer and rational. Abs of a natural
+	   number is itself, and of an integer or a rational the number or its negation, of the same type, as Wolfram's
+	   Abs[-3] - 5 is -2; Sign is 0 at 0, 1 above it and -1 below it, an integer for a rational, as Wolfram's
+	   Sign[-1/2] is -1 *)
+	TypeTheoryDefinition[Abs, Typed[Function[{Typed[n, NonNegativeIntegers]}, n], NonNegativeIntegers -> NonNegativeIntegers]],
+	TypeTheoryDefinition["integerAbs", Typed[Function[{Typed[x, Integers]}, If[x < "integerOfNatural"[0], -x, x]], Integers -> Integers]],
+	TypeTheoryDefinition["rationalAbs", Typed[Function[{Typed[x, Rationals]}, If[x < Typed[0, Rationals], -x, x]], Rationals -> Rationals]],
+	TypeTheoryDefinition[Sign, Typed[Function[{Typed[n, NonNegativeIntegers]}, If[n == 0, 0, 1]], NonNegativeIntegers -> NonNegativeIntegers]],
+	TypeTheoryDefinition["integerSign", Typed[
+		Function[{Typed[x, Integers]},
+			If[x < "integerOfNatural"[0], -"integerOfNatural"[1], If[x == "integerOfNatural"[0], "integerOfNatural"[0], "integerOfNatural"[1]]]
+		],
+		Integers -> Integers
+	]],
+	TypeTheoryDefinition["rationalSign", Typed[
+		Function[{Typed[x, Rationals]},
+			If[x < Typed[0, Rationals], -"integerOfNatural"[1], If[x == Typed[0, Rationals], "integerOfNatural"[0], "integerOfNatural"[1]]]
+		],
 		Rationals -> Integers
 	]],
 

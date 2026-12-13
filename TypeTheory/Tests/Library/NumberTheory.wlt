@@ -1820,3 +1820,56 @@ VerificationTest[
 	},
 	TestID -> "Integer-arguments-of-the-new-functions-take-their-meanings-for-integers"
 ]
+
+(* Abs and Sign of natural numbers, integers and rationals, each Wolfram's: Abs of an integer is an integer, so Abs[-3] - 5
+   is -2 as in Wolfram, not a natural difference stopped at 0, and Sign of a rational is an integer. A statement over the
+   integers that takes Abs elaborates, its instances are decided, and the meanings show as Abs and Sign *)
+VerificationTest[
+	{
+		Map[
+			Function[x, {TypeTheoryExpression[NormalForm[TypeTheoryTerm[Abs[x], numbers]]] === Abs[x], TypeTheoryExpression[NormalForm[TypeTheoryTerm[Sign[x], numbers]]] === Sign[x]}],
+			{0, 7, -1, -7}
+		],
+		Map[
+			Function[x, {
+				TypeTheoryExpression[NormalForm[TypeTheoryTerm[Abs[Typed[x, Integers]], numbers]]] === Abs[x],
+				TypeTheoryExpression[NormalForm[TypeTheoryTerm[Sign[Typed[x, Integers]], numbers]]] === Sign[x]
+			}],
+			{-12, 0, 5}
+		],
+		Map[
+			Function[x, {
+				TypeTheoryExpression[NormalForm[TypeTheoryTerm[Abs[Typed[x, Rationals]], numbers]]] === Abs[x],
+				TypeTheoryExpression[NormalForm[TypeTheoryTerm[Sign[Typed[x, Rationals]], numbers]]] === Sign[x]
+			}],
+			{-5/2, 0, 3/4, 7}
+		],
+		TypeTheoryExpression[NormalForm[TypeTheoryTerm[Abs[-3] - 5, numbers]]],
+		Map[
+			Function[term, TypeTheoryExpression[TypeTheoryType[term]]],
+			{
+				TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, Abs[n] + Sign[n]], numbers],
+				TypeTheoryTerm[Function[{Typed[x, Integers]}, Abs[x]], numbers],
+				TypeTheoryTerm[Function[{Typed[q, Rationals]}, Abs[q]], numbers],
+				TypeTheoryTerm[Function[{Typed[q, Rationals]}, Sign[q]], numbers]
+			}
+		],
+		FailureQ[TypeTheoryTerm[Exists[{Typed[n, Integers]}, n < 0 && PrimeQ[Abs[n]]], numbers]],
+		{decidedValue[-3 < 0 && PrimeQ[Abs[-3]]], decidedValue[-4 < 0 && PrimeQ[Abs[-4]]]},
+		With[
+			{shown = ToString[TypeTheoryTerm[Function[{Typed[x, Integers], Typed[q, Rationals]}, Abs[x] + Sign[q] + Sign[x] + Floor[Abs[q]]], numbers], OutputForm]},
+			{StringContainsQ[shown, "Abs["] && StringContainsQ[shown, "Sign["], StringContainsQ[shown, "integer" | "rational"]}
+		]
+	},
+	{
+		ConstantArray[{True, True}, 4],
+		ConstantArray[{True, True}, 3],
+		ConstantArray[{True, True}, 4],
+		-2,
+		{NonNegativeIntegers -> NonNegativeIntegers, Integers -> Integers, Rationals -> Rationals, Rationals -> Integers},
+		False,
+		{True, False},
+		{True, False}
+	},
+	TestID -> "Abs-and-Sign-of-natural-numbers-integers-and-rationals-are-Wolfram-s"
+]

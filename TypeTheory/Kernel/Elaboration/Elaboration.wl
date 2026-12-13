@@ -1878,6 +1878,8 @@ $overloadedNames = <|
 		HoldComplete["rationalNumberExpand"], HoldComplete["rationalNumberExpandInBase"], HoldComplete["rationalNumberExpandPadded"]
 	},
 	HoldComplete[Multinomial] -> {HoldComplete[Multinomial], HoldComplete["integerMultinomial"]},
+	HoldComplete[Abs] -> {HoldComplete[Abs], HoldComplete["integerAbs"], HoldComplete["rationalAbs"]},
+	HoldComplete[Sign] -> {HoldComplete[Sign], HoldComplete["integerSign"], HoldComplete["rationalSign"]},
 	HoldComplete[NumberCompose] -> {HoldComplete[NumberCompose], HoldComplete["integerNumberCompose"]},
 	HoldComplete[FactorialPower] -> {
 		HoldComplete[FactorialPower], HoldComplete["integerFactorialPower"], HoldComplete["integerFactorialPowerStep"],
@@ -1915,7 +1917,7 @@ $defaultedNames = Join[$arithmeticNames, HoldComplete /@ Unevaluated[{
 	IntegerLength, Divisors, PrimitiveRootList, SquareFreeQ, PrimePowerQ, CompositeQ, MersennePrimeExponentQ, PrimePi,
 	PartitionsP, PartitionsQ, SquaresR, RamanujanTau, PowersRepresentations, CatalanNumber, Binomial, FactorInteger,
 	BitLength, BitAnd, BitOr, BitXor, BitGet, BitSet, BitClear, BitFlip, DigitSum, NumberExpand, NumberCompose, FactorialPower,
-	Hyperfactorial, PerfectNumberQ, Convergents, Multinomial, Length, Lookup, Keys, Values, KeyExistsQ
+	Hyperfactorial, PerfectNumberQ, Convergents, Multinomial, Abs, Sign, Length, Lookup, Keys, Values, KeyExistsQ
 }]]
 
 (* a name with several meanings declared, or with one where the name itself is no constant, as -x where

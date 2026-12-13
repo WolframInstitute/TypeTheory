@@ -49,7 +49,7 @@ The library spans eight families of functions, each defined from first principle
 | Bitwise operations | [BitLength](), [BitAnd](), [BitOr](), [BitXor](), [BitNot](), [BitShiftLeft](), [BitShiftRight](), [BitGet](), [BitSet](), [BitClear](), [BitFlip]() |
 | Quadratic characters and squares | [JacobiSymbol](), [KroneckerSymbol](), [SquaresR]() |
 | Lists of digits, divisors and partitions | [IntegerDigits](), [FromDigits](), [NumberExpand](), [NumberCompose](), [Divisors](), [DivisorSum](), [FactorInteger](), [QuotientRemainder](), [PrimitiveRootList](), [IntegerPartitions](), [PowersRepresentations](), [FrobeniusSolve]() |
-| Fractions and rounding | [HarmonicNumber](), [BernoulliB](), [ContinuedFraction](), [FromContinuedFraction](), [FareySequence](), [NumberDecompose](), [Convergents](), [Numerator](), [Denominator](), [NumeratorDenominator](), [Floor](), [Ceiling](), [Round](), [IntegerPart](), [FractionalPart]() |
+| Signs, fractions and rounding | [Abs](), [Sign](), [HarmonicNumber](), [BernoulliB](), [ContinuedFraction](), [FromContinuedFraction](), [FareySequence](), [NumberDecompose](), [Convergents](), [Numerator](), [Denominator](), [NumeratorDenominator](), [Floor](), [Ceiling](), [Round](), [IntegerPart](), [FractionalPart]() |
 
 A function takes the arguments Wolfram's takes. One that Wolfram defines at every integer has a meaning for integers besides the one for natural numbers, which an integer argument takes, with Wolfram's value: at the absolute value, as $\varphi(-12) = \varphi(12)$, or by its own rule, as $F_{-n} = (-1)^{n+1} F_n$, the primes and their negatives for [NextPrime](), and two's complement for the bitwise operations:
 
@@ -236,6 +236,14 @@ TypeTheoryExpression[NormalForm[TypeTheoryTerm[{Floor[-7/3], Ceiling[-7/3], Inte
 ```
 
 <!-- => {-3, -2, -2, 2, 4} -->
+
+[Abs]() and [Sign]() keep Wolfram's types: the absolute value of an integer is an integer, so $|-3| - 5 = -2$ where a difference of natural numbers would stop at $0$, and the sign of an integer or a rational is the integer $-1$, $0$ or $1$:
+
+```wl
+TypeTheoryExpression[NormalForm[TypeTheoryTerm[{Abs[-3] - 5, Sign[-7], Sign[-1/2], Floor[Abs[-5/2]]}]]]
+```
+
+<!-- => {-2, -1, -1, 2} -->
 
 A rational has its lowest terms, [Numerator]() and [Denominator](), and its continued fraction, which [FromContinuedFraction]() turns back into it; $\frac{355}{113} = 3 + \cfrac{1}{7 + \cfrac{1}{16}}$:
 

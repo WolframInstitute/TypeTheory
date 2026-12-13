@@ -888,6 +888,8 @@ displayApplication[syntaxString["integerFactorialPower" | "integerFactorialPower
 displayApplication[syntaxString["integerHyperfactorial"], arguments_List] := syntaxHead[Hyperfactorial, arguments]
 displayApplication[syntaxString["integerPerfectNumber"], arguments_List] := syntaxHead[PerfectNumberQ, arguments]
 displayApplication[syntaxString["integerMultinomial"], arguments_List] := syntaxHead[Multinomial, arguments]
+displayApplication[syntaxString["integerAbs" | "rationalAbs"], arguments_List] := syntaxHead[Abs, arguments]
+displayApplication[syntaxString["integerSign" | "rationalSign"], arguments_List] := syntaxHead[Sign, arguments]
 displayApplication[syntaxString["integerSquareRoot"], {argument_}] := syntaxHead[Floor, {syntaxHead[Sqrt, {argument}]}]
 displayApplication[syntaxString["integerRoot"], arguments : {_, _}] := syntaxHead[Floor, {syntaxHead[Surd, arguments]}]
 displayApplication[syntaxString["integerOfNatural"], {literal : syntaxInteger[_Integer]}] := literal
