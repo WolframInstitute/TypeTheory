@@ -136,10 +136,15 @@ wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath proo
 Like `--statements`, this mode calls the selected functions. Choose examples suitable for direct evaluation. Each row
 starts from the original base and asks for the arity of that call. A definition with an auxiliary axiom
 is skipped. The script runs the function, then tries to prove the predicate or its negation, or equality
-with the computed integer, rational or list of integers. A `Checked` row requires a closed proof accepted
-as a new theorem by the kernel. A proof failure can also mean the argument is outside the formalized
-domain, or that the selected tactic did not decide the goal. The process exits unsuccessfully if any
-example is unchecked. Each row has 30 seconds and 2.5 GB including reading, evaluation and proof checking.
+with the computed integer or rational number. It also checks lists of those numbers and lists of
+such lists, including tables with rows of different lengths. For lists the runner first tries
+reflexivity. If two equal entries compute to different representatives of an integer or rational
+number, the decision for list equality can still prove the original equation.
+
+A `Checked` row requires a closed proof accepted as a new theorem by the kernel. A proof failure
+can also mean the argument is outside the formalized domain, or that the selected tactic did not
+decide the goal. The process exits unsuccessfully if any example is unchecked. Each row has 30
+seconds and 2.5 GB including reading, evaluation and proof checking.
 
 A proof in this ledger covers one concrete call. Establishing agreement on every input would require
 a separate argument. An explicit arity can succeed where the automatic reading cannot, so

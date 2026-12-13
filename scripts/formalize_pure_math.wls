@@ -238,6 +238,18 @@ proveValue::usage = "proveValue[statement, environment, tactic] proves a concret
 proveValue[held : HoldComplete[statement_], environment_, tactic_String] :=
 	checkedExample[TypeTheoryProof[statement, environment, {tactic}], environment, held]
 
+(* A list can compute to the same entries with different representatives
+   of a quotient. Check equality of those entries by the decision for lists
+   when reflexivity alone cannot prove the original equation. *)
+proveListValue::usage = "proveListValue[statement, environment] checks a computed list by reflexivity or by deciding its equality."
+
+proveListValue[statement_HoldComplete, environment_] := Replace[
+	proveValue[statement, environment, "Reflexivity"], {
+		result_Association /; result["Kind"] === "ProofFailed" && result["Tag"] === "NotReflexive" :>
+			proveValue[statement, environment, "Decide"]
+	}
+]
+
 proveExample::usage = "proveExample[name, arguments, environment] compares one concrete call with its value in the running package."
 proveExample[HoldComplete[symbol_Symbol], arguments_List, environment_] := Replace[arguments, {values___} :> With[
 	{answer = symbol[values]},
@@ -245,7 +257,8 @@ proveExample[HoldComplete[symbol_Symbol], arguments_List, environment_] := Repla
 		answer === True, proveValue[HoldComplete[symbol[values]], environment, "Decide"],
 		answer === False, proveValue[HoldComplete[! symbol[values]], environment, "Decide"],
 		MatchQ[answer, _Integer | _Rational], proveValue[HoldComplete[symbol[values] == answer], environment, "Decide"],
-		MatchQ[answer, {___Integer}], proveValue[HoldComplete[symbol[values] == answer], environment, "Reflexivity"],
+		MatchQ[answer, {(_Integer | _Rational) ...} | {{(_Integer | _Rational) ...} ...}],
+			proveListValue[HoldComplete[symbol[values] == answer], environment],
 		True, outcome["UnsupportedResult"]
 	], "Value" -> StringTake[ToString[answer, InputForm], UpTo[300]]]
 ]]
