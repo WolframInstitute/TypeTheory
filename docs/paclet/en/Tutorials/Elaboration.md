@@ -583,6 +583,40 @@ NormalForm[TypeTheoryTerm[nonzeroEntries[{3, 0, -2}]]]
 
 <!-- => 2 -->
 
+The sum of squared differences remembers the preceding entry. The first entry contributes nothing. This gives zero both for a singleton and for an empty list.
+
+```wl
+squaredSteps[v : {___Integer}] := Total[Differences[v]^2];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[squaredSteps]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The steps from 2 to $-5$ and from $-5$ to $-2$ contribute $49+9$.
+
+```wl
+NormalForm[TypeTheoryTerm[squaredSteps[{2, -5, -2}]]]
+```
+
+<!-- => 58 -->
+
+A positive power can be summed even when an entry is zero. A pattern with a double blank gives the list a positive length.
+
+```wl
+powerTotal[k_Integer?Positive, v : {__Integer}] := Total[v^k];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[powerTotal]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+An odd power preserves the signs of the entries.
+
+```wl
+NormalForm[TypeTheoryTerm[Decide[powerTotal[3, {-4, 2, 0}] == -56]]]
+```
+
+<!-- => "true" -->
+
 A difference of natural numbers is their subtraction, which stops at 0, only where a condition around it says that it is not negative, as $y - x$ where $x \le y$. Anywhere else it is the integers' difference, as Wolfram computes it, so that $n - 5 = 0$ is false at 3:
 
 ```wl
@@ -1252,6 +1286,9 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Integer powers | a radius can be any nonnegative number | for a natural radius $r$, the upper bound `Floor[r^2]` in a sum is $r^2$ |
 | Explicit domain | a blank such as `k_` accepts any argument | a supplied type can restrict `k` to the natural numbers before reading the body. The first clause alone suffices when it accepts the whole chosen domain without a guard |
 | Lists of integers | `{___Integer}` matches a list of zero or more integers | the argument has type `{Integers}`. The [Total]() of its [Unitize]() is a recursion on that list |
+| Nonempty lists | `v : {__Integer}` needs at least one integer | the domain is a [Subtype]() of integer lists with positive length. Its elements have a minimum and maximum |
+| Numeric tests | [NumericQ]() includes approximate numbers | an explicit type can restrict a numeric argument to natural numbers, integers or rationals, or a numeric list to integers |
+| Recursion on entries | [DeleteDuplicates]() keeps the first occurrence of each value and [Differences]() subtracts neighbors | count distinct entries by their last occurrences. Sum squared differences using the preceding entry. A power sum uses a positive exponent |
 | Heads of arguments | a head, `x_Integer`, tested by the match program on each call; an argument of another head is not matched | the argument's type, `x ∶ ℤ`, which a body that takes natural numbers, as [Factorial]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code>, does not take: such a function stays an axiom, unless a pattern test `x_Integer?NonNegative` makes the argument a natural number or `"Type"` gives a type, which decides the arguments over their heads; a condition before a call that bounds the argument below by a natural number, as `n >= 0 && IntegerQ[Sqrt[n]]`, makes it one there, the call taking its natural part |
 | Conditions on arguments | a pattern test, `m_Integer?Positive`, run by the match program on each call; an argument that fails it is not matched | a type, `m ∶ {m ∶ ℕ /; m > 0}`, whose elements carry a proof of the condition; a literal gets its proof by deciding the condition, and nothing is tested when the function runs; a condition that names an argument before it, `k_Integer /; k <= n`, is a condition of the whole definition |
 | Subtraction | of machine integers, `n - 5` negative where `n < 5` | of the integers; the natural numbers' subtraction stops at 0, so [TypeTheoryFormalize]() reads `n - 5` of a natural number `n` in ℤ, unless a condition where it is written says `n >= 5`, `2^n - 1` in ℕ, as $2^n \ge 1$, and a sum to `n - 5` as the sum from 5 of the body at `k - 5` |

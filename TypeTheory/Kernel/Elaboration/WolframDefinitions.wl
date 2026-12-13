@@ -248,6 +248,40 @@ patternNamesOf[arguments_List] := DeleteDuplicates[Cases[arguments, Verbatim[Pat
 heldConjunction[{condition_HoldComplete}] := condition
 heldConjunction[conditions_List] := Replace[Join @@ conditions, HoldComplete[parts___] :> HoldComplete[And[parts]]]
 
+(* Mark these operations only on a list of integers, with a nonempty
+   pattern for Min and Max. A binder in the body can hide the argument. *)
+integerListOperations::usage = "integerListOperations[left, body] marks reductions of an integer list for recursion on the list."
+
+integerListOperations[left_HoldComplete, body_HoldComplete] := If[
+	FreeQ[left, Verbatim[BlankSequence][Integer] | Verbatim[BlankNullSequence][Integer]] ||
+		FreeQ[body, HoldPattern[(Min | Max | Length | Total)[_]]],
+	body,
+	With[{
+		nonempty = Cases[left, Verbatim[Pattern][name_Symbol, {Verbatim[BlankSequence][Integer]}] :> HoldComplete[name], Infinity],
+		arbitrary = Cases[left, Verbatim[Pattern][name_Symbol, {Verbatim[BlankNullSequence][Integer]}] :> HoldComplete[name], Infinity],
+		rebound = reboundNames[body]
+	},
+		{lists = Complement[Union[nonempty, arbitrary], rebound], nonemptyLists = Complement[nonempty, rebound]},
+		ReplaceAll[body, {
+			HoldPattern[Min[name_Symbol]] /; MemberQ[nonemptyLists, HoldComplete[name]] :> Inactive[integerListMinimum][name],
+			HoldPattern[Max[name_Symbol]] /; MemberQ[nonemptyLists, HoldComplete[name]] :> Inactive[integerListMaximum][name],
+			HoldPattern[Length[DeleteDuplicates[name_Symbol]]] /; MemberQ[lists, HoldComplete[name]] :>
+				Inactive[integerListDistinctCount][name],
+			HoldPattern[Total[Differences[name_Symbol]^2]] /; MemberQ[lists, HoldComplete[name]] :>
+				Inactive[integerListVariation][name],
+			HoldPattern[Total[Power[name_Symbol, k : _Integer | _Symbol]]] /;
+				MemberQ[lists, HoldComplete[name]] && positiveExpressionQ[HoldComplete[k]] &&
+				FreeQ[rebound, HoldComplete[k]] :> Inactive[integerListPowerSum][name, k]
+		}]
+	]
+]
+
+integerListMinimum::usage = "integerListMinimum marks the minimum of a nonempty integer list."
+integerListMaximum::usage = "integerListMaximum marks the maximum of a nonempty integer list."
+integerListDistinctCount::usage = "integerListDistinctCount marks the number of distinct entries in an integer list."
+integerListVariation::usage = "integerListVariation marks the sum of the squares of consecutive differences in an integer list."
+integerListPowerSum::usage = "integerListPowerSum marks the sum of a positive power of each integer in a list."
+
 (* a statement's idioms, with the names of its left side that take integers alone, n of n_Integer, n_Integer?Positive
    or n_Integer /; condition, for the idioms equal to their forms on the integers alone, those that take positive
    integers alone, n of n_Integer?Positive, for the idioms of divisors, and those that take natural numbers alone, n of
@@ -282,7 +316,7 @@ idiomsRewrittenIn[HoldComplete[SetDelayed[lhs_, rhs_]]] := With[
 			exactQuotientsRewritten[
 				ReplaceAll[
 					Replace[
-						{idiomsReplaced[HoldComplete[lhs], integers], guardedIdiomsReplaced[HoldComplete[rhs], integers, Complement[integers, reboundNames[HoldComplete[rhs]]]]},
+						{idiomsReplaced[HoldComplete[lhs], integers], guardedIdiomsReplaced[integerListOperations[HoldComplete[lhs], HoldComplete[rhs]], integers, Complement[integers, reboundNames[HoldComplete[rhs]]]]},
 						{HoldComplete[left_], HoldComplete[right_]} :> HoldComplete[rewrittenDefinition[left, right]]
 					],
 					rewrittenDefinition -> SetDelayed
@@ -2441,12 +2475,16 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 			opaque : {___, _TypeTheoryAxiom} /; MatchQ[arity, Automatic | 1] && MatchQ[type, None | HoldComplete[Expressions -> TypeUniverse[0]]] :>
 				structuralPredicate[environment, held, type, statements, opaque]
 		]},
-		If[ type === None || ! MatchQ[read, {___, _TypeTheoryAxiom}],
+		If[ type === None || ! ListQ[read] || FreeQ[read, _TypeTheoryAxiom],
 			read,
 			With[{restricted = restrictedStatements[statements, type]},
 				If[restricted === statements, read, Replace[
 					catchKernelFailure[formalizeStatements[environment, held, type, arity, restricted]],
-					Except[{___, _TypeTheoryDefinition}] -> read
+					{
+						checked : {__TypeTheoryDefinition} :> checked,
+						checked : {___, _TypeTheoryDefinition} /; MatchQ[read, {___, _TypeTheoryAxiom}] :> checked,
+						_ :> read
+					}
 				]]
 			]
 		]
@@ -2501,7 +2539,7 @@ formalizeStatements[environment_, held_, type_, arity_, source_List] := Replace[
 ]]
 
 (* A type supplied by the caller can restrict a pattern before idioms on its right
-   are read. Keep the ordinary reading when it succeeds. In particular Automatic
+   are read. Keep a checked reading unless the restriction removes its auxiliary axioms. Automatic
    never turns the exponent of an unrestricted sum into a natural number. *)
 restrictedStatements::usage = "restrictedStatements[statements, type] makes the domains in an explicit function type available to the reading of the patterns."
 
@@ -2536,16 +2574,44 @@ restrictedStatement[statement : HoldComplete[SetDelayed[Verbatim[HoldPattern][le
 ]
 restrictedStatement[statement_, _] := {statement, False}
 
-domainCoveredQ::usage = "domainCoveredQ[pattern, domain] tests whether a plain argument pattern accepts every value of a specified domain."
+domainCoveredQ::usage = "domainCoveredQ[pattern, domain] tests whether an argument pattern accepts every value of a specified domain."
 
 domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][]]], HoldComplete[Integers | NonNegativeIntegers | Strings | {Integers}]] := True
 domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]]], HoldComplete[Integers | NonNegativeIntegers]] := True
 domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][List]]], HoldComplete[{_}]] := True
 domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][String]]], HoldComplete[Strings]] := True
+domainCoveredQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], NonNegative]],
+	HoldComplete[NonNegativeIntegers]] := True
+domainCoveredQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], Positive]],
+	HoldComplete[Subtype[Function[{Typed[u_Symbol, NonNegativeIntegers]}, Greater[u_Symbol, 0]]]]] := True
+domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, {Verbatim[BlankSequence][] | Verbatim[BlankSequence][Integer]}]],
+	HoldComplete[Subtype[Function[{Typed[u_Symbol, {Integers}]}, Greater[Length[u_Symbol], 0]]]]] := True
+(* NumericQ holds on the exact number domains. Only an explicit type can
+   select one of those domains for a function that also accepts approximations. *)
+domainCoveredQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], NumericQ]],
+	HoldComplete[NonNegativeIntegers | Integers | Rationals]] := True
+domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, {Verbatim[PatternTest][Verbatim[BlankNullSequence][], NumericQ]}]],
+	HoldComplete[{Integers}]] := True
+domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, {Verbatim[PatternTest][Verbatim[BlankSequence][], NumericQ]}]],
+	HoldComplete[Subtype[Function[{Typed[u_Symbol, {Integers}]}, Greater[Length[u_Symbol], 0]]]]] := True
 domainCoveredQ[_, _] := False
 
-restrictedPattern::usage = "restrictedPattern[pattern, domain] restricts a named blank to an explicitly supplied natural number or integer list type."
+restrictedPattern::usage = "restrictedPattern[pattern, domain] restricts a named pattern to an explicitly supplied number or list type."
 
+restrictedPattern[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, Verbatim[Blank][]], NumericQ]],
+	domain : HoldComplete[NonNegativeIntegers | Integers | Rationals]] := With[
+	{head = If[domain === HoldComplete[Rationals], Rational, Integer]},
+	restrictedPattern[ReplaceAll[HoldComplete[patternOf[name, Blank[head]]], patternOf -> Pattern], domain]
+]
+restrictedPattern[HoldComplete[Verbatim[Pattern][name_Symbol, {Verbatim[PatternTest][Verbatim[BlankNullSequence][], NumericQ]}]],
+	HoldComplete[{Integers}]] :=
+	ReplaceAll[HoldComplete[patternOf[name, {BlankNullSequence[Integer]}]], patternOf -> Pattern]
+restrictedPattern[HoldComplete[Verbatim[Pattern][name_Symbol, {Verbatim[PatternTest][Verbatim[BlankSequence][], NumericQ]}]],
+	HoldComplete[Subtype[Function[{Typed[u_Symbol, {Integers}]}, Greater[Length[u_Symbol], 0]]]]] :=
+	ReplaceAll[HoldComplete[patternOf[name, {BlankSequence[Integer]}]], patternOf -> Pattern]
+restrictedPattern[HoldComplete[Verbatim[Pattern][name_Symbol, {Verbatim[BlankSequence][]}]],
+	HoldComplete[Subtype[Function[{Typed[u_Symbol, {Integers}]}, Greater[Length[u_Symbol], 0]]]]] :=
+	ReplaceAll[HoldComplete[patternOf[name, {BlankSequence[Integer]}]], patternOf -> Pattern]
 restrictedPattern[HoldComplete[Verbatim[Pattern][name_Symbol, Verbatim[Blank][] | Verbatim[Blank][Integer]] |
 	Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, Verbatim[Blank][]], NonNegative]], HoldComplete[NonNegativeIntegers]] :=
 	ReplaceAll[HoldComplete[PatternTest[patternOf[name, Blank[Integer]], NonNegative]], patternOf -> Pattern]
@@ -4718,10 +4784,17 @@ integerResultCandidates[environment_, value_, HoldComplete[NonNegativeIntegers]]
 	{value[HoldComplete[Integers]]}
 integerResultCandidates[_, _, _] := {}
 
+(* A single typed parameter can also be written without a list of
+   parameters. Compare the same domain in either notation. *)
+readingDomain::usage = "readingDomain[domain] puts the typed parameter of a subtype in a list for comparison with the patterns being read."
+
+readingDomain[HoldComplete[Subtype[Function[parameter_Typed, property_]]]] := HoldComplete[Subtype[Function[{parameter}, property]]]
+readingDomain[domain_] := domain
+
 (* the domains and the result of a type of arity arguments, A1 -> ... -> An -> B, each held; None where it has fewer *)
 curriedParts[type_HoldComplete, 0] := {{}, type}
 curriedParts[HoldComplete[domain_ -> codomain_], arity_Integer] := Replace[curriedParts[HoldComplete[codomain], arity - 1], {
-	{domains_List, result_} :> {Prepend[domains, HoldComplete[domain]], result},
+	{domains_List, result_} :> {Prepend[domains, readingDomain[HoldComplete[domain]]], result},
 	_ -> None
 }]
 curriedParts[_, _] := None
@@ -4931,13 +5004,13 @@ lastValue[clause_, body_, binders_, otherwise_] := With[{locals = clauseLocals[c
 ]
 
 (* The compiler tests a list pattern v : {___Integer} at the path of a single argument.
-   Only a sequence covering the entire list, with no minimum length, has type {Integers}.
-   Keep a nonempty pattern and a sequence after a fixed prefix distinct. *)
+   A minimum length of one is a subtype. A sequence after a fixed prefix
+   has a different starting position and does not have either type. *)
 clauseParts[{
-	before___, coreForm["MinLength"][{position_Integer}, 0], coreForm["HeadIs"][{position_Integer}, "System`List"],
+	before___, coreForm["MinLength"][{position_Integer}, minimum : 0 | 1], coreForm["HeadIs"][{position_Integer}, "System`List"],
 	coreForm["Sequence"][{position_Integer}, 1, 0, "System`Integer"], after___
 }] := With[{parts = clauseParts[{before, after}]},
-	Append[parts, "Heads" -> Append[parts["Heads"], position -> {"System`Integer"}]]
+	Append[parts, "Heads" -> Append[parts["Heads"], position -> {"System`Integer", minimum}]]
 ]
 
 (* The parts of a definition's match program: its arity, the local of each argument by position, the name of each, the
@@ -5009,12 +5082,21 @@ chainBinders[clauses_List] := With[{last = Last[clauses]},
 		If[ Length[heads] != 1 || Length[naturals] != 1,
 			Throw[notRead["Pattern", "Its definitions type argument " <> IntegerString[position] <> " differently."], untranslatable]
 		];
-		<|
-			"Symbol" -> ToExpression[last["Sources"][position], InputForm, HoldComplete],
-			"Type" -> If[First[naturals], HoldComplete[NonNegativeIntegers], headType[First[heads]]]
-		|>
+		argumentBinder[ToExpression[last["Sources"][position], InputForm, HoldComplete], First[heads], First[naturals]]
 	]] /@ Range[last["Arity"]]
 ]
+
+argumentBinder::usage = "argumentBinder[symbol, head, natural] gives the type and the bound value of an argument, including a nonempty integer list."
+
+argumentBinder[name : HoldComplete[symbol_], {"System`Integer", 1}, False] := <|
+	"Symbol" -> name,
+	"Type" -> HoldComplete[Subtype[Function[{Typed[symbol, {Integers}]}, Length[symbol] > 0]]],
+	"Element" -> elementOf[name]
+|>
+argumentBinder[name_, head_, natural_] := <|
+	"Symbol" -> name,
+	"Type" -> If[natural, HoldComplete[NonNegativeIntegers], headType[head]]
+|>
 
 emptyListDefinitionQ[coreForm["Definition"][_, coreForm["Program"][{coreForm["Length"][{}, 1], coreForm["Same"][{1}, HoldComplete[{}]]}], ___]] := True
 emptyListDefinitionQ[_] := False
@@ -5051,7 +5133,7 @@ listRecursionValue[parts_, elementBinders_HoldComplete, elementTypeHeld_HoldComp
 
 headType[None] := None
 headType["System`Integer"] := HoldComplete[Integers]
-headType[{"System`Integer"}] := HoldComplete[{Integers}]
+headType[{"System`Integer", 0}] := HoldComplete[{Integers}]
 headType["System`Rational"] := HoldComplete[Rationals]
 headType["System`String"] := HoldComplete[Strings]
 headType["System`List"] := HoldComplete[{Expressions}]
@@ -5398,6 +5480,77 @@ coprimeArgumentsQ[HoldComplete[a_], HoldComplete[m_]] := AnyTrue[
 	$branchConditions,
 	MatchQ[HoldComplete[Equal[GCD[a, m] | GCD[m, a], 1] | Equal[1, GCD[a, m] | GCD[m, a]]]]
 ]
+
+(* The singleton step returns its entry. At a longer list, compare the entry with
+   the best of the remaining entries. The value 0 of the empty branch is never
+   compared with an entry and the argument's subtype excludes that branch. *)
+translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListMinimum | integerListMaximum]], ___]] :=
+	With[{preferred = If[FreeQ[levelStripped[head], integerListMaximum], Less, Greater]},
+		Replace[translatedCore[argument, locals], HoldComplete[list_] :> HoldComplete[
+			InductiveRecursor[List][
+				Function[{Typed[items, {Integers}]}, Integers],
+				0,
+				Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[best, Integers]},
+					If[Length[tail] == 0, item, If[preferred[item, best], item, best]]
+				],
+				list
+			]
+		]]
+	]
+
+(* Count each entry at its last occurrence. Equality of exact integers gives
+   the same classes as SameQ in DeleteDuplicates. *)
+translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListDistinctCount]], ___]] :=
+	Replace[translatedCore[argument, locals], HoldComplete[list_] :> HoldComplete[
+		InductiveRecursor[List][
+			Function[{Typed[items, {Integers}]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[count, NonNegativeIntegers]},
+				If[InductiveRecursor[List][
+					Function[{Typed[remaining, {Integers}]}, NonNegativeIntegers],
+					0,
+					Function[{Typed[next, Integers], Typed[rest, {Integers}], Typed[found, NonNegativeIntegers]},
+						If[item == next, 1, found]
+					],
+					tail
+				] == 1, count, count + 1]
+			],
+			list
+		]
+	]]
+
+(* The recursive value takes the previous entry and a flag which is zero
+   at the first entry alone. The square is nonnegative, so the first part
+   of its normal pair is its value as a natural number. *)
+translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListVariation]], ___]] :=
+	Replace[translatedCore[argument, locals], HoldComplete[list_] :> HoldComplete[
+		InductiveRecursor[List][
+			Function[{Typed[items, {Integers}]}, Integers -> NonNegativeIntegers -> NonNegativeIntegers],
+			Function[{Typed[previous, Integers], Typed[seen, NonNegativeIntegers]}, 0],
+			Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[rest, Integers -> NonNegativeIntegers -> NonNegativeIntegers]},
+				Function[{Typed[previous, Integers], Typed[seen, NonNegativeIntegers]},
+					If[seen == 0, 0, "integerNormalPair"["integerPower"["integerSubtraction"[item, previous], 2]]["first"]] + rest[item, 1]
+				]
+			],
+			list
+		][0, 0]
+	]]
+
+translatedCore[coreForm["CallDynamic"][head_, {argument_, exponent_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListPowerSum]], ___]] :=
+	Replace[{translatedCore[argument, locals], translatedCore[exponent, locals]}, {HoldComplete[list_], HoldComplete[k_]} :> HoldComplete[
+		InductiveRecursor[List][
+			Function[{Typed[items, {Integers}]}, Integers],
+			"integerOfNatural"[0],
+			Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[total, Integers]},
+				"integerAddition"["integerPower"[item, k], total]
+			],
+			list
+		]
+	]]
 
 (* Unitize replaces each nonzero integer by 1. Its total is the number of such entries, read
    by recursion on the list. This also infers the argument of a helper f[v_] := Total[Unitize[v]]. *)

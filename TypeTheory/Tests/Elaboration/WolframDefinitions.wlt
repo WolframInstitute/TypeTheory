@@ -144,7 +144,8 @@ VerificationTest[
 				TypeTheoryFormalize[countItems, integers], TypeTheoryFormalize[stringIdentity, integers]
 			]},
 				MatchQ[declarations, {Repeated[_TypeTheoryDefinition, {5}]}] &&
-					AllTrue[{TypeTheoryFormalize[nonempty, integers], TypeTheoryFormalize[prefix, integers]}, MatchQ[{___, _TypeTheoryAxiom}]] &&
+					MatchQ[TypeTheoryFormalize[nonempty, integers], {_TypeTheoryDefinition}] &&
+					MatchQ[TypeTheoryFormalize[prefix, integers], {___, _TypeTheoryAxiom}] &&
 					With[{read = TypeTheoryEnvironment[integers, declarations]},
 						First[TypeTheoryType[TypeTheoryTerm[weight, read]]] === ({Integers} -> NonNegativeIntegers) &&
 							First[TypeTheoryType[TypeTheoryTerm[countItems, read]]] === ({Expressions} -> NonNegativeIntegers) &&
@@ -159,6 +160,101 @@ VerificationTest[
 	],
 	True,
 	TestID -> "String-and-list-patterns-and-nonzero-counts-have-computing-definitions"
+]
+
+(* A minimum or maximum needs a nonempty argument. Zero in the unreachable empty case
+   must not influence the answer for a singleton or for an all-negative list. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{leastEntry, greatestEntry, spread, unrestricted, declarations, integers = TypeTheoryEnvironment["Integers"]},
+			leastEntry[v : {__Integer}] := Min[v];
+			greatestEntry[v : {__Integer}] := Max[v];
+			spread[v : {__Integer}] := Max[v] - Min[v];
+			unrestricted[v : {___Integer}] := Max[v];
+			declarations = Join[
+				TypeTheoryFormalize[leastEntry, integers], TypeTheoryFormalize[greatestEntry, integers],
+				TypeTheoryFormalize[spread, integers]
+			];
+			MatchQ[declarations, {Repeated[_TypeTheoryDefinition, {3}]}] &&
+				MatchQ[TypeTheoryFormalize[unrestricted, integers], {___, _TypeTheoryAxiom}] &&
+				MatchQ[TypeTheoryFormalize[leastEntry, integers, "Type" -> {Integers} -> Integers], {___, _TypeTheoryAxiom}] &&
+				With[{environment = TypeTheoryEnvironment[integers, declarations]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[spread[{}], environment]]] &&
+						AllTrue[{
+							TypeTheoryProof[leastEntry[{5}] == 5, environment, {"Decide"}],
+							TypeTheoryProof[greatestEntry[{-4, -2, -5}] == -2, environment, {"Decide"}],
+							TypeTheoryProof[spread[{2, -4, 1}] == 6, environment, {"Decide"}]
+						}, Function[proof, MatchQ[proof, _TypeTheoryProof] && proof["Goals"] === {}]]
+				]
+		]
+	],
+	True,
+	TestID -> "Minima-and-maxima-of-integer-lists-need-a-nonempty-pattern"
+]
+
+(* Only an explicit number type restricts NumericQ. A list with a required first
+   member cannot acquire a definition on the empty list from the next clause. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{numberScore, lowerValue, present, declarations, integers = TypeTheoryEnvironment["Integers"]},
+			numberScore[x_?NumericQ] := x^2 + 1;
+			lowerValue[v : {__?NumericQ}] := Min[v];
+			lowerValue[_String] := 0;
+			present[v : {___?NumericQ}] := Length[v];
+			declarations = Join[
+				TypeTheoryFormalize[numberScore, integers, "Type" -> Integers -> Integers],
+				TypeTheoryFormalize[lowerValue, integers, "Type" -> Subtype[Function[{Typed[u, {Integers}]}, Length[u] > 0]] -> Integers],
+				TypeTheoryFormalize[present, integers, "Type" -> {Integers} -> NonNegativeIntegers]
+			];
+			MatchQ[declarations, {Repeated[_TypeTheoryDefinition, {3}]}] &&
+				MatchQ[TypeTheoryFormalize[lowerValue, integers, "Type" -> {Integers} -> Integers], {___, _TypeTheoryAxiom}] &&
+				! MatchQ[TypeTheoryFormalize[numberScore, integers], {__TypeTheoryDefinition}] &&
+				With[{environment = TypeTheoryEnvironment[integers, declarations]},
+					AllTrue[{
+						TypeTheoryProof[numberScore[-3] == 10, environment, {"Decide"}],
+						TypeTheoryProof[lowerValue[{2, -3, 5}] == -3, environment, {"Decide"}],
+						TypeTheoryProof[present[{}] == 0, environment, {"Decide"}]
+					}, Function[proof, MatchQ[proof, _TypeTheoryProof] && proof["Goals"] === {}]]
+				]
+		]
+	],
+	True,
+	TestID -> "A-type-can-restrict-NumericQ-to-exact-numbers-and-preserves-list-bounds"
+]
+
+(* Count distinct entries, sum squared differences and take power sums by recursion.
+   A zero exponent at a zero entry does not define an integer. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{distinctCount, variation, powers, allPowers, declarations, integers = TypeTheoryEnvironment["Integers"]},
+			distinctCount[v : {___Integer}] := Length[DeleteDuplicates[v]];
+			variation[v : {___Integer}] := Total[Differences[v]^2];
+			powers[k_Integer?Positive, v : {__Integer}] := Total[v^k];
+			allPowers[k_Integer?NonNegative, v : {___Integer}] := Total[v^k];
+			declarations = Join[
+				TypeTheoryFormalize[distinctCount, integers], TypeTheoryFormalize[variation, integers],
+				TypeTheoryFormalize[powers, integers]
+			];
+			MatchQ[declarations, {Repeated[_TypeTheoryDefinition, {3}]}] &&
+				MatchQ[TypeTheoryFormalize[allPowers, integers], {___, _TypeTheoryAxiom}] &&
+				With[{environment = TypeTheoryEnvironment[integers, declarations]},
+					AllTrue[{
+						TypeTheoryProof[distinctCount[{}] == 0, environment, {"Decide"}],
+						TypeTheoryProof[distinctCount[{-4, 2, -4, -1, 2}] == 3, environment, {"Decide"}],
+						TypeTheoryProof[variation[{}] == 0, environment, {"Decide"}],
+						TypeTheoryProof[variation[{-5}] == 0, environment, {"Decide"}],
+						TypeTheoryProof[variation[{2, -5, -2}] == 58, environment, {"Decide"}],
+						TypeTheoryProof[powers[3, {-4, 2, 0}] == -56, environment, {"Decide"}],
+						TypeTheoryProof[powers[4, {1, -2}] == 17, environment, {"Decide"}]
+					}, Function[proof, MatchQ[proof, _TypeTheoryProof] && proof["Goals"] === {}]]
+				]
+		]
+	],
+	True,
+	TestID -> "Integer-list-aggregates-compute-with-repetitions-signs-and-boundary-lengths"
 ]
 
 (* The type is the caller's choice of domain. It can supply the exponent of the divisor

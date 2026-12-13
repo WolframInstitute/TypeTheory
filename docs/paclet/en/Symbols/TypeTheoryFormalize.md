@@ -41,6 +41,9 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - The two-integer [ExtendedGCD]() returns the greatest common divisor and a pair of Bézout coefficients. An index path such as `ExtendedGCD[a, b][[2, 1]]` reads as projections of the nested pair.
 - A predicate that returns [True]() for the given patterns and [False]() for every other argument can have type `Expressions -> TypeUniverse[0]`. This reading requires the patterns to match by structure alone. Use [Unevaluated]() to give the predicate an expression.
 - A string pattern `s_String` has type `Strings`. A list pattern `v_List` gives a list of expressions and `v : {___Integer}` a list of integers, including the empty list. `Total[Unitize[v]]` counts its nonzero entries.
+- `v : {__Integer}` requires at least one entry. Its type is a [Subtype]() of integer lists with positive length. The reader can take [Min]() and [Max]() on this domain.
+- On a list of integers, `Length[DeleteDuplicates[v]]` counts distinct entries and `Total[Differences[v]^2]` sums squared consecutive differences. Both give zero on the empty list. `Total[v^k]` requires a positive integer exponent because a zero entry to the power zero is indeterminate.
+- [NumericQ]() accepts approximate numbers as well as exact ones. A specified type can restrict a numeric argument to natural numbers, integers or rationals. A sequence of numeric entries can be restricted to integers, keeping any nonempty condition.
 - Two definitions by structural recursion on a list, `f[{}]` and `f[{x_, rest___}]`, whose body calls `f` only on `{rest}`, are a definition by the recursor of [List](). Its result type is the type of the empty case, or the one `"Type"` gives as `{a} -> b`, and its elements are of any type where they can be.
 - Two definitions by recursion on a natural number, `f[0]` and `f[n_]`, whose body calls `f` only on `n - 1`, perhaps with `n_Integer` and a condition every positive `n` meets, as `n > 0` or the pattern test `n_Integer?Positive`, are a definition by the recursor of the natural numbers, of the type its zero case gives the result, or the one `"Type"` gives. So is one definition whose body is an [If]() on whether `n` is 0, `f[n_] := If[n == 0, a, b]` or `If[n > 0, b, a]`, with `n_Integer?NonNegative` or `n >= 0` where `n` is an integer, and a body `f[n] = value` that remembers the value it gives is read as *value*. Values at 0, ..., *c* - 1 and a definition that calls `f` on `n - 1`, ..., `n - c`, as the Fibonacci numbers are defined, are the recursion of the *c* values before `n`, kept as nested [CartesianProductType]() pairs, so that `f[n + 2]` is `f[n + 1] + f[n]` by definition. Where the values at 0 are natural numbers and the step is an integer, as Sylvester's `s[n - 1]^2 - s[n - 1] + 1` and `4 a[n - 1] - a[n - 2]` subtract, the results are integers. Other arguments, passed on unchanged in the recursive call as in `power[x_, 0] = 1; power[x_, n_] := x power[x, n - 1]`, are arguments of the definition outside the recursion. Where the recursive call changes them, as Pascal's rule `b[n - 1, k - 1] + b[n - 1, k]` or an accumulator `f[n - 1, 2 a]`, the recursion's value at each `n` is a function of the other arguments, and the call `f[n - 1, e]` is that function at `e`; its type is the one `"Type"` gives, or that of the case at 0 as a function of the other arguments, each of which then has a type, as `k_Integer` gives, or with no head the integers, where the environment has them. The recursion may be written with literal arguments, as Pascal's rule commonly is, `b[n_, 0] := 1; b[0, k_] := 0; b[n_, k_] := b[n - 1, k - 1] + b[n - 1, k]`: a definition with 0 at `n` is a case at 0, one with a pattern there a case of every `n`, and an integer literal at another argument the condition that the argument is that integer, so that `b[0, k]` is `If[k == 0, 1, 0]` and `b[n + 1, k]` is `If[k == 0, 1, b[n, k - 1] + b[n, k]]`.
 - A predecessor recursion can start at a positive literal $m$. Where the base case is at $m$ and the recursive clause starts at $m+1$, the argument has the subtype $n \ge m$ and the reading recurs on $n-m$. The other arguments keep the same domains in the two clauses, as in the Josephus recurrence with $J(1,k)=0$ for positive $k$.
@@ -780,6 +783,31 @@ The empty word and a word with two nonzero entries give different weights.
 
 <!-- => {0, 2} -->
 
+A list with at least one entry has a minimum and a maximum. Their difference is the spread of the entries.
+
+```wl
+entrySpread[v : {__Integer}] := Max[v] - Min[v];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[entrySpread]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The largest entry of this list is $-2$ and the smallest is $-5$.
+
+```wl
+NormalForm[TypeTheoryTerm[Decide[entrySpread[{-4, -2, -5}] == 3]]]
+```
+
+<!-- => "true" -->
+
+An empty list does not belong to the domain.
+
+```wl
+TypeTheoryType[entrySpread[{}]]
+```
+
+<!-- => Failure["TypeMismatch", ...] -->
+
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
 ```
@@ -1377,6 +1405,38 @@ NormalForm[TypeTheoryTerm[divisorTotals[0, 6]]]
 <!-- => 14 -->
 
 The chosen type restricts this definition. The original function can still take other exponents.
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+The minimum of a nonempty numeric list can be restricted to exact integers. Include the length condition in the type to match the double blank.
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+lowestEntry[v : {__?NumericQ}] := Min[v];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[lowestEntry,
+    "Type" -> Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> Integers]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The first entry can be positive even when another entry is negative.
+
+```wl
+NormalForm[TypeTheoryTerm[Decide[lowestEntry[{3, -1, 0}] == -1]]]
+```
+
+<!-- => "true" -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
