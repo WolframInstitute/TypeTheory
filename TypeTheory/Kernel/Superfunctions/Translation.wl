@@ -226,7 +226,7 @@ $evaluatedByName = HoldComplete /@ Unevaluated[{
 	PrimeNu, PrimeOmega, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime,
 	PartitionsP, PartitionsQ, PrimePowerQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, BitFlip, IntegerDigits,
 	IntegerLength, DigitSum, PerfectNumberQ, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda,
-	Divisors, DivisorSigma, IntegerExponent, FactorInteger, QuotientRemainder, LiouvilleLambda,
+	Abs, Sign, Divisors, DivisorSigma, IntegerExponent, FactorInteger, QuotientRemainder, LiouvilleLambda,
 	Floor, Ceiling, Round, IntegerPart, FractionalPart, Numerator, Denominator, NumeratorDenominator, ContinuedFraction
 }]
 
@@ -244,6 +244,8 @@ instanceFunction[HoldComplete["integerLengthOfInteger"]] := HoldComplete[Integer
 instanceFunction[HoldComplete["digitSumInBase" | "digitSumOfDigits" | "integerDigitSum" | "integerDigitSumInBase" | "integerDigitSumOfDigits"]] := HoldComplete[DigitSum]
 instanceFunction[HoldComplete["integerBitFlip"]] := HoldComplete[BitFlip]
 instanceFunction[HoldComplete["integerPerfectNumber"]] := HoldComplete[PerfectNumberQ]
+instanceFunction[HoldComplete["integerAbs" | "rationalAbs"]] := HoldComplete[Abs]
+instanceFunction[HoldComplete["integerSign" | "rationalSign"]] := HoldComplete[Sign]
 instanceFunction[HoldComplete["integerPrime"]] := HoldComplete[PrimeQ]
 instanceFunction[HoldComplete["integerPrimePi"]] := HoldComplete[PrimePi]
 instanceFunction[HoldComplete["integerPrimePower"]] := HoldComplete[PrimePowerQ]

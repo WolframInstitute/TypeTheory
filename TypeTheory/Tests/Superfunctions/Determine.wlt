@@ -735,3 +735,36 @@ VerificationTest[
 	{{"Proved", "InstanceSearch", {0}, True}, {"Refuted", "InstanceSearch", {0}, True}},
 	TestID -> "Many-numeric-binders-admit-checked-list-witnesses-and-counterexamples"
 ]
+
+(* The signs and absolute values are Wolfram's at negative arguments.
+   Each value must be recovered from a proof admitted in NumberTheory. *)
+VerificationTest[
+	With[{
+		yes = TypeTheoryDetermine[
+			Exists[{Typed[n, Integers]}, Sign[n] < 0 && PrimeQ[Abs[n]]],
+			congruences, ProgressReporting -> False, TimeConstraint -> 30
+		],
+		no = TypeTheoryDetermine[
+			ForAll[{Typed[n, Integers]}, Sign[n] == 1 || Abs[n] == 0],
+			congruences, ProgressReporting -> False, TimeConstraint -> 30
+		]
+	},
+		{
+			{yes["Status"], yes["Witness"], theoremAcceptedQ[congruences, yes["Proof"]]},
+			{no["Status"], no["Counterexample"], theoremAcceptedQ[congruences, no["Proof"]]}
+		}
+	],
+	{{"Proved", <|"n" -> -2|>, True}, {"Refuted", <|"n" -> -1|>, True}},
+	TestID -> "A-negative-prime-magnitude-can-be-witnessed-by-an-integer"
+]
+
+VerificationTest[
+	With[{witness = TypeTheoryDetermine[
+		Exists[{Typed[x, Rationals]}, Sign[x] < 0 && 2 Abs[x] == 1],
+		congruences, ProgressReporting -> False, TimeConstraint -> 30
+	]},
+		{witness["Status"], witness["Witness"], theoremAcceptedQ[congruences, witness["Proof"]]}
+	],
+	{"Proved", <|"x" -> -1/2|>, True},
+	TestID -> "The-sign-and-absolute-value-of-a-fraction-give-a-negative-witness"
+]

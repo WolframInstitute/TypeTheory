@@ -517,6 +517,28 @@ SetTypeTheoryEnvironment["Prelude"]
 
 <!-- => TypeTheoryEnvironment summary box -->
 
+### Negative Integers
+
+Find a negative integer whose absolute value is prime.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+KeyTake[TypeTheoryDetermine[Exists[{Typed[n, Integers]}, Sign[n] < 0 && PrimeQ[Abs[n]]]], {"Status", "Witness"}]
+```
+
+<!-- => <|"Status" -> "Proved", "Witness" -> <|"n" -> -2|>|> -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
 ### A Rational Counterexample
 
 The inequality $x^2 \ge x$ holds for every integer. Find a rational number for which it fails.
