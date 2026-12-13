@@ -3405,3 +3405,135 @@ VerificationTest[
 	True,
 	TestID -> "Passing-a-positive-integer-to-a-guarded-helper-needs-only-the-integers"
 ]
+
+(* The position of zero in the index range determines whether an empty table or a
+   singleton is produced. Check the entries of a rational table through both projections. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{squares, fromZero, initialNumbers, records, invalidPower, negativeBound, base = TypeTheoryEnvironment["NumberTheory"]},
+			squares[n_Integer?NonNegative] := Table[j^2, {j, n}];
+			fromZero[n_Integer?NonNegative] := Table[j^2, {j, 0, n - 1}];
+			initialNumbers[n_Integer?NonNegative] := Table[BernoulliB[k], {k, 0, n}];
+			records[n_Integer?NonNegative] := Table[IntegerDigits[k], {k, 1, n}];
+			invalidPower[n_Integer?NonNegative] := Table[j^0, {j, 0, n}];
+			negativeBound[n_Integer] := Table[j^2, {j, 0, n}];
+			With[{declarations = Join[
+				TypeTheoryFormalize[squares, base], TypeTheoryFormalize[fromZero, base],
+				TypeTheoryFormalize[initialNumbers, base], TypeTheoryFormalize[records, base]
+			]},
+				Length[declarations] === 4 && MatchQ[declarations, {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[invalidPower, base], {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[negativeBound, base], {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					AllTrue[{0, 1, 2, 4}, Function[n, With[{
+						atOne = squares[n], atZero = fromZero[n], digits = records[n],
+						above = Numerator /@ initialNumbers[n], below = Denominator /@ initialNumbers[n]
+					},
+						DefinitionallyEqualQ[TypeTheoryTerm[squares[n], read], TypeTheoryTerm[Typed[atOne, {Naturals}], read]] &&
+						DefinitionallyEqualQ[TypeTheoryTerm[fromZero[n], read], TypeTheoryTerm[Typed[atZero, {Naturals}], read]] &&
+						DefinitionallyEqualQ[TypeTheoryTerm[records[n], read], TypeTheoryTerm[Typed[digits, {{Naturals}}], read]] &&
+						DefinitionallyEqualQ[TypeTheoryTerm[Map[Numerator, initialNumbers[n]], read], TypeTheoryTerm[Typed[above, {Integers}], read]] &&
+						DefinitionallyEqualQ[TypeTheoryTerm[Map[Denominator, initialNumbers[n]], read], TypeTheoryTerm[below, read]]
+					]]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Tables-beginning-at-zero-or-one-preserve-the-number-and-order-of-the-entries"
+]
+
+(* An odd run in the middle cannot be repaired by an even run at the end.
+   These include zero, no runs, a run at either end, and an interior run. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{evenZeroes, evenOnes, other, unrestricted, base = TypeTheoryEnvironment["NumberTheory"]},
+			evenZeroes[0] := 1;
+			evenZeroes[n_Integer?Positive] := Boole[AllTrue[Cases[Split[IntegerDigits[n, 2]], r : {0 ..} :> Length[r]], EvenQ]];
+			evenOnes[n_Integer?NonNegative, b_Integer] /; b >= 2 :=
+				Boole[AllTrue[Cases[Split[IntegerDigits[n, b]], r : {1 ..} :> Length[r]], EvenQ]];
+			other[n_Integer?NonNegative] := Boole[AllTrue[Cases[Split[IntegerDigits[n, 2]], r : {0 ..} :> Length[r] + 1], EvenQ]];
+			unrestricted[n_Integer?NonNegative, b_Integer] :=
+				Boole[AllTrue[Cases[Split[IntegerDigits[n, b]], r : {1 ..} :> Length[r]], EvenQ]];
+			With[{declarations = Join[TypeTheoryFormalize[evenZeroes, base], TypeTheoryFormalize[evenOnes, base]]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[other, base], {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[unrestricted, base], {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					AllTrue[{0, 1, 2, 3, 4, 8, 9, 17, 20, 36, 65, 81}, Function[n,
+						First[NormalForm[TypeTheoryTerm[evenZeroes[n], read]]] === evenZeroes[n] &&
+						First[NormalForm[TypeTheoryTerm[evenOnes[n, 3], read]]] === evenOnes[n, 3]
+					]] &&
+					FailureQ[TypeTheoryType[TypeTheoryTerm[evenOnes[2, 1], read]]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Even-lengths-of-equal-digit-runs-check-the-endpoints-and-every-completed-run"
+]
+
+(* NestList includes the initial value and takes one fewer step than the
+   requested length. Both the positive length and the initial value matter. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{rows, fractions, possiblyEmpty, fromZero, base = TypeTheoryEnvironment["NumberTheory"]},
+			rows[n_Integer?Positive] := NestList[Function[row, FoldList[Plus, Last[row], row]], {1}, n - 1];
+			fractions[n_Integer?Positive] := NestList[1/(2 Floor[#] + 1 - #) &, 1, n - 1];
+			possiblyEmpty[n_Integer?NonNegative] := NestList[Function[row, FoldList[Plus, Last[row], row]], {1}, n - 1];
+			fromZero[n_Integer?Positive] := NestList[1/(2 Floor[#] + 1 - #) &, 0, n - 1];
+			With[{declarations = Join[TypeTheoryFormalize[rows, base], TypeTheoryFormalize[fractions, base]]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[possiblyEmpty, base], {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[fromZero, base], {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					AllTrue[{1, 2, 3, 5}, Function[n, With[{
+						triangle = rows[n], above = Numerator /@ fractions[n], below = Denominator /@ fractions[n]
+					},
+						DefinitionallyEqualQ[TypeTheoryTerm[rows[n], read], TypeTheoryTerm[triangle, read]] &&
+						DefinitionallyEqualQ[TypeTheoryTerm[Map[Numerator, fractions[n]], read], TypeTheoryTerm[Typed[above, {Integers}], read]] &&
+						DefinitionallyEqualQ[TypeTheoryTerm[Map[Denominator, fractions[n]], read], TypeTheoryTerm[below, read]]
+					]]] &&
+					FailureQ[TypeTheoryType[TypeTheoryTerm[rows[0], read]]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Lists-of-positive-rational-successors-and-partial-sum-rows-include-their-initial-value"
+]
+
+(* k - 1 is negative at the first index. Even in a square, reading
+   the subtraction as natural subtraction would change its value. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{shift, square, through, after, base = TypeTheoryEnvironment["NumberTheory"]},
+			shift[n_Integer?NonNegative] := Table[k - 1, {k, 0, n}];
+			square[n_Integer?NonNegative] := Table[(k - 1)^2, {k, 0, n}];
+			through[n_Integer?NonNegative] := Table[n - k, {k, 0, n}];
+			after[n_Integer?NonNegative] := Table[k - 1, {k, 1, n}];
+			With[{declarations = Join[
+				TypeTheoryFormalize[shift, base], TypeTheoryFormalize[square, base],
+				TypeTheoryFormalize[through, base], TypeTheoryFormalize[after, base]
+			]},
+				Length[declarations] === 4 && MatchQ[declarations, {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[
+						shift[0] == {-1} && shift[4] == {-1, 0, 1, 2, 3} &&
+						square[4] == Typed[{1, 0, 1, 4, 9}, {Integers}] &&
+						through[3] == Typed[{3, 2, 1, 0}, {Naturals}] &&
+						after[3] == Typed[{0, 1, 2}, {Naturals}],
+						read, {"Decide"}
+					]["Goals"] === {} &&
+					FailureQ[TypeTheoryProof[square[0] == Typed[{0}, {Integers}], read, {"Decide"}]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Tables-retain-the-sign-of-intermediate-differences"
+]

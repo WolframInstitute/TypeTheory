@@ -65,6 +65,9 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - On integer arguments, [Factor]() of a polynomial with rational coefficients reads as the polynomial. An explicit integer domain can satisfy a condition that excludes reals, complexes, rationals and strings by head.
 - On the factorization of a positive integer, [AllTrue](), [AnyTrue]() and [NoneTrue]() test the values obtained from its prime divisors. At 1, each tests the value from the single pair $\{1,1\}$ that [FactorInteger]() returns. A literal added to a list of exponents is applied to each exponent before taking the product.
 - A factor projection that explicitly returns the empty list at 1 keeps that value in sums, products and quantifiers. In particular, every exponent in that empty list satisfies any given predicate.
+- [Table]() can start at zero or one and run to a natural number. With indices 0 through $n-1$, it has exactly $n$ entries. Each entry can be an integer polynomial of the index and integer arguments with positive exponents, or a call such as `Fibonacci[k]` or `BernoulliB[k]`.
+- [AllTrue]() can test whether every run of a given digit in [IntegerDigits]() has even length, using [Cases]() on the groups given by [Split](). The base must be at least 2.
+- [NestList]() can form successive rows of partial sums starting with `{1}` or iterate `1/(2 Floor[#] + 1 - #) &` starting at 1. In both forms the list has positive length.
 - [Nest]()`[f, x, n]` of a natural number *n* is the recursion on *n* whose value at 0 is *x* and at $k + 1$ is *f* of the value at *k*, and [Fold]()`[f, x, Range[n]]` the recursion whose value at $k + 1$ is *f* of the value at *k* and of $k + 1$, or of *k* for `Range[0, n]`, *f* a function of its variables, a pure function or a name, as [Times](); the compiler would lower either to a loop. The recursion names its binders `iterationIndex` and `iteratedValue`, and a [Fold]() over a range that starts at neither 0 nor 1 leaves an axiom.
 - A [Do]() loop that accumulates the one local of a [Module](), `Module[{s = 0}, Do[s += k, {k, n}]; s]` or `Module[{s}, s = 1; Do[...]; result]`, is read as the [Fold]() or [Nest]() it computes: an update `s = e`, `s += e`, `s -= e`, `s *= e`, `s++` or `s--`, under [If]() where it is conditional, is a function of *s* and the iterator *k*, the loop over `{k, n}` or `{k, l, m}` of integers is `Fold[Function[{s, k}, ...], init, Range[...]]` and over `{n}` is `Nest[Function[s, ...], init, n]`, and the result is read with *s* written as that value. A loop over a list, or whose update assigns another name, leaves an axiom.
 - A loop that updates several locals of a [Module](), `Module[{a = 0, b = 1}, Do[{a, b} = {b, a + b}, {n}]; a]`, is read as the [Nest]() or [Fold]() of the tuple of their values, nested pairs: the statements of a step give the locals' values after it in order, `{a, b} = {e, f}` both of the values before it, and the result is read of the values after the loop. Each local is a natural number where its initial value is one and its updates stay among the natural numbers, and an integer otherwise. A [While]() over a counter, a local *k* that one statement of the body steps by 1 and no other assigns, is read as the loop over the number of steps its test and initial value give: `k < m` from 0 and `k <= m` from 1 take *m* steps and `k <= m` from 0 $m + 1$, and `k > 0` or `k >= 1` from a value *e*, counting down, *e* steps. A local without an initial value takes it from the statements before the loop.
@@ -754,6 +757,82 @@ The head agrees in both calls. Only the first pair has an integer in the require
 ```
 
 <!-- => {true, false} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+The first $n$ squares starting at zero have indices 0 through $n-1$. The upper bound is negative at $n=0$, so the table is empty.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+initialSquares[n_Integer?NonNegative] := Table[k^2, {k, 0, n - 1}];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[initialSquares]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+{NormalForm[TypeTheoryTerm[initialSquares[0]]], NormalForm[TypeTheoryTerm[initialSquares[4]]]}
+```
+
+<!-- => {{}, {0, 1, 4, 9}} -->
+
+In a table starting at zero, $k-1$ can be negative. The subtraction therefore takes place in the integers even when its square is the only result needed.
+
+```wl
+shiftedSquares[n_Integer?NonNegative] := Table[(k - 1)^2, {k, 0, n}];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[shiftedSquares]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+TypeTheoryProof[shiftedSquares[4] == Typed[{1, 0, 1, 4, 9}, {Integers}], {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+Test the lengths of the runs of zeroes in the binary digits of $n$.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+evenZeroRuns[n_Integer?NonNegative] := Boole[AllTrue[
+    Cases[Split[IntegerDigits[n, 2]], run : {0 ..} :> Length[run]], EvenQ]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[evenZeroRuns]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The binary expansion of 9 is $1001$. Doubling it appends a single zero, so 18 fails the test.
+
+```wl
+{NormalForm[TypeTheoryTerm[evenZeroRuns[9]]], NormalForm[TypeTheoryTerm[evenZeroRuns[18]]]}
+```
+
+<!-- => {1, 0} -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

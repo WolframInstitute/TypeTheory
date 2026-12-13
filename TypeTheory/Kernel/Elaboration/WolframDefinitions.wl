@@ -548,6 +548,7 @@ $naturalNames = {}
 idiomsRewrittenIn[statement_] := statement
 
 $idiom = HoldPattern[
+	Table[_, {__}] | NestList[_, _, _] |
 	Boole[_] | (Floor | Ceiling)[product_Times /; quotientParts[productFactors[HoldComplete[product]]] =!= None] | Total[Table[_, _List]] |
 		Select[Range[__] | Divisors[_], _] | Length[Select[Range[__], _Function | _Symbol]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]] |
 		Count[Range[__], Verbatim[PatternTest][Verbatim[Blank][], _Symbol]] | CoprimeQ[_, _] |
@@ -590,6 +591,53 @@ $idiom = HoldPattern[
 		IntegerPart[NestWhile[_, _, _, 2]] | NestWhile[_, _, _] | (Length | Last)[NestWhileList[_, _, _]] |
 		Module[{__}, _CompoundExpression]
 ]
+
+(* The number of entries, before arithmetic on natural numbers could
+   truncate a negative upper bound. In particular k = 0, ..., n - 1
+   has n entries even at n = 0. *)
+idiomRewritten[HoldComplete[Table[value_, {index_Symbol, upper_}]], integers_List] :=
+	tableReading[HoldComplete[value], HoldComplete[index], 1, HoldComplete[upper], integers]
+idiomRewritten[HoldComplete[Table[value_, {index_Symbol, start : 0 | 1, upper_}]], integers_List] :=
+	tableReading[HoldComplete[value], HoldComplete[index], start, HoldComplete[upper], integers]
+
+tableReading::usage = "tableReading[value, index, lower, upper, integers] reads the entries of a table over an interval starting at zero or one."
+
+tableReading[body : HoldComplete[value_], name : HoldComplete[index_], start_, upper_, integers_] :=
+	Replace[tableLength[start, upper], {
+		HoldComplete[count_] /; ! MemberQ[integers, name] && tableEntryQ[body, name, integers] :>
+			HoldComplete[Inactive[tabulation][Function[{index}, value], start, count]],
+		_ -> None
+	}]
+
+tableLength::usage = "tableLength[start, upper] gives the number of entries of a table ending at upper, or None."
+
+tableLength[0, HoldComplete[Plus[n_Symbol, -1] | Subtract[n_Symbol, 1]]] /; MemberQ[$naturalNames, HoldComplete[n]] := HoldComplete[n]
+tableLength[0, HoldComplete[-1]] := HoldComplete[0]
+tableLength[start_, upper : HoldComplete[n_]] /; MatchQ[upper, HoldComplete[_Integer?NonNegative]] || MemberQ[$naturalNames, upper] :=
+	If[start === 0, HoldComplete[n + 1], upper]
+tableLength[_, _] := None
+
+tableEntryQ::usage = "tableEntryQ[value, index, integers] tests for a polynomial or a number sequence defined at every natural index."
+
+tableEntryQ[HoldComplete[(BernoulliB | Fibonacci | LucasL | Factorial | BellB | CatalanNumber | Subfactorial | PrimePi | DigitSum | IntegerDigits)[index_Symbol]], HoldComplete[index_Symbol], _] := True
+tableEntryQ[held_HoldComplete, index_HoldComplete, integers_List] := integerPolynomialQ[held, Append[integers, index]] && FreeQ[held, HoldPattern[Power[_, 0]]]
+
+(* Record the parity of the length of the current run. An odd run
+   followed by a different digit can no longer be extended. *)
+idiomRewritten[HoldComplete[AllTrue[Cases[Split[IntegerDigits[n_, b_]],
+	Verbatim[RuleDelayed][Verbatim[Pattern][run_Symbol, {Verbatim[Repeated][digit_Integer?NonNegative]}], Length[run_Symbol]]
+], EvenQ]], _] /; naturalExpressionQ[HoldComplete[n], $naturalNames] && atLeastTwoQ[HoldComplete[b]] &&
+	MemberQ[$countingConstants, HoldComplete[IntegerDigits]] :=
+	HoldComplete[Inactive[evenDigitRuns][IntegerDigits[n, b], digit]]
+
+(* Preserve the initial entry. An iteration with n - 1 steps has n
+   entries only for a positive n. *)
+idiomRewritten[HoldComplete[NestList[Function[Times[1, Power[Plus[Times[2, Floor[Slot[1]]], 1, Times[-1, Slot[1]]], -1]]],
+	1, Plus[n_Symbol, -1]]], _] /; MemberQ[$positiveNames, HoldComplete[n]] :=
+	HoldComplete[Inactive[rationalSuccessors][n]]
+idiomRewritten[HoldComplete[NestList[Function[row_Symbol, FoldList[Plus, Last[row_Symbol], row_Symbol]], {1}, Plus[n_Symbol, -1]]], _] /;
+	MemberQ[$positiveNames, HoldComplete[n]] :=
+	HoldComplete[Inactive[partialSumRows][n]]
 
 idiomRewritten[HoldComplete[Boole[condition_]], _] := HoldComplete[If[condition, 1, 0]]
 (* Quotient[x, y] is Floor[x/y] for real numbers too, x and y the products of the factors and of the divisors *)
@@ -5620,6 +5668,116 @@ translatedCore[coreForm["Call"]["System`MemberQ", {list_, element_}], locals_] :
 			] == 1
 		]
 	}]
+
+(* A table maps the function to an increasing list. Each new index is
+   appended to the list for the previous upper bound. *)
+tabulation::usage = "tabulation marks a Table over a range beginning at zero or one."
+
+translatedCore[coreForm["CallDynamic"][head_, {function_, start_, end_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[tabulation]], ___]] :=
+	Replace[{appliedFunction[levelStripped[function], locals, 1, "Table"], translatedCore[start, locals], translatedCore[end, locals]},
+		{{{HoldComplete[index_]}, body_HoldComplete}, HoldComplete[lower : 0 | 1], HoldComplete[count_]} :> Replace[
+			{tableEntry[body, HoldComplete[index], lower, HoldComplete[count]], If[lower === 1, HoldComplete[position + 1], HoldComplete[position]]},
+			{HoldComplete[value_], HoldComplete[next_]} :> HoldComplete[
+				Map[Function[{Typed[index, NonNegativeIntegers]}, value], InductiveRecursor[NonNegativeIntegers][
+					Function[{Typed[step, NonNegativeIntegers]}, {NonNegativeIntegers}],
+					{},
+					Function[{Typed[position, NonNegativeIntegers], Typed[indices, {NonNegativeIntegers}]}, Append[indices, next]],
+					count
+				]]
+			]
+		]
+	]
+
+(* A polynomial in a natural index can be negative even when the
+   entire entry is positive. Read the inner differences first, retaining
+   natural subtraction only where the iterator bounds justify it. *)
+tableEntry::usage = "tableEntry[body, index, lower, count] reads the entry of a table using the bounds of the index."
+
+tableEntry[body_HoldComplete, HoldComplete[index_], lower_, HoldComplete[count_]] := With[
+	{upper = Replace[{lower, HoldComplete[count]}, {
+		{0, HoldComplete[Plus[n_, 1]]} :> HoldComplete[index <= n],
+		_ :> HoldComplete[index <= count]
+	}]},
+	Block[{$branchConditions = Join[$branchConditions, {HoldComplete[lower <= index], upper}]},
+		tableDifferences[termOfBody[body]]
+	]
+]
+
+tableDifferences::usage = "tableDifferences[held] reads each subtraction of a polynomial in the integers where it can be negative."
+
+tableDifferences[HoldComplete[(head : Plus | Times | Subtract | Minus | Power)[terms__]]] :=
+	Replace[Join @@ Map[tableDifferences, heldParts[HoldComplete[terms]]],
+		HoldComplete[parts__] :> differenceRead[HoldComplete[head[parts]]]
+	]
+tableDifferences[held_HoldComplete] := held
+
+(* Reading the digits from the right, state 0 or 1 is the parity of the
+   still open run. State 2 records a finished odd run. *)
+evenDigitRuns::usage = "evenDigitRuns marks the test that every run of a given digit has even length."
+
+translatedCore[coreForm["CallDynamic"][head_, {digits_, digit_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[evenDigitRuns]], ___]] :=
+	Replace[{translatedCore[digits, locals], translatedCore[digit, locals]}, {HoldComplete[list_], HoldComplete[target_]} :> HoldComplete[
+		InductiveRecursor[List][
+			Function[{Typed[items, {NonNegativeIntegers}]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[item, NonNegativeIntegers], Typed[tail, {NonNegativeIntegers}], Typed[state, NonNegativeIntegers]},
+				If[state == 2, 2, If[item == target, If[state == 0, 1, 0], If[state == 0, 0, 2]]]
+			],
+			list
+		] == 0
+	]]
+
+(* If x = k + r > 0 with k integral and 0 <= r < 1, then
+   2 Floor[x] + 1 - x = k + 1 - r > 0. No inverse of zero is taken. *)
+rationalSuccessors::usage = "rationalSuccessors marks a list starting at one with successor 1/(2 Floor[x] + 1 - x)."
+
+translatedCore[coreForm["CallDynamic"][head_, {length_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[rationalSuccessors]], ___]] :=
+	Replace[translatedCore[length, locals], HoldComplete[n_] :> HoldComplete[
+		InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[step, NonNegativeIntegers]}, Rationals -> {Rationals}],
+			Function[{Typed[value, Rationals]}, {value}],
+			Function[{Typed[step, NonNegativeIntegers], Typed[next, Rationals -> {Rationals}]}, Function[{Typed[value, Rationals]},
+				Prepend[value][next[Typed[1, Rationals] / (Typed[2 Floor[value] + 1, Rationals] - value)]]
+			]],
+			NaturalNumberPredecessor[n]
+		][Typed[1, Rationals]]
+	]]
+
+(* The row {1} is nonempty. The list of partial sums starting with the
+   previous row's last entry is nonempty too. *)
+partialSumRows::usage = "partialSumRows marks successive lists of partial sums starting with the last entry of the row before."
+
+translatedCore[coreForm["CallDynamic"][head_, {length_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[partialSumRows]], ___]] :=
+	Replace[translatedCore[length, locals], HoldComplete[n_] :> HoldComplete[
+		InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[step, NonNegativeIntegers]}, {NonNegativeIntegers} -> {{NonNegativeIntegers}}],
+			Function[{Typed[row, {NonNegativeIntegers}]}, {row}],
+			Function[{Typed[step, NonNegativeIntegers], Typed[next, {NonNegativeIntegers} -> {{NonNegativeIntegers}}]},
+				Function[{Typed[row, {NonNegativeIntegers}]}, Prepend[row][next[
+					InductiveRecursor[List][
+						Function[{Typed[items, {NonNegativeIntegers}]}, NonNegativeIntegers -> {NonNegativeIntegers}],
+						Function[{Typed[sum, NonNegativeIntegers]}, {sum}],
+						Function[{Typed[x, NonNegativeIntegers], Typed[tail, {NonNegativeIntegers}], Typed[rest, NonNegativeIntegers -> {NonNegativeIntegers}]},
+							Function[{Typed[sum, NonNegativeIntegers]}, Prepend[sum][rest[sum + x]]]
+						],
+						row
+					][InductiveRecursor[List][
+						Function[{Typed[items, {NonNegativeIntegers}]}, NonNegativeIntegers],
+						0,
+						Function[{Typed[x, NonNegativeIntegers], Typed[tail, {NonNegativeIntegers}], Typed[last, NonNegativeIntegers]},
+							If[Length[tail] == 0, x, last]
+						],
+						row
+					]]
+				]]]
+			],
+			NaturalNumberPredecessor[n]
+		][{1}]
+	]]
 
 (* Unitize replaces each nonzero integer by 1. Its total is the number of such entries, read
    by recursion on the list. This also infers the argument of a helper f[v_] := Total[Unitize[v]]. *)
