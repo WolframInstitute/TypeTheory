@@ -770,7 +770,7 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
-The first $n$ squares starting at zero have indices 0 through $n-1$. The upper bound is negative at $n=0$, so the table is empty.
+The first $n$ squares starting at zero have indices 0 through $n-1$. The recursion makes the list of indices by prepending the current index to the list starting one place later. At $n=0$ it returns the empty list.
 
 ```wl
 SetTypeTheoryEnvironment["NumberTheory"]

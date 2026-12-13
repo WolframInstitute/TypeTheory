@@ -5982,22 +5982,24 @@ translatedCore[coreForm["CallDynamic"][head_, {function_, initial_, steps_}], lo
 			]
 	]
 
-(* A table maps the function to an increasing list. Each new index is
-   appended to the list for the previous upper bound. *)
+(* A table maps the function to an increasing list. Build the indices
+   from the front so each step adds one entry in constant time. *)
 tabulation::usage = "tabulation marks a Table over a range beginning at zero or one."
 
 translatedCore[coreForm["CallDynamic"][head_, {function_, start_, end_}], locals_] /;
 	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[tabulation]], ___]] :=
 	Replace[{appliedFunction[levelStripped[function], locals, 1, "Table"], translatedCore[start, locals], translatedCore[end, locals]},
 		{{{HoldComplete[index_]}, body_HoldComplete}, HoldComplete[lower : 0 | 1], HoldComplete[count_]} :> Replace[
-			{tableEntry[body, HoldComplete[index], lower, HoldComplete[count]], If[lower === 1, HoldComplete[position + 1], HoldComplete[position]]},
-			{HoldComplete[value_], HoldComplete[next_]} :> HoldComplete[
+			tableEntry[body, HoldComplete[index], lower, HoldComplete[count]],
+			HoldComplete[value_] :> HoldComplete[
 				Map[Function[{Typed[index, NonNegativeIntegers]}, value], InductiveRecursor[NonNegativeIntegers][
-					Function[{Typed[step, NonNegativeIntegers]}, {NonNegativeIntegers}],
-					{},
-					Function[{Typed[position, NonNegativeIntegers], Typed[indices, {NonNegativeIntegers}]}, Append[indices, next]],
+					Function[{Typed[step, NonNegativeIntegers]}, NonNegativeIntegers -> {NonNegativeIntegers}],
+					Function[{Typed[position, NonNegativeIntegers]}, Typed[{}, {NonNegativeIntegers}]],
+					Function[{Typed[step, NonNegativeIntegers], Typed[next, NonNegativeIntegers -> {NonNegativeIntegers}]},
+						Function[{Typed[position, NonNegativeIntegers]}, Prepend[position][next[position + 1]]]
+					],
 					count
-				]]
+				][lower]]
 			]
 		]
 	]

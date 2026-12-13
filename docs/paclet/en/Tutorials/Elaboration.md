@@ -1410,7 +1410,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Ranges from zero | <code>[Range]()[0, *n* - 1]</code> has length $n$ for natural $n$ | the recursion uses $n$ steps, including zero steps for the empty range |
 | Exact quotients | [And]() stops at the first false test and [Or]() at the first true test | earlier tests justify a quotient only in the branch that reaches it |
 | Primes through a bound | [PrimePi]() gives the number of primes to list | a selection up to the bound gives the primes. With at least two, a fold can keep the largest gap |
-| Tables | [Table]() evaluates a body for successive indices | [Map]() applies the body to each natural index, starting at zero or one. A table from zero through $n-1$ is empty for $n=0$. A difference that can be negative uses integer subtraction, even inside a power |
+| Tables | [Table]() evaluates a body for successive indices | A recursion on the length uses [Prepend]() to build the indices in order from zero or one. [Map]() applies the body to those indices. A table from zero through $n-1$ is empty for $n=0$. A difference that can be negative uses integer subtraction, even inside a power |
 | Repeating digits | [FixedPoint]() repeatedly divides a denominator $d$ by $\gcd(d,b)$ for a base $b \ge 2$ | every strict step at least halves the denominator. Its binary length bounds the iteration before [MultiplicativeOrder]() is used |
 | Digit runs | [Split]() groups consecutive equal digits | a recursion tracks whether the open run has even length and whether a previous run ended at odd length |
 | Iterated lists | [NestList]() includes its starting value | successive partial sums of rows and successive rational reciprocals are read by recursion on the number of steps |
