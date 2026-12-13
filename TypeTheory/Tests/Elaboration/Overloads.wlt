@@ -80,14 +80,14 @@ VerificationTest[
    can select the other meaning. *)
 VerificationTest[
 	With[{environment = TypeTheoryEnvironment["Prelude", {
-		TypeTheoryDefinition["nonempty", Subtype[Function[{Typed[v, {Naturals}]}, Length[v] > 0]]],
-		TypeTheoryDefinition["nonemptyAddition", Function[{Typed[x, "nonempty"], Typed[n, Naturals]}, n + 10], "Overloads" -> Plus],
+		TypeTheoryDefinition["nonemptyNaturalListSample", Subtype[Function[{Typed[v, {Naturals}]}, Length[v] > 0]]],
+		TypeTheoryDefinition["nonemptyAddition", Function[{Typed[x, "nonemptyNaturalListSample"], Typed[n, Naturals]}, n + 10], "Overloads" -> Plus],
 		TypeTheoryDefinition["listAddition", Function[{Typed[x, {Naturals}], Typed[n, Naturals]}, Length[x] + n], "Overloads" -> Plus]
 	}]},
 		{
 			First[NormalForm[TypeTheoryTerm[{1} + 2, environment]]],
 			First[NormalForm[TypeTheoryTerm[{} + 2, environment]]],
-			First[NormalForm[TypeTheoryTerm[Typed[{1}, "nonempty"] + 2, environment]]],
+			First[NormalForm[TypeTheoryTerm[Typed[{1}, "nonemptyNaturalListSample"] + 2, environment]]],
 			First[NormalForm[TypeTheoryTerm[1 + 2, environment]]]
 		}
 	],

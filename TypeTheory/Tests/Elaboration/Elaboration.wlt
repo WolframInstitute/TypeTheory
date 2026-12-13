@@ -806,8 +806,8 @@ VerificationTest[
    natural literal. The condition and every entry still have to check. *)
 VerificationTest[
 	With[{environment = TypeTheoryEnvironment["Integers", {
-		TypeTheoryDefinition["nonempty", Subtype[Function[{Typed[v, {Integers}]}, Length[v] > 0]]],
-		TypeTheoryDefinition["entryCount", Function[{Typed[v, "nonempty"]}, Length[v["element"]]]]
+		TypeTheoryDefinition["nonemptyIntegerListSample", Subtype[Function[{Typed[v, {Integers}]}, Length[v] > 0]]],
+		TypeTheoryDefinition["entryCount", Function[{Typed[v, "nonemptyIntegerListSample"]}, Length[v["element"]]]]
 	}]},
 		{
 			First[NormalForm[TypeTheoryTerm["entryCount"[{1}], environment]]],
