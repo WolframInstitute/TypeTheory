@@ -74,3 +74,23 @@ VerificationTest[
 	{True, True, True},
 	TestID -> "A-declaration-shown-has-an-overloading-constant-as-its-operation"
 ]
+
+(* In an overload trial a list literal already fits the list domain. Do not
+   give it a proof to make it fit the subtype as well. An explicit ascription
+   can select the other meaning. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["Prelude", {
+		TypeTheoryDefinition["nonempty", Subtype[Function[{Typed[v, {Naturals}]}, Length[v] > 0]]],
+		TypeTheoryDefinition["nonemptyAddition", Function[{Typed[x, "nonempty"], Typed[n, Naturals]}, n + 10], "Overloads" -> Plus],
+		TypeTheoryDefinition["listAddition", Function[{Typed[x, {Naturals}], Typed[n, Naturals]}, Length[x] + n], "Overloads" -> Plus]
+	}]},
+		{
+			First[NormalForm[TypeTheoryTerm[{1} + 2, environment]]],
+			First[NormalForm[TypeTheoryTerm[{} + 2, environment]]],
+			First[NormalForm[TypeTheoryTerm[Typed[{1}, "nonempty"] + 2, environment]]],
+			First[NormalForm[TypeTheoryTerm[1 + 2, environment]]]
+		}
+	],
+	{3, 2, 12, 3},
+	TestID -> "Choosing-an-overload-preserves-the-list-meaning-of-a-literal"
+]

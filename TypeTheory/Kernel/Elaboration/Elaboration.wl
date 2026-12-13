@@ -527,6 +527,18 @@ elaborateSyntaxCases[syntax_, expected_] := Replace[syntax, {
 	(* where an expression is expected, {a, b} is the expression List[a, b], as in the Wolfram Language *)
 	syntaxApplication[head : syntaxSymbol[HoldComplete[List]], elements_List] /; expressionExpectedQ[expected] :>
 		constructed[quotationSyntax[head], elements, expected],
+	(* At a subtype of lists, try subtype[list, decideSoundness[equalityReflexivity[true]]],
+	   as subtypeCoerced does for a natural literal. The expected subtype fixes the base
+	   while the list elaborates, so {1} can have type {Integers}. A list with a variable
+	   entry takes the ordinary path. If the condition fails, that path reports the mismatch
+	   with the expected subtype. *)
+	syntaxApplication[syntaxSymbol[HoldComplete[List]], elements : {syntaxInteger[_Integer] ...}] /;
+		listsDeclaredQ[] && TrueQ[$coercions] && expected =!= None && knownTypeQ[expected] &&
+		MatchQ[subtypeParts[expected], {application[constantReference[HoldComplete[List], _], _], _}] :>
+		Replace[
+			tried[elaborateSyntax[syntaxApplication[syntaxString["subtype"], {syntax, $decidedProofSyntax}], expected]],
+			_Failure :> elaborateSyntax[listLiteralSyntax[elements], expected]
+		],
 	syntaxApplication[syntaxSymbol[HoldComplete[List]], elements_List] /; listsDeclaredQ[] :> elaborateSyntax[listLiteralSyntax[elements], expected],
 	(* Sequence @@ As, the sequence of the elements of a list As, is the type at the list of types As *)
 	syntaxApplication[syntaxSymbol[HoldComplete[Apply]], {head : syntaxSymbol[HoldComplete[Sequence]], index_}] /; sequencesDeclaredQ[] :>
@@ -2539,7 +2551,7 @@ explicitArrow[domains_List, codomain_, scope_] := Module[{inner = scope, cores =
    before are put in, as the type of a recursor whose motive gives a function does: that type is read as
    the kernel types the application. *)
 explicitArgumentsQ[headCore_, argumentCores_List, scope_] := Replace[
-	writtenBindersQ[explicitHeadType[headCore, scope], Length[argumentCores]],
+	writtenBindersQ[explicitHeadType[headCore, scope], argumentCores],
 	None :> unfoldedBindersQ[headCore, argumentCores, scope]
 ]
 
@@ -2552,9 +2564,15 @@ explicitHeadType[_, _] := None
 lambdaBinders[lambdaAbstraction[name_, domain_, body_, binder_]] := Construct[dependentFunctionType, name, domain, lambdaBinders[body], binder]
 lambdaBinders[_] := None
 
-(* True or False when the type as written decides, None when it does not *)
-writtenBindersQ[_, 0] := True
-writtenBindersQ[dependentFunctionType[_, _, codomain_, _?explicitBinderQ], count_Integer] := writtenBindersQ[codomain, count - 1]
+(* A natural literal at a different domain can need a coercion, for example the proof
+   that 2 belongs to the positive numbers. Let the same check as for an unfolded binder
+   decide whether the literal already fits. *)
+writtenBindersQ[_, {}] := True
+writtenBindersQ[dependentFunctionType[_, domain_, codomain_, _?explicitBinderQ], {argument_, rest___}] := If[
+	MatchQ[argument, _naturalLiteral] && domain =!= constantReference[naturalNumberSettings[$elaborationEnvironment]["Type"], {}],
+	None,
+	writtenBindersQ[codomain, {rest}]
+]
 writtenBindersQ[_dependentFunctionType, _] := False
 writtenBindersQ[_, _] := None
 

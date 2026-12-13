@@ -802,6 +802,51 @@ VerificationTest[
 	TestID -> "A-subtype-stands-for-its-element-and-a-literal-is-an-element-of-a-subtype"
 ]
 
+(* A named subtype fixes the element type even for a list starting with a
+   natural literal. The condition and every entry still have to check. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["Integers", {
+		TypeTheoryDefinition["nonempty", Subtype[Function[{Typed[v, {Integers}]}, Length[v] > 0]]],
+		TypeTheoryDefinition["entryCount", Function[{Typed[v, "nonempty"]}, Length[v["element"]]]]
+	}]},
+		{
+			First[NormalForm[TypeTheoryTerm["entryCount"[{1}], environment]]],
+			First[NormalForm[TypeTheoryTerm["entryCount"[{1, -3}], environment]]],
+			Head[TypeTheoryType[TypeTheoryTerm[Typed[{}, Subtype[Function[{Typed[v, {Integers}]}, Length[v] == 0]]], environment]]],
+			First[TypeTheoryType[TypeTheoryTerm["entryCount"[{}], environment]]],
+			First[TypeTheoryType[TypeTheoryTerm[Typed[{-3, 1}, Subtype[Function[{Typed[v, {Integers}]}, Length[v] == 1]]], environment]]],
+			First[TypeTheoryType[TypeTheoryTerm[Typed[{-3, 1}, Subtype[Function[{Typed[v, {Naturals}]}, Length[v] == 2]]], environment]]],
+			First[TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, Integers]}, "entryCount"[{n}]], environment]]]
+		}
+	],
+	{1, 2, TypeTheoryTerm, "TypeMismatch", "TypeMismatch", "TypeMismatch", "TypeMismatch"},
+	TestID -> "Lists-of-integer-literals-are-checked-at-the-base-of-a-named-subtype"
+]
+
+(* A literal in an ordinary application can need the same coercion when
+   declaring the theorem as when proving it, including at a later argument.
+   Construct still gives the kernel the arguments exactly as written. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["Integers", {
+		TypeTheoryDefinition["belowPositive", Function[{Typed[n, Naturals], Typed[m, Subtype[Function[{Typed[k, Naturals]}, k > 0]]]}, n < m["element"]]],
+		TypeTheoryDefinition["nonnegative", Function[{Typed[n, Integers]}, n >= 0]],
+		TypeTheoryDefinition["below", Function[{Typed[n, Naturals], Typed[m, Naturals]}, n < m]]
+	}]},
+		{positive = TypeTheoryProof["belowPositive"[1, 2], environment, {"Decide"}],
+		 signed = TypeTheoryProof["nonnegative"[2], environment, {"Decide"}]},
+		{
+			Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["first", "belowPositive"[1, 2], positive]}]],
+			Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["second", "nonnegative"[2], signed]}]],
+			FailureQ[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["zero", "belowPositive"[1, 0], positive]}]],
+			FailureQ[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["wrong", "belowPositive"[2, 1], positive]}]],
+			FailureQ[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["explicit", Construct["belowPositive", 1, 2], positive]}]],
+			WolframInstitute`TypeTheory`PackageScope`explicitTerm[environment, HoldComplete["below"[1, 2]], {}] =!= None
+		}
+	],
+	{TypeTheoryEnvironment, TypeTheoryEnvironment, True, True, True, True},
+	TestID -> "The-statement-of-a-theorem-coerces-literals-at-an-explicit-parameter"
+]
+
 (* a natural literal before the argument that decides an implicit type waits for it where reading in order fails:
    If[n == 0, 1, 2 n] and 1 == n of an integer n elaborate, the If at ℤ, and so does the reading of a Which whose first
    value is a literal; a literal that nothing after decides is a natural number, as it was *)

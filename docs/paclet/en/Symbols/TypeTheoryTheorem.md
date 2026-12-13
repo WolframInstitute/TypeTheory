@@ -171,6 +171,21 @@ TypeTheoryEnvironment[{TypeTheoryTheorem[SelfEquality, ForAll[{A, Typed[x, A]}, 
 
 ---
 
+The second argument of `belowPositive` must be positive. The literal 2 acquires the required proof when the proposition is proved and again when the theorem is declared with that statement.
+
+```wl
+positiveBounds = TypeTheoryEnvironment["Prelude", {
+    TypeTheoryDefinition[belowPositive, {Typed[n, Naturals], Typed[m, Subtype[Typed[k, Naturals] |-> k > 0]]} |-> n < m["element"]]
+}];
+With[{certificate = TypeTheoryProof[belowPositive[1, 2], positiveBounds, {"Decide"}]},
+    Head[TypeTheoryEnvironment[positiveBounds, {TypeTheoryTheorem[OneBelowTwo, belowPositive[1, 2], certificate]}]]
+]
+```
+
+<!-- => TypeTheoryEnvironment -->
+
+---
+
 Under rules without Prop, a theorem states a type. In homotopy type theory, a path from the base point of the circle to itself, the loop reversed:
 
 ```wl

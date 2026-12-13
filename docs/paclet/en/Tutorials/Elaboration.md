@@ -403,13 +403,35 @@ NormalForm[TypeTheoryTerm[Typed[5, Subtype[Typed[k, Naturals] |-> k > 0]]]]
 
 <!-- => subtype[5, decideSoundness[equalityReflexivity[true]]] ∶ {k ∶ ℕ /; k > 0} -->
 
-Nothing else gets a proof. A literal outside the subtype, or a variable of the natural numbers, fails, and the failure names the subtype:
+A literal outside the subtype or a variable of the natural numbers fails. The failure names the expected subtype.
 
 ```wl
 TypeTheoryType[Typed[0, Subtype[Typed[k, Naturals] |-> k > 0]]]
 ```
 
 <!-- => Failure["TypeMismatch", ...] -->
+
+For a list of integer literals, the expected subtype supplies the element type before the list is read. In this example the first entry is positive, yet both entries are read as integers. The proof that the list is nonempty comes from its length.
+
+```wl
+words = TypeTheoryEnvironment["Integers", {
+    TypeTheoryDefinition[NonemptyWord, Subtype[Typed[v, {Integers}] |-> Length[v] > 0]],
+    TypeTheoryDefinition[wordLength, Typed[w, NonemptyWord] |-> Length[w["element"]]]
+}];
+NormalForm[TypeTheoryTerm[wordLength[{1, -3}], words]]
+```
+
+<!-- => 2 -->
+
+An empty list does not satisfy this condition. A list containing a variable also needs an explicit proof.
+
+```wl
+FailureQ[TypeTheoryType[TypeTheoryTerm[wordLength[{}], words]]]
+```
+
+<!-- => True -->
+
+The same conversions apply in a theorem declaration. A literal can be passed as an integer or as a positive natural number even when all parameters are explicit. [Construct]() supplies the arguments exactly as written. See [TypeTheoryTheorem]() for an example.
 
 ## Holes
 
@@ -1017,6 +1039,8 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | What a type is | how a value is stored: `"Integer64"`, `"Real64"`, `"PackedArray"::["Integer64", 1]` | what a term is: ℤ, ℚ, `{A}`, `Vector[A, n]`, `2 + 2 == 4` |
 | Its purpose | choosing machine code and memory layout | stating and checking mathematics |
 | Numbers | bounded machine numbers; a compiled function refuses an argument of another type before running | the integers and rationals themselves, without bound |
+| Literal arguments | a machine integer must lie in the range of its type | a natural literal can need a conversion to an integer or a proof of a subtype condition. A theorem statement uses the same conversion as its proof. |
+| Lists of integer literals | a list is stored using the element type the compiler infers or the program specifies | an expected [Subtype]() of lists supplies the element type. The kernel checks the proof of the condition by computation. |
 | Function types | `TypeSpecifier[{a, b} -> c]`, arguments as a list | `a -> b -> c`, curried, and dependent: `ForAll[{Typed[n, Naturals]}, Vector[A, n]]`, whose result depends on the argument; `Sequence[a, b] -> c` of a sequence, and `a... -> c` of any number of arguments |
 | Polymorphism | `ForAllType[a, {a} -> a]`, each use specialized to machine code | `ForAll[{TypedImplicit[a, TypeUniverse[u + 1]]}, a -> a]`, one term for every type, at every universe level |
 | Constraints | conditions of `ForAllType` on a type variable | classes and their instances, found by elaboration, under a binder too, as a decision at every number |
