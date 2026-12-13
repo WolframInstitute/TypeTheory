@@ -271,13 +271,14 @@ VerificationTest[
 				other = TypeTheoryDetermine[ForAll[{Typed[word, {Integers}], Typed[second, {Integers}]}, weight[word] <= Length[second]],
 					environment, TimeConstraint -> 30, ProgressReporting -> False]
 			},
+				{directProof = direct["Proof"], reversedProof = reversed["Proof"]},
 				{direct["Status"], reversed["Status"], changed["Status"], other["Status"]} === {"Proved", "Proved", "Refuted", "Refuted"} &&
 				Head[TypeTheoryEnvironment[environment, {
-					TypeTheoryTheorem["weightBound", ForAll[{Typed[word, {Integers}]}, weight[word] <= Length[word]], direct["Proof"]],
-					TypeTheoryTheorem["reversedWeightBound", ForAll[{Typed[word, {Integers}]}, Length[Reverse[word]] >= weight[word]], reversed["Proof"]]
+					TypeTheoryTheorem["weightBound", ForAll[{Typed[word, {Integers}]}, weight[word] <= Length[word]], directProof],
+					TypeTheoryTheorem["reversedWeightBound", ForAll[{Typed[word, {Integers}]}, Length[Reverse[word]] >= weight[word]], reversedProof]
 				}]] === TypeTheoryEnvironment &&
 				FailureQ[TypeTheoryEnvironment[environment, {
-					TypeTheoryTheorem["falseBound", ForAll[{Typed[word, {Integers}]}, doubled[word] <= Length[word]], direct["Proof"]]
+					TypeTheoryTheorem["falseBound", ForAll[{Typed[word, {Integers}]}, doubled[word] <= Length[word]], directProof]
 				}]] &&
 				theoremAcceptedQ[environment, changed["Proof"]] && theoremAcceptedQ[environment, other["Proof"]]
 			]
