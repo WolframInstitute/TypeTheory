@@ -570,9 +570,15 @@ A type can restrict a list pattern to the element type used in the body. Here [U
 
 ```wl
 nonzeroEntries[entries_List] := Total[Unitize[entries]];
-entriesEnvironment = TypeTheoryEnvironment["Integers",
-    TypeTheoryFormalize[nonzeroEntries, "Integers", "Type" -> {Integers} -> Naturals]];
-NormalForm[TypeTheoryTerm[nonzeroEntries[{3, 0, -2}], entriesEnvironment]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[nonzeroEntries, "Type" -> {Integers} -> Naturals]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Count the nonzero entries even when the first entry is positive.
+
+```wl
+NormalForm[TypeTheoryTerm[nonzeroEntries[{3, 0, -2}]]]
 ```
 
 <!-- => 2 -->
@@ -668,8 +674,15 @@ A call can determine the number of arguments of a helper. Here `stepSize` has a 
 ```wl
 stepSize[n_Integer, s_Integer : 2] := n + s;
 nextIndex[n_Integer] := stepSize[n];
-indexEnvironment = TypeTheoryEnvironment["Integers", TypeTheoryFormalize[nextIndex, "Integers"]];
-NormalForm[TypeTheoryTerm[nextIndex[5], indexEnvironment]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[nextIndex]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The index advances by the default step of 2.
+
+```wl
+NormalForm[TypeTheoryTerm[nextIndex[5]]]
 ```
 
 <!-- => 7 -->
@@ -743,12 +756,31 @@ NormalForm[TypeTheoryTerm[divisorCount[12], TypeTheoryEnvironment["NumberTheory"
 A selection can also give the list of matching values. A divisor $d$ of $n$ is unitary when $d$ and $n/d$ are coprime. For $n = 12$ the divisors 2 and 6 fail this test.
 
 ```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
 coprimeFactors[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
-coprimeEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[coprimeFactors, "NumberTheory"]];
-NormalForm[TypeTheoryTerm[coprimeFactors[12], coprimeEnvironment]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[coprimeFactors]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The remaining four divisors are unitary.
+
+```wl
+NormalForm[TypeTheoryTerm[coprimeFactors[12]]]
 ```
 
 <!-- => {1, 3, 4, 12} -->
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 The sums of subsets of the proper divisors of $n$ can be recorded by the bits of a natural number. The initial value 1 records the empty sum. For a divisor $d$, multiplying the old value by $2^d$ shifts each attainable sum up by $d$. [BitOr]() keeps both choices, so each divisor is used at most once. Reduction modulo $2^{n+1}$ discards sums larger than $n$. The final test reads bit $n$.
 
@@ -918,14 +950,27 @@ NormalForm[TypeTheoryTerm[integerRootOf[2026], TypeTheoryEnvironment["NumberTheo
 A positive integer $n$ is practical if every smaller positive integer is a sum of distinct divisors of $n$. Read its prime powers in increasing order of the prime. If the divisors of the product so far represent every sum from 0 to $s$, the next prime $p$ must satisfy $p\le s+1$ to avoid a gap at $s+1$. When it does, adding $p$ times each available sum covers the next interval without gaps. The same argument applies to the remaining powers of $p$. For $20=2^2\cdot5$ that product before 5 is 4, with divisor sum 7. For $10=2\cdot5$ it is 2, with divisor sum 3. The test passes at 20 and fails at 10.
 
 ```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
 allDivisorSumsQ[1] := True;
 allDivisorSumsQ[n_Integer?Positive] := With[{factors = FactorInteger[n]},
     And @@ MapThread[#1 <= 1 + DivisorSigma[1, #2] &, {First /@ factors, Most[FoldList[Times, 1, Power @@@ factors]]}]
 ];
 allDivisorSumsQ[___] := False;
-divisorSumsEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[allDivisorSumsQ, "NumberTheory"]];
-{NormalForm[TypeTheoryTerm[Decide[allDivisorSumsQ[20]], divisorSumsEnvironment]],
- NormalForm[TypeTheoryTerm[Decide[allDivisorSumsQ[10]], divisorSumsEnvironment]]}
+SetTypeTheoryEnvironment[TypeTheoryFormalize[allDivisorSumsQ]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The powers of 2 in 20 supply every sum needed before the factor 5. The single factor 2 in 10 leaves a gap at 4.
+
+```wl
+{NormalForm[TypeTheoryTerm[Decide[allDivisorSumsQ[20]]]],
+ NormalForm[TypeTheoryTerm[Decide[allDivisorSumsQ[10]]]]}
 ```
 
 <!-- => {true, false} -->
@@ -935,8 +980,15 @@ An exact Newton iteration gives the same answer when it stops at two consecutive
 ```wl
 newtonRoot[0] := 0;
 newtonRoot[n_Integer?Positive] := IntegerPart[NestWhile[(# + n/#)/2 &, 2^Quotient[IntegerLength[n, 2] + 1, 2], Abs[#2 - #1] >= 1 &, 2]];
-rootEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[newtonRoot, "NumberTheory"]];
-{NormalForm[TypeTheoryTerm[newtonRoot[0], rootEnvironment]], NormalForm[TypeTheoryTerm[newtonRoot[15], rootEnvironment]], NormalForm[TypeTheoryTerm[newtonRoot[16], rootEnvironment]]}
+SetTypeTheoryEnvironment[TypeTheoryFormalize[newtonRoot]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Compare the value at zero with the values just below and at a square.
+
+```wl
+{NormalForm[TypeTheoryTerm[newtonRoot[0]]], NormalForm[TypeTheoryTerm[newtonRoot[15]]], NormalForm[TypeTheoryTerm[newtonRoot[16]]]}
 ```
 
 <!-- => {0, 3, 4} -->

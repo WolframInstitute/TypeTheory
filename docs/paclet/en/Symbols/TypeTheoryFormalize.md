@@ -735,75 +735,155 @@ A predicate can recognize an expression by its head and arguments. The pattern b
 ```wl
 markedPairQ[markedPair[_Integer, _]] := True;
 markedPairQ[___] := False;
-pairEnvironment = TypeTheoryEnvironment["Prelude", TypeTheoryFormalize[markedPairQ, "Prelude"]];
-{NormalForm[TypeTheoryTerm[Decide[markedPairQ[Unevaluated[markedPair[1, a]]]], pairEnvironment]],
- NormalForm[TypeTheoryTerm[Decide[markedPairQ[Unevaluated[markedPair["one", a]]]], pairEnvironment]]}
+SetTypeTheoryEnvironment[TypeTheoryFormalize[markedPairQ]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The head agrees in both calls. Only the first pair has an integer in the required position.
+
+```wl
+{NormalForm[TypeTheoryTerm[Decide[markedPairQ[Unevaluated[markedPair[1, a]]]]]],
+ NormalForm[TypeTheoryTerm[Decide[markedPairQ[Unevaluated[markedPair["one", a]]]]]]}
 ```
 
 <!-- => {true, false} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ---
 
 A word of integers can include negative entries. Its Hamming weight counts all entries other than zero. [Unitize]() replaces each of them by 1.
 
 ```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
 wordWeight[word : {___Integer}] := Total[Unitize[word]];
-wordEnvironment = TypeTheoryEnvironment["Integers", TypeTheoryFormalize[wordWeight, "Integers"]];
-{NormalForm[TypeTheoryTerm[wordWeight[{}], wordEnvironment]], NormalForm[TypeTheoryTerm[wordWeight[{0, -3, 0, 7}], wordEnvironment]]}
+SetTypeTheoryEnvironment[TypeTheoryFormalize[wordWeight]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The empty word and a word with two nonzero entries give different weights.
+
+```wl
+{NormalForm[TypeTheoryTerm[wordWeight[{}]]], NormalForm[TypeTheoryTerm[wordWeight[{0, -3, 0, 7}]]]}
 ```
 
 <!-- => {0, 2} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ---
 
 Can distinct proper divisors of a positive integer sum to the integer itself? At 4 the only proper divisors are 1 and 2. At 12 one can use $2+4+6$.
 
 ```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
 divisorSubsetQ[n_Integer?Positive] := MemberQ[Fold[Union[#1, Select[#1 + #2, # <= n &]] &, {0}, Most[Divisors[n]]], n];
-subsetEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[divisorSubsetQ, "NumberTheory"]];
-{NormalForm[TypeTheoryTerm[Decide[divisorSubsetQ[4]], subsetEnvironment]], NormalForm[TypeTheoryTerm[Decide[divisorSubsetQ[12]], subsetEnvironment]]}
+SetTypeTheoryEnvironment[TypeTheoryFormalize[divisorSubsetQ]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Decide whether each number belongs to the final set of sums.
+
+```wl
+{NormalForm[TypeTheoryTerm[Decide[divisorSubsetQ[4]]]], NormalForm[TypeTheoryTerm[Decide[divisorSubsetQ[12]]]]}
 ```
 
 <!-- => {false, true} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ---
 
 For Dedekind's psi function, multiply $n$ by $1+1/p$ for each distinct prime factor $p$. At $n=12$ the factors are 2 and 3. A separate rule gives the value at 1.
 
 ```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
 primeFactorProduct[1] := 1;
 primeFactorProduct[n_Integer?Positive] := n Times @@ ((1 + 1/#) & /@ (First /@ FactorInteger[n]));
-primeProductEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[primeFactorProduct, "NumberTheory"]];
-{NormalForm[TypeTheoryTerm[primeFactorProduct[1], primeProductEnvironment]], NormalForm[TypeTheoryTerm[primeFactorProduct[12], primeProductEnvironment]]}
+SetTypeTheoryEnvironment[TypeTheoryFormalize[primeFactorProduct]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The empty product is 1. At 12 the two factors multiply the argument by 2.
+
+```wl
+{NormalForm[TypeTheoryTerm[primeFactorProduct[1]]], NormalForm[TypeTheoryTerm[primeFactorProduct[12]]]}
 ```
 
 <!-- => {1, 24} -->
-
----
 
 A Ramanujan sum involves only the common divisors of two integers. A positive first argument makes this a finite sum even when the second argument is zero.
 
 ```wl
 sumOverCommonDivisors[q_Integer?Positive, n_Integer] := Sum[d MoebiusMu[q/d], {d, Divisors[GCD[n, q]]}];
-commonEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[sumOverCommonDivisors, "NumberTheory"]];
-{NormalForm[TypeTheoryTerm[sumOverCommonDivisors[4, 2], commonEnvironment]], NormalForm[TypeTheoryTerm[sumOverCommonDivisors[3, 0], commonEnvironment]]}
+SetTypeTheoryEnvironment[TypeTheoryFormalize[sumOverCommonDivisors]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The common divisors of 4 and 2 are 1 and 2. Every divisor of 3 also divides 0.
+
+```wl
+{NormalForm[TypeTheoryTerm[sumOverCommonDivisors[4, 2]]], NormalForm[TypeTheoryTerm[sumOverCommonDivisors[3, 0]]]}
 ```
 
 <!-- => {-2, 2} -->
-
----
 
 Jordan's totient counts the ordered $k$-tuples of residues whose entries together with $n$ have greatest common divisor 1. Restrict its first argument to natural numbers. With $k=2$ and $n=12$, the product gives $12^2(1-1/4)(1-1/9)=96$.
 
 ```wl
 totientOfOrder[k_, 1] := 1;
 totientOfOrder[k_, n_Integer?Positive] := n^k Times @@ ((1 - #^(-k)) & /@ (First /@ FactorInteger[n]));
-totientEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[totientOfOrder, "NumberTheory",
-    "Type" -> Naturals -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> Naturals]];
-{NormalForm[TypeTheoryTerm[totientOfOrder[0, 1], totientEnvironment]], NormalForm[TypeTheoryTerm[totientOfOrder[2, 12], totientEnvironment]]}
+SetTypeTheoryEnvironment[TypeTheoryFormalize[totientOfOrder,
+    "Type" -> Naturals -> Subtype[Typed[u, Naturals] |-> u > 0] -> Naturals]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Evaluate the clause for 1 and the count of coprime pairs modulo 12.
+
+```wl
+{NormalForm[TypeTheoryTerm[totientOfOrder[0, 1]]], NormalForm[TypeTheoryTerm[totientOfOrder[2, 12]]]}
 ```
 
 <!-- => {1, 96} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ---
 
@@ -822,14 +902,33 @@ NormalForm[TypeTheoryTerm[sumInRadix[-13, 2], TypeTheoryEnvironment["NumberTheor
 Does repeatedly summing the squares of the digits reach 1? In base 10, $13$ goes to $10$ and then to $1$. In base 3, $2$ alternates with $4$, whose digits are $1,1$.
 
 ```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
 reachesOneQ[n_Integer?NonNegative, b_Integer /; b >= 2] :=
     MemberQ[NestWhileList[Total[IntegerDigits[#, b]^2] &, n, UnsameQ, All], 1];
-orbitEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[reachesOneQ, "NumberTheory"]];
-{NormalForm[TypeTheoryTerm[Decide[reachesOneQ[13, 10]], orbitEnvironment]],
- NormalForm[TypeTheoryTerm[Decide[reachesOneQ[2, 3]], orbitEnvironment]]}
+SetTypeTheoryEnvironment[TypeTheoryFormalize[reachesOneQ]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Test both orbits in the kernel.
+
+```wl
+{NormalForm[TypeTheoryTerm[Decide[reachesOneQ[13, 10]]]],
+ NormalForm[TypeTheoryTerm[Decide[reachesOneQ[2, 3]]]]}
 ```
 
 <!-- => {true, false} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ---
 
@@ -1256,15 +1355,34 @@ TypeTheoryFormalize[Typed[square, Naturals -> Naturals]]
 The exponent in this sum has no pattern restriction. Specify natural exponents and positive upper bounds to read the sum in the natural numbers. With exponent 0 it counts the divisors of each integer up to 6.
 
 ```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
 divisorTotals[k_, n_Integer?Positive] := Sum[DivisorSigma[k, m], {m, 1, n}];
-totalsEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[divisorTotals, "NumberTheory",
-    "Type" -> Naturals -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> Naturals]];
-NormalForm[TypeTheoryTerm[divisorTotals[0, 6], totalsEnvironment]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[divisorTotals,
+    "Type" -> Naturals -> Subtype[Typed[u, Naturals] |-> u > 0] -> Naturals]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Sum the six divisor counts.
+
+```wl
+NormalForm[TypeTheoryTerm[divisorTotals[0, 6]]]
 ```
 
 <!-- => 14 -->
 
-The chosen type applies only to this definition in `totalsEnvironment`. The original function can still take other exponents.
+The chosen type restricts this definition. The original function can still take other exponents.
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ---
 
@@ -1297,11 +1415,24 @@ The empty list and a call with no arguments both have a head. The reader keeps t
 ```wl
 stepUnit[] := 1;
 advanceByOne[n_Integer?NonNegative] := n + stepUnit[];
-stepEnvironment = TypeTheoryEnvironment["Prelude", TypeTheoryFormalize[advanceByOne, "Prelude"]];
-NormalForm[TypeTheoryTerm[advanceByOne[4], stepEnvironment]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[advanceByOne]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The nullary helper contributes 1.
+
+```wl
+NormalForm[TypeTheoryTerm[advanceByOne[4]]]
 ```
 
 <!-- => 5 -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 Select the two-argument rules of a symbol that also has a one-argument form.
 
@@ -1318,26 +1449,63 @@ With the default `"Arity" -> Automatic`, [TypeTheoryFormalize]() reads the longe
 A single definition can also give trailing arguments literal integer defaults with [Optional](). At a shorter arity, only the omitted arguments take those defaults. At full arity both the slope and the intercept must be supplied.
 
 ```wl
-affineValue[n_Integer, a_Integer : 2, b_Integer : 3] := a n + b;
-oneInput = TypeTheoryEnvironment["Integers", TypeTheoryFormalize[affineValue, "Integers", "Arity" -> 1]];
-allInputs = TypeTheoryEnvironment["Integers", TypeTheoryFormalize[affineValue, "Integers"]];
-{NormalForm[TypeTheoryTerm[affineValue[4], oneInput]], NormalForm[TypeTheoryTerm[affineValue[4, 5, 6], allInputs]]}
+SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => {11, 26} -->
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+affineValue[n_Integer, a_Integer : 2, b_Integer : 3] := a n + b;
+TypeTheoryFormalize[affineValue, "Arity" -> 1]
+```
+
+<!-- => {definition affineValue := (n ∶ ℤ) ↦ 2 n + 3} -->
+
+With the automatic choice of arity the slope and intercept are arguments.
+
+```wl
+TypeTheoryFormalize[affineValue]
+```
+
+<!-- => {definition affineValue := (n ∶ ℤ) (a ∶ ℤ) (b ∶ ℤ) ↦ a n + b} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 When a definition calls a helper at just one fixed arity, the reader selects that arity for the helper. A definition that needs two distinct arities of the same undeclared helper can instead give an axiom with the reason `"Call"`.
 
 A separate short rule can supply a literal to the full rule. The literal must satisfy the longer rule's argument type. Here 10 is a valid digit base.
 
 ```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
 baseLength[n_Integer?Positive] := baseLength[n, 10];
 baseLength[n_Integer?Positive, b_Integer /; b >= 2] := IntegerLength[n, b];
-decimalLengthEnvironment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[baseLength, "NumberTheory", "Arity" -> 1]];
-NormalForm[TypeTheoryTerm[baseLength[2026], decimalLengthEnvironment]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[baseLength, "Arity" -> 1]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The one-argument form counts the decimal digits.
+
+```wl
+NormalForm[TypeTheoryTerm[baseLength[2026]]]
 ```
 
 <!-- => 4 -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ### Meaning
 
@@ -1404,14 +1572,27 @@ An object can have rules for its properties while the object itself stays uneval
 
 ```wl
 polygonShape[points_List]["Vertices"] := points;
-shapeEnvironment = TypeTheoryEnvironment["Prelude", TypeTheoryFormalize[polygonShape, "Meaning" -> "Rules"]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[polygonShape, "Meaning" -> "Rules"]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The rule matches the whole call, including its head.
+
+```wl
 {
-    NormalForm[TypeTheoryTerm["SubValues[polygonShape]"[Unevaluated[polygonShape[{1, 2, 3}]["Vertices"]]], shapeEnvironment]],
-    NormalForm[TypeTheoryTerm["SubValues[polygonShape]"[Unevaluated[otherShape[{1, 2, 3}]["Vertices"]]], shapeEnvironment]]
+    NormalForm[TypeTheoryTerm["SubValues[polygonShape]"[Unevaluated[polygonShape[{1, 2, 3}]["Vertices"]]]]],
+    NormalForm[TypeTheoryTerm["SubValues[polygonShape]"[Unevaluated[otherShape[{1, 2, 3}]["Vertices"]]]]]
 }
 ```
 
 <!-- => {some[{1, 2, 3}], none ∶ Option[Expressions]} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ---
 
@@ -1421,11 +1602,18 @@ A test on a sequence applies to each of its members. Matching `{__?NumericQ}` re
 
 ```wl
 numericRow[row : {__?NumericQ}] := row;
-rowRules = TypeTheoryFormalize[numericRow, "Meaning" -> "Rules"];
-{MatchQ[rowRules, {___, _TypeTheoryDefinition}], FreeQ[rowRules, ExpressionEvaluate]}
+rowRules = TypeTheoryFormalize[numericRow, "Meaning" -> "Rules"]
 ```
 
-<!-- => {True, False} -->
+<!-- => {definition DownValues[numericRow] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[...]} -->
+
+The term contains a call to the evaluator for the sequence test.
+
+```wl
+FreeQ[rowRules, ExpressionEvaluate]
+```
+
+<!-- => False -->
 
 The rules translate whatever the right side calls, quoted as it is:
 
@@ -1752,13 +1940,20 @@ TypeTheoryFormalize[evenQ]
 These rules give different functions of one and two arguments. Ask for the counts that the `"Arity"` option can select.
 
 ```wl
-norm[x_] := Abs[x];
-norm[x_, y_] := Sqrt[x^2 + y^2];
-normFailure = TypeTheoryFormalize[norm];
-{FailureQ[normFailure], normFailure["FixedArities"]}
+coordinateNorm[x_] := Abs[x];
+coordinateNorm[x_, y_] := Sqrt[x^2 + y^2];
+normFailure = TypeTheoryFormalize[coordinateNorm]
 ```
 
-<!-- => {True, {1, 2}} -->
+<!-- => Failure["Unformalizable", ...] -->
+
+The failure lists the argument counts that occur in the rules.
+
+```wl
+normFailure["FixedArities"]
+```
+
+<!-- => {1, 2} -->
 
 Each count selects a set of rules. The reader still has to translate those rules. A variable pattern that can affect the result can leave no count to select.
 
