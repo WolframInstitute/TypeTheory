@@ -1423,7 +1423,8 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Integer powers | a radius can be any nonnegative number | for a natural radius $r$, the upper bound `Floor[r^2]` in a sum is $r^2$ |
 | Explicit domain | a blank such as `k_` accepts any argument | a supplied type can restrict `k` to the natural numbers before reading the body. The first clause alone suffices when it accepts the whole chosen domain without a guard |
 | Lists of integers | `{___Integer}` matches a list of zero or more integers | the argument has type `{Integers}`. The [Total]() of its [Unitize]() is a recursion on that list |
-| Vectors | [VectorQ]() can test each entry | a specified nonempty list of integers suffices when the entry test accepts every integer |
+| Vectors | [VectorQ]() can test each entry | a specified list of integers suffices when the entry test accepts every integer. [Min]() and [Max]() still need the list to be nonempty |
+| Sums in a set | [Outer]() forms every pairwise sum and [Union]() keeps the distinct sums | recursion inserts sums in order. A test for a sum in the original set compares three entries, also modulo a positive integer |
 | Distinct entries | [DuplicateFreeQ]() can guard a named list of integers | recursion counts the entries absent from the tail. After [Mod]() by a positive integer the count gives the number of represented residue classes |
 | Integer lists | [Total]() adds the entries and [MemberQ]() tests for a value | recursion starts with zero or no match on the empty list. In the number theory environment, `Total[Abs[v]]` takes the absolute value of each entry before adding |
 | Nonempty lists | `v : {__Integer}` needs at least one integer | the domain is a [Subtype]() of integer lists with positive length. Its elements have a minimum and maximum |

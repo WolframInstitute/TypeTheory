@@ -45,8 +45,9 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A predicate that returns [True]() for the given patterns and [False]() for every other argument can have type `Expressions -> TypeUniverse[0]`. This reading requires the patterns to match by structure alone. Use [Unevaluated]() to give the predicate an expression.
 - A string pattern `s_String` has type `Strings`. A list pattern `v_List` gives a list of expressions and `v : {___Integer}` a list of integers, including the empty list. `Total[Unitize[v]]` counts its nonzero entries.
 - `v : {__Integer}` requires at least one entry. Its type is a [Subtype]() of integer lists with positive length. The reader can take [Min]() and [Max]() on this domain.
-- On a list of integers, `Total[v]` gives the integer sum, `Total[Abs[v]]` gives the sum of the absolute values in the number theory environment and `MemberQ[v, a]` tests for an integer value. A [VectorQ]() argument can be restricted to nonempty lists of integers when the test on each entry accepts all integers.
+- On a list of integers, `Total[v]` gives the integer sum, `Total[Abs[v]]` gives the sum of the absolute values in the number theory environment and `MemberQ[v, a]` tests for an integer value. A [VectorQ]() argument can be restricted to lists of integers when the entry test accepts every integer. The body can impose a stronger requirement, such as a nonempty list for [Min]().
 - [DuplicateFreeQ]() on a list of integers compares its length with the number of distinct entries. It can guard a definition when it tests the argument itself. `Length[Union[Mod[v, m]]]` counts the residue classes represented by the entries of *v* for a positive modulus *m*.
+- [Union]() orders the entries of an integer list and removes duplicates. `Union[Flatten[Outer[Plus, v, w]]]` does the same for all pairwise sums. To test whether such a sum belongs to the original set, the reading looks for three entries with $x+y=z$. Reducing the entries and the sums modulo the same positive integer changes the test to a congruence.
 - On a list of integers, `Length[DeleteDuplicates[v]]` counts distinct entries and `Total[Differences[v]^2]` sums squared consecutive differences. Both give zero on the empty list. `Total[v^k]` requires a positive integer exponent because a zero entry to the power zero is indeterminate.
 - [NumericQ]() accepts approximate numbers as well as exact ones. A specified type can restrict a numeric argument to natural numbers, integers or rationals. A sequence of numeric entries can be restricted to integers, keeping any nonempty condition.
 - Two definitions by structural recursion on a list, `f[{}]` and `f[{x_, rest___}]`, whose body calls `f` only on `{rest}`, are a definition by the recursor of [List](). Its result type is the type of the empty case, or the one `"Type"` gives as `{a} -> b`, and its elements are of any type where they can be.
@@ -1705,6 +1706,57 @@ NormalForm[TypeTheoryTerm[divisorTotals[0, 6]]]
 <!-- => 14 -->
 
 The chosen type restricts this definition. The original function can still take other exponents.
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+Find the distinct pairwise sums of two vectors. The reading inserts each sum in order, ignoring repetitions.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+pairwiseTotals[v_?VectorQ, w_?VectorQ] := Union[Flatten[Outer[Plus, v, w]]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[Typed[pairwiseTotals, {Integers} -> {Integers} -> {Integers}]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The sum 1 occurs twice, as $-1+2$ and $1+0$. An empty vector contributes no sums.
+
+```wl
+TypeTheoryProof[
+    pairwiseTotals[{-1, 1}, {0, 2}] == {-1, 1, 3} &&
+    pairwiseTotals[{}, {0, 2}] == Typed[{}, {Integers}],
+    {"Decide"}
+]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
+
+Can the sum of two entries belong to the same set? Taking both entries equal is allowed. In the second set, $1+1=2$.
+
+```wl
+avoidsSums[v : {___Integer}] := With[{s = Union[v]},
+    ! IntersectingQ[Union[Flatten[Outer[Plus, s, s]]], s]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[avoidsSums]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+TypeTheoryProof[avoidsSums[{-1, 1}] && ! avoidsSums[{1, 2}], {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

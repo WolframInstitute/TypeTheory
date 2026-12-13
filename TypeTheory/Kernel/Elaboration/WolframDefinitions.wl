@@ -306,13 +306,36 @@ integerListConditions[left_HoldComplete] := ReplaceAll[ReplaceAll[left,
 		] :> rewrittenGuard[call, Length[name] == Inactive[integerListDistinctCount][name]]
 ], rewrittenGuard -> Condition]
 
+(* Union of the pairwise sums can be computed without materializing a matrix.
+   The same three entries decide whether any such sum is back in a set. *)
+integerListUnion::usage = "integerListUnion marks the sorted distinct entries of an integer list."
+integerPairSums::usage = "integerPairSums marks the sorted distinct sums of two lists of integers."
+sumOccurs::usage = "sumOccurs marks the existence of x, y and z in a list with x + y == z, optionally modulo a positive integer."
+
+integerSetBody::usage = "integerSetBody[body, lists] recognizes union and pairwise addition on known integer lists."
+
+integerSetBody[body_HoldComplete, lists_List] := Replace[body, {
+	HoldComplete[Union[items_Symbol]] /; MemberQ[lists, HoldComplete[items]] :>
+		HoldComplete[Inactive[integerListUnion][items]],
+	HoldComplete[Union[Flatten[Outer[Plus, first_Symbol, second_Symbol]]]] /;
+		MemberQ[lists, HoldComplete[first]] && MemberQ[lists, HoldComplete[second]] :>
+		HoldComplete[Inactive[integerPairSums][first, second]],
+	HoldComplete[Verbatim[With][{Verbatim[Set][set_Symbol, Union[items_Symbol]]},
+		Not[IntersectingQ[Union[Flatten[Outer[Plus, set_Symbol, set_Symbol]]], set_Symbol]]]] /;
+		MemberQ[lists, HoldComplete[items]] && HoldComplete[items] =!= HoldComplete[set] :> HoldComplete[Not[Inactive[sumOccurs][items]]],
+	HoldComplete[Verbatim[With][{Verbatim[Set][set_Symbol, Union[Mod[items_Symbol, modulus_Symbol]]]},
+		Not[IntersectingQ[Union[Mod[Flatten[Outer[Plus, set_Symbol, set_Symbol]], modulus_Symbol]], set_Symbol]]]] /;
+		MemberQ[lists, HoldComplete[items]] && ! MemberQ[{HoldComplete[modulus], HoldComplete[items]}, HoldComplete[set]] &&
+		positiveExpressionQ[HoldComplete[modulus]] :> HoldComplete[Not[Inactive[sumOccurs][items, modulus]]]
+}]
+
 (* Mark these operations only on a list of integers, with a nonempty
    pattern for Min and Max. A binder in the body can hide the argument. *)
 integerListOperations::usage = "integerListOperations[left, body] marks reductions of an integer list for recursion on the list."
 
 integerListOperations[left_HoldComplete, body_HoldComplete] := If[
 	FreeQ[left, Verbatim[BlankSequence][Integer] | Verbatim[BlankNullSequence][Integer]] ||
-		FreeQ[body, HoldPattern[(Min | Max | Length | Total | DuplicateFreeQ)[_] | MemberQ[_, _]]],
+		FreeQ[body, HoldPattern[(Min | Max | Length | Total | DuplicateFreeQ | Union)[_] | MemberQ[_, _]]],
 	body,
 	With[{
 		nonempty = Cases[left, Verbatim[Pattern][name_Symbol, {Verbatim[BlankSequence][Integer]}] :> HoldComplete[name], Infinity],
@@ -321,7 +344,7 @@ integerListOperations[left_HoldComplete, body_HoldComplete] := If[
 		rebound = reboundNames[body]
 	},
 		{lists = Complement[Union[nonempty, arbitrary], rebound], nonemptyLists = Complement[nonempty, rebound]},
-		ReplaceAll[Replace[body,
+		ReplaceAll[Replace[integerSetBody[body, Union[arbitrary, nonempty]],
 			HoldComplete[TrueQ[test_]] /; integerListComparisonQ[HoldComplete[test], lists, nonemptyLists] :> HoldComplete[test]
 		], {
 			HoldPattern[Total[name_Symbol]] /; MemberQ[lists, HoldComplete[name]] :> Inactive[integerListTotal][name],
@@ -2812,12 +2835,12 @@ integerVectorTestQ[HoldComplete[test_Symbol]] := OwnValues[test] === {} && FreeQ
 	}]
 integerVectorTestQ[_] := False
 
-(* A vector of at least one integer meets the guard. Empty lists and
-   matrices must still be checked against their own patterns. *)
+(* The check concerns every entry, so the empty vector also meets it.
+   A nonempty domain is still needed for a minimum or a maximum. *)
 domainCoveredQ[HoldComplete[
 	Verbatim[Condition][Verbatim[Pattern][v_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]], test_Symbol[v_Symbol]] |
 	Verbatim[PatternTest][Verbatim[Pattern][v_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]], test_Symbol]
-], HoldComplete[Subtype[Function[{Typed[u_Symbol, {Integers}]}, Greater[Length[u_Symbol], 0]]]]] :=
+], HoldComplete[{Integers} | Subtype[Function[{Typed[u_Symbol, {Integers}]}, Greater[Length[u_Symbol], 0]]]]] :=
 	integerVectorTestQ[HoldComplete[test]]
 
 domainCoveredQ[_, _] := False
@@ -2856,6 +2879,12 @@ excludesIntegersQ::usage = "excludesIntegersQ[pattern] tests whether a blank or 
 excludesIntegersQ[HoldComplete[Verbatim[Blank][Real | Complex | Rational | String | List | Symbol]]] := True
 excludesIntegersQ[HoldComplete[Verbatim[Alternatives][patterns__]]] := AllTrue[heldParts[HoldComplete[patterns]], excludesIntegersQ]
 excludesIntegersQ[_] := False
+
+restrictedPattern[pattern : HoldComplete[
+	Verbatim[Condition][Verbatim[Pattern][v_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]], test_Symbol[v_Symbol]] |
+	Verbatim[PatternTest][Verbatim[Pattern][v_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]], test_Symbol]
+], domain : HoldComplete[{Integers}]] /; domainCoveredQ[pattern, domain] :=
+	ReplaceAll[HoldComplete[patternOf[v, {BlankNullSequence[Integer]}]], patternOf -> Pattern]
 
 restrictedPattern[pattern : HoldComplete[
 	Verbatim[Condition][Verbatim[Pattern][v_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]], test_Symbol[v_Symbol]] |
@@ -5878,6 +5907,82 @@ translatedCore[coreForm["CallDynamic"][head_, {argument_, exponent_}], locals_] 
 			list
 		]
 	]]
+
+(* Inserting one value leaves equal entries in place. Otherwise insert
+   before the first larger entry, or at the end if there is none. *)
+insertInOrder::usage = "insertInOrder[value, list] gives the term inserting an integer in an increasing list of distinct integers."
+
+insertInOrder[HoldComplete[value_], HoldComplete[list_]] := HoldComplete[
+	InductiveRecursor[List][
+		Function[{Typed[items, {Integers}]}, {Integers}],
+		{value},
+		Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[inserted, {Integers}]},
+			If[value < item, Prepend[value][Prepend[item][tail]], If[value == item, Prepend[item][tail], Prepend[item][inserted]]]
+		],
+		list
+	]
+]
+
+translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListUnion]], ___]] :=
+	Replace[{translatedCore[argument, locals], insertInOrder[HoldComplete[next], HoldComplete[sorted]]}, {
+		{HoldComplete[list_], HoldComplete[step_]} :> HoldComplete[
+			InductiveRecursor[List][
+				Function[{Typed[items, {Integers}]}, {Integers}], {},
+				Function[{Typed[next, Integers], Typed[tail, {Integers}], Typed[sorted, {Integers}]}, step],
+				list
+			]
+		]
+	}]
+
+translatedCore[coreForm["CallDynamic"][head_, {first_, second_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerPairSums]], ___]] :=
+	Replace[{translatedCore[first, locals], translatedCore[second, locals], insertInOrder[HoldComplete[x + y], HoldComplete[sums]]}, {
+		{HoldComplete[a_], HoldComplete[b_], HoldComplete[step_]} :> HoldComplete[
+			InductiveRecursor[List][
+				Function[{Typed[items, {Integers}]}, {Integers}], {},
+				Function[{Typed[x, Integers], Typed[xs, {Integers}], Typed[prior, {Integers}]},
+					InductiveRecursor[List][
+						Function[{Typed[items, {Integers}]}, {Integers}], prior,
+						Function[{Typed[y, Integers], Typed[ys, {Integers}], Typed[sums, {Integers}]}, step],
+						b
+					]
+				],
+				a
+			]
+		]
+	}]
+
+(* Union leaves existence unchanged, even after reducing modulo m.
+   Congruence of x + y and z depends only on the three residue classes. *)
+translatedCore[coreForm["CallDynamic"][head_, {list_, modulus___}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[sumOccurs]], ___]] :=
+	Replace[{translatedCore[list, locals], Map[Function[term, translatedCore[term, locals]], {modulus}]}, {
+		{HoldComplete[items_], {}} :> additionInList[HoldComplete[items], HoldComplete[x + y == z]],
+		{HoldComplete[items_], {HoldComplete[m_]}} :> additionInList[HoldComplete[items], HoldComplete[Mod[x + y, m] == Mod[z, m]]]
+	}]
+
+additionInList::usage = "additionInList[items, test] gives the existence of three entries satisfying the indicated equation."
+
+additionInList[HoldComplete[items_], HoldComplete[test_]] := HoldComplete[
+	InductiveRecursor[List][
+		Function[{Typed[l, {Integers}]}, NonNegativeIntegers], 0,
+		Function[{Typed[x, Integers], Typed[xs, {Integers}], Typed[first, NonNegativeIntegers]},
+			InductiveRecursor[List][
+				Function[{Typed[l, {Integers}]}, NonNegativeIntegers], first,
+				Function[{Typed[y, Integers], Typed[ys, {Integers}], Typed[second, NonNegativeIntegers]},
+					InductiveRecursor[List][
+						Function[{Typed[l, {Integers}]}, NonNegativeIntegers], second,
+						Function[{Typed[z, Integers], Typed[zs, {Integers}], Typed[third, NonNegativeIntegers]}, If[test, 1, third]],
+						items
+					]
+				],
+				items
+			]
+		],
+		items
+	] == 1
+]
 
 (* Total over a list of integers has value 0 on {}, and adds the first
    entry to the sum of the tail on any longer list. *)

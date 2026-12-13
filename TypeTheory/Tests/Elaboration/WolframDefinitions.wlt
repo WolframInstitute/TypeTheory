@@ -3873,3 +3873,66 @@ VerificationTest[
 	True,
 	TestID -> "The-default-reading-points-to-the-rule-table-without-evaluating-an-own-value"
 ]
+
+(* The pairwise sums have the order of Union. Empty lists, repeated
+   sums and negative entries exercise the base and insertion cases. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{inOrder, pairSums, vector, sortedVector, base = TypeTheoryEnvironment["NumberTheory"]},
+			inOrder[v : {___Integer}] := Union[v];
+			pairSums[v : {___Integer}, w : {___Integer}] := Union[Flatten[Outer[Plus, v, w]]];
+			vector[v_] := VectorQ[v, NumericQ];
+			sortedVector[v_?vector] := Union[v];
+			With[{declarations = Join[
+				TypeTheoryFormalize[inOrder, base],
+				TypeTheoryFormalize[pairSums, base],
+				TypeTheoryFormalize[Typed[sortedVector, {Integers} -> {Integers}], base]
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[
+						inOrder[{3, -2, 1, -2}] == {-2, 1, 3} &&
+						pairSums[{}, {1}] == Typed[{}, {Integers}] &&
+						pairSums[{1}, {}] == Typed[{}, {Integers}] &&
+						pairSums[{-2, -2, 2}, {1, 0}] == {-2, -1, 2, 3} &&
+						sortedVector[{}] == Typed[{}, {Integers}],
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Unions-and-pairwise-sums-of-integer-lists-are-sorted-and-have-no-repetitions"
+]
+
+(* Both operands of a sum can be the same entry. Congruence of the sum
+   and the third entry has the same truth value on representatives. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{noSum, noResidue, unguarded, base = TypeTheoryEnvironment["NumberTheory"]},
+			noSum[v : {___Integer}] := With[{s = Union[v]},
+				! IntersectingQ[Union[Flatten[Outer[Plus, s, s]]], s]];
+			noResidue[v : {___Integer}, m_Integer?Positive] := With[{s = Union[Mod[v, m]]},
+				! IntersectingQ[Union[Mod[Flatten[Outer[Plus, s, s]], m]], s]];
+			unguarded[v : {___Integer}, m_Integer] := With[{s = Union[Mod[v, m]]},
+				! IntersectingQ[Union[Mod[Flatten[Outer[Plus, s, s]], m]], s]];
+			With[{declarations = Join[TypeTheoryFormalize[noSum, base], TypeTheoryFormalize[noResidue, base]]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[unguarded, base], {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					FailureQ[TypeTheoryTerm[noResidue[{1}, 0], read]] &&
+					TypeTheoryProof[
+						noSum[{}] && noSum[{-1, 1}] && ! noSum[{1, 2}] && ! noSum[{0}] &&
+						noResidue[{1, 1}, 2] && ! noResidue[{-1, 1}, 3] && ! noResidue[{1}, 1],
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "A-sum-back-in-the-set-can-use-one-entry-twice-also-modulo-a-positive-integer"
+]
