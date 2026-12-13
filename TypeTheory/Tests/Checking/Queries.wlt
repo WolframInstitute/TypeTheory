@@ -136,7 +136,7 @@ VerificationTest[
 VerificationTest[
 	{Information[prelude, "Kinds"], Information[prelude, "Axioms"], Information[prelude, "NaturalNumbers"]},
 	{
-		<|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 97, "Quotient" -> 4, "Theorem" -> 72, "Axiom" -> 4|>,
+		<|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 99, "Quotient" -> 4, "Theorem" -> 72, "Axiom" -> 4|>,
 		{"propositionalExtensionality", "quotientSoundness", "choice", ExpressionEvaluate},
 		<|"Type" -> NonNegativeIntegers, "Zero" -> "zero", "Successor" -> "successor", "Operations" -> <|"Addition" -> Plus, "Subtraction" -> Subtract, "Multiplication" -> Times, "Power" -> Power, "Equal" -> "equal", "LessEqual" -> "lessEqual"|>|>
 	},
