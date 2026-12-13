@@ -182,6 +182,22 @@ TypeTheoryType[DecideAt[Function[{Typed[k, Naturals]}, Exists[{Typed[j, Naturals
 
 <!-- => Failure["NoInstance", ...] -->
 
+The prelude builds decisions from decisions it finds. Two lists are equal when their entries are, so equality of lists of numbers is decided entry by entry:
+
+```wl
+WeakHeadNormalForm[TypeTheoryTerm[Decide[{1, 2, 3} == {1, 2, 3} && {1, 2} != {1, 3} && {1} != {1, 1}]]]
+```
+
+<!-- => true -->
+
+A conditional proposition `If[c, p, q]` is decided by the decision of $c$ and those of both branches, since under a binder the condition has no value yet. At 2 the condition $k = 0$ fails, and the second branch, $5 < 2$, is false:
+
+```wl
+WeakHeadNormalForm[TypeTheoryTerm[DecideAt[Function[{Typed[k, Naturals]}, If[k == 0, k <= 3, 5 < k]], 2]]]
+```
+
+<!-- => false -->
+
 Make the prelude the default again:
 
 ```wl
