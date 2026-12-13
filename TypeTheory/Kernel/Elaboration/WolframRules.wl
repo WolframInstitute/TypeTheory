@@ -492,8 +492,22 @@ everyHead[HoldComplete[s_], HoldComplete[head_], True] := HoldComplete[Inductive
    natural number an axiom, declared with the rules *)
 quoted[HoldComplete[e_Symbol], environment_] /; MatchQ[environment["Names"][fullName[e]], {_, "Sequence"}] :=
 	quoted[HoldComplete[Sequence[e]], environment]
+(* In the syntax for a quotation, Sequence @@ values and Unevaluated @@ values splice
+   a list into the enclosing application. On the right of a rule they are expressions
+   to build. Use Construct along the path to each Apply, still inserting the variables
+   for sequences bound by the pattern. *)
+quoted[held : HoldComplete[head_[arguments___]], environment_] /; ! FreeQ[held, Verbatim[Apply][Sequence | Unevaluated, _]] :=
+	Replace[Join[quoted[HoldComplete[head], environment], Sequence @@ (quotedRuleArgument[#, environment] & /@ heldList[arguments])],
+		HoldComplete[pieces__] :> HoldComplete[Construct[pieces]]
+	]
 quoted[held_HoldComplete, environment_] := quotation[renamed[held, environment]]
 quotation[HoldComplete[e_]] := HoldComplete[Unevaluated[e]]
+
+quotedRuleArgument::usage = "quotedRuleArgument[held, environment] gives the quotation of an argument or the variable of a sequence bound in the pattern."
+
+quotedRuleArgument[HoldComplete[symbol_Symbol], environment_] /; MatchQ[environment["Names"][fullName[symbol]], {_, "Sequence"}] :=
+	First[environment["Names"][fullName[symbol]]]
+quotedRuleArgument[held_, environment_] := quoted[held, environment]
 
 (* each pattern variable as the variable of the part it matches *)
 renamed[held_HoldComplete, environment_] := ReplaceAll[held, KeyValueMap[

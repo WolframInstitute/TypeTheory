@@ -1568,6 +1568,31 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+A single rule application leaves `Sequence @@ x` on the right side as an expression. A sequence variable such as `tail___` supplies the arguments it matched.
+
+```wl
+attach[x_, tail___] := collection[Sequence @@ x, tail];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[attach, "Meaning" -> "Rules"]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+A list in the first position stays inside [Apply](). The last two arguments are passed to `collection`.
+
+```wl
+NormalForm[TypeTheoryTerm["DownValues[attach]"[Unevaluated[attach[{1, 2}, 3, 4]]]]]
+```
+
+<!-- => some[collection[Sequence @@ {1, 2}, 3, 4]] -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
 An object can have rules for its properties while the object itself stays unevaluated. [SubValues]() holds the property rules. The vertices belong to a `polygonShape`, so an object with a different head fails to match.
 
 ```wl

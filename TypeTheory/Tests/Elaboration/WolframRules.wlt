@@ -211,3 +211,41 @@ VerificationTest[
 	{True, True},
 	TestID -> "Formalized-declarations-show-in-their-environment"
 ]
+
+(* The pattern binds a sequence of arguments. An Apply on the right is
+   syntax, even with a literal list and even when it occurs inside Hold. *)
+VerificationTest[
+	Block[{assemble, spread, arrange, twice, pieces, tries = 0, tag, collected, a, b, c},
+		pieces[x_] := (++tries; {x, x});
+		assemble[x_, rest___] := collected[Sequence @@ pieces[x], rest];
+		spread[x_] := Hold[x, Sequence @@ x];
+		arrange[x_] := tag[Unevaluated @@ x];
+		twice[x_] := collected[Sequence @@ {x, x}];
+		With[{environment = rulesEnvironment[Join[
+			TypeTheoryFormalize[assemble, "Meaning" -> "Rules"], TypeTheoryFormalize[spread, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[arrange, "Meaning" -> "Rules"], TypeTheoryFormalize[twice, "Meaning" -> "Rules"]
+		]]},
+			Block[{$TypeTheoryEnvironment = environment},
+				{
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[assemble]"[Unevaluated[assemble[a, b, c]]]],
+						TypeTheoryTerm["some"[Construct[Unevaluated[collected],
+							Construct[Unevaluated[Apply], Unevaluated[Sequence], Unevaluated[pieces[a]]], Unevaluated[b], Unevaluated[c]]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[assemble]"[Unevaluated[assemble[a]]]],
+						TypeTheoryTerm["some"[Construct[Unevaluated[collected],
+							Construct[Unevaluated[Apply], Unevaluated[Sequence], Unevaluated[pieces[a]]]]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[spread]"[Unevaluated[spread[a]]]],
+						TypeTheoryTerm["some"[Construct[Unevaluated[Hold], Unevaluated[a],
+							Construct[Unevaluated[Apply], Unevaluated[Sequence], Unevaluated[a]]]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[arrange]"[Unevaluated[arrange[a]]]],
+						TypeTheoryTerm["some"[Construct[Unevaluated[tag],
+							Construct[Unevaluated[Apply], Unevaluated[Unevaluated], Unevaluated[a]]]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[twice]"[Unevaluated[twice[a]]]],
+						TypeTheoryTerm["some"[Unevaluated[collected[a, a]]]]],
+					tries
+				}
+			]
+		]
+	],
+	{True, True, True, True, False, 0},
+	TestID -> "Quoted-Apply-preserves-the-call-and-only-pattern-sequences-are-spliced"
+]

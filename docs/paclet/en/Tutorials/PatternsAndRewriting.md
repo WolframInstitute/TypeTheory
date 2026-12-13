@@ -247,6 +247,34 @@ SetTypeTheoryEnvironment["Prelude"]
 
 <!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
+A pattern variable bound by a triple blank supplies zero or more arguments. An [Apply]() written on the right side is itself part of the resulting expression. A single step leaves it there.
+
+```wl
+attachParts[x_, tail___] := collected[Sequence @@ x, tail];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[attachParts, "Meaning" -> "Rules"]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The last two arguments become separate arguments of `collected`. Compare the first argument with the unevaluated application of [Sequence]() to the list. [Construct]() builds that application explicitly.
+
+```wl
+DefinitionallyEqualQ[
+    TypeTheoryTerm["DownValues[attachParts]"[Unevaluated[attachParts[{1, 2}, 3, 4]]]],
+    TypeTheoryTerm["some"[Construct[Unevaluated[collected],
+        Construct[Unevaluated[Apply], Unevaluated[Sequence], Unevaluated[{1, 2}]],
+        Unevaluated[3], Unevaluated[4]]]]
+]
+```
+
+<!-- => True -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
 Rules for a call whose head is itself a call are [SubValues](). If the symbol has no [DownValues](), `"Meaning" -> "Rules"` reads these rules. In `shape[points]["Vertices"]`, the head `shape[points]` supplies the points and the outer call selects the property.
 
 ```wl
