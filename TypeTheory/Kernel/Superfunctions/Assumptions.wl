@@ -895,7 +895,7 @@ predicateGuardCandidate[environment_, varContext_, varIds_, bodyCore_, guard_] :
 		instanceSearch[environment, varContext, varIds, bodyCore, {guard}, 600, remainingBudget[budgetScaled[1]]]
 	]},
 	If[ search["Counterexamples"] === {} && search["Checked"] > 0,
-		<|"Scope" -> "Local", "CoreAssumption" -> guard, "Method" -> "PredicateGuard", "Extra" -> <|"Evidence" -> KeyTake[search, {"Checked", "Bound"}]|>|>,
+		<|"Scope" -> "Local", "CoreAssumption" -> guard, "Method" -> "PredicateGuard", "Extra" -> <|"Evidence" -> KeyTake[search, {"Checked", "Bound", "MaximumLength"}]|>|>,
 		None
 	]
 ]

@@ -46,7 +46,7 @@ domainTypeCore::usage = "domainTypeCore[domain] gives the core type of NonNegati
 instanceLiteral::usage = "instanceLiteral[domain, value] gives the core literal of an integer or a list of integers in domain."
 elementView::usage = "elementView[environment, context, ids, body] gives <|\"Context\", \"Body\", \"Subtypes\"|>, the statement over the variables ids as the searches of the Wolfram Language read it: each variable of a subtype {x ∶ A /; p} of type A, its element the variable itself and its guard a premise of the body; \"Subtypes\" the ids of those variables."
 elementsRestored::usage = "elementsRestored[term, ids] gives the term of an element view with each variable of ids, a variable of a subtype, as its element again."
-instanceSearch::usage = "instanceSearch[environment, coreStatement, count, timeLimit] evaluates the universal statement at up to about count small values within timeLimit seconds, over natural numbers, integers, subtypes of them or one list of natural numbers or integers, and gives <|\"Domains\", \"Counterexamples\" -> at most three value tuples, \"Checked\" -> the instances found true, \"Bound\", \"Literals\"|>, with \"MaximumLength\" for a list, \"Literals\" the function that gives the core values of a tuple, $Failed for a guard not decided. instanceSearch[environment, context, ids, body, conditions, count, timeLimit] tests the body only at values that meet the conditions."
+instanceSearch::usage = "instanceSearch[environment, coreStatement, count, timeLimit] evaluates the universal statement at up to about count small values within timeLimit seconds, over natural numbers, integers, subtypes of them or lists of natural numbers or integers, and gives <|\"Domains\", \"Counterexamples\" -> at most three value tuples, \"Checked\" -> the instances found true, \"Bound\", \"Literals\"|>, with \"MaximumLength\" for a list, \"Literals\" the function that gives the core values of a tuple, $Failed for a guard not decided. instanceSearch[environment, context, ids, body, conditions, count, timeLimit] tests the body only at values that meet the conditions."
 instanceTruth::usage = "instanceTruth[body, variables, values] gives the value of the Wolfram Language condition body with the variables replaced by the values and each namedCall made: True, False, or what it gives otherwise."
 instanceTuples::usage = "instanceTuples[domains, count] gives about count tuples of values of the number and list domains, the smallest first."
 namedCall::usage = "namedCall[HoldComplete[f]][arguments] stands for the call f[arguments], made once instanceTruth puts numbers in."
@@ -210,7 +210,12 @@ powerModOf[a_Integer, n_Integer, m_Integer] := PowerMod[a, n, m]
    translated by their meaning above instead. *)
 $namedCalls = False
 
-$evaluatedByName = HoldComplete /@ Unevaluated[{PrimeQ, EvenQ, OddQ, GCD, LCM, Factorial, Binomial, EulerPhi, PrimePi, Fibonacci, LucasL, CoprimeQ, SquareFreeQ, PrimeNu, PrimeOmega, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime, PartitionsP, PartitionsQ, PrimePowerQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, IntegerDigits, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda}]
+$evaluatedByName = HoldComplete /@ Unevaluated[{
+	PrimeQ, EvenQ, OddQ, GCD, LCM, Factorial, Binomial, EulerPhi, PrimePi, Fibonacci, LucasL, CoprimeQ, SquareFreeQ,
+	PrimeNu, PrimeOmega, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime,
+	PartitionsP, PartitionsQ, PrimePowerQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, BitFlip, IntegerDigits,
+	IntegerLength, DigitSum, PerfectNumberQ, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda
+}]
 
 evaluatedByNameQ[HoldComplete[symbol_Symbol]] := MemberQ[$evaluatedByName, HoldComplete[symbol]] ||
 	(Context[Unevaluated[symbol]] =!= "System`" && DownValues[Unevaluated[symbol]] =!= {})
@@ -220,7 +225,12 @@ evaluatedByNameQ[_] := False
 (* The integer meanings have string names in the library. Use only the known correspondences with
    the Wolfram Language on all integer inputs. A user-supplied string is never parsed as code. *)
 instanceFunction::usage = "instanceFunction[name] gives the held function for testing a library constant on concrete inputs."
-instanceFunction[HoldComplete["integerDigitsOfInteger"]] := HoldComplete[IntegerDigits]
+instanceFunction[HoldComplete["integerDigitsOfInteger" | "integerDigitsInBase" | "integerDigitsInBaseOfInteger" |
+	"integerDigitsPadded" | "integerDigitsPaddedOfInteger"]] := HoldComplete[IntegerDigits]
+instanceFunction[HoldComplete["integerLengthOfInteger"]] := HoldComplete[IntegerLength]
+instanceFunction[HoldComplete["digitSumInBase" | "digitSumOfDigits" | "integerDigitSum" | "integerDigitSumInBase" | "integerDigitSumOfDigits"]] := HoldComplete[DigitSum]
+instanceFunction[HoldComplete["integerBitFlip"]] := HoldComplete[BitFlip]
+instanceFunction[HoldComplete["integerPerfectNumber"]] := HoldComplete[PerfectNumberQ]
 instanceFunction[HoldComplete["integerPrime"]] := HoldComplete[PrimeQ]
 instanceFunction[HoldComplete["integerPrimePi"]] := HoldComplete[PrimePi]
 instanceFunction[HoldComplete["integerPrimePower"]] := HoldComplete[PrimePowerQ]
@@ -421,7 +431,7 @@ instanceSearch[environment_, variableContext_Association, ids_List, statement_, 
 	context = Association[KeyValueMap[Function[{id, entry}, id -> If[KeyExistsQ[subtypes, id], Append[entry, "Type" -> subtypes[id]["Base"]], entry]], variableContext]];
 	domains = Map[Function[id, instanceDomain[environment, context, context[id]["Type"]]], ids];
 	variables = Table[Subscript[\[FormalX], k], {k, Length[ids]}];
-	{body, guards} = If[ ids === {} || Length[ids] > 4 || ! (SubsetQ[{NonNegativeIntegers, Integers}, domains] || MatchQ[domains, {{NonNegativeIntegers | Integers}}]),
+	{body, guards} = If[ ids === {} || Length[ids] > 4 || ! AllTrue[domains, MatchQ[NonNegativeIntegers | Integers | {NonNegativeIntegers | Integers}]],
 		{$Failed, {}},
 		Block[{$namedCalls = True}, With[{variableMap = AssociationThread[ids, variables]},
 			{
@@ -438,7 +448,7 @@ instanceSearch[environment_, variableContext_Association, ids_List, statement_, 
 		(* Test the guards with each instance, inside its time limit. A tuple outside the domain supplies
 		   no evidence, and no guard on a later tuple is run after the third counterexample. *)
 		With[{test = With[{result = body}, If[And @@ guards, result, None]]},
-			Module[{counterexamples = {}, checked = 0, bound = 0, maximumLength = 0, abortedInARow = 0},
+			Module[{counterexamples = {}, checked = 0, bound = 0, maximumLength = 0, lists = AnyTrue[domains, ListQ], abortedInARow = 0},
 				TimeConstrained[
 					Catch[Scan[
 						Function[values, Replace[instanceTruth[test, variables, values], {
@@ -451,7 +461,7 @@ instanceSearch[environment_, variableContext_Association, ids_List, statement_, 
 							True :> (
 								abortedInARow = 0;
 								bound = Max[bound, Abs[Flatten[values]]];
-								If[ListQ[First[values]], maximumLength = Max[maximumLength, Length[First[values]]]];
+								If[lists, maximumLength = Max[maximumLength, Cases[values, list_List :> Length[list]]]];
 								checked++
 							),
 							(* the values come smallest first, so three instances in a row that take longer than an instance
@@ -467,7 +477,7 @@ instanceSearch[environment_, variableContext_Association, ids_List, statement_, 
 				Join[
 					<|"Domains" -> domains, "Counterexamples" -> counterexamples, "Checked" -> checked,
 						"Bound" -> bound, "Literals" -> instanceLiterals[environment, ids, domains, subtypes]|>,
-					If[ListQ[First[domains]], <|"MaximumLength" -> maximumLength|>, <||>]
+					If[lists, <|"MaximumLength" -> maximumLength|>, <||>]
 				]
 			]
 		]
@@ -535,6 +545,8 @@ instanceTruth[body_, variables_List, values_List] := Quiet[TimeConstrained[
 ]]
 
 instanceCall::usage = "instanceCall[held][arguments] computes a named call on concrete data or skips this instance."
+(* Test digits by the Wolfram Language only where its base agrees with the library. *)
+instanceCall[HoldComplete[IntegerDigits | IntegerLength | DigitSum]][_, base_Integer, ___] /; base < 2 := Throw[$Failed, instanceTruth]
 instanceCall[HoldComplete[function_Symbol]][arguments___] := If[ AllTrue[{arguments}, instanceValueQ],
 	With[{value = function[arguments]}, If[instanceValueQ[value], value, Throw[$Failed, instanceTruth]]],
 	Throw[$Failed, instanceTruth]
@@ -558,6 +570,18 @@ instanceTuples[domains_List, count_Integer] := With[{size = Max[2, Floor[count^(
 instanceTuples[{{domain : NonNegativeIntegers | Integers}}, count_Integer] := With[
 	{alphabet = If[domain === Integers, {0, 1, -1, 2, -2}, {0, 1, 2, 3}]},
 	Map[List, Take[Catenate[Table[Tuples[alphabet, size], {size, 0, 4}]], UpTo[count]]]
+]
+
+(* Bound each variable before forming the product of the samples. For a list,
+   both its length and its entries contribute to the order of the tuples. *)
+instanceTuples[domains_List, count_Integer] /; Length[domains] > 1 && AnyTrue[domains, ListQ] := With[
+	{size = Max[2, Floor[count^(1 / Length[domains])]]},
+	SortBy[
+		Tuples[Map[Function[domain, Map[First, instanceTuples[{domain}, size]]], domains]],
+		Function[tuple, With[{entries = Flatten[tuple], lengths = Cases[tuple, list_List :> Length[list]]},
+			{Max[0, Abs[entries], lengths], Total[Abs[entries]] + Total[lengths], Count[entries, _?Negative]}
+		]]
+	]
 ]
 
 (* the core literal of a value in its domain *)

@@ -152,6 +152,55 @@ VerificationTest[
 	TestID -> "Lengths-of-list-literals-and-lists-returned-by-named-calls-use-the-concrete-arguments"
 ]
 
+(* Two lists and a number paired with a list each get a bounded product of samples.
+   Only tuples satisfying the premise have a bearing on the conclusion. *)
+VerificationTest[
+	With[{
+		joined = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[left, {Integers}], Typed[right, {Integers}]}, Length[Join[left, right]] == Length[left] + Length[right]],
+			congruences
+		],
+		appended = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[n, Integers], Typed[values, {Integers}]}, Implies[n > 0, Length[Append[values, n]] >= 1]],
+			congruences
+		]
+	},
+		Map[Function[statement, KeyTake[
+			WolframInstitute`TypeTheory`PackageScope`instanceSearch[congruences, statement["CoreStatement"], 9, 5],
+			{"Counterexamples", "Checked", "Bound", "MaximumLength"}
+		]], {joined, appended}]
+	],
+	{
+		<|"Counterexamples" -> {}, "Checked" -> 9, "Bound" -> 1, "MaximumLength" -> 1|>,
+		<|"Counterexamples" -> {}, "Checked" -> 3, "Bound" -> 1, "MaximumLength" -> 1|>
+	},
+	TestID -> "Instances-of-several-variables-can-combine-two-lists-or-a-list-and-an-integer"
+]
+
+(* Only bases 2 through 4 give observations here. A signed argument and a
+   signed digit count use their own meanings of the same operations. *)
+VerificationTest[
+	With[{
+		bases = WolframInstitute`TypeTheory`PackageScope`resolveProposition[ForAll[{Typed[b, Naturals]}, DigitSum[10, b] >= 0], congruences],
+		last = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[n, Integers]}, Implies[n < 0, DigitSum[n, 10, -1] == -n]], congruences
+		],
+		digits = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[n, Integers]}, Length[IntegerDigits[n, 2, 4]] == 4], congruences
+		],
+		bits = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[n, Integers]}, BitFlip[BitFlip[n, 2], 2] == n], congruences
+		]
+	},
+		MapThread[Function[{statement, count}, Lookup[
+			WolframInstitute`TypeTheory`PackageScope`instanceSearch[congruences, statement["CoreStatement"], count, 5],
+			{"Counterexamples", "Checked", "Bound"}
+		]], {{bases, last, digits, bits}, {5, 13, 11, 10}}]
+	],
+	{{{}, 3, 4}, {{}, 6, 6}, {{}, 11, 5}, {{}, 10, 5}},
+	TestID -> "Digit-and-bit-tests-use-the-signed-meanings-and-skip-invalid-bases"
+]
+
 (* Test a guard only as far as the search goes. Its values at 0 and 1 supply no evidence. *)
 VerificationTest[
 	Module[{visits = 0, aboveOne, environment, statement, result},

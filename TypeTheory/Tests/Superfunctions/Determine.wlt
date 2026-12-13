@@ -250,6 +250,39 @@ VerificationTest[
 	TestID -> "Determine-checks-short-list-counterexamples-and-recovers-them-from-the-proof"
 ]
 
+(* A mixed tuple must be replayed as one list and one integer, with the
+   proof of every premise required for the proposed counterexample. *)
+VerificationTest[
+	Block[{wordWeight, environment, append, join, primeDigit, perfect},
+		wordWeight[word : {___Integer}] := Total[Unitize[word]];
+		environment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[wordWeight, "NumberTheory"]];
+		append = TypeTheoryDetermine[
+			ForAll[{Typed[v, {Integers}], Typed[j, Integers]}, Implies[j < 0, wordWeight[Append[v, j]] == wordWeight[v]]],
+			environment, ProgressReporting -> False, TimeConstraint -> 30
+		];
+		join = TypeTheoryDetermine[
+			ForAll[{Typed[v, {Integers}], Typed[w, {Integers}]}, wordWeight[Join[v, w]] == wordWeight[v]],
+			environment, ProgressReporting -> False, TimeConstraint -> 30
+		];
+		primeDigit = TypeTheoryDetermine[
+			ForAll[{Typed[n, Integers]}, Implies[n < 0, ! PrimeQ[DigitSum[n, 10, -2]]]],
+			environment, ProgressReporting -> False, TimeConstraint -> 30
+		];
+		perfect = TypeTheoryDetermine[
+			ForAll[{Typed[n, Integers]}, ! PerfectNumberQ[n]],
+			environment, ProgressReporting -> False, TimeConstraint -> 30
+		];
+		Map[Function[result, {result["Status"], result["Counterexample"], theoremAcceptedQ[environment, result["Proof"]]}], {append, join, primeDigit, perfect}]
+	],
+	{
+		{"Refuted", <|"v" -> {}, "j" -> -1|>, True},
+		{"Refuted", <|"v" -> {}, "w" -> {1}|>, True},
+		{"Refuted", <|"n" -> -2|>, True},
+		{"Refuted", <|"n" -> 6|>, True}
+	},
+	TestID -> "Determine-rechecks-list-and-integer-examples-including-a-negative-digit-sum-argument"
+]
+
 (* Fermat's little theorem, out of the heuristics' reach, is undetermined with the evidence of the instances it holds on,
    PrimeQ evaluated by its name *)
 (* A live predicate can have an opaque formal meaning. Here it confirms the first instance
