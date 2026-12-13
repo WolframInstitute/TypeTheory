@@ -157,6 +157,28 @@ expectations of this example file. The search sees only the proposition. In `ref
 for instance, the two predicates share a sum of proper divisors. At 6 the sum equals the number
 itself, so 6 is neither abundant nor deficient.
 
+### A proof about all positive inputs
+
+[The smoothness example](../../scripts/prove_pure_math_smoothness.wls) takes the two definitions from the
+supplied PureMath package. It proves that `PowerSmoothNumberQ[n, b]` implies `SmoothNumberQ[n, b]` for
+all positive integers $n$ and $b$.
+
+```bash
+wolframscript -f scripts/prove_pure_math_smoothness.wls /path/to/PureMath/PureMath
+```
+
+For each prime $p$ dividing $n$, the largest power of $p$ dividing $n$ has exponent at least one.
+Consequently a bound on that power also bounds $p$. At $n = 1$ there are no prime divisors, and the
+proof handles the special branches in the two definitions. The first input of `PowerSmoothNumberQ`
+carries a proof of positivity. The call of `SmoothNumberQ` uses its natural number value, written
+`n["element"]`.
+
+The script gives the kernel eleven intermediate proof terms and a general theorem. It prints
+the axioms on which the theorem depends, specializes the bound to 2, and proves the converse false.
+In fact 4 is smooth at 2, but the power of 2 dividing 4 is 4. A final check requires rejection of the
+forward proof for the reverse implication. Count this as a supplied proof separately from the results
+of `--statements`, which uses automatic search.
+
 ### Sharing helpers in a statement
 
 For a statement about several functions, extend one environment in sequence. Reading each from the
