@@ -150,6 +150,14 @@ idiomsRewritten[statements_List] := FixedPoint[idiomsRewrittenOnce, statements, 
 
 idiomsRewrittenOnce[statements_List] := Map[idiomsRewrittenIn, statements]
 
+(* For a positive integer n, PrimePi[n] >= 2 holds exactly at n >= 3. *)
+idiomsRewrittenIn[HoldComplete[SetDelayed[Verbatim[HoldPattern][
+	Verbatim[Condition][head_Symbol[Verbatim[PatternTest][Verbatim[Pattern][n_Symbol, Verbatim[Blank][Integer]], Positive]], GreaterEqual[PrimePi[n_Symbol], 2]]
+], body_]]] := statementFromParts[HoldComplete[head],
+	{ReplaceAll[HoldComplete[conditionOf[patternOf[n, Blank[Integer]], n >= 3]], {conditionOf -> Condition, patternOf -> Pattern}]},
+	{}, HoldComplete[body]
+]
+
 (* a definition with a condition on an argument that names an argument before it, f[n_, k_Integer /; 1 <= k <= n], as
    the one with that condition on the whole (argumentConditionsLifted): the compiler reads the condition of an argument
    as a function of that argument alone *)
@@ -546,7 +554,8 @@ $idiom = HoldPattern[
 		Total[Select[Range[__], _]] | Apply[Plus | Times, Select[Range[__], _]] | (Sum | Product)[_, {_Symbol, Select[Range[__] | Divisors[_], _]}] | (product_Times /; namedQuotientQ[HoldComplete[product]]) | Sum[If[_, 1, 0], {_Symbol, __}] |
 		Total[Range[__]] | Apply[Plus | Times | LCM | GCD, Range[__] | Table[_, _List]] |
 		Apply[Times, Prime[Range[PrimePi[_]]] | Map[Prime, Range[PrimePi[_]]]] | Times[_, Apply[Times, Map[_Function, _]]] | Union[_PowerMod] | Factor[_] | Switch[_, __] |
-		Differences[Prime[Range[_, _]]] |
+		Differences[Prime[Range[_, _]]] | Max[Differences[Prime[Range[PrimePi[_]]]]] |
+		Prime[Range[PrimePi[_]]] | Map[Prime, Range[PrimePi[_]]] |
 		(Total | Length)[Divisors[_]] | Apply[Plus, Divisors[_]] | DivisorSigma[_, _] | (PrimeNu | PrimeOmega | Prime)[_] |
 		(Length | Total | Max | Min | First | Last)[FactorInteger[_] | Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
 		Apply[Plus | Times | GCD | LCM, Map[First | Last, FactorInteger[_]] | Part[FactorInteger[_], All, 1 | 2] | (First | Last)[Transpose[FactorInteger[_]]] | Part[Transpose[FactorInteger[_]], 1 | 2]] |
@@ -629,6 +638,22 @@ idiomRewritten[HoldComplete[(operation : Sum | Product)[body_, {divisor_Symbol, 
 		HoldComplete[operation[If[Divisible[a, divisor], body, neutral], {divisor, Divisors[b]}]],
 		HoldComplete[operation[If[Divisible[b, divisor], body, neutral], {divisor, Divisors[a]}]]
 	]
+]
+
+(* Listing the first PrimePi[n] primes is selecting the primes up to n. *)
+idiomRewritten[HoldComplete[Prime[Range[PrimePi[upper_]]] | Map[Prime, Range[PrimePi[upper_]]]], _] /;
+	MemberQ[$countingConstants, HoldComplete[PrimePi]] && naturalExpressionQ[HoldComplete[upper], $naturalNames] :=
+	HoldComplete[Select[Range[upper], PrimeQ]]
+
+(* The first two primes are 2 and 3. Only a bound of at least 3 gives
+   a nonempty list of gaps. Compare each new gap with the largest so far. *)
+idiomRewritten[HoldComplete[Max[Differences[Prime[Range[PrimePi[upper_Symbol]]]]]], _] /;
+	MemberQ[$countingConstants, HoldComplete[PrimePi]] && Lookup[$lowerBounds, Key[HoldComplete[upper]], 0] >= 3 := With[
+	{largest = Unique[primeGap], index = Unique[primeIndex]},
+	HoldComplete[Fold[Function[{largest, index},
+		If[index < PrimePi[upper] && largest < Subtract[Prime[index + 1], Prime[index]],
+			Subtract[Prime[index + 1], Prime[index]], largest]
+	], 0, Range[upper]]]
 ]
 
 (* The consecutive differences of the primes from lower to upper have
@@ -2090,6 +2115,20 @@ heldParts[held_HoldComplete] := Apply[List, Map[HoldComplete, held]]
 
 (* the held term with its exact quotients written as quotients, given the divisors its context says; an atom such as
    the Rational 1/2 a With puts in a definition matches head_[arguments___] and stays itself *)
+(* Every earlier conjunct holds where the next is needed, and every
+   earlier disjunct fails. Keep these divisibility facts inside that branch. *)
+exactQuotientsIn[HoldComplete[(junction : And | Or)[parts__]], divisors_List, integers_List] := Replace[
+	Join @@ First[Fold[
+		Function[{state, part}, With[{facts = Last[state]},
+			{Append[First[state], exactQuotientsIn[part, facts, integers]],
+				Join[facts, conditionDivisors[part, junction === And, integers]]}
+		]],
+		{{}, divisors},
+		heldParts[HoldComplete[parts]]
+	]],
+	HoldComplete[rewritten___] :> HoldComplete[junction[rewritten]]
+]
+
 exactQuotientsIn[HoldComplete[If[condition_, then_, else_]], divisors_List, integers_List] := Replace[
 	{
 		exactQuotientsIn[HoldComplete[condition], divisors, integers],
@@ -2591,6 +2630,8 @@ domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][]]], Hold
 domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]]], HoldComplete[Integers | NonNegativeIntegers]] := True
 domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][List]]], HoldComplete[{_}]] := True
 domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][String]]], HoldComplete[Strings]] := True
+domainCoveredQ[HoldComplete[Verbatim[Condition][Verbatim[Pattern][name_Symbol, Verbatim[Blank][Integer]], GreaterEqual[name_Symbol, k_Integer]]],
+	HoldComplete[Subtype[Function[{Typed[u_Symbol, NonNegativeIntegers]}, GreaterEqual[u_Symbol, k_Integer]]]]] /; k >= 0 := True
 domainCoveredQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], NonNegative]],
 	HoldComplete[NonNegativeIntegers]] := True
 domainCoveredQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], Positive]],
@@ -3005,8 +3046,8 @@ boundedArgument[argument : HoldComplete[value_], HoldComplete[Subtype[Function[{
 	Greater[x_Symbol, 0] | GreaterEqual[x_Symbol, 1]
 ]]], _, positive_List] /; MemberQ[positive, argument] :=
 	HoldComplete[Typed[
-		"subtype"[NaturalNumberPredecessor["integerAbsoluteNatural"[value]] + 1,
-			"lessEqualSuccessor"["lessEqualZero"[NaturalNumberPredecessor["integerAbsoluteNatural"[value]]]]],
+		"subtype"[NaturalNumberPredecessor["integerNormalPair"[value]["first"]] + 1,
+			"lessEqualSuccessor"["lessEqualZero"[NaturalNumberPredecessor["integerNormalPair"[value]["first"]]]]],
 		Subtype[Function[{Typed[positiveValue, NonNegativeIntegers]}, positiveValue > 0]]
 	]]
 boundedArgument[argument_, _, _, _] := argument

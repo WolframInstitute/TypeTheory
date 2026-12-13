@@ -3323,3 +3323,85 @@ VerificationTest[
 	True,
 	TestID -> "Selection-from-zero-through-a-natural-predecessor-also-works-for-the-empty-range"
 ]
+
+(* Only the chosen branches know that the division is exact. A fact about
+   one argument cannot justify dividing another. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{quarter, either, opposite, otherArgument, wrongBranch, environment = TypeTheoryEnvironment["NumberTheory"]},
+			quarter[n_Integer] := Mod[n, 4] == 0 && SquareFreeQ[n/4] && MemberQ[{2, 3}, Mod[n/4, 4]];
+			either[n_Integer] := Mod[n, 4] != 0 || SquareFreeQ[n/4];
+			opposite[n_Integer] := Mod[n, 4] != 0 && SquareFreeQ[n/4];
+			otherArgument[n_Integer, k_Integer] := Mod[n, 4] == 0 && SquareFreeQ[k/4];
+			wrongBranch[n_Integer] := Mod[n, 4] == 0 || SquareFreeQ[n/4];
+			With[{declarations = Join[TypeTheoryFormalize[quarter, environment], TypeTheoryFormalize[either, environment]]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				AllTrue[{opposite, otherArgument, wrongBranch}, Function[symbol,
+					! MatchQ[TypeTheoryFormalize[symbol, environment], {__TypeTheoryDefinition}]
+				]] && With[{read = TypeTheoryEnvironment[environment, declarations]},
+					AllTrue[{-12, -8, -4, -3, 0, 1, 2, 4, 5, 8, 12, 16, 24, 28}, Function[n,
+						First[NormalForm[TypeTheoryTerm[Decide[quarter[n]], read]]] === If[quarter[n], "true", "false"] &&
+						First[NormalForm[TypeTheoryTerm[Decide[either[n]], read]]] === If[either[n], "true", "false"]
+					]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Earlier-conjuncts-and-negated-disjuncts-justify-only-their-own-exact-quotients"
+]
+
+(* The first two primes are 2 and 3. A list of primes through 2 has no gaps. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{sift, largest, mayBeEmpty, environment = TypeTheoryEnvironment["NumberTheory"]},
+			sift[n_Integer /; n >= 2] := Prime[Range[PrimePi[n]]];
+			sift[{a_Integer, b_Integer}] /; 2 <= a <= b := Prime[Range[PrimePi[a - 1] + 1, PrimePi[b]]];
+			largest[n_Integer?Positive] /; PrimePi[n] >= 2 := Max[Differences[Prime[Range[PrimePi[n]]]]];
+			mayBeEmpty[n_Integer?Positive] := Max[Differences[Prime[Range[PrimePi[n]]]]];
+			With[{declarations = Join[
+				TypeTheoryFormalize[sift, environment, "Type" -> Subtype[Typed[u, Naturals] |-> u >= 2] -> {Naturals}],
+				TypeTheoryFormalize[largest, environment]
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[mayBeEmpty, environment], {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[sift, environment, "Type" -> Subtype[Typed[u, Naturals] |-> u >= 1] -> {Naturals}],
+					{__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[environment, declarations]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[largest[2], read]]] &&
+					DefinitionallyEqualQ[TypeTheoryTerm[sift[2], read], TypeTheoryTerm[{2}, read]] &&
+					AllTrue[{3, 4, 5, 7, 10, 12, 17}, Function[n, With[{values = sift[n]},
+						First[NormalForm[TypeTheoryTerm[largest[n], read]]] === largest[n] &&
+						DefinitionallyEqualQ[TypeTheoryTerm[sift[n], read], TypeTheoryTerm[values, read]]
+					]]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Prime-indices-through-a-bound-and-their-largest-gap-respect-their-minimum-bounds"
+]
+
+(* A positive argument needs only the normal pair of its integer.
+   The caller can live in Integers without the number theory library. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{equalsThree, guarded, unsafe, base = TypeTheoryEnvironment["Integers"]},
+			equalsThree[n_Integer?Positive] := n == 3;
+			guarded[n_Integer] := n > 0 && equalsThree[n];
+			unsafe[n_Integer] := n >= 0 && equalsThree[n];
+			With[{declarations = TypeTheoryFormalize[guarded, base]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[unsafe, base], {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[guarded[3] && ! guarded[1] && ! guarded[0] && ! guarded[-3], read, {"Decide"}]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Passing-a-positive-integer-to-a-guarded-helper-needs-only-the-integers"
+]
