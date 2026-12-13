@@ -185,6 +185,15 @@ expectations of this example file. The search sees only the proposition. In `ref
 for instance, the two predicates share a sum of proper divisors. At 6 the sum equals the number
 itself, so 6 is neither abundant nor deficient.
 
+The vector examples restrict the two distribution predicates to nonempty lists of integers.
+A probability vector has total 1 and no negative entry. A quasidistribution need only have
+total 1. The vector `{-1, 2}` shows why the converse fails. The statement about the sum of
+absolute values has the same counterexample. Both claims quantify over the specified domain.
+
+In `signWitness`, the integer −2 has prime absolute value and is a square modulo 3.
+The sequence examples compare entire lists, including rational entries and the nested rows of
+the Bell triangle. Their proofs use the decision of list equality at the relevant element type.
+
 ### A proof about all positive inputs
 
 [The smoothness example](../../scripts/prove_pure_math_smoothness.wls) takes the two definitions from the

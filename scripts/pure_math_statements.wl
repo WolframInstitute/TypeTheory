@@ -56,5 +56,59 @@
 	{"variation", {Typed[QuadraticVariation, {Integers} -> Naturals]},
 		QuadraticVariation[{}] == 0 && QuadraticVariation[{-4, -2, -5}] == 13},
 	{"signedPolynomial", {Typed[KallenLambda, Integers -> Integers -> Integers -> Integers]},
-		KallenLambda[-2, 3, -4] == 49}
+		KallenLambda[-2, 3, -4] == 49},
+
+	(* Restrict numeric vectors to nonempty integer lists. A signed vector
+	   can sum to one even when it contains a negative entry. *)
+	{"vectorImplies", {
+		Typed[ProbabilityVectorQ, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> TypeUniverse[0]],
+		Typed[QuasiDistributionQ, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> TypeUniverse[0]]},
+		ForAll[{Typed[v, Subtype[Typed[y, {Integers}] |-> Length[y] > 0]]},
+			ProbabilityVectorQ[v] \[Implies] QuasiDistributionQ[v]]},
+	{"refuteVectorConverse", {
+		Typed[ProbabilityVectorQ, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> TypeUniverse[0]],
+		Typed[QuasiDistributionQ, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> TypeUniverse[0]]},
+		ForAll[{Typed[v, Subtype[Typed[y, {Integers}] |-> Length[y] > 0]]},
+			QuasiDistributionQ[v] \[Implies] ProbabilityVectorQ[v]]},
+	{"signedWitness", {
+		Typed[ProbabilityVectorQ, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> TypeUniverse[0]],
+		Typed[QuasiDistributionQ, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> TypeUniverse[0]]},
+		Exists[{Typed[v, Subtype[Typed[y, {Integers}] |-> Length[y] > 0]]},
+			QuasiDistributionQ[v] && ! ProbabilityVectorQ[v]]},
+	{"probabilityWitness", {Typed[ProbabilityVectorQ, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> TypeUniverse[0]]},
+		Exists[{Typed[v, Subtype[Typed[y, {Integers}] |-> Length[y] > 0]]}, ProbabilityVectorQ[v]]},
+	{"quasiCounterexample", {
+		Typed[ProbabilityVectorQ, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> TypeUniverse[0]],
+		Typed[QuasiDistributionQ, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> TypeUniverse[0]]},
+		! ProbabilityVectorQ[{-1, 2}] && QuasiDistributionQ[{-1, 2}]},
+
+	(* A point mass takes the value one precisely on lists containing its point. *)
+	{"diracPositive", {Typed[DiracMeasure, Integers -> {Integers} -> Naturals]},
+		Exists[{Typed[x, Integers], Typed[v, {Integers}]}, DiracMeasure[x, v] > 0]},
+	{"diracBound", {Typed[DiracMeasure, Integers -> {Integers} -> Naturals]},
+		ForAll[{Typed[x, Integers], Typed[v, {Integers}]}, DiracMeasure[x, v] <= 1]},
+	{"refuteDiracStrict", {Typed[DiracMeasure, Integers -> {Integers} -> Naturals]},
+		ForAll[{Typed[x, Integers], Typed[v, {Integers}]}, DiracMeasure[x, v] < 1]},
+	{"diracEmpty", {Typed[DiracMeasure, Integers -> {Integers} -> Naturals]},
+		ForAll[{Typed[x, Integers]}, DiracMeasure[x, {}] == 0]},
+	{"refuteDiracValue", {Typed[DiracMeasure, Integers -> {Integers} -> Naturals]},
+		DiracMeasure[-2, {1, -2}] == 0},
+
+	{"absoluteMass", {Typed[TotalVariationNorm, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> Integers]},
+		TotalVariationNorm[{-1, 2}] == 3 && TotalVariationNorm[{-4}] - 5 == -1},
+	{"refuteUnitMass", {
+		Typed[TotalVariationNorm, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> Integers],
+		Typed[QuasiDistributionQ, Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> TypeUniverse[0]]},
+		ForAll[{Typed[v, Subtype[Typed[y, {Integers}] |-> Length[y] > 0]]},
+			QuasiDistributionQ[v] \[Implies] TotalVariationNorm[v] == 1]},
+	{"signWitness", {QuadraticResidueQ},
+		Exists[{Typed[n, Integers]}, Sign[n] < 0 && PrimeQ[Abs[n]] && QuadraticResidueQ[n, 3]]},
+	{"smoothCount", {Typed[SmoothNumberCount,
+		Subtype[Typed[y, Naturals] |-> y > 0] -> Subtype[Typed[b, Naturals] |-> b > 0] -> Naturals]},
+		SmoothNumberCount[10, 3] == 7 && SmoothNumberCount[6, 2] == 3},
+	{"twiceUnitary", {BiunitaryDivisors},
+		BiunitaryDivisors[12] == {1, 3, 4, 12}},
+	{"bellRows", {BellTriangle}, BellTriangle[3] == {{1}, {1, 2}, {2, 3, 5}}},
+	{"rationalRows", {BernoulliNumberSequence}, BernoulliNumberSequence[4] == Typed[{1, -1/2, 1/6, 0, -1/30}, {Rationals}]},
+	{"rationalWalk", {CalkinWilfSequence}, CalkinWilfSequence[5] == Typed[{1, 1/2, 2, 1/3, 3/2}, {Rationals}]}
 }
