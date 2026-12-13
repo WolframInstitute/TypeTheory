@@ -290,3 +290,74 @@ VerificationTest[
 	True,
 	TestID -> "OwnValues-and-UpValues-supply-held-rules-when-a-symbol-has-no-call-rules"
 ]
+
+(* Test the integer constructors, including zero and the negative integer
+   whose stored magnitude is zero. Keep the evaluator for any other test. *)
+VerificationTest[
+	Block[{aboveZero, atLeastZero, belowZero, atMostZero, unrestricted, guarded, customSign, hits = 0},
+		aboveZero[n_Integer?Positive] := n;
+		atLeastZero[n_Integer?NonNegative] := n;
+		belowZero[n_Integer?Negative] := n;
+		atMostZero[n_Integer?NonPositive] := n;
+		unrestricted[n_?Positive] := n;
+		customSign[n_] := (hits++; Positive[n]);
+		guarded[n_Integer?customSign] := n;
+		With[{declarations = Join[
+			TypeTheoryFormalize[aboveZero, "Meaning" -> "Rules"], TypeTheoryFormalize[atLeastZero, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[belowZero, "Meaning" -> "Rules"], TypeTheoryFormalize[atMostZero, "Meaning" -> "Rules"]
+		]},
+			MatchQ[declarations, {__TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
+			! FreeQ[TypeTheoryFormalize[unrestricted, "Meaning" -> "Rules"], ExpressionEvaluate] &&
+			! FreeQ[TypeTheoryFormalize[guarded, "Meaning" -> "Rules"], ExpressionEvaluate] &&
+			Block[{$TypeTheoryEnvironment = rulesEnvironment[declarations]},
+				With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+					And[
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[aboveZero]"[Unevaluated[aboveZero[1]]]], TypeTheoryTerm["some"[Unevaluated[1]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[aboveZero]"[Unevaluated[aboveZero[0]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[aboveZero]"[Unevaluated[aboveZero[-1]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[atLeastZero]"[Unevaluated[atLeastZero[0]]]], TypeTheoryTerm["some"[Unevaluated[0]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[atLeastZero]"[Unevaluated[atLeastZero[-1]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[belowZero]"[Unevaluated[belowZero[-1]]]], TypeTheoryTerm["some"[Unevaluated[-1]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[belowZero]"[Unevaluated[belowZero[0]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[atMostZero]"[Unevaluated[atMostZero[0]]]], TypeTheoryTerm["some"[Unevaluated[0]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[atMostZero]"[Unevaluated[atMostZero[-1]]]], TypeTheoryTerm["some"[Unevaluated[-1]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[atMostZero]"[Unevaluated[atMostZero[1]]]], miss],
+						hits === 0
+					]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Sign-tests-on-integer-blanks-compute-on-the-two-integer-constructors"
+]
+
+VerificationTest[
+	Block[{positiveRun, allowEmpty, arbitrary, mark},
+		positiveRun[n__Integer?Positive] := mark[n];
+		allowEmpty[n___Integer?NonNegative] := mark[n];
+		arbitrary[n__?Positive] := mark[n];
+		With[{declarations = Join[
+			TypeTheoryFormalize[positiveRun, "Meaning" -> "Rules"], TypeTheoryFormalize[allowEmpty, "Meaning" -> "Rules"]
+		]},
+			FreeQ[declarations, ExpressionEvaluate] &&
+			! FreeQ[TypeTheoryFormalize[arbitrary, "Meaning" -> "Rules"], ExpressionEvaluate] &&
+			Block[{$TypeTheoryEnvironment = rulesEnvironment[declarations]},
+				With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+					And[
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[positiveRun]"[Unevaluated[positiveRun[1, 2]]]], TypeTheoryTerm["some"[Unevaluated[mark[1, 2]]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[positiveRun]"[Unevaluated[positiveRun[1, 0]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[positiveRun]"[Unevaluated[positiveRun["2"]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[positiveRun]"[Unevaluated[positiveRun[]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[allowEmpty]"[Unevaluated[allowEmpty[]]]], TypeTheoryTerm["some"[Unevaluated[mark[]]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[allowEmpty]"[Unevaluated[allowEmpty[0, 3]]]], TypeTheoryTerm["some"[Unevaluated[mark[0, 3]]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[allowEmpty]"[Unevaluated[allowEmpty[1, -2]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm[Replace[mark[-2], mark[n_Integer?Negative] :> n]], TypeTheoryTerm[Unevaluated[-2]]]
+					]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "A-sign-test-on-an-integer-sequence-checks-every-member-and-keeps-the-minimum-length"
+]

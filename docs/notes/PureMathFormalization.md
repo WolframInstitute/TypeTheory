@@ -63,6 +63,11 @@ mathematical reading in the environment. The `EvaluatorTests` flag records wheth
 `ExpressionEvaluate`, as it can for a condition or pattern test. Some upvalues control formatting
 only. Report the rule readings independently of mathematical definitions and checked proofs.
 
+A guard such as `n_Integer?Positive` checks the sign of the quoted integer directly, as do
+`NonNegative`, `Negative` and `NonPositive`. The same tests apply to every member of an integer
+sequence. A general `x_?Positive` can evaluate its argument and still needs an evaluator test.
+A rule with both kinds of test still has `EvaluatorTests` set to true.
+
 ### Checking one-step results
 
 Use `--rule-examples` with a trusted Wolfram Language list of inputs and expected results.

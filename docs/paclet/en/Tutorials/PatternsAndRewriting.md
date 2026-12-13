@@ -159,13 +159,26 @@ NormalForm[TypeTheoryTerm[Replace[a + b + 1, x_ + 1 :> x]]]
 
 <!-- => {"blank", f[1]} -->
 
-A condition, `x_ /; test`, and a pattern test, `x_?test`, compare [ExpressionEvaluate]() of the test with `True` using [SameQ](). The Wolfram Language evaluates the test. For a sequence such as `__?NumericQ`, each member must pass. The kernel alone can reject the empty sequence.
+A condition such as `x_ /; test` or a general pattern test such as `x_?test` compares [ExpressionEvaluate]() of the test with `True` using [SameQ](). The Wolfram Language evaluates the test. For a sequence such as `__?NumericQ`, each member must pass. The kernel alone can reject the empty sequence.
 
 ```wl
 NormalForm[TypeTheoryTerm[Replace[f[], f[__?NumericQ] :> 1]]]
 ```
 
 <!-- => f[] -->
+
+With an integer blank, the pattern tests [Positive](), [NonNegative](), [Negative]() and
+[NonPositive]() inspect the integer atom. A sequence matches only if each integer passes.
+Here zero prevents the second replacement.
+
+```wl
+{
+    NormalForm[TypeTheoryTerm[Replace[f[2, 3], f[n__Integer?Positive] :> {n}]]],
+    NormalForm[TypeTheoryTerm[Replace[f[2, 0], f[n__Integer?Positive] :> {n}]]]
+}
+```
+
+<!-- => {{2, 3}, f[2, 0]} -->
 
 ## ReplaceAll and ReplaceRepeated
 

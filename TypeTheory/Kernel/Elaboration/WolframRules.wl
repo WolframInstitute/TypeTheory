@@ -22,6 +22,7 @@ left side of each rule is translated from the pattern itself, construct by const
 	PatternSequence, OrderlessPatternSequence   patterns that take a run of arguments, in turn or in every order
 	p | q, Except, p /; c, p?t         MatchSum of the alternatives, a Condition on MatchQ, on SameQ of the
 	                                   ExpressionEvaluate of the condition, quoted, and True
+	_Integer?Positive and the other sign tests on integer blanks inspect the integer atom directly
 	p : d, x_.                         MatchSum of the argument given and the default
 	an Orderless head, a Flat head     the arguments in every order, by "permutations"; a pattern for one argument
 	                                   also takes a run of two or more, wrapped in the head
@@ -172,7 +173,7 @@ patternMatch[HoldComplete[Verbatim[Pattern][x_Symbol, p_]], v_, environment_, k_
 patternMatch[HoldComplete[Verbatim[Condition][p_, c_]], v_, environment_, k_] :=
 	patternMatch[HoldComplete[p], v, environment, Function[inner, conditioned[k[inner], truthTest[HoldComplete[c], inner]]]]
 patternMatch[HoldComplete[Verbatim[PatternTest][p_, test_]], v_, environment_, k_] :=
-	patternMatch[HoldComplete[p], v, environment, Function[inner, conditioned[k[inner], truthTest[applied[HoldComplete[test], v], inner]]]]
+	patternMatch[HoldComplete[p], v, environment, Function[inner, conditioned[k[inner], argumentTest[HoldComplete[p], HoldComplete[test], v, inner]]]]
 (* alternatives that bind names are each a way to match; alternatives that bind none are one test, as the Wolfram
    Language matches _Integer | _ once, not once for each alternative that matches *)
 patternMatch[HoldComplete[Verbatim[Alternatives][alternatives__]], v_, environment_, k_] /; FreeQ[Unevaluated[{alternatives}], _Pattern] :=
@@ -395,7 +396,7 @@ sequenceMatch[HoldComplete[Verbatim[Pattern][x_Symbol, p_]], s_, environment_, k
    sequence only once. An empty sequence has no member on which to run a test. *)
 sequenceMatch[HoldComplete[Verbatim[PatternTest][p_, test_]], s_, environment_, k_] /; sequencePatternQ[HoldComplete[p]] :=
 	sequenceMatch[HoldComplete[p], s, environment, Function[inner,
-		conditioned[k[inner], everyMatch[HoldComplete[PatternTest[Blank[], test]], s, inner]]
+		conditioned[k[inner], everyMatch[sequenceEntryTest[HoldComplete[p], HoldComplete[test]], s, inner]]
 	]]
 sequenceMatch[HoldComplete[Verbatim[Condition][p_, c_]], s_, environment_, k_] := sequenceMatch[HoldComplete[p], s, environment, Function[inner, conditioned[k[inner], truthTest[HoldComplete[c], inner]]]]
 sequenceMatch[HoldComplete[(Verbatim[HoldPattern] | Verbatim[Longest] | Verbatim[Shortest])[p_]], s_, environment_, k_] := sequenceMatch[HoldComplete[p], s, environment, k]
@@ -462,6 +463,57 @@ sameTest[HoldComplete[a_], HoldComplete[b_]] := HoldComplete[SameQ[a, b]]
 matchTest[HoldComplete[m_]] := HoldComplete[MatchQ[m]]
 notTest[HoldComplete[t_]] := HoldComplete[Not[t]]
 headOf[HoldComplete[e_]] := HoldComplete[Head[e]]
+
+(* Test the two integer constructors directly. The negative constructor
+   represents -(n + 1), so only the natural constructor can hold zero.
+   Leave untyped arguments alone since a test may evaluate a compound
+   expression before deciding its sign. *)
+integerSignCondition::usage = "integerSignCondition[test, value] tests the sign of a quoted integer using the constructors of atoms."
+
+integerSignCondition[HoldComplete[Positive], value_] := integerBranches[value, HoldComplete["not"["equal"[n, 0]]], HoldComplete["false"]]
+integerSignCondition[HoldComplete[NonNegative], value_] := integerBranches[value, HoldComplete["true"], HoldComplete["false"]]
+integerSignCondition[HoldComplete[Negative], value_] := integerBranches[value, HoldComplete["false"], HoldComplete["true"]]
+integerSignCondition[HoldComplete[NonPositive], value_] := integerBranches[value, HoldComplete["equal"[n, 0]], HoldComplete["true"]]
+
+integerBranches::usage = "integerBranches[value, natural, negative] tests each representation of an integer and rejects other expressions."
+
+integerBranches[HoldComplete[value_], HoldComplete[natural_], HoldComplete[negative_]] := HoldComplete[
+	InductiveRecursor[Expressions][
+		Function[{Typed[entry, Expressions]}, Booleans],
+		Function[{Typed[sequence, Expressions...]}, Booleans],
+		Function[{Typed[atom, Atoms]}, InductiveRecursor[Atoms][
+			Function[{Typed[a, Atoms]}, Booleans],
+			Function[{Typed[name, Strings]}, "false"],
+			Function[{Typed[n, NonNegativeIntegers]}, natural],
+			Function[{Typed[n, NonNegativeIntegers]}, negative],
+			Function[{Typed[string, Strings]}, "false"],
+			Function[{Typed[head, Strings], Typed[text, Strings]}, "false"],
+			atom
+		]],
+		Function[{Typed[head, Expressions], Typed[arguments, Expressions...], Typed[first, Booleans], Typed[rest, Booleans]}, "false"],
+		"false",
+		Function[{Typed[item, Expressions], Typed[tail, Expressions...], Typed[first, Booleans], Typed[rest, Booleans]}, rest],
+		value
+	]
+]
+
+argumentTest::usage = "argumentTest[pattern, test, value, environment] gives the Boolean condition for a pattern test."
+
+argumentTest[
+	HoldComplete[Verbatim[Blank][Integer] | Verbatim[Pattern][_, Verbatim[Blank][Integer]]],
+	test : HoldComplete[Positive | NonNegative | Negative | NonPositive], value_, _
+] := integerSignCondition[test, value]
+argumentTest[_, test_, value_, environment_] := truthTest[applied[test, value], environment]
+
+(* Keep the integer restriction of a sequence on the test of its entries. *)
+sequenceEntryTest::usage = "sequenceEntryTest[pattern, test] gives the pattern for one member of a sequence with a test."
+
+sequenceEntryTest[
+	HoldComplete[(Verbatim[BlankSequence] | Verbatim[BlankNullSequence])[Integer] |
+		Verbatim[Pattern][_, (Verbatim[BlankSequence] | Verbatim[BlankNullSequence])[Integer]]],
+	HoldComplete[test : Positive | NonNegative | Negative | NonPositive]
+] := HoldComplete[PatternTest[Blank[Integer], test]]
+sequenceEntryTest[_, HoldComplete[test_]] := HoldComplete[PatternTest[Blank[], test]]
 
 (* a condition or a test as the expression it evaluates, quoted, whose value must be True *)
 truthTest[test_HoldComplete, environment_] := sameTest[evaluated[quoted[test, environment]], atomTerm["System`True"]]
