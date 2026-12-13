@@ -1069,7 +1069,7 @@ naturalOpened[environment_, statement_] := Module[{context = <||>, ids = {}, typ
    equations, as such a lemma is proved; a Failure where induction does not prove it in the time. The whole search would
    try the environment's theorems first, which took 2 triangle[n] == n^2 + n longer on a slow machine than induction. *)
 conjectureProof[environment_, conjectured_, timeLimit_] := TimeConstrained[
-	verifyProofInKernel[environment, conjectured, {}, Quiet @ catchKernelFailure[tryNaturalInductionProof[newProofState[environment, conjectured, {}]]]],
+	verifyProofInKernel[environment, conjectured, {}, Quiet @ catchKernelFailure[tryInductionProof[newProofState[environment, conjectured, {}]]]],
 	timeLimit,
 	Failure["TimedOut", <||>]
 ]
@@ -1144,8 +1144,8 @@ enhancedProveCore[environment_, coreStatement_, universeParameters_List, timeLim
 			result = verifyProofInKernel[environment, coreStatement, universeParameters, Quiet @ catchKernelFailure[boundedCasesProof[state]]];
 			If[! FailureQ[result], result,
 
-			(* 5. Induction and shifted-induction / finite-case unrolling on NonNegativeIntegers *)
-			result = verifyProofInKernel[environment, coreStatement, universeParameters, Quiet @ catchKernelFailure[tryNaturalInductionProof[state]]];
+			(* 5. Induction on a list or on natural numbers *)
+			result = verifyProofInKernel[environment, coreStatement, universeParameters, Quiet @ catchKernelFailure[tryInductionProof[state]]];
 			If[! FailureQ[result], result,
 
 			(* 5b. A split of a variable the hypotheses make positive into q + 1, where a definition or a power by it
@@ -1210,61 +1210,147 @@ statementConclusion[term_] := term
 
 proofTimedOut[timeLimit_] := Failure["TimedOut", <|"MessageTemplate" -> "Proof search timed out after `1` seconds.", "MessageParameters" -> {timeLimit}|>]
 
-(* Strategy 5: 1-step induction and bounded case-unrolling + shifted induction on NonNegativeIntegers *)
-tryNaturalInductionProof[state_TypeTheoryProof] := Module[
-	{introduced, data, goal, current, env, natVars, attempt, shiftCount},
-	introduced = introduceAll[state];
-	data = First[introduced];
+(* A count on a list may stay put or increase by one at the head. Induct
+   on that list and split the step on the same decision the function uses.
+   Other goals, or a failure of this induction, keep the natural-number search. *)
+tryInductionProof::usage = "tryInductionProof[state] tries induction on a list for a bound by its length, and on natural numbers."
+
+tryInductionProof[state_TypeTheoryProof] := With[{introduced = introduceAll[state]},
+	{data = First[introduced]},
 	If[ data["Goals"] === {},
 		introduced,
+		With[{current = currentGoal[data, First[data["Goals"]]]},
+			With[{attempt = Quiet[catchKernelFailure[listBoundProof[introduced, current]]]},
+				If[MatchQ[attempt, _TypeTheoryProof] && goalsClosedQ[attempt], attempt, tryNaturalInductionProof[introduced, current]]
+			]
+		]
+	]
+]
 
-		goal = First[data["Goals"]];
-		current = currentGoal[data, goal];
-		env = data["Environment"];
-		natVars = Select[Keys[current["Context"]], Function[id, naturalNumberTypeQ[env, current["Context"], current["Context"][id]["Type"]]]];
-		(* a variable no hypothesis is about first, as a of PrimeQ[p] => Mod[a^p, p] == Mod[a, p] rather than p, and an
-		   exponent first among them: a^n unfolds at the successor of n, and induction on the base of a power rarely helps *)
-		natVars = With[
-			{
-				free = Select[natVars, Function[id, FreeQ[Values[KeyDrop[Map[Function[entry, entry["Type"]], current["Context"]], natVars]], freeVariable[id]]]],
-				(* first of all a variable where a theorem that rewrites has a successor, the variable a definition recurses
-				   on, as m of s[n, m] with a rule s[n, m + 1] == ... *)
-				recursive = With[{scores = AssociationMap[Function[id, recursionScore[env, current["Type"], id]], natVars]},
-					SortBy[Select[natVars, Function[id, scores[id] > 0]], Function[id, -scores[id]]]
-				]
-			},
-			DeleteDuplicates[Join[
-				recursive,
-				Select[free, Function[id, exponentVariableQ[current["Type"], id]]],
-				Select[free, Function[id, ! exponentVariableQ[current["Type"], id]]],
-				Complement[natVars, free]
-			]]
-		];
-		If[ natVars === {},
-			Failure["NoNaturalVariables", <||>],
+listBoundProof::usage = "listBoundProof[state, goal] tries induction where a list length bounds a natural number."
 
-			(* 5a. Standard 1-step induction on each natural variable, and then with the other variables and the
-			   hypotheses generalized, an induction hypothesis for all of them, as for Binomial[n, k] == 0 where n < k,
-			   whose step at k needs the hypothesis at k - 1 *)
-			attempt = Catch[
-				Scan[
-					Function[pair, With[{res = runInductionOnVar[introduced, First[pair], Last[pair]]},
-						If[ ! FailureQ[res] && goalsClosedQ[res], Throw[res, runInductionOnVar]]
-					]],
-					Join[Map[Function[id, {id, False}], Take[natVars, UpTo[3]]], Map[Function[id, {id, True}], Take[natVars, UpTo[2]]]]
-				];
-				None,
-				runInductionOnVar
+listBoundProof[state_, goal_] := Replace[goal["Type"], {
+	application[application[constantReference[HoldComplete[LessEqual], _], _], bound_] |
+	application[application[constantReference[HoldComplete[GreaterEqual], _], bound_], _] :>
+		Replace[bound, {
+			application[application[constantReference[HoldComplete[Length], _], _], freeVariable[id_]] :>
+				inductOnList[state, goal["Context"][id]["Name"]],
+			application[application[constantReference[HoldComplete[Length], _], _],
+					application[application[constantReference[HoldComplete[Reverse], _], _], freeVariable[id_]]] :>
+				inductOnList[TypeTheoryTactic["Rewrite", "lengthReverse"][state], goal["Context"][id]["Name"]],
+			_ -> None
+		}],
+	_ -> None
+}]
+
+inductOnList::usage = "inductOnList[state, name] tries the empty list and the induction step on the named list."
+
+inductOnList[state_TypeTheoryProof, HoldComplete[symbol_]] := Catch[
+	Replace[TypeTheoryTactic["Induction", symbol][state], proof_TypeTheoryProof :> closeAllGoalsWith[proof, listBoundCase]],
+	listBoundProof
+]
+inductOnList[_, _] := None
+
+listBoundCase::usage = "listBoundCase[proof] tries the empty or nonempty case of a bound on a list."
+
+listBoundCase[proof_TypeTheoryProof] := With[{data = First[introduceAll[proof]]},
+	{goal = First[data["Goals"]], env = data["Environment"]},
+	{current = currentGoal[data, goal]},
+	{context = current["Context"], target = current["Type"]},
+	{term = listBoundTerm[env, context, weakHeadNormalForm[env, context, target]]},
+	checkHasType[env, context, term, target];
+	proofState[solveGoal[data, goal, term, {}]]
+]
+
+listBoundTerm::usage = "listBoundTerm[environment, context, target] proves the zero bound or takes a step from the bound on the tail."
+
+listBoundTerm[env_, context_, application[application[constantReference[HoldComplete[LessEqual], _], left_], right_]] := With[
+	{reduced = FixedPoint[Function[term, If[ifParts[term] === None, reduceHead[env, context, term], term]], left, 16]},
+	{ordering = coreConstant[HoldComplete[LessEqual]], parts = ifParts[reduced]},
+	Which[
+		reduced === naturalLiteral[0], makeApplication[coreConstant[HoldComplete["lessEqualZero"]], {right}],
+		parts === None, listStepBound[env, context, reduced],
+		True, Replace[parts, {condition_, decision_, yes_, no_} :> With[
+			{body = makeApplication[ordering, {reduced, right}], id = freshFreeVariable[]},
+			{split = <|"Context" -> context, "Body" -> body, "Condition" -> condition, "Decision" -> decision|>},
+			makeApplication[recursorInto[env, HoldComplete[Decidable], context, body], {
+				condition, decisionMotive[env, split],
+				makeLambda[extendContext[context, id, HoldComplete["notTaken"], coreNegation[env, condition], "Explicit"],
+					{id}, listStepBound[env, context, no]],
+				makeLambda[extendContext[context, id, HoldComplete["taken"], condition, "Explicit"],
+					{id}, listStepBound[env, context, yes]],
+				decision
+			}]
+		]]
+	]
+]
+listBoundTerm[___] := Throw[Failure["NoListCase", <||>], listBoundProof]
+
+listStepBound::usage = "listStepBound[environment, context, value] extends the inductive bound by a step or by monotonicity of successor."
+
+listStepBound[env_, context_, value_] := With[
+	{id = If[context === <||>, Throw[Failure["NoListHypothesis", <||>], listBoundProof], Last[Keys[context]]]},
+	Replace[weakHeadNormalForm[env, context, context[id]["Type"]], {
+		application[application[constantReference[HoldComplete[LessEqual], _], count_], length_] :>
+			With[{lemma = Which[
+				definitionallyEqualQ[env, context, value, count], HoldComplete["lessEqualStep"],
+				definitionallyEqualQ[env, context, value, makeApplication[coreConstant[HoldComplete["successor"]], {count}]], HoldComplete["lessEqualSuccessor"],
+				True, Throw[Failure["NoListStep", <||>], listBoundProof]
+			]},
+				makeApplication[coreConstant[lemma], {count, length, freeVariable[id]}]
+			],
+		_ :> Throw[Failure["NoListHypothesis", <||>], listBoundProof]
+	}]
+]
+
+(* Induction and bounded case unrolling on the natural numbers. *)
+tryNaturalInductionProof::usage = "tryNaturalInductionProof[introduced, current] tries the natural variables of the introduced goal, with the most promising first."
+
+tryNaturalInductionProof[introduced_TypeTheoryProof, current_] := Module[
+	{env = First[introduced]["Environment"], natVars, attempt, shiftCount},
+	natVars = Select[Keys[current["Context"]], Function[id, naturalNumberTypeQ[env, current["Context"], current["Context"][id]["Type"]]]];
+	(* a variable no hypothesis is about first, as a of PrimeQ[p] => Mod[a^p, p] == Mod[a, p] rather than p, and an
+	   exponent first among them: a^n unfolds at the successor of n, and induction on the base of a power rarely helps *)
+	natVars = With[
+		{
+			free = Select[natVars, Function[id, FreeQ[Values[KeyDrop[Map[Function[entry, entry["Type"]], current["Context"]], natVars]], freeVariable[id]]]],
+			(* first of all a variable where a theorem that rewrites has a successor, the variable a definition recurses
+			   on, as m of s[n, m] with a rule s[n, m + 1] == ... *)
+			recursive = With[{scores = AssociationMap[Function[id, recursionScore[env, current["Type"], id]], natVars]},
+				SortBy[Select[natVars, Function[id, scores[id] > 0]], Function[id, -scores[id]]]
+			]
+		},
+		DeleteDuplicates[Join[
+			recursive,
+			Select[free, Function[id, exponentVariableQ[current["Type"], id]]],
+			Select[free, Function[id, ! exponentVariableQ[current["Type"], id]]],
+			Complement[natVars, free]
+		]]
+	];
+	If[ natVars === {},
+		Failure["NoNaturalVariables", <||>],
+
+		(* 5a. Standard 1-step induction on each natural variable, and then with the other variables and the
+		   hypotheses generalized, an induction hypothesis for all of them, as for Binomial[n, k] == 0 where n < k,
+		   whose step at k needs the hypothesis at k - 1 *)
+		attempt = Catch[
+			Scan[
+				Function[pair, With[{res = runInductionOnVar[introduced, First[pair], Last[pair]]},
+					If[ ! FailureQ[res] && goalsClosedQ[res], Throw[res, runInductionOnVar]]
+				]],
+				Join[Map[Function[id, {id, False}], Take[natVars, UpTo[3]]], Map[Function[id, {id, True}], Take[natVars, UpTo[2]]]]
 			];
-			If[ attempt =!= None,
-				attempt,
+			None,
+			runInductionOnVar
+		];
+		If[ attempt =!= None,
+			attempt,
 
-				(* 5b. Bounded case-unrolling + induction (handles 4 <= n => n^2 <= 2^n and n != 3 => n^2 <= 2^n) *)
-				shiftCount = detectNaturalCaseShift[env, current["Context"], First[natVars]];
-				If[ shiftCount > 0 && shiftCount <= 8,
-					runUnrolledNaturalInduction[introduced, First[natVars], shiftCount],
-					Failure["InductionFailed", <||>]
-				]
+			(* 5b. Bounded case-unrolling + induction (handles 4 <= n => n^2 <= 2^n and n != 3 => n^2 <= 2^n) *)
+			shiftCount = detectNaturalCaseShift[env, current["Context"], First[natVars]];
+			If[ shiftCount > 0 && shiftCount <= 8,
+				runUnrolledNaturalInduction[introduced, First[natVars], shiftCount],
+				Failure["InductionFailed", <||>]
 			]
 		]
 	]

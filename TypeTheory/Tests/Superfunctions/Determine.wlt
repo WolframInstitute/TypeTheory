@@ -250,6 +250,43 @@ VerificationTest[
 	TestID -> "Determine-checks-short-list-counterexamples-and-recovers-them-from-the-proof"
 ]
 
+(* A count increases by zero or one at each entry. Induction uses the
+   actual step, so doubling that count must not yield the same bound. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{weight, doubled, declarations, environment},
+			weight[word : {___Integer}] := Total[Unitize[word]];
+			doubled[word : {___Integer}] := 2 Total[Unitize[word]];
+			declarations = Join[TypeTheoryFormalize[weight, congruences], TypeTheoryFormalize[doubled, congruences]];
+			environment = TypeTheoryEnvironment[congruences, declarations];
+			MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+			With[{
+				direct = TypeTheoryDetermine[ForAll[{Typed[word, {Integers}]}, weight[word] <= Length[word]],
+					environment, TimeConstraint -> 30, ProgressReporting -> False],
+				reversed = TypeTheoryProofReport[ForAll[{Typed[word, {Integers}]}, Length[Reverse[word]] >= weight[word]],
+					environment, TimeConstraint -> 30, ProgressReporting -> False],
+				changed = TypeTheoryDetermine[ForAll[{Typed[word, {Integers}]}, doubled[word] <= Length[word]],
+					environment, TimeConstraint -> 30, ProgressReporting -> False],
+				other = TypeTheoryDetermine[ForAll[{Typed[word, {Integers}], Typed[second, {Integers}]}, weight[word] <= Length[second]],
+					environment, TimeConstraint -> 30, ProgressReporting -> False]
+			},
+				{direct["Status"], reversed["Status"], changed["Status"], other["Status"]} === {"Proved", "Proved", "Refuted", "Refuted"} &&
+				Head[TypeTheoryEnvironment[environment, {
+					TypeTheoryTheorem["weightBound", ForAll[{Typed[word, {Integers}]}, weight[word] <= Length[word]], direct["Proof"]],
+					TypeTheoryTheorem["reversedWeightBound", ForAll[{Typed[word, {Integers}]}, Length[Reverse[word]] >= weight[word]], reversed["Proof"]]
+				}]] === TypeTheoryEnvironment &&
+				FailureQ[TypeTheoryEnvironment[environment, {
+					TypeTheoryTheorem["falseBound", ForAll[{Typed[word, {Integers}]}, doubled[word] <= Length[word]], direct["Proof"]]
+				}]] &&
+				theoremAcceptedQ[environment, changed["Proof"]] && theoremAcceptedQ[environment, other["Proof"]]
+			]
+		]
+	],
+	True,
+	TestID -> "Induction-bounds-a-count-by-the-length-of-the-same-list-or-its-reverse"
+]
+
 (* A mixed tuple must be replayed as one list and one integer, with the
    proof of every premise required for the proposed counterexample. *)
 VerificationTest[

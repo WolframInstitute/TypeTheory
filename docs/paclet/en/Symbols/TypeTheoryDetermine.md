@@ -532,7 +532,23 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[wordWeight]]
 
 <!-- => TypeTheoryEnvironment summary box -->
 
-Is the weight always the length? Give the search 30 seconds. The empty word satisfies the equality. A single zero refutes it.
+The weight is at most the length. Induction on the list proves the bound. The empty list has weight zero. Each new entry adds either zero or one to the weight and one to the length. Allow 30 seconds for the search.
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[word, {Integers}]}, wordWeight[word] <= Length[word]], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, ...|> -->
+
+Reversing the word preserves its length. The same bound can be written with the length on the left.
+
+```wl
+TypeTheoryDetermine[ForAll[{Typed[word, {Integers}]}, Length[Reverse[word]] >= wordWeight[word]], TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, ...|> -->
+
+Is the weight always the length? The empty word satisfies the equality. A single zero refutes it.
 
 ```wl
 weightResult = TypeTheoryDetermine[ForAll[{Typed[word, {Integers}]}, wordWeight[word] == Length[word]], TimeConstraint -> 30]
