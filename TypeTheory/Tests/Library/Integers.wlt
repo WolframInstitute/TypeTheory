@@ -310,3 +310,17 @@ VerificationTest[
 	True,
 	TestID -> "A-product-of-64-integer-literals-is-its-literal-in-a-fraction-of-a-second"
 ]
+
+(* Table[-2 + k^2, {k, 0, 4}] as a map over its indices. The positive entries on the left
+   are represented by pairs with both components nonzero, unlike the literals on the right. *)
+VerificationTest[
+	{
+		TypeTheoryProof[
+			Map[Function[{Typed[k, Naturals]}, -2 + k^2], {0, 1, 2, 3, 4}] == {-2, -1, 2, 7, 14},
+			integers, {"Decide"}
+		]["Goals"],
+		WeakHeadNormalForm[TypeTheoryTerm[Decide[{-2, -2 + 4} == {-2, 3}], integers]]
+	},
+	{{}, TypeTheoryTerm["false", integers]},
+	TestID -> "List-equality-uses-the-decisions-for-integers-even-for-different-representatives"
+]

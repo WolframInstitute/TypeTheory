@@ -126,7 +126,7 @@ VerificationTest[
 			Information[prelude, "Axioms"]
 		}
 	],
-	{158, {}, True, False, {"propositionalExtensionality", "quotientSoundness", "choice", ExpressionEvaluate}},
+	{159, {}, True, False, {"propositionalExtensionality", "quotientSoundness", "choice", ExpressionEvaluate}},
 	TestID -> "The-constructive-environment-is-the-prelude-without-its-classical-part"
 ]
 
@@ -186,6 +186,28 @@ VerificationTest[
 ]
 
 (* decisions, pairs, sums, optional values and lists *)
+
+(* A decision for each pair of elements also gives a decision for lists of those elements.
+   Both orders of the empty and nonempty lists occur when the lengths differ. *)
+VerificationTest[
+	{
+		WeakHeadNormalForm[TypeTheoryTerm[Decide[{1, 2} == {1, 2}], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[Decide[{1, 2} == {1, 3}], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[Decide[{1} == {1, 1}], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[Decide[{1, 1} == {1}], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[Decide[Typed[{}, {Naturals}] == {}], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[Decide[{"true", "false"} == {"false", "false"}], prelude]],
+		TypeTheoryProof[{{1, 2}, {3}, {}} == {{1, 2}, {3}, {}}, prelude, {"Decide"}]["Goals"],
+		TypeTheoryProof[! ({{1, 2}, {3}, {}} == {{1, 2}, {3}, {4}}), prelude, {"Decide"}]["Goals"],
+		First @ TypeTheoryProof[Typed[{}, {Naturals -> Naturals}] == {}, prelude, {"Decide"}]
+	},
+	{
+		TypeTheoryTerm["true", prelude], TypeTheoryTerm["false", prelude],
+		TypeTheoryTerm["false", prelude], TypeTheoryTerm["false", prelude],
+		TypeTheoryTerm["true", prelude], TypeTheoryTerm["false", prelude], {}, {}, "NotDecidable"
+	},
+	TestID -> "Equality-of-lists-is-decided-when-equality-of-their-entries-is"
+]
 
 VerificationTest[
 	{

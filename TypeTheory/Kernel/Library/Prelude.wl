@@ -36,6 +36,7 @@ The connectives are built-in symbols, so terms read as ordinary mathematics:
 	CartesianProductType, DisjointUnionType, Option, List
 	                           pairs, sums, optional values and lists, with Join, Length, Map, Append and Reverse:
 	                           {a}, List[a], is the type of lists of a where a type is expected, and a list elsewhere
+	                           "listEqualityDecidable" decides equality of lists given decisions of equality of their entries
 
 	Nonempty[a], Subtype[P]    with "nonempty", and "subtype", an element and its proof
 
@@ -1249,6 +1250,68 @@ $constructiveDeclarations = {
 			],
 			l
 		]]
+	],
+
+	(* Equality of lists is decidable given a decision for each pair of entries. Empty and nonempty lists
+	   have different lengths. Two nonempty lists are equal exactly when their heads and their tails agree.
+	   Projecting the head uses the first entry as its default, so the element type need not be inhabited. *)
+	TypeTheoryDefinition[
+		"listEqualityDecidable",
+		Function[{
+			TypedImplicit[\[Alpha], TypeUniverse[u + 1]],
+			Annotation[Typed[compare, ForAll[{Typed[x, \[Alpha]], Typed[y, \[Alpha]]}, Decidable[x == y]]], "InstanceImplicit"],
+			Typed[left, {\[Alpha]}], Typed[right, {\[Alpha]}]
+		}, InductiveRecursor[List][
+			Function[{Typed[l, {\[Alpha]}]}, ForAll[{Typed[r, {\[Alpha]}]}, Decidable[l == r]]],
+			Function[{Typed[r, {\[Alpha]}]}, InductiveRecursor[List][
+				Function[{Typed[t, {\[Alpha]}]}, Decidable[Typed[{}, {\[Alpha]}] == t]],
+				"decidableTrue"["equalityReflexivity"[Typed[{}, {\[Alpha]}]]],
+				Function[{Typed[y, \[Alpha]], Typed[ys, {\[Alpha]}], Typed[ignored, Decidable[Typed[{}, {\[Alpha]}] == ys]]},
+					"decidableFalse"[Function[{Typed[h, Typed[{}, {\[Alpha]}] == Prepend[y][ys]]},
+						"successorNotZero"[Length[ys]]["equalitySymmetry"["equalityCongruence"[Function[{Typed[t, {\[Alpha]}]}, Length[t]], h]]]
+					]]
+				],
+				r
+			]],
+			Function[{
+				Typed[x, \[Alpha]], Typed[xs, {\[Alpha]}],
+				Typed[rest, ForAll[{Typed[t, {\[Alpha]}]}, Decidable[xs == t]]], Typed[r, {\[Alpha]}]
+			}, InductiveRecursor[List][
+				Function[{Typed[t, {\[Alpha]}]}, Decidable[Prepend[x][xs] == t]],
+				"decidableFalse"[Function[{Typed[h, Prepend[x][xs] == {}]},
+					"successorNotZero"[Length[xs]]["equalityCongruence"[Function[{Typed[t, {\[Alpha]}]}, Length[t]], h]]
+				]],
+				Function[{Typed[y, \[Alpha]], Typed[ys, {\[Alpha]}], Typed[ignored, Decidable[Prepend[x][xs] == ys]]},
+					InductiveRecursor[Decidable][
+						Function[{Typed[d, Decidable[x == y]]}, Decidable[Prepend[x][xs] == Prepend[y][ys]]],
+						Function[{Typed[different, Not[x == y]]}, "decidableFalse"[Function[{Typed[h, Prepend[x][xs] == Prepend[y][ys]]},
+							different["equalityCongruence"[Function[{Typed[t, {\[Alpha]}]}, InductiveRecursor[List][
+								Function[{Typed[l, {\[Alpha]}]}, \[Alpha]], x,
+								Function[{Typed[a, \[Alpha]], Typed[b, {\[Alpha]}], Typed[c, \[Alpha]]}, a], t
+							]], h]]
+						]]],
+						Function[{Typed[heads, x == y]}, InductiveRecursor[Decidable][
+							Function[{Typed[d, Decidable[xs == ys]]}, Decidable[Prepend[x][xs] == Prepend[y][ys]]],
+							Function[{Typed[different, Not[xs == ys]]}, "decidableFalse"[Function[{Typed[h, Prepend[x][xs] == Prepend[y][ys]]},
+								different["equalityCongruence"[Function[{Typed[t, {\[Alpha]}]}, InductiveRecursor[List][
+									Function[{Typed[l, {\[Alpha]}]}, {\[Alpha]}], {},
+									Function[{Typed[a, \[Alpha]], Typed[b, {\[Alpha]}], Typed[c, {\[Alpha]}]}, b], t
+								]], h]]
+							]]],
+							Function[{Typed[tails, xs == ys]}, "decidableTrue"["equalityTransitivity"[
+								"equalityCongruence"[Function[{Typed[a, \[Alpha]]}, Prepend[a][xs]], heads],
+								"equalityCongruence"[Function[{Typed[t, {\[Alpha]}]}, Prepend[y][t]], tails]
+							]]],
+							rest[ys]
+						]],
+						compare[x, y]
+					]
+				],
+				r
+			]],
+			left
+		][right]],
+		"Instance" -> True
 	]
 }
 
