@@ -185,13 +185,13 @@ The literal $2$ there is the element whose proof is the decision of $2 > 0$, whe
 oneBelowTwo = TypeTheoryProof[belowPositive[1, 2], {"Decide"}]
 ```
 
-<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
+<!-- => Proof complete -->
 
 ```wl
 TypeTheoryEnvironment[{TypeTheoryTheorem[OneBelowTwo, belowPositive[1, 2], oneBelowTwo]}][OneBelowTwo]
 ```
 
-<!-- => theorem OneBelowTwo : belowPositive[1, 2] -->
+<!-- => theorem OneBelowTwo : belowPositive[1, subtype[2, decideSoundness[equalityReflexivity[true]]]] -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

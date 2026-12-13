@@ -423,7 +423,7 @@ SetTypeTheoryEnvironment["Integers"]
 TypeTheoryTerm[Typed[{1, -3}, Subtype[Typed[v, {Integers}] |-> Length[v] > 0]]]
 ```
 
-<!-- => subtype[{1, -3}, decideSoundness[equalityReflexivity[true]]] ∶ {v ∶ {ℤ} /; Length[v] > 0} -->
+<!-- => {1, -3} ∶ {v ∶ {ℤ} /; Length[v] > 0} -->
 
 The empty list fails the condition, and a list with a variable entry needs its proof written out:
 

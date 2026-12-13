@@ -158,7 +158,7 @@ TypeTheoryType[Typed[5, Subtype[n |-> 2 <= n]]]
 
 ---
 
-A list of integer literals where a subtype of lists is expected is an element whose proof is the decision of the condition. The expected type gives both entries the type [Integers](), the positive one too:
+A list of integer literals is accepted where a subtype of lists is expected, with the condition decided by computation. The expected type gives both entries the type [Integers](), the positive one too:
 
 ```wl
 SetTypeTheoryEnvironment["Integers"]
@@ -170,7 +170,7 @@ SetTypeTheoryEnvironment["Integers"]
 TypeTheoryTerm[Typed[{1, -2}, Subtype[Typed[v, {Integers}] |-> Length[v] == 2]]]
 ```
 
-<!-- => subtype[{1, -2}, decideSoundness[equalityReflexivity[true]]] ∶ {v ∶ {ℤ} /; Length[v] == 2} -->
+<!-- => {1, -2} ∶ {v ∶ {ℤ} /; Length[v] == 2} -->
 
 A singleton fails the length test:
 
