@@ -205,3 +205,22 @@ VerificationTest[
 	{TypeTheoryTerm["true", prelude], {}, "NotDecidable", {}},
 	TestID -> "Decide-uses-the-instances-of-Decidable-an-environment-declares"
 ]
+
+(* a goal that says nothing of the instance it wants has none: the term of a proof by "Decide", read back without its
+   statement, leaves the decision of an unknown proposition, Decidable[?p], to the final pass, which fails at once rather
+   than choose ?p by the instance that fits first or branch through the instances that decide If[c, p, q], p && q and
+   the others by decisions of their parts; a goal whose proposition is known is decided through them as before *)
+VerificationTest[
+	With[{decided = TypeTheoryProof[2 + 2 == 4, prelude, {TypeTheoryTactic["Decide"]}]},
+		TimeConstrained[
+			{
+				FailureQ[TypeTheoryAxiomClosure[decided["Term"]]],
+				WeakHeadNormalForm[TypeTheoryTerm[Decide[If[1 == 1, 2 < 3, 3 < 2] && ! If[1 == 2, 2 < 3, 3 < 2]], prelude]]
+			},
+			120,
+			"TimedOut"
+		]
+	],
+	{True, TypeTheoryTerm["true", prelude]},
+	TestID -> "A-goal-whose-class-arguments-are-all-unknown-has-no-instance"
+]

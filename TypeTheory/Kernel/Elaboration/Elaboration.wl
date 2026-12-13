@@ -2220,8 +2220,18 @@ instanceTypeKnownQ[id_] := FreeQ[instantiateMetavariables[$metavariableTypes[id]
 synthesizedInstance[_, depth_Integer] /; depth > 32 := None
 synthesizedInstance[goal_, depth_Integer] := Replace[instanceClass[goal], {
 	None :> binderInstance[goal, depth],
+	class_ /; undeterminedGoalQ[class, goal] :> None,
 	class_ :> Replace[localInstance[class, goal], None :> firstInstance[Reverse @ instancesOf[$elaborationEnvironment, class], goal, depth]]
 }]
+
+(* whether a goal of a class with no default says nothing of the instance it wants, every argument unknown, as
+   Decidable[?p]: the conclusion of every instance unifies with it and chooses ?p, and the unknown instance arguments of
+   one that decides If[c, p, q] by decisions of c, p and q are such goals again, so the search would branch to the bound
+   of its depth. There is none, so that a goal unknown at the final pass fails as no instance, and an instance whose own
+   instance argument its conclusion leaves unknown does not apply; a class with a default, as "IsString", still takes it *)
+undeterminedGoalQ[class_, goal_] := ! MemberQ[$defaultedClasses, class] && With[{arguments = Last @ applicationSpine[instantiateMetavariables[goal]]},
+	arguments =!= {} && AllTrue[arguments, Function[argument, unassignedMetavariableQ[First @ applicationSpine[argument]]]]
+]
 
 (* an instance of a function type ForAll[x : A, C[x]], as the decision at every k that a decision of a statement
    about the numbers up to a bound takes: x in the local context, an instance of C[x] found there by the same search
