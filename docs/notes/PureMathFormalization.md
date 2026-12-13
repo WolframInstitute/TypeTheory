@@ -309,7 +309,7 @@ reader could not assign a single arity, and for 585 it found no compiler definit
 though the symbol has DownValues. These are first diagnostics. Resolving a pattern can reveal another
 obstacle in the body, so measure each change again on the same names.
 
-## Comparison with the 0.92.0 kernel
+## Comparison with the 0.92.0 and 0.92.1 kernels
 
 The same 4,189 public names and limits were measured with 924 constants in the base. This run used
 a development checkout before the version bump. Its kernel and tests are identical to the ones in
@@ -325,3 +325,11 @@ axioms. The number of auxiliary axioms increased for one retained definition,
 `CompositionAlgebraDerivations`, from two to three. A helper can become a definition whose own
 dependencies include several opaque functions. This is why the comparison tracks auxiliary axioms
 as well as the target's classification. Neither run hit a time or memory limit.
+
+A third run used the kernel of `v0.92.1` (`05a520e4`). The classifications, diagnostics and
+auxiliary axiom counts matched 0.92.0 for all 4,189 names. No export reached a time or memory limit.
+
+The statement checks show a difference. Both kernels decided `HarshadNumberQ[12, 10]` and
+`AlmostPrimeQ[6, 2]`. In 0.92.0, admitting the proof as a theorem with the original statement
+gave a type mismatch. In 0.92.1, the theorem statement converts the literal arguments as the proof
+does. Both theorems checked and neither used an axiom.
