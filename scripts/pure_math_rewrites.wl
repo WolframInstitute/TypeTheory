@@ -36,6 +36,10 @@
 	{"SphericalTriangle", {SphericalTriangle},
 		SphericalTriangle[{u, v, w}]["Vertices"] -> {{u, v, w}}},
 
+	{"continuum", {Continuum}, Continuum -> {Beth[1]}},
+	{"emptyIntersection", {EmptySet}, Intersection[set, EmptySet] -> {EmptySet}},
+	{"emptyUnion", {EmptySet}, Union[set, EmptySet] -> {Union[set]}},
+
 	{"mapDomain", {MapDomain}, MapDomain[Mapping[f, source, target]] -> {source}},
 	{"mapCodomain", {MapCodomain}, MapCodomain[Mapping[f, source, target]] -> {target}},
 	{"differentHead", {MapDomain}, MapCodomain[Mapping[f, source, target]] -> {}},

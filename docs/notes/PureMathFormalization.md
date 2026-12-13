@@ -90,6 +90,10 @@ For the first example, the runner proves that the matching function returns
 A reading that needs an auxiliary axiom or a call to `ExpressionEvaluate` stops before the
 comparison. A checked row establishes one rewrite. It makes no claim about evaluating the result.
 
+The sample also exercises the other two tables. The value of `Continuum` rewrites to `Beth[1]`.
+The rule attached to `EmptySet` rewrites `Union[set, EmptySet]` to `Union[set]`. The latter
+call stays quoted even if the evaluator could simplify it further.
+
 ### Comparing argument counts
 
 For a symbol with several forms, choose the argument counts to read independently. For example, save
