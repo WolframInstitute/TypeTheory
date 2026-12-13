@@ -171,18 +171,33 @@ TypeTheoryEnvironment[{TypeTheoryTheorem[SelfEquality, ForAll[{A, Typed[x, A]}, 
 
 ---
 
-The second argument of `belowPositive` must be positive. The literal 2 acquires the required proof when the proposition is proved and again when the theorem is declared with that statement.
+A literal argument gets the same conversions in a statement as in a proof. The second argument of `belowPositive` is a positive natural number:
 
 ```wl
-positiveBounds = TypeTheoryEnvironment["Prelude", {
-    TypeTheoryDefinition[belowPositive, {Typed[n, Naturals], Typed[m, Subtype[Typed[k, Naturals] |-> k > 0]]} |-> n < m["element"]]
-}];
-With[{certificate = TypeTheoryProof[belowPositive[1, 2], positiveBounds, {"Decide"}]},
-    Head[TypeTheoryEnvironment[positiveBounds, {TypeTheoryTheorem[OneBelowTwo, belowPositive[1, 2], certificate]}]]
-]
+SetTypeTheoryEnvironment[{TypeTheoryDefinition[belowPositive, {Typed[n, Naturals], Typed[m, Subtype[Typed[k, Naturals] |-> k > 0]]} |-> n < m["element"]]}]
 ```
 
-<!-- => TypeTheoryEnvironment -->
+<!-- => TypeTheoryEnvironment summary box -->
+
+The literal $2$ there is the element whose proof is the decision of $2 > 0$, when the proof starts and when the theorem is declared:
+
+```wl
+oneBelowTwo = TypeTheoryProof[belowPositive[1, 2], {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
+
+```wl
+TypeTheoryEnvironment[{TypeTheoryTheorem[OneBelowTwo, belowPositive[1, 2], oneBelowTwo]}][OneBelowTwo]
+```
+
+<!-- => theorem OneBelowTwo : belowPositive[1, 2] -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ---
 

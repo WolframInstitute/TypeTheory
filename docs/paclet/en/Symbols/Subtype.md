@@ -158,24 +158,33 @@ TypeTheoryType[Typed[5, Subtype[n |-> 2 <= n]]]
 
 ---
 
-A pair of integers can be written as a list with a proof of its length. Here the expected type gives both entries the type [Integers]().
+A list of integer literals where a subtype of lists is expected is an element whose proof is the decision of the condition. The expected type gives both entries the type [Integers](), the positive one too:
 
 ```wl
-pairs = TypeTheoryEnvironment["Integers", {
-    TypeTheoryDefinition[IntegerPair, Subtype[Typed[v, {Integers}] |-> Length[v] == 2]]
-}];
-NormalForm[TypeTheoryTerm[Typed[{1, -2}, IntegerPair]["element"], pairs]]
+SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => {1, -2} -->
-
-A singleton fails the length test.
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 ```wl
-FailureQ[TypeTheoryType[TypeTheoryTerm[Typed[{1}, IntegerPair], pairs]]]
+NormalForm[TypeTheoryTerm[Typed[{1, -2}, Subtype[Typed[v, {Integers}] |-> Length[v] == 2]]]]
 ```
 
-<!-- => True -->
+<!-- => subtype[{1, -2}, decideSoundness[equalityReflexivity[true]]] ∶ {v ∶ {ℤ} /; Length[v] == 2} -->
+
+A singleton fails the length test:
+
+```wl
+TypeTheoryType[Typed[{1}, Subtype[Typed[v, {Integers}] |-> Length[v] == 2]]]
+```
+
+<!-- => Failure["TypeMismatch", ...] -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ## Applications
 

@@ -411,25 +411,27 @@ TypeTheoryType[Typed[0, Subtype[Typed[k, Naturals] |-> k > 0]]]
 
 <!-- => Failure["TypeMismatch", ...] -->
 
-For a list of integer literals, the expected subtype supplies the element type before the list is read. In this example the first entry is positive, yet both entries are read as integers. The proof that the list is nonempty comes from its length.
+A list of integer literals gets its proof the same way. The expected subtype supplies the element type before the list is read, so the entry $1$ is an integer like $-3$, and the proof that the list is nonempty is the decision of its length. The lists of integers come with the integers:
 
 ```wl
-words = TypeTheoryEnvironment["Integers", {
-    TypeTheoryDefinition[NonemptyWord, Subtype[Typed[v, {Integers}] |-> Length[v] > 0]],
-    TypeTheoryDefinition[wordLength, Typed[w, NonemptyWord] |-> Length[w["element"]]]
-}];
-NormalForm[TypeTheoryTerm[wordLength[{1, -3}], words]]
+SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => 2 -->
-
-An empty list does not satisfy this condition. A list containing a variable also needs an explicit proof.
+<!-- => TypeTheoryEnvironment summary box: 375 constants -->
 
 ```wl
-FailureQ[TypeTheoryType[TypeTheoryTerm[wordLength[{}], words]]]
+NormalForm[TypeTheoryTerm[Typed[{1, -3}, Subtype[Typed[v, {Integers}] |-> Length[v] > 0]]]]
 ```
 
-<!-- => True -->
+<!-- => subtype[{1, -3}, decideSoundness[equalityReflexivity[true]]] ∶ {v ∶ {ℤ} /; Length[v] > 0} -->
+
+The empty list fails the condition, and a list with a variable entry needs its proof written out:
+
+```wl
+TypeTheoryType[Typed[{}, Subtype[Typed[v, {Integers}] |-> Length[v] > 0]]]
+```
+
+<!-- => Failure["TypeMismatch", ...] -->
 
 The same conversions apply in a theorem declaration. A literal can be passed as an integer or as a positive natural number even when all parameters are explicit. [Construct]() supplies the arguments exactly as written. See [TypeTheoryTheorem]() for an example.
 
