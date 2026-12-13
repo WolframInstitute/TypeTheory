@@ -251,13 +251,40 @@ Rules for a call whose head is itself a call are [SubValues](). If the symbol ha
 
 ```wl
 shape[points_List]["Vertices"] := points;
-propertyEnvironment = TypeTheoryEnvironment["Prelude", TypeTheoryFormalize[shape, "Meaning" -> "Rules"]];
-NormalForm[TypeTheoryTerm["SubValues[shape]"[Unevaluated[shape[{a, b}]["Vertices"]]], propertyEnvironment]]
+SetTypeTheoryEnvironment[TypeTheoryFormalize[shape, "Meaning" -> "Rules"]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Apply the rule to a quoted property request.
+
+```wl
+NormalForm[TypeTheoryTerm["SubValues[shape]"[Unevaluated[shape[{a, b}]["Vertices"]]]]]
 ```
 
 <!-- => some[{a, b}] -->
 
 ## Possible Issues
+
+The name `"SubValues[shape]"` is now declared. A second reading in the same environment keeps the failure that explains why the declaration was rejected.
+
+```wl
+repeated = TypeTheoryFormalize[shape, "Meaning" -> "Rules"]
+```
+
+<!-- => Failure["Unformalizable", ...] -->
+
+```wl
+repeated["Cause"]
+```
+
+<!-- => Failure["AlreadyDeclared", ...] -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 An [Association]() is an atom, so [KeyValuePattern]() does not translate:
 

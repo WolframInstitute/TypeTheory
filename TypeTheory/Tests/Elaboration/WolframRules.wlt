@@ -184,6 +184,18 @@ VerificationTest[
 	TestID -> "A-search-translates-and-an-association-another-environment-and-another-meaning-are-Failures"
 ]
 
+(* A well formed rule can still be rejected by the target environment. *)
+VerificationTest[
+	Block[{listed, environment, failure},
+		listed[x_] := {x};
+		environment = rulesEnvironment[TypeTheoryFormalize[listed, "Meaning" -> "Rules"]];
+		failure = TypeTheoryFormalize[listed, environment, "Meaning" -> "Rules"];
+		{First[failure], First[failure["Cause"]], StringContainsQ[failure["Message"], "DownValues[listed]"]}
+	],
+	{"Unformalizable", "AlreadyDeclared", True},
+	TestID -> "Rejected-rules-retain-the-cause-of-the-failed-declaration"
+]
+
 (* the declarations TypeTheoryFormalize gives show in the environment they were made for: the constants of matches and
    Expressions are bold, with their types on mouseover *)
 VerificationTest[

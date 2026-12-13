@@ -1753,6 +1753,35 @@ TypeTheoryFormalize[listed, "Constructive", "Meaning" -> "Rules"]
 
 ---
 
+Adding the same rules twice would give two declarations with the same name. When the environment rejects translated rules, the failure keeps the original diagnostic under `"Cause"`.
+
+```wl
+swapped[x_, y_] := {y, x};
+SetTypeTheoryEnvironment[TypeTheoryFormalize[swapped, "Meaning" -> "Rules"]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+repeatedRules = TypeTheoryFormalize[swapped, "Meaning" -> "Rules"]
+```
+
+<!-- => Failure["Unformalizable", ...] -->
+
+```wl
+repeatedRules["Cause"]
+```
+
+<!-- => Failure["AlreadyDeclared", ...] -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
 [KeyValuePattern]() has no counterpart among the matches:
 
 ```wl

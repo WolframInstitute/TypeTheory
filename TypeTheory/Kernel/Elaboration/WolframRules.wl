@@ -61,9 +61,15 @@ rulesDeclarations[environment_, held : HoldComplete[symbol_Symbol]] := Which[
 	True,
 		Replace[ruleTable[held], {source_String, statements_List} :> Replace[Reap[translatedRules[statements], atomDeclaration], {
 			{value_HoldComplete, atoms_} :> With[{declarations = Append[missingDeclarations[environment, DeleteDuplicates[Catenate[Catenate[atoms]]]], rulesDefinition[source, held, value]]},
-				If[ FailureQ[Quiet[TypeTheoryEnvironment[environment, declarations]]],
-					kernelFailure["Unformalizable", "The rules of `1` translate to a term that does not check.", {HoldForm[symbol]}],
-					declarations
+				With[{checked = Quiet[TypeTheoryEnvironment[environment, declarations]]},
+					If[ FailureQ[checked],
+						throwFailure[Failure["Unformalizable", <|
+							"MessageTemplate" -> messageTemplate["The rules of `1` do not check. `2`"],
+							"MessageParameters" -> {HoldForm[symbol], checked["Message"]},
+							"Cause" -> checked
+						|>]],
+						declarations
+					]
 				]
 			],
 			{{"Untranslatable", rule_}, _} :> kernelFailure["Untranslatable", "The rule `1` does not translate: its pattern has a part without a counterpart in matches.", {rule}]
