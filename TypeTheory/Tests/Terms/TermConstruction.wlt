@@ -39,11 +39,16 @@ VerificationTest[
 ]
 
 (* the forged declarations and the prelude checked from scratch in Queries.wlt, the random substitutions in
-   CoreTerms.wlt, and the tactics, the cubical terms and the quotients of other files *)
+   CoreTerms.wlt, and the tactics, the cubical terms and the quotients of other files; a test of those files that fails
+   under the check is named with its file. A time limit that runs out aborts the test that is running, which its own
+   VerificationTest records as a failure, Hold[Abort[]], and the files go on: so the limit is left well above their time *)
 VerificationTest[
 	Replace[
 		withTermConstructionCheck[
-			Function[file, TestReport[FileNameJoin[{Directory[], "TypeTheory", "Tests", file}]]["TestsFailedCount"]] /@ {
+			Function[file, Cases[
+				Values[TestReport[FileNameJoin[{Directory[], "TypeTheory", "Tests", file}]]["TestResults"]],
+				result_ /; result["Outcome"] =!= "Success" :> {file, result["TestID"], result["Outcome"]}
+			]] /@ {
 				"Terms/CoreTerms.wlt",
 				"Checking/Queries.wlt",
 				"Checking/InductiveTypes.wlt",
@@ -54,9 +59,9 @@ VerificationTest[
 				"Proofs/Ring.wlt"
 			}
 		],
-		{failed_, sites_} :> {failed, uncomputedPlaces[sites]}
+		{failed_, sites_} :> {Catenate[failed], uncomputedPlaces[sites]}
 	],
-	{{0, 0, 0, 0, 0, 0, 0, 0}, {}},
+	{{}, {}},
 	TestID -> "Forged-random-and-suite-tests-build-every-term-from-computed-parts",
-	TimeConstraint -> 600
+	TimeConstraint -> 3600
 ]

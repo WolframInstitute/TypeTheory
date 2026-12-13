@@ -93,7 +93,9 @@ VerificationTest[
 ]
 
 (* every normal form the files that compute them compute; a test of those files that fails under the check is named with
-   its file *)
+   its file. The files take about 16 minutes on four processors. A time limit that runs out aborts the test that is
+   running, which its own VerificationTest records as a failure, Hold[Abort[]], and the files go on: so the limit is
+   left well above their time *)
 VerificationTest[
 	Replace[
 		withNormalFormCheck[
@@ -126,5 +128,5 @@ VerificationTest[
 	],
 	{{}, 0},
 	TestID -> "No-normal-form-the-suite-computes-holds-a-redex",
-	TimeConstraint -> 900
+	TimeConstraint -> 3600
 ]
