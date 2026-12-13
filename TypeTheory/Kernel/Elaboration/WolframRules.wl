@@ -60,7 +60,10 @@ rulesDeclarations[environment_, held : HoldComplete[symbol_Symbol]] := Which[
 	! constantDeclaredQ[environment, HoldComplete[MatchFirst]],
 		kernelFailure["RulesEnvironment", "The rules of `1` are terms of an environment that declares Expressions and MatchFirst, as the prelude does.", {HoldForm[symbol]}],
 	True,
-		Replace[ruleTable[held], {source_String, statements_List} :> Replace[Reap[translatedRules[statements], atomDeclaration], {
+		Replace[ruleTable[held], {source_String, statements_List} :> Replace[
+			Block[{$rootEnvironment = Append[$rootEnvironment, "Theory" -> environment]},
+				Reap[translatedRules[statements], atomDeclaration]
+			], {
 			{value_HoldComplete, atoms_} :> With[{declarations = Append[missingDeclarations[environment, DeleteDuplicates[Catenate[Catenate[atoms]]]], rulesDefinition[source, held, value]]},
 				With[{checked = Quiet[TypeTheoryEnvironment[environment, declarations]]},
 					If[ FailureQ[checked],
@@ -139,7 +142,8 @@ ruleFinal[value_HoldComplete] := Function[environment, valuesOf[quoted[value, en
 valuesOf[HoldComplete[e_]] := HoldComplete[MatchValue[e]]
 
 (* the names bound so far and the variables of the parts matched, each {HoldComplete[variable], kind}, kind "Expression"
-   or "Sequence"; the expression the rules are applied to is the variable expression *)
+   or "Sequence"; the expression the rules are applied to is the variable expression.
+   Reading all the rules of a symbol also supplies the theory whose decisions the tests may use. *)
 $rootEnvironment = <|"Names" -> <||>, "Locals" -> <|"expression" -> {HoldComplete[expression], "Expression"}|>|>
 
 $partCount = 0
@@ -503,6 +507,22 @@ argumentTest[
 	HoldComplete[Verbatim[Blank][Integer] | Verbatim[Pattern][_, Verbatim[Blank][Integer]]],
 	test : HoldComplete[Positive | NonNegative | Negative | NonPositive], value_, _
 ] := integerSignCondition[test, value]
+(* In a Rules reading the ambient theory can already decide some
+   integer predicates. Primality, prime powers and parity depend only on
+   the magnitude. A negative atom stores its magnitude minus one. *)
+integerDecision::usage = "integerDecision[test] gives the declaration that decides a test on an integer blank."
+
+integerDecision[PrimeQ] := HoldComplete["primeDecidable"]
+integerDecision[PrimePowerQ] := HoldComplete["primePowerDecidable"]
+integerDecision[EvenQ] := HoldComplete["evenDecidable"]
+integerDecision[OddQ] := HoldComplete["oddDecidable"]
+
+argumentTest[
+	HoldComplete[Verbatim[Blank][Integer] | Verbatim[Pattern][_, Verbatim[Blank][Integer]]],
+	HoldComplete[test : PrimeQ | PrimePowerQ | EvenQ | OddQ], value_, environment_
+] /; KeyExistsQ[environment, "Theory"] && constantDeclaredQ[environment["Theory"], integerDecision[test]] :=
+	integerBranches[value, HoldComplete[Decide[test[n]]], HoldComplete[Decide[test[n + 1]]]]
+
 argumentTest[_, test_, value_, environment_] := truthTest[applied[test, value], environment]
 
 (* Keep the integer restriction of a sequence on the test of its entries. *)
@@ -511,7 +531,7 @@ sequenceEntryTest::usage = "sequenceEntryTest[pattern, test] gives the pattern f
 sequenceEntryTest[
 	HoldComplete[(Verbatim[BlankSequence] | Verbatim[BlankNullSequence])[Integer] |
 		Verbatim[Pattern][_, (Verbatim[BlankSequence] | Verbatim[BlankNullSequence])[Integer]]],
-	HoldComplete[test : Positive | NonNegative | Negative | NonPositive]
+	HoldComplete[test : Positive | NonNegative | Negative | NonPositive | PrimeQ | PrimePowerQ | EvenQ | OddQ]
 ] := HoldComplete[PatternTest[Blank[Integer], test]]
 sequenceEntryTest[_, HoldComplete[test_]] := HoldComplete[PatternTest[Blank[], test]]
 

@@ -40,6 +40,8 @@
 	{"emptyIntersection", {EmptySet}, Intersection[set, EmptySet] -> {EmptySet}},
 	{"emptyUnion", {EmptySet}, Union[set, EmptySet] -> {Union[set]}},
 
+	{"primeCharacteristic", {DrinfeldModule}, DrinfeldModule[{1}, t, 2, 0] -> {DrinfeldModule[{1}, t, 2]}},
+	{"compositeCharacteristic", {DrinfeldModule}, DrinfeldModule[{1}, t, 6, 0] -> {}},
 	{"mapDomain", {MapDomain}, MapDomain[Mapping[f, source, target]] -> {source}},
 	{"mapCodomain", {MapCodomain}, MapCodomain[Mapping[f, source, target]] -> {target}},
 	{"differentHead", {MapDomain}, MapCodomain[Mapping[f, source, target]] -> {}},

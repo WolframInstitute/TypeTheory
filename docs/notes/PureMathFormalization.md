@@ -66,6 +66,9 @@ only. Report the rule readings independently of mathematical definitions and che
 A guard such as `n_Integer?Positive` checks the sign of the quoted integer directly, as do
 `NonNegative`, `Negative` and `NonPositive`. The same tests apply to every member of an integer
 sequence. A general `x_?Positive` can evaluate its argument and still needs an evaluator test.
+In the `"NumberTheory"` environment, `PrimeQ`, `PrimePowerQ`, `EvenQ` and `OddQ` on an integer blank
+use the corresponding decisions on natural numbers. The absolute value of a negative integer atom
+is one more than its stored index. In the prelude these tests still use the evaluator.
 A rule with both kinds of test still has `EvaluatorTests` set to true.
 
 ### Checking one-step results

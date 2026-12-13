@@ -180,6 +180,8 @@ Here zero prevents the second replacement.
 
 <!-- => {{2, 3}, f[2, 0]} -->
 
+For a rule read by [TypeTheoryFormalize]() in the `"NumberTheory"` environment, an integer blank also admits [PrimeQ](), [PrimePowerQ](), [EvenQ]() and [OddQ]() without [ExpressionEvaluate](). These tests depend only on the magnitude of the integer.
+
 ## ReplaceAll and ReplaceRepeated
 
 [ReplaceAll]() rewrites each part by the first rule that matches it, from the whole expression down, the parts of a part rewritten no further:

@@ -110,6 +110,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - The compiled meaning needs one definition and the types of its arguments: `x_Integer` and `x_Real` say their own, and others are given with the function. It gives a [Failure]() tagged `"NoTypedEntry"` otherwise, saying to give the types, or where the compiler gives no typed entry, as for [Total]() of machine reals; `"TypedResult"` for a result given that is not the one the compiler finds, `"TypedArguments"` for a number of types other than the arguments', and `"TypedSignature"` for types not written {*types*} -> *result*. Typed code with a machine real in an environment without the reals gives `"NoMachineReals"`, a type other than the machine integers, the machine reals, the Booleans and their vectors `"UnmodeledType"`, a step the model does not have yet, as a loop in a branch of an [If](), `"UnmodeledOperation"`, and `"Meaning" -> "Compiled"` in an environment without the machine integers `"NoMachineIntegers"`.
 - The option `"Meaning"` is `"Function"` for a mathematical reading (the default outside the machine environment), `"Compiled"` for the value of the compiled code, or `"Rules"` for a single rewrite of an expression. The first matching rule gives the result. A miss gives `"none"`. The rules need an environment that declares expressions and matches, such as the prelude. In `"Constructive"` the reading gives a [Failure]() tagged `"RulesEnvironment"`.
 - The name of a rewrite identifies its table. The usual name `"DownValues[symbol]"` is for calls of the symbol. A property call like `polygon[v]["Vertices"]` can match `"SubValues[polygon]"`. A symbol on its own can match `"OwnValues[symbol]"` and a surrounding call can match `"UpValues[symbol]"`.
+- For `"Meaning" -> "Rules"`, the `"NumberTheory"` environment decides [PrimeQ](), [PrimePowerQ](), [EvenQ]() and [OddQ]() on integer blanks. Each test applies to the absolute value of the integer. Without the corresponding decision the reading keeps an evaluator test.
 - On an integer blank, [Positive](), [NonNegative](), [Negative]() and [NonPositive]() test the sign in the kernel. This also applies to a sequence of integer blanks. A pattern such as `x_?Positive` can match other expressions, so it uses [ExpressionEvaluate]().
 - The rules are [MatchFirst]() of the [MatchSum]() of the matches of the rules, in the order the Wolfram Language tries them. The left side of each rule is translated from its pattern: the lengths and parts of the expression by [Length](), [Arguments]() and [MatchPart](), its heads and literals by [SameQ](), sequences by every split, an [Orderless]() head by every order, alternatives by [MatchSum](), exceptions by [MatchQ](), and conditions by [SameQ]() of their [ExpressionEvaluate]() and `True`. The right side is quoted as it is, its pattern variables the parts they match, whatever it calls: the rules give one step of evaluation. The tutorial *Patterns and Rewriting* goes through every pattern.
 - The atoms of the rules are data of the type [Atoms](), which nothing declares, so the kernel computes every test but a condition or a pattern test, which only the Wolfram Language evaluates.
@@ -2198,6 +2199,38 @@ FreeQ[signRules, ExpressionEvaluate]
 ```
 
 <!-- => True -->
+
+The number theory environment can decide primality on the integer in each position. The sign makes no difference to [PrimeQ]().
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+primeRun[n__Integer?PrimeQ] := {n};
+SetTypeTheoryEnvironment[TypeTheoryFormalize[primeRun, "Meaning" -> "Rules"]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+One composite argument prevents a match.
+
+```wl
+{
+	NormalForm[TypeTheoryTerm["DownValues[primeRun]"[Unevaluated[primeRun[2, -3, 5]]]]],
+	NormalForm[TypeTheoryTerm["DownValues[primeRun]"[Unevaluated[primeRun[2, 4]]]]]
+}
+```
+
+<!-- => {some[{2, -3, 5}], none ∶ Option[Expressions]} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 A test on a sequence applies to each of its members. Matching `{__?NumericQ}` requires at least one member and asks [ExpressionEvaluate]() to test each one.
 

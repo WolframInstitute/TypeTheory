@@ -361,3 +361,49 @@ VerificationTest[
 	True,
 	TestID -> "A-sign-test-on-an-integer-sequence-checks-every-member-and-keeps-the-minimum-length"
 ]
+
+(* The magnitude of a negative expression atom is one more than its
+   stored index. These tests decide the magnitude only on integer blanks
+   and only with the corresponding decisions in the environment. *)
+VerificationTest[
+	Block[{primeEntry, primePowerEntry, evenEntry, oddEntry, primeSequence, untypedPrime, $TypeTheoryEnvironment},
+		primeEntry[n_Integer?PrimeQ] := n;
+		primePowerEntry[n_Integer?PrimePowerQ] := n;
+		evenEntry[n_Integer?EvenQ] := n;
+		oddEntry[n_Integer?OddQ] := n;
+		primeSequence[values__Integer?PrimeQ] := {values};
+		untypedPrime[n_?PrimeQ] := n;
+		SetTypeTheoryEnvironment["NumberTheory"];
+		With[{declarations = Join[
+			TypeTheoryFormalize[primeEntry, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[primePowerEntry, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[evenEntry, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[oddEntry, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[primeSequence, "Meaning" -> "Rules"]
+		]},
+			MatchQ[declarations, {__TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
+			! FreeQ[TypeTheoryFormalize[primeEntry, "Prelude", "Meaning" -> "Rules"], ExpressionEvaluate] &&
+			! FreeQ[TypeTheoryFormalize[primeSequence, "Prelude", "Meaning" -> "Rules"], ExpressionEvaluate] &&
+			! FreeQ[TypeTheoryFormalize[untypedPrime, "Meaning" -> "Rules"], ExpressionEvaluate] &&
+			With[{read = SetTypeTheoryEnvironment[declarations]},
+				Head[read] === TypeTheoryEnvironment && With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+					And[
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[primeEntry]"[Unevaluated[primeEntry[-3]]]], TypeTheoryTerm["some"[Unevaluated[-3]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[primeEntry]"[Unevaluated[primeEntry[4]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[primePowerEntry]"[Unevaluated[primePowerEntry[-9]]]], TypeTheoryTerm["some"[Unevaluated[-9]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[primePowerEntry]"[Unevaluated[primePowerEntry[1]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[evenEntry]"[Unevaluated[evenEntry[0]]]], TypeTheoryTerm["some"[Unevaluated[0]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[evenEntry]"[Unevaluated[evenEntry[-1]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[oddEntry]"[Unevaluated[oddEntry[-1]]]], TypeTheoryTerm["some"[Unevaluated[-1]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[oddEntry]"[Unevaluated[oddEntry[-2]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[primeSequence]"[Unevaluated[primeSequence[2, -3, 5]]]], TypeTheoryTerm["some"[Unevaluated[{2, -3, 5}]]]],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[primeSequence]"[Unevaluated[primeSequence[2, 4]]]], miss],
+						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[primeSequence]"[Unevaluated[primeSequence[]]]], miss]
+					]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Prime-prime-power-and-parity-tests-on-integer-atoms-use-the-decisions-of-NumberTheory"
+]
