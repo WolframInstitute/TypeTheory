@@ -46,14 +46,22 @@ Append `--rules` to run a separate census with `"Meaning" -> "Rules"`. Use a dif
 wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath rewrites.jsonl --rules
 ```
 
-In this mode `TypeTheoryFormalize` itself checks the declarations in the kernel. A `RuleDefinition` is the
-named function `"DownValues[f]"` from an expression to an optional expression. If only property calls
-such as `SphericalPolygon[points]["Vertices"]` have rules, the function is named `"SubValues[f]"`.
-`RuleSource` identifies the table and `Rules` gives its length. With both tables present, the reading
-uses `DownValues`. The function performs one rewrite by the first matching rule. The right side is quoted. A rule can check even when its right side uses a
-function with no mathematical reading in the environment. The `EvaluatorTests` flag records whether the
-term mentions `ExpressionEvaluate`, as it can for a condition or pattern test. Report these results
-independently of mathematical definitions and of checked proofs.
+In this mode `TypeTheoryFormalize` itself checks the declarations in the kernel. A `RuleDefinition`
+maps an expression to an optional expression. For a symbol `f`, the first nonempty table in the
+following order determines the name and input of this function.
+
+| Name | Example input |
+| --- | --- |
+| `"DownValues[f]"` | `f[x]` |
+| `"SubValues[f]"` | `f[x]["Vertices"]` |
+| `"OwnValues[f]"` | `f` |
+| `"UpValues[f]"` | `g[f, x]` |
+
+`RuleSource` identifies the table and `Rules` gives its length. The function performs one rewrite
+by the first matching rule. The right side stays quoted, even when it uses a function with no
+mathematical reading in the environment. The `EvaluatorTests` flag records whether the term mentions
+`ExpressionEvaluate`, as it can for a condition or pattern test. Some upvalues control formatting
+only. Report the rule readings independently of mathematical definitions and checked proofs.
 
 ### Checking one-step results
 

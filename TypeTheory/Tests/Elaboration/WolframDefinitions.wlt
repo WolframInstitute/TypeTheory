@@ -3857,3 +3857,19 @@ VerificationTest[
 	True,
 	TestID -> "A-guarded-prime-tuple-misses-a-residue-at-each-prime-up-to-its-length"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{held, label, request, hits = 0, environment = TypeTheoryEnvironment["Prelude"]},
+			held := (++hits; 3);
+			label /: request[label, x_] := x;
+			With[{own = TypeTheoryFormalize[held, environment], up = TypeTheoryFormalize[label, environment]},
+				MatchQ[own, Failure["Unformalizable", _]] && StringContainsQ[own["Message"], "OwnValues"] &&
+				MatchQ[up, Failure["Unformalizable", _]] && StringContainsQ[up["Message"], "UpValues"] && hits === 0
+			]
+		]
+	],
+	True,
+	TestID -> "The-default-reading-points-to-the-rule-table-without-evaluating-an-own-value"
+]

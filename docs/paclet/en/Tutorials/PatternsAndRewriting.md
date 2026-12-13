@@ -292,6 +292,28 @@ NormalForm[TypeTheoryTerm["SubValues[shape]"[Unevaluated[shape[{a, b}]["Vertices
 
 <!-- => some[{a, b}] -->
 
+A rule attached to an argument can match a call with another head. For example, [UpValues]() stores the rule for the label `unitTag`.
+
+```wl
+unitTag /: attach[unitTag, x_] := quantity[x];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[unitTag, "Meaning" -> "Rules"]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Both the tag and the outer head must match.
+
+```wl
+{
+    NormalForm[TypeTheoryTerm["UpValues[unitTag]"[Unevaluated[attach[unitTag, 7]]]]],
+    NormalForm[TypeTheoryTerm["UpValues[unitTag]"[Unevaluated[detach[unitTag, 7]]]]]
+}
+```
+
+<!-- => {some[quantity[7]], none ∶ Option[Expressions]} -->
+
+A symbol with a value of its own can supply [OwnValues]() instead. For each symbol the reading uses the first nonempty table in the order [DownValues](), [SubValues](), [OwnValues](), [UpValues]().
+
 ## Possible Issues
 
 The name `"SubValues[shape]"` is now declared. A second reading in the same environment keeps the failure that explains why the declaration was rejected.

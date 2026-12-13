@@ -1401,6 +1401,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Quoted sequences | [Apply]() with [Sequence]() can supply the arguments of a call | a single rule application builds the [Apply]() expression. A sequence bound in the pattern supplies its matched arguments directly |
 | Heads and sequences in rules | the head participates in a match and a test on a sequence applies to each member | the match checks the head and length. A test such as `__?NumericQ` uses [ExpressionEvaluate]() for the members |
 | Object properties | [SubValues]() holds rules for expressions like `polygon[v]["Vertices"]` | without [DownValues](), the rules match the property's name and the head `polygon[v]` |
+| Rules of a symbol or its surrounding call | a delayed value `a := b` or a rule `a /: f[a, x_] := x` | without [DownValues]() or [SubValues](), the reading uses [OwnValues]() if present, then [UpValues]() otherwise |
 | Conditions on rules | the evaluator tests a condition after binding the names it uses | the match binds the arguments once and tests the condition with [ExpressionEvaluate](), on either side of the rule |
 | Exact products over prime divisors | the factors $1+c/p$ and $1-1/p^k$ can be rational | start with $n$ or $n^k$. For each distinct prime divisor $p$, divide by $p$ or $p^k$ before multiplying by $p+c$ or $p^k-1$ |
 | Subset sums of proper divisors | a [Fold]() keeps the sums up to $n$ as a list | bit $s$ records that $s$ is a sum. For each divisor $d$, [BitOr]() combines the old bits with a copy shifted left by $d$ places |

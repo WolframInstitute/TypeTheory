@@ -200,19 +200,20 @@ classifyRules[_, _, _] := outcome["Unexpected"]
 readSymbol::usage = "readSymbol[name, arity] reads a public name at the given arity in the base environment and records the value table used by a rewrite."
 readSymbol[name_String, arity_] := Replace[ToExpression[name, InputForm, HoldComplete], held : HoldComplete[symbol_Symbol] :>
 	With[{count = Length[DownValues[symbol]]}, Append[
-		Which[
-			rules && (count > 0 || SubValues[symbol] =!= {}), With[{source = If[count > 0, "DownValues", "SubValues"]},
-				Join[
-					classifyRules[TypeTheoryFormalize[symbol, base, "Meaning" -> "Rules"], name, source],
-					<|"RuleSource" -> source, "Rules" -> If[count > 0, count, Length[SubValues[symbol]]]|>
+		If[! rules && count > 0,
+			classifyReading[TypeTheoryFormalize[symbol, base, "Arity" -> arity], held],
+			With[{tables = <|
+				"DownValues" -> count, "SubValues" -> Length[SubValues[symbol]],
+				"OwnValues" -> Length[OwnValues[symbol]], "UpValues" -> Length[UpValues[symbol]]
+			|>}, {nonempty = Select[tables, Positive]},
+				If[rules && Length[nonempty] > 0,
+					With[{source = First[Keys[nonempty]]}, Join[
+						classifyRules[TypeTheoryFormalize[symbol, base, "Meaning" -> "Rules"], name, source],
+						<|"RuleSource" -> source, "Rules" -> tables[source]|>
+					]],
+					Join[outcome["NoDownValues"], KeyDrop[tables, "DownValues"]]
 				]
-			],
-			count === 0, Join[outcome["NoDownValues"], <|
-				"OwnValues" -> Length[OwnValues[symbol]],
-				"SubValues" -> Length[SubValues[symbol]],
-				"UpValues" -> Length[UpValues[symbol]]
-			|>],
-			True, classifyReading[TypeTheoryFormalize[symbol, base, "Arity" -> arity], held]
+			]
 		],
 		"DownValues" -> count
 	]]

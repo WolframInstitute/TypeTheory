@@ -249,3 +249,44 @@ VerificationTest[
 	{True, True, True, True, False, 0},
 	TestID -> "Quoted-Apply-preserves-the-call-and-only-pattern-sequences-are-spliced"
 ]
+
+(* A symbol's own delayed rule is quoted, including its side effect.
+   An upvalue matches the entire call, including the surrounding head. *)
+VerificationTest[
+	Block[{delayed, hits = 0, tagged, combine, other, red, mixed},
+		delayed := (++hits; red[3]);
+		tagged /: combine[tagged, x_] := red[x];
+		mixed /: combine[mixed, x_] := red[x];
+		mixed[x_] := red[x];
+		With[{
+			own = TypeTheoryFormalize[delayed, "Meaning" -> "Rules"],
+			up = TypeTheoryFormalize[tagged, "Meaning" -> "Rules"],
+			both = TypeTheoryFormalize[mixed, "Meaning" -> "Rules"]
+		},
+			MatchQ[own, {TypeTheoryDefinition["OwnValues[delayed]", _]}] &&
+			MatchQ[up, {TypeTheoryDefinition["UpValues[tagged]", _]}] &&
+			MatchQ[both, {TypeTheoryDefinition["DownValues[mixed]", _]}] &&
+			FreeQ[{own, up, both}, ExpressionEvaluate | _TypeTheoryAxiom] &&
+			With[{environment = rulesEnvironment[Join[own, up, both]]},
+				TypeTheoryProof[
+					"OwnValues[delayed]"[Unevaluated[delayed]] == "some"[Unevaluated[(++hits; red[3])]],
+					environment, {"Reflexivity"}
+				]["Goals"] === {} &&
+				TypeTheoryProof[
+					"UpValues[tagged]"[Unevaluated[combine[tagged, 2]]] == "some"[Unevaluated[red[2]]],
+					environment, {"Reflexivity"}
+				]["Goals"] === {} &&
+				TypeTheoryProof[
+					"UpValues[tagged]"[Unevaluated[other[tagged, 2]]] == Typed["none", Option[Expressions]],
+					environment, {"Reflexivity"}
+				]["Goals"] === {} &&
+				TypeTheoryProof[
+					"DownValues[mixed]"[Unevaluated[combine[mixed, 2]]] == Typed["none", Option[Expressions]],
+					environment, {"Reflexivity"}
+				]["Goals"] === {} && hits === 0
+			]
+		]
+	],
+	True,
+	TestID -> "OwnValues-and-UpValues-supply-held-rules-when-a-symbol-has-no-call-rules"
+]

@@ -4,7 +4,7 @@
 WolframRules: the rules of a Wolfram Language symbol as a term of TypeTheoryEnvironment["WolframLanguage"], what
 TypeTheoryFormalize[f, "Meaning" -> "Rules"] declares.
 
-The rules of f are its DownValues, or its SubValues when only calls of the form f[...][...] have a value.
+The rules of f are the first nonempty table from DownValues, SubValues, OwnValues and UpValues.
 The definition has type Expressions -> Option[Expressions]. It gives the right side of the first matching rule,
 or "none" where the expression stays as it is. It is
 
@@ -48,7 +48,7 @@ PackageScoped[rulesMatchFunction]
 
 
 rulesMatchFunction::usage = "rulesMatchFunction[{HoldComplete[rule], ...}] gives HoldComplete of the term of type Expressions -> Match[Expressions] whose results are those of the rules at an expression, in order, or {\"Untranslatable\", rule} for the first rule that does not translate."
-rulesDeclarations::usage = "rulesDeclarations[environment, HoldComplete[symbol]] gives the declarations of the rules of symbol: the atoms they use, then the definition of type Expressions -> Option[Expressions] named \"DownValues[symbol]\" or, for a symbol with only SubValues, \"SubValues[symbol]\"."
+rulesDeclarations::usage = "rulesDeclarations[environment, HoldComplete[symbol]] gives declarations for the rules of symbol, named by the table that supplies them."
 
 
 (* ::Section:: *)
@@ -80,10 +80,15 @@ rulesDeclarations[environment_, held : HoldComplete[symbol_Symbol]] := Which[
    shape[vertices]["Vertices"], match the whole expression down through the head at position 0. *)
 ruleTable::usage = "ruleTable[held] gives the name of the value table and its statements in matching order."
 
+(* A rewrite describes one table of a symbol, including the symbol itself
+   if its only definitions are its own values. The rules remain held. *)
 ruleTable[HoldComplete[symbol_Symbol]] := With[{statements = definitionStatements[symbol]},
-	If[statements === {} && SubValues[symbol] =!= {},
-		{"SubValues", Cases[SubValues[symbol], rule_RuleDelayed :> HoldComplete[rule]]},
-		{"DownValues", statements}
+	Which[
+		statements =!= {}, {"DownValues", statements},
+		SubValues[symbol] =!= {}, {"SubValues", Cases[SubValues[symbol], rule_RuleDelayed :> HoldComplete[rule]]},
+		OwnValues[symbol] =!= {}, {"OwnValues", Cases[OwnValues[symbol], rule_RuleDelayed :> HoldComplete[rule]]},
+		UpValues[symbol] =!= {}, {"UpValues", Cases[UpValues[symbol], rule_RuleDelayed :> HoldComplete[rule]]},
+		True, {"DownValues", {}}
 	]
 ]
 
