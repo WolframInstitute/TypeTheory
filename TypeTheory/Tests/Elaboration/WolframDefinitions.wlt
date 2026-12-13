@@ -3537,3 +3537,102 @@ VerificationTest[
 	True,
 	TestID -> "Tables-retain-the-sign-of-intermediate-differences"
 ]
+
+(* Compare signed entries by integer equality. A wildcard in MemberQ
+   is a pattern and cannot be substituted for an integer value. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{balance, occurs, point, hasInteger, environment = TypeTheoryEnvironment["NumberTheory"]},
+			balance[v : {___Integer}] := Total[v];
+			occurs[a_Integer, v : {___Integer}] := MemberQ[v, a];
+			point[a_, v_List] := If[MemberQ[v, a], 1, 0];
+			point[a_, v_Interval] := If[IntervalMemberQ[v, a], 1, 0];
+			hasInteger[v : {___Integer}] := MemberQ[v, _Integer];
+			With[{declarations = Join[
+				TypeTheoryFormalize[balance, environment], TypeTheoryFormalize[occurs, environment],
+				TypeTheoryFormalize[point, environment, "Type" -> Integers -> {Integers} -> Naturals]
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[hasInteger, environment], {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[environment, declarations]},
+					TypeTheoryProof[
+						balance[{}] == 0 && balance[{-2, 1, -3}] == -4 &&
+						occurs[-1, {2, -1, -1}] && ! occurs[1, {-1}] && ! occurs[1, {}] &&
+						point[-1, {-1, 2}] == 1 && point[0, {}] == 0 && point[0, {3, 5}] == 0,
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Total-and-MemberQ-on-integers-compute-with-an-empty-list-and-with-negative-entries"
+]
+
+(* The test of entries must accept every exact integer. Check the
+   guard in held form, even when the helper would have side effects. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{realEntry, vector, distribution, unit, positives, restrictive, calls = 0, touched, unknown,
+			environment = TypeTheoryEnvironment["NumberTheory"]},
+			realEntry[x_] := TrueQ[Head[x] =!= Complex && NumericQ[x] && Im[x] == 0];
+			vector[v_] := VectorQ[v, realEntry];
+			distribution[v_ /; vector[v]] := TrueQ[Min[v] >= 0 && Total[v] == 1];
+			distribution[___] := False;
+			unit[v_?VectorQ] := TrueQ[Total[v] == 1];
+			positives[v_] := VectorQ[v, Positive];
+			restrictive[v_?positives] := Total[v];
+			touched[v_] := (calls++; True);
+			unknown[v_?touched] := Total[v];
+			Replace[HoldComplete[Subtype[Typed[u, {Integers}] |-> Length[u] > 0]], HoldComplete[domain_] :> With[
+				{declarations = Join[
+					TypeTheoryFormalize[distribution, environment, "Type" -> domain -> TypeUniverse[0]],
+					TypeTheoryFormalize[unit, environment, "Type" -> domain -> TypeUniverse[0]]
+				]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[restrictive, environment, "Type" -> domain -> Integers], {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[unknown, environment, "Type" -> domain -> Integers], {__TypeTheoryDefinition}] &&
+				calls === 0 &&
+				With[{read = TypeTheoryEnvironment[environment, declarations]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[distribution[{}], read]]] &&
+					TypeTheoryProof[
+						distribution[{0, 1}] && ! distribution[{-1, 2}] && ! distribution[{1, 1}] && unit[{-1, 2}],
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]]
+		]
+	],
+	True,
+	TestID -> "An-explicit-vector-domain-requires-coverage-of-all-its-entries-without-calling-the-guard"
+]
+
+(* The sum of absolute values uses integer addition, including the
+   empty sum. The second clause cannot apply on the vector domain. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{size, sizeOfVector, base = TypeTheoryEnvironment["NumberTheory"]},
+			size[v : {___Integer}] := Total[Abs[v]];
+			sizeOfVector[v_?VectorQ] := Total[Abs[v]];
+			sizeOfVector[m_?MatrixQ] := Max[Total[Abs[m], {2}]];
+			With[{declarations = Join[
+				TypeTheoryFormalize[size, base],
+				TypeTheoryFormalize[sizeOfVector, base, "Type" -> Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> Integers]
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[
+						size[{}] == 0 && size[{0, 0}] == 0 && size[{-1, 2, -3}] == 6 &&
+						sizeOfVector[{-2, 2, 0}] == 4 && sizeOfVector[{-5}] - 7 == -2,
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "The-sum-of-absolute-values-uses-the-integer-meaning-on-an-integer-vector"
+]

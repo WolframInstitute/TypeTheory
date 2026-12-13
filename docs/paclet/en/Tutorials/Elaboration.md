@@ -583,6 +583,24 @@ NormalForm[TypeTheoryTerm[nonzeroEntries[{3, 0, -2}]]]
 
 <!-- => 2 -->
 
+On a list of integers, [MemberQ]() compares each entry to an integer. A pattern in the second argument would require a pattern matcher.
+
+```wl
+containsEntry[a_Integer, v : {___Integer}] := MemberQ[v, a];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[containsEntry]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The sign is part of the value. The empty list contains no entry.
+
+```wl
+TypeTheoryProof[containsEntry[-2, {1, -2}] && ! containsEntry[2, {1, -2}] && ! containsEntry[0, {}],
+    {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
+
 The sum of squared differences remembers the preceding entry. The first entry contributes nothing. This gives zero both for a singleton and for an empty list.
 
 ```wl
@@ -1364,6 +1382,8 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Integer powers | a radius can be any nonnegative number | for a natural radius $r$, the upper bound `Floor[r^2]` in a sum is $r^2$ |
 | Explicit domain | a blank such as `k_` accepts any argument | a supplied type can restrict `k` to the natural numbers before reading the body. The first clause alone suffices when it accepts the whole chosen domain without a guard |
 | Lists of integers | `{___Integer}` matches a list of zero or more integers | the argument has type `{Integers}`. The [Total]() of its [Unitize]() is a recursion on that list |
+| Vectors | [VectorQ]() can test each entry | a specified nonempty list of integers suffices when the entry test accepts every integer |
+| Integer lists | [Total]() adds the entries and [MemberQ]() tests for a value | recursion starts with zero or no match on the empty list. In the number theory environment, `Total[Abs[v]]` takes the absolute value of each entry before adding |
 | Nonempty lists | `v : {__Integer}` needs at least one integer | the domain is a [Subtype]() of integer lists with positive length. Its elements have a minimum and maximum |
 | Numeric tests | [NumericQ]() includes approximate numbers | an explicit type can restrict a numeric argument to natural numbers, integers or rationals, or a numeric list to integers |
 | Recursion on entries | [DeleteDuplicates]() keeps the first occurrence of each value and [Differences]() subtracts neighbors | count distinct entries by their last occurrences. Sum squared differences using the preceding entry. A power sum uses a positive exponent |

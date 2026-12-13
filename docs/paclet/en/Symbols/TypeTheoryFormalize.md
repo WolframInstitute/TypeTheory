@@ -45,6 +45,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A predicate that returns [True]() for the given patterns and [False]() for every other argument can have type `Expressions -> TypeUniverse[0]`. This reading requires the patterns to match by structure alone. Use [Unevaluated]() to give the predicate an expression.
 - A string pattern `s_String` has type `Strings`. A list pattern `v_List` gives a list of expressions and `v : {___Integer}` a list of integers, including the empty list. `Total[Unitize[v]]` counts its nonzero entries.
 - `v : {__Integer}` requires at least one entry. Its type is a [Subtype]() of integer lists with positive length. The reader can take [Min]() and [Max]() on this domain.
+- On a list of integers, `Total[v]` gives the integer sum, `Total[Abs[v]]` gives the sum of the absolute values in the number theory environment and `MemberQ[v, a]` tests for an integer value. A [VectorQ]() argument can be restricted to nonempty lists of integers when the test on each entry accepts all integers.
 - On a list of integers, `Length[DeleteDuplicates[v]]` counts distinct entries and `Total[Differences[v]^2]` sums squared consecutive differences. Both give zero on the empty list. `Total[v^k]` requires a positive integer exponent because a zero entry to the power zero is indeterminate.
 - [NumericQ]() accepts approximate numbers as well as exact ones. A specified type can restrict a numeric argument to natural numbers, integers or rationals. A sequence of numeric entries can be restricted to integers, keeping any nonempty condition.
 - Two definitions by structural recursion on a list, `f[{}]` and `f[{x_, rest___}]`, whose body calls `f` only on `{rest}`, are a definition by the recursor of [List](). Its result type is the type of the empty case, or the one `"Type"` gives as `{a} -> b`, and its elements are of any type where they can be.
@@ -1566,6 +1567,59 @@ NormalForm[TypeTheoryTerm[divisorTotals[0, 6]]]
 <!-- => 14 -->
 
 The chosen type restricts this definition. The original function can still take other exponents.
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+A [VectorQ]() test accepts every nonempty list of integers. This makes it possible to read a predicate on that domain even if the original function also accepts other vectors.
+
+```wl
+SetTypeTheoryEnvironment["Integers"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+unitMassQ[v_?VectorQ] := TrueQ[Min[v] >= 0 && Total[v] == 1];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[unitMassQ,
+    "Type" -> Subtype[Typed[u, {Integers}] |-> Length[u] > 0] -> TypeUniverse[0]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Both lists have total 1. Only the first has a nonnegative minimum.
+
+```wl
+TypeTheoryProof[unitMassQ[{0, 1}] && ! unitMassQ[{-1, 2}], {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
+
+In the number theory environment, take the total of the absolute values instead. The empty list has total zero.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+absoluteTotal[v : {___Integer}] := Total[Abs[v]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[absoluteTotal]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+TypeTheoryProof[absoluteTotal[{-1, 2}] == 3 && absoluteTotal[{}] == 0, {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete, 0 goals -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
