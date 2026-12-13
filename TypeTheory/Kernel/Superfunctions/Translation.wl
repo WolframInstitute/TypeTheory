@@ -43,10 +43,10 @@ corePropToWolfram::usage = "corePropToWolfram[environment, context, varMap, prop
 domainLessCore::usage = "domainLessCore[domain, a, b] gives the core proposition a < b over domain."
 domainLessEqualCore::usage = "domainLessEqualCore[domain, a, b] gives the core proposition a <= b over domain."
 domainTypeCore::usage = "domainTypeCore[domain] gives the core type of NonNegativeIntegers, Integers or Rationals."
-instanceLiteral::usage = "instanceLiteral[domain, value] gives the core literal of an integer or a list of integers in domain."
+instanceLiteral::usage = "instanceLiteral[domain, value] gives the core literal of an exact number or a list of exact numbers in domain."
 elementView::usage = "elementView[environment, context, ids, body] gives <|\"Context\", \"Body\", \"Subtypes\"|>, the statement over the variables ids as the searches of the Wolfram Language read it: each variable of a subtype {x ∶ A /; p} of type A, its element the variable itself and its guard a premise of the body; \"Subtypes\" the ids of those variables."
 elementsRestored::usage = "elementsRestored[term, ids] gives the term of an element view with each variable of ids, a variable of a subtype, as its element again."
-instanceSearch::usage = "instanceSearch[environment, coreStatement, count, timeLimit] evaluates the universal statement at up to about count small values within timeLimit seconds, over natural numbers, integers, subtypes of them or lists of natural numbers or integers, and gives <|\"Domains\", \"Counterexamples\" -> at most three value tuples, \"Checked\" -> the instances found true, \"Bound\", \"Literals\"|>, with \"MaximumLength\" for a list, \"Literals\" the function that gives the core values of a tuple, $Failed for a guard not decided. instanceSearch[environment, context, ids, body, conditions, count, timeLimit] tests the body only at values that meet the conditions."
+instanceSearch::usage = "instanceSearch[environment, coreStatement, count, timeLimit] evaluates the universal statement at up to about count small values within timeLimit seconds, over natural numbers, integers, rationals, lists of these numbers and subtypes, and gives <|\"Domains\", \"Counterexamples\" -> at most three value tuples, \"Checked\" -> the instances found true, \"Bound\", \"Literals\"|>, with \"MaximumLength\" for a list, \"Literals\" the function that gives the core values of a tuple, $Failed for a guard not decided. instanceSearch[environment, context, ids, body, conditions, count, timeLimit] tests the body only at values that meet the conditions."
 instanceTruth::usage = "instanceTruth[body, variables, values] gives the value of the Wolfram Language condition body with the variables replaced by the values and each namedCall made: True, False, or what it gives otherwise."
 instanceTuples::usage = "instanceTuples[domains, count] gives about count tuples of values of the number and list domains, the smallest first."
 namedCall::usage = "namedCall[HoldComplete[f]][arguments] stands for the call f[arguments], made once instanceTruth puts numbers in."
@@ -104,15 +104,15 @@ corePropToWolfram[environment_, context_, varMap_Association, term_] := Replace[
 		With[{wlL = coreExprToWolfram[environment, context, varMap, l], wlR = coreExprToWolfram[environment, context, varMap, r]},
 			If[wlL === $Failed || wlR === $Failed, $Failed, wlL < wlR]
 		],
-	application[application[constantReference[HoldComplete[rel : "integerLessEqual" | "integerLess" | "integerGreaterEqual" | "integerGreater" | "rationalLessEqual" | "rationalLess"], _], l_], r_] :>
+	application[application[constantReference[HoldComplete[rel : "integerLessEqual" | "integerLess" | "integerGreaterEqual" | "integerGreater" | "rationalLessEqual" | "rationalLess" | "rationalGreaterEqual" | "rationalGreater"], _], l_], r_] :>
 		With[{wlL = coreExprToWolfram[environment, context, varMap, l], wlR = coreExprToWolfram[environment, context, varMap, r]},
 			If[ wlL === $Failed || wlR === $Failed,
 				$Failed,
 				Replace[rel, {
 					"integerLessEqual" | "rationalLessEqual" :> wlL <= wlR,
 					"integerLess" | "rationalLess" :> wlL < wlR,
-					"integerGreaterEqual" :> wlL >= wlR,
-					"integerGreater" :> wlL > wlR
+					"integerGreaterEqual" | "rationalGreaterEqual" :> wlL >= wlR,
+					"integerGreater" | "rationalGreater" :> wlL > wlR
 				}]
 			]
 		],
@@ -155,7 +155,7 @@ coreExprToWolfram[environment_, context_, varMap_Association, term_] := Replace[
 				Replace[op, {Plus :> wlL + wlR, Times :> wlL * wlR, Power :> wlL ^ wlR, Subtract :> Max[wlL - wlR, 0]}]
 			]
 		],
-	application[application[constantReference[HoldComplete[op : "integerAddition" | "integerMultiplication" | "integerSubtraction" | "integerPower" | "rationalAddition" | "rationalMultiplication" | "rationalSubtraction" | "rationalDivision"], _], l_], r_] :>
+	application[application[constantReference[HoldComplete[op : "integerAddition" | "integerMultiplication" | "integerSubtraction" | "integerPower" | "rationalAddition" | "rationalMultiplication" | "rationalSubtraction" | "rationalDivision" | "rationalPower"], _], l_], r_] :>
 		With[{wlL = coreExprToWolfram[environment, context, varMap, l], wlR = coreExprToWolfram[environment, context, varMap, r]},
 			If[ wlL === $Failed || wlR === $Failed,
 				$Failed,
@@ -163,8 +163,8 @@ coreExprToWolfram[environment_, context_, varMap_Association, term_] := Replace[
 					"integerAddition" | "rationalAddition" :> wlL + wlR,
 					"integerMultiplication" | "rationalMultiplication" :> wlL * wlR,
 					"integerSubtraction" | "rationalSubtraction" :> wlL - wlR,
-					"integerPower" :> wlL ^ wlR,
-					"rationalDivision" :> wlL / wlR
+					"integerPower" | "rationalPower" :> wlL ^ wlR,
+					"rationalDivision" :> If[TrueQ[$namedCalls], rationalQuotientOf[wlL, wlR], wlL / wlR]
 				}]
 			]
 		],
@@ -172,6 +172,13 @@ coreExprToWolfram[environment_, context_, varMap_Association, term_] := Replace[
 		With[{w = coreExprToWolfram[environment, context, varMap, a]}, If[w === $Failed, $Failed, -w]],
 	application[constantReference[HoldComplete["integerOfNatural" | "rationalOfInteger"], _], a_] :>
 		coreExprToWolfram[environment, context, varMap, a],
+	application[constantReference[HoldComplete["rationalInverse"], _], a_] /; TrueQ[$namedCalls] :>
+		With[{w = coreExprToWolfram[environment, context, varMap, a]}, If[w === $Failed, $Failed, rationalQuotientOf[1, w]]],
+	application[constantReference[HoldComplete["rationalOfPair"], _], pair_] :> Replace[applicationSpine[pair], {
+		{constantReference[HoldComplete["pair"], _], {_, _, numerator_, naturalLiteral[offset_Integer?NonNegative]}} :>
+			Replace[coreExprToWolfram[environment, context, varMap, numerator], {n_Integer :> n / (offset + 1), _ -> $Failed}],
+		_ -> $Failed
+	}],
 	(* the remainder, the quotient and the modular power, of natural numbers or integers, as the libraries define them
 	   at a divisor 0: Mod[n, 0] is n, Quotient[n, 0] is 0 *)
 	application[application[constantReference[HoldComplete[op : Mod | Quotient | "integerMod" | "integerQuotient"], _], l_], r_] :>
@@ -193,6 +200,10 @@ coreExprToWolfram[environment_, context_, varMap_Association, term_] := Replace[
 (* the libraries' remainder, quotient and modular power, which differ from the Wolfram Language's at a divisor 0 only:
    Mod and the others where the divisor is a number other than 0, and inert where it is a variable, so that an instance
    search's divisor 0, put in after the translation, still gets the libraries' value *)
+rationalQuotientOf::usage = "rationalQuotientOf[n, d] gives n divided by d, with value zero at a zero divisor, after both arguments have received values."
+
+rationalQuotientOf[n : _Integer | _Rational, d : _Integer | _Rational] := If[d === 0, 0, n / d]
+
 remainderOf[n_, 0] := n
 remainderOf[n_, m_Integer] := Mod[n, m]
 
@@ -215,7 +226,8 @@ $evaluatedByName = HoldComplete /@ Unevaluated[{
 	PrimeNu, PrimeOmega, MoebiusMu, JacobiSymbol, KroneckerSymbol, CatalanNumber, Factorial2, Prime, NextPrime,
 	PartitionsP, PartitionsQ, PrimePowerQ, CompositeQ, BitLength, BitAnd, BitOr, BitXor, BitFlip, IntegerDigits,
 	IntegerLength, DigitSum, PerfectNumberQ, Subfactorial, StirlingS1, StirlingS2, BellB, CarmichaelLambda,
-	Divisors, DivisorSigma, IntegerExponent, FactorInteger, QuotientRemainder, LiouvilleLambda
+	Divisors, DivisorSigma, IntegerExponent, FactorInteger, QuotientRemainder, LiouvilleLambda,
+	Floor, Ceiling, Round, IntegerPart, FractionalPart, Numerator, Denominator, NumeratorDenominator, ContinuedFraction
 }]
 
 evaluatedByNameQ[HoldComplete[symbol_Symbol]] := MemberQ[$evaluatedByName, HoldComplete[symbol]] ||
@@ -424,7 +436,7 @@ guardedConclusion[statement_, guards_List] := {statement, guards}
    and evaluate the body, each constant named by a
    function of the language called by that name (instanceTruth). The instances it finds false are counterexamples to
    try in the kernel, at most three. Only instances satisfying the premises count as evidence. A binder of a subtype {x ∶ A /; p} of
-   the natural numbers or the integers takes the numbers of A where p holds, its element in the body being the number;
+   a number type takes the numbers of A where p holds, its element in the body being the number;
    "Literals" gives the core values of a tuple, a subtype's element with the proof of its guard by computation. The
    search ends at the time limit, at the third counterexample, or at the third instance in a row that takes longer than
    an instance may. "Bound" is the greatest absolute value of a number tried, including list entries, and
@@ -441,7 +453,7 @@ instanceSearch[environment_, variableContext_Association, ids_List, statement_, 
 	context = Association[KeyValueMap[Function[{id, entry}, id -> If[KeyExistsQ[subtypes, id], Append[entry, "Type" -> subtypes[id]["Base"]], entry]], variableContext]];
 	domains = Map[Function[id, instanceDomain[environment, context, context[id]["Type"]]], ids];
 	variables = Table[Subscript[\[FormalX], k], {k, Length[ids]}];
-	{body, guards} = If[ ids === {} || ! AllTrue[domains, MatchQ[NonNegativeIntegers | Integers | {NonNegativeIntegers | Integers}]],
+	{body, guards} = If[ ids === {} || ! AllTrue[domains, MatchQ[NonNegativeIntegers | Integers | Rationals | {NonNegativeIntegers | Integers | Rationals}]],
 		{$Failed, {}},
 		Block[{$namedCalls = True}, With[{variableMap = AssociationThread[ids, variables]},
 			{
@@ -629,18 +641,34 @@ sparseInstances[domains_List, count_Integer] := With[
 	Map[Function[parts, ReplacePart[first, parts]], Subsets[changes, All, count]]
 ]
 
+(* The positive Calkin-Wilf sequence contains each positive rational once.
+   Include both signs and zero. Small fractions occur from the start. *)
+instanceNumbers::usage = "instanceNumbers[domain, size] gives small exact values in the number domain."
+
+instanceNumbers[NonNegativeIntegers, size_Integer] := Range[0, size - 1]
+instanceNumbers[Integers, size_Integer] := Take[Prepend[Riffle[Range[size], -Range[size]], 0], size]
+instanceNumbers[Rationals, size_Integer] := With[
+	{positive = NestList[Function[x, 1 / (2 Floor[x] + 1 - x)], 1, Max[0, Quotient[size, 2] - 1]]},
+	Take[Prepend[Riffle[positive, -positive], 0], size]
+]
+
+instanceMagnitude::usage = "instanceMagnitude[value] orders a fraction by the larger of its absolute numerator and denominator."
+
+instanceMagnitude[value_Integer] := Abs[value]
+instanceMagnitude[value_Rational] := Max[Abs[Numerator[value]], Denominator[value]]
+
 (* In the complete product, use at most size values per variable. *)
 instanceProduct::usage = "instanceProduct[domains, size] gives the product of the samples of each domain, smallest tuples first."
 
 instanceProduct[domains_List, size_Integer] := SortBy[
-	Tuples[Map[Function[domain, Take[If[domain === Integers, Prepend[Riffle[Range[size], -Range[size]], 0], Range[0, size]], UpTo[size]]], domains]],
-	{Max[Abs[#]] &, Total[Abs[#]] &, Count[#, _?Negative] &}
+	Tuples[Map[Function[domain, instanceNumbers[domain, size]], domains]],
+	Function[tuple, With[{sizes = Map[instanceMagnitude, tuple]}, {Max[sizes], Total[sizes], Count[tuple, _?Negative]}]]
 ]
 
 (* A single list binder. Try short lists first, including the empty list and negative integer
    entries. The fixed length limit keeps the number of tuples independent of large input bounds. *)
-instanceTuples[{{domain : NonNegativeIntegers | Integers}}, count_Integer?Positive] := With[
-	{alphabet = If[domain === Integers, {0, 1, -1, 2, -2}, {0, 1, 2, 3}]},
+instanceTuples[{{domain : NonNegativeIntegers | Integers | Rationals}}, count_Integer?Positive] := With[
+	{alphabet = instanceNumbers[domain, If[domain === NonNegativeIntegers, 4, If[domain === Rationals, 7, 5]]]},
 	Map[List, Take[Catenate[Table[Tuples[alphabet, size], {size, 0, 4}]], UpTo[count]]]
 ]
 
@@ -648,14 +676,22 @@ instanceTuples[{{domain : NonNegativeIntegers | Integers}}, count_Integer?Positi
 instanceProduct[domains_List, size_Integer] /; AnyTrue[domains, ListQ] := SortBy[
 	Tuples[Map[Function[domain, Map[First, instanceTuples[{domain}, size]]], domains]],
 	Function[tuple, With[{entries = Flatten[tuple], lengths = Cases[tuple, list_List :> Length[list]]},
-		{Max[0, Abs[entries], lengths], Total[Abs[entries]] + Total[lengths], Count[entries, _?Negative]}
+		With[{sizes = Map[instanceMagnitude, entries]},
+			{Max[0, sizes, lengths], Total[sizes] + Total[lengths], Count[entries, _?Negative]}
+		]
 	]]
 ]
 
 (* the core literal of a value in its domain *)
 instanceLiteral[NonNegativeIntegers, value_Integer] := naturalLiteral[value]
 instanceLiteral[Integers, value_Integer] := coreIntegerLiteral[value]
-instanceLiteral[{domain : NonNegativeIntegers | Integers}, values_List] := With[{type = domainTypeCore[domain]},
+instanceLiteral[Rationals, value_Integer] := Construct[application, coreConstant[HoldComplete["rationalOfInteger"]], coreIntegerLiteral[value]]
+instanceLiteral[Rationals, value_Rational] := Construct[application, coreConstant[HoldComplete["rationalOfPair"]],
+	makeApplication[coreConstant[HoldComplete["pair"], {0, 0}], {
+		coreIntegers[], coreNaturals[], coreIntegerLiteral[Numerator[value]], naturalLiteral[Denominator[value] - 1]
+	}]
+]
+instanceLiteral[{domain : NonNegativeIntegers | Integers | Rationals}, values_List] := With[{type = domainTypeCore[domain]},
 	Fold[
 		Function[{tail, value}, makeApplication[coreConstant[HoldComplete["Prepend"], {0}], {type, instanceLiteral[domain, value], tail}]],
 		Construct[application, coreConstant[HoldComplete["{}"], {0}], type],

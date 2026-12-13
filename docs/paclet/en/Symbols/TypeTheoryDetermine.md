@@ -26,9 +26,9 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
 - `"ComputationallyDecidable"` is [True]() when instance search finds a [Decidable]() instance for the whole *proposition* in the environment. A proof or counterexample can also be found when this field is [False]().
 - `"Axioms"` gives [TypeTheoryAxiomClosure]() of a proof or refutation. `"Constructive"` is [True]() if its axioms include none of choice, propositional extensionality, quotient soundness, excluded middle or function extensionality. A constructive proof may use other axioms. Both entries are [None]() when there is no proof or its closure is unavailable.
 - When `"Status"` is `"Undetermined"` in an environment without classical axioms (such as `"Constructive"`), `"Details"` reports `"ClassicallyProvable"` and `"RequiredAxioms"` if the proposition is provable in the prelude.
-- A universal proposition over natural numbers and integers is searched at small instances, the smallest first, each evaluated by the Wolfram Language: a constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, where *k* counts instances satisfying all the premises and the conclusion, and *b* is the greatest absolute value tested on such an instance. A false premise gives no evidence. If an instance tests false and its refutation cannot be checked, the search omits the evidence. Finite checks do not prove the proposition.
+- For a universal proposition over natural numbers, integers or rationals, the search tries small instances. The Wolfram Language evaluates each one. A constant named by a function of the language, as [PrimeQ]() or a function whose definitions [TypeTheoryFormalize]() read, is computed by that function, and any other by its definition. An instance found false is decided again by the kernel, the premises of an implication true and its conclusion false, and the refutation has `"Method" -> "InstanceSearch"`. Where none is found, an `"Undetermined"` result's `"Details"` has `"Evidence" -> <|"Checked" -> k, "Bound" -> b|>`, where *k* counts instances satisfying all the premises and the conclusion, and *b* is the greatest absolute value tested on such an instance. A false premise gives no evidence. If an instance tests false and its refutation cannot be checked, the search omits the evidence. Finite checks do not prove the proposition.
 - For [Exists](), instance search can supply witnesses. A candidate is substituted into the original proposition, and both its conditions and the proof of the proposition are checked. If the proof succeeds, `"Witness"` gives the values by variable name. A failed search leaves the question open to the other methods.
-- Instance search can combine variables over the natural numbers, the integers and lists of either. It tries lists of up to four entries, starting with the empty list. If even two choices per variable would exceed the sample count, the search starts with zeros and empty lists and varies as few entries of the tuple as possible. When the evidence includes lists, `"MaximumLength"` gives the longest list checked and `"Bound"` gives the largest absolute value among the numbers and the list entries.
+- Instance search can combine variables over natural numbers, integers, rationals and lists of these. It tries exact fractions of either sign and orders them by the larger of the denominator and the absolute value of the numerator. It tries lists of up to four entries, starting with the empty list. If even two choices per variable would exceed the sample count, the search starts with zeros and empty lists and varies as few entries of the tuple as possible. When the evidence includes lists, `"MaximumLength"` gives the longest list checked and `"Bound"` gives the largest absolute value among the numbers and the list entries.
 - For [IntegerDigits](), [IntegerLength](), [IntegerExponent]() and [DigitSum](), the search samples only bases of at least 2. It skips zero where [Divisors](), [DivisorSigma]() or [IntegerExponent]() has no finite list or integer value, and skips a zero divisor in [QuotientRemainder](). A skipped input contributes no evidence.
 - Where the tactics alone do not prove *proposition*, the theorems of the environment serve as hypotheses: their instances at the subterms of *proposition*, such as `"divisionIdentity"` at each <code>[Mod]()[*n*, *s*]</code> of `"NumberTheory"`, and at its conclusion, such as `"remainderUnique"`, a variable the conclusion leaves, the quotient $q$ of $n = s q + r$, solved by algebra. They serve in the steps of an induction too. Their premises are proved by arithmetic, a closed premise such as <code>[PrimeQ]()[7]</code> also by computation, and the proof is checked by the kernel like any other.
 - An equation of a type that is not a number type, which the instances at its subterms do not prove, is given to a first-order prover, as [TypeTheoryFindProof]() gives it, in a quarter of the time left, in an environment of at most 5000 constants: with the equations of the hypotheses and those of the environment's theorems that share its rarest constants, the prover completes equations that rewrite both ways, as associativity and commutativity, and finds instances at terms the equation does not show. Its proof is replayed step by step and checked by the kernel. The equations of the natural numbers, the integers and the rationals are left to the arithmetic tactics and the theorems' instances.
@@ -510,6 +510,28 @@ TypeTheoryDetermine[ForAll[{Typed[n, Naturals]}, n >= 3 \[Implies] ! PrimeQ[sele
 ```
 
 <!-- => <|"Status" -> "Refuted", ..., "Proof" -> Proof complete, "Counterexample" -> <|"n" -> 3|>, ...|> -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+### A Rational Counterexample
+
+The inequality $x^2 \ge x$ holds for every integer. Find a rational number for which it fails.
+
+```wl
+SetTypeTheoryEnvironment["Rationals"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+KeyTake[TypeTheoryDetermine[ForAll[{Typed[x, Rationals]}, x^2 >= x]], {"Status", "Counterexample"}]
+```
+
+<!-- => <|"Status" -> "Refuted", "Counterexample" -> <|"x" -> 1/2|>|> -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

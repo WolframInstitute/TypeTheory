@@ -544,7 +544,7 @@ extractCounterexampleFromProof[environment_, universalCore_, proof_TypeTheoryPro
 				binderNames = universalBinderNames[environment, <||>, universalCore];
 				pairs = MapThread[
 					Function[{name, arg}, With[{value = instanceValueFromCore[arg]},
-						If[MatchQ[value, _Integer | True | False | {___Integer}], name -> value, Nothing]
+						If[MatchQ[value, _Integer | _Rational | True | False | {(_Integer | _Rational) ...}], name -> value, Nothing]
 					]],
 					{Take[binderNames, Min[Length[binderNames], Length[arguments]]], Take[arguments, Min[Length[binderNames], Length[arguments]]]}
 				];
@@ -559,10 +559,18 @@ instanceValueFromCore::usage = "instanceValueFromCore[term] reads a witness or c
 
 instanceValueFromCore[argument_] := Replace[applicationSpine[argument], {
 	{constantReference[HoldComplete["subtype"], _], {_, _, element_, _}} :> instanceValueFromCore[element],
+	{constantReference[HoldComplete["rationalOfInteger"], _], {integer_}} :> coreLiteralToValue[integer],
+	{constantReference[HoldComplete["rationalOfPair"], _], {pair_}} :> Replace[applicationSpine[pair], {
+		{constantReference[HoldComplete["pair"], _], {_, _, numerator_, offset_}} :> Replace[
+			{coreLiteralToValue[numerator], coreLiteralToValue[offset]},
+			{{n_Integer, k_Integer?NonNegative} :> n / (k + 1), _ -> None}
+		],
+		_ -> None
+	}],
 	{constantReference[HoldComplete["{}"], _], {_}} :> {},
 	{constantReference[HoldComplete["Prepend"], _], {_, first_, tail_}} :> Replace[
-		{coreLiteralToValue[first], instanceValueFromCore[tail]},
-		{{value_Integer, rest : {___Integer}} :> Prepend[rest, value], _ -> None}
+		{instanceValueFromCore[first], instanceValueFromCore[tail]},
+		{{value : _Integer | _Rational, rest : {(_Integer | _Rational) ...}} :> Prepend[rest, value], _ -> None}
 	],
 	_ :> coreLiteralToValue[argument]
 }]

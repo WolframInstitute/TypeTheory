@@ -189,3 +189,33 @@ VerificationTest[
 	{{None, None}, {"Undetermined", None, None}},
 	TestID -> "Incomplete-proofs-and-unsuccessful-searches-claim-no-axiom-summary"
 ]
+
+(* Exact fractions and their signs must survive the round trip from
+   a sample through the proof term. Both signed solutions are unique. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["NumberTheory"]},
+		{
+			witness = TypeTheoryProofReport[
+				Exists[{Typed[x, Rationals]}, 2 x == -1],
+				environment, TimeConstraint -> 30, ProgressReporting -> False
+			],
+			counter = TypeTheoryProofReport[
+				ForAll[{Typed[x, Rationals]}, 2 x != 1],
+				environment, TimeConstraint -> 30, ProgressReporting -> False
+			]
+		},
+		{positive = witness["Proof"], negative = counter["Proof"]},
+		{
+			witness["Status"], witness["Witness"], counter["Status"], counter["Counterexample"],
+			Head[TypeTheoryEnvironment[environment, {
+				TypeTheoryTheorem["negativeHalf", Exists[{Typed[x, Rationals]}, 2 x == -1], positive],
+				TypeTheoryTheorem["positiveHalf", ! ForAll[{Typed[x, Rationals]}, 2 x != 1], negative]
+			}]] === TypeTheoryEnvironment,
+			FailureQ[TypeTheoryEnvironment[environment, {
+				TypeTheoryTheorem["oppositeSign", Exists[{Typed[x, Rationals]}, 2 x == 1], positive]
+			}]]
+		}
+	],
+	{"Proved", <|"x" -> -1/2|>, "Refuted", <|"x" -> 1/2|>, True, True},
+	TestID -> "Rational-witnesses-and-counterexamples-preserve-the-numerators-and-denominators"
+]

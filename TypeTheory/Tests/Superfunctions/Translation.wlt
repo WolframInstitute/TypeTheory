@@ -276,3 +276,55 @@ VerificationTest[
 	{{{}, 13, 1}, {{}, 9, 1, 1}, {1, 0}},
 	TestID -> "Many-binders-do-not-expand-the-product-beyond-the-instance-budget"
 ]
+
+(* A fraction is tried only at a rational binder or as a rational list
+   entry. The bound is an absolute value, including the fractional part. *)
+VerificationTest[
+	With[{
+		halves = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[x, Rationals]}, 2 x != 1], congruences
+		],
+		integers = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[x, Integers]}, 2 x != 1], congruences
+		],
+		proper = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[x, Rationals]}, Implies[0 < x && x < 1, Denominator[x] > 1]], congruences
+		],
+		lists = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[x, {Rationals}]}, Length[x] <= 1], congruences
+		]
+	},
+		With[{sample = WolframInstitute`TypeTheory`PackageScope`instanceSearch},
+			{
+				sample[congruences, halves["CoreStatement"], 7, 5]["Counterexamples"],
+				Lookup[sample[congruences, integers["CoreStatement"], 7, 5], {"Counterexamples", "Checked"}],
+				Lookup[sample[congruences, proper["CoreStatement"], 7, 5], {"Counterexamples", "Checked", "Bound"}],
+				Lookup[sample[congruences, lists["CoreStatement"], 9, 5], {"Counterexamples", "Checked", "MaximumLength"}]
+			}
+		]
+	],
+	{{{1/2}}, {{}, 7}, {{}, 1, 1/2}, {{{{0, 0}}}, 8, 1}},
+	TestID -> "Small-fractions-are-kept-exact-and-domain-tests-precede-the-evidence-count"
+]
+
+(* The library defines the inverse of zero as zero. Sampling x/x before
+   replacing x by a number would reduce that expression to one. *)
+VerificationTest[
+	With[{
+		division = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[x, Rationals]}, x/x == 1], congruences
+		],
+		halves = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[x, Rationals]}, x^2 >= x], congruences
+		]
+	},
+		With[{sample = WolframInstitute`TypeTheory`PackageScope`instanceSearch},
+			{
+				sample[congruences, division["CoreStatement"], 7, 5]["Counterexamples"],
+				sample[congruences, halves["CoreStatement"], 7, 5]["Counterexamples"]
+			}
+		]
+	],
+	{{{0}}, {{1/2}}},
+	TestID -> "Rational-division-at-zero-and-squares-between-zero-and-one-are-tested-at-the-given-fractions"
+]

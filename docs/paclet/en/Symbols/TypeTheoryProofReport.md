@@ -103,6 +103,28 @@ With[{values = linearReport["Witness"]}, 30 values["x"] + 42 values["y"] + 20 ==
 
 <!-- => True -->
 
+### Rational Witnesses
+
+An integer cannot solve $2x=-1$. Search the rationals for a solution.
+
+```wl
+SetTypeTheoryEnvironment["Rationals"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+```wl
+KeyTake[TypeTheoryProofReport[Exists[{Typed[x, Rationals]}, 2 x == -1]], {"Status", "Witness"}]
+```
+
+<!-- => <|"Status" -> "Proved", "Witness" -> <|"x" -> -1/2|>|> -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
 ### A Witness from a Search
 
 Find a negative integer divisible by 2 exactly once. Use the number theory environment and give the search 30 seconds.
