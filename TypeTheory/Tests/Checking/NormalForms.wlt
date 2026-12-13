@@ -92,11 +92,15 @@ VerificationTest[
 	TestID -> "A-defined-function-on-a-literal-still-computes-to-its-value"
 ]
 
-(* every normal form the files that compute them compute *)
+(* every normal form the files that compute them compute; a test of those files that fails under the check is named with
+   its file *)
 VerificationTest[
 	Replace[
 		withNormalFormCheck[
-			Function[file, TestReport[FileNameJoin[{Directory[], "TypeTheory", "Tests", file}]]["TestsFailedCount"]] /@ {
+			Function[file, Cases[
+				Values[TestReport[FileNameJoin[{Directory[], "TypeTheory", "Tests", file}]]["TestResults"]],
+				result_ /; result["Outcome"] =!= "Success" :> {file, result["TestID"], result["Outcome"]}
+			]] /@ {
 				"Checking/Cubical.wlt",
 				"Checking/InductiveTypes.wlt",
 				"Checking/Declarations.wlt",
@@ -118,9 +122,9 @@ VerificationTest[
 				"Terms/SurfaceSyntax.wlt"
 			}
 		],
-		{failed_, redexes_} :> {Total[failed], Length[redexes]}
+		{failed_, redexes_} :> {Catenate[failed], Length[redexes]}
 	],
-	{0, 0},
+	{{}, 0},
 	TestID -> "No-normal-form-the-suite-computes-holds-a-redex",
 	TimeConstraint -> 900
 ]
