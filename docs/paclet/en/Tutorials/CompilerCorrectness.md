@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/CompilerCorrectness
 Keywords: [compiler, compiler correctness, stack machine, de Bruijn indices, strict positivity, inductive type, induction, NormalForm, TypeTheoryProof]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ProgramsAndProofs, RulesAndComputation, ThePrelude]
+RelatedTutorials: [ProgramsAndProofs, RulesAndComputation, Paradoxes, ThePrelude]
 ---
 
 A compiler translates expressions into instructions for a stack machine, and a proof of compiler correctness shows that running the compiled code always produces the same value as evaluating the expression directly. In this tutorial we build a language of arithmetic expressions with local definitions, a stack machine, a compiler between them, and a kernel-checked correctness proof by structural induction. Because inductive types in this kernel must be strictly positive, local variables are encoded by de Bruijn indices rather than by functions of expressions.
@@ -30,15 +30,15 @@ SetTypeTheoryEnvironment[{
 
 <!-- => TypeTheoryEnvironment summary box: 285 constants -->
 
-To evaluate an expression, we carry a list of values for the enclosing local bindings, innermost first. `SlotValue` looks up entry $i$ in a list of natural numbers (returning $0$ past the end), and `EvaluateExpression` recurses on the expression, prepending the bound value onto the list when entering `LocalBinding`:
+To evaluate an expression, we carry a list of values for the enclosing local bindings, innermost first. `SlotValue` looks up entry $i$ in a list of natural numbers (returning $0$ past the end), and `EvaluateExpression` recurses on the expression, prepending the bound value onto the list when entering `LocalBinding`. In the motive `TypeSpecifier[{{Naturals}} -> Naturals]`, the outer braces list the arguments and `{Naturals}` is the type of lists of natural numbers, so the motive is the type of functions from lists of natural numbers to natural numbers. Each case of [InductiveRecursor]() takes the constructor's fields followed by the results of the recursion on its recursive fields:
 
 ```wl
 SetTypeTheoryEnvironment[{
 	TypeTheoryDefinition[SlotValue, {Typed[index, Naturals], Typed[values, {Naturals}]} |->
 		InductiveRecursor[Naturals][
 			TypeSpecifier[{{Naturals}} -> Naturals] &,
-			list |-> InductiveRecursor[List][Naturals &, 0, {head, tail, previous} |-> head, list],
-			{k, lookupTail} |-> list |-> InductiveRecursor[List][Naturals &, 0, {head, tail, previous} |-> lookupTail[tail], list],
+			list |-> InductiveRecursor[List][Naturals &, 0, {head, tail, unused} |-> head, list],
+			{k, lookupTail} |-> list |-> InductiveRecursor[List][Naturals &, 0, {head, tail, unused} |-> lookupTail[tail], list],
 			index
 		][values]
 	],
@@ -47,9 +47,9 @@ SetTypeTheoryEnvironment[{
 			TypeSpecifier[{{Naturals}} -> Naturals] &,
 			n |-> list |-> n,
 			index |-> list |-> SlotValue[index, list],
-			{left, right, evalLeft, evalRight} |-> list |-> evalLeft[list] + evalRight[list],
-			{left, right, evalLeft, evalRight} |-> list |-> evalLeft[list] * evalRight[list],
-			{bound, body, evalBound, evalBody} |-> list |-> evalBody[Prepend[evalBound[list]][list]],
+			{left, right, leftValue, rightValue} |-> list |-> leftValue[list] + rightValue[list],
+			{left, right, leftValue, rightValue} |-> list |-> leftValue[list] * rightValue[list],
+			{bound, body, boundValue, bodyValue} |-> list |-> bodyValue[Prepend[boundValue[list]][list]],
 			expression
 		][values]
 	]
@@ -105,12 +105,12 @@ SetTypeTheoryEnvironment[{
 			TypeSpecifier[{{Naturals}} -> {Naturals}] &,
 			n |-> s |-> Prepend[n][s],
 			index |-> s |-> Prepend[SlotValue[index, s]][s],
-			s |-> InductiveRecursor[List][{Naturals} &, {}, {right, afterRight, r1} |->
-				InductiveRecursor[List][{Naturals} &, Prepend[right][{}], {left, rest, r2} |-> Prepend[left + right][rest], afterRight], s],
-			s |-> InductiveRecursor[List][{Naturals} &, {}, {right, afterRight, r1} |->
-				InductiveRecursor[List][{Naturals} &, Prepend[right][{}], {left, rest, r2} |-> Prepend[left * right][rest], afterRight], s],
-			s |-> InductiveRecursor[List][{Naturals} &, {}, {top, afterTop, r1} |->
-				InductiveRecursor[List][{Naturals} &, Prepend[top][{}], {discarded, rest, r2} |-> Prepend[top][rest], afterTop], s],
+			s |-> InductiveRecursor[List][{Naturals} &, {}, {right, afterRight, unused} |->
+				InductiveRecursor[List][{Naturals} &, Prepend[right][{}], {left, rest, innerUnused} |-> Prepend[left + right][rest], afterRight], s],
+			s |-> InductiveRecursor[List][{Naturals} &, {}, {right, afterRight, unused} |->
+				InductiveRecursor[List][{Naturals} &, Prepend[right][{}], {left, rest, innerUnused} |-> Prepend[left * right][rest], afterRight], s],
+			s |-> InductiveRecursor[List][{Naturals} &, {}, {top, afterTop, unused} |->
+				InductiveRecursor[List][{Naturals} &, Prepend[top][{}], {discarded, rest, innerUnused} |-> Prepend[top][rest], afterTop], s],
 			instruction
 		][stack]
 	],
@@ -138,7 +138,7 @@ Because intermediate operands and local bindings share the same stack, a variabl
 ```wl
 SetTypeTheoryEnvironment[{
 	TypeTheoryDefinition[ShiftSlotMap, {Typed[slotMap, TypeSpecifier[{Naturals} -> Naturals]], Typed[index, Naturals]} |->
-		InductiveRecursor[Naturals][Naturals &, 0, {previous, r} |-> slotMap[previous] + 1, index]
+		InductiveRecursor[Naturals][Naturals &, 0, {previous, unused} |-> slotMap[previous] + 1, index]
 	],
 	TypeTheoryDefinition[CompileExpressionAt, {Typed[expression, ArithmeticExpression], Typed[slotMap, TypeSpecifier[{Naturals} -> Naturals]]} |->
 		InductiveRecursor[ArithmeticExpression][
@@ -191,7 +191,7 @@ To prove correctness for every expression, generalize over the slot map $f$, the
 The proof goes by induction on `expression`, using `"joinAssociativity"` from the prelude to regroup instruction lists and induction on the index in the `LocalBinding` case to verify the shifted slot map:
 
 ```wl
-CompileWithSlotMapCorrectProof = TypeTheoryProof[
+compileWithSlotMapProof = TypeTheoryProof[
 	ForAll[
 		{
 			Typed[expression, ArithmeticExpression],
@@ -210,42 +210,42 @@ CompileWithSlotMapCorrectProof = TypeTheoryProof[
 		"Introduce"[n, slotMap, values, stack, rest, agree], "Reflexivity",
 		"Introduce"[i, slotMap, values, stack, rest, agree],
 			"Exact"["equalityCongruence"[v |-> RunProgram[rest, Prepend[v][stack]], agree[i]]],
-		"Introduce"[left, right, ihLeft, ihRight, slotMap, values, stack, rest, agree],
+		"Introduce"[left, right, leftHypothesis, rightHypothesis, slotMap, values, stack, rest, agree],
 			"Change"[
 				RunProgram[Join[Join[CompileExpressionAt[left, slotMap], Join[CompileExpressionAt[right, i |-> slotMap[i] + 1], Prepend[AddTop][{}]]], rest], stack] ==
 				RunProgram[rest, Prepend[EvaluateExpression[left, values] + EvaluateExpression[right, values]][stack]]
 			],
 			"Rewrite"["joinAssociativity"],
 			"Rewrite"["joinAssociativity"],
-			"Rewrite"[ihLeft[slotMap, values, stack, Join[CompileExpressionAt[right, i |-> slotMap[i] + 1], Join[Prepend[AddTop][{}], rest]], agree]],
-			"Rewrite"[ihRight[i |-> slotMap[i] + 1, values, Prepend[EvaluateExpression[left, values]][stack], Join[Prepend[AddTop][{}], rest], agree]],
+			"Rewrite"[leftHypothesis[slotMap, values, stack, Join[CompileExpressionAt[right, i |-> slotMap[i] + 1], Join[Prepend[AddTop][{}], rest]], agree]],
+			"Rewrite"[rightHypothesis[i |-> slotMap[i] + 1, values, Prepend[EvaluateExpression[left, values]][stack], Join[Prepend[AddTop][{}], rest], agree]],
 			"Reflexivity",
-		"Introduce"[left, right, ihLeft, ihRight, slotMap, values, stack, rest, agree],
+		"Introduce"[left, right, leftHypothesis, rightHypothesis, slotMap, values, stack, rest, agree],
 			"Change"[
 				RunProgram[Join[Join[CompileExpressionAt[left, slotMap], Join[CompileExpressionAt[right, i |-> slotMap[i] + 1], Prepend[MultiplyTop][{}]]], rest], stack] ==
 				RunProgram[rest, Prepend[EvaluateExpression[left, values] * EvaluateExpression[right, values]][stack]]
 			],
 			"Rewrite"["joinAssociativity"],
 			"Rewrite"["joinAssociativity"],
-			"Rewrite"[ihLeft[slotMap, values, stack, Join[CompileExpressionAt[right, i |-> slotMap[i] + 1], Join[Prepend[MultiplyTop][{}], rest]], agree]],
-			"Rewrite"[ihRight[i |-> slotMap[i] + 1, values, Prepend[EvaluateExpression[left, values]][stack], Join[Prepend[MultiplyTop][{}], rest], agree]],
+			"Rewrite"[leftHypothesis[slotMap, values, stack, Join[CompileExpressionAt[right, i |-> slotMap[i] + 1], Join[Prepend[MultiplyTop][{}], rest]], agree]],
+			"Rewrite"[rightHypothesis[i |-> slotMap[i] + 1, values, Prepend[EvaluateExpression[left, values]][stack], Join[Prepend[MultiplyTop][{}], rest], agree]],
 			"Reflexivity",
-		"Introduce"[bound, body, ihBound, ihBody, slotMap, values, stack, rest, agree],
+		"Introduce"[bound, body, boundHypothesis, bodyHypothesis, slotMap, values, stack, rest, agree],
 			"Change"[
 				RunProgram[Join[Join[CompileExpressionAt[bound, slotMap], Join[CompileExpressionAt[body, ShiftSlotMap[slotMap]], Prepend[DropBelow][{}]]], rest], stack] ==
 				RunProgram[rest, Prepend[EvaluateExpression[body, Prepend[EvaluateExpression[bound, values]][values]]][stack]]
 			],
 			"Rewrite"["joinAssociativity"],
 			"Rewrite"["joinAssociativity"],
-			"Rewrite"[ihBound[slotMap, values, stack, Join[CompileExpressionAt[body, ShiftSlotMap[slotMap]], Join[Prepend[DropBelow][{}], rest]], agree]],
+			"Rewrite"[boundHypothesis[slotMap, values, stack, Join[CompileExpressionAt[body, ShiftSlotMap[slotMap]], Join[Prepend[DropBelow][{}], rest]], agree]],
 			"Have"[shiftedAgree, ForAll[{Typed[index, Naturals]},
 				SlotValue[ShiftSlotMap[slotMap, index], Prepend[EvaluateExpression[bound, values]][stack]] ==
 				SlotValue[index, Prepend[EvaluateExpression[bound, values]][values]]
 			]],
 			"Introduce"[index], "Induction"[index],
 				"Reflexivity",
-				"Introduce"[k, previous], "Exact"[agree[k]],
-			"Rewrite"[ihBody[ShiftSlotMap[slotMap], Prepend[EvaluateExpression[bound, values]][values], Prepend[EvaluateExpression[bound, values]][stack], Join[Prepend[DropBelow][{}], rest], shiftedAgree]],
+				"Introduce"[k, unused], "Exact"[agree[k]],
+			"Rewrite"[bodyHypothesis[ShiftSlotMap[slotMap], Prepend[EvaluateExpression[bound, values]][values], Prepend[EvaluateExpression[bound, values]][stack], Join[Prepend[DropBelow][{}], rest], shiftedAgree]],
 			"Reflexivity"
 	}
 ]
@@ -256,7 +256,7 @@ CompileWithSlotMapCorrectProof = TypeTheoryProof[
 Store the theorem in the default environment so the kernel checks its proof term:
 
 ```wl
-SetTypeTheoryEnvironment[{TypeTheoryTheorem[CompileWithSlotMapCorrect, CompileWithSlotMapCorrectProof]}][CompileWithSlotMapCorrect]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[CompileWithSlotMapCorrect, compileWithSlotMapProof]}][CompileWithSlotMapCorrect]
 ```
 
 <!-- => theorem CompileWithSlotMapCorrect : ∀_expression∶ArithmeticExpression ∀_slotMap∶ℕ → ℕ ∀_values∶{ℕ} ∀_stack∶{ℕ} ∀_rest∶{MachineInstruction} (∀_index∶ℕ SlotValue[slotMap[index], stack] == SlotValue[index, values]) ⇒ RunProgram[Join[CompileExpressionAt[expression, slotMap], rest], stack] == RunProgram[rest, Prepend[EvaluateExpression[expression, values]][stack]] -->
@@ -264,7 +264,7 @@ SetTypeTheoryEnvironment[{TypeTheoryTheorem[CompileWithSlotMapCorrect, CompileWi
 Taking the identity slot map $i \mapsto i$ and using the stack itself as the binding list gives the theorem for `CompileExpression`: running `CompileExpression[e]` followed by `rest` on `stack` equals running `rest` with `EvaluateExpression[e, stack]` pushed:
 
 ```wl
-CompileExpressionCorrectProof = TypeTheoryProof[
+compileExpressionProof = TypeTheoryProof[
 	ForAll[
 		{Typed[expression, ArithmeticExpression], Typed[rest, {MachineInstruction}], Typed[stack, {Naturals}]},
 		RunProgram[Join[CompileExpression[expression], rest], stack] ==
@@ -280,7 +280,7 @@ CompileExpressionCorrectProof = TypeTheoryProof[
 <!-- => Proof complete -->
 
 ```wl
-SetTypeTheoryEnvironment[{TypeTheoryTheorem[CompileExpressionCorrect, CompileExpressionCorrectProof]}][CompileExpressionCorrect]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[CompileExpressionCorrect, compileExpressionProof]}][CompileExpressionCorrect]
 ```
 
 <!-- => theorem CompileExpressionCorrect : ∀_expression∶ArithmeticExpression ∀_rest∶{MachineInstruction} ∀_stack∶{ℕ} RunProgram[Join[CompileExpression[expression], rest], stack] == RunProgram[rest, Prepend[EvaluateExpression[expression, stack]][stack]] -->
@@ -288,7 +288,7 @@ SetTypeTheoryEnvironment[{TypeTheoryTheorem[CompileExpressionCorrect, CompileExp
 Setting `rest` and `stack` to the empty list and rewriting with `"joinEmptyRight"` yields the corollary for whole programs: compiled code computes the value of any expression:
 
 ```wl
-CompileClosedCorrectProof = TypeTheoryProof[
+compileClosedProof = TypeTheoryProof[
 	ForAll[
 		{Typed[expression, ArithmeticExpression]},
 		RunProgram[CompileExpression[expression], {}] == Prepend[EvaluateExpression[expression, {}]][{}]
@@ -304,7 +304,7 @@ CompileClosedCorrectProof = TypeTheoryProof[
 <!-- => Proof complete -->
 
 ```wl
-SetTypeTheoryEnvironment[{TypeTheoryTheorem[CompileClosedCorrect, CompileClosedCorrectProof]}][CompileClosedCorrect]
+SetTypeTheoryEnvironment[{TypeTheoryTheorem[CompileClosedCorrect, compileClosedProof]}][CompileClosedCorrect]
 ```
 
 <!-- => theorem CompileClosedCorrect : ∀_expression∶ArithmeticExpression RunProgram[CompileExpression[expression], {}] == {EvaluateExpression[expression, {}]} -->
@@ -323,9 +323,9 @@ TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => Failure["NonPositiveOccurrence", ...]: FunctionBinderTerm does not occur strictly positively in the constructor HigherOrderBinder. -->
+<!-- => Failure["NonPositiveOccurrence", ...] -->
 
-An inductive type is strictly positive when the type being defined never appears to the left of an arrow in any constructor field. Allowing a negative occurrence such as `(T -> T) -> T` makes it possible to encode non-terminating terms and prove `False`, so the kernel enforces strict positivity and leaves variable binding to explicit encodings like de Bruijn indices, where the reader must track index shifts and prove how they behave.
+An inductive type is strictly positive when the type being defined never appears to the left of an arrow in any constructor field. Allowing a negative occurrence such as `(T -> T) -> T` makes it possible to encode non-terminating terms and prove `False` (the section "A Type Defined by Its Own Negation" in [Paradoxes](tutorial/Paradoxes) constructs such a proof), so the kernel enforces strict positivity and leaves variable binding to explicit encodings like de Bruijn indices, where the reader must track index shifts and prove how they behave.
 
 Restore the default environment to `"Prelude"`:
 
