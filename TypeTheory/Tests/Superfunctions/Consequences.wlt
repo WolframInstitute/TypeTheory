@@ -147,3 +147,50 @@ VerificationTest[
 	{HoldForm[ForAll[{Typed[x, NonNegativeIntegers]}, periodicFunction[2 + x] == periodicFunction[x]]]},
 	TestID -> "Consequences-specializes-a-decidable-premise-where-it-holds"
 ]
+
+(* A left inverse between two different types gives two consequences.
+   Injectivity belongs to the inner function and surjectivity to the
+   outer one. A proof must establish exactly its own direction. *)
+VerificationTest[
+	Block[{sourceType, targetType, encode, decode},
+		With[{environment = TypeTheoryEnvironment["Constructive", {
+			TypeTheoryAxiom[sourceType, TypeUniverse[1]],
+			TypeTheoryAxiom[targetType, TypeUniverse[1]],
+			TypeTheoryAxiom[encode, sourceType -> targetType],
+			TypeTheoryAxiom[decode, targetType -> sourceType]
+		}]},
+			AllTrue[{
+				HoldComplete[ForAll[{Typed[x, sourceType]}, decode[encode[x]] == x]],
+				HoldComplete[ForAll[{Typed[x, sourceType]}, x == decode[encode[x]]]]
+			}, Function[held, Replace[held, HoldComplete[law_] :>
+				With[{items = TypeTheoryConsequences[
+					law, environment,
+					ProgressReporting -> False, TimeConstraint -> 12
+				]},
+					ListQ[items] && AllTrue[items, Function[item, TrueQ[item["Verified"]]]] &&
+					AnyTrue[items, Function[item, With[{proof = item["Proof"]},
+						Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["encodingInjective",
+							law \[Implies]
+								ForAll[{Typed[x, sourceType], Typed[y, sourceType]}, encode[x] == encode[y] \[Implies] x == y],
+							proof
+						]}]] === TypeTheoryEnvironment
+					]]] &&
+					AnyTrue[items, Function[item, With[{proof = item["Proof"]},
+						Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["decodingSurjective",
+							law \[Implies]
+								ForAll[{Typed[x, sourceType]}, Exists[{Typed[y, targetType]}, decode[y] == x]],
+							proof
+						]}]] === TypeTheoryEnvironment &&
+						FailureQ[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["encodingSurjective",
+							law \[Implies]
+								ForAll[{Typed[y, targetType]}, Exists[{Typed[x, sourceType]}, encode[x] == y]],
+							proof
+						]}]]
+					]]]
+				]
+			]]]
+		]
+	],
+	True,
+	TestID -> "A-left-inverse-makes-the-encoding-injective-and-the-decoding-surjective"
+]

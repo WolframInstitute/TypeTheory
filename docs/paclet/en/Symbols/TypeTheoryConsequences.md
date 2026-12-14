@@ -4,7 +4,7 @@ Name: TypeTheoryConsequences
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/TypeTheoryConsequences
-Keywords: [consequences, deduction, forward chaining, implications, relevance, inconsistency, projection, involution, classical logic, LLM, LLMFunction]
+Keywords: [consequences, deduction, forward chaining, implications, relevance, inconsistency, projection, involution, left inverse, injectivity, surjectivity, classical logic, LLM, LLMFunction]
 SeeAlso: [TypeTheoryDetermine, TypeTheoryAssumptions, TypeTheoryTermination, TypeTheoryProof, TypeTheoryTheorem, LLMFunction]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheorem, TypeTheoryIntroduction, ProgramsAndProofs]
@@ -30,6 +30,7 @@ RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheore
   4. a non-triviality filter rejecting [True](), *proposition* itself, trivial weakenings, and equivalents (unless `"IncludeEquivalents" -> True`).
 - Redundant weaker consequences implied by stronger discovered consequences are pruned before ranking.
 - The offline heuristic portfolio combines structural elimination, forward-chaining through environment lemmas (such as antisymmetry), symbolic projection via [Reduce](), and equational/algebraic property discovery (such as injectivity, surjectivity, and classical principles).
+- Given $g(f(x))=x$ for every $x$, the search uses $g$ to prove that $f$ is injective and $f$ to prove that $g$ is surjective. The two functions can have different domains. The equation can also be given in reverse.
 - A universal statement whose premise the kernel decides at numbers is specialized at the two smallest values where the premise holds, the variables the premise does not mention kept universal: from $\forall n, x.\ 2 \mid n \Rightarrow f(n + x) = f(x)$ the consequence $\forall x.\ f(2 + x) = f(x)$, `"Method" -> "PremiseSpecialization"`.
 - The following options can be given:
 
@@ -139,6 +140,55 @@ TypeTheoryConsequences[ForAll[{Typed[p, TypeUniverse[0]]}, p || ! p], "Construct
 ```
 
 <!-- => {<|"Consequence" -> ∀_p∶Prop ¬¬p ⇒ p, ..., "Verified" -> True|>, <|"Consequence" -> ∀_p∶Prop ∀_q∶Prop ((p ⇒ q) ⇒ p) ⇒ p, ..., "Verified" -> True|>, <|"Consequence" -> ∀_p∶Prop ∀_q∶Prop (¬q ⇒ ¬p) ⇒ p ⇒ q, ..., "Verified" -> True|>} -->
+
+### A Left Inverse
+
+Suppose a message can be packed and then restored. What follows about each operation separately?
+
+```wl
+SetTypeTheoryEnvironment["Constructive"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Declare the two types and the functions between them.
+
+```wl
+SetTypeTheoryEnvironment[{
+    TypeTheoryAxiom[WholeMessage, TypeUniverse[1]],
+    TypeTheoryAxiom[PackedMessage, TypeUniverse[1]],
+    TypeTheoryAxiom[PackMessage, WholeMessage -> PackedMessage],
+    TypeTheoryAxiom[RestoreMessage, PackedMessage -> WholeMessage]
+}]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+Ask for consequences of restoring every message correctly.
+
+```wl
+restorationConsequences = TypeTheoryConsequences[
+    ForAll[{Typed[x, WholeMessage]}, RestoreMessage[PackMessage[x]] == x]
+]
+```
+
+<!-- => {<|"Consequence" -> ∀_"y"∶WholeMessage ∃_"x"∶PackedMessage RestoreMessage["x"] == "y", ..., "Method" -> "EquationalDiscovery", "Verified" -> True|>, <|"Consequence" -> ∀_"x"∶WholeMessage ∀_"y"∶WholeMessage PackMessage["x"] == PackMessage["y"] ⇒ "x" == "y", ..., "Method" -> "EquationalDiscovery", "Verified" -> True|>} -->
+
+Every whole message has a preimage under `RestoreMessage`. Packing it supplies one. Also, if two messages pack to the same value, restoring that value shows that the messages were equal.
+
+```wl
+Lookup[restorationConsequences, "Consequence"]
+```
+
+<!-- => {∀_"y"∶WholeMessage ∃_"x"∶PackedMessage RestoreMessage["x"] == "y", ∀_"x"∶WholeMessage ∀_"y"∶WholeMessage PackMessage["x"] == PackMessage["y"] ⇒ "x" == "y"} -->
+
+Set the prelude back as the default.
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
 
 ### Specialization Where a Premise Holds
 

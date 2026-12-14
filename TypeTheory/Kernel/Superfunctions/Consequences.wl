@@ -121,7 +121,8 @@ findConsequences[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] :=
 				];
 
 				(* Gates 1-4: Kernel proof, proof-term relevance, non-background novelty, non-triviality *)
-				deduped = SortBy[DeleteDuplicatesBy[rawCandidates, #["CoreConsequence"] &], coreComplexity[#["CoreConsequence"]] &];
+				deduped = SortBy[DeleteDuplicatesBy[rawCandidates, #["CoreConsequence"] &],
+					Function[item, {If[KeyExistsQ[item, "DirectStep"], 0, 1], coreComplexity[item["CoreConsequence"]]}]];
 				totalCands = Length[deduped];
 				MapIndexed[
 					Function[{cand, idx},
@@ -142,11 +143,81 @@ findConsequences[HoldComplete[proposition_], environmentSpec_, Hold[opts___]] :=
 
 				(* Gate 5: Subsumption pruning (Hasse frontier) *)
 				reportProgress["Pruning subsumed consequences...", 0.95];
-				pruned = pruneSubsumedConsequences[environment, uParams, verified];
+				pruned = pruneSubsumedConsequences[environment, uParams, SortBy[verified, #["Complexity"] &]];
 				Take[pruned, UpTo[maxItems]]
 			]
 		]]
 	]
+]
+
+(* A left inverse sends equal outputs back to equal inputs. It also
+   supplies a preimage of every value in its codomain, even when the
+   functions have different domains. Keep both consequences subject
+   to the same novelty, relevance and kernel checks as every other. *)
+inverseConsequences::usage = "inverseConsequences[environment, premise] gives injectivity and surjectivity candidates from a left inverse."
+
+inverseConsequences[environment_, dependentFunctionType[_, domain_,
+	application[application[application[constantReference[HoldComplete[Equal], {1}], domain_], left_], right_], _]] :=
+	Replace[{left, right}, {
+		{composition_application, boundVariable[0]} :> inverseCandidates[environment, domain, composition, False],
+		{boundVariable[0], composition_application} :> inverseCandidates[environment, domain, composition, True],
+		_ -> {}
+	}]
+inverseConsequences[_, _] := {}
+
+inverseCandidates::usage = "inverseCandidates[environment, domain, composition, reversed] makes the two candidates and the proofs for either orientation of an inverse law."
+
+inverseCandidates[environment_, domain_, application[outer : constantReference[name : HoldComplete[retract_], {}],
+		application[inner : constantReference[HoldComplete[embed_], {}], boundVariable[0]]], reversed_] :=
+	Replace[weakHeadNormalForm[environment, <||>, constantRecord[environment, name]["Type"]], {
+		dependentFunctionType[_, image_, target_, _] /; target === domain :> With[
+			{x = freshFreeVariable[], y = freshFreeVariable[]},
+			{first = extendContext[<||>, x, HoldComplete["x"], domain, "Explicit"]},
+			{both = extendContext[first, y, HoldComplete["y"], domain, "Explicit"]},
+			{
+				<|
+					"CoreConsequence" -> makeDependentFunctionType[both, {x, y}, coreImplication[
+						coreEquality[image, Construct[application, inner, freeVariable[x]], Construct[application, inner, freeVariable[y]]],
+						coreEquality[domain, freeVariable[x], freeVariable[y]]
+					]],
+					"DirectStep" -> If[ reversed,
+						TypeTheoryTactic["Exact", Function[{inverse, a, b, same},
+							"equalityTransitivity"[inverse[a], "equalityTransitivity"[
+								"equalityCongruence"[retract, same], "equalitySymmetry"[inverse[b]]]]
+						]],
+						TypeTheoryTactic["Exact", Function[{inverse, a, b, same},
+							"equalityTransitivity"["equalitySymmetry"[inverse[a]],
+								"equalityTransitivity"["equalityCongruence"[retract, same], inverse[b]]]
+						]]
+					],
+					"Method" -> "EquationalDiscovery"
+				|>,
+				<|
+					"CoreConsequence" -> makeDependentFunctionType[extendContext[<||>, y, HoldComplete["y"], domain, "Explicit"], {y},
+						coreExists[image, HoldComplete["x"],
+							abstractFreeVariable[coreEquality[domain, Construct[application, outer, freeVariable[x]], freeVariable[y]], x]
+						]
+					],
+					"DirectStep" -> If[ reversed,
+						TypeTheoryTactic["Exact", Function[{inverse, a}, "existsIntroduction"[embed[a], "equalitySymmetry"[inverse[a]]]]],
+						TypeTheoryTactic["Exact", Function[{inverse, a}, "existsIntroduction"[embed[a], inverse[a]]]]
+					],
+					"Method" -> "EquationalDiscovery"
+				|>
+			}
+		],
+		_ -> {}
+	}]
+inverseCandidates[_, _, _, _] := {}
+
+consequenceProof::usage = "consequenceProof[environment, implication, parameters, candidate] tries the candidate's direct derivation before general proof search."
+
+consequenceProof[environment_, implication_, parameters_List, candidate_] := With[
+	{step = Lookup[candidate, "DirectStep", None]},
+	Replace[If[Head[step] === TypeTheoryTactic,
+		TimeConstrained[proveFromCore[environment, implication, parameters, {step}], remainingBudget[budgetScaled[1]], None],
+		None
+	], Except[_TypeTheoryProof] :> enhancedProveCore[environment, implication, parameters, remainingBudget[budgetScaled[5]]]]
 ]
 
 (* Gates 1-4 for a single consequence candidate C *)
@@ -174,7 +245,7 @@ verifyAndFilterConsequence[environment_, coreP_, uParams_List, cand_Association,
 
 				(* Gate 1: Kernel-checked derivation P => C *)
 				implCore = coreImplication[coreP, coreC];
-				proof = enhancedProveCore[environment, implCore, uParams, remainingBudget[budgetScaled[5]]];
+				proof = consequenceProof[environment, implCore, uParams, cand];
 				If[ FailureQ[proof],
 					None,
 
@@ -295,7 +366,7 @@ deriveStructuralConsequences[environment_, coreP_, uParams_List] := Module[{whnf
 			]},
 				(* an instance whose premise is now closed, as Divisible[0, 2], is the premise specialization's, which decides
 				   it and drops it (derivePremiseSpecializations) *)
-				results = Join[results, Select[
+				results = Join[results, inverseConsequences[environment, whnf], Select[
 					Function[v, <|"CoreConsequence" -> betaNormalize[instantiateBoundVariable[cod, v]], "Method" -> "CanonicalSpecialization"|>] /@ canonVals,
 					Function[candidate, ! closedPremiseQ[candidate["CoreConsequence"]]]
 				]]
