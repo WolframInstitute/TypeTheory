@@ -448,3 +448,29 @@ The statement checks show a difference. Both kernels decided `HarshadNumberQ[12,
 `AlmostPrimeQ[6, 2]`. In 0.92.0, admitting the proof as a theorem with the original statement
 gave a type mismatch. In 0.92.1, the theorem statement converts the literal arguments as the proof
 does. Both theorems checked and neither used an axiom.
+
+## A control with 932 constants in NumberTheory
+
+The development kernel at `fdbe58cd` includes decisions for list equality and conditional
+propositions. For all 4,189 names on PureMath `9087ba5cc` the classifications and auxiliary
+axiom counts matched 0.92.1. No export reached the time or memory limit.
+
+On that PureMath checkout, the test collector gives 783 claims about 313 symbols. They come from 479
+source tests in 101 files. Of these tests, 453 have all their cases represented and 26 have
+only some. A checked claim requires a reading of the requested symbols without new axioms,
+a proof in the expected direction and a fresh theorem declaration with the original statement.
+
+The same kernel checked 107 claims across 31 symbols. For 26 of the fully represented tests,
+every claim checked. In 493 cases a declaration needed an axiom and in 179 cases the reading
+failed. Four statements had argument types outside the domains read. The kernel admitted no proof
+in the opposite direction.
+
+The 107 proofs split into 65 by decision and 42 by the proof portfolio. Of those proofs,
+56 had no axioms and 51 used just the soundness of quotients. The proof's axiom closure and
+the number of new axioms in a reading answer different questions. A proof about rational
+numbers can use the rule for quotients even when every function it mentions has a definition.
+
+The control used Wolfram Language 15.0.1, KernelCompiler 0.1.8 and the compiled kernel checker.
+It allowed 30 seconds for proof search and 75 seconds for the whole reading and check of each
+statement. It used the statement runner at `3af66427`, with the direction checked from each
+admission. The current collector writes the expected direction into the input file.
