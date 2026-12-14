@@ -40,6 +40,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - The first <code>[PrimePi]()[*n*]</code> primes are the primes up to *n*. Their largest gap requires at least two primes, so the bound must be at least 3.
 - [Switch]() of a pure integer expression with integer literal cases and a final `_` reads as nested [If]() expressions, in case order. With [PrimePi]() in the environment, `Times @@ Prime[Range[PrimePi[n]]]` and its mapped form read as the product of the primes up to the natural number $n$. The empty product is 1.
 - In `"NumberTheory"`, [SquaresR]() of natural numbers is a count by dimension, and [PrimeQ]() and [GCD]() on integer arguments use their absolute values. [MultiplicativeOrder]() and [ModularInverse]() read as bounded searches when the modulus is known positive and the arguments are known coprime, for example after `CoprimeQ[a, m]` has succeeded. [ChineseRemainder]()`[{r1, ..., rk}, {m1, ..., mk}]` of listed residues and moduli is read where its congruences are known to have a solution: where each modulus is known positive and every two known coprime, as the literal moduli of `ChineseRemainder[{a, b}, {3, 5}]` are, or where all are literals that Wolfram's solves. Elsewhere it is not read, since Wolfram's may stay unevaluated there. For the same reason [PrimitiveRoot]() is read only of literals where Wolfram's has a value, [NextPrime]()`[n, k]` where $k$ is known positive, [IntegerReverse](), [NumberDigit](), [IntegerDigits]() and [DigitCount]() of a base known to be at least 2, [Divisors]() and [DivisorSum]() of a number known positive, [QuotientRemainder]() of a divisor known not to be 0, [FrobeniusSolve]() of literal positive coefficients, [PowersRepresentations]() of a power known positive, [FromContinuedFraction]() of a list whose terms after the first are known positive, [FareySequence]() of an order known positive, and [NumberDecompose]() of literal decreasing positive units.
+- A [Subtype]() supplied with `"Type"` can express the guard on an integer pattern. The reader compares the conditions, including both ends of a closed interval. A named test can combine comparisons with integers and the predicates [PrimeQ](), [EvenQ](), [OddQ]() and [SquareFreeQ](). A test for a nonnegative real number also admits the nonnegative rationals.
 - A chain can end with a guarded clause when the conditions together cover the integer arguments, using common lower bounds to give the argument types. A literal zero case and a positive case can cover all natural numbers. With [IntegerLength]() in the environment, `IntegerLength[n, b] - 1` is a natural difference for a positive $n$ and $b \ge 2$.
 - The two-integer [ExtendedGCD]() returns the greatest common divisor and a pair of Bézout coefficients. An index path such as `ExtendedGCD[a, b][[2, 1]]` reads as projections of the nested pair.
 - A predicate that returns [True]() for the given patterns and [False]() for every other argument can have type `Expressions -> TypeUniverse[0]`. This reading requires the patterns to match by structure alone. Use [Unevaluated]() to give the predicate an expression.
@@ -2366,6 +2367,38 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[repeatedSums, "Arity" -> 2,
 
 ```wl
 TypeTheoryProof[repeatedSums[{-1, 2}, 3] == Typed[{-3, 0, 3, 6}, {Integers}], {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+The formula for `boundedCount` covers the integers from 3 through 6. Specify the interval to use the formula at both endpoints. Extending the domain to 7 would also require a value for the next clause.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+boundedCount[n_Integer /; 3 <= n <= 6] := 2^(n - 2) + 1;
+boundedCount[n_Integer /; n >= 7] := Missing["Unknown"];
+boundedCount[___] := Missing["OutsideDomain"];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[boundedCount, "Type" ->
+    Subtype[Function[{Typed[u, Naturals]}, u >= 3 && u <= 6]] -> Naturals]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[boundedCount[3] == 3 && boundedCount[6] == 17, {"Decide"}]
 ```
 
 <!-- => Proof complete -->

@@ -4667,3 +4667,80 @@ VerificationTest[
 	True,
 	TestID -> "The-count-argument-of-an-iterated-sumset-selects-only-the-count-clause"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{boundedCount, base = TypeTheoryEnvironment["NumberTheory"]},
+			boundedCount[n_Integer /; 3 <= n <= 6] := 2^(n - 2) + 1;
+			boundedCount[n_Integer /; n >= 7] := Missing["Unknown"];
+			boundedCount[___] := Missing["OutsideDomain"];
+			With[{
+				inside = TypeTheoryFormalize[boundedCount, base, "Type" ->
+					Subtype[Function[{Typed[u, Naturals]}, u >= 3 && u <= 6]] -> Naturals],
+				extra = TypeTheoryFormalize[boundedCount, base, "Type" ->
+					Subtype[Function[{Typed[u, Naturals]}, u >= 3 && u <= 7]] -> Naturals]
+			},
+				MatchQ[inside, {_TypeTheoryDefinition}] && ! MatchQ[extra, {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, inside]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[boundedCount[2], read]]] &&
+					FailureQ[TypeTheoryType[TypeTheoryTerm[boundedCount[7], read]]] &&
+					TypeTheoryProof[boundedCount[3] == 3 && boundedCount[6] == 17, read, {"Decide"}]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "An-explicit-interval-must-match-the-entire-condition-of-the-first-clause"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{discriminantQ, discriminantValue, impostorQ, trap, visits = 0, base = TypeTheoryEnvironment["NumberTheory"]},
+			discriminantQ[n_Integer] := n =!= 0 && n =!= 1 && SquareFreeQ[n];
+			discriminantValue[n_Integer?discriminantQ] := If[Mod[n, 4] == 1, n, 4 n];
+			discriminantValue[_String] := Missing["Unknown"];
+			impostorQ[n_Integer] := (visits++; n =!= 0 && n =!= 1 && SquareFreeQ[n]);
+			trap[n_Integer?impostorQ] := n;
+			trap[_String] := Missing["Unknown"];
+			With[{domain = Subtype[Function[{Typed[u, Integers]}, u != 0 && u != 1 && SquareFreeQ[u]]] -> Integers},
+				{inside = TypeTheoryFormalize[discriminantValue, base, "Type" -> domain]},
+				MatchQ[inside, {_TypeTheoryDefinition}] && ! MatchQ[TypeTheoryFormalize[trap, base, "Type" -> domain], {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[discriminantValue, base, "Type" ->
+					Subtype[Function[{Typed[u, Integers]}, SquareFreeQ[u]]] -> Integers], {__TypeTheoryDefinition}] &&
+				visits === 0 && TypeTheoryProof[
+					discriminantValue["subtype"[Typed[-1, Integers], "decideSoundness"["equalityReflexivity"["true"]]]] == -4,
+					TypeTheoryEnvironment[base, inside], {"Decide"}
+				]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "An-integer-guard-can-be-the-predicate-of-the-supplied-subtype"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{realNumberQ, nonnegativeRealQ, positiveRealQ, capped, open, base = TypeTheoryEnvironment["NumberTheory"]},
+			realNumberQ[x_] := NumericQ[x] && Im[x] == 0;
+			nonnegativeRealQ[x_] := realNumberQ[x] && x >= 0;
+			positiveRealQ[x_] := realNumberQ[x] && x > 0;
+			capped[x_?nonnegativeRealQ] := Min[1 + x/8, 2];
+			open[x_?positiveRealQ] := Min[1 + x/8, 2];
+			With[{domain = Subtype[Function[{Typed[u, Rationals]}, u >= 0]] -> Rationals},
+				{inside = TypeTheoryFormalize[capped, base, "Type" -> domain]},
+				MatchQ[inside, {_TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[capped, base, "Type" -> Rationals -> Rationals], {__TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[open, base, "Type" -> domain], {__TypeTheoryDefinition}] &&
+				TypeTheoryProof[
+					capped["subtype"[Typed[8/3, Rationals], "decideSoundness"["equalityReflexivity"["true"]]]] == 4/3,
+					TypeTheoryEnvironment[base, inside], {"Decide"}
+				]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "The-nonnegative-rationals-fit-a-nonnegative-real-guard-including-the-endpoint"
+]

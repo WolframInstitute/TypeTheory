@@ -3330,6 +3330,69 @@ domainCoveredQ[HoldComplete[
 ], HoldComplete[{Integers} | Subtype[Function[{Typed[u_Symbol, {Integers}]}, Greater[Length[u_Symbol], 0]]]]] :=
 	integerVectorTestQ[HoldComplete[test]]
 
+(* A named test of an integer can carry the same restriction as the
+   domain the caller supplied. Inspect its definition without running
+   it. Keep only comparisons and predicates of exact integers. *)
+integerGuardForm::usage = "integerGuardForm[condition, name, argument] writes an integer condition with name replaced by argument, or gives None."
+
+integerGuardForm[HoldComplete[And[clauses__]], name_, argument_] := With[
+	{parts = Map[Function[clause, integerGuardForm[clause, name, argument]], heldParts[HoldComplete[clauses]]]},
+	If[FreeQ[parts, None], heldConjunction[parts], None]
+]
+integerGuardForm[HoldComplete[LessEqual[lo_Integer, x_Symbol, hi_Integer]], name_, argument_] /; HoldComplete[x] === name :=
+	integerGuardForm[HoldComplete[x >= lo && x <= hi], name, argument]
+integerGuardForm[HoldComplete[(relation : Equal | SameQ | Unequal | UnsameQ | Less | LessEqual | Greater | GreaterEqual)[x_Symbol, k_Integer]],
+	name_, HoldComplete[y_Symbol]] /; HoldComplete[x] === name && IntegerQ[Unevaluated[k]] :=
+	ReplaceAll[HoldComplete[relation[y, k]], {SameQ -> Equal, UnsameQ -> Unequal}]
+integerGuardForm[HoldComplete[(predicate : PrimeQ | EvenQ | OddQ | SquareFreeQ)[x_Symbol]], name_, HoldComplete[y_Symbol]] /;
+	HoldComplete[x] === name := HoldComplete[predicate[y]]
+integerGuardForm[_, _, _] := None
+
+restrictedIntegerGuard::usage = "restrictedIntegerGuard[pattern, domain] gives a guarded integer blank when its test coincides with the predicate of the supplied subtype."
+
+restrictedIntegerGuard[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][x_Symbol, Verbatim[Blank][Integer]], test_Symbol]], domain_] /;
+	plainNumericHelperQ[HoldComplete[test]] :=
+	Replace[definitionStatements[test], {
+		{HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Pattern][variable_Symbol, Verbatim[Blank][Integer]]]], condition_]], ___} :>
+			Replace[integerGuardForm[HoldComplete[condition], HoldComplete[variable], HoldComplete[x]], {
+				HoldComplete[guard_] :> restrictedIntegerGuard[ReplaceAll[
+					HoldComplete[conditionOf[patternOf[x, Blank[Integer]], guard]], {conditionOf -> Condition, patternOf -> Pattern}
+				], domain],
+				_ -> None
+			}],
+		_ -> None
+	}]
+restrictedIntegerGuard[HoldComplete[Verbatim[Condition][Verbatim[Pattern][x_Symbol, Verbatim[Blank][Integer]], condition_]],
+	HoldComplete[Subtype[Function[{Typed[u_Symbol, Integers | NonNegativeIntegers | Naturals]}, requested_]]]] := With[
+	{guard = integerGuardForm[HoldComplete[condition], HoldComplete[x], HoldComplete[x]]},
+	If[MatchQ[guard, _HoldComplete] && guard === integerGuardForm[HoldComplete[requested], HoldComplete[u], HoldComplete[x]],
+		ReplaceAll[HoldComplete[patternOf[x, Blank[Integer]]], patternOf -> Pattern],
+		None
+	]
+]
+restrictedIntegerGuard[_, _] := None
+
+domainCoveredQ[pattern : HoldComplete[_Condition | _PatternTest], domain : HoldComplete[_Subtype]] /;
+	MatchQ[restrictedIntegerGuard[pattern, domain], _HoldComplete] := True
+
+(* A rational argument is numeric and real. Inspect both
+   predicates, including the comparison that sets the boundary. *)
+nonnegativeRealTestQ::usage = "nonnegativeRealTestQ[test] checks for a pair of definitions for a nonnegative real argument."
+
+nonnegativeRealTestQ[held : HoldComplete[test_Symbol]] := plainNumericHelperQ[held] && MatchQ[definitionStatements[test], {
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Pattern][n_Symbol, Verbatim[Blank][]]]],
+		And[real_Symbol[n_Symbol], GreaterEqual[n_Symbol, 0]]]] /;
+		plainNumericHelperQ[HoldComplete[real]] && MatchQ[definitionStatements[real], {
+			HoldComplete[SetDelayed[Verbatim[HoldPattern][real[Verbatim[Pattern][z_Symbol, Verbatim[Blank][]]]],
+				And[NumericQ[z_Symbol], Equal[Im[z_Symbol], 0]]]]
+		}]
+	}]
+nonnegativeRealTestQ[_] := False
+
+domainCoveredQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], test_Symbol]],
+	HoldComplete[Subtype[Function[{Typed[u_Symbol, Rationals]}, GreaterEqual[u_Symbol, 0]]]]] :=
+	nonnegativeRealTestQ[HoldComplete[test]]
+
 domainCoveredQ[_, _] := False
 
 restrictedPattern::usage = "restrictedPattern[pattern, domain] restricts a named pattern to an explicitly supplied number or list type."
@@ -3392,6 +3455,13 @@ restrictedPattern[HoldComplete[Verbatim[Pattern][k_Symbol, Verbatim[Alternatives
 	Verbatim[PatternTest][Verbatim[Blank][Integer], NonNegative], Infinity | DirectedInfinity[1]
 ]]], HoldComplete[NonNegativeIntegers]] :=
 	ReplaceAll[HoldComplete[PatternTest[patternOf[k, Blank[Integer]], NonNegative]], patternOf -> Pattern]
+
+restrictedPattern[pattern : HoldComplete[_Condition | _PatternTest], domain : HoldComplete[_Subtype]] :=
+	With[{result = restrictedIntegerGuard[pattern, domain]}, result /; MatchQ[result, _HoldComplete]]
+
+restrictedPattern[pattern : HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][x_Symbol, Verbatim[Blank][]], _Symbol]],
+	domain : HoldComplete[Subtype[Function[{Typed[u_Symbol, Rationals]}, GreaterEqual[u_Symbol, 0]]]]] /; domainCoveredQ[pattern, domain] :=
+	ReplaceAll[HoldComplete[patternOf[x, Blank[Rational]]], patternOf -> Pattern]
 
 restrictedPattern[pattern_, _] := pattern
 

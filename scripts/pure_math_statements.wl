@@ -160,6 +160,10 @@
 	{"iteratedSums", {Typed[Sumset, {Integers} -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> {Integers}]},
 		Sumset[{-1, 2}, 3] == Typed[{-3, 0, 3, 6}, {Integers}], "Proved"},
 
+	(* The formula has a value only on the indicated interval. *)
+	{"knownInterval", {Typed[HappyEndingNumber, Subtype[Function[{Typed[u, Naturals]}, u >= 3 && u <= 6]] -> Naturals]},
+		HappyEndingNumber[3] == 3 && HappyEndingNumber[6] == 17, "Proved"},
+
 	(* At 5 the sole index is 2. The numerator of the second Bernoulli number is 1. *)
 	{"refuteSmallIrregular", {IrregularPrimeQ}, IrregularPrimeQ[5], "Refuted"}
 }
