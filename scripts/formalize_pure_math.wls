@@ -18,7 +18,8 @@
    With --arities, pass an object mapping public names to the argument counts to read independently.
    With --examples, pass an object mapping public names to lists of argument tuples. It tries to
    prove each value on the specified arguments. With --statements, supply a trusted Wolfram Language list of
-   {identifier, {functions}, statement} triples. Each search has 30 seconds and each complete attempt 75 seconds.
+   {identifier, {functions}, statement} triples. A fourth field "Proved" or "Refuted" requires that direction.
+   Each search has 30 seconds and each complete attempt 75 seconds.
    Both modes can call the package functions. Neither permits the reading to introduce an axiom.
    With --rule-examples each triple is {identifier, {symbol}, input -> {output}} for a one-step rewrite
    or {identifier, {symbol}, input -> {}} for no match. To check a rule for every expression x, write
@@ -64,18 +65,25 @@ statementName::usage = "statementName[request] gives the fully qualified public 
 statementName[HoldComplete[Typed[symbol_Symbol, _]]] := statementName[HoldComplete[symbol]]
 statementName[HoldComplete[symbol_Symbol]] := Context[Unevaluated[symbol]] <> SymbolName[Unevaluated[symbol]]
 
+statementEntry::usage = "statementEntry[held] reads a held triple and an optional expected direction, without evaluating the claim."
+
+statementEntry[HoldComplete[{id_String, {requests : (_Symbol | Typed[_Symbol, _]) ..}, statement_}]] /; StringQ[Unevaluated[id]] := With[
+	{functions = Cases[HoldComplete[requests], request_ :> HoldComplete[request], {1}]},
+	<|"Id" -> id, "Functions" -> Map[statementName, functions], "Requests" -> functions, "Statement" -> HoldComplete[statement]|>
+]
+statementEntry[HoldComplete[{id_, functions_, statement_, expected : "Proved" | "Refuted"}]] /; ! ruleExamples :=
+	Replace[statementEntry[HoldComplete[{id, functions, statement}]], entry_Association :> Append[entry, "ExpectedStatus" -> expected]]
+statementEntry[_] := None
+
 statementEntries::usage = "statementEntries[file] reads named statements with their required functions held."
 
 statementEntries[file_String] := With[{source = Quiet[Import[file, "Text"]]},
 	{held = If[StringQ[source], Quiet[ToExpression["(" <> source <> "\n)", InputForm, HoldComplete]], $Failed]},
-	If[ ! MatchQ[held, HoldComplete[{{_String, {(_Symbol | Typed[_Symbol, _]) ..}, _} ..}]],
-		Print["Expected a list of {identifier, {functions}, statement} triples, with a string identifier and one or more symbols or typed symbols."];
-		Exit[1]
-	];
-	With[{entries = Cases[held, {id_String, {requests__}, statement_} :> With[
-		{functions = Cases[HoldComplete[requests], request_ :> HoldComplete[request], {1}]},
-		<|"Id" -> id, "Functions" -> Map[statementName, functions], "Requests" -> functions, "Statement" -> HoldComplete[statement]|>
-	], {2}]},
+	With[{entries = If[MatchQ[held, HoldComplete[{__List}]], Cases[held, row_ :> statementEntry[HoldComplete[row]], {2}], {}]},
+		If[ entries === {} || ! AllTrue[entries, AssociationQ],
+			Print["Expected {identifier, {functions}, statement} entries with one or more symbols or typed symbols. Only --statements accepts a fourth field of \"Proved\" or \"Refuted\"."];
+			Exit[1]
+		];
 		If[ ! DuplicateFreeQ[Lookup[entries, "Id"]] || MemberQ[Lookup[entries, "Id"], ""] || ! AllTrue[Lookup[entries, "Functions"], DuplicateFreeQ],
 			Print["Use distinct nonempty identifiers and request each function once per statement."];
 			Exit[1]
@@ -290,9 +298,12 @@ readExample[name_String, arguments_List] := Replace[ToExpression[name, InputForm
 statementArity::usage = "statementArity[request, statement] gives the number of arguments in a direct call if all such calls agree."
 
 statementArity[HoldComplete[Typed[symbol_Symbol, _]], statement_] := statementArity[HoldComplete[symbol], statement]
-statementArity[HoldComplete[symbol_Symbol], statement_HoldComplete] := Replace[
-	DeleteDuplicates[Cases[statement, HoldPattern[symbol[arguments___]] :> Length[HoldComplete[arguments]], {1, Infinity}, Heads -> True]],
-	{{count_Integer} :> count, _ -> Automatic}
+statementArity[HoldComplete[symbol_Symbol], statement_HoldComplete] := With[
+	{calls = Cases[statement, HoldPattern[symbol[arguments___]] :> Length[HoldComplete[arguments]], {1, Infinity}, Heads -> True]},
+	If[Length[calls] === Count[statement, Verbatim[symbol], {1, Infinity}, Heads -> True],
+		Replace[DeleteDuplicates[calls], {{count_Integer} :> count, _ -> Automatic}],
+		Automatic
+	]
 ]
 
 statementReading::usage = "statementReading[request, statement, environment] gives the declarations and the arity, if selected by the calls in the statement."
@@ -492,13 +503,26 @@ measureSymbol[name_String, inputs_ : Automatic] := measure[
 	30
 ]
 
+(* The expected direction never reaches proof search. Only a theorem
+   accepted at the exact statement or its negation can contradict it.
+   Keep the actual status, counterexample and dependencies in the row. *)
+checkedDirection::usage = "checkedDirection[record, expected] flags a checked theorem in the opposite direction to the one requested."
+
+checkedDirection[record_Association, expected_] := If[
+	StringQ[expected] && record["Kind"] === "Checked" && record["Status"] =!= expected,
+	Join[record, outcome["ContraryProof", "Direction", "The checked proof gives the opposite answer to the expected status."]],
+	record
+]
+
 kinds = Which[
 	statements, Map[Function[entry, measure[
-		Join[KeyTake[entry, {"Id", "Functions"}], <|
+		Join[KeyTake[entry, {"Id", "Functions", "ExpectedStatus"}], <|
 			"Requests" -> Map[Function[held, ToString[held, InputForm]], entry["Requests"]],
 			"Statement" -> ToString[entry["Statement"], InputForm]
 		|>],
-		If[ruleExamples, readRewrite, readStatement][entry["Requests"], entry["Statement"]],
+		If[ruleExamples, readRewrite[entry["Requests"], entry["Statement"]],
+			checkedDirection[readStatement[entry["Requests"], entry["Statement"]], Lookup[entry, "ExpectedStatus", None]]
+		],
 		75
 	]], selection],
 	examples || arities, Catenate[KeyValueMap[Function[{name, cases}, Map[Function[inputs, measureSymbol[name, inputs]], cases]], selection]],

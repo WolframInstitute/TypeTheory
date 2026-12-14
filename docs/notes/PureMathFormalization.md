@@ -264,9 +264,13 @@ expression. Run it from the TypeTheory repository root with a fresh output file.
 wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath statements.jsonl scripts/pure_math_statements.wl --statements
 ```
 
-Look for `"Kind": "Checked"` in every row. The cases whose labels start with `refute` should have
-`"Status": "Refuted"` and all others should have `"Status": "Proved"`. These labels express the
-expectations of this example file. The search sees only the proposition. In `refuteDichotomy`,
+Look for `"Kind": "Checked"` in every row. Each question in this file specifies a fourth field,
+`"Proved"` or `"Refuted"`. The search sees only the proposition. The runner compares the requested
+direction with the result once the kernel has accepted the proof. A mismatch gives `ContraryProof`
+and a nonzero exit code. The row retains the actual `Status` and any counterexample. With only three
+fields a checked proof in either direction counts as `Checked`.
+
+In `refuteDichotomy`,
 for instance, the two predicates share a sum of proper divisors. At 6 the sum equals the number
 itself, so 6 is neither abundant nor deficient.
 
@@ -284,6 +288,34 @@ absolute values has the same counterexample. Both claims quantify over the speci
 In `signWitness`, the integer −2 has prime absolute value and is a square modulo 3.
 The sequence examples compare entire lists, including rational entries and the nested rows of
 the Bell triangle. Their proofs use the decision of list equality at the relevant element type.
+
+### Checking statements from a test suite
+
+[The collector](../../scripts/collect_pure_math_statements.wls) takes examples from a trusted checkout.
+Here the last argument selects one file. Omit it to collect examples from the whole `Tests` tree.
+Use new files for both outputs.
+
+```bash
+wolframscript -f scripts/collect_pure_math_statements.wls /path/to/PureMath/PureMath claims.wl Tests/NumberTheory/ElementaryNumberTheory.wlt
+wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath claims.jsonl claims.wl --statements
+```
+
+The collector loads the paclet and reads each test under hold. It skips setup code, custom
+comparisons and tests with additional options. A direct call with an expected value gives an
+equation. For a predicate with an expected value of `False`, the claim is its negation. Each of
+these statements requests `"Proved"`.
+
+The collector also pairs lists of calls or a map over literal inputs with the expected list.
+For `Select[Range[n], predicate]` it assumes a Boolean predicate and records whether each number
+appears in the expected result, for $1 \le n \le 30$. This checks the predicate on each input.
+A program that leaves a predicate unevaluated can omit an element even though its negation has
+no proof.
+
+Arguments can be integers, fractions or flat lists of them. A retained call has at most twelve
+integer parts of absolute value at most fifty, counting both parts of each fraction. Larger inputs
+can leave a group only partly represented. The identifier preserves the source path, test identifier
+and original position within a group. Count the resulting claims separately from whole source
+tests. The runner reads the current definitions, so use the same checkout in both commands.
 
 ### A proof about all positive inputs
 
