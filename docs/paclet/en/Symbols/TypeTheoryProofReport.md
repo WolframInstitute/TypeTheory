@@ -158,6 +158,34 @@ SetTypeTheoryEnvironment["Prelude"]
 
 <!-- => TypeTheoryEnvironment summary box -->
 
+### Counterexamples to a Rewrite
+
+The rule for `firstOfTwo` returns the first argument. Check the claim that it always returns the second. The two arguments range over quoted expressions.
+
+```wl
+firstOfTwo[x_, y_] := x;
+SetTypeTheoryEnvironment[TypeTheoryFormalize[firstOfTwo, "Meaning" -> "Rules"]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+
+The search can distinguish the results by testing each with [SameQ](). A difference proves that the two results cannot be equal.
+
+```wl
+TypeTheoryProofReport[ForAll[{Typed[x, Expressions], Typed[y, Expressions]},
+    "DownValues[firstOfTwo]"[Construct[Unevaluated[firstOfTwo], x, y]] == "some"[y]]]
+```
+
+<!-- => <|"Status" -> "Refuted", ..., "Proof" -> Proof complete, "Counterexample" -> <|"x" -> 0, "y" -> 1|>, ..., "Axioms" -> <||>, ..., "Method" -> "InstanceSearch", ...|> -->
+
+At $x=0$ and $y=1$ the result contains the expression $0$. The proof refutes the original universal statement. A claim that no rule matched can also fail when the result contains an expression.
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
 ### Conditional Simplification
 
 Check that subtracting and then adding back a natural number preserves the original value when subtraction cannot truncate.

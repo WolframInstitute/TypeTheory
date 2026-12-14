@@ -130,12 +130,11 @@ determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_,
 				(* 4. Negative proof portfolio *)
 				result = If[ useHeuristicQ[methodOpt] && ! deadlineExceededQ[],
 					reportProgress["Running refutation portfolio...", 0.62];
-					With[{neg = enhancedProveCore[environment, negStmt, uParams, remainingBudget[Min[budgetScaled[5], timeBudget / 3]]]},
-						If[ ! FailureQ[neg],
-							determineResult["Refuted", surfaceTerm, neg, extractCounterexampleFromProof[environment, coreStmt, neg], None, None, compDecidable, "NegationPortfolio", <||>],
-							None
-						]
-					],
+					Replace[negativePortfolio[environment, coreStmt, negStmt, uParams, remainingBudget[Min[budgetScaled[5], timeBudget / 3]]], {
+						{neg_TypeTheoryProof, method_} :>
+							determineResult["Refuted", surfaceTerm, neg, extractCounterexampleFromProof[environment, coreStmt, neg], None, None, compDecidable, method, <||>],
+						_ -> None
+					}],
 					None
 				];
 				If[ AssociationQ[result],
@@ -284,10 +283,108 @@ tryBooleanCounterexample[environment_, universalCore_, negStmt_, uParams_List] :
 	]
 ]
 
+(* Compare the results of a closed expression equation before trying
+   to prove its negation by general tactics. An open equation gets
+   small closed instances. Both attempts share the refutation budget. *)
+negativePortfolio::usage = "negativePortfolio[environment, statement, negation, parameters, seconds] gives a refutation and the method tried."
+
+negativePortfolio[environment_, statement_, negation_, parameters_List, seconds_] := With[
+	{count = expressionBinders[statement, 0], started = AbsoluteTime[]},
+	{result = If[IntegerQ[count] && seconds > 0,
+		TimeConstrained[Quiet[catchKernelFailure[expressionInstance[environment, statement, negation, parameters, count]]], Min[5, seconds], None],
+		None
+	]},
+	If[MatchQ[result, _TypeTheoryProof],
+		{result, If[count === 0, "NegationPortfolio", "InstanceSearch"]},
+		With[{remaining = If[count === None, seconds, seconds - (AbsoluteTime[] - started)]},
+			{If[remaining > 0, enhancedProveCore[environment, negation, parameters, remaining], Failure["TimedOut", <||>]], "NegationPortfolio"}
+		]
+	]
+]
+
+(* A difference between two Boolean observations refutes equality.
+   Compare expressions to the expected expression with SameQ. For a
+   rewrite, distinguish absence from a result before comparing the value.
+   The observer does not require decidability of the original equation. *)
+expressionObserver::usage = "expressionObserver[environment, type, right] gives a Boolean test of a quoted result against right, or None."
+
+expressionObserver[_, type : constantReference[HoldComplete[Expressions], {}], right_] :=
+	Construct[lambdaAbstraction, HoldComplete["candidate"], type,
+		makeApplication[coreConstant[HoldComplete[SameQ]], {boundVariable[0], right}], "Explicit"]
+expressionObserver[environment_, type : application[constantReference[HoldComplete[Option], {0}], expressions : constantReference[HoldComplete[Expressions], {}]], right_] :=
+	Replace[applicationSpine[weakHeadNormalForm[environment, <||>, right]], {
+		{constantReference[HoldComplete["none"], {0}], {_}} :>
+			rewriteObserver[type, expressions, coreConstant[HoldComplete["true"]], coreConstant[HoldComplete["false"]]],
+		{constantReference[HoldComplete["some"], {0}], {_, result_}} :>
+			rewriteObserver[type, expressions, coreConstant[HoldComplete["false"]],
+				makeApplication[coreConstant[HoldComplete[SameQ]], {boundVariable[0], result}]],
+		_ -> None
+	}]
+expressionObserver[_, _, _] := None
+
+rewriteObserver::usage = "rewriteObserver[type, expressions, absent, present] tests the result of a one-step rewrite by cases, the present case binding its expression."
+
+rewriteObserver[type_, expressions_, absent_, present_] := Construct[lambdaAbstraction, HoldComplete["candidate"], type,
+	makeApplication[coreConstant[recursorName[HoldComplete[Option]], {1, 0}], {
+		expressions,
+		Construct[lambdaAbstraction, HoldComplete["result"], type, coreBooleans[], "Explicit"],
+		absent, Construct[lambdaAbstraction, HoldComplete["expression"], expressions, present, "Explicit"],
+		boundVariable[0]
+	}], "Explicit"]
+
+(* Congruence would make the two Boolean results equal. Decide that
+   equation false and use the proposed equality as the hypothesis. *)
+unequalExpressions::usage = "unequalExpressions[environment, instance, parameters] gives a proof that a closed equation of quoted expressions is false if their observations differ."
+
+unequalExpressions[environment_, instance_, parameters_List] := Replace[applicationSpine[instance], {
+	{constantReference[HoldComplete[Equal], {1}], {type_, left_, right_}} :> With[
+		{observe = expressionObserver[environment, type, right]},
+		If[observe === None,
+			Failure["NoObservation", <||>],
+			With[{
+				equation = coreEquality[coreBooleans[], Construct[application, observe, left], Construct[application, observe, right]],
+				id = freshFreeVariable[]
+			},
+				Replace[proveFromCore[environment, coreNegation[environment, equation], parameters, {TypeTheoryTactic["Decide"]}], {
+					proof_TypeTheoryProof :> makeLambda[extendContext[<||>, id, HoldComplete["equalResults"], instance, "Explicit"], {id},
+						Construct[application, completedProofTerm[proof], makeApplication[coreConstant[HoldComplete["equalityCongruence"], {1, 1}], {
+							type, coreBooleans[], left, right, observe, freeVariable[id]
+						}]]
+					]
+				}]
+			]
+		]
+	],
+	_ :> Failure["NoExpressionEquation", <||>]
+}]
+
+expressionBinders::usage = "expressionBinders[statement, count] counts up to eight leading binders of quoted expressions in an equation, or gives None."
+
+expressionBinders[dependentFunctionType[_, constantReference[HoldComplete[Expressions], {}], body_, _], count_Integer] /; count < 8 :=
+	expressionBinders[body, count + 1]
+expressionBinders[application[application[application[constantReference[HoldComplete[Equal], _],
+	constantReference[HoldComplete[Expressions], {}] | application[constantReference[HoldComplete[Option], _], constantReference[HoldComplete[Expressions], {}]]], _], _], count_Integer] := count
+expressionBinders[_, _] := None
+
+expressionInstance::usage = "expressionInstance[environment, statement, negation, parameters, count] tries distinct quoted integers and repeated expressions to refute an equation."
+
+expressionInstance[environment_, statement_, negation_, parameters_List, count_Integer] := Fold[
+	Function[{proof, indices}, If[MatchQ[proof, _TypeTheoryProof] || deadlineExceededQ[],
+		proof,
+		With[{values = Map[Function[index, Construct[application, coreConstant[HoldComplete["atom"]],
+			Construct[application, coreConstant[HoldComplete["naturalAtom"]], Construct[naturalLiteral, index]]]], indices]},
+			refuteByInstance[environment, statement, negation, parameters, values, unequalExpressions]
+		]
+	]],
+	None, DeleteDuplicates[{Range[0, count - 1], ConstantArray[1, count], ConstantArray[0, count]}]
+]
+
 (* The refutation of a universal statement by an instance, values the core terms of its leading binders: the negation of
    the instance, decided by computation, applied to the hypothesis at the values, checked by the kernel *)
-refuteByInstance[environment_, universalCore_, negStmt_, uParams_List, values_List] := With[{inst = instantiateUniversalCore[environment, universalCore, values]},
-	{negTerm = negatedInstanceTerm[environment, inst, uParams]},
+refuteByInstance::usage = "refuteByInstance[environment, statement, negation, parameters, values, refute] lifts a checked refutation at the given values to a proof of the negation. The default tries to decide the instance."
+
+refuteByInstance[environment_, universalCore_, negStmt_, uParams_List, values_List, refute_ : negatedInstanceTerm] := With[{inst = instantiateUniversalCore[environment, universalCore, values]},
+	{negTerm = refute[environment, inst, uParams]},
 	If[ FailureQ[negTerm],
 		negTerm,
 		With[{hId = freshFreeVariable[]},

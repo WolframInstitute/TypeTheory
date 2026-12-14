@@ -768,3 +768,45 @@ VerificationTest[
 	{"Proved", <|"x" -> -1/2|>, True},
 	TestID -> "The-sign-and-absolute-value-of-a-fraction-give-a-negative-witness"
 ]
+
+(* The two sides of an equation of expressions can be told apart by
+   what a Boolean function computes on them. Check the original
+   proposition as well as its negation for every returned proof. *)
+VerificationTest[
+	Block[{firstArgument, $TypeTheoryEnvironment},
+		firstArgument[x_, y_] := x;
+		SetTypeTheoryEnvironment["Prelude"];
+		With[{environment = SetTypeTheoryEnvironment[TypeTheoryFormalize[firstArgument, "Meaning" -> "Rules"]]},
+			Map[Function[statement, Replace[statement, HoldComplete[claim_] :> With[
+				{report = TypeTheoryProofReport[claim, ProgressReporting -> False, TimeConstraint -> 15]},
+				{proof = report["Proof"]},
+				{
+					report["Status"], Replace[report["Counterexample"], row_Association :> Values[row]],
+					report["Axioms"],
+					Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["asStated", claim, proof]}]] === TypeTheoryEnvironment,
+					Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["opposite", ! claim, proof]}]] === TypeTheoryEnvironment
+				}
+			]]], {
+				HoldComplete[ForAll[{Typed[x, Expressions]}, x == Unevaluated[0]]],
+				HoldComplete[ForAll[{Typed[x, Expressions], Typed[y, Expressions]},
+					"DownValues[firstArgument]"[Construct[Unevaluated[firstArgument], x, y]] == "some"[x]]],
+				HoldComplete[ForAll[{Typed[x, Expressions], Typed[y, Expressions]},
+					"DownValues[firstArgument]"[Construct[Unevaluated[firstArgument], x, y]] == "some"[y]]],
+				HoldComplete[ForAll[{Typed[x, Expressions], Typed[y, Expressions]},
+					"DownValues[firstArgument]"[Construct[Unevaluated[firstArgument], x, y]] == Typed["none", Option[Expressions]]]],
+				HoldComplete[ForAll[{Typed[x, Expressions]},
+					"DownValues[firstArgument]"[Construct[Unevaluated[firstArgument], x]] == "some"[x]]],
+				HoldComplete[Unevaluated[g[0]] == Unevaluated[g[1]]]
+			}]
+		]
+	],
+	{
+		{"Refuted", {1}, <||>, False, True},
+		{"Proved", None, <||>, True, False},
+		{"Refuted", {0, 1}, <||>, False, True},
+		{"Refuted", {0, 1}, <||>, False, True},
+		{"Refuted", {0}, <||>, False, True},
+		{"Refuted", None, <||>, False, True}
+	},
+	TestID -> "Quoted-results-and-absent-rewrites-have-checked-counterexamples"
+]

@@ -557,6 +557,8 @@ extractCounterexampleFromProof[environment_, universalCore_, proof_TypeTheoryPro
 (* Recover a list only when its spine ends at the empty list and every entry is a literal. *)
 instanceValueFromCore::usage = "instanceValueFromCore[term] reads a witness or counterexample, including a list or the element of a subtype."
 
+instanceValueFromCore[application[constantReference[HoldComplete["atom"], {}],
+	application[constantReference[HoldComplete["naturalAtom"], {}], naturalLiteral[n_Integer]]]] := n
 instanceValueFromCore[argument_] := Replace[applicationSpine[argument], {
 	{constantReference[HoldComplete["subtype"], _], {_, _, element_, _}} :> instanceValueFromCore[element],
 	{constantReference[HoldComplete["rationalOfInteger"], _], {integer_}} :> coreLiteralToValue[integer],
