@@ -189,5 +189,26 @@
 	{"heightOfZero", {Typed[NaiveHeight, Rationals -> Integers]}, NaiveHeight[0] == 1, "Proved"},
 	{"heightOfCoordinates", {Typed[NaiveHeight, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> Integers]},
 		NaiveHeight[{3/2, 5/3}] == 10, "Proved"},
-	{"scaleIsACoordinate", {Typed[NaiveHeight, Rationals -> Integers]}, NaiveHeight[-1/5] == 1, "Refuted"}
+	{"scaleIsACoordinate", {Typed[NaiveHeight, Rationals -> Integers]}, NaiveHeight[-1/5] == 1, "Refuted"},
+
+	(* A signed distribution can have mass one and total variation greater than one. *)
+	{"positiveMass", {Typed[ProbabilityVectorQ, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> TypeUniverse[0]]},
+		ProbabilityVectorQ[{1/3, 2/3}], "Proved"},
+	{"negativeMass", {Typed[ProbabilityVectorQ, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> TypeUniverse[0]]},
+		ProbabilityVectorQ[{-1/2, 3/2}], "Refuted"},
+	{"signedTotal", {Typed[QuasiDistributionQ, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> TypeUniverse[0]],
+		Typed[TotalVariationNorm, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> Rationals]},
+		QuasiDistributionQ[{-1/2, 3/2}] && TotalVariationNorm[{-1/2, 3/2}] == 2, "Proved"},
+	{"probabilityGivesMass",
+		{Typed[ProbabilityVectorQ, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> TypeUniverse[0]],
+			Typed[QuasiDistributionQ, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> TypeUniverse[0]]},
+		ForAll[{Typed[v, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0]]},
+			ProbabilityVectorQ[v] \[Implies] QuasiDistributionQ[v]], "Proved"},
+	{"massAllowsNegatives",
+		{Typed[ProbabilityVectorQ, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> TypeUniverse[0]],
+			Typed[QuasiDistributionQ, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> TypeUniverse[0]]},
+		ForAll[{Typed[v, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0]]},
+			QuasiDistributionQ[v] \[Implies] ProbabilityVectorQ[v]], "Refuted"},
+	{"fractionalVariation", {Typed[TotalVariationNorm, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> Rationals]},
+		Exists[{Typed[v, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0]]}, TotalVariationNorm[v] == 1/2], "Proved"}
 }

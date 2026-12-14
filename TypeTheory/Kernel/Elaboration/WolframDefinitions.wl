@@ -3314,6 +3314,50 @@ formalizeStatements[environment_, held_, type : HoldComplete[domain_ -> Integers
 	read /; ListQ[read]
 ]
 
+(* On the stated domain the first pattern must cover every rational vector.
+   Inspect both tests of a real vector without evaluating either. *)
+rationalVectorArgument::usage = "rationalVectorArgument[pattern] gives the name bound by a pattern covering all nonempty lists of rational numbers, or None."
+
+rationalVectorArgument[HoldComplete[Verbatim[Pattern][v_Symbol, Verbatim[Blank][List] |
+	{Verbatim[BlankSequence][] | Verbatim[BlankNullSequence][] |
+		Verbatim[PatternTest][Verbatim[BlankSequence][] | Verbatim[BlankNullSequence][], NumericQ | NumberQ]}]]] := HoldComplete[v]
+rationalVectorArgument[HoldComplete[
+	Verbatim[Condition][Verbatim[Pattern][v_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]], test_Symbol[v_Symbol]] |
+	Verbatim[PatternTest][Verbatim[Pattern][v_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]], test_Symbol]
+]] := If[HoldComplete[test] === HoldComplete[VectorQ] ||
+	(plainNumericHelperQ[HoldComplete[test]] && MatchQ[definitionStatements[test], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Pattern][x_Symbol, Verbatim[Blank][]]]],
+			VectorQ[x_Symbol, entry_]]] /; rationalEntryTestQ[HoldComplete[entry]]
+	}]), HoldComplete[v], None]
+rationalVectorArgument[_] := None
+
+rationalVectorValue::usage = "rationalVectorValue[body, argument] reads a reduction or a test of reductions of a nonempty rational list."
+
+rationalVectorValue[HoldComplete[TrueQ[test_]], argument_] /; integerListComparisonQ[HoldComplete[test], {argument}, {argument}] :=
+	rationalVectorValue[HoldComplete[test], argument]
+rationalVectorValue[HoldComplete[And[tests__]], argument_] := With[
+	{values = Map[Function[test, rationalVectorValue[test, argument]], heldParts[HoldComplete[tests]]]},
+	If[AllTrue[values, MatchQ[_HoldComplete]], heldConjunction[values], None]
+]
+rationalVectorValue[HoldComplete[(relation : Equal | Unequal | Less | Greater | LessEqual | GreaterEqual)[value_, k_Integer]], argument_] /;
+	IntegerQ[Unevaluated[k]] := Replace[rationalVectorValue[HoldComplete[value], argument], HoldComplete[term_] :> HoldComplete[relation[term, k]]]
+rationalVectorValue[HoldComplete[(operation : Min | Max | Total)[v_Symbol]], HoldComplete[v_Symbol]] :=
+	listReduction[Switch[operation, Min, integerListMinimum, Max, integerListMaximum, Total, integerListTotal], Rationals, HoldComplete[v["element"]]]
+rationalVectorValue[HoldComplete[Total[Abs[v_Symbol]]], HoldComplete[v_Symbol]] :=
+	listReduction[integerListAbsoluteTotal, Rationals, HoldComplete[v["element"]]]
+rationalVectorValue[_, _] := None
+
+formalizeStatements[environment_, held : HoldComplete[head_Symbol], type : HoldComplete[domain_ -> (Rationals | TypeUniverse[0])],
+	Automatic | 1, {HoldComplete[SetDelayed[Verbatim[HoldPattern][head_Symbol[pattern_]], body_]], ___}] /;
+	nonemptyRationalVectorQ[HoldComplete[domain]] && plainNumericHelperQ[held] := With[
+	{read = Replace[rationalVectorArgument[HoldComplete[pattern]],
+		argument : HoldComplete[name_Symbol] :> Replace[rationalVectorValue[HoldComplete[body], argument],
+			HoldComplete[value_] :> isolatedDefinition[environment, held, HoldComplete[Function[{Typed[name, domain]}, value]], type]
+		]
+	]},
+	read /; ListQ[read]
+]
+
 (* A guarded lookup in a fixed table has a finite domain. Inspect the
    value while held. Neither a computation of the table nor a delayed
    entry is run to get a definition. *)
@@ -3515,14 +3559,19 @@ domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, {Verbatim[PatternTest][Ve
    the element test. A name ending in Q says nothing about its domain. *)
 integerEntryTestQ::usage = "integerEntryTestQ[test] recognizes predicates that hold on every exact integer without evaluating them."
 
-integerEntryTestQ[HoldComplete[IntegerQ | NumberQ | NumericQ]] := True
-integerEntryTestQ[HoldComplete[Function[MatchQ[Slot[1], Verbatim[Alternatives][Verbatim[Blank][Integer], Verbatim[Blank][Rational]]]]]] := True
-integerEntryTestQ[HoldComplete[test_Symbol]] := OwnValues[test] === {} && FreeQ[Attributes[test], Listable | Flat | Orderless] &&
+integerEntryTestQ[HoldComplete[IntegerQ]] := True
+integerEntryTestQ[test_] := rationalEntryTestQ[test]
+
+rationalEntryTestQ::usage = "rationalEntryTestQ[test] recognizes predicates that hold on every rational number, including integers."
+
+rationalEntryTestQ[HoldComplete[NumberQ | NumericQ]] := True
+rationalEntryTestQ[HoldComplete[Function[MatchQ[Slot[1], Verbatim[Alternatives][Verbatim[Blank][Integer], Verbatim[Blank][Rational]]]]]] := True
+rationalEntryTestQ[HoldComplete[test_Symbol]] := OwnValues[test] === {} && FreeQ[Attributes[test], Listable | Flat | Orderless] &&
 	MatchQ[definitionStatements[test], {HoldComplete[SetDelayed[
 		Verbatim[HoldPattern][test[Verbatim[Pattern][x_Symbol, Verbatim[Blank][]]]],
 		TrueQ[And[UnsameQ[Head[x_Symbol], Complex], NumericQ[x_Symbol], Equal[Im[x_Symbol], 0]]] | TrueQ[Element[x_Symbol, Reals]]
 	]]}]
-integerEntryTestQ[_] := False
+rationalEntryTestQ[_] := False
 
 integerVectorTestQ::usage = "integerVectorTestQ[test] recognizes a single clause testing for a vector whose entry test accepts integers."
 
@@ -6700,23 +6749,39 @@ coprimeArgumentsQ[HoldComplete[a_], HoldComplete[m_]] := AnyTrue[
 	MatchQ[HoldComplete[Equal[GCD[a, m] | GCD[m, a], 1] | Equal[1, GCD[a, m] | GCD[m, a]]]]
 ]
 
-(* The singleton step returns its entry. At a longer list, compare the entry with
-   the best of the remaining entries. The value 0 of the empty branch is never
-   compared with an entry and the argument's subtype excludes that branch. *)
-translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
-	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListMinimum | integerListMaximum]], ___]] :=
-	With[{preferred = If[FreeQ[levelStripped[head], integerListMaximum], Less, Greater]},
-		Replace[translatedCore[argument, locals], HoldComplete[list_] :> HoldComplete[
-			InductiveRecursor[List][
-				Function[{Typed[items, {Integers}]}, Integers],
-				0,
-				Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[best, Integers]},
-					If[Length[tail] == 0, item, If[preferred[item, best], item, best]]
-				],
-				list
-			]
-		]]
+(* The singleton step returns its entry. At a longer list, compare it
+   with the best of the remaining entries. The empty branch is never
+   compared with an entry and the subtype excludes the empty input. *)
+listReduction::usage = "listReduction[operation, numbers, list] gives the total, total absolute value, minimum or maximum of a list of integers or rationals."
+
+listReduction[operation : integerListMinimum | integerListMaximum, numbers_, HoldComplete[list_]] := With[
+	{preferred = If[operation === integerListMaximum, Greater, Less]},
+	HoldComplete[
+		InductiveRecursor[List][
+			Function[{Typed[items, {numbers}]}, numbers], 0,
+			Function[{Typed[item, numbers], Typed[tail, {numbers}], Typed[best, numbers]},
+				If[Length[tail] == 0, item, If[preferred[item, best], item, best]]
+			], list
+		]
 	]
+]
+listReduction[operation : integerListTotal | integerListAbsoluteTotal, numbers_, HoldComplete[list_]] := Replace[
+	{If[numbers === Integers, HoldComplete["integerOfNatural"[0], "integerAddition"], HoldComplete[Typed[0, Rationals], Plus]],
+		If[operation === integerListAbsoluteTotal, HoldComplete[Abs[item]], HoldComplete[item]]},
+	{HoldComplete[zero_, plus_], HoldComplete[entry_]} :> HoldComplete[
+		InductiveRecursor[List][
+			Function[{Typed[items, {numbers}]}, numbers], zero,
+			Function[{Typed[item, numbers], Typed[tail, {numbers}], Typed[total, numbers]}, plus[entry, total]],
+			list
+		]
+	]
+]
+
+translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[
+		integerListMinimum | integerListMaximum | integerListTotal | integerListAbsoluteTotal]], ___]] :=
+	Replace[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[operation_]], ___] :>
+		listReduction[operation, Integers, translatedCore[argument, locals]]]
 
 (* Count each entry at its last occurrence. Equality of exact integers gives
    the same classes as SameQ in DeleteDuplicates. *)
@@ -7016,32 +7081,6 @@ translatedCore[coreForm["CallDynamic"][head_, {function_, argument_}], locals_] 
 			][0]
 		]
 	]
-
-(* Total over a list of integers has value 0 on {}, and adds the first
-   entry to the sum of the tail on any longer list. *)
-translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
-	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListTotal]], ___]] :=
-	Replace[translatedCore[argument, locals], HoldComplete[list_] :> HoldComplete[
-		InductiveRecursor[List][
-			Function[{Typed[items, {Integers}]}, Integers],
-			"integerOfNatural"[0],
-			Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[total, Integers]}, "integerAddition"[item, total]],
-			list
-		]
-	]]
-
-translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
-	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListAbsoluteTotal]], ___]] :=
-	Replace[translatedCore[argument, locals], HoldComplete[list_] :> HoldComplete[
-		InductiveRecursor[List][
-			Function[{Typed[items, {Integers}]}, Integers],
-			"integerOfNatural"[0],
-			Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[total, Integers]},
-				"integerAddition"[Abs[item], total]
-			],
-			list
-		]
-	]]
 
 (* Store 1 when an equal entry is found. The list pins the element type
    so the comparison uses equality at that type. *)

@@ -1456,6 +1456,36 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+A probability vector must have nonnegative entries that add to one. Restrict its type to nonempty lists of rational numbers so that [Min]() always has a value. The second list below adds to one but has a negative entry.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+fractionalMass[v : {__?NumericQ}] := TrueQ[Min[v] >= 0 && Total[v] == 1];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[fractionalMass,
+    "Type" -> Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> TypeUniverse[0]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[fractionalMass[{0, 1}] && ! fractionalMass[{-1, 2}], {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
 The squares modulo a positive integer $m$ are already represented by the integers from 0 through $\lfloor m/2\rfloor$. The remaining integers give the same residues by symmetry.
 
 ```wl

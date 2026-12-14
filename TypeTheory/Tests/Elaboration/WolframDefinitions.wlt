@@ -4968,3 +4968,44 @@ VerificationTest[
 	True,
 	TestID -> "Clearing-denominators-for-the-height-of-rational-coordinates-includes-the-scale"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{signedEntry, signedList, integerList, fractionalMass, signedMass, vectorNorm,
+			smallestValue, largestValue, onlyIntegers, base = TypeTheoryEnvironment["NumberTheory"]},
+			signedEntry[x_] := TrueQ[Head[x] =!= Complex && NumericQ[x] && Im[x] == 0];
+			signedList[v_] := VectorQ[v, signedEntry];
+			integerList[v_] := VectorQ[v, IntegerQ];
+			fractionalMass[v_ /; signedList[v]] := TrueQ[Min[v] >= 0 && Total[v] == 1];
+			fractionalMass[_] := False;
+			signedMass[v_ /; signedList[v]] := TrueQ[Total[v] == 1];
+			vectorNorm[v_ /; signedList[v]] := Total[Abs[v]];
+			onlyIntegers[v_ /; integerList[v]] := Total[Abs[v]];
+			smallestValue[v : {__?NumericQ}] := Min[v];
+			largestValue[v_List] := Max[v];
+			With[{domain = Subtype[Typed[u, {Rationals}] |-> Length[u] > 0]},
+				With[{
+					predicates = Map[Function[name, TypeTheoryFormalize[name, base, "Type" -> domain -> TypeUniverse[0]]],
+						{fractionalMass, signedMass}],
+					functions = Map[Function[name, TypeTheoryFormalize[name, base, "Type" -> domain -> Rationals]],
+						{vectorNorm, smallestValue, largestValue}]
+				},
+					AllTrue[Join[predicates, functions], MatchQ[{_TypeTheoryDefinition}]] &&
+						! MatchQ[TypeTheoryFormalize[onlyIntegers, base, "Type" -> domain -> Rationals], {__TypeTheoryDefinition}] &&
+						! MatchQ[TypeTheoryFormalize[smallestValue, base, "Type" -> {Rationals} -> Rationals], {__TypeTheoryDefinition}] &&
+						With[{environment = TypeTheoryEnvironment[base, Catenate[Join[predicates, functions]]]},
+							FailureQ[TypeTheoryType[TypeTheoryTerm[vectorNorm[{}], environment]]] &&
+								TypeTheoryProof[
+									! fractionalMass[{-1/2, 3/2}] && signedMass[{-1/2, 3/2}] &&
+										vectorNorm[{-1/2, 3/2}] == 2 && smallestValue[{-1/2, 3/2}] == -1/2 &&
+										largestValue[{-1/2, 3/2}] == 3/2, environment, {"Decide"}
+								]["Goals"] === {}
+						]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Rational-vector-reductions-use-the-specified-nonempty-domain-and-check-the-entry-test"
+]
