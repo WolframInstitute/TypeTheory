@@ -2875,7 +2875,7 @@ TypeTheoryFormalize[AxiomaticTheory[spec_], environment_, options : OptionsPatte
 	rememberDisplayEnvironment[catchKernelFailure[axiomaticDeclarations[environment, spec, formalizeType[Hold[options]]]], environment]
 
 TypeTheoryFormalize[symbol_Symbol, options : OptionsPattern[]] := With[{environment = defaultEnvironment[]},
-	rememberDisplayEnvironment[catchKernelFailure[formalizeMeaning[environment, HoldComplete[symbol], Hold[options]]], environment]
+	formalizedSymbol[environment, HoldComplete[symbol], Hold[options]]
 ]
 (* "Machine" names the machine's environment for the code the function has: where its typed code computes on machine
    reals, the environment of the machine reals, which holds the machine integers too *)
@@ -2885,7 +2885,13 @@ TypeTheoryFormalize[symbol_Symbol, name_String, options : OptionsPattern[]] :=
 		Failure["NoMachineReals", _] /; name === "Machine" :> TypeTheoryFormalize[symbol, "MachineReals", options]
 	]]
 TypeTheoryFormalize[symbol_Symbol, environment_, options : OptionsPattern[]] /; environmentQ[environment] :=
-	rememberDisplayEnvironment[catchKernelFailure[formalizeMeaning[environment, HoldComplete[symbol], Hold[options]]], environment]
+	formalizedSymbol[environment, HoldComplete[symbol], Hold[options]]
+
+(* The reading checks each declaration in the environment built so far. Only the declarations and the
+   caller's environment are needed for display. Catch failures before leaving the cleanup scope. *)
+formalizedSymbol::usage = "formalizedSymbol[environment, held, options] reads a function and releases the temporary environments used to check its declarations."
+formalizedSymbol[environment_, held_, options_Hold] :=
+	rememberDisplayEnvironment[withStoreCleanup[catchKernelFailure[formalizeMeaning[environment, held, options]]], environment]
 
 (* the option "Meaning": "Function", the default, a constant that is the function symbol computes; "Compiled", the
    default in an environment of the machine integers, the function its compiled code computes, which may leave; or
@@ -3016,9 +3022,8 @@ structuralPredicate[environment_, held_, type_, statements_List, fallback_] := I
 	fallback,
 	Replace[predicateMatchFunction[held, statements], {
 		HoldComplete[Function[{Typed[argument_, Expressions]}, matches_]] :>
-			With[{declarations = {definitionOf[held, HoldComplete[Function[{Typed[argument, Expressions]}, MatchQ[matches] == "true"]], type]}},
-				If[Head[Quiet[TypeTheoryEnvironment[environment, declarations]]] === TypeTheoryEnvironment, declarations, fallback]
-			],
+			Replace[isolatedDefinition[environment, held,
+				HoldComplete[Function[{Typed[argument, Expressions]}, MatchQ[matches] == "true"]], type], None -> fallback],
 		_ -> fallback
 	}]
 ]
@@ -3066,6 +3071,16 @@ diagonalDeclaration[_, _, _, _] := None
 formalizeStatements[environment_, held_, type_HoldComplete, 1, source : {_, _, ___}] :=
 	With[{declarations = diagonalDeclaration[environment, held, type, source]}, declarations /; ListQ[declarations]]
 
+(* Try a direct reading of a self-contained value. The ordinary
+   reading is still available if the environment lacks a constant
+   or the supplied type does not check. *)
+isolatedDefinition::usage = "isolatedDefinition[environment, name, value, type] gives one definition only if the environment accepts it, and None otherwise."
+
+isolatedDefinition[environment_, held_, value_HoldComplete, type_] := With[
+	{declarations = {definitionOf[held, value, type]}},
+	withStoreCleanup[If[Head[Quiet[TypeTheoryEnvironment[environment, declarations]]] === TypeTheoryEnvironment, declarations, None]]
+]
+
 (* A list and a positive count select different clauses of the
    same binary function. In the repeated call both arguments are
    vectors, so only the clause forming all pairwise sums can match. *)
@@ -3094,9 +3109,9 @@ formalizeStatements[environment_, held_, type : HoldComplete[{Integers} ->
 	Automatic | 2, source : {_, _, _}] /; iteratedSumsQ[held, source] := With[
 	{declarations = Replace[
 		iteratedSums[HoldComplete[items], HoldComplete[count["element"]]], HoldComplete[sums_] :>
-			{definitionOf[held, HoldComplete[Function[{Typed[items, {Integers}], Typed[count, domain]}, sums]], type]}
+			isolatedDefinition[environment, held, HoldComplete[Function[{Typed[items, {Integers}], Typed[count, domain]}, sums]], type]
 	]},
-	declarations /; withStoreCleanup[Head[Quiet[TypeTheoryEnvironment[environment, declarations]]] === TypeTheoryEnvironment]
+	declarations /; ListQ[declarations]
 ]
 
 (* A guarded lookup in a fixed table has a finite domain. Inspect the
@@ -3144,11 +3159,9 @@ integerTableDeclaration[environment_, name_, type_, entries : {__Rule}] /; First
 		True, Replace[Apply[Join, Map[Function[key, HoldComplete[tableIndex == key]], keys]], HoldComplete[conditions__] :> HoldComplete[Or[conditions]]]
 	]},
 	Replace[{guard, integerTableCases[entries, domain]}, {
-		{HoldComplete[condition_], HoldComplete[body_]} :> With[
-			{declarations = {definitionOf[name, HoldComplete[Function[{
-				Typed[tableIndex, Subtype[Function[{Typed[tableIndex, NonNegativeIntegers]}, condition]]]}, body]], type]}},
-			withStoreCleanup[If[Head[Quiet[TypeTheoryEnvironment[environment, declarations]]] === TypeTheoryEnvironment, declarations, None]]
-		],
+		{HoldComplete[condition_], HoldComplete[body_]} :>
+			isolatedDefinition[environment, name, HoldComplete[Function[{
+				Typed[tableIndex, Subtype[Function[{Typed[tableIndex, NonNegativeIntegers]}, condition]]]}, body]], type],
 		_ -> None
 	}]
 ]

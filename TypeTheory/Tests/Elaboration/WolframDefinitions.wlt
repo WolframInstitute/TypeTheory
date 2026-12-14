@@ -4744,3 +4744,28 @@ VerificationTest[
 	True,
 	TestID -> "The-nonnegative-rationals-fit-a-nonnegative-real-guard-including-the-endpoint"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{nextValue, twiceNext, $TypeTheoryEnvironment = TypeTheoryEnvironment["NumberTheory"]},
+			nextValue[n_Integer?NonNegative] := n + 1;
+			twiceNext[n_Integer?NonNegative] := nextValue[n] + nextValue[n];
+			With[{tag = WolframInstitute`TypeTheory`Checking`Environment`Private`$storeTag},
+				With[{
+					function = Reap[TypeTheoryFormalize[twiceNext], tag],
+					rules = Reap[TypeTheoryFormalize[nextValue, $TypeTheoryEnvironment, "Meaning" -> "Rules"], tag]
+				},
+					MatchQ[function, {{_TypeTheoryDefinition, _TypeTheoryDefinition}, {}}] &&
+						MatchQ[rules, {{_TypeTheoryDefinition}, {}}] &&
+						With[{environment = TypeTheoryEnvironment[$TypeTheoryEnvironment, First[function]]},
+							MatchQ[TypeTheoryEnvironment[$TypeTheoryEnvironment, First[rules]], _TypeTheoryEnvironment] &&
+								TypeTheoryProof[twiceNext[2] == 6, environment, {"Decide"}]["Goals"] === {}
+						]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Formalizing-a-function-and-its-rules-leaves-only-the-caller-s-environment"
+]
