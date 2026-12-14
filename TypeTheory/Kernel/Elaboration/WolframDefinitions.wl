@@ -870,7 +870,7 @@ $naturalNames = {}
 idiomsRewrittenIn[statement_] := statement
 
 $idiom = HoldPattern[
-	Table[_, {__}] | NestList[_, _, _] |
+	EdgeCount[TuranGraph[_, _]] | Table[_, {__}] | NestList[_, _, _] |
 	Boole[_] | (Floor | Ceiling)[product_Times /; quotientParts[productFactors[HoldComplete[product]]] =!= None] | Total[Table[_, _List]] |
 		Select[Range[__] | Divisors[_], _] | Length[Select[Range[__], _Function | _Symbol]] | Count[Range[__], Verbatim[Condition][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _]] |
 		Count[Range[__], Verbatim[PatternTest][Verbatim[Blank][], _Symbol | _Function]] | CoprimeQ[_, _] |
@@ -914,6 +914,12 @@ $idiom = HoldPattern[
 		NestWhileList[_, _, _, All, _] | IntegerPart[NestWhile[_, _, _, 2]] | NestWhile[_, _, _] | (Length | Last)[NestWhileList[_, _, _]] |
 		Module[{__}, _CompoundExpression]
 ]
+
+(* With n = k q + r, the k parts have q vertices each and r of them
+   have one more. Among all pairs, k Binomial[q, 2] + r q share a part. *)
+idiomRewritten[HoldComplete[EdgeCount[TuranGraph[vertices_, parts_]]], _] /;
+	positiveExpressionQ[HoldComplete[vertices]] && positiveExpressionQ[HoldComplete[parts]] :=
+	HoldComplete[Binomial[vertices, 2] - parts Binomial[Quotient[vertices, parts], 2] - Mod[vertices, parts] Quotient[vertices, parts]]
 
 (* The number of entries, before arithmetic on natural numbers could
    truncate a negative upper bound. In particular k = 0, ..., n - 1

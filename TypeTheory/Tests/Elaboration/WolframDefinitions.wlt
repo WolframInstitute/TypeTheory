@@ -4912,3 +4912,27 @@ VerificationTest[
 	True,
 	TestID -> "A-table-of-modular-fractions-keeps-the-second-argument-coprime-to-the-first"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{cliqueBound, balancedEdges, emptyParts, zeroVertices, base = TypeTheoryEnvironment["NumberTheory"]},
+			cliqueBound[n_Integer?Positive, r_Integer] /; r >= 2 := EdgeCount[TuranGraph[n, r - 1]];
+			balancedEdges[n_Integer?Positive, k_Integer?Positive] := EdgeCount[TuranGraph[n, k]];
+			emptyParts[n_Integer?Positive, k_Integer?NonNegative] := EdgeCount[TuranGraph[n, k]];
+			zeroVertices[n_Integer?NonNegative, k_Integer?Positive] := EdgeCount[TuranGraph[n, k]];
+			With[{first = TypeTheoryFormalize[cliqueBound, base], second = TypeTheoryFormalize[balancedEdges, base]},
+				MatchQ[{first, second}, {{_TypeTheoryDefinition}, {_TypeTheoryDefinition}}] &&
+					AllTrue[{emptyParts, zeroVertices}, Function[name, ! MatchQ[TypeTheoryFormalize[name, base], {__TypeTheoryDefinition}]]] &&
+					With[{environment = TypeTheoryEnvironment[base, Join[first, second]]},
+						FailureQ[TypeTheoryType[TypeTheoryTerm[cliqueBound[4, 1], environment]]] &&
+						FailureQ[TypeTheoryType[TypeTheoryTerm[cliqueBound[0, 3], environment]]] &&
+						TypeTheoryProof[cliqueBound[5, 3] == 6 && cliqueBound[6, 4] == 12 && cliqueBound[3, 5] == 3 &&
+							balancedEdges[5, 1] == 0 && balancedEdges[7, 4] == 18, environment, {"Decide"}]["Goals"] === {}
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Edge-counts-of-balanced-complete-multipartite-graphs-require-positive-arguments"
+]

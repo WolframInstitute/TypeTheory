@@ -902,6 +902,35 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+Count the edges of a [TuranGraph]() without constructing the graph. Divide the number of vertices by the number of parts, $n=kq+s$. Each part has $q$ vertices and $s$ parts have one extra. Subtract the $k\binom{q}{2} + sq$ pairs in the same part from the total number of pairs. For $r=3$ there are two parts, so five vertices give $2\cdot3=6$ edges.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+cliqueBound[n_Integer?Positive, r_Integer] /; r >= 2 := EdgeCount[TuranGraph[n, r - 1]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[cliqueBound]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[cliqueBound[5, 3] == 6 && cliqueBound[3, 5] == 3, {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
 Use the number theory environment to work with lists of integers.
 
 ```wl

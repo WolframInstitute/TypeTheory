@@ -179,5 +179,9 @@
 	{"gammaProduct", {Typed[MyrheimMeyerOrderingFraction, Subtype[Typed[u, Naturals] |-> u > 0] -> Rationals]},
 		MyrheimMeyerOrderingFraction[3] == 8/35, "Proved"},
 	{"gammaWrongValue", {Typed[MyrheimMeyerOrderingFraction, Subtype[Typed[u, Naturals] |-> u > 0] -> Rationals]},
-		MyrheimMeyerOrderingFraction[4] == 1/5, "Refuted"}
+		MyrheimMeyerOrderingFraction[4] == 1/5, "Refuted"},
+
+	(* There are no edges inside a part. *)
+	{"twoBalancedParts", {ExtremalEdgeCount}, ExtremalEdgeCount[5, 3] == 6, "Proved"},
+	{"excessParts", {ExtremalEdgeCount}, ExtremalEdgeCount[3, 5] == 4, "Refuted"}
 }
