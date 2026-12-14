@@ -85,6 +85,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - [NestWhile]()`[f, x, test]`, and the number and the last of the values of [NestWhileList]()`[f, x, test]`, of a function and a test of one variable, are read as the [While]() loop that computes them, `Module[{v = x}, While[test[v], v = f[v]]; v]`, which counts the values from 1 for [Length](), and so through fuel as such a loop is.
 - With a fixed positive integer power and a base known to be at least two, [MemberQ]() can test whether the [NestWhileList]() of sums of powers of digits reaches 1. The test `UnsameQ, All` stops at the first repeated value. The definition compares two iterates with a finite bound on the number of steps.
 - The patterns `x_Integer | x_Rational` and `x_Rational | x_Integer` both give the type [Rationals](). To compute the period of a rational number in base $b \ge 2$, [FixedPoint]() can remove common factors of the denominator and the base before [MultiplicativeOrder]() gives the period. A denominator reduced to 1 gives period zero.
+- [NestList]() can give the remainders of long division of $p$ by $q$ in base $b$, with $p \ge 0$, $q > 0$ and $b \ge 2$. When the step count is the number of initial digits plus one period, the reading keeps the first zero or repeated remainder. There are only $q$ possible remainders, so $q$ steps suffice.
 - The digits of a natural number *e* in a base *b*, a literal of at least 2 and 10 where none is given, are read as the [While]() loop that takes them from the last, `While[m > 0, ...; m = Quotient[m, b]]`, through fuel as the loops above: `Total[IntegerDigits[e, b]]` and `Plus @@ IntegerDigits[e, b]` are the sum of the digits, `Times @@ IntegerDigits[e, b]` their product, [Length]() their number, [First](), [Last](), [Max]() and [Min]() the leading, the last, the greatest and the least digit, [IntegerReverse]()`[e, b]` and `FromDigits[Reverse[IntegerDigits[e, b]], b]` the number of the digits reversed, [IntegerLength]()`[e, b]` the number of digits, 0 at 0, a call of the environment's `IntegerLength` where it declares it, as `"NumberTheory"` does, so that the body of a loop may call it, as `Total[IntegerDigits[n]^IntegerLength[n]]` of a positive *n*, whose power is then positive, does, and [IntegerExponent]()`[e, b]` of an *e* known positive, as `2 n` or `n (n + 1)` of a positive *n*, the number of its last digits that are 0, since Wolfram's is `Infinity` at 0, a call of the environment's `IntegerExponent` where it declares it, as `"NumberTheory"` does, and not read there of an *e* not known positive or of a base not a literal of at least 2; [DigitCount]()`[e, b, d]` of a digit *d* and `Count[IntegerDigits[e, b], d]` the number of the digits that are *d*, 1 of *d* = 0 at 0, whose digits are `{0}`, `Total[IntegerDigits[e, b]^k]` of a positive *k* the sum of the *k*-th powers of the digits, `Total[f /@ IntegerDigits[e, b]]` and `Plus @@ (f /@ IntegerDigits[e, b])` of a function *f* of one variable the sum of *f* at each digit, and `Times @@` their product, *f*`[0]` at 0, whose digits are `{0}`, [PalindromeQ]()`[e]`, which Wolfram defines as `IntegerReverse[e] == e`, that equation, and so `PalindromeQ[IntegerDigits[e, b]]` and `IntegerDigits[e, b] == Reverse[IntegerDigits[e, b]]` are `IntegerReverse[e, b] == e`, since the leading digit of *e* is not 0, and [FromDigits]()`[IntegerDigits[e, b], c]` of a literal *c* of at least 2, 10 where none is given, the digits read in the base *c*, as `FromDigits[IntegerDigits[n, 2]]` reads the binary digits of *n* as a decimal number, and *e* itself where *c* is *b*. *e* is natural where its names are tested [NonNegative]() or [Positive](); the digits of another stay an axiom.
 - For positive integer `n`, the [IntegerPart]() of the exact iteration `NestWhile[(# + n/#)/2 &, 1, Abs[#2 - #1] >= 1 &, 2]` is the integer square root of `n`. The start can also be another positive integer literal, `n`, or `2^Quotient[IntegerLength[n, 2] + 1, 2]`.
 - [Floor]()`[Sqrt[e]]` of a natural number *e*, its integer square root, is read as the integer square root that <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> defines, where the environment declares it, by Newton's iteration: from $x = e$, *x* steps to $\lfloor (x + \lfloor e/x \rfloor)/2 \rfloor$ until $x^2 \le e$. Elsewhere it is read as that iteration written as a loop: *x* from *e* and *y* from `Quotient[e + 1, 2]`, and while $0 < y < x$, `x = y` and `y = Quotient[x + Quotient[e, x], 2]`, so that *x* falls at each step by the test itself. [IntegerQ]()`[Sqrt[e]]` is whether that root squared is *e*; of a difference $x - y$ of natural numbers, which may be negative, it is whether some $r \le x$ has $r^2 + y = x$, an [AnyTrue]() over `Range[0, x]` that subtracts nothing. A trial division up to the root, `AllTrue[Range[2, Floor[Sqrt[n]]], ...]`, is the proposition with the root as its bound. `Floor[Sqrt[e - k^2]]` of a natural *k* at most `Floor[Sqrt[e]]`, by the iterator of a sum or a condition, is the root of a natural number, read under the condition $k^2 \le e$, which holds there, as in the lattice points of a disc, `Sum[Floor[Sqrt[n - k^2]], {k, 0, Floor[Sqrt[n]]}]`.
@@ -1039,6 +1040,50 @@ The empty list has no positions. A nonempty list must start at zero and end at i
 
 ```wl
 TypeTheoryProof[positionLabelsQ[{}] && positionLabelsQ[{0, 1, 2}] && ! positionLabelsQ[{1, 2}], {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+Which remainders occur in long division? In base $b$, a remainder $r$ gives the next remainder $b r \bmod q$ when dividing by $q$.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+Count the digits before the repeating part and the digits in one period. The first count uses the primes shared by the reduced denominator and the base. The period comes from the order of the base after removing those primes.
+
+```wl
+primeDivisors[1] = {};
+primeDivisors[n_Integer?Positive] := First /@ FactorInteger[n];
+initialDigits[q_Integer, b_Integer] := Max[0, Ceiling[IntegerExponent[q, #]/IntegerExponent[b, #]] & /@ primeDivisors[GCD[q, b]]];
+cycleSize[x_Rational | x_Integer, b_Integer] /; b >= 2 := With[{c = FixedPoint[#/GCD[#, b] &, Denominator[x]]},
+    If[c === 1, 0, MultiplicativeOrder[b, c]]
+];
+divisionSteps[p_Integer?NonNegative, q_Integer?Positive, b_Integer] /; b >= 2 := With[{reduced = Denominator[p/q]},
+    NestList[Mod[b #, q] &, Mod[p, q], initialDigits[reduced, b] + cycleSize[p/q, b]]
+];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[divisionSteps]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+Dividing $1$ by $4$ in base ten ends at zero. Dividing $1$ by $6$ reaches $4$ twice.
+
+```wl
+TypeTheoryProof[
+    divisionSteps[1, 4, 10] == {1, 2, 0} && divisionSteps[1, 6, 10] == {1, 4, 4},
+    {"Decide"}
+]
 ```
 
 <!-- => TypeTheoryProof summary box: Proof complete -->

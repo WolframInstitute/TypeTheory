@@ -4295,3 +4295,45 @@ VerificationTest[
 	True,
 	TestID -> "Zero-based-positions-of-an-integer-list-include-the-empty-list"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{primeDivisors, initialDigits, cycleSize, divisionSteps, changedPeriod, wrongCount, otherStart,
+				calls = 0, base = TypeTheoryEnvironment["NumberTheory"]},
+			primeDivisors[1] = {};
+			primeDivisors[n_Integer?Positive] := First /@ FactorInteger[n];
+			initialDigits[q_Integer, b_Integer] := Max[0, Ceiling[IntegerExponent[q, #]/IntegerExponent[b, #]] & /@ primeDivisors[GCD[q, b]]];
+			cycleSize[x_Rational | x_Integer, b_Integer] /; b >= 2 := With[{c = FixedPoint[#/GCD[#, b] &, Denominator[x]]},
+				If[c === 1, 0, MultiplicativeOrder[b, c]]
+			];
+			divisionSteps[p_Integer?NonNegative, q_Integer?Positive, b_Integer] /; b >= 2 := With[{reduced = Denominator[p/q]},
+				NestList[Mod[b #, q] &, Mod[p, q], initialDigits[reduced, b] + cycleSize[p/q, b]]
+			];
+			changedPeriod[x_, b_] := (calls++; cycleSize[x, b] + 1);
+			wrongCount[p_Integer?NonNegative, q_Integer?Positive, b_Integer] /; b >= 2 := With[{reduced = Denominator[p/q]},
+				NestList[Mod[b #, q] &, Mod[p, q], initialDigits[reduced, b] + changedPeriod[p/q, b]]
+			];
+			otherStart[p_Integer?NonNegative, q_Integer?Positive, b_Integer] /; b >= 2 := With[{reduced = Denominator[p/q]},
+				NestList[Mod[b #, q] &, Mod[p + 1, q], initialDigits[reduced, b] + cycleSize[p/q, b]]
+			];
+			With[{declarations = TypeTheoryFormalize[divisionSteps, base]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+				AllTrue[{wrongCount, otherStart}, Function[name,
+					! MatchQ[TypeTheoryFormalize[name, base], {__TypeTheoryDefinition}]
+				]] && calls === 0 &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[divisionSteps[1, 3, 1], read]]] &&
+					TypeTheoryProof[
+						divisionSteps[0, 3, 2] == {0} && divisionSteps[6, 3, 10] == {0} &&
+						divisionSteps[1, 4, 10] == {1, 2, 0} && divisionSteps[1, 6, 10] == {1, 4, 4} &&
+						divisionSteps[2, 6, 2] == {2, 4, 2},
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Remainders-in-long-division-end-at-the-first-zero-or-repetition"
+]

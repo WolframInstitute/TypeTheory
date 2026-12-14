@@ -357,6 +357,68 @@ triangularCoefficient[_] := None
    pattern for Min and Max. A binder in the body can hide the argument. *)
 integerListOperations::usage = "integerListOperations[left, body] marks reductions of an integer list for recursion on the list."
 
+(* Only plain, fixed definitions can justify changing a count of
+   digits into the stopping condition on the remainders themselves. *)
+plainNumericHelperQ::usage = "plainNumericHelperQ[held] tests whether a function has ordinary evaluation and no values on its name or as an argument."
+
+plainNumericHelperQ[HoldComplete[helper_Symbol]] := AtomQ[Unevaluated[helper]] && ! systemSymbolQ[helper] &&
+	OwnValues[helper] === {} && UpValues[helper] === {} &&
+	MemberQ[{{}, {Protected}}, Attributes[helper]]
+
+reducedPeriodQ::usage = "reducedPeriodQ[held] tests for the multiplicative order after removing the factors of the base from the denominator."
+
+reducedPeriodQ[held : HoldComplete[helper_Symbol]] := plainNumericHelperQ[held] &&
+	MatchQ[definitionStatements[helper], {
+		RepeatedNull[HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[Verbatim[Alternatives][
+				Verbatim[Pattern][x_Symbol, Verbatim[Blank][Rational]], Verbatim[Pattern][x_Symbol, Verbatim[Blank][Integer]]
+			]]], helper[x_Symbol, 10]]], 1],
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][Verbatim[Condition][helper[
+			Verbatim[Alternatives][Verbatim[Pattern][v_Symbol, Verbatim[Blank][Rational]], Verbatim[Pattern][v_Symbol, Verbatim[Blank][Integer]]],
+			Verbatim[Pattern][b_Symbol, Verbatim[Blank][Integer]]
+		], GreaterEqual[b_Symbol, 2]]], Verbatim[With][
+			{Verbatim[Set][c_Symbol, FixedPoint[Function[Times[Slot[1], Power[GCD[Slot[1], b_Symbol], -1]]], Denominator[v_Symbol]]]},
+			If[SameQ[c_Symbol, 1], 0, MultiplicativeOrder[b_Symbol, c_Symbol]]
+		]]] /; DuplicateFreeQ[{HoldComplete[v], HoldComplete[b], HoldComplete[c]}]
+	}]
+
+nonrepeatingDigitsQ::usage = "nonrepeatingDigitsQ[held] tests for the maximum over common prime divisors of the ceiling of the exponent ratio."
+
+nonrepeatingDigitsQ[held : HoldComplete[helper_Symbol]] := plainNumericHelperQ[held] &&
+	MatchQ[definitionStatements[helper], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[
+			Verbatim[Pattern][q_Symbol, Verbatim[Blank][Integer]], Verbatim[Pattern][b_Symbol, Verbatim[Blank][Integer]]
+		]], Max[0, Map[Function[Ceiling[Times[IntegerExponent[q_Symbol, Slot[1]], Power[IntegerExponent[b_Symbol, Slot[1]], -1]]]],
+			primes_Symbol[GCD[q_Symbol, b_Symbol]]]]]] /;
+				DuplicateFreeQ[{HoldComplete[q], HoldComplete[b], HoldComplete[primes]}] &&
+				plainNumericHelperQ[HoldComplete[primes]] &&
+				MatchQ[definitionStatements[primes], {
+					HoldComplete[SetDelayed[Verbatim[HoldPattern][primes[1]], {}]],
+					HoldComplete[SetDelayed[Verbatim[HoldPattern][primes[Verbatim[PatternTest][
+						Verbatim[Pattern][n_Symbol, Verbatim[Blank][Integer]], Positive]]],
+						Verbatim[Part][FactorInteger[n_Symbol], All, 1] | Map[First, FactorInteger[n_Symbol]]]]
+				}]
+	}]
+
+integerArgumentNames::usage = "integerArgumentNames[left] gives the names bound by integer patterns on a left side."
+
+integerArgumentNames[left_HoldComplete] := Cases[left,
+	Verbatim[Pattern][x_Symbol, Verbatim[Blank][Integer]] :> HoldComplete[x], Infinity]
+
+(* In base b the successive remainders stay in [0,q). Each prime
+   divisor of b in the reduced denominator is removed after at most
+   the preperiod. The rest has multiplicative order equal to the period.
+   Thus the first zero or repeated remainder ends the list, and q steps
+   suffice. Keep the final remainder just as NestList does. *)
+integerListOperations[left_HoldComplete, HoldComplete[Verbatim[With][
+	{Verbatim[Set][reduced_Symbol, Denominator[Times[p_Symbol, Power[q_Symbol, -1]]]]},
+	NestList[Function[Mod[Times[b_Symbol, Slot[1]], q_Symbol]], Mod[p_Symbol, q_Symbol],
+		Plus[before_Symbol[reduced_Symbol, b_Symbol], period_Symbol[Times[p_Symbol, Power[q_Symbol, -1]], b_Symbol]]]
+]]] /; DuplicateFreeQ[{HoldComplete[p], HoldComplete[q], HoldComplete[b], HoldComplete[reduced], HoldComplete[before], HoldComplete[period]}] &&
+	SubsetQ[integerArgumentNames[left], {HoldComplete[p], HoldComplete[q], HoldComplete[b]}] &&
+	FreeQ[left, HoldPattern[before | period]] && MemberQ[$naturalNames, HoldComplete[p]] && positiveExpressionQ[HoldComplete[q]] &&
+	atLeastTwoQ[HoldComplete[b]] && nonrepeatingDigitsQ[HoldComplete[before]] && reducedPeriodQ[HoldComplete[period]] :=
+	HoldComplete[Inactive[distinctOrbit][Function[Mod[b Slot[1], q]], Mod[p, q], q]]
+
 (* A fixed table may key a pair of positive integers by their sorted
    order. Keep the priority of the tables and the final formula. *)
 orderedTableEntries::usage = "orderedTableEntries[table] gives literal entries keyed by pairs of integers."
