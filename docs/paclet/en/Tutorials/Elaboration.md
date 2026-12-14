@@ -1436,6 +1436,8 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Integer powers | a radius can be any nonnegative number | for a natural radius $r$, the upper bound `Floor[r^2]` in a sum is $r^2$ |
 | Explicit domain | a blank such as `k_` accepts any argument | a supplied type can restrict `k` to the natural numbers before reading the body. The first clause alone suffices when it accepts the whole chosen domain without a guard |
 | Lists of integers | `{___Integer}` matches a list of zero or more integers | the argument has type `{Integers}`. The [Total]() of its [Unitize]() is a recursion on that list |
+| Integer vectors | `v_List` with the test `VectorQ[v, IntegerQ]` | the type is `{Integers}`. A common vector test can carry a specified domain to a definition with a default argument. |
+| Progressions | [NoneTrue]() tests all pairs of distinct integers for the start of an arithmetic progression | test each increasing pair by [MemberQ]() on the original list. The length must be at least two. |
 | Vectors | [VectorQ]() can test each entry | a specified list of integers suffices when the entry test accepts every integer. [Min]() and [Max]() still need the list to be nonempty |
 | Triangular sums | Row $n$ sums the terms in columns $0$ through $n$ of a [Table](), each weighted by a binomial or Stirling number. | One recursion over the integer list produces the rows. A second visits the initial $n+1$ entries for row $n$. The inverse binomial transform uses $(-1)^{n-k}$ in column $k$. |
 | Sums in a set | [Outer]() forms every pairwise sum and [Union]() keeps the distinct sums | recursion inserts sums in order. A test for a sum in the original set compares three entries, also modulo a positive integer |

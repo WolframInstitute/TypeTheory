@@ -45,6 +45,8 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A predicate that returns [True]() for the given patterns and [False]() for every other argument can have type `Expressions -> TypeUniverse[0]`. This reading requires the patterns to match by structure alone. Use [Unevaluated]() to give the predicate an expression.
 - A string pattern `s_String` has type `Strings`. A list pattern `v_List` gives a list of expressions and `v : {___Integer}` a list of integers, including the empty list. `Total[Unitize[v]]` counts its nonzero entries.
 - A triangular sum over an integer vector can take its coefficients from [Binomial](), [StirlingS1](), [StirlingS2]() or the signed binomial coefficients of the inverse transform. The reader checks the helper's [Table]() and [Sum]() limits and the list position `k + 1`.
+- On a list blank, `VectorQ[v, IntegerQ]` in a pure function or in a named test gives the domain `{Integers}`. An explicit type can restrict a broader vector test to this domain. A call that supplies an integer default can carry the restriction through to the longer definition when both use the same test.
+- To test pairs from `Union[v]` for an increasing arithmetic progression, the reader takes each pair $x < y$ in the input and tests membership of $x+i(y-x)$ for $2 \leq i < k$. The test ends immediately when the requested length $k$ exceeds the length of the list.
 - `v : {__Integer}` requires at least one entry. Its type is a [Subtype]() of integer lists with positive length. The reader can take [Min]() and [Max]() on this domain.
 - On a list of integers, `Total[v]` gives the integer sum, `Total[Abs[v]]` gives the sum of the absolute values in the number theory environment and `MemberQ[v, a]` tests for an integer value. A [VectorQ]() argument can be restricted to lists of integers when the entry test accepts every integer. The body can impose a stronger requirement, such as a nonempty list for [Min]().
 - [DuplicateFreeQ]() on a list of integers compares its length with the number of distinct entries. It can guard a definition when it tests the argument itself. `Length[Union[Mod[v, m]]]` counts the residue classes represented by the entries of *v* for a positive modulus *m*.
@@ -2162,6 +2164,75 @@ SetTypeTheoryEnvironment["Prelude"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+A [VectorQ]() test that requires every entry to be an integer gives the argument its type. The empty list has squared length zero.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+integerEntriesQ[v_] := VectorQ[v, IntegerQ];
+squaredVectorLength[v_List?integerEntriesQ] := Total[v^2];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[squaredVectorLength]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[squaredVectorLength[{-2, 1, 2}] == 9 && squaredVectorLength[{}] == 0, {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+The next predicate tests a set for the absence of an increasing arithmetic progression. Its vector test accepts other numbers as well, so specify a list of integers. The one-argument form supplies the length three. Repeated entries contribute only once.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+numericVectorQ[v_] := VectorQ[v, NumericQ];
+progressionFreeQ[v_?numericVectorQ] := progressionFreeQ[v, 3];
+progressionFreeQ[v_?numericVectorQ, k_Integer /; k >= 3] := With[{s = Union[v]},
+    NoneTrue[Subsets[s, {2}], Function[pair,
+        AllTrue[Range[2, k - 1], MemberQ[s, First[pair] + # (Last[pair] - First[pair])] &]
+    ]]
+];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[progressionFreeQ,
+    "Arity" -> 1, "Type" -> {Integers} -> TypeUniverse[0]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[
+    progressionFreeQ[{1, 1, 1}] && ! progressionFreeQ[{3, 1, 2}],
+    {"Decide"}
+]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 

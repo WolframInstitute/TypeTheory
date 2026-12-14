@@ -138,6 +138,14 @@
 	{"sumFreeAndSums", {Typed[SumFreeQ, {Integers} -> TypeUniverse[0]], Typed[Sumset, {Integers} -> {Integers}]},
 		SumFreeQ[{-1, 2}] && Sumset[{-1, 2}] == Typed[{-2, 1, 4}, {Integers}], "Proved"},
 
+	(* Integer vector tests and arithmetic progressions with the default length three. *)
+	{"sumFreeVector", {SumFreeQ}, SumFreeQ[{-1, 2}], "Proved"},
+	{"modularSum", {SumFreeQ}, SumFreeQ[{1, 3}, 5], "Refuted"},
+	{"noDistinctTriple", {Typed[ArithmeticProgressionFreeQ, {Integers} -> TypeUniverse[0]]},
+		ArithmeticProgressionFreeQ[{1, 1, 1}], "Proved"},
+	{"increasingTriple", {Typed[ArithmeticProgressionFreeQ, {Integers} -> TypeUniverse[0]]},
+		ArithmeticProgressionFreeQ[{4, -2, 1}], "Refuted"},
+
 	(* At 5 the sole index is 2. The numerator of the second Bernoulli number is 1. *)
 	{"refuteSmallIrregular", {IrregularPrimeQ}, IrregularPrimeQ[5], "Refuted"}
 }

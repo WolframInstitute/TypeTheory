@@ -4398,3 +4398,115 @@ VerificationTest[
 	True,
 	TestID -> "An-explicit-domain-keeps-the-guards-of-a-multivariate-integer-predicate"
 ]
+
+(* The list blank rules out other kinds of array. Each supported
+   spelling of the test means that the entries are integers. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{integerEntries, sumAll, squaredLength, asList, bySlots, base = TypeTheoryEnvironment["NumberTheory"]},
+			integerEntries[v_] := VectorQ[v, IntegerQ];
+			sumAll[v_List?integerEntries] := Total[v];
+			squaredLength[v_List?(Function[a, VectorQ[a, IntegerQ]])] := Total[v^2];
+			asList[v_List?(Function[{a}, VectorQ[a, IntegerQ]])] := Length[v];
+			bySlots[v_List?(VectorQ[#, IntegerQ] &)] := Total[v];
+			With[{declarations = Catenate[Map[Function[name, TypeTheoryFormalize[name, base]],
+				{sumAll, squaredLength, asList, bySlots}]]},
+				MatchQ[declarations, {__TypeTheoryDefinition}] && Length[declarations] === 4 &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					Head[read] === TypeTheoryEnvironment &&
+					FailureQ[TypeTheoryType[TypeTheoryTerm[sumAll[{1/2}], read]]] &&
+					TypeTheoryProof[
+						sumAll[{}] == 0 && sumAll[{-3, 5, -4}] == -2 &&
+						squaredLength[{-2, 1, 2}] == 9 && asList[{-1, 2}] == 2 &&
+						bySlots[{-1, 2, 0}] == 1, read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Integer-vector-tests-on-a-list-blank-give-lists-of-integers"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{integersOnly, broad, array, changed, count = 0, visits, base = TypeTheoryEnvironment["NumberTheory"]},
+			integersOnly[v_] := VectorQ[v, IntegerQ];
+			visits[v_] := (count++; VectorQ[v, IntegerQ]);
+			broad[v_List?(VectorQ[#, NumericQ] &)] := Total[v];
+			array[v_?integersOnly] := Total[v];
+			changed[v_List?visits] := Total[v];
+			AllTrue[{broad, array, changed}, Function[name,
+				! MatchQ[TypeTheoryFormalize[name, base], {__TypeTheoryDefinition}]
+			]] && count === 0
+		]
+	],
+	True,
+	TestID -> "A-broader-vector-test-or-an-extra-computation-does-not-give-the-integer-list-domain"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{numericVectorQ, progressionFreeQ, base = TypeTheoryEnvironment["NumberTheory"]},
+			numericVectorQ[v_] := VectorQ[v, NumericQ];
+			progressionFreeQ[v_?numericVectorQ] := progressionFreeQ[v, 3];
+			progressionFreeQ[v_?numericVectorQ, k_Integer /; k >= 3] := With[{s = Union[v]},
+				NoneTrue[Subsets[s, {2}], Function[pair,
+					AllTrue[Range[2, k - 1], MemberQ[s, First[pair] + # (Last[pair] - First[pair])] &]
+				]]
+			];
+			With[{
+				triples = TypeTheoryFormalize[progressionFreeQ, base, "Arity" -> 1, "Type" -> {Integers} -> TypeUniverse[0]],
+				longer = TypeTheoryFormalize[progressionFreeQ, base, "Type" ->
+					{Integers} -> Subtype[Function[{Typed[u, Naturals]}, u >= 3]] -> TypeUniverse[0]]
+			},
+				MatchQ[triples, {_TypeTheoryDefinition}] && MatchQ[longer, {_TypeTheoryDefinition}] &&
+				TypeTheoryProof[
+					progressionFreeQ[{}] && progressionFreeQ[{1, 1, 1}] &&
+					! progressionFreeQ[{3, 1, 2}] && ! progressionFreeQ[{-3, -1, 1}],
+					TypeTheoryEnvironment[base, triples], {"Decide"}
+				]["Goals"] === {} &&
+				TypeTheoryProof[
+					progressionFreeQ[{0, 1, 2}, 4] && ! progressionFreeQ[{3, 2, 1, 0}, 4] &&
+					progressionFreeQ[{1, 2}, 10000],
+					TypeTheoryEnvironment[base, longer], {"Decide"}
+				]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "A-progression-in-an-integer-vector-can-be-checked-at-an-explicit-length-or-its-default"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{numeric, positive, good, tooSmall, different, extra, guarded, base = TypeTheoryEnvironment["NumberTheory"]},
+			numeric[v_] := VectorQ[v, NumericQ];
+			positive[v_] := VectorQ[v, Positive];
+			good[v_?numeric] := good[v, 3];
+			good[v_?numeric, n_Integer /; n >= 3] := Total[v] + n;
+			tooSmall[v_?numeric] := tooSmall[v, 2];
+			tooSmall[v_?numeric, n_Integer /; n >= 3] := Total[v] + n;
+			different[v_?numeric] := different[v, 3];
+			different[v_?positive, n_Integer /; n >= 3] := Total[v] + n;
+			extra[v_?numeric] := extra[v, 3];
+			extra[v_?numeric, 3] := 0;
+			extra[v_?positive, n_Integer /; n >= 3] := Total[v] + n;
+			guarded[v_?numeric] := guarded[v, 3];
+			guarded[v_?numeric, n_Integer /; n >= 3] := Total[v] + n /; Length[v] > 4;
+			With[{declarations = TypeTheoryFormalize[good, base, "Type" -> {Integers} -> Integers, "Arity" -> 1]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+				AllTrue[{tooSmall, different, extra, guarded}, Function[name,
+					! MatchQ[TypeTheoryFormalize[name, base, "Type" -> {Integers} -> Integers, "Arity" -> 1], {__TypeTheoryDefinition}]
+				]] &&
+				TypeTheoryProof[good[{-2, 1}] == 2, TypeTheoryEnvironment[base, declarations], {"Decide"}]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "Forwarding-a-list-needs-a-common-pattern-and-a-default-in-the-full-domain"
+]

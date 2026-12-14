@@ -235,6 +235,24 @@ integerTestArgument[HoldComplete[Verbatim[Alternatives][Verbatim[Pattern][x_Symb
 integerTestArgument[HoldComplete[Verbatim[Alternatives][Verbatim[Pattern][x_Symbol, Verbatim[Blank][Integer]], Verbatim[Pattern][x_Symbol, Verbatim[Blank][Rational]]]]] :=
 	ReplaceAll[HoldComplete[patternOf[x, Blank[Rational]]], patternOf -> Pattern]
 
+(* A list that passes VectorQ with IntegerQ consists of integers.
+   Keep the list blank, since the predicate by itself can accept
+   array objects. Inspect a named test without evaluating it. *)
+integerListTestQ::usage = "integerListTestQ[test] recognizes VectorQ with IntegerQ as its element test."
+
+integerListTestQ[HoldComplete[Function[VectorQ[Slot[1], IntegerQ]]]] := True
+integerListTestQ[HoldComplete[Function[x_Symbol | {x_Symbol}, VectorQ[x_Symbol, IntegerQ]]]] := True
+integerListTestQ[HoldComplete[test_Symbol]] := ! systemSymbolQ[test] && OwnValues[test] === {} && UpValues[test] === {} &&
+	MemberQ[{{}, {Protected}}, Attributes[test]] && MatchQ[definitionStatements[test], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Pattern][x_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]]]],
+			VectorQ[x_Symbol, IntegerQ]]]
+	}]
+integerListTestQ[_] := False
+
+integerTestArgument[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, Verbatim[Blank][List]], test_]]] /;
+	integerListTestQ[HoldComplete[test]] :=
+	ReplaceAll[HoldComplete[patternOf[name, {BlankNullSequence[Integer]}]], patternOf -> Pattern]
+
 integerTestArgument[argument_] := argument
 
 integerTestBound::usage = "integerTestBound[test, integer] gives Integers, a literal lower bound, or None for a held pattern test."
@@ -312,7 +330,20 @@ integerListUnion::usage = "integerListUnion marks the sorted distinct entries of
 integerPairSums::usage = "integerPairSums marks the sorted distinct sums of two lists of integers."
 sumOccurs::usage = "sumOccurs marks the existence of x, y and z in a list with x + y == z, optionally modulo a positive integer."
 
-integerSetBody::usage = "integerSetBody[body, lists] recognizes union and pairwise addition on known integer lists."
+integerSetBody::usage = "integerSetBody[body, lists] recognizes union, pairwise sums and tests on finite sets of integers."
+
+(* The pairs of a sorted set are all x, y in the input with x < y.
+   Duplicates change neither the pairs tested nor membership of a term. *)
+progressionOccurs::usage = "progressionOccurs marks the existence of an increasing arithmetic progression in an integer list."
+
+integerSetBody[HoldComplete[Verbatim[With][{Verbatim[Set][set_Symbol, Union[items_Symbol]]},
+	NoneTrue[Subsets[set_Symbol, {2}], Function[pair_Symbol, AllTrue[Range[2, Plus[count_Symbol, -1]],
+		Function[MemberQ[set_Symbol, Plus[First[pair_Symbol] | Verbatim[Part][pair_Symbol, 1],
+			Times[Slot[1], Plus[Last[pair_Symbol] | Verbatim[Part][pair_Symbol, 2], Times[-1, First[pair_Symbol] | Verbatim[Part][pair_Symbol, 1]]]]]]]]]]
+]], lists_List] /;
+	MemberQ[lists, HoldComplete[items]] && atLeastTwoQ[HoldComplete[count]] &&
+	DuplicateFreeQ[{HoldComplete[items], HoldComplete[set], HoldComplete[pair], HoldComplete[count]}] :=
+	HoldComplete[Not[Inactive[progressionOccurs][items, count]]]
 
 integerSetBody[body_HoldComplete, lists_List] := Replace[body, {
 	HoldComplete[Union[items_Symbol]] /; MemberQ[lists, HoldComplete[items]] :>
@@ -3065,13 +3096,37 @@ formalizeStatements[environment_, held_, type_, arity_, source_List] := Replace[
 	}]
 ]]
 
+(* A unary call can supply a literal second argument. Restrict its
+   common parameter in both clauses, with the same pattern in each.
+   The ordinary arity check still verifies the default at the full
+   function's parameter type. *)
+restrictedParameters::usage = "restrictedParameters[statements, type] restricts the common parameter of a unary call and its binary definition."
+
+restrictedParameters[statements : {_, _}, HoldComplete[domain_ -> Except[_Rule]]] := With[
+	{defaults = Cases[statements, HoldComplete[SetDelayed[Verbatim[HoldPattern][head_Symbol[pattern_]], head_Symbol[x_Symbol, value_Integer]]] /;
+		IntegerQ[Unevaluated[value]] && FreeQ[Attributes[head], Flat | Orderless | Listable] &&
+		Cases[HoldComplete[pattern], Verbatim[Pattern][name_Symbol, _] :> HoldComplete[name], Infinity] === {HoldComplete[x]} &&
+		domainCoveredQ[HoldComplete[pattern], HoldComplete[domain]] :> HoldComplete[head, pattern]
+	]},
+	Replace[defaults, {
+		{HoldComplete[function_, common_]} :> Replace[statements,
+			HoldComplete[SetDelayed[Verbatim[HoldPattern][function[first_, second_]], body_]] /;
+				HoldComplete[first] === HoldComplete[common] && FreeQ[HoldComplete[body], _Condition | HoldPattern[function]] :>
+				statementFromParts[HoldComplete[function], {restrictedPattern[HoldComplete[first], HoldComplete[domain]], HoldComplete[second]}, {}, HoldComplete[body]],
+			{1}
+		],
+		_ -> statements
+	}]
+]
+restrictedParameters[statements_, _] := statements
+
 (* A type supplied by the caller can restrict a pattern before idioms on its right
    are read. Keep a checked reading unless the restriction removes its auxiliary axioms. Automatic
    never turns the exponent of an unrestricted sum into a natural number. *)
 restrictedStatements::usage = "restrictedStatements[statements, type] makes the domains in an explicit function type available to the reading of the patterns."
 
 restrictedStatements[statements_List, type_HoldComplete] := With[
-	{entries = Map[Function[statement, restrictedStatement[statement, type]], statements]},
+	{entries = Map[Function[statement, restrictedStatement[statement, type]], restrictedParameters[statements, type]]},
 	If[entries =!= {} && TrueQ[Last[First[entries]]], {First[First[entries]]}, Map[First, entries]]
 ]
 
@@ -3332,7 +3387,8 @@ defaultForwardingQ[held_HoldComplete, definition_, arity_Integer] := Replace[
 			And[
 				Keys[named] === Range[count],
 				Replace[levelStripped[definitionBody[definition]], {
-					(coreForm["Call"] | coreForm["Continue"])[callee, arguments_List] :> With[{parts = Map[levelStripped, arguments]},
+					(coreForm["Call"] | coreForm["Continue"])[callee, arguments_List] :> With[{parts = Replace[Map[levelStripped, arguments],
+						coreForm["Evaluated"][local : coreForm["Local"][_String]] :> local, {1}]},
 						Length[parts] === arity &&
 							DeleteCases[parts, coreForm["Constant"][_Integer | _Rational | _String]] === Map[coreForm["Local"], Values[named]]
 					],
@@ -6275,6 +6331,46 @@ distinctIntegerCount[HoldComplete[list_]] := Replace[
 translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
 	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListDistinctCount]], ___]] :=
 	distinctIntegerCount[translatedCore[argument, locals]]
+
+(* An increasing progression of length k needs at least k entries.
+   For a candidate first pair x < y, check the terms with indices
+   2 through k - 1 by membership in the original list. *)
+progressionTerms::usage = "progressionTerms[list, count] tests for the remaining terms of the progression beginning with x and y."
+
+progressionTerms[list_HoldComplete, HoldComplete[size_]] := Replace[
+	membershipTerm[list, HoldComplete[x + "integerOfNatural"[index + 2] (y - x)], Integers],
+	HoldComplete[present_] :> HoldComplete[
+		InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[index, NonNegativeIntegers]}, NonNegativeIntegers], 1,
+			Function[{Typed[index, NonNegativeIntegers], Typed[previous, NonNegativeIntegers]},
+				If[previous == 0, 0, If[present, 1, 0]]
+			],
+			size - 2
+		] == 1
+	]
+]
+
+translatedCore[coreForm["CallDynamic"][head_, {list_, count_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[progressionOccurs]], ___]] :=
+	With[{items = translatedCore[list, locals], size = translatedCore[count, locals]},
+		Replace[{items, size, progressionTerms[items, size]},
+			{HoldComplete[values_], HoldComplete[length_], HoldComplete[allPresent_]} :> HoldComplete[
+				If[length > Length[values], 0,
+					InductiveRecursor[List][
+						Function[{Typed[l, {Integers}]}, NonNegativeIntegers], 0,
+						Function[{Typed[x, Integers], Typed[xs, {Integers}], Typed[first, NonNegativeIntegers]},
+							InductiveRecursor[List][
+								Function[{Typed[l, {Integers}]}, NonNegativeIntegers], first,
+								Function[{Typed[y, Integers], Typed[ys, {Integers}], Typed[second, NonNegativeIntegers]},
+									If[x < y, If[allPresent, 1, second], second]
+								], values
+							]
+						], values
+					]
+				] == 1
+			]
+		]
+	]
 
 integerListPositions::usage = "integerListPositions marks the integers from zero up to the length of a list less one."
 
