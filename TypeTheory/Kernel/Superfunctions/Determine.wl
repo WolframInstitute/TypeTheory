@@ -358,14 +358,6 @@ unequalExpressions[environment_, instance_, parameters_List] := Replace[applicat
 	_ :> Failure["NoExpressionEquation", <||>]
 }]
 
-expressionBinders::usage = "expressionBinders[statement, count] counts up to eight leading binders of quoted expressions in an equation, or gives None."
-
-expressionBinders[dependentFunctionType[_, constantReference[HoldComplete[Expressions], {}], body_, _], count_Integer] /; count < 8 :=
-	expressionBinders[body, count + 1]
-expressionBinders[application[application[application[constantReference[HoldComplete[Equal], _],
-	constantReference[HoldComplete[Expressions], {}] | application[constantReference[HoldComplete[Option], _], constantReference[HoldComplete[Expressions], {}]]], _], _], count_Integer] := count
-expressionBinders[_, _] := None
-
 (* A rule with a list pattern can agree at every integer and
    change its answer on a list. Try the empty list first where
    the proposed equation already contains it. *)

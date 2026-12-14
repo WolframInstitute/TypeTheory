@@ -48,6 +48,7 @@ PackageScoped[flattenConjunctions]
 PackageScoped[goalsClosedQ]
 PackageScoped[introduceAll]
 PackageScoped[nameToKey]
+PackageScoped[expressionBinders]
 PackageScoped[peelLeadingDataBinders]
 PackageScoped[pendingAbstraction]
 PackageScoped[proofAxiomSummary]
@@ -114,6 +115,7 @@ goalsClosedQ::usage = "goalsClosedQ[proof] gives True if the proof state proof h
 introduceAll::usage = "introduceAll[proof] introduces the leading binders and hypotheses of the first goal of proof, as far as \"Introduce\" goes."
 nameToKey::usage = "nameToKey[HoldComplete[name]] gives the string of the name name, a symbol or a string.\n\
 nameToKey[other] gives ToString[other]."
+expressionBinders::usage = "expressionBinders[statement, count] counts up to eight leading binders of quoted expressions in an equation, or gives None."
 peelLeadingDataBinders::usage = "peelLeadingDataBinders[environment, context, term] gives <|\"Context\", \"VariableIds\", \"Body\"|>, the leading binders of term that are no propositions as free variables and the body under them."
 pendingAbstraction::usage = "pendingAbstraction[context, ids, body] stands in a partial proof term for the abstraction of body over the free variables ids of context, made once the proof is finished (verifyProofInKernel)."
 proofAxiomSummary::usage = "proofAxiomSummary[proof] gives <|\"Axioms\" -> closure, \"Constructive\" -> bool|>, the axioms the proof uses and whether none is classical. Both values are None if the closure is unavailable."
@@ -655,6 +657,12 @@ introduceAll[TypeTheoryProof[data_Association]] := If[ data["Goals"] === {},
 ]
 
 $standardAxiomNames = HoldComplete /@ {"choice", "propositionalExtensionality", "quotientSoundness", ExpressionEvaluate}
+
+expressionBinders[dependentFunctionType[_, constantReference[HoldComplete[Expressions], {}], body_, _], count_Integer] /; count < 8 :=
+	expressionBinders[body, count + 1]
+expressionBinders[application[application[application[constantReference[HoldComplete[Equal], _],
+	constantReference[HoldComplete[Expressions], {}] | application[constantReference[HoldComplete[Option], _], constantReference[HoldComplete[Expressions], {}]]], _], _], count_Integer] := count
+expressionBinders[_, _] := None
 
 (* Peel leading non-propositional universal binders (e.g. ForAll[{Typed[a, N], Typed[b, N]}, body]) *)
 peelLeadingDataBinders[environment_, context_, term_] := Replace[weakHeadNormalForm[environment, context, term], {

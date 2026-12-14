@@ -428,6 +428,63 @@ libraryVocabulary[environment_] := Lookup[$libraryVocabularies, Key[environment]
 	names
 ]]
 
+(* A match may wait for a Boolean test although both answers give the
+   same result. Follow the arguments on which the recursors compute,
+   stopping at the first Boolean. Replace only this occurrence. The
+   surrounding applications and all the other arguments stay intact. *)
+waitingMatch::usage = "waitingMatch[environment, context, term, id, depth] gives a Boolean test and the match with its value abstracted, or None."
+
+waitingMatch[_, _, _, _, 0] := None
+waitingMatch[environment_, context_, term_, id_, depth_] := Replace[
+	applicationSpine[weakHeadNormalForm[environment, context, term]],
+	{
+		{head : constantReference[name : HoldComplete[InductiveRecursor[_]], _], arguments_List} :> With[
+			{record = constantStatementRecord[environment, name]},
+			{index = 1 + Total[Lookup[record, {"NumberOfParameters", "NumberOfMotives", "NumberOfMinors", "NumberOfIndices"}]]},
+			If[Length[arguments] < index,
+				None,
+				With[{major = Extract[arguments, index]},
+					Replace[If[name === recursorName[HoldComplete[Booleans]],
+						{major, freeVariable[id]},
+						waitingMatch[environment, context, major, id, depth - 1]
+					], {test_, body_} :> {test, makeApplication[head, ReplacePart[arguments, index -> body]]}]
+				]
+			]
+		],
+		_ -> None
+	}
+]
+
+(* For an equation m[b] == r use the motive t |-> m[t] == r.
+   Both branches must compute to r for reflexivity to prove them.
+   No claim about the result of the unknown test is needed. *)
+constantMatchProof::usage = "constantMatchProof[environment, statement, parameters] proves an equation on expressions when both outcomes of a test in its left side give the right side."
+
+constantMatchProof[environment_, statement_, parameters_List] := With[
+	{opened = peelLeadingDataBinders[environment, <||>, statement], id = freshFreeVariable[]},
+	{context = opened["Context"]},
+	Replace[applicationSpine[opened["Body"]], {
+		{constantReference[HoldComplete[Equal], {1}], {type_, left_, right_}} :>
+			Replace[waitingMatch[environment, context, left, id, 12], {test_, body_} :> With[
+				{motive = makeLambda[extendContext[context, id, HoldComplete["answer"], coreBooleans[], "Explicit"],
+					{id}, coreEquality[type, body, right]],
+				proof = makeApplication[coreConstant[HoldComplete["equalityReflexivity"], {1}], {type, right}]},
+				termProof[environment, statement, parameters, makeLambda[context, opened["VariableIds"],
+					makeApplication[coreConstant[recursorName[HoldComplete[Booleans]], {0}], {motive, proof, proof, test}]
+				]]
+			]],
+		_ -> None
+	}]
+]
+
+ifSplitProof::usage = "ifSplitProof[environment, statement, parameters, seconds] tries a proof by cases on a test or the decision of an open condition."
+
+ifSplitProof[environment_, statement_, parameters_List, seconds_] /; MatchQ[expressionBinders[statement, 0], _Integer?Positive] := With[
+	{proof = TimeConstrained[Quiet[catchKernelFailure[withKernelCaches[constantMatchProof[environment, statement, parameters]]]],
+		Min[2, seconds/2], None]},
+	proof /; MatchQ[proof, _TypeTheoryProof]
+]
+
 (* The statement split on the decision of an If whose condition it leaves open, as clampAtThree[x] <= 3 is where
    clampAtThree[x] := If[x <= 3, x, 3]. Each If[c, a, b] of the decision d that elaboration found for c is b where Not[c]
    holds and a where c does, and the whole prover proves each case, the first in half of the time. An application of a

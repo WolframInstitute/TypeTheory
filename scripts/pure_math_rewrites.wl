@@ -51,6 +51,8 @@
 
 	{"continuum", {Continuum}, Continuum -> {Beth[1]}},
 	{"emptyIntersection", {EmptySet}, Intersection[set, EmptySet] -> {EmptySet}},
+	{"allEmptyIntersections", {EmptySet},
+		ForAll[{Typed[set, Expressions]}, Intersection[set, EmptySet] -> {EmptySet}]},
 	{"emptyUnion", {EmptySet}, Union[set, EmptySet] -> {Union[set]}},
 
 	{"primeCharacteristic", {DrinfeldModule}, DrinfeldModule[{1}, t, 2, 0] -> {DrinfeldModule[{1}, t, 2]}},

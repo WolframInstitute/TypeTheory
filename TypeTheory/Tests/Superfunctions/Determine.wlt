@@ -840,3 +840,54 @@ VerificationTest[
 	{"Refuted", <|"x" -> {}|>, <||>, TypeTheoryEnvironment, True, 0},
 	TestID -> "An-empty-list-distinguishes-a-quoted-list-rule-from-its-default"
 ]
+
+(* The unknown first argument could match the pattern. In either
+   case one step must return the same expression. *)
+VerificationTest[
+	Block[{marksZero, $TypeTheoryEnvironment},
+		marksZero[___, 0, ___] := 1;
+		SetTypeTheoryEnvironment["Prelude"];
+		With[{environment = SetTypeTheoryEnvironment[TypeTheoryFormalize[marksZero, "Meaning" -> "Rules"]]},
+			{report = TypeTheoryProofReport[ForAll[{Typed[x, Expressions]},
+				"DownValues[marksZero]"[Construct[Unevaluated[marksZero], x, Unevaluated[0]]] == "some"[Unevaluated[1]]],
+				TimeConstraint -> 20, ProgressReporting -> False]},
+			{proof = report["Proof"]},
+			{
+				report["Status"], report["Axioms"], proof["Goals"],
+				Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["zeroAtTheEnd",
+					ForAll[{Typed[x, Expressions]},
+						"DownValues[marksZero]"[Construct[Unevaluated[marksZero], x, Unevaluated[0]]] == "some"[Unevaluated[1]]], proof
+				]}]],
+				FailureQ[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["zeroAtAnUnknownPosition",
+					ForAll[{Typed[x, Expressions]},
+						"DownValues[marksZero]"[Construct[Unevaluated[marksZero], x]] == "some"[Unevaluated[1]]], proof
+				]}]]
+			}
+		]
+	],
+	{"Proved", <||>, {}, TypeTheoryEnvironment, True},
+	TestID -> "Both-possible-matches-give-the-same-result-for-every-quoted-first-argument"
+]
+
+VerificationTest[
+	Block[{integerFlag, $TypeTheoryEnvironment},
+		integerFlag[_Integer] := 1;
+		integerFlag[_] := 0;
+		SetTypeTheoryEnvironment["Prelude"];
+		With[{environment = SetTypeTheoryEnvironment[TypeTheoryFormalize[integerFlag, "Meaning" -> "Rules"]]},
+			{report = TypeTheoryProofReport[ForAll[{Typed[x, Expressions]},
+				"DownValues[integerFlag]"[Construct[Unevaluated[integerFlag], x]] == "some"[Unevaluated[0]]],
+				TimeConstraint -> 20, ProgressReporting -> False]},
+			{proof = report["Proof"]},
+			{
+				report["Status"], report["Counterexample"], report["Axioms"],
+				Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["integerChangesTheResult",
+					! ForAll[{Typed[x, Expressions]},
+						"DownValues[integerFlag]"[Construct[Unevaluated[integerFlag], x]] == "some"[Unevaluated[0]]], proof
+				]}]]
+			}
+		]
+	],
+	{"Refuted", <|"x" -> 0|>, <||>, TypeTheoryEnvironment},
+	TestID -> "A-match-with-different-branches-still-admits-an-integer-counterexample"
+]
