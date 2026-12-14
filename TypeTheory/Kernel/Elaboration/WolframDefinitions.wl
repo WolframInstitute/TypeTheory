@@ -658,6 +658,7 @@ $idiom = HoldPattern[
 		Apply[Plus | Times | GCD | LCM, Map[_, FactorInteger[_]] | MapApply[_, FactorInteger[_]] | Apply[_, FactorInteger[_], {1}]] |
 		Apply[And, MapThread[_Function, {_, Most[_FoldList]}]] |
 		Verbatim[With][{Verbatim[Set][_Symbol, _FactorInteger]}, Apply[And, _MapThread]] |
+		Verbatim[With][{Verbatim[Set][_Symbol, Times[_Symbol, Power[_, -1]]]}, Or[_, AllTrue[_FactorInteger, _Function]]] |
 		Apply[Plus | Times | GCD | LCM, _Plus] | (AllTrue | AnyTrue | NoneTrue)[Except[_Range], _] |
 		Total[_Symbol[_]] | Apply[Plus | Times, _Symbol[_]] |
 		Times[_, Power[Power[_Integer, IntegerExponent[_, _Integer]], -1]] | Times[Power[Power[_Integer, IntegerExponent[_, _Integer]], -1], _] |
@@ -1004,6 +1005,30 @@ idiomRewritten[HoldComplete[(Min | First)[list_]], _] /; MatchQ[factorList[HoldC
    {{1, 1}} (factorPairs, factorAggregate) *)
 idiomRewritten[HoldComplete[(aggregate : Total | Max | Min)[list_] | Apply[aggregate : Plus | Times | GCD | LCM, list_]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerExponent]] :=
 	With[{read = factorAggregate[aggregate, factorPairs[HoldComplete[list]]]}, read /; read =!= None]
+(* After removing all powers of distinct primes, a remaining prime
+   divisor occurs once exactly when its square does not divide the
+   original number. The separate case for a remainder of one means
+   there is no factor (1, 1) to test. *)
+removedPrimes::usage = "removedPrimes[denominator, number] gives the product of the distinct primes removed with their full exponents."
+
+removedPrimes[denominator_HoldComplete, number_] := With[
+	{factors = Replace[denominator, {HoldComplete[Times[parts__]] :> heldParts[HoldComplete[parts]], _ :> {denominator}}]},
+	{primes = Cases[factors, HoldComplete[Power[p_Integer, IntegerExponent[n_Symbol, p_Integer]]] /;
+		HoldComplete[n] === number && p >= 2 && PrimeQ[p] :> p]},
+	If[Length[primes] === Length[factors] && DuplicateFreeQ[primes], Times @@ primes, None]
+]
+
+idiomRewritten[HoldComplete[Verbatim[With][
+	{Verbatim[Set][part_Symbol, Times[number_Symbol, Power[denominator_, -1]]]},
+	Or[SameQ[part_Symbol, 1], AllTrue[FactorInteger[part_Symbol],
+		Function[And[SameQ[Last[Slot[1]], 1], test_Symbol[First[Slot[1]]]]]]]
+]], _] /; positiveExpressionQ[HoldComplete[number]] &&
+	DuplicateFreeQ[{HoldComplete[number], HoldComplete[part], HoldComplete[test]}] := With[
+	{primes = removedPrimes[HoldComplete[denominator], HoldComplete[number]], divisor = Unique[divisorElement]},
+	HoldComplete[Sum[If[PrimeQ[divisor] && Divisible[number, divisor] && ! Divisible[primes, divisor],
+		If[Divisible[number, divisor^2] || ! test[divisor], 1, 0], 0], {divisor, 1, number}] == 0] /; IntegerQ[primes]
+]
+
 (* The primes of n and the products of the prime powers before each one. The fold keeps
    their product while every test passes. Zero records a failure and stays zero. At 1 the
    single row of FactorInteger still calls the test on 1 and the empty product. *)
@@ -2545,6 +2570,15 @@ unassignedDivisors[divisors_List, held_HoldComplete] := With[
 (* The names a construct binds. Function[body] uses slots and leaves free names in the body in their enclosing scope. *)
 boundNames[HoldComplete[Function[names_, _, ___]]] /; HoldComplete[names] =!= HoldComplete[Null] :=
 	Cases[HoldComplete[names], symbol_Symbol :> HoldPattern[symbol], {0, Infinity}]
+(* An argument in an initializer keeps the bounds on the left side.
+   Only the assigned names are local. Keep the broader exclusion for
+   declarations with other forms of binding. *)
+boundNames[HoldComplete[(Module | With | Block)[{specifications___}, _]]] /;
+	MatchQ[HoldComplete[specifications], HoldComplete[(_Symbol | Verbatim[Set][_Symbol, _] | Verbatim[SetDelayed][_Symbol, _]) ...]] :=
+	Replace[heldParts[HoldComplete[specifications]], {
+		HoldComplete[symbol_Symbol] :> HoldPattern[symbol],
+		HoldComplete[(Set | SetDelayed)[symbol_Symbol, _]] :> HoldPattern[symbol]
+	}, {1}]
 boundNames[HoldComplete[(Module | With | Block)[names_, ___]]] := Cases[HoldComplete[names], symbol_Symbol :> HoldPattern[symbol], {0, Infinity}]
 boundNames[HoldComplete[(Table | Sum | Product | Do)[_, iterators___]]] := Cases[HoldComplete[iterators], {symbol_Symbol, ___} :> HoldPattern[symbol]]
 boundNames[_HoldComplete] := {}

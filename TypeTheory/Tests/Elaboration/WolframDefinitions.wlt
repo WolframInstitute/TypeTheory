@@ -4096,3 +4096,50 @@ VerificationTest[
 	True,
 	TestID -> "Stepped-quantifiers-use-the-residue-of-the-start-in-both-directions"
 ]
+
+(* Strip only distinct primes to their full powers. An occurrence in a
+   local initializer preserves the argument's lower bound. *)
+VerificationTest[
+	Block[{smallPrime, afterTwo, afterSix, afterFour, duplicate, otherNumber, unguarded, shadowed},
+		smallPrime[p_Integer?Positive] := p < 7;
+		afterTwo[n_Integer] /; n >= 3 := With[{m = n/2^IntegerExponent[n, 2]},
+			m === 1 || AllTrue[FactorInteger[m], Last[#] === 1 && smallPrime[First[#]] &]
+		];
+		afterTwo[___] := False;
+		afterSix[n_Integer?Positive] := With[{m = n/(2^IntegerExponent[n, 2] 3^IntegerExponent[n, 3])},
+			m === 1 || AllTrue[FactorInteger[m], Last[#] === 1 && smallPrime[First[#]] &]
+		];
+		afterFour[n_Integer?Positive] := With[{m = n/4^IntegerExponent[n, 4]},
+			m === 1 || AllTrue[FactorInteger[m], Last[#] === 1 && smallPrime[First[#]] &]
+		];
+		duplicate[n_Integer?Positive] := With[{m = n/(2^IntegerExponent[n, 2] 2^IntegerExponent[n, 2])},
+			m === 1 || AllTrue[FactorInteger[m], Last[#] === 1 && smallPrime[First[#]] &]
+		];
+		otherNumber[n_Integer?Positive] := With[{m = n/2^IntegerExponent[n, 2]},
+			m === 1 || AllTrue[FactorInteger[n], Last[#] === 1 && smallPrime[First[#]] &]
+		];
+		unguarded[n_Integer] := With[{m = n/2^IntegerExponent[n, 2]},
+			m === 1 || AllTrue[FactorInteger[m], Last[#] === 1 && smallPrime[First[#]] &]
+		];
+		shadowed[n_Integer] /; n >= 3 := With[{n = n/2^IntegerExponent[n, 2]},
+			n === 1 || AllTrue[FactorInteger[n], Last[#] === 1 && smallPrime[First[#]] &]
+		];
+		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			True,
+			With[{base = TypeTheoryEnvironment["NumberTheory"]},
+				{first = TypeTheoryFormalize[afterTwo, base]},
+				{second = TypeTheoryFormalize[afterSix, TypeTheoryEnvironment[base, first]]},
+				{read = TypeTheoryEnvironment[base, Join[first, second]]},
+				MatchQ[first, {_TypeTheoryDefinition, _TypeTheoryDefinition}] && MatchQ[second, {_TypeTheoryDefinition}] &&
+				AllTrue[{afterFour, duplicate, otherNumber, unguarded, shadowed},
+					Function[head, ! MatchQ[TypeTheoryFormalize[head, base], {___, _TypeTheoryDefinition}]]
+				] &&
+				MatchQ[TypeTheoryProof[afterTwo[2], read, {"Decide"}], Failure["TypeMismatch", _]] &&
+				TypeTheoryProof[afterTwo[3] && afterTwo[4] && ! afterTwo[7] && ! afterTwo[9] &&
+					afterSix[1] && ! afterSix[7] && afterSix[9] && afterSix[10], read, {"Decide"}]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "Prime-factors-left-after-removing-full-powers-of-distinct-primes"
+]

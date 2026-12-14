@@ -66,6 +66,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A sum or product over `Divisors[GCD[n, q]]` with $q>0$ ranges over the divisors of $q$ which divide $n$. This includes every divisor of $q$ when $n=0$.
 - To compare each prime with the product of the preceding prime powers, [MapThread]() pairs the primes with the initial products from [FoldList](). A single [Fold]() checks the comparisons in order.
 - On integer arguments, [Factor]() of a polynomial with rational coefficients reads as the polynomial. An explicit integer domain can satisfy a condition that excludes reals, complexes, rationals and strings by head.
+- A [With]() can remove full powers of distinct literal primes from a positive integer $n$ before testing its remaining factors. In `m === 1 || AllTrue[FactorInteger[m], Last[#] === 1 && f[First[#]] &]`, each remaining prime $p$ must satisfy `f[p]`, and $p^2$ must not divide $n$.
 - On the factorization of a positive integer, [AllTrue](), [AnyTrue]() and [NoneTrue]() test the values obtained from its prime divisors. At 1, each tests the value from the single pair $\{1,1\}$ that [FactorInteger]() returns. A literal added to a list of exponents is applied to each exponent before taking the product.
 - A factor projection that explicitly returns the empty list at 1 keeps that value in sums, products and quantifiers. In particular, every exponent in that empty list satisfies any given predicate.
 - For `f[x_] := f[x, x]`, the setting `"Arity" -> 1` with an explicit type can use a two-argument clause that accepts the entire domain in both places. Any other clause must be disjoint from the calls being read.
@@ -628,6 +629,40 @@ TypeTheoryFormalize[perfectSquareQ]
 <!-- => {definition perfectSquareQ := (n ∶ ℕ) ↦ ∃_{rangeElement∶ℕ} (0 ≤ rangeElement ∧ rangeElement ≤ n ∧ rangeElement^2 == n)} -->
 
 Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+Which positive integers have an odd part that is a product of distinct primes less than 7? Remove the full power of 2 before looking at the factors.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+primeBelowSeven[p_Integer?Positive] := p < 7;
+smallOddFactors[n_Integer?Positive] := With[{m = n/2^IntegerExponent[n, 2]},
+	m === 1 || AllTrue[FactorInteger[m], Last[#] === 1 && primeBelowSeven[First[#]] &]
+];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[smallOddFactors]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 934 constants -->
+
+The odd part of 8 is 1, the empty product. The factors of 15 are 3 and 5. The prime 3 occurs twice in 9, and 7 fails the strict bound.
+
+```wl
+TypeTheoryProof[smallOddFactors[8] && smallOddFactors[15] && ! smallOddFactors[9] && ! smallOddFactors[7], {"Decide"}]
+```
+
+<!-- => Proof complete -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
