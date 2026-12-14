@@ -686,6 +686,8 @@ TypeTheoryFormalize[trialDivisionPrimeQ]
 
 <!-- => {definition trialDivisionPrimeQ := (n ∶ ℤ) ↦ (n > 1 ∧ ∀_{d∶ℤ} (2 ≤ d ∧ d ≤ n - 1) ⇒ Mod[n, d] ≠ 0)} -->
 
+When the step of [Range]() is a fixed nonzero integer, the predicate only concerns values congruent to the starting point modulo the absolute step. For example, `Range[5, 0, -2]` takes the odd values $5,3,1$. Descending reverses the bounds and keeps the same starting point for the congruence.
+
 A quantifier can also range over the prime factors or exponents returned by a helper. If the helper returns an empty list at 1, [AllTrue]() and [NoneTrue]() are true there and [AnyTrue]() is false. This lets a predicate express that 1 has no prime factors.
 
 A quantifier inside the predicate of another is a proposition inside the other's. A number $n$ is a sum of two squares where some $a$ and $b$ with $0 \le a \le b \le n$ have $a^2 + b^2 = n$; both are natural numbers, since their ranges start at natural numbers and the predicates take no differences:
@@ -1409,6 +1411,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Subset sums of proper divisors | a [Fold]() keeps the sums up to $n$ as a list | bit $s$ records that $s$ is a sum. For each divisor $d$, [BitOr]() combines the old bits with a copy shifted left by $d$ places |
 | Selections | [Select]() tests each element in order | a [Fold]() appends each matching natural number. In a divisor predicate, [Quotient]() gives the cofactor |
 | Modular powers | [Union]() sorts the values of [PowerMod]() and removes duplicates | a positive modulus bounds the candidates. An input giving that residue makes the candidate a member of the result |
+| Range quantifiers with a step | `AnyTrue[Range[5, n, -2], f]` | Some integer between $n$ and $5$ with the same remainder as $5$ modulo $2$ satisfies $f$. |
 | Ranges from zero | <code>[Range]()[0, *n* - 1]</code> has length $n$ for natural $n$ | the recursion uses $n$ steps, including zero steps for the empty range |
 | Exact quotients | [And]() stops at the first false test and [Or]() at the first true test | earlier tests justify a quotient only in the branch that reaches it |
 | Primes through a bound | [PrimePi]() gives the number of primes to list | a selection up to the bound gives the primes. With at least two, a fold can keep the largest gap |

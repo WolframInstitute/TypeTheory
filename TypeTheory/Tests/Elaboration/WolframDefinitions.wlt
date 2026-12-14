@@ -1295,14 +1295,14 @@ VerificationTest[
 (* AllTrue, AnyTrue and NoneTrue of a predicate over a Range, which the compiler lowers to a loop, read as the
    propositions that every, some or no number of the range has it: a pure function's variable names the quantifier's,
    a function's name is called, the numbers are natural where the range and the predicate are, a predicate that names
-   no local reads as one that does, and a Range with a step or a list that is no Range is not read *)
+   no local reads as one that does, and a variable step or a list other than Range stays opaque *)
 VerificationTest[
 	Block[{trialPrimeQ, squareQ, noSmallFactorQ, positivesQ, steppedQ, listedQ, closedQ, closedSlotQ, integers = TypeTheoryEnvironment["Integers"]},
 		trialPrimeQ[n_Integer] := n > 1 && AllTrue[Range[2, n - 1], Function[d, Mod[n, d] != 0]];
 		squareQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], #^2 == n &];
 		noSmallFactorQ[n_Integer] := NoneTrue[Range[2, 5], Function[{d}, Mod[n, d] == 0]];
 		positivesQ[l_Integer] := AllTrue[Range[l], Positive];
-		steppedQ[n_Integer] := AllTrue[Range[0, n, 2], EvenQ];
+		steppedQ[n_Integer, step_Integer] := AllTrue[Range[0, n, step], EvenQ];
 		listedQ[n_Integer] := AllTrue[{1, 2, n}, Function[d, d > 0]];
 		closedQ[l_Integer] := AllTrue[Range[l], Function[d, d >= 1 || d == 1]];
 		closedSlotQ[l_Integer] := NoneTrue[Range[l], # < 1 &];
@@ -4053,4 +4053,46 @@ VerificationTest[
 	],
 	True,
 	TestID -> "A-selected-key-cannot-evaluate-a-delayed-entry-or-ignore-another-applicable-rule"
+]
+
+(* A negative step keeps the residue of the first point. Empty ranges
+   and steps beyond the other end are determined by the bounds alone. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{ascending, backward, reachesOrigin, noOddPosition, positiveIndex, zeroStep, variableStep, shadows,
+			base = TypeTheoryEnvironment["NumberTheory"]},
+			ascending[n_Integer] := AllTrue[Range[0, n, 2], EvenQ];
+			backward[n_Integer] := AllTrue[Range[5, n, -2], OddQ];
+			reachesOrigin[n_Integer] := AnyTrue[Range[-4, n, 2], # == 0 &];
+			noOddPosition[n_Integer?NonNegative] := AllTrue[Range[0, n], Function[h,
+				NoneTrue[Range[2, h, 2], Function[t, t == 1]]
+			]];
+			positiveIndex[n_Integer] := AnyTrue[Range[2, n - 3, 2], Divisible[Numerator[BernoulliB[#]], n] &];
+			zeroStep[n_Integer] := AllTrue[Range[0, n, 0], EvenQ];
+			variableStep[n_Integer, k_Integer] := AllTrue[Range[1, n, k], OddQ];
+			shadows[n_Integer] := AllTrue[Range[0, n, 2], Function[n, n == 2]];
+			With[{declarations = Join[
+				TypeTheoryFormalize[ascending, base], TypeTheoryFormalize[backward, base],
+				TypeTheoryFormalize[reachesOrigin, base], TypeTheoryFormalize[noOddPosition, base],
+				TypeTheoryFormalize[positiveIndex, base]
+			]},
+				MatchQ[declarations, {__TypeTheoryDefinition}] && Length[declarations] === 5 &&
+				AllTrue[{
+					TypeTheoryFormalize[zeroStep, base], TypeTheoryFormalize[variableStep, base],
+					TypeTheoryFormalize[shadows, base]
+				}, Function[reading, ! MatchQ[reading, {___, _TypeTheoryDefinition}]]] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[
+						ascending[-1] && ascending[7] && backward[6] && backward[0] && backward[-2] &&
+							! reachesOrigin[-1] && reachesOrigin[0] && noOddPosition[5] &&
+							! positiveIndex[3] && ! positiveIndex[5],
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Stepped-quantifiers-use-the-residue-of-the-start-in-both-directions"
 ]

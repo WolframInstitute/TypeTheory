@@ -3327,6 +3327,28 @@ guardedArgumentsPassed[environment_, value : HoldComplete[Function[{binders___},
 ]
 guardedArgumentsPassed[_, value_] := value
 
+(* Restrict a range by its literal lower bound inside the predicate.
+   Keep the two inequalities intact so the bounded decision still
+   recognizes the iterator, even where an upper limit can be negative. *)
+guardedRange::usage = "guardedRange[environment, quantifier, iterator, lower, upper, body, symbols, bounds] reads the predicate using the facts about the local iterator."
+
+guardedRange[environment_, quantifier_, variable : HoldComplete[index_], lower : HoldComplete[start_], upper : HoldComplete[stop_], predicate_, symbols_, bounds_] := With[
+	{outer = Map[Function[entries, Select[entries, FreeQ[#, HoldPattern[index]] &]], bounds], local = Union[symbols, {variable}]},
+	rangeProposition[
+		quantifier, variable, HoldComplete[Integers],
+		guardedBody[environment, lower, symbols, outer], guardedBody[environment, upper, symbols, outer],
+		guardedBody[environment, predicate, local, argumentBounds[HoldComplete[start <= index], local, outer]]
+	]
+]
+
+guardedBody[environment_, HoldComplete[ForAll[{Typed[index_Symbol, Integers]}, Implies[lower_ <= index_Symbol && index_Symbol <= upper_, body_]]], symbols_List, bounds_List] /;
+	FreeQ[HoldComplete[lower, upper], HoldPattern[index]] && ! MemberQ[reboundNames[HoldComplete[body]], HoldComplete[index]] :=
+	guardedRange[environment, AllTrue, HoldComplete[index], HoldComplete[lower], HoldComplete[upper], HoldComplete[body], symbols, bounds]
+
+guardedBody[environment_, HoldComplete[Exists[{Typed[index_Symbol, Integers]}, lower_ <= index_Symbol && index_Symbol <= upper_ && body_]], symbols_List, bounds_List] /;
+	FreeQ[HoldComplete[lower, upper], HoldPattern[index]] && ! MemberQ[reboundNames[HoldComplete[body]], HoldComplete[index]] :=
+	guardedRange[environment, AnyTrue, HoldComplete[index], HoldComplete[lower], HoldComplete[upper], HoldComplete[body], symbols, bounds]
+
 (* Each branch can use the bounds its condition implies. A later conjunct can
    use the earlier ones, a later disjunct their negations. Keep nonnegative
    arguments and strictly positive ones separate. *)
@@ -6681,7 +6703,30 @@ iteratedRecursion[operation_, HoldComplete[iterator_], start_Integer, summand_Ho
 	]
 ]
 
-(* a quantifier's proposition from its inactive head and its range and predicate; a Range with a step is not read *)
+(* A range with a nonzero integer step visits the points of an interval
+   congruent to its starting point. For a descending range the anchor
+   stays at the upper end even when the lower end is off the progression. *)
+steppedQuantifier::usage = "steppedQuantifier[quantifier, variable, first, last, step, body] restricts a bounded quantifier to the residue class of first."
+
+steppedQuantifier[quantifier_, variable : HoldComplete[index_], first : HoldComplete[start_], last_, HoldComplete[step_Integer], HoldComplete[body_]] /;
+	step =!= 0 && FreeQ[{first, last}, HoldPattern[index]] := With[
+	{stride = Abs[step]},
+	rangeQuantifierProposition[
+		quantifier, variable, If[step > 0, first, last], If[step > 0, last, first],
+		If[ quantifier === AllTrue,
+			HoldComplete[Mod[index, stride] != Mod[start, stride] || body],
+			HoldComplete[Mod[index, stride] == Mod[start, stride] && body]
+		]
+	]
+]
+steppedQuantifier[quantifier_, _, _, _, _, _] :=
+	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " over a Range without a fixed nonzero integer step or with a bound naming the iterator."], untranslatable]
+
+rangeQuantifier[coreForm["Interpret"][HoldComplete[Inactive[quantifier_]], ___], {coreForm["Call"]["System`Range", {lower_, upper_, step_}], predicate_}, locals_] :=
+	Replace[appliedPredicate[predicate, locals, SymbolName[quantifier]], {variable_HoldComplete, body_HoldComplete} :>
+		steppedQuantifier[quantifier, variable, translatedCore[lower, locals], translatedCore[upper, locals], translatedCore[step, locals], body]
+	]
+
 rangeQuantifier[coreForm["Interpret"][HoldComplete[Inactive[quantifier_]], ___], {coreForm["Call"]["System`Range", bounds : {_} | {_, _}], predicate_}, locals_] := Replace[
 	{
 		Map[Function[bound, translatedCore[bound, locals]], If[Length[bounds] === 1, Prepend[bounds, coreForm["Constant"][1]], bounds]],
@@ -6690,7 +6735,7 @@ rangeQuantifier[coreForm["Interpret"][HoldComplete[Inactive[quantifier_]], ___],
 	{{lower_HoldComplete, upper_HoldComplete}, {variable_HoldComplete, predicateBody_HoldComplete}} :> rangeQuantifierProposition[quantifier, variable, lower, upper, predicateBody]
 ]
 rangeQuantifier[coreForm["Interpret"][HoldComplete[Inactive[quantifier_]], ___], _, _] :=
-	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " over a Range with a step."], untranslatable]
+	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " over a Range whose bounds or step the reading cannot use."], untranslatable]
 
 (* a part of Core without the levels the compiler gives it, which the reading has no use for *)
 levelStripped[coreForm["Level"][_, core_]] := levelStripped[core]
@@ -6750,14 +6795,17 @@ heldRangeQuantifiers[held_HoldComplete] := With[
 	]]
 ]
 
-(* one held range quantifier as its proposition, over Range[m] from 1 and over Range[l, m], its bounds read as terms
-   (termOfBody); a Range with a step, or a predicate not written as Function[k, body], is not read *)
+(* A range quantifier inside another predicate is still held. Read its
+   bounds as terms and use the same test for a step as in the outer call. *)
 heldRangeQuantifier[HoldComplete[(quantifier : AllTrue | AnyTrue | NoneTrue)[range_Range, predicate_]]] := heldRangeQuantifier[HoldComplete[Inactive[quantifier][range, predicate]]]
 heldRangeQuantifier[HoldComplete[Inactive[quantifier_][Range[upper_], predicate_]]] := heldRangeQuantifier[HoldComplete[Inactive[quantifier][Range[1, upper], predicate]]]
 heldRangeQuantifier[HoldComplete[Inactive[quantifier_][Range[lower_, upper_], Function[variable_Symbol | {variable_Symbol}, body_]]]] :=
 	rangeQuantifierProposition[quantifier, HoldComplete[variable], termOfBody[HoldComplete[lower]], termOfBody[HoldComplete[upper]], HoldComplete[body]]
+heldRangeQuantifier[HoldComplete[Inactive[quantifier_][Range[lower_, upper_, step_], Function[variable_Symbol | {variable_Symbol}, body_]]]] :=
+	steppedQuantifier[quantifier, HoldComplete[variable], termOfBody[HoldComplete[lower]], termOfBody[HoldComplete[upper]], HoldComplete[step], HoldComplete[body]]
+
 heldRangeQuantifier[HoldComplete[Inactive[quantifier_][Range[_, _, __], _]]] :=
-	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " over a Range with a step."], untranslatable]
+	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " over a Range whose bounds or step the reading cannot use."], untranslatable]
 heldRangeQuantifier[HoldComplete[Inactive[quantifier_][___]]] :=
 	Throw[notRead["Form", "Its body has " <> SymbolName[quantifier] <> " of a predicate that is no function of one variable."], untranslatable]
 (* a held sum or product over {k, m} from 1, or over {k, start, m} from 0 or 1, as its recursion (iteratedTerm); one

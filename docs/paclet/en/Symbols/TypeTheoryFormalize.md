@@ -87,7 +87,9 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - The integer logarithm of a positive *e* in a base $b \ge 2$, [Floor]()`[Log[b, e]]`, `Floor[Log2[e]]` or `Floor[Log10[e]]`, the exponent of the greatest power of *b* at most *e*, is one less than the number of digits of *e* in base *b*, which is the number of digits of $\lfloor e/b \rfloor$: it is read as [IntegerLength]()`[Quotient[e, b], b]`, a natural number with no subtraction, and Josephus' survivor `2 (n - 2^Floor[Log2[n]]) + 1` with it. [Multinomial]()`[a1, ..., ak]` of natural numbers is read as the product of the binomial coefficients $\binom{a_1 + \cdots + a_i}{a_i}$ for $2 \le i \le k$, which place each part after the ones before it. [IntegerExponent]() of $n!$ or of $2^n$, positive at every natural *n*, is the environment's, as the trailing zeros of $n!$, `IntegerExponent[n!, 10]`. The shifts of natural numbers, [BitShiftRight]()`[n, k]` and [BitShiftLeft]()`[n, k]`, are read as `Quotient[n, 2^k]` and `n 2^k`, and `BitShiftRight[n]` as `Quotient[n, 2]`, so the Gray code `BitXor[n, BitShiftRight[n]]` is a call of the environment's [BitXor]().
 - [MemberQ]()`[{k1, ..., km}, x]` of one or more integer literals and an *x* that is an integer by its form, a polynomial of integer arguments or [Mod]() or [Quotient]() of one by a literal other than 0, is read as `x == k1 || ... || x == km`: `MemberQ` compares by sameness, which on integers is equality. Of an *x* not known to be an integer it stays Wolfram's `MemberQ`, which the kernel does not compute.
 - A quotient of factorials `n!/k!` in the body of a [Sum](), [Product]() or [Table]() whose iterator *k* runs up to *n*, as in `Sum[n!/k!, {k, 0, n}]`, the number of the arrangements of *n* things, is read as [Quotient]()`[n!, k!]`, exact since $k!$ divides $n!$ where $k \le n$, and so is one under a condition that says $k \le n$, of an [If]() or of the left side, as in the Lah numbers `Binomial[n - 1, k - 1] n!/k!` of `k_Integer /; 1 <= k <= n`; past the bound it stays a quotient of rational numbers. A product with a factorial $(n + j)!$ over a literal *c*, of factors that are integers wherever the left side allows *n*, is read as the [Quotient]() where *c* divides it at each such *n*: *c* divides $m!$ from the least such *m*, Kempner's number of *c*, on, and the values of *n* below it are computed. So `(n - 1) n!/2` of a positive *n*, the Lah numbers $L(n, 2)$, is `Quotient[(n - 1) n!, 2]`, as is `(n - 1)!/2` of `n_Integer /; n >= 3`, the ways to seat *n* guests at a round table up to reflection; `n!/2` of a natural *n*, $1/2$ at 0 and 1, stays. `n!/(k! (n - 2 k)! 2^k)`, the number of the involutions of *n* things with *k* pairs, is read as `Binomial[n, 2 k] Quotient[(2 k)!, k! 2^k]`, the ways to choose the things paired times the ways to pair them, equal at every pair of natural numbers.
-- [AllTrue]() of a predicate over `Range[m]` or `Range[l, m]`, which the compiler would lower to a loop, is the proposition that every *k* with $l \le k \le m$ has it, $l = 1$ for `Range[m]`; [AnyTrue]() is that some *k* has it, and [NoneTrue]() that none has. *k* is a natural number where *l*, *m* and the predicate's other variables are and nothing subtracts, and an integer otherwise. The predicate is a pure function of one variable, which names *k*, a pure function with `#`, whose *k* is `rangeElement` and whose body is read as a named one's, so that `AnyTrue[Range[0, Floor[Sqrt[n]]], IntegerQ[Sqrt[n - #^2]] &]` is whether *n* is a sum of two squares, or the name of a function, as [Positive](). A quantifier inside the predicate of another is a proposition inside the other's, the outer variable counted natural inside it where it is natural. Over a [Range]() with a step, or a list that is no [Range](), the function is an axiom. Where the predicate has a decision, <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> decides the proposition, of natural numbers or of integers, in as many steps as the range has numbers, so [Decide]() computes a closed instance as Wolfram does.
+- [AllTrue](), [AnyTrue]() and [NoneTrue]() over [Range]() read as bounded propositions. The lower bound of `Range[m]` is $1$. A predicate may be a function name, a pure function with a named variable or one written with `#`. In the last case the reader names the variable `rangeElement`. Bounds and predicates on natural numbers can keep that type. A signed bound can require an integer variable.
+- In `Range[l, m, s]`, a fixed nonzero integer step $s$ selects the points congruent to $l$ modulo $|s|$. A negative step reverses the bounds. A zero or variable step leaves an opaque declaration. The decision for a closed proposition in the `"NumberTheory"` environment can visit the whole interval between the bounds.
+- Range predicates can themselves contain quantifiers. For instance, `AnyTrue[Range[0, Floor[Sqrt[n]]], IntegerQ[Sqrt[n - #^2]] &]` asks whether $n$ is a sum of two squares.
 - Definitions each but the last with a condition, `f[x_ /; c] := a`, and [If]() in a body, are [If]() by the decision of the condition, a [Decidable]() instance that elaboration finds. So are definitions that call none of them with literal arguments: an integer or a string literal at an argument is the condition that the argument is that value, so that `f[x_, 0] := x; f[x_, y_] := x + y` is `If[y == 0, x, x + y]`, and an argument with no name, as `f[_Integer]`, is given one. A condition of an argument that names an argument before it, as `k_Integer /; 1 <= k <= n` after `n_`, is a condition of the whole definition, as Wolfram tests it with both names bound, and a chain of comparisons, `1 <= k <= n`, is the conjunction of the comparisons of neighbors, `1 <= k && k <= n`; the conditions of the left side hold in the right side, so that they make its integer names natural and bound them above there, as those of an [If]() do in its branches. A predicate's values [True]() and [False]() are its condition, `f[0] := True; f[_Integer] := False` the proposition that its argument is 0. [If]() is a definition of the prelude by the recursor of [Decidable](), and is declared with the definition where the environment has no [If](), as the constructive one. [Which]() whose last condition is [True]() is the [If]()s it chooses by, the last its value; [Max]() and [Min]() of two values are the [If]() on whether the first is at most the second, of more the pairs from the left, and so are those of integers where the compiler leaves them to the evaluator, as in the bound of a [Sum](), and [Abs]() the [If]() on whether its argument is at least 0, so that each computes as Wolfram does and the prover splits a statement about it into the cases.
 - A type that `"Type"` gives decides the arguments, also where the heads of the patterns, as `_Integer`, would give them another. Without one, the heads decide: an argument of `x_Integer` is an integer, and a body that takes it as a natural number, as [Factorial]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> does, is no definition, since Wolfram calls the function with any integer. The axiom's reason names each such argument and the remedies: the pattern test `x_Integer?NonNegative`, which makes it a natural number, or the type to give. A condition before the call that bounds the argument below by a natural number, as in `n >= 0 && n! < 100` or `n >= 0 && IntegerQ[Sqrt[n]]`, makes it one there: the call takes its natural part, which is the argument where the condition holds, and the function is a definition of the integers.
 - Otherwise it is a [TypeTheoryAxiom]() with `"Implementation" -> symbol`: the Wolfram Language computes it, and the kernel never does. A function that calls itself through another function is an axiom, and a function whose rules take different numbers of arguments can need `"Arity"` to select the mathematical function to read.
@@ -626,6 +628,39 @@ TypeTheoryFormalize[perfectSquareQ]
 <!-- => {definition perfectSquareQ := (n ∶ ℕ) ↦ ∃_{rangeElement∶ℕ} (0 ≤ rangeElement ∧ rangeElement ≤ n ∧ rangeElement^2 == n)} -->
 
 Make the prelude the default again:
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+A descending range starts at its first argument. With a step of $-2$ the values here are $5, 3, 1, -1, \ldots$.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+visitsNegativeOne[n_Integer] := AnyTrue[Range[5, n, -2], # == -1 &];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[visitsNegativeOne]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+A lower limit of $-2$ includes $-1$. A limit of $0$ stops the range at $1$, and a limit of $6$ leaves the range empty.
+
+```wl
+TypeTheoryProof[visitsNegativeOne[-2] && ! visitsNegativeOne[0] && ! visitsNegativeOne[6], {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+Set the prelude back as the default.
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
