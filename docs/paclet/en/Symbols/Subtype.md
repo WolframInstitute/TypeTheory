@@ -23,7 +23,8 @@ RelatedTutorials: [ThePrelude]
 - A name is how a part is written and shown, and no part of the term: the term is the part by its index. An output shows a named part in the brackets of a part, `s〚element〛`.
 - Where the type of the elements is expected, a value `s` of a subtype stands for `s["element"]`, which elaboration writes. Where another type is expected, `s` stands for that element coerced, so a positive natural number `m` gives `Mod[a, m]` of an integer `a`.
 - Where a subtype of the natural numbers is expected, a natural-number literal $n$ is `"subtype"[n, "decideSoundness"["equalityReflexivity"["true"]]]`, its proof the decision of $P(n)$. A literal outside the subtype, or any other term of the natural numbers, gets no proof and fails as a type mismatch that names the subtype.
-- When the base is a list type, a list of integer literals is read at that type. The predicate must be decidable and compute to true. A list with a variable entry needs a proof supplied by the caller.
+- At a subtype of [Integers]() or [Rationals](), an integer literal can have either sign. A literal fraction with a positive denominator can be used at a subtype of [Rationals](). The kernel checks the condition at the resulting value.
+- When the base is a list type, a list of integer literals is read at that type. A list of rationals can also include literal fractions. The predicate must be decidable and compute to true. A list with a variable entry needs a proof supplied by the caller.
 - [TypeTheoryFormalize]() reads a condition that bounds an integer argument from below by 1 or more, as `m_Integer?Positive`, as a subtype of the natural numbers, `m ∶ {m ∶ ℕ /; m > 0}`.
 - Any two proofs of a proposition are equal, so two values with the same element are equal by computation, whatever proofs they hold.
 - A value of a [Subtype]() is data, and its element computes. An element of the proposition <code>[Exists]()[*P*]</code> is a proof, which cannot be taken apart to compute its witness; [ChosenWitness]() chooses one, through a [Subtype]().
@@ -185,6 +186,42 @@ SetTypeTheoryEnvironment["Prelude"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+A signed integer or a fraction gets its proof by computation in the base type.
+
+```wl
+SetTypeTheoryEnvironment["Rationals"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 563 constants -->
+
+```wl
+TypeTheoryTerm[Typed[-3, Subtype[Typed[x, Integers] |-> x != 0]]]
+```
+
+<!-- => -3 ∶ {x ∶ ℤ /; x != 0} -->
+
+```wl
+TypeTheoryTerm[Typed[8/3, Subtype[Typed[q, Rationals] |-> q >= 0]]]
+```
+
+<!-- => 8/3 ∶ {q ∶ ℚ /; q >= 0} -->
+
+The sign of the fraction matters. The following input fails the same condition.
+
+```wl
+TypeTheoryType[TypeTheoryTerm[Typed[-1/2, Subtype[Typed[q, Rationals] |-> q >= 0]]]]
+```
+
+<!-- => Failure["TypeMismatch", ...] -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ## Applications
 

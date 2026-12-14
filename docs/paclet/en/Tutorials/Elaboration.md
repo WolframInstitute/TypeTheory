@@ -433,6 +433,34 @@ TypeTheoryType[Typed[{}, Subtype[Typed[v, {Integers}] |-> Length[v] > 0]]]
 
 <!-- => Failure["TypeMismatch", ...] -->
 
+Signed integer literals and fractions work at subtypes of the integers and rationals. A fraction is read at the rational base before the condition is checked. For example, $8/3$ is nonnegative.
+
+```wl
+SetTypeTheoryEnvironment["Rationals"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 563 constants -->
+
+```wl
+TypeTheoryTerm[Typed[8/3, Subtype[Typed[q, Rationals] |-> q >= 0]]]
+```
+
+<!-- => 8/3 ∶ {q ∶ ℚ /; q >= 0} -->
+
+A list can have fractions as entries when its element type is [Rationals]().
+
+```wl
+TypeTheoryTerm[Typed[{-1/2, 3/2}, Subtype[Typed[v, {Rationals}] |-> Length[v] == 2]]]
+```
+
+<!-- => {-1/2, 3/2} ∶ {v ∶ {ℚ} /; Length[v] == 2} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
 The same conversions apply in a theorem declaration. A literal can be passed as an integer or as a positive natural number even when all parameters are explicit. [Construct]() supplies the arguments exactly as written. See [TypeTheoryTheorem]() for an example.
 
 ## Holes
@@ -1041,8 +1069,8 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | What a type is | how a value is stored: `"Integer64"`, `"Real64"`, `"PackedArray"::["Integer64", 1]` | what a term is: ℤ, ℚ, `{A}`, `Vector[A, n]`, `2 + 2 == 4` |
 | Its purpose | choosing machine code and memory layout | stating and checking mathematics |
 | Numbers | bounded machine numbers; a compiled function refuses an argument of another type before running | the integers and rationals themselves, without bound |
-| Literal arguments | a machine integer must lie in the range of its type | a natural literal can need a conversion to an integer or a proof of a subtype condition. A theorem statement uses the same conversion as its proof. |
-| Lists of integer literals | a list is stored using the element type the compiler infers or the program specifies | an expected [Subtype]() of lists supplies the element type. The kernel checks the proof of the condition by computation. |
+| Literal arguments | a machine integer must lie in the range of its type | an integer or fraction can need a conversion to the expected number type and a proof of a subtype condition. A theorem statement uses the same conversion as its proof. |
+| Lists of numeric literals | a list is stored using the element type the compiler infers or the program specifies | an expected [Subtype]() of lists supplies the element type. Rational lists can include fractions. The kernel checks the proof of the condition by computation. |
 | Function types | `TypeSpecifier[{a, b} -> c]`, arguments as a list | `a -> b -> c`, curried, and dependent: `ForAll[{Typed[n, Naturals]}, Vector[A, n]]`, whose result depends on the argument; `Sequence[a, b] -> c` of a sequence, and `a... -> c` of any number of arguments |
 | Polymorphism | `ForAllType[a, {a} -> a]`, each use specialized to machine code | `ForAll[{TypedImplicit[a, TypeUniverse[u + 1]]}, a -> a]`, one term for every type, at every universe level |
 | Constraints | conditions of `ForAllType` on a type variable | classes and their instances, found by elaboration, under a binder too, as a decision at every number |

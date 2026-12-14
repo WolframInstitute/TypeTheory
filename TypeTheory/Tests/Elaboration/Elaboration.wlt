@@ -902,3 +902,56 @@ VerificationTest[
 	SameTest -> MatchQ,
 	TestID -> "An-argument-waits-for-a-later-one-that-decides-the-integers"
 ]
+
+(* Signed integers and fractions can be checked at the base of a
+   named subtype. Every successful conversion has a proof of its
+   predicate, including when a theorem is subsequently admitted. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["Rationals", {
+		TypeTheoryDefinition["nonzeroIntegerInput", Subtype[Typed[z, Integers] |-> z != 0]],
+		TypeTheoryDefinition["nonnegativeFractionInput", Subtype[Typed[q, Rationals] |-> q >= 0]],
+		TypeTheoryDefinition["signedIdentity", Typed[u, "nonzeroIntegerInput"] |-> u["element"]],
+		TypeTheoryDefinition["fractionIdentity", Typed[v, "nonnegativeFractionInput"] |-> v["element"]]
+	}]},
+		With[{proof = TypeTheoryProof[
+			"signedIdentity"[-3] == -3 && "signedIdentity"[5] == 5 &&
+			"fractionIdentity"[0] == 0 && "fractionIdentity"[8/3] == 8/3, environment, {"Decide"}
+		]},
+			{
+				proof["Goals"],
+				Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["checkedInputs",
+					"signedIdentity"[-3] == -3 && "signedIdentity"[5] == 5 &&
+					"fractionIdentity"[0] == 0 && "fractionIdentity"[8/3] == 8/3, proof
+				]}]],
+				FailureQ[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["differentInput", "fractionIdentity"[2/3] == 8/3, proof]}]],
+				Head[TypeTheoryType[TypeTheoryTerm[Typed[-3/5, Subtype[Typed[r, Rationals] |-> r < 0]], environment]]],
+				Head[TypeTheoryType[TypeTheoryTerm[Typed[-2, Subtype[Typed[r, Rationals] |-> r < 0]], environment]]],
+				First[TypeTheoryType[TypeTheoryTerm["signedIdentity"[0], environment]]],
+				First[TypeTheoryType[TypeTheoryTerm["fractionIdentity"[-1/2], environment]]],
+				FailureQ[TypeTheoryType[TypeTheoryTerm["fractionIdentity"[1/0], environment]]],
+				First[TypeTheoryType[TypeTheoryTerm["fractionIdentity"[4 - 3], environment]]],
+				First[TypeTheoryType[TypeTheoryTerm[Typed[z, Integers] |-> "signedIdentity"[z], environment]]]
+			}
+		]
+	],
+	{{}, TypeTheoryEnvironment, True, TypeTheoryTerm, TypeTheoryTerm, "TypeMismatch", "TypeMismatch", True, "TypeMismatch", "TypeMismatch"},
+	TestID -> "At-a-signed-or-rational-subtype-only-a-literal-with-a-decided-condition-is-injected"
+]
+
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["Rationals", {
+		TypeTheoryDefinition["twoFractions", Subtype[Typed[s, {Rationals}] |-> Length[s] == 2]],
+		TypeTheoryDefinition["fractionCount", Typed[s, "twoFractions"] |-> Length[s["element"]]]
+	}]},
+		{
+			First[NormalForm[TypeTheoryTerm["fractionCount"[{-1/2, 3/2}], environment]]],
+			First[NormalForm[TypeTheoryTerm["fractionCount"[{1, 2/3}], environment]]],
+			First[TypeTheoryType[TypeTheoryTerm["fractionCount"[{3/2}], environment]]],
+			FailureQ[TypeTheoryType[TypeTheoryTerm["fractionCount"[{1/0, 3/2}], environment]]],
+			FailureQ[TypeTheoryType[TypeTheoryTerm[Typed[x, Rationals] |-> "fractionCount"[{x, 1/2}], environment]]],
+			FailureQ[TypeTheoryType[TypeTheoryTerm[Typed[{1, 3/2}, Subtype[Typed[v, {Integers}] |-> Length[v] == 2]], environment]]]
+		}
+	],
+	{2, 2, "TypeMismatch", True, True, True},
+	TestID -> "Lists-of-mixed-literals-take-a-rational-element-type-from-their-subtype"
+]

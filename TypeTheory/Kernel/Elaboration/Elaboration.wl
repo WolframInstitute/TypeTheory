@@ -113,6 +113,7 @@ newMetavariable::usage = "newMetavariable[type] gives a fresh metavariable of th
 newMetavariable[type, {id, ...}] gives one made in the context of the free variables ids."
 unsolvedMetavariables::usage = "unsolvedMetavariables[term] gives the metavariables and universe level metavariables left in term."
 freshMetavariableId::usage = "freshMetavariableId[] gives an identifier no metavariable has used."
+rationalLiteralQ::usage = "rationalLiteralQ[syntax] tests whether syntax is an integer literal or a literal fraction with positive denominator."
 attemptOrRestore::usage = "attemptOrRestore[attempt] evaluates attempt and gives True if it gives True; otherwise it undoes the solutions attempt recorded and gives False."
 $goalMetavariableTypes::usage = "$goalMetavariableTypes is the Association from the open goals of a proof to their types while a tactic elaborates a term."
 $goalMetavariableContexts::usage = "$goalMetavariableContexts is the Association from the open goals of a proof to the ids of their hypotheses while a tactic elaborates a term."
@@ -527,14 +528,13 @@ elaborateSyntaxCases[syntax_, expected_] := Replace[syntax, {
 	(* where an expression is expected, {a, b} is the expression List[a, b], as in the Wolfram Language *)
 	syntaxApplication[head : syntaxSymbol[HoldComplete[List]], elements_List] /; expressionExpectedQ[expected] :>
 		constructed[quotationSyntax[head], elements, expected],
-	(* At a subtype of lists, try subtype[list, decideSoundness[equalityReflexivity[true]]],
-	   as subtypeCoerced does for a natural literal. The expected subtype fixes the base
-	   while the list elaborates, so {1} can have type {Integers}. A list with a variable
-	   entry takes the ordinary path. If the condition fails, that path reports the mismatch
-	   with the expected subtype. *)
-	syntaxApplication[syntaxSymbol[HoldComplete[List]], elements : {syntaxInteger[_Integer] ...}] /;
-		listsDeclaredQ[] && TrueQ[$coercions] && expected =!= None && knownTypeQ[expected] &&
-		MatchQ[subtypeParts[expected], {application[constantReference[HoldComplete[List], _], _], _}] :>
+	(* At a subtype of lists, try subtype[list, decideSoundness[equalityReflexivity[true]]]
+	   for a list of integer literals or fractions. The expected subtype fixes the base
+	   while the list elaborates, so {1} can have type {Integers} and {1, 1/2} type
+	   {Rationals}. A variable entry or a failed condition takes the ordinary path. *)
+	syntaxApplication[syntaxSymbol[HoldComplete[List]], elements_List] /;
+		listsDeclaredQ[] && TrueQ[$coercions] && expected =!= None && AllTrue[elements, rationalLiteralQ] &&
+		knownTypeQ[expected] && MatchQ[subtypeParts[expected], {application[constantReference[HoldComplete[List], _], _], _}] :>
 		Replace[
 			tried[elaborateSyntax[syntaxApplication[syntaxString["subtype"], {syntax, $decidedProofSyntax}], expected]],
 			_Failure :> elaborateSyntax[listLiteralSyntax[elements], expected]
@@ -1484,6 +1484,23 @@ checkAgainst[syntax : syntaxString[text_String], expected_] /; namedStringQ[text
 	]],
 	_Failure :> First[elaborateSyntax[stringLiteralSyntax[text], expected]]
 ]
+
+rationalLiteralQ[syntaxInteger[_Integer]] := True
+rationalLiteralQ[syntaxApplication[syntaxSymbol[HoldComplete[Times]], {
+	syntaxInteger[_Integer], syntaxApplication[syntaxSymbol[HoldComplete[Power]], {syntaxInteger[_Integer?Positive], syntaxInteger[-1]}]
+}]] := True
+rationalLiteralQ[_] := False
+
+(* A fraction is a product in the surface syntax. Read it at the base before
+   elaborating multiplication and the inverse. A failed trial restores the
+   ordinary check and its diagnostic. *)
+checkAgainst[syntax : syntaxApplication[syntaxSymbol[HoldComplete[Times]], {_, _}], expected_] /;
+	TrueQ[$coercions] && expected =!= None && rationalLiteralQ[syntax] && knownTypeQ[expected] &&
+	MatchQ[subtypeParts[expected], {constantReference[HoldComplete[Rationals], {}], _}] :=
+	With[{result = tried[checkAgainst[syntaxApplication[syntaxString["subtype"], {syntax, $decidedProofSyntax}], expected]]},
+		result /; ! FailureQ[result]
+	]
+
 checkAgainst[syntax_, expected_] := With[{result = elaborateSyntax[syntax, expected]},
 	With[{term = If[attemptOrRestore[unify[Last[result], expected] || pathAsFunctionQ[Last[result], expected]], First[result], coercedOrFail[result, expected, syntax]]},
 		synthesizePendingInstances[False];
@@ -2321,18 +2338,21 @@ injected[term_, actual_, expected_] /; knownTypeQ[actual] && knownTypeQ[expected
 ]
 injected[_, _, _] := None
 
-(* an element of {x ∶ A /; p} where A is expected is its "element", and where another type is expected that element
-   coerced from A, as an integer where a subtype of ℕ is the type; a natural-number literal n where {x ∶ A /; p} is
-   expected is subtype[n, decideSoundness[equalityReflexivity[true]]], the proof that deciding p at n computes, so
-   that 5 is an element of {m ∶ ℕ /; m > 0}. A variable gets no proof: it fails as any other type mismatch, naming the
-   subtype, and nothing is searched for. *)
+(* An element of {x ∶ A /; p} where A is expected is its "element". At another
+   type the element can be coerced from A. In the other direction, an integer
+   literal of either sign at a subtype of ℤ or ℚ, or a natural literal at any
+   subtype whose base its type unifies with, gives
+   subtype[n, decideSoundness[equalityReflexivity[true]]]. The decision of p
+   at n must compute to true. A variable takes the ordinary path. *)
 subtypeCoerced[term_, actual_, expected_, syntax_] /; knownTypeQ[actual] && knownTypeQ[expected] := Replace[
 	{subtypeParts[actual], subtypeParts[expected]},
 	{
 		{{base_, _}, _} :> With[{element = Construct[projection, HoldComplete[Subtype], 0, term]},
 			If[attemptOrRestore[unify[base, expected]], element, coercedFromBase[element, base, expected]]
 		],
-		{_, {base_, _}} /; MatchQ[syntax, syntaxInteger[_Integer?NonNegative]] && attemptOrRestore[unify[actual, base]] :> Replace[
+		{_, {base_, _}} /; MatchQ[syntax, syntaxInteger[_Integer]] &&
+			(MatchQ[base, constantReference[HoldComplete[Integers | Rationals], {}]] ||
+				(MatchQ[syntax, syntaxInteger[_Integer?NonNegative]] && attemptOrRestore[unify[actual, base]])) :> Replace[
 			tried[checkAgainst[syntaxApplication[syntaxString["subtype"], {syntax, $decidedProofSyntax}], expected]],
 			_Failure -> None
 		],

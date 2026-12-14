@@ -11,6 +11,7 @@ Version 0.93.0.
 
 ### Added
 
+- **Signed integer and rational literals at subtypes (0.94.0).** A subtype of the integers or rationals accepts a literal when its condition computes to true. A list at a subtype of rational lists can mix integers and fractions.
 - **`Abs` and `Sign` of natural numbers, integers and rationals (0.93.0).** `"NumberTheory"` defines both by their Wolfram Language names, the sign of a rational as an integer, and `TypeTheoryFormalize` reads `Abs` in a definition as a case on the sign of its argument.
 - **`Decide` settles equality of lists and conditional propositions (0.93.0).** The prelude and every environment built on it decide `l1 == l2` for lists whose entries have decidable equality, entry by entry, and `If[c, p, q]` from decisions of both branches, so `DecideAt` can settle a conditional on a variable before it is instantiated.
 

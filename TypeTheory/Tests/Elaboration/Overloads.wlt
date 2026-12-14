@@ -94,3 +94,21 @@ VerificationTest[
 	{3, 2, 12, 3},
 	TestID -> "Choosing-an-overload-preserves-the-list-meaning-of-a-literal"
 ]
+
+(* A fraction has its ordinary arithmetic meaning in an overloaded sum.
+   A value already checked at a named subtype picks the other meaning. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["Rationals", {
+		TypeTheoryDefinition["positiveFractionSample", Subtype[Typed[q, Rationals] |-> q > 0]],
+		TypeTheoryDefinition["exampleHalf", Typed[1/2, "positiveFractionSample"]],
+		TypeTheoryDefinition["addAtSubtype", Function[{Typed[x, "positiveFractionSample"], Typed[n, Naturals]}, n + 10], "Overloads" -> Plus]
+	}]},
+		{
+			TypeTheoryProof[1/2 + 2 == 5/2, environment, {"Decide"}]["Goals"],
+			First[NormalForm[TypeTheoryTerm["exampleHalf" + 2, environment]]],
+			First[NormalForm[TypeTheoryTerm[1 + 2, environment]]]
+		}
+	],
+	{{}, 12, 3},
+	TestID -> "The-conversion-of-a-fraction-to-a-subtype-does-not-choose-a-different-overload"
+]
