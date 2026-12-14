@@ -4143,3 +4143,67 @@ VerificationTest[
 	True,
 	TestID -> "Prime-factors-left-after-removing-full-powers-of-distinct-primes"
 ]
+
+(* Triangular sums use exactly k + 1 as the list position. The
+   first row has one term. Check each inverse in both orders. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{transform, forward, backward, powers, differences, base = TypeTheoryEnvironment["NumberTheory"]},
+			transform[f_, a_List] := With[{m = Length[a]},
+				Table[Sum[f[n, k] a[[k + 1]], {k, 0, n}], {n, 0, m - 1}]
+			];
+			forward[a_?VectorQ] := transform[Binomial, a];
+			backward[a_?VectorQ] := transform[(-1)^(#1 - #2) Binomial[#1, #2] &, a];
+			powers[a_?VectorQ] := transform[StirlingS2, a];
+			differences[a_?VectorQ] := transform[StirlingS1, a];
+			With[{declarations = Map[
+				Function[name, TypeTheoryFormalize[name, base, "Type" -> {Integers} -> {Integers}]],
+				{forward, backward, powers, differences}
+			]},
+				MatchQ[declarations, {{_TypeTheoryDefinition} ..}] &&
+				With[{environment = TypeTheoryEnvironment[base, Flatten[declarations]]},
+					AllTrue[{
+						HoldComplete[forward[{}] == Typed[{}, {Integers}]],
+						HoldComplete[forward[{1, 2, -1}] == Typed[{1, 3, 4}, {Integers}]],
+						HoldComplete[powers[{1, 2, -1}] == Typed[{1, 2, 1}, {Integers}]],
+						HoldComplete[backward[forward[{1, 2, -1}]] == Typed[{1, 2, -1}, {Integers}]],
+						HoldComplete[forward[backward[{1, 2, -1}]] == Typed[{1, 2, -1}, {Integers}]],
+						HoldComplete[differences[powers[{1, 2, -1}]] == Typed[{1, 2, -1}, {Integers}]],
+						HoldComplete[powers[differences[{1, 2, -1}]] == Typed[{1, 2, -1}, {Integers}]]
+					}, Function[statement, Replace[statement, HoldComplete[claim_] :>
+						TypeTheoryProof[claim, environment, {"Decide"}]["Goals"] === {}
+					]]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Triangular-sums-of-integer-lists-use-the-signed-binomial-and-Stirling-inverses"
+]
+
+(* Neither the helper nor a proposed coefficient is called. A
+   different index, rectangle or shadowed binder changes the sum. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{transform, rectangle, shifted, shadowed, impure, changedBounds, changedPosition, changedBinder,
+			changedHelper, changedFunction, touched = 0, base = TypeTheoryEnvironment["NumberTheory"]},
+			transform[f_, a_List] := With[{m = Length[a]}, Table[Sum[f[n, k] a[[k + 1]], {k, 0, n}], {n, 0, m - 1}]];
+			rectangle[f_, a_List] := With[{m = Length[a]}, Table[Sum[f[n, k] a[[k + 1]], {k, 0, m - 1}], {n, 0, m - 1}]];
+			shifted[f_, a_List] := With[{m = Length[a]}, Table[Sum[f[n, k] a[[k]], {k, 0, n}], {n, 0, m - 1}]];
+			shadowed[f_, a_List] := With[{m = Length[a]}, Table[Sum[f[n, n] a[[n + 1]], {n, 0, n}], {n, 0, m - 1}]];
+			impure[f_, a_List] := (touched++; transform[f, a]);
+			changedBounds[a_?VectorQ] := rectangle[Binomial, a];
+			changedPosition[a_?VectorQ] := shifted[StirlingS1, a];
+			changedBinder[a_?VectorQ] := shadowed[Binomial, a];
+			changedHelper[a_?VectorQ] := impure[Binomial, a];
+			changedFunction[a_?VectorQ] := transform[(touched++; Binomial[#1, #2]) &, a];
+			AllTrue[{changedBounds, changedPosition, changedBinder, changedHelper, changedFunction}, Function[name,
+				! MatchQ[TypeTheoryFormalize[name, base, "Type" -> {Integers} -> {Integers}], {___, _TypeTheoryDefinition}]
+			]] && touched === 0
+		]
+	],
+	True,
+	TestID -> "Only-a-known-coefficient-and-the-exact-triangular-helper-are-read"
+]

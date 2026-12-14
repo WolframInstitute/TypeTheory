@@ -329,9 +329,39 @@ integerSetBody[body_HoldComplete, lists_List] := Replace[body, {
 		positiveExpressionQ[HoldComplete[modulus]] :> HoldComplete[Not[Inactive[sumOccurs][items, modulus]]]
 }]
 
+(* Row i uses the first i + 1 entries, starting at row 0. Require the
+   exact helper body, including the endpoints and the one-based list
+   index. Inspect the helper without evaluating it. *)
+triangularSumQ::usage = "triangularSumQ[name] tests for a table of triangular sums with a coefficient function and a list."
+
+triangularSumQ[HoldComplete[helper_Symbol]] := OwnValues[helper] === {} && UpValues[helper] === {} &&
+	FreeQ[Attributes[helper], Listable | Flat | Orderless | HoldAll | HoldFirst | HoldRest | HoldAllComplete] &&
+	MatchQ[definitionStatements[helper], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[
+			Verbatim[Pattern][coefficient_Symbol, Verbatim[Blank][]], Verbatim[Pattern][vector_Symbol, Verbatim[Blank][List]]]],
+			Verbatim[With][{Verbatim[Set][size_Symbol, Length[vector_Symbol]]},
+				Table[Sum[Times[coefficient_Symbol[row_Symbol, column_Symbol], Verbatim[Part][vector_Symbol, Plus[column_Symbol, 1]]],
+					{column_Symbol, 0, row_Symbol}], {row_Symbol, 0, Plus[size_Symbol, -1]}]]
+		]] /; DuplicateFreeQ[{HoldComplete[coefficient], HoldComplete[vector], HoldComplete[size], HoldComplete[row], HoldComplete[column]}]
+	}]
+
+triangularCoefficient::usage = "triangularCoefficient[function] gives the index for a supported coefficient of a triangular sum, or None."
+
+triangularCoefficient[HoldComplete[Binomial]] := 1
+triangularCoefficient[HoldComplete[StirlingS2]] := 2
+triangularCoefficient[HoldComplete[StirlingS1]] := 3
+triangularCoefficient[HoldComplete[Function[Times[Power[-1, Plus[Slot[1], Times[-1, Slot[2]]]], Binomial[Slot[1], Slot[2]]]]]] := 4
+triangularCoefficient[_] := None
+
 (* Mark these operations only on a list of integers, with a nonempty
    pattern for Min and Max. A binder in the body can hide the argument. *)
 integerListOperations::usage = "integerListOperations[left, body] marks reductions of an integer list for recursion on the list."
+
+integerListOperations[left_HoldComplete, HoldComplete[helper_Symbol[function_, entries_Symbol]]] /;
+	! FreeQ[left, Verbatim[Pattern][entries, {Verbatim[BlankNullSequence][Integer]}]] &&
+	triangularCoefficient[HoldComplete[function]] =!= None &&
+	triangularSumQ[HoldComplete[helper]] && FreeQ[left, helper] :=
+	With[{which = triangularCoefficient[HoldComplete[function]]}, HoldComplete[Inactive[integerTriangle][which, entries]]]
 
 integerListOperations[left_HoldComplete, body_HoldComplete] := If[
 	FreeQ[left, Verbatim[BlankSequence][Integer] | Verbatim[BlankNullSequence][Integer]] ||
@@ -6192,6 +6222,45 @@ additionInList[HoldComplete[items_], HoldComplete[test_]] := HoldComplete[
 		items
 	] == 1
 ]
+
+triangularFactor::usage = "triangularFactor[index] gives the signed coefficient in a triangular transform."
+
+triangularFactor[1] := HoldComplete["integerOfNatural"[Binomial[rowIndex, columnIndex]]]
+triangularFactor[2] := HoldComplete["integerOfNatural"[StirlingS2[rowIndex, columnIndex]]]
+triangularFactor[3] := HoldComplete[StirlingS1[rowIndex, columnIndex]]
+triangularFactor[4] := HoldComplete["integerMultiplication"["integerPower"[-1, rowIndex - columnIndex], "integerOfNatural"[Binomial[rowIndex, columnIndex]]]]
+
+(* The outer recursion visits one row per entry. The inner one
+   stops after column i of row i, so the sign in the inverse
+   binomial transform always has a natural exponent. *)
+integerTriangle::usage = "integerTriangle marks the table of triangular sums of an integer list."
+
+translatedCore[coreForm["CallDynamic"][head_, {function_, argument_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerTriangle]], ___]] &&
+	MatchQ[levelStripped[function], coreForm["Constant"][1 | 2 | 3 | 4]] :=
+	Replace[{triangularFactor[First[levelStripped[function]]], translatedCore[argument, locals]},
+		{HoldComplete[coefficient_], HoldComplete[values_]} :> HoldComplete[
+			InductiveRecursor[List][
+				Function[{Typed[items, {Integers}]}, NonNegativeIntegers -> {Integers}],
+				Function[{Typed[index, NonNegativeIntegers]}, Typed[{}, {Integers}]],
+				Function[{Typed[entry, Integers], Typed[tail, {Integers}], Typed[rows, NonNegativeIntegers -> {Integers}]},
+					Function[{Typed[rowIndex, NonNegativeIntegers]}, Prepend[
+						InductiveRecursor[List][
+							Function[{Typed[remaining, {Integers}]}, NonNegativeIntegers -> Integers],
+							Function[{Typed[index, NonNegativeIntegers]}, Typed[0, Integers]],
+							Function[{Typed[item, Integers], Typed[others, {Integers}], Typed[terms, NonNegativeIntegers -> Integers]},
+								Function[{Typed[columnIndex, NonNegativeIntegers]},
+									"integerAddition"["integerMultiplication"[coefficient, item], If[columnIndex < rowIndex, terms[columnIndex + 1], 0]]
+								]
+							],
+							values
+						][0]
+					][rows[rowIndex + 1]]]
+				],
+				values
+			][0]
+		]
+	]
 
 (* Total over a list of integers has value 0 on {}, and adds the first
    entry to the sum of the tail on any longer list. *)

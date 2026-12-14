@@ -44,6 +44,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - The two-integer [ExtendedGCD]() returns the greatest common divisor and a pair of Bézout coefficients. An index path such as `ExtendedGCD[a, b][[2, 1]]` reads as projections of the nested pair.
 - A predicate that returns [True]() for the given patterns and [False]() for every other argument can have type `Expressions -> TypeUniverse[0]`. This reading requires the patterns to match by structure alone. Use [Unevaluated]() to give the predicate an expression.
 - A string pattern `s_String` has type `Strings`. A list pattern `v_List` gives a list of expressions and `v : {___Integer}` a list of integers, including the empty list. `Total[Unitize[v]]` counts its nonzero entries.
+- A triangular sum over an integer vector can take its coefficients from [Binomial](), [StirlingS1](), [StirlingS2]() or the signed binomial coefficients of the inverse transform. The reader checks the helper's [Table]() and [Sum]() limits and the list position `k + 1`.
 - `v : {__Integer}` requires at least one entry. Its type is a [Subtype]() of integer lists with positive length. The reader can take [Min]() and [Max]() on this domain.
 - On a list of integers, `Total[v]` gives the integer sum, `Total[Abs[v]]` gives the sum of the absolute values in the number theory environment and `MemberQ[v, a]` tests for an integer value. A [VectorQ]() argument can be restricted to lists of integers when the entry test accepts every integer. The body can impose a stronger requirement, such as a nonempty list for [Min]().
 - [DuplicateFreeQ]() on a list of integers compares its length with the number of distinct entries. It can guard a definition when it tests the argument itself. `Length[Union[Mod[v, m]]]` counts the residue classes represented by the entries of *v* for a positive modulus *m*.
@@ -1845,6 +1846,40 @@ SetTypeTheoryEnvironment["Prelude"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+The binomial transform replaces each prefix by a weighted sum. Number the entries of the input from 0, so that row $n$ has $n+1$ terms. The list positions in the sum start at 1.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+weighPrefixes[f_, a_List] := With[{m = Length[a]},
+    Table[Sum[f[n, k] a[[k + 1]], {k, 0, n}], {n, 0, m - 1}]
+];
+binomialSums[a_?VectorQ] := weighPrefixes[Binomial, a];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[binomialSums, "Type" -> {Integers} -> {Integers}]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+The last row gives $1+2\cdot 2-1=4$.
+
+```wl
+TypeTheoryProof[binomialSums[{1, 2, -1}] == Typed[{1, 3, 4}, {Integers}], {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
