@@ -4829,3 +4829,28 @@ VerificationTest[
 	True,
 	TestID -> "The-order-of-prefixes-and-the-default-of-the-vector-test-both-matter"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{periodicOffset, differentOffset, periodicProducts, different, shorter, base = TypeTheoryEnvironment["NumberTheory"]},
+			periodicOffset[x_] := If[IntegerQ[x], 0, x - Floor[x] - 1/2];
+			differentOffset[x_] := If[IntegerQ[x], 1, x - Floor[x] - 1/2];
+			periodicProducts[d_Integer, m_Integer?Positive] := Sum[periodicOffset[k/m] periodicOffset[k d/m], {k, 1, m - 1}];
+			different[d_Integer, m_Integer?Positive] := Sum[differentOffset[k/m] differentOffset[k d/m], {k, 1, m - 1}];
+			shorter[d_Integer, m_Integer?Positive] := Sum[periodicOffset[k/m] periodicOffset[k d/m], {k, 1, m - 2}];
+			With[{declarations = TypeTheoryFormalize[periodicProducts, base]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+					AllTrue[{different, shorter}, Function[name, ! MatchQ[TypeTheoryFormalize[name, base], {__TypeTheoryDefinition}]]] &&
+					With[{environment = TypeTheoryEnvironment[base, declarations]},
+						FailureQ[TypeTheoryType[TypeTheoryTerm[periodicProducts[1, 0], environment]]] &&
+						TypeTheoryProof[periodicProducts[0, 5] == 0 && periodicProducts[2, 1] == 0 &&
+							periodicProducts[1, 3] == 1/18 && periodicProducts[-1, 3] == -1/18 &&
+							periodicProducts[4, 6] == -1/18, environment, {"Decide"}]["Goals"] === {}
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "A-sum-of-periodic-products-uses-zero-at-a-whole-number-even-for-a-composite-period"
+]

@@ -169,5 +169,9 @@
 	{"firstDifference", {KleeneBrouwerOrder}, KleeneBrouwerOrder[{1}, {0, 5}] == 1, "Refuted"},
 
 	(* At 5 the sole index is 2. The numerator of the second Bernoulli number is 1. *)
-	{"refuteSmallIrregular", {IrregularPrimeQ}, IrregularPrimeQ[5], "Refuted"}
+	{"refuteSmallIrregular", {IrregularPrimeQ}, IrregularPrimeQ[5], "Refuted"},
+
+	(* A whole-number argument contributes zero, including at a nontrivial common factor. *)
+	{"negativeMultiplier", {DedekindSum}, DedekindSum[-3, 7] == 1/14, "Proved"},
+	{"compositePeriod", {DedekindSum}, DedekindSum[4, 6] == 1/18, "Refuted"}
 }

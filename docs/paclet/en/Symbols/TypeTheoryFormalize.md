@@ -1333,6 +1333,37 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+The periodic function used in a Dedekind sum is zero at integers. Elsewhere it measures the signed distance from the midpoint of the unit interval containing its argument. For $d=4$ and $m=6$, the term with $k=3$ vanishes because $3 \cdot 4/6$ is an integer.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+periodicOffset[x_] := If[IntegerQ[x], 0, x - Floor[x] - 1/2];
+periodicProducts[d_Integer, m_Integer?Positive] :=
+    Sum[periodicOffset[k/m] periodicOffset[k d/m], {k, 1, m - 1}];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[periodicProducts]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[periodicProducts[-1, 3] == -1/18 && periodicProducts[4, 6] == -1/18, {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
 The squares modulo a positive integer $m$ are already represented by the integers from 0 through $\lfloor m/2\rfloor$. The remaining integers give the same residues by symmetry.
 
 ```wl

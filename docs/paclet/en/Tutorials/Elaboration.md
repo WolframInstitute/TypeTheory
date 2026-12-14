@@ -1417,6 +1417,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Exact products over prime divisors | the factors $1+c/p$ and $1-1/p^k$ can be rational | start with $n$ or $n^k$. For each distinct prime divisor $p$, divide by $p$ or $p^k$ before multiplying by $p+c$ or $p^k-1$ |
 | Subset sums of proper divisors | a [Fold]() keeps the sums up to $n$ as a list | bit $s$ records that $s$ is a sum. For each divisor $d$, [BitOr]() combines the old bits with a copy shifted left by $d$ places |
 | Selections | [Select]() tests each element in order | a [Fold]() appends each matching natural number. In a divisor predicate, [Quotient]() gives the cofactor |
+| Periodic products | [Floor]() gives the fractional part by subtraction | At $r/m$ with $m>0$, the periodic factor is zero for a multiple of $m$ and $(2 \operatorname{Mod}(r,m)-m)/(2m)$ otherwise. The sum accumulates integer numerators. |
 | Modular powers | [Union]() sorts the values of [PowerMod]() and removes duplicates | a positive modulus bounds the candidates. An input giving that residue makes the candidate a member of the result |
 | Removing prime powers | `With[{m = n/2^IntegerExponent[n, 2]}, m === 1 || AllTrue[FactorInteger[m], Last[#] === 1 && f[First[#]] &]]` | On positive integers, test the remaining prime divisors for multiplicity one and the property `f`. Several distinct literal primes can be removed at once. |
 | Range quantifiers with a step | `AnyTrue[Range[5, n, -2], f]` | Some integer between $n$ and $5$ with the same remainder as $5$ modulo $2$ satisfies $f$. |

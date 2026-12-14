@@ -3142,6 +3142,41 @@ formalizeStatements[environment_, held_, type : HoldComplete[{Integers} ->
 	declarations /; ListQ[declarations]
 ]
 
+(* A period-one function which vanishes at integers and otherwise
+   subtracts one half from the fractional part. At r / m the value
+   is zero if m divides r, and (2 Mod[r,m] - m)/(2m) otherwise. *)
+periodicHalfQ::usage = "periodicHalfQ[helper] tests for the periodic function that subtracts one half from a nonzero fractional part."
+
+periodicHalfQ[held : HoldComplete[helper_Symbol]] := plainNumericHelperQ[held] && MatchQ[definitionStatements[helper], {
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[Verbatim[Pattern][x_Symbol, Verbatim[Blank][]]]],
+		If[IntegerQ[x_Symbol], 0, Plus[x_Symbol, Times[-1, Floor[x_Symbol]], Times[-1, Times[1, Power[2, -1]]]]]]]
+}]
+
+periodicSum::usage = "periodicSum[] gives the sum of products at k/m and k d/m from 1 to m - 1."
+
+periodicSum[] := HoldComplete[Function[{
+	Typed[factor, Integers], Typed[period, Subtype[Function[{Typed[m, NonNegativeIntegers]}, m > 0]]]
+},
+	InductiveRecursor[NonNegativeIntegers][
+		Function[{Typed[step, NonNegativeIntegers]}, Integers], Typed[0, Integers],
+		Function[{Typed[step, NonNegativeIntegers], Typed[previous, Integers]},
+			With[{k = "integerOfNatural"[step + 1], m = "integerOfNatural"[period["element"]]},
+				With[{r = Mod[k factor, m]}, If[r == 0, previous, previous + (2 k - m) (2 r - m)]]
+			]
+		], period["element"] - 1
+	] / (4 period["element"]^2)
+]]
+
+formalizeStatements[environment_, held_, type_, Automatic | 2, {
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][_Symbol[Verbatim[Pattern][d_Symbol, Verbatim[Blank][Integer]],
+		Verbatim[PatternTest][Verbatim[Pattern][m_Symbol, Verbatim[Blank][Integer]], Positive]]],
+		Sum[Times[helper_Symbol[Times[k_Symbol, Power[m_Symbol, -1]]],
+			helper_Symbol[Times[k_Symbol, Times[d_Symbol, Power[m_Symbol, -1]]]]], {k_Symbol, 1, Plus[m_Symbol, -1]}]
+	]]
+}] /; plainNumericHelperQ[held] && DuplicateFreeQ[{HoldComplete[d], HoldComplete[m], HoldComplete[k], HoldComplete[helper]}] &&
+	periodicHalfQ[HoldComplete[helper]] :=
+	With[{declarations = isolatedDefinition[environment, held, periodicSum[], type]}, declarations /; ListQ[declarations]]
+
 (* A guarded lookup in a fixed table has a finite domain. Inspect the
    value while held. Neither a computation of the table nor a delayed
    entry is run to get a definition. *)
