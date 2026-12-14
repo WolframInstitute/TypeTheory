@@ -207,6 +207,38 @@ dependencies = TypeTheoryAxiomClosure[TypeTheoryTerm["strongSmoothImpliesSmooth"
 If[! AssociationQ[dependencies], Print[InputForm[dependencies]]; Exit[2]]
 Print["Checked ", Length[theorems], " theorems. Axioms used by strongSmoothImpliesSmooth ", InputForm[Keys[dependencies]]]
 
+(* Give each search the general theorem, before admitting any instance
+   at two. Check its result at the original statement, including the
+   subtype and the projection, and require rejection in reverse. *)
+checkedSpecializationQ::usage = "checkedSpecializationQ[report] checks the implication at bound two in the given direction only."
+
+checkedSpecializationQ[report_Association] := report["Status"] === "Proved" && report["Axioms"] === <||> &&
+	MatchQ[report["Proof"], _TypeTheoryProof] && report["Proof"]["Goals"] === {} &&
+	With[{proof = report["Proof"]},
+		Head[TypeTheoryEnvironment[theory, {TypeTheoryTheorem["checkedAtTwo",
+			ForAll[{Typed[n, Subtype[Function[{Typed[u, Naturals]}, u > 0]]]},
+				PowerSmoothNumberQ[n, 2] \[Implies] SmoothNumberQ[n["element"], 2]],
+			proof
+		]}]] === TypeTheoryEnvironment &&
+		FailureQ[TypeTheoryEnvironment[theory, {TypeTheoryTheorem["wrongAtTwo",
+			ForAll[{Typed[n, Subtype[Function[{Typed[u, Naturals]}, u > 0]]]},
+				SmoothNumberQ[n["element"], 2] \[Implies] PowerSmoothNumberQ[n, 2]],
+			proof
+		]}]]
+	]
+checkedSpecializationQ[_] := False
+
+determined = TypeTheoryProofReport[
+	ForAll[{Typed[n, Subtype[Function[{Typed[u, Naturals]}, u > 0]]]},
+		PowerSmoothNumberQ[n, 2] \[Implies] SmoothNumberQ[n["element"], 2]],
+	theory, TimeConstraint -> 30, ProgressReporting -> False
+]
+If[! TrueQ[checkedSpecializationQ[determined]] || determined["Details"]["UsedPremises"] =!= {"strongSmoothImpliesSmooth"},
+	Print["Determine did not specialize the general theorem."];
+	Exit[2]
+]
+Print["Determine proved the instance by applying ", First[determined["Details"]["UsedPremises"]], "."]
+
 (* Specialize the theorem at two, then check the original statement
    again when admitting the proof. *)
 atTwo = TypeTheoryProof[

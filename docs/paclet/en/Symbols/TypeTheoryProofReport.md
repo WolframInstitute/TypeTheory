@@ -24,6 +24,7 @@ RelatedTutorials: [DeterminingFermatsLittleTheorem]
 
 - The report includes the typed `"Statement"`, `"Environment"`, `"Status"`, `"Search"` and `"SearchOptions"`, along with the evidence returned by the search.
 - The default uses [TypeTheoryDetermine](), whose evidence can include a proof or refutation, a counterexample, witnesses, or checked models. With `"Search" -> "FindProof"`, the report includes the premises selected and used, and a failed search includes its [Failure]() under `"Failure"`.
+- When [TypeTheoryDetermine]() applies a theorem directly, `"Details"` gives the name of the theorem in `"UsedPremises"`. With `"Search" -> "FindProof"`, the report has `"UsedPremises"` at the top level.
 - With either search, `"Axioms"` gives [TypeTheoryAxiomClosure]() of the proof. An empty association means the proof uses no axioms. `"Constructive"` is [True]() if the closure contains none of the classical principles listed by [TypeTheoryDetermine](). Both entries are [None]() when there is no proof or its closure is unavailable.
 - A retry starts a fresh search with the given budget. To add a condition on a bound variable, pass the full revised [TypeTheoryTerm](), such as the `"Statement"` from a candidate returned by [TypeTheoryAssumptions]().
 - With `"DetailedTimings" -> True`, the report includes total elapsed time and timings for completed stages, including elaboration, solver calls, replay and final checking where applicable.

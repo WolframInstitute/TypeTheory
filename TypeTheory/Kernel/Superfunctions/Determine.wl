@@ -89,7 +89,18 @@ determineResolvedProposition[resolved_Association, Hold[opts___]] := Module[
 	]]
 ]
 
-(* Clean Return-free determination pipeline *)
+(* The ordinary portfolio splits hypotheses and subtypes. Use the same
+   budget to try a matching theorem on the unsplit goal first. *)
+positivePortfolio::usage = "positivePortfolio[environment, statement, parameters, seconds] tries a direct instance of a theorem, then the ordinary proof search with the time left."
+
+positivePortfolio[environment_, statement_, parameters_List, seconds_] := With[
+	{started = AbsoluteTime[]},
+	{direct = If[parameters === {}, theoremSpecialization[environment, statement, Automatic, seconds/4], None]},
+	If[AssociationQ[direct], direct,
+		enhancedProveCore[environment, statement, parameters, Max[0, seconds - (AbsoluteTime[] - started)]]
+	]
+]
+
 determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_, compDecidable_, methodOpt_, timeBudget_, maxModelSize_Integer, llmEval_] := Module[
 	{result, positive = None, positiveSlice = Infinity, positiveElapsed = 0},
 	(* 1. Closed decision fast-path *)
@@ -120,7 +131,7 @@ determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_,
 				reportProgress["Running proof portfolio...", 0.45];
 				(* the slice scales with TimeConstraint, 6 s at its default *)
 				positiveSlice = remainingBudget[Min[budgetScaled[6], timeBudget / 2]];
-				positiveElapsed = First[AbsoluteTiming[positive = enhancedProveCore[environment, coreStmt, uParams, positiveSlice]]];
+				positiveElapsed = First[AbsoluteTiming[positive = positivePortfolio[environment, coreStmt, uParams, positiveSlice]]];
 				positiveResult[environment, coreStmt, surfaceTerm, compDecidable, positive],
 				None
 			];
@@ -190,9 +201,13 @@ determinePipeline[environment_, coreStmt_, negStmt_, uParams_List, surfaceTerm_,
 
 (* the result of a proof of the statement by the positive portfolio, with the witness of an existential one; None where
    it failed *)
-positiveResult[environment_, coreStmt_, surfaceTerm_, compDecidable_, proof_] := If[ FailureQ[proof] || proof === None,
+positiveResult::usage = "positiveResult[environment, statement, surface, decidable, proof] gives the proof search result with any witness or directly applied theorem."
+
+positiveResult[environment_, coreStmt_, surfaceTerm_, compDecidable_, KeyValuePattern[{"Name" -> name_HoldComplete, "Proof" -> proof_TypeTheoryProof}]] :=
+	positiveResult[environment, coreStmt, surfaceTerm, compDecidable, proof, <|"UsedPremises" -> {premiseName[name]}|>]
+positiveResult[environment_, coreStmt_, surfaceTerm_, compDecidable_, proof_, details_ : <||>] := If[ FailureQ[proof] || proof === None,
 	None,
-	determineResult["Proved", surfaceTerm, proof, None, extractWitnessFromProof[environment, coreStmt, proof], None, compDecidable, "Portfolio", <||>]
+	determineResult["Proved", surfaceTerm, proof, None, extractWitnessFromProof[environment, coreStmt, proof], None, compDecidable, "Portfolio", details]
 ]
 
 determineResult[status_String, surfaceTerm_, proof_, counterexample_, witness_, models_, compDecidable_, method_String, details_Association] := Module[{axInfo},

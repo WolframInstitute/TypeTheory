@@ -354,7 +354,10 @@ carries a proof of positivity. The call of `SmoothNumberQ` uses its natural numb
 `n["element"]`.
 
 The script gives the kernel eleven intermediate proof terms and a general theorem. It prints
-the axioms on which the theorem depends, specializes the bound to 2, and proves the converse false.
+the axioms on which the theorem depends. Before supplying a proof for the bound 2, the script asks
+`TypeTheoryDetermine` to specialize the general theorem. The report must name that theorem in
+`"Details"` under `"UsedPremises"`. The script checks the statement at 2 again with an explicit
+proof and proves the converse false.
 In fact 4 is smooth at 2, but the power of 2 dividing 4 is 4. A final check requires rejection of the
 forward proof for the reverse implication. Count this as a supplied proof separately from the results
 of `--statements`, which uses automatic search.

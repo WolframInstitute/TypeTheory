@@ -14,6 +14,7 @@ matching, and the instances at a goal's subterms and at its target.
 PackageScoped[$arithmeticHeads]
 PackageScoped[backwardInstances]
 PackageScoped[coreMatch]
+PackageScoped[theoremSpecialization]
 PackageScoped[definitionEquationTheorems]
 PackageScoped[conjecturedTheorems]
 PackageScoped[statementConjectures]
@@ -279,6 +280,56 @@ definitionEquationTheorems[environment_, statement_] := Catenate[Map[
 		Function[name, ! MemberQ[$arithmeticHeads, name] && environmentDefinitionQ[environment, name] && (userSymbolQ[name] || ! theoremMentionedQ[environment, name])]
 	]
 ]]
+
+(* Before introducing an implication as a hypothesis, try a theorem
+   whose entire conclusion is that implication. Decomposing a subtype
+   into a value and a proof can lose this match as well. *)
+specializationCandidates::usage = "specializationCandidates[environment, statement, names] gives the theorems to try at a statement, newest first for Automatic."
+
+specializationCandidates[environment_, statement_, Automatic] /; smallEnvironmentQ[environment] := With[
+	{heads = Select[DeleteDuplicates[Cases[statement, application[constantReference[name_HoldComplete, _], _] :> name, {0, Infinity}]],
+		Function[name, userSymbolQ[name] && environmentDefinitionQ[environment, name]]]},
+	If[heads === {}, {}, With[
+		{names = TakeWhile[Reverse[environmentNames[environment]], Function[name, ! MemberQ[heads, name]]]},
+		Select[names, Function[name, With[{record = constantStatementRecord[environment, name]},
+			record["Kind"] === "Theorem" && record["UniverseParameters"] === {} && ContainsAll[termConstants[record["Type"]], heads]
+		]], 8]
+	]]
+]
+specializationCandidates[environment_, _, names_List] /; Length[names] <= 8 := With[
+	{records = Map[Function[name, Quiet[catchKernelFailure[constantStatementRecord[environment, name]]]], names]},
+	If[AllTrue[records, Function[record, AssociationQ[record] && record["Kind"] === "Theorem" && record["UniverseParameters"] === {}]], names, {}]
+]
+specializationCandidates[_, _, _] := {}
+
+appliedTheorem::usage = "appliedTheorem[environment, statement, introductions, name] tries a theorem after the given introductions, accepting only a closed proof."
+
+appliedTheorem[environment_, statement_, introductions_List, name : HoldComplete[theorem_]] := With[
+	{proof = proveFromCore[environment, statement, {}, Append[introductions, TypeTheoryTactic["Apply", theorem]]]},
+	If[MatchQ[proof, _TypeTheoryProof] && MemberQ[termConstants[completedProofTerm[proof]], name],
+		<|"Name" -> name, "Proof" -> proof|>,
+		None
+	]
+]
+
+theoremSpecialization::usage = "theoremSpecialization[environment, statement, names, seconds] applies a named theorem after introducing the data variables. It gives the checked proof and theorem name or None."
+
+theoremSpecialization[environment_, statement_, names_, seconds_] /; TrueQ[seconds > 0] := TimeConstrained[
+	Replace[Quiet[catchKernelFailure[With[{candidates = specializationCandidates[environment, statement, names]},
+		If[candidates === {}, None, With[
+			{introductions = ConstantArray[TypeTheoryTactic["Introduce"], Length[peelLeadingDataBinders[environment, <||>, statement]["VariableIds"]]]},
+			Catch[
+				Scan[Function[name, With[{result = appliedTheorem[environment, statement, introductions, name]},
+					If[AssociationQ[result], Throw[result, theoremSpecialization]]
+				]], candidates];
+				None,
+				theoremSpecialization
+			]
+		]]
+	]]], _Failure -> None],
+	Min[2, seconds], None
+]
+theoremSpecialization[_, _, _, _] := None
 
 (* whether a constant is named by a symbol outside System`, as a Wolfram Language function TypeTheoryFormalize read is,
    whose equations the prover has whatever theorems are about it: a theorem about a sum, as Pascal's rule for it, is no

@@ -891,3 +891,41 @@ VerificationTest[
 	{"Refuted", <|"x" -> 0|>, <||>, TypeTheoryEnvironment},
 	TestID -> "A-match-with-different-branches-still-admits-an-integer-counterexample"
 ]
+
+(* Apply a general theorem before opening its implication. The result
+   must still have the exact requested statement, with the smaller bound. *)
+VerificationTest[
+	Block[{AllValuesBounded, InitialValueBounded, BoundAtZero},
+		With[{environment = TypeTheoryEnvironment["Prelude", {
+			TypeTheoryDefinition[AllValuesBounded,
+				{Typed[f, Naturals -> Naturals], Typed[b, Naturals]} |-> ForAll[{Typed[n, Naturals]}, f[n] <= b]
+			],
+			TypeTheoryDefinition[InitialValueBounded,
+				{Typed[f, Naturals -> Naturals], Typed[b, Naturals]} |-> f[0] <= b
+			],
+			TypeTheoryTheorem[BoundAtZero,
+				ForAll[{Typed[f, Naturals -> Naturals], Typed[b, Naturals]},
+					AllValuesBounded[f, b] \[Implies] InitialValueBounded[f, b]],
+				{f, b, bounded} |-> bounded[0]
+			]
+		}]},
+			With[{result = TypeTheoryDetermine[
+				ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 2]],
+				environment, ProgressReporting -> False, TimeConstraint -> 12
+			]},
+				result["Status"] === "Proved" && result["Proof"]["Goals"] === {} &&
+				result["Details"]["UsedPremises"] === {HoldForm[BoundAtZero]} &&
+				With[{proof = result["Proof"]},
+					Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["exactBound",
+						ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 2]], proof
+					]}]] === TypeTheoryEnvironment &&
+					FailureQ[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["differentBound",
+						ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 1]], proof
+					]}]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "A-theorem-about-functions-specializes-before-the-implication-is-opened"
+]
