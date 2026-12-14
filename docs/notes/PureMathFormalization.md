@@ -270,6 +270,12 @@ expectations of this example file. The search sees only the proposition. In `ref
 for instance, the two predicates share a sum of proper divisors. At 6 the sum equals the number
 itself, so 6 is neither abundant nor deficient.
 
+In `refuteDistinctSummands`, the set $\{1,2\}$ contains $1+1$. The sumset examples
+check repeated summands, sorted output and duplicates. In `refuteSmallIrregular`,
+the only even index from $2$ through $5-3$ is $2$, and the numerator of $B_2$ is $1$.
+The table examples compare stored entries. A proof about a stored value checks the
+lookup in that table. It supplies no independent derivation of the stored value.
+
 The vector examples restrict the two distribution predicates to nonempty lists of integers.
 A probability vector has total 1 and no negative entry. A quasidistribution need only have
 total 1. The vector `{-1, 2}` shows why the converse fails. The statement about the sum of

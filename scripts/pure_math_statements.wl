@@ -114,5 +114,23 @@
 		BiunitaryDivisors[12] == {1, 3, 4, 12}},
 	{"bellRows", {BellTriangle}, BellTriangle[3] == {{1}, {1, 2}, {2, 3, 5}}},
 	{"rationalRows", {BernoulliNumberSequence}, BernoulliNumberSequence[4] == Typed[{1, -1/2, 1/6, 0, -1/30}, {Rationals}]},
-	{"rationalWalk", {CalkinWilfSequence}, CalkinWilfSequence[5] == Typed[{1, 1/2, 2, 1/3, 3/2}, {Rationals}]}
+	{"rationalWalk", {CalkinWilfSequence}, CalkinWilfSequence[5] == Typed[{1, 1/2, 2, 1/3, 3/2}, {Rationals}]},
+
+	(* Compare the stored values and check both possible outcomes, including the sign of a sequence entry. *)
+	{"sameSecondEntry", {SchurNumber, TakeuchiNumber}, SchurNumber[2] == TakeuchiNumber[2]},
+	{"refuteSameThirdEntry", {SchurNumber, TakeuchiNumber}, SchurNumber[3] == TakeuchiNumber[3]},
+	{"fiveStates", {BusyBeaverNumber}, BusyBeaverNumber[5] == 47176870},
+	{"signedEntry", {BarkerSequence}, BarkerSequence[3] == Typed[{1, 1, -1}, {Integers}]},
+	{"refutePositiveSteps", {BarkerSequence}, BarkerSequence[3] == Typed[{1, 1, 1}, {Integers}]},
+
+	(* The summands may coincide. The pair 1, 1 sums to 2. *)
+	{"pairedSums", {Typed[Sumset, {Integers} -> {Integers}]},
+		Sumset[{3, -1, 2, 3}] == Typed[{-2, 1, 2, 4, 5, 6}, {Integers}]},
+	{"emptySumset", {Typed[Sumset, {Integers} -> {Integers}]}, Sumset[{}] == Typed[{}, {Integers}]},
+	{"refuteDistinctSummands", {Typed[SumFreeQ, {Integers} -> TypeUniverse[0]]}, SumFreeQ[{1, 2}]},
+	{"sumFreeAndSums", {Typed[SumFreeQ, {Integers} -> TypeUniverse[0]], Typed[Sumset, {Integers} -> {Integers}]},
+		SumFreeQ[{-1, 2}] && Sumset[{-1, 2}] == Typed[{-2, 1, 4}, {Integers}]},
+
+	(* At 5 the sole index is 2. The numerator of the second Bernoulli number is 1. *)
+	{"refuteSmallIrregular", {IrregularPrimeQ}, IrregularPrimeQ[5]}
 }
