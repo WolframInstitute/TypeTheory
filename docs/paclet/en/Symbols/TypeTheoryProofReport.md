@@ -186,6 +186,32 @@ SetTypeTheoryEnvironment["Prelude"]
 
 <!-- => TypeTheoryEnvironment summary box -->
 
+---
+
+An integer always takes the default rule here. A list takes the first rule, so even the empty list refutes the claim that the rule always returns zero.
+
+```wl
+listOrDefault[v_List] := 7;
+listOrDefault[_] := 0;
+SetTypeTheoryEnvironment[TypeTheoryFormalize[listOrDefault, "Meaning" -> "Rules"]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+
+```wl
+TypeTheoryProofReport[ForAll[{Typed[x, Expressions]},
+    "DownValues[listOrDefault]"[Construct[Unevaluated[listOrDefault], x]] == "some"[Unevaluated[0]]],
+    TimeConstraint -> 30]
+```
+
+<!-- => <|"Status" -> "Refuted", ..., "Proof" -> Proof complete, "Counterexample" -> <|"x" -> {}|>, ..., "Axioms" -> <||>, ..., "Method" -> "InstanceSearch", ...|> -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
 ### Conditional Simplification
 
 Check that subtracting and then adding back a natural number preserves the original value when subtraction cannot truncate.

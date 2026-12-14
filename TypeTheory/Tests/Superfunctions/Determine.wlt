@@ -810,3 +810,33 @@ VerificationTest[
 	},
 	TestID -> "Quoted-results-and-absent-rewrites-have-checked-counterexamples"
 ]
+
+(* Quoted integers all miss a list pattern. Recover the empty list from
+   the proof by inspecting its term, without evaluating the rule. *)
+VerificationTest[
+	Block[{listOrDefault, $TypeTheoryEnvironment, evaluations = 0},
+		listOrDefault[v_List] := (evaluations++; 7);
+		listOrDefault[_] := 0;
+		SetTypeTheoryEnvironment["Prelude"];
+		With[{environment = SetTypeTheoryEnvironment[TypeTheoryFormalize[listOrDefault, "Meaning" -> "Rules"]]},
+			{report = TypeTheoryProofReport[ForAll[{Typed[x, Expressions]},
+				"DownValues[listOrDefault]"[Construct[Unevaluated[listOrDefault], x]] == "some"[Unevaluated[0]]],
+				ProgressReporting -> False, TimeConstraint -> 30]},
+			{proof = report["Proof"]},
+			{
+				report["Status"], report["Counterexample"], report["Axioms"],
+				Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["noDefaultOnLists",
+					! ForAll[{Typed[x, Expressions]},
+						"DownValues[listOrDefault]"[Construct[Unevaluated[listOrDefault], x]] == "some"[Unevaluated[0]]], proof
+				]}]],
+				FailureQ[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["alwaysDefault",
+					ForAll[{Typed[x, Expressions]},
+						"DownValues[listOrDefault]"[Construct[Unevaluated[listOrDefault], x]] == "some"[Unevaluated[0]]], proof
+				]}]],
+				evaluations
+			}
+		]
+	],
+	{"Refuted", <|"x" -> {}|>, <||>, TypeTheoryEnvironment, True, 0},
+	TestID -> "An-empty-list-distinguishes-a-quoted-list-rule-from-its-default"
+]

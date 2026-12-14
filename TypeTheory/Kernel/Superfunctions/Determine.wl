@@ -366,17 +366,33 @@ expressionBinders[application[application[application[constantReference[HoldComp
 	constantReference[HoldComplete[Expressions], {}] | application[constantReference[HoldComplete[Option], _], constantReference[HoldComplete[Expressions], {}]]], _], _], count_Integer] := count
 expressionBinders[_, _] := None
 
-expressionInstance::usage = "expressionInstance[environment, statement, negation, parameters, count] tries distinct quoted integers and repeated expressions to refute an equation."
+(* A rule with a list pattern can agree at every integer and
+   change its answer on a list. Try the empty list first where
+   the proposed equation already contains it. *)
+expressionSamples::usage = "expressionSamples[environment, statement, count] gives tuples of quoted arguments for an equation on expressions."
+
+expressionSamples[_, _, 0] := {{}}
+expressionSamples[environment_, statement_, count_Integer] := With[
+	{empty = quotedEmptyList[environment]},
+	{integers = Map[Function[index, Construct[application, coreConstant[HoldComplete["atom"]],
+		Construct[application, coreConstant[HoldComplete["naturalAtom"]], Construct[naturalLiteral, index]]]],
+		Range[0, Max[1, count - 1]]]},
+	{distinct = Take[integers, count], repeated = Map[Function[value, ConstantArray[value, count]], Reverse[Take[integers, 2]]]},
+	DeleteDuplicates[Which[
+		empty === None, Prepend[repeated, distinct],
+		FreeQ[statement, empty], Join[{distinct, First[repeated], ConstantArray[empty, count]}, Rest[repeated]],
+		True, Join[{ConstantArray[empty, count], distinct}, repeated]
+	]]
+]
+
+expressionInstance::usage = "expressionInstance[environment, statement, negation, parameters, count] tries quoted integers and empty lists to refute an equation."
 
 expressionInstance[environment_, statement_, negation_, parameters_List, count_Integer] := Fold[
-	Function[{proof, indices}, If[MatchQ[proof, _TypeTheoryProof] || deadlineExceededQ[],
+	Function[{proof, values}, If[MatchQ[proof, _TypeTheoryProof] || deadlineExceededQ[],
 		proof,
-		With[{values = Map[Function[index, Construct[application, coreConstant[HoldComplete["atom"]],
-			Construct[application, coreConstant[HoldComplete["naturalAtom"]], Construct[naturalLiteral, index]]]], indices]},
-			refuteByInstance[environment, statement, negation, parameters, values, unequalExpressions]
-		]
+		refuteByInstance[environment, statement, negation, parameters, values, unequalExpressions]
 	]],
-	None, DeleteDuplicates[{Range[0, count - 1], ConstantArray[1, count], ConstantArray[0, count]}]
+	None, expressionSamples[environment, statement, count]
 ]
 
 (* The refutation of a universal statement by an instance, values the core terms of its leading binders: the negation of

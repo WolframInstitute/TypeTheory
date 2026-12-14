@@ -41,6 +41,7 @@ PackageScoped[coreRationals]
 PackageScoped[coreTrue]
 PackageScoped[deadlineExceededQ]
 PackageScoped[decidableInstanceQ]
+PackageScoped[quotedEmptyList]
 PackageScoped[extractCounterexampleFromProof]
 PackageScoped[extractWitnessFromProof]
 PackageScoped[flattenConjunctions]
@@ -543,7 +544,7 @@ extractCounterexampleFromProof[environment_, universalCore_, proof_TypeTheoryPro
 				arguments = First[SortBy[spine, -Length[#] &]];
 				binderNames = universalBinderNames[environment, <||>, universalCore];
 				pairs = MapThread[
-					Function[{name, arg}, With[{value = instanceValueFromCore[arg]},
+					Function[{name, arg}, With[{value = counterexampleValue[environment, arg]},
 						If[MatchQ[value, _Integer | _Rational | True | False | {(_Integer | _Rational) ...}], name -> value, Nothing]
 					]],
 					{Take[binderNames, Min[Length[binderNames], Length[arguments]]], Take[arguments, Min[Length[binderNames], Length[arguments]]]}
@@ -553,6 +554,21 @@ extractCounterexampleFromProof[environment_, universalCore_, proof_TypeTheoryPro
 		]
 	]
 ]
+
+(* Compare with the term for the literal itself. This never
+   evaluates the expression named by a counterexample. *)
+quotedEmptyList::usage = "quotedEmptyList[environment] gives the empty list as a quoted expression, or None."
+
+quotedEmptyList[environment_] := Replace[
+	catchKernelFailure[elaborateClosedTerm[environment, HoldComplete[Unevaluated[{}]], None, {}]],
+	{{value_, constantReference[HoldComplete[Expressions], {}]} :> value, _ -> None}
+]
+
+counterexampleValue::usage = "counterexampleValue[environment, term] recovers a counterexample value, recognizing a quoted empty list by its exact term."
+
+counterexampleValue[environment_, term : application[application[constantReference[HoldComplete["Construct"], {}], _], _]] :=
+	If[term === quotedEmptyList[environment], {}, None]
+counterexampleValue[_, term_] := instanceValueFromCore[term]
 
 (* Recover a list only when its spine ends at the empty list and every entry is a literal. *)
 instanceValueFromCore::usage = "instanceValueFromCore[term] reads a witness or counterexample, including a list or the element of a subtype."
