@@ -50,7 +50,7 @@ Extend the default environment with an opaque unary function on the natural numb
 SetTypeTheoryEnvironment[{TypeTheoryAxiom[involFn, Naturals -> Naturals]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 From the hypothesis that `involFn` is an involution, $f(f(x)) = x$, [TypeTheoryConsequences]() derives canonical instances, surjectivity, injectivity, and the third-iterate identity, each with a kernel-checked proof:
 
@@ -229,7 +229,7 @@ Extend the default environment with two natural-number constants and derive thei
 SetTypeTheoryEnvironment[{TypeTheoryAxiom[aOrd, Naturals], TypeTheoryAxiom[bOrd, Naturals]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 ```wl
 consequences = TypeTheoryConsequences[aOrd <= bOrd && bOrd <= aOrd]

@@ -105,7 +105,7 @@ A definition of an environment's own unfolds to a proposition with a decision:
 zeros = TypeTheoryEnvironment[TypeTheoryDefinition[IsZero, n |-> n == 0]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 `IsZero[0]` is decided true:
 
@@ -173,7 +173,7 @@ SetTypeTheoryEnvironment[{TypeTheoryDefinition[Larger,
 ]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The larger of 3 and 7:
 
@@ -205,7 +205,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ## Properties and Relations
 
@@ -305,7 +305,7 @@ larger = TypeTheoryEnvironment[TypeTheoryDefinition[Larger,
 ]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The larger of $n$ and $n + 1$ is $n + 1$, but not by computation:
 

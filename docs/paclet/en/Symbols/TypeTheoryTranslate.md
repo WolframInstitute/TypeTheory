@@ -51,7 +51,7 @@ The translated environment:
 translated["Environment"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 154 constants -->
+<!-- => TypeTheoryEnvironment summary box: 155 constants -->
 
 [True]() is a type there:
 
@@ -79,7 +79,7 @@ Make the constructive prelude in Martin-Löf type theory the default:
 SetTypeTheoryEnvironment[TypeTheoryTranslate["Constructive", TypeTheoryRules["MartinLofTypeTheory"]]["Environment"]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 154 constants -->
+<!-- => TypeTheoryEnvironment summary box: 155 constants -->
 
 The laws of arithmetic hold there, proved as in the prelude:
 
@@ -119,7 +119,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -129,7 +129,7 @@ An inductive type of one's own translates with the rest:
 bits = TypeTheoryEnvironment["Constructive", {TypeTheoryInductiveType[Bit, TypeUniverse[1], {BitZero -> Bit, BitOne -> Bit}]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 162 constants -->
+<!-- => TypeTheoryEnvironment summary box: 163 constants -->
 
 ```wl
 TypeTheoryTranslate[bits, TypeTheoryRules["MartinLofTypeTheory"]]["Environment"][Bit]
@@ -227,7 +227,7 @@ The constructive prelude in Martin-Löf type theory:
 martinLof = TypeTheoryTranslate["Constructive", TypeTheoryRules["MartinLofTypeTheory"]]["Environment"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 154 constants -->
+<!-- => TypeTheoryEnvironment summary box: 155 constants -->
 
 It follows the rules it was translated to:
 
@@ -253,7 +253,7 @@ A proposition about all propositions is a proposition only by impredicativity, w
 impredicative = TypeTheoryEnvironment[{TypeTheoryDefinition[Everything, Typed[ForAll[{Typed[p, TypeUniverse[0]]}, p \[Implies] p], TypeUniverse[0]]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 ```wl
 TypeTheoryTranslate[impredicative, TypeTheoryRules["MartinLofTypeTheory"]]["Failures"][Everything]
@@ -269,7 +269,7 @@ There is no Prop in rules without it:
 martinLof = TypeTheoryTranslate["Constructive", TypeTheoryRules["MartinLofTypeTheory"]]["Environment"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 154 constants -->
+<!-- => TypeTheoryEnvironment summary box: 155 constants -->
 
 ```wl
 TypeTheoryType[TypeUniverse[0], martinLof]
@@ -285,4 +285,4 @@ The rules are a [TypeTheoryRules]() object, not their name:
 TypeTheoryTranslate["Constructive", "MartinLofTypeTheory"]
 ```
 
-<!-- => TypeTheoryTranslate[TypeTheoryEnvironment summary box: 158 constants, "MartinLofTypeTheory"] -->
+<!-- => TypeTheoryTranslate[TypeTheoryEnvironment summary box: 159 constants, "MartinLofTypeTheory"] -->

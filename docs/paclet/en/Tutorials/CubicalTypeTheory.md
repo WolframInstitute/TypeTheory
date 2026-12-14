@@ -201,4 +201,4 @@ Select[Keys[$TypeTheoryEnvironment], StringQ]
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->

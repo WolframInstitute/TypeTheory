@@ -471,7 +471,7 @@ Extend the default environment with an opaque unary function on the natural numb
 SetTypeTheoryEnvironment[{TypeTheoryAxiom[opaqueInv, Naturals -> Naturals]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 [TypeTheoryDetermine]() finds two concrete instantiations, one where `opaqueInv` is an involution and one where it is not, certifying independence in the kernel:
 
@@ -500,7 +500,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 Commutativity is certified independent by a 1-element commutative model and a 2-element non-commutative model:
 

@@ -20,7 +20,7 @@ Make `"NumberTheory"` the default environment with [SetTypeTheoryEnvironment](),
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 924 constants -->
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
 
 [Information]() summarizes the declarations by kind:
 
@@ -28,7 +28,7 @@ SetTypeTheoryEnvironment["NumberTheory"]
 Information[$TypeTheoryEnvironment, "Kinds"]
 ```
 
-<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 436, "Quotient" -> 4, "Theorem" -> 381, "Axiom" -> 4|> -->
+<!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 444, "Quotient" -> 4, "Theorem" -> 381, "Axiom" -> 4|> -->
 
 Its axioms are identical to those of `"Integers"`; the number-theory library adds no axiom of its own:
 
@@ -320,7 +320,7 @@ twoSquaresTest[n_Integer?NonNegative] := SquaresR[2, n] > 0
 SetTypeTheoryEnvironment[TypeTheoryFormalize[twoSquaresTest]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 925 constants -->
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
 
 Inspect the checked definition:
 
@@ -340,7 +340,7 @@ primorialProduct[n_Integer?NonNegative] := Times @@ Prime[Range[PrimePi[n]]]
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primorialProduct]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 926 constants -->
+<!-- => TypeTheoryEnvironment summary box: 934 constants -->
 
 Evaluate $11\# = 2 \cdot 3 \cdot 5 \cdot 7 \cdot 11 = 2310$ inside the kernel:
 
@@ -364,7 +364,7 @@ By default [TypeTheoryFormalize]() reads the longest arity when shorter rules fo
 SetTypeTheoryEnvironment[TypeTheoryFormalize[digitalRootBase]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 927 constants -->
+<!-- => TypeTheoryEnvironment summary box: 935 constants -->
 
 ```wl
 TypeTheoryType[digitalRootBase]
@@ -383,7 +383,7 @@ primitiveRootCheck[___] := False
 SetTypeTheoryEnvironment[TypeTheoryFormalize[primitiveRootCheck]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 928 constants -->
+<!-- => TypeTheoryEnvironment summary box: 936 constants -->
 
 Check that $3$ is a primitive root modulo $7$ while $2$ is not:
 

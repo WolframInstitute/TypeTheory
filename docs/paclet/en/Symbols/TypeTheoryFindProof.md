@@ -75,7 +75,7 @@ In the integers, an exchange of terms that needs both the associativity and the 
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 ```wl
 findProofExchange = TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers], Typed[c, Integers]}, (a + b) + c == b + (a + c)]]
@@ -121,7 +121,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 283 constants -->
+<!-- => TypeTheoryEnvironment summary box: 285 constants -->
 
 The identity is also a right identity, which the prover derives from all three axioms:
 
@@ -255,7 +255,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 283 constants -->
+<!-- => TypeTheoryEnvironment summary box: 285 constants -->
 
 The right identity, as a theorem:
 
@@ -263,7 +263,7 @@ The right identity, as a theorem:
 SetTypeTheoryEnvironment[{TypeTheoryTheorem[mulOneRight, TypeTheoryFindProof[ForAll[{Typed[x, G]}, mul[x, one] == x]]["Proof"]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 284 constants -->
+<!-- => TypeTheoryEnvironment summary box: 286 constants -->
 
 The inverse of a product, from the axioms and the new theorem:
 
@@ -287,7 +287,7 @@ Prove the notable theorems of a theory of [AxiomaticTheory]() from its axioms, w
 SetTypeTheoryEnvironment[TypeTheoryFormalize[AxiomaticTheory["GroupAxioms"]]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 283 constants -->
+<!-- => TypeTheoryEnvironment summary box: 285 constants -->
 
 The inverse of a product, which [AxiomaticTheory]() lists among the notable theorems of the groups as `"InverseOfComposite"`:
 
@@ -319,13 +319,13 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 283 constants -->
+<!-- => TypeTheoryEnvironment summary box: 285 constants -->
 
 ```wl
 SetTypeTheoryEnvironment[{TypeTheoryTheorem[mulOneRight, TypeTheoryFindProof[ForAll[{Typed[x, G]}, mul[x, one] == x]]["Proof"]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 284 constants -->
+<!-- => TypeTheoryEnvironment summary box: 286 constants -->
 
 ```wl
 TypeTheoryAxiomClosure[TypeTheoryTerm[mulOneRight]]

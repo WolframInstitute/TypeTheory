@@ -130,7 +130,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 280 constants -->
+<!-- => TypeTheoryEnvironment summary box: 282 constants -->
 
 A rule gives the argument of that name, as an option is given: after the arguments in order, which fill the explicit binders:
 
@@ -162,7 +162,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 A rule before an argument in order is an argument in order itself, not a name. The usual reading comes first, so nothing that elaborates without these changes its meaning. A rule that is an argument of its own stays one: for a type constructor whose binder is called `a`, `Boxed[a -> b]` is still the boxes of functions from `a` to `b`. `name :> value` is no type, so it names the argument there, and is the form to write where the two could be confused. A rule where an expression is expected, as in the details of a [Failure](), stays a rule. `Construct[f, a, ...]` gives every argument in order and nothing else, the exact form that `Normal` writes an environment's declarations in.
 
@@ -417,7 +417,7 @@ A list of integer literals gets its proof the same way. The expected subtype sup
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 ```wl
 TypeTheoryTerm[Typed[{1, -3}, Subtype[Typed[v, {Integers}] |-> Length[v] > 0]]]
@@ -454,7 +454,7 @@ Information[TypeTheoryTerm[Later, later], "Holes"]
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 A function on integers is a definition that computes:
 
@@ -857,7 +857,7 @@ For an exact root of literal degree $k \ge 3$, [TypeTheoryFormalize]() reads `Fl
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 924 constants -->
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
 
 Extend the environment with the cube-root reading.
 
@@ -866,7 +866,7 @@ integerCubeRootOf[n_Integer?NonNegative] := Floor[n^(1/3)];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[integerCubeRootOf]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 925 constants -->
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
 
 Evaluate the integer cube root in the kernel.
 
@@ -882,7 +882,7 @@ Restore the prelude.
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 In the same environment, [DigitCount]()`[n, b, d]` of a natural number with a literal base and digit can be read inside a sum. [LiouvilleLambda]()`[n]` of a positive natural number is an integer, $(-1)^{\Omega(n)}$, where $\Omega(n)$ counts prime factors with multiplicity. A sum of these values is a sum in $\mathbb{Z}$.
 
@@ -954,7 +954,7 @@ That ends the examples on the integers. Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 A function has a second meaning, its rules, which every definition with a deterministic pattern has, whatever its body: with `"Meaning" -> "Rules"`, [TypeTheoryFormalize]() reads the match program of each rule as a match of the prelude, and the rules as a definition of type `Expressions -> Option[Expressions]`, the expression that an expression rewrites to. Nothing is elaborated but the term, and the types are those of expressions, so it is faithful to the Wolfram Language where the first meaning is mathematical. [The Wolfram Language](paclet:WolframInstitute/TypeTheory/tutorial/TheWolframLanguage) tutorial reads the rules of a function:
 

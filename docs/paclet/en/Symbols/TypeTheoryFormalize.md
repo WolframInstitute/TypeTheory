@@ -138,7 +138,7 @@ twice[x_] := 2 x;
 SetTypeTheoryEnvironment[TypeTheoryFormalize[twice]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 Its type:
 
@@ -162,7 +162,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -172,7 +172,7 @@ Make the integers the default:
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 A function that calls another is formalized after it:
 
@@ -190,7 +190,7 @@ Extend the default with the declarations:
 SetTypeTheoryEnvironment[TypeTheoryFormalize[next]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 377 constants -->
+<!-- => TypeTheoryEnvironment summary box: 379 constants -->
 
 The function's type:
 
@@ -206,7 +206,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -216,7 +216,7 @@ A function of strings is a definition over [Strings](). Make the constructive en
 SetTypeTheoryEnvironment["Constructive"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 158 constants -->
+<!-- => TypeTheoryEnvironment summary box: 159 constants -->
 
 [Strings]() is declared with the function, and a string literal is a constant of it:
 
@@ -233,7 +233,7 @@ Extend the default with the declarations:
 SetTypeTheoryEnvironment[TypeTheoryFormalize[greeting]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 162 constants -->
+<!-- => TypeTheoryEnvironment summary box: 163 constants -->
 
 The function's type:
 
@@ -249,7 +249,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -294,7 +294,7 @@ size[{x_, rest___}] := 1 + size[{rest}];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[size]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 Its elements are of any type:
 
@@ -318,7 +318,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -330,7 +330,7 @@ fact[n_] := n fact[n - 1];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[fact]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 Its type:
 
@@ -355,7 +355,7 @@ rememberedFactorial[n_Integer?NonNegative] := rememberedFactorial[n] = If[n == 0
 SetTypeTheoryEnvironment[TypeTheoryFormalize[rememberedFactorial]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[rememberedFactorial[6]]]
@@ -372,7 +372,7 @@ fibonacciNumber[n_Integer /; n > 1] := fibonacciNumber[n - 1] + fibonacciNumber[
 SetTypeTheoryEnvironment[TypeTheoryFormalize[fibonacciNumber]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+<!-- => TypeTheoryEnvironment summary box: 281 constants -->
 
 $F_{30}$, computed by the kernel:
 
@@ -396,7 +396,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -407,7 +407,7 @@ squaresUpTo[n_Integer?NonNegative] := Sum[k^2, {k, 0, n}];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[squaresUpTo]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The kernel computes $0^2 + 1^2 + 2^2 + 3^2$:
 
@@ -424,7 +424,7 @@ productUpTo[n_Integer?NonNegative] := Product[k, {k, n}];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[productUpTo]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm[productUpTo[5]]]
@@ -465,7 +465,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -475,14 +475,14 @@ A sum whose body can be negative is a sum of integers, here $\sum_{k=0}^{n} (-1)
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 ```wl
 alternatingSum[n_Integer?NonNegative] := Sum[(-1)^k, {k, 0, n}];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[alternatingSum]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 376 constants -->
+<!-- => TypeTheoryEnvironment summary box: 378 constants -->
 
 Its values are integers:
 
@@ -499,7 +499,7 @@ sumToInteger[n_Integer] := Sum[k, {k, 0, n}];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[sumToInteger]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 377 constants -->
+<!-- => TypeTheoryEnvironment summary box: 379 constants -->
 
 ```wl
 {WeakHeadNormalForm[TypeTheoryTerm[sumToInteger[-3]]], WeakHeadNormalForm[TypeTheoryTerm[sumToInteger[4]]]}
@@ -511,7 +511,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[sumToInteger]]
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -521,7 +521,7 @@ A difference of natural numbers that may be negative is read in the integers, as
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 ```wl
 fiveAway[n_Integer?NonNegative] := If[n - 5 == 0, 0, 1];
@@ -536,7 +536,7 @@ Its $n - 5$ is the integers' difference, shown as any other. Extend the default 
 SetTypeTheoryEnvironment[TypeTheoryFormalize[fiveAway]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 376 constants -->
+<!-- => TypeTheoryEnvironment summary box: 378 constants -->
 
 ```wl
 NormalForm[TypeTheoryTerm[fiveAway[3]]]
@@ -551,7 +551,7 @@ naturalGap[x_Integer?NonNegative, y_Integer?NonNegative] := If[x <= y, y - x, x 
 SetTypeTheoryEnvironment[TypeTheoryFormalize[naturalGap]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 377 constants -->
+<!-- => TypeTheoryEnvironment summary box: 379 constants -->
 
 ```wl
 TypeTheoryType[naturalGap]
@@ -565,7 +565,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -575,7 +575,7 @@ SetTypeTheoryEnvironment["Prelude"]
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 ```wl
 trialPrimeQ[n_Integer] := n > 1 && AllTrue[Range[2, n - 1], Function[d, Mod[n, d] != 0]];
@@ -599,7 +599,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -611,7 +611,7 @@ power[x_, n_] := x power[x, n - 1];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[power]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 Its type:
 
@@ -635,7 +635,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -645,7 +645,7 @@ An argument that the recursive call changes, as $k - 1$ in Pascal's rule $\binom
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 Pascal's rule, added to the default environment:
 
@@ -655,7 +655,7 @@ pascalBinomial[n_Integer, k_Integer] /; n > 0 := pascalBinomial[n - 1, k - 1] + 
 SetTypeTheoryEnvironment[TypeTheoryFormalize[pascalBinomial]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 376 constants -->
+<!-- => TypeTheoryEnvironment summary box: 378 constants -->
 
 Its type, read from its case at 0 as a function of $k$:
 
@@ -690,7 +690,7 @@ textbookPascal[n_, k_] := textbookPascal[n - 1, k - 1] + textbookPascal[n - 1, k
 SetTypeTheoryEnvironment[TypeTheoryFormalize[textbookPascal]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 377 constants -->
+<!-- => TypeTheoryEnvironment summary box: 379 constants -->
 
 ```wl
 TypeTheoryType[textbookPascal]
@@ -712,7 +712,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -853,7 +853,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -881,7 +881,7 @@ The definition, added to the default environment:
 SetTypeTheoryEnvironment[TypeTheoryFormalize[clamp, "Type" -> Naturals -> Naturals]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The kernel computes the decision:
 
@@ -912,7 +912,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -922,7 +922,7 @@ Make the integers the default:
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 A pattern test `Positive` of an integer makes the argument an element of the subtype of the natural numbers where it holds. The arguments that the catch-all after it would take are outside the types:
 
@@ -940,7 +940,7 @@ Extend the default with the definition:
 SetTypeTheoryEnvironment[TypeTheoryFormalize[congruent]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 376 constants -->
+<!-- => TypeTheoryEnvironment summary box: 378 constants -->
 
 In a closed instance, the literal 5 is the element of the subtype whose proof is the decision of $5 > 0$, and the instance is decided by computation:
 
@@ -975,7 +975,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -985,7 +985,7 @@ A quotient by the current divisor is exact inside [DivisorSum]() or a sum or pro
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 924 constants -->
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
 
 Extend the environment with the reading of the weighted cofactor sum.
 
@@ -994,7 +994,7 @@ cofactorWeightOf[n_Integer?Positive] := DivisorSum[n, MoebiusMu[#]^2 n/# &];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[cofactorWeightOf]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 925 constants -->
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
 
 Decide the value in the extended environment.
 
@@ -1010,7 +1010,7 @@ Restore the prelude.
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -1028,7 +1028,7 @@ Make them axioms of the default environment:
 SetTypeTheoryEnvironment[TypeTheoryFormalize[AxiomaticTheory["GroupAxioms"]]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 283 constants -->
+<!-- => TypeTheoryEnvironment summary box: 285 constants -->
 
 The identity is also a left identity, which the axioms do not state; [TypeTheoryFindProof]() proves it from them:
 
@@ -1060,7 +1060,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -1192,7 +1192,7 @@ Extend the default environment with them:
 SetTypeTheoryEnvironment[rules]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The kernel computes them: an expression with two arguments or more rewrites to the list of them:
 
@@ -1224,7 +1224,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -1247,7 +1247,7 @@ In the environment of the machine integers, a function means what its compiled c
 SetTypeTheoryEnvironment["Machine"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 529 constants -->
+<!-- => TypeTheoryEnvironment summary box: 531 constants -->
 
 The pronic numbers $n (n + 1)$:
 
@@ -1264,7 +1264,7 @@ Each step is the machine result of the exact one, as the compiler's typed code c
 SetTypeTheoryEnvironment[compiledPronic]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 530 constants -->
+<!-- => TypeTheoryEnvironment summary box: 532 constants -->
 
 `"machineResult"` makes a number a machine integer, of the type `"Integer64" | Failure`, and `"confirmBind"` applies the function to it. At the largest argument whose product is a machine integer, the value is the product:
 
@@ -1288,7 +1288,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -1298,7 +1298,7 @@ Make the machine integers the default:
 SetTypeTheoryEnvironment["Machine"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 529 constants -->
+<!-- => TypeTheoryEnvironment summary box: 531 constants -->
 
 A function of a vector takes its types with it, as [FunctionCompile]() does: the argument `v_List` says none. Its [While]() is a constant of its own, whose fuel the function takes first:
 
@@ -1316,7 +1316,7 @@ Extend the default with the declarations:
 SetTypeTheoryEnvironment[compiledSum]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 531 constants -->
+<!-- => TypeTheoryEnvironment summary box: 533 constants -->
 
 `"arrayConstant"[y, 3]` is the vector of three copies of *y*, and `vectorSum[4]` gives the loop the fuel 4, past the vector's length. The sum of three 7s is 21, and the total of two halves of $2^{63}$ leaves:
 
@@ -1346,7 +1346,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -1356,7 +1356,7 @@ Typed code on machine reals is read in the environment of the machine reals. Mak
 SetTypeTheoryEnvironment["MachineReals"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 869 constants -->
+<!-- => TypeTheoryEnvironment summary box: 871 constants -->
 
 A quotient is the two steps the compiler writes, the reciprocal of the divisor and a product:
 
@@ -1373,7 +1373,7 @@ Extend the default with the definition:
 SetTypeTheoryEnvironment[compiledMean]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 870 constants -->
+<!-- => TypeTheoryEnvironment summary box: 872 constants -->
 
 The rounding is an axiom that the Wolfram Language computes, so the value needs `"Implementations" -> True`. A machine real is the rational it is exactly: 0.1 is not $1/10$, and the mean of 0.1 and 0.2 is the machine real 0.15000000000000002:
 
@@ -1415,7 +1415,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ## Properties and Relations
 
@@ -1425,7 +1425,7 @@ The declarations extend an environment. Make the integers the default:
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 Extend the default with the declarations of a function, and make the result the default:
 
@@ -1434,7 +1434,7 @@ square[x_Integer] := x^2 + 1;
 SetTypeTheoryEnvironment[TypeTheoryFormalize[square]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 376 constants -->
+<!-- => TypeTheoryEnvironment summary box: 378 constants -->
 
 Make the prelude the default again:
 
@@ -1442,7 +1442,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -1453,7 +1453,7 @@ styled[x_] := Style[x, Bold];
 SetTypeTheoryEnvironment[TypeTheoryFormalize[styled, "Type" -> Naturals -> Naturals]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The axiom names the function that computes it:
 
@@ -1477,7 +1477,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 
@@ -1488,7 +1488,7 @@ derivative[y_, x_] := D[y, x];
 differentiating = TypeTheoryEnvironment[TypeTheoryFormalize[derivative]]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 ```wl
 TypeTheoryAxiomClosure[TypeTheoryTerm[derivative, differentiating]]

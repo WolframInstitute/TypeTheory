@@ -164,7 +164,7 @@ A list of integer literals is accepted where a subtype of lists is expected, wit
 SetTypeTheoryEnvironment["Integers"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 375 constants -->
+<!-- => TypeTheoryEnvironment summary box: 377 constants -->
 
 ```wl
 TypeTheoryTerm[Typed[{1, -2}, Subtype[Typed[v, {Integers}] |-> Length[v] == 2]]]
@@ -197,7 +197,7 @@ SetTypeTheoryEnvironment[{TypeTheoryDefinition[EvenNumber, Typed[
 ]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The even number of 3 is 6:
 
@@ -221,7 +221,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ## Properties and Relations
 

@@ -5,14 +5,25 @@ Each entry names the versions released in that week; releases are tagged `v<vers
 `git log v0.38.0..v0.39.0` gives the commits of one. An entry is a summary, not a list of commits: several
 commits and releases that build one feature are one line.
 
-## 2026-W50 (December 7 to 13), in progress
+## 2026-W51 (December 14 to 20), in progress
 
-Versions 0.86.0 to 0.88.0, 0.91.0, 0.92.0, 0.92.1 and 0.93.0.
+Version 0.93.0.
 
 ### Added
 
 - **`Abs` and `Sign` of natural numbers, integers and rationals (0.93.0).** `"NumberTheory"` defines both by their Wolfram Language names, the sign of a rational as an integer, and `TypeTheoryFormalize` reads `Abs` in a definition as a case on the sign of its argument.
 - **`Decide` settles equality of lists and conditional propositions (0.93.0).** The prelude and every environment built on it decide `l1 == l2` for lists whose entries have decidable equality, entry by entry, and `If[c, p, q]` from decisions of both branches, so `DecideAt` can settle a conditional on a variable before it is instantiated.
+
+### Fixed
+
+- **Instance search gives up at once on a goal whose class arguments are all unknown (0.93.0).** A search for an instance such as a decision of a proposition not yet known tried every instance to the depth limit, and the axiom closure of some finished proofs ran for half an hour; such a goal now has no instance.
+
+## 2026-W50 (December 7 to 13)
+
+Versions 0.86.0 to 0.88.0, 0.91.0, 0.92.0 and 0.92.1.
+
+### Added
+
 - **`TypeTheoryProofReport` records a search and retries it (0.92.0).** Keep the statement, environment and options, then try a revised statement in the same environment. Optional timings and prover evidence distinguish an external answer from a proof checked by the kernel.
 - **`TypeTheoryFormalize` reads predicates that specify an integer domain (0.92.0).** A named test such as `radixQ[b_] := IntegerQ[b] && b >= 2` or a pure test on an integer pattern can supply a lower bound. The reading uses the bound for digit sums in a variable base and the positivity required by prime factor counts.
 - **`"NumberTheory"` covers the rest of Wolfram's computable integer and rational number theory (0.92.0).** `DigitSum` in its three forms, the first or the last *k* digits included, `NumberExpand` of integers and of rationals by place values and `NumberCompose`, `BitFlip`, `FactorialPower` with and without a step, of negative counts and rational arguments, `Hyperfactorial` with Wolfram's rule at negative integers, `Multinomial` of any number of natural or integer counts, `PerfectNumberQ`, decided, `FiniteAbelianGroupCount`, `Convergents` of a rational, of its first *n* terms or of a list of terms, and `NumeratorDenominator`: each Wolfram's at natural, integer and rational arguments where Wolfram's is a number, and each internal meaning shows as the Wolfram function it is a meaning of.
@@ -36,7 +47,6 @@ Versions 0.86.0 to 0.88.0, 0.91.0, 0.92.0, 0.92.1 and 0.93.0.
 
 ### Fixed
 
-- **Instance search gives up at once on a goal whose class arguments are all unknown (0.93.0).** A search for an instance such as a decision of a proposition not yet known tried every instance to the depth limit, and the axiom closure of some finished proofs ran for half an hour; such a goal now has no instance.
 - **Literals in subtype arguments and theorem statements (0.92.1).** A list of integer literals takes its element type from an expected subtype of lists, with the predicate checked by computation. A theorem declaration now handles natural literals passed to integer or subtype parameters as the proof does, including in an application with every argument supplied.
 - **The formalizer keeps empty lists and zero-argument calls held (0.92.0).** Definitions containing `{}`, an empty list of locals or a call such as `one[]` reach the compiler with their original structure.
 - **A condition on the whole left side of a rule tests the bound arguments (0.92.0).** With `"Meaning" -> "Rules"`, `TypeTheoryFormalize` reads the same match for a guard on the call or on the right side, including a call inside `HoldPattern`.
@@ -209,7 +219,7 @@ Versions 0.65.1 to 0.85.1.
 - **The site on PacletPage 0.3.111 (0.66.2).** Its pages follow the reader's system between light and dark until the reader picks one, and dark pages draw line art on a transparent background (`pacletpage.wl` pins 0.3.111, where 0.65.0 to 0.66.1 pinned 0.3.104).
 - **The tutorials in order (0.69.0).** The twenty-one tutorials run from Getting Started through the prelude, elaboration, the integers and rationals, the Wolfram Language, automated analysis and Fermat's little theorem, other rules and foundations, to Mathlib, the Riemann Hypothesis and Wolfram's (2,3) machine, numbered in their titles, which PacletPage 0.3.113 reads as their order and hides where a title shows; the site lists them so, and the TypeTheory guide too. PacletPage 0.3.113 also gives a notebook in the desktop Wolfram 15 front end its dark or light background.
 
-## 2026-W48 (November 23 to 29), in progress
+## 2026-W48 (November 23 to 29)
 
 Versions 0.60.1 to 0.65.0.
 

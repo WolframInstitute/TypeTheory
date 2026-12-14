@@ -27,7 +27,7 @@ inhabited = SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 282 constants -->
+<!-- => TypeTheoryEnvironment summary box: 284 constants -->
 
 `Default` where a natural number is expected finds the instance for the naturals, and computes to its element:
 
@@ -76,7 +76,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 284 constants -->
+<!-- => TypeTheoryEnvironment summary box: 286 constants -->
 
 A default pair of a number and a list of Booleans comes from three instances:
 
@@ -107,7 +107,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 285 constants -->
+<!-- => TypeTheoryEnvironment summary box: 287 constants -->
 
 At the naturals it is a pair of zeros:
 
@@ -123,7 +123,7 @@ The sections below start from the prelude, so make it the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ## Decisions
 
@@ -164,7 +164,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 277 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The decision of $k \le 3$ at every $k$ is the order's, and at 2 it is true:
 
@@ -204,7 +204,7 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ## Coercions
 
@@ -217,7 +217,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+<!-- => TypeTheoryEnvironment summary box: 280 constants -->
 
 `"true"` where a natural number is expected becomes `NaturalOfBoolean["true"]`, which computes to 1:
 
@@ -275,4 +275,4 @@ Make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
