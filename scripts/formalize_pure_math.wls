@@ -403,13 +403,26 @@ rewriteResult[HoldComplete[{value_}], variables_] := Replace[rewriteArgument[Hol
 (* A refutation can settle a question in the statement survey. A
    rewrite example promises a particular result, so a refutation is a
    mismatch even when the proof of the negation checks. *)
-universalRewrite::usage = "universalRewrite[statement, environment] asks for a proof over all expression arguments and accepts only the positive direction."
+rewriteReport::usage = "rewriteReport[statement, environment] tests a proposed rewrite and reports a checked refutation as a mismatch."
 
-universalRewrite[held : HoldComplete[statement_], environment_] := Replace[
+rewriteReport[held : HoldComplete[statement_], environment_] := Replace[
 	statementOutcome[TypeTheoryProofReport[statement, environment, TimeConstraint -> 12, ProgressReporting -> False], held, environment], {
-		row : KeyValuePattern[{"Kind" -> "Checked", "Status" -> "Refuted"}] :> Append[row, "Kind" -> "RewriteMismatch"]
+		row : KeyValuePattern[{"Kind" -> "Checked", "Status" -> "Refuted"}] :>
+			Join[row, outcome["RewriteMismatch", "Result", "The checked proof rules out the expected one-step result."]]
 	}
 ]
+
+(* A concrete match normally closes by computation. A failed
+   conversion alone says nothing about the negation. *)
+concreteRewrite::usage = "concreteRewrite[statement, environment] compares a fixed result by computation and looks for a proof if that fails."
+
+concreteRewrite[statement_HoldComplete, environment_] := Replace[proveValue[statement, environment, "Reflexivity"], {
+	failure : KeyValuePattern[{"Kind" -> "ProofFailed", "Tag" -> "NotReflexive"}] :>
+		Replace[rewriteReport[statement, environment], {
+			row : KeyValuePattern["Kind" -> ("Checked" | "RewriteMismatch")] :> row,
+			_ -> failure
+		}]
+}]
 
 proveRewrite::usage = "proveRewrite[name, binders, input, result, environment] checks a one-step rewrite at fixed inputs or for all quoted arguments."
 
@@ -419,8 +432,8 @@ proveRewrite[name_String, binders : HoldComplete[parameters___], input_, result_
 		outcome["BadRewriteExample"],
 		Replace[{rewriteArgument[input, variables], rewriteResult[result, variables]}, {
 			{HoldComplete[expression_], HoldComplete[expected_]} :> If[ variables === {},
-				proveValue[HoldComplete[name[expression] == expected], environment, "Reflexivity"],
-				universalRewrite[HoldComplete[ForAll[{parameters}, name[expression] == expected]], environment]
+				concreteRewrite[HoldComplete[name[expression] == expected], environment],
+				rewriteReport[HoldComplete[ForAll[{parameters}, name[expression] == expected]], environment]
 			]
 		}]
 	]

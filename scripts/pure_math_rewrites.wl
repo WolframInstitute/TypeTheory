@@ -4,6 +4,18 @@
    after the arrow means that no rule should match the input.
    Variables bound by ForAll range over all quoted expressions. *)
 {
+	{"almostPrimeStep", {AlmostPrimeQ}, AlmostPrimeQ[6, 2] -> {PrimeOmega[6] <= 2}},
+	{"almostPrimeFirstBoundary", {AlmostPrimeQ}, AlmostPrimeQ[1, 1] -> {False}},
+	{"almostPrimeSecondBoundary", {AlmostPrimeQ}, AlmostPrimeQ[2, 0] -> {False}},
+	(* The rule contains n - k before k is replaced, so the product
+	   of -1 and the argument stays quoted. *)
+	{"zeroGrassmannian", {GrassmannianDimension}, GrassmannianDimension[0, 0] -> {Times[0, Plus[0, Times[-1, 0]]]}},
+	{"planeGrassmannian", {GrassmannianDimension}, GrassmannianDimension[2, 5] -> {Times[2, Plus[5, Times[-1, 2]]]}},
+	{"negativeDimension", {GrassmannianDimension}, GrassmannianDimension[-1, 3] -> {}},
+	{"tooManyDimensions", {GrassmannianDimension}, GrassmannianDimension[2, 1] -> {}},
+	{"unequalLists", {LiouvilleIntegrableQ}, LiouvilleIntegrableQ[1, {1}, {}, {1}] -> {}},
+	{"emptyEquations", {GeneratingFunctionSolve}, GeneratingFunctionSolve[{}, {}, x] -> {}},
+	{"missingInitialValues", {GeneratingFunctionSolve}, GeneratingFunctionSolve[{1}, {}, x] -> {}},
 	{"AffineVariety", {AffineVariety},
 		AffineVariety[{x + y}, {x, y}]["Polynomials"] -> {{x + y}}},
 	{"Blowup", {Blowup},
@@ -74,5 +86,13 @@
 	{"allOffspring", {GaltonWatsonProcess},
 		ForAll[{Typed[offspring, Expressions]},
 			GaltonWatsonProcess[offspring]["MeanOffspring"] -> {Mean[offspring]}]},
-	{"differentProperty", {SphericalTriangle}, SphericalTriangle[{u, v, w}]["Other"] -> {}}
+	{"differentProperty", {SphericalTriangle}, SphericalTriangle[{u, v, w}]["Other"] -> {}},
+	{"bijectiveParts", {BijectiveQ},
+		BijectiveQ[Mapping[g, {a}, {b}]] -> {InjectiveQ[Mapping[g, {a}, {b}]] && SurjectiveQ[Mapping[g, {a}, {b}]]}},
+	{"notMappingLists", {BijectiveQ}, BijectiveQ[Mapping[g, a, {b}]] -> {False}},
+	{"shortMapping", {BijectiveQ}, BijectiveQ[Mapping[g, {a}]] -> {False}},
+	{"notAMapping", {BijectiveQ}, BijectiveQ[other] -> {False}},
+	{"surjectiveParts", {SurjectiveQ},
+		SurjectiveQ[Mapping[g, {}, {}]] -> {SetEqualQ[MapImage[Mapping[g, {}, {}], MapDomain[Mapping[g, {}, {}]]], MapCodomain[Mapping[g, {}, {}]]]}},
+	{"notTargetList", {SurjectiveQ}, SurjectiveQ[Mapping[g, {a}, b]] -> {False}}
 }

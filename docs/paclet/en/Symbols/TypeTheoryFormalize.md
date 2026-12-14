@@ -119,7 +119,9 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - The name of a rewrite identifies its table. The usual name `"DownValues[symbol]"` is for calls of the symbol. A property call like `polygon[v]["Vertices"]` can match `"SubValues[polygon]"`. A symbol on its own can match `"OwnValues[symbol]"` and a surrounding call can match `"UpValues[symbol]"`.
 - For `"Meaning" -> "Rules"`, the `"NumberTheory"` environment decides [PrimeQ](), [PrimePowerQ](), [EvenQ]() and [OddQ]() on integer blanks. Each test applies to the absolute value of the integer. Without the corresponding decision the reading keeps an evaluator test.
 - On an integer blank, [Positive](), [NonNegative](), [Negative]() and [NonPositive]() test the sign in the kernel. This also applies to a sequence of integer blanks. A pattern such as `x_?Positive` can match other expressions, so it uses [ExpressionEvaluate]().
-- The rules are [MatchFirst]() of the [MatchSum]() of the matches of the rules, in the order the Wolfram Language tries them. The left side of each rule is translated from its pattern: the lengths and parts of the expression by [Length](), [Arguments]() and [MatchPart](), its heads and literals by [SameQ](), sequences by every split, an [Orderless]() head by every order, alternatives by [MatchSum](), exceptions by [MatchQ](), and conditions by [SameQ]() of their [ExpressionEvaluate]() and `True`. The right side is quoted as it is, its pattern variables the parts they match, whatever it calls: the rules give one step of evaluation. The tutorial *Patterns and Rewriting* goes through every pattern.
+- A rule can compare matched integers, integer literals and lengths of matched lists. The kernel tests these comparisons, chains of inequalities and combinations of comparisons with [And](), [Or]() and [Not](). A negated chain such as `! (a <= b < c)` keeps its evaluator test, since a symbolic middle expression can leave individual comparisons undecided. For example, `f[n_Integer, a_List] /; 0 < n <= Length[a]` checks whether $n$ is a valid positive position in $a$. A pure function such as `# < 2 &` can test an integer blank or each member of an integer sequence.
+- A named test can recognize a pattern by returning `True` on the shapes it accepts and `False` on every other input. If all the shapes can be matched without [ExpressionEvaluate](), the kernel can check a rule with this test directly.
+- Each rule gives one step of evaluation. [MatchSum]() tries the matches in rule order and [MatchFirst]() takes the first. [Length](), [Arguments]() and [MatchPart]() inspect a call. [SameQ]() tests its head and literal parts. A sequence tries each split, an [Orderless]() head each order, [MatchSum]() each alternative and [MatchQ]() each exception. A condition that needs evaluation compares [ExpressionEvaluate]() of the whole condition with `True`. The right side stays quoted, with the matched parts substituted for the pattern names. See [Patterns and Rewriting](tutorial/PatternsAndRewriting).
 - The atoms of the rules are data of the type [Atoms](), which nothing declares, so the kernel computes every test but a condition or a pattern test, which only the Wolfram Language evaluates.
 - [KeyValuePattern]() does not translate, as an [Association]() is an atom, and gives a [Failure]() tagged `"Untranslatable"`.
 - A theory of [AxiomaticTheory](), named, as `"GroupAxioms"`, or with operators of its own, as `{"GroupAxioms", <|"Multiplication" -> mul, ...|>}`, is declared in three parts. Its domain is a type, named by the option `"Type"` or by the theory without `Axioms`, as `"Group"`. Each operator of <code>[AxiomaticTheory]()[*theory*, "OperatorArities"]</code> is declared under its own name, as [CircleTimes]() or `OverTilde[1]`: an element of the domain for arity 0, and otherwise a function of the domain, whose value is a proposition where the axioms apply the operator as one, as `"FieldAxioms"` apply the equivalence [Tilde](). Each axiom of <code>[AxiomaticTheory]()[*theory*, "AxiomsAssociation"]</code> is declared under its name, its formal variables bound over the domain.
@@ -2399,7 +2401,53 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
-A condition on a whole call, such as `f[n_Integer, b_Integer] /; n >= 1 && b >= 2`, tests the arguments after the pattern has bound them. Placing the same condition on the right side of the rule gives the same test. [ExpressionEvaluate]() asks the Wolfram Language to decide it.
+A condition on a whole call tests the arguments after the pattern has bound them. Placing the same condition on the right side gives the same test. Here the two end points of the interval are integer literals, so the kernel can decide whether the argument lies between them.
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+```wl
+shortShift[n_Integer] /; -2 <= n <= 1 := {n, n + 1};
+shiftRules = TypeTheoryFormalize[shortShift, "Meaning" -> "Rules"]
+```
+
+<!-- => {definition "DownValues[shortShift]" : Expressions → Option[Expressions] := ("expression" ∶ Expressions) ↦ MatchFirst[MatchPart[...]]} -->
+
+Check that the match uses no evaluator test.
+
+```wl
+FreeQ[shiftRules, ExpressionEvaluate]
+```
+
+<!-- => True -->
+
+```wl
+SetTypeTheoryEnvironment[shiftRules]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+
+The lower endpoint gives a result with its sum still quoted. A smaller argument has no match.
+
+```wl
+{
+    NormalForm[TypeTheoryTerm["DownValues[shortShift]"[Unevaluated[shortShift[-2]]]]],
+    NormalForm[TypeTheoryTerm["DownValues[shortShift]"[Unevaluated[shortShift[-3]]]]]
+}
+```
+
+<!-- => {"some"[{-2, -2 + 1}], "none" ∶ Option[Expressions]} -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
 
 The sign of an integer is present in the quoted expression itself. Match one or more
 positive integers and check whether the resulting rule uses the evaluator.

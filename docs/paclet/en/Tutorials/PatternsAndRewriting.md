@@ -159,7 +159,9 @@ NormalForm[TypeTheoryTerm[Replace[a + b + 1, x_ + 1 :> x]]]
 
 <!-- => {"blank", f[1]} -->
 
-A condition such as `x_ /; test` or a general pattern test such as `x_?test` compares [ExpressionEvaluate]() of the test with `True` using [SameQ](). The Wolfram Language evaluates the test. For a sequence such as `__?NumericQ`, each member must pass. The kernel alone can reject the empty sequence.
+A condition such as `x_ /; test` or a pattern test such as `x_?test` must give `True`. Comparisons of matched integers and lengths of matched lists compute on the quoted arguments. For example, `v_List /; Length[v] >= 2` counts the arguments of the quoted list. A condition that requires the evaluator compares [ExpressionEvaluate]() of the whole condition with `True` using [SameQ](). For a sequence such as `__?NumericQ`, each member must pass. The kernel alone can reject the empty sequence.
+
+A test can itself be a function defined by patterns. If every matching clause returns `True` and a final blank returns `False`, the test asks whether any of the earlier patterns matches. A test with a prior exception, a missing default, a negated chain of inequalities or a call that requires evaluation can still depend on [ExpressionEvaluate]().
 
 ```wl
 NormalForm[TypeTheoryTerm[Replace[f[], f[__?NumericQ] :> 1]]]

@@ -140,7 +140,7 @@ VerificationTest[
 		Clear[guardedPattern];
 		HoldPattern[guardedPattern[n_Integer, b_Integer]] /; n >= 1 && b >= 2 := IntegerLength[n, b];
 		held = TypeTheoryFormalize[guardedPattern, "Meaning" -> "Rules"];
-		left === right === held && MatchQ[left, {___, _TypeTheoryDefinition}] && ! FreeQ[left, ExpressionEvaluate]
+		left === right === held && MatchQ[left, {___, _TypeTheoryDefinition}] && FreeQ[left, ExpressionEvaluate]
 	],
 	True,
 	TestID -> "A-condition-on-the-whole-call-tests-the-bound-arguments"
@@ -406,4 +406,249 @@ VerificationTest[
 	],
 	True,
 	TestID -> "Prime-prime-power-and-parity-tests-on-integer-atoms-use-the-decisions-of-NumberTheory"
+]
+
+(* Compare both constructors of an integer atom with signed literals.
+   An extra rule can still match a key outside the range. *)
+VerificationTest[
+	Block[{threshold, below, smaller, endpoint, exact, apart, series, $TypeTheoryEnvironment},
+		threshold[x_Integer] /; x >= 2 := x;
+		threshold[x_] := other[x];
+		below[x_Integer /; x < -1] := x;
+		smaller[x_Integer] := x /; 1 > x;
+		endpoint[x_Integer?(# <= -2 &)] := x;
+		exact[x_Integer?(Function[k, k == -1])] := x;
+		apart[x_Integer] /; x != 0 := x;
+		series[x__Integer?(# >= -1 &)] := {x};
+		SetTypeTheoryEnvironment["Prelude"];
+		With[{declarations = Join[
+			TypeTheoryFormalize[threshold, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[below, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[smaller, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[endpoint, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[exact, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[apart, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[series, "Meaning" -> "Rules"]
+		]},
+			MatchQ[declarations, {__TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
+			Head[SetTypeTheoryEnvironment[declarations]] === TypeTheoryEnvironment &&
+			With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+				And[
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[threshold]"[Unevaluated[threshold[2]]]], TypeTheoryTerm["some"[Unevaluated[2]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[threshold]"[Unevaluated[threshold[1]]]], TypeTheoryTerm["some"[Unevaluated[other[1]]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[threshold]"[Unevaluated[threshold[v]]]], TypeTheoryTerm["some"[Unevaluated[other[v]]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[below]"[Unevaluated[below[-2]]]], TypeTheoryTerm["some"[Unevaluated[-2]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[below]"[Unevaluated[below[-1]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[smaller]"[Unevaluated[smaller[0]]]], TypeTheoryTerm["some"[Unevaluated[0]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[smaller]"[Unevaluated[smaller[1]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[endpoint]"[Unevaluated[endpoint[-2]]]], TypeTheoryTerm["some"[Unevaluated[-2]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[endpoint]"[Unevaluated[endpoint[-1]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[exact]"[Unevaluated[exact[-1]]]], TypeTheoryTerm["some"[Unevaluated[-1]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[exact]"[Unevaluated[exact[1]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[apart]"[Unevaluated[apart[0]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[apart]"[Unevaluated[apart[-1]]]], TypeTheoryTerm["some"[Unevaluated[-1]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[series]"[Unevaluated[series[-1, 0, 3]]]], TypeTheoryTerm["some"[Unevaluated[{-1, 0, 3}]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[series]"[Unevaluated[series[2, -2]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[series]"[Unevaluated[series[]]]], miss]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Integer-conditions-and-pure-tests-compare-both-signs-with-a-literal"
+]
+
+(* The fact that a name matched an integer belongs to that very binding.
+   Other names, another head or an arbitrary condition still need evaluation. *)
+VerificationTest[
+	Block[{untyped, realValue, otherArgument, sideCondition, tried, calls = 0},
+		untyped[x_] /; x < 3 := x;
+		realValue[x_Real] /; x < 3 := x;
+		otherArgument[x_Integer, y_] /; y < 3 := x;
+		tried[x_] := (calls++; x < 3);
+		sideCondition[x_Integer] /; tried[x] := x;
+		AllTrue[{
+			TypeTheoryFormalize[untyped, "Prelude", "Meaning" -> "Rules"],
+			TypeTheoryFormalize[realValue, "Prelude", "Meaning" -> "Rules"],
+			TypeTheoryFormalize[otherArgument, "Prelude", "Meaning" -> "Rules"],
+			TypeTheoryFormalize[sideCondition, "Prelude", "Meaning" -> "Rules"]
+		}, Function[reading, MatchQ[reading, {__TypeTheoryDefinition}] && ! FreeQ[reading, ExpressionEvaluate]]] &&
+			calls === 0
+	],
+	True,
+	TestID -> "Only-the-tested-variable-bound-to-an-integer-justifies-an-integer-comparison"
+]
+
+(* Each side of the conjunction uses its own binding. A miss can
+   select another rule. A single unknown test keeps the evaluator. *)
+VerificationTest[
+	Block[{permitted, interval, mixed, custom, calls = 0, $TypeTheoryEnvironment},
+		permitted[n_Integer, b_Integer] /; n >= 1 && (b == 0 || ! (b < 2)) := {n, b};
+		permitted[___] := False;
+		interval[x_Integer] /; -2 <= x <= 1 := x;
+		mixed[x_Integer] /; x > 0 && custom[x] := x;
+		custom[x_] := (calls++; True);
+		SetTypeTheoryEnvironment["Prelude"];
+		With[{declarations = Join[
+			TypeTheoryFormalize[permitted, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[interval, "Meaning" -> "Rules"]
+		]},
+			MatchQ[declarations, {__TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
+			! FreeQ[TypeTheoryFormalize[mixed, "Meaning" -> "Rules"], ExpressionEvaluate] && calls === 0 &&
+			Head[SetTypeTheoryEnvironment[declarations]] === TypeTheoryEnvironment &&
+			With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+				And[
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[permitted]"[Unevaluated[permitted[1, 0]]]], TypeTheoryTerm["some"[Unevaluated[{1, 0}]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[permitted]"[Unevaluated[permitted[3, 2]]]], TypeTheoryTerm["some"[Unevaluated[{3, 2}]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[permitted]"[Unevaluated[permitted[0, 3]]]], TypeTheoryTerm["some"[Unevaluated[False]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[permitted]"[Unevaluated[permitted[2, 1]]]], TypeTheoryTerm["some"[Unevaluated[False]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[interval]"[Unevaluated[interval[-2]]]], TypeTheoryTerm["some"[Unevaluated[-2]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[interval]"[Unevaluated[interval[1]]]], TypeTheoryTerm["some"[Unevaluated[1]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[interval]"[Unevaluated[interval[-3]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[interval]"[Unevaluated[interval[2]]]], miss]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "All-parts-of-a-compound-integer-condition-must-be-decidable-on-quoted-atoms"
+]
+
+(* The integer constructors can differ. The two negative indices
+   appear in the reverse order. A bound on the length of a list can
+   refer to an integer from the same match. *)
+VerificationTest[
+	Block[{inOrder, within, aligned, $TypeTheoryEnvironment},
+		inOrder[x_Integer, y_Integer] /; x < y := {x, y};
+		within[n_Integer, xs_List] /; 0 < n <= Length[xs] := n;
+		aligned[xs_List, ys_List, zs_List] /; Length[xs] === Length[ys] === Length[zs] && xs =!= {} := xs;
+		SetTypeTheoryEnvironment["Prelude"];
+		With[{declarations = Join[
+			TypeTheoryFormalize[inOrder, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[within, "Meaning" -> "Rules"],
+			TypeTheoryFormalize[aligned, "Meaning" -> "Rules"]
+		]},
+			MatchQ[declarations, {__TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
+			Head[SetTypeTheoryEnvironment[declarations]] === TypeTheoryEnvironment &&
+			With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+				And[
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[inOrder]"[Unevaluated[inOrder[-2, -1]]]], TypeTheoryTerm["some"[Unevaluated[{-2, -1}]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[inOrder]"[Unevaluated[inOrder[-1, -2]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[inOrder]"[Unevaluated[inOrder[0, -1]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[inOrder]"[Unevaluated[inOrder[-1, 0]]]], TypeTheoryTerm["some"[Unevaluated[{-1, 0}]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[inOrder]"[Unevaluated[inOrder[2, 2]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[within]"[Unevaluated[within[2, {0, 0}]]]], TypeTheoryTerm["some"[Unevaluated[2]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[within]"[Unevaluated[within[0, {}]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[within]"[Unevaluated[within[2, {0}]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[aligned]"[Unevaluated[aligned[{1}, {2}, {3}]]]], TypeTheoryTerm["some"[Unevaluated[{1}]]]],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[aligned]"[Unevaluated[aligned[{}, {}, {}]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[aligned]"[Unevaluated[aligned[{1}, {2}, {}]]]], miss]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Quoted-comparisons-relate-two-signed-integers-or-known-list-lengths"
+]
+
+VerificationTest[
+	Block[{possibleList, possibleInteger, possibleLength, several, outsideRange, outsideMixed, $TypeTheoryEnvironment},
+		possibleList[x_, y_List] /; Length[x] == Length[y] := x;
+		possibleInteger[x_Integer, y_] /; x > y := y;
+		possibleLength[x_List, y_Integer] /; Length[Reverse[x]] == y := x;
+		several[x_Integer, y_Integer, z_Integer] /; x != y != z := x;
+		outsideRange[n_Integer, m_Integer] /; ! (1 <= n <= m) := n;
+		outsideMixed[n_Integer, m_Integer] /; ! (1 <= n < m) := m;
+		SetTypeTheoryEnvironment["Prelude"];
+		AllTrue[
+			Map[Function[name, TypeTheoryFormalize[name, "Meaning" -> "Rules"]], {possibleList, possibleInteger, possibleLength, several, outsideRange, outsideMixed}],
+			Function[declarations, MatchQ[declarations, {__TypeTheoryDefinition}] && ! FreeQ[declarations, ExpressionEvaluate]]
+		]
+	],
+	True,
+	TestID -> "Comparisons-without-both-known-operands-retain-the-evaluator"
+]
+
+(* Integer[1] has head Integer but is no integer atom. A comparison
+   of it with 2 remains undecided. Negating the comparison must not
+   make a rule match. SameQ still compares the expressions themselves. *)
+VerificationTest[
+	Block[{outside, different, same, equal, ordered, $TypeTheoryEnvironment},
+		outside[x_Integer, y_Integer] /; ! (x == 0 && y > 1) := True;
+		different[x_Integer] /; x =!= 0 := True;
+		same[x_Integer, y_Integer] /; x === y := True;
+		equal[x_Integer, y_Integer] /; x == y := True;
+		ordered[x_Integer, y_Integer] /; x <= y := True;
+		SetTypeTheoryEnvironment["Prelude"];
+		With[{declarations = Catenate[Map[Function[name, TypeTheoryFormalize[name, "Meaning" -> "Rules"]],
+			{outside, different, same, equal, ordered}]]},
+			MatchQ[declarations, {__TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
+			Head[SetTypeTheoryEnvironment[declarations]] === TypeTheoryEnvironment &&
+			With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]], hit = TypeTheoryTerm["some"[Unevaluated[True]]]},
+				And[
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[outside]"[Unevaluated[outside[0, Integer[1]]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[outside]"[Unevaluated[outside[1, Integer[1]]]]], hit],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[different]"[Unevaluated[different[Integer[1]]]]], hit],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[same]"[Unevaluated[same[Integer[1], Integer[1]]]]], hit],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[same]"[Unevaluated[same[Integer[1], 1]]]], miss],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[equal]"[Unevaluated[equal[Integer[1], Integer[1]]]]], hit],
+					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[ordered]"[Unevaluated[ordered[Integer[1], Integer[1]]]]], miss]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "An-integer-head-allows-structural-comparison-but-does-not-guarantee-an-integer-atom"
+]
+
+(* Structural predicates should mean the same thing on their own
+   and as tests on a pattern. Accept only the complete table. *)
+VerificationTest[
+	Block[{goodShape, shapeData, collectShapes, $TypeTheoryEnvironment},
+		goodShape[shapeData[_, _List]] := True;
+		goodShape[{}] := True;
+		goodShape[_] := False;
+		collectShapes[t_?goodShape] := {t};
+		SetTypeTheoryEnvironment["Prelude"];
+		With[{declarations = Join[
+			TypeTheoryFormalize[goodShape], TypeTheoryFormalize[collectShapes, "Meaning" -> "Rules"]
+		]},
+			MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
+			Head[SetTypeTheoryEnvironment[declarations]] === TypeTheoryEnvironment &&
+			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[collectShapes]"[Unevaluated[collectShapes[shapeData[x, {y}]]]]],
+				TypeTheoryTerm["some"[Unevaluated[{shapeData[x, {y}]}]]]] &&
+			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[collectShapes]"[Unevaluated[collectShapes[{}]]]],
+				TypeTheoryTerm["some"[Unevaluated[{{}}]]]] &&
+			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[collectShapes]"[Unevaluated[collectShapes[shapeData[x, y]]]]],
+				TypeTheoryTerm[Typed["none", Option[Expressions]]]]
+		]
+	],
+	True,
+	TestID -> "Named-pattern-tests-use-all-the-structural-true-clauses-and-the-final-false"
+]
+
+VerificationTest[
+	Block[{incomplete, special, countCalls, recursive, seen = 0, partialMatch, exceptOne, action, again,
+			$TypeTheoryEnvironment},
+		incomplete[{_}] := True;
+		special[{0}] := False;
+		special[{_}] := True;
+		special[_] := False;
+		countCalls[x_] := (seen++; True);
+		countCalls[] := False;
+		recursive[x_?recursive] := True;
+		recursive[_] := False;
+		partialMatch[x_?incomplete] := {x};
+		exceptOne[x_?special] := {x};
+		action[x_?countCalls] := {x};
+		again[x_?recursive] := {x};
+		SetTypeTheoryEnvironment["Prelude"];
+		AllTrue[{partialMatch, exceptOne, action, again}, Function[name,
+			With[{declarations = TypeTheoryFormalize[name, "Meaning" -> "Rules"]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] && ! FreeQ[declarations, ExpressionEvaluate]
+			]
+		]] && seen === 0
+	],
+	True,
+	TestID -> "Incomplete-exceptional-and-recursive-predicates-keep-their-evaluator-test"
 ]

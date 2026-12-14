@@ -2893,28 +2893,16 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
    must be a final False for every other argument, and no evaluator test. *)
 structuralPredicate::usage = "structuralPredicate[environment, name, type, statements, fallback] tries a predicate of an expression by matching the patterns that return True."
 
-structuralPredicate[environment_, held : HoldComplete[symbol_Symbol], type_, statements_List, fallback_] := If[
-	Length[statements] < 2 ||
-		! MatchQ[Last[statements], HoldComplete[SetDelayed[Verbatim[HoldPattern][symbol[
-			Verbatim[Blank][] | Verbatim[BlankNullSequence][]
-		]], False]]] ||
-		! FreeQ[Attributes[symbol], Flat | Orderless | Listable] ||
-		! constantDeclaredQ[environment, HoldComplete[MatchQ]],
+structuralPredicate[environment_, held_, type_, statements_List, fallback_] := If[
+	! constantDeclaredQ[environment, HoldComplete[MatchQ]],
 	fallback,
-	With[{patterns = Cases[Most[statements],
-		HoldComplete[SetDelayed[Verbatim[HoldPattern][symbol[pattern_]], True]] :> HoldComplete[RuleDelayed[pattern, True]]
-	]},
-		If[Length[patterns] =!= Length[statements] - 1 || ! FreeQ[patterns, _Optional | _OptionsPattern],
-			fallback,
-			Replace[rulesMatchFunction[patterns], {
-				HoldComplete[Function[{Typed[argument_, Expressions]}, matches_]] /; FreeQ[HoldComplete[matches], ExpressionEvaluate] :>
-					With[{declarations = {definitionOf[held, HoldComplete[Function[{Typed[argument, Expressions]}, MatchQ[matches] == "true"]], type]}},
-						If[Head[Quiet[TypeTheoryEnvironment[environment, declarations]]] === TypeTheoryEnvironment, declarations, fallback]
-					],
-				_ -> fallback
-			}]
-		]
-	]
+	Replace[predicateMatchFunction[held, statements], {
+		HoldComplete[Function[{Typed[argument_, Expressions]}, matches_]] :>
+			With[{declarations = {definitionOf[held, HoldComplete[Function[{Typed[argument, Expressions]}, MatchQ[matches] == "true"]], type]}},
+				If[Head[Quiet[TypeTheoryEnvironment[environment, declarations]]] === TypeTheoryEnvironment, declarations, fallback]
+			],
+		_ -> fallback
+	}]
 ]
 
 (* At a list domain, an additional two-argument call whose second

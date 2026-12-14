@@ -1298,7 +1298,7 @@ Last[TypeTheoryFormalize[reversed, "Meaning" -> "Rules"]]
 
 <!-- => definition DownValues[reversed] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (s ∶ Expressions) ↦ MatchValue[StringReverse[s]]] /; ¬AtomQ[expression] ∧ Decide[Length[{Arguments[expression]}] == 1]] -->
 
-A condition on the entire left side is a test of the bound variables. For `f[n_Integer] /; n > 3 := n + 4`, the match takes one integer argument and asks [ExpressionEvaluate]() whether it exceeds three. Wrapping the call in [HoldPattern]() leaves this match unchanged.
+A condition on the entire left side can test the bound variables together. In `f[n_Integer, v_List] /; 0 < n <= Length[v] := {n, v}`, the match compares the integer with zero and with the number of entries of the list. Both comparisons compute on the quoted arguments. A match returns the quoted pair. Wrapping the left side in [HoldPattern]() leaves the match unchanged.
 
 A theory stated by axioms is formalized as its axioms. [TypeTheoryFormalize]() of [AxiomaticTheory]()`[theory]` declares the theory's domain, a type; each operator under its own name, a function of the domain or a predicate; and each axiom under its name, its variables, the formal symbols, written `Typed` at the domain. Elaboration checks each axiom as it checks any, and the formal variables are bound variables like any other:
 
@@ -1407,8 +1407,9 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Object properties | [SubValues]() holds rules for expressions like `polygon[v]["Vertices"]` | without [DownValues](), the rules match the property's name and the head `polygon[v]` |
 | Rules of a symbol or its surrounding call | a delayed value `a := b` or a rule `a /: f[a, x_] := x` | without [DownValues]() or [SubValues](), the reading uses [OwnValues]() if present, then [UpValues]() otherwise |
 | Integer tests in a rewrite | `n__Integer?PrimeQ` tests each integer in a sequence | The `"NumberTheory"` environment decides [PrimeQ](), [PrimePowerQ](), [EvenQ]() and [OddQ]() on the magnitudes of the integer atoms. |
-| Sign tests in patterns | `n_Integer?Positive` tests the sign of one integer and `n__Integer?Positive` tests each member of a sequence | the rules inspect the integer atoms directly for [Positive](), [Negative](), [NonNegative]() and [NonPositive]() |
-| Conditions on rules | the evaluator tests a condition after binding the names it uses | the match binds the arguments once and tests the condition with [ExpressionEvaluate](), on either side of the rule |
+| Integer tests in patterns | `n_Integer?Positive` tests one integer and `n__Integer?(# < 2 &)` tests each member of a sequence | the rules inspect the integer atoms directly for sign tests and comparisons with an integer literal |
+| Conditions on rules | a condition such as `0 < n <= Length[v]` tests bound arguments | a match compares integers and list lengths directly, on either side of the rule. If one test in a condition requires evaluation, [ExpressionEvaluate]() takes the whole condition |
+| A predicate as a pattern test | `x_?test` runs a named test. | A predicate that returns `True` on specified shapes and `False` otherwise can reuse a structural match when none of its clauses needs the evaluator. |
 | Exact products over prime divisors | the factors $1+c/p$ and $1-1/p^k$ can be rational | start with $n$ or $n^k$. For each distinct prime divisor $p$, divide by $p$ or $p^k$ before multiplying by $p+c$ or $p^k-1$ |
 | Subset sums of proper divisors | a [Fold]() keeps the sums up to $n$ as a list | bit $s$ records that $s$ is a sum. For each divisor $d$, [BitOr]() combines the old bits with a copy shifted left by $d$ places |
 | Selections | [Select]() tests each element in order | a [Fold]() appends each matching natural number. In a divisor predicate, [Quotient]() gives the cofactor |

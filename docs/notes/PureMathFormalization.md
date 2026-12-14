@@ -63,6 +63,16 @@ mathematical reading in the environment. The `EvaluatorTests` flag records wheth
 `ExpressionEvaluate`, as it can for a condition or pattern test. Some upvalues control formatting
 only. Report the rule readings independently of mathematical definitions and checked proofs.
 
+A guard such as `0 < n <= Length[items]` on `n_Integer, items_List` can be decided on the quoted inputs.
+This also works for Boolean combinations of individual comparisons. A negated chain of inequalities
+keeps the evaluator test. If a conjunct requires evaluation, the
+reader keeps the original condition together so that the evaluator can short-circuit it in order.
+
+A predicate such as the test on the argument of `BijectiveQ` recognizes a pattern, here a mapping
+with two lists. A table of `True` answers with a final `False` can therefore give a match with no
+evaluator test. The step still returns a quoted expression. For `BijectiveQ` the result is a conjunction
+of two further predicates, so the step proves what the rule returns without deciding bijectivity.
+
 A guard such as `n_Integer?Positive` checks the sign of the quoted integer directly, as do
 `NonNegative`, `Negative` and `NonPositive`. The same tests apply to every member of an integer
 sequence. A general `x_?Positive` can evaluate its argument and still needs an evaluator test.
@@ -97,6 +107,10 @@ For the first example, the runner proves that the matching function returns
 `Typed["none", Option[Expressions]]`. It admits the exact equality as a theorem in each case.
 A reading that needs an auxiliary axiom or a call to `ExpressionEvaluate` stops before the
 comparison. A checked row establishes one rewrite. It makes no claim about evaluating the result.
+
+If computation fails to match the proposed result, the runner looks for a proof that the result
+is wrong. It records `RewriteMismatch` only after a theorem of the negation checks. When neither
+direction closes, the original failure remains visible.
 
 The sample also exercises the other two tables. The value of `Continuum` rewrites to `Beth[1]`.
 The rule attached to `EmptySet` rewrites `Union[set, EmptySet]` to `Union[set]`. The latter

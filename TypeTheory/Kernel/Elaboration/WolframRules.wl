@@ -42,11 +42,14 @@ the rules give one step of evaluation, and the Wolfram Language evaluates the re
 
 PackageScoped[rulesDeclarations]
 PackageScoped[rulesMatchFunction]
+PackageScoped[predicateMatchFunction]
 
 
 (* ::Section:: *)
 (*Usage Messages*)
 
+
+predicateMatchFunction::usage = "predicateMatchFunction[name, statements] gives the matching function of a predicate defined by patterns with a final False, or None."
 
 rulesMatchFunction::usage = "rulesMatchFunction[{HoldComplete[rule], ...}] gives HoldComplete of the term of type Expressions -> Match[Expressions] whose results are those of the rules at an expression, in order, or {\"Untranslatable\", rule} for the first rule that does not translate."
 rulesDeclarations::usage = "rulesDeclarations[environment, HoldComplete[symbol]] gives declarations for the rules of symbol, named by the table that supplies them."
@@ -124,6 +127,29 @@ rulesMatchFunction[rules_List] := Catch[
 	untranslatableRule
 ]
 
+(* A predicate with one or more True clauses and a final False
+   recognizes the union of the patterns of its True clauses.
+   The match must compute without asking the evaluator. *)
+predicateMatchFunction[HoldComplete[symbol_Symbol], statements_List] := If[
+	Length[statements] < 2 ||
+		! MatchQ[Last[statements], HoldComplete[SetDelayed[Verbatim[HoldPattern][symbol[
+			Verbatim[Blank][] | Verbatim[BlankNullSequence][]
+		]], False]]] ||
+		! FreeQ[Attributes[symbol], Flat | Orderless | Listable],
+	None,
+	With[{patterns = Cases[Most[statements],
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][symbol[pattern_]], True]] :> HoldComplete[RuleDelayed[pattern, True]]
+	]},
+		If[Length[patterns] =!= Length[statements] - 1 || ! FreeQ[patterns, _Optional | _OptionsPattern],
+			None,
+			Replace[Block[{$readingPredicate = True}, rulesMatchFunction[patterns]], {
+				value_HoldComplete /; FreeQ[value, ExpressionEvaluate] :> value,
+				_ -> None
+			}]
+		]
+	]
+]
+
 (* DownValues and standalone rules match the entire left side. An expression of the right length
    can still have the wrong head, and x_f binds the whole expression rather than its arguments. *)
 ruleMatch[HoldComplete[(Rule | RuleDelayed)[lhs_, rhs_]]] := ruleMatch[HoldComplete[lhs], HoldComplete[rhs], HoldForm[lhs :> rhs]]
@@ -153,6 +179,29 @@ freshVariable[name_String] := ToExpression[Context[expression] <> name <> ToStri
 withLocal[environment_, HoldComplete[variable_], kind_String] := Join[environment, <|"Locals" -> Append[environment["Locals"], ToString[Unevaluated[variable], InputForm] -> {HoldComplete[variable], kind}]|>]
 withName[environment_, name_String, binding : {HoldComplete[variable_], kind_String}] := withLocal[Join[environment, <|"Names" -> Append[environment["Names"], name -> binding]|>], HoldComplete[variable], kind]
 
+(* Record the pattern along with the exact binding. A different
+   binding for the same name, including a default, gets no such fact. *)
+withExpression::usage = "withExpression[environment, name, value, pattern] binds one expression and records the head guaranteed by its pattern."
+
+withExpression[environment_, name_, value_, pattern_] := With[
+	{inner = withName[environment, name, {value, "Expression"}]},
+	{kind = Replace[pattern, {
+		HoldComplete[Verbatim[Blank][Integer]] -> Integer,
+		HoldComplete[Verbatim[Blank][List] | _List] -> List,
+		_ -> None
+	}]},
+	If[kind === None, inner,
+		Append[inner, "Heads" -> Append[Lookup[environment, "Heads", <||>], name -> {value, kind}]]
+	]
+]
+
+constrainedBinding::usage = "constrainedBinding[environment, name, head] gives the quoted expression if the pattern fixes its head, and None otherwise."
+
+constrainedBinding[environment_, name_String, head_] := Replace[Lookup[Lookup[environment, "Heads", <||>], name, None], {
+	{value_HoldComplete, head} /; environment["Names"][name] === {value, "Expression"} :> value,
+	_ -> None
+}]
+
 SetAttributes[heldList, HoldAllComplete]
 heldList[elements___] := HoldComplete /@ Unevaluated[{elements}]
 
@@ -172,7 +221,7 @@ patternMatch[HoldComplete[Verbatim[Blank][head_]], v_, environment_, k_] := cond
 patternMatch[HoldComplete[Verbatim[Pattern][x_Symbol, p_]], v_, environment_, k_] := With[{name = fullName[x]}, Replace[environment["Names"][name], {
 	{bound_HoldComplete, "Expression"} :> patternMatch[HoldComplete[p], v, environment, Function[inner, conditioned[k[inner], sameTest[v, bound]]]],
 	{_, "Sequence"} :> Throw[None, untranslatable],
-	_Missing :> patternMatch[HoldComplete[p], v, withName[environment, name, {v, "Expression"}], k]
+	_Missing :> patternMatch[HoldComplete[p], v, withExpression[environment, name, v, HoldComplete[p]], k]
 }]]
 patternMatch[HoldComplete[Verbatim[Condition][p_, c_]], v_, environment_, k_] :=
 	patternMatch[HoldComplete[p], v, environment, Function[inner, conditioned[k[inner], truthTest[HoldComplete[c], inner]]]]
@@ -481,15 +530,16 @@ integerSignCondition[HoldComplete[NonPositive], value_] := integerBranches[value
 
 integerBranches::usage = "integerBranches[value, natural, negative] tests each representation of an integer and rejects other expressions."
 
-integerBranches[HoldComplete[value_], HoldComplete[natural_], HoldComplete[negative_]] := HoldComplete[
+integerBranches[value_, natural_, negative_] := integerBranches[value, HoldComplete[n], natural, negative]
+integerBranches[HoldComplete[value_], HoldComplete[index_], HoldComplete[natural_], HoldComplete[negative_]] := HoldComplete[
 	InductiveRecursor[Expressions][
 		Function[{Typed[entry, Expressions]}, Booleans],
 		Function[{Typed[sequence, Expressions...]}, Booleans],
 		Function[{Typed[atom, Atoms]}, InductiveRecursor[Atoms][
 			Function[{Typed[a, Atoms]}, Booleans],
 			Function[{Typed[name, Strings]}, "false"],
-			Function[{Typed[n, NonNegativeIntegers]}, natural],
-			Function[{Typed[n, NonNegativeIntegers]}, negative],
+			Function[{Typed[index, NonNegativeIntegers]}, natural],
+			Function[{Typed[index, NonNegativeIntegers]}, negative],
 			Function[{Typed[string, Strings]}, "false"],
 			Function[{Typed[head, Strings], Typed[text, Strings]}, "false"],
 			atom
@@ -500,6 +550,33 @@ integerBranches[HoldComplete[value_], HoldComplete[natural_], HoldComplete[negat
 		value
 	]
 ]
+
+(* For x = a - b and k = c - d, compare a + d with c + b.
+   A negative atom holds b - 1. This needs only comparisons of
+   naturals and hence works in the prelude. *)
+integerComparison::usage = "integerComparison[value, comparison, bound] compares a quoted integer with an integer literal."
+
+integerComparison[value_, comparison_, bound_Integer] := With[
+	{positive = Max[0, bound], negative = Max[0, -bound]},
+	integerBranches[value, HoldComplete[Decide[comparison[n + negative, positive]]],
+		HoldComplete[Decide[comparison[negative, positive + (n + 1)]]]]
+]
+
+integerRelation::usage = "integerRelation[condition, variable] gives a comparison of the variable to an integer, or None."
+
+integerRelation[HoldComplete[(comparison : Equal | Unequal | Less | Greater | LessEqual | GreaterEqual)[x_, k_Integer]], variable_] /;
+	HoldComplete[x] === variable && IntegerQ[Unevaluated[k]] := {comparison, k}
+integerRelation[HoldComplete[(comparison : Equal | Unequal | Less | Greater | LessEqual | GreaterEqual)[k_Integer, x_]], variable_] /;
+	HoldComplete[x] === variable && IntegerQ[Unevaluated[k]] := {
+		Replace[comparison, {Less -> Greater, Greater -> Less, LessEqual -> GreaterEqual, GreaterEqual -> LessEqual}], k
+	}
+integerRelation[_, _] := None
+
+integerComparisonTest::usage = "integerComparisonTest[function] gives the comparison of the argument of a pure function to an integer literal."
+
+integerComparisonTest[HoldComplete[Function[body_]]] := integerRelation[HoldComplete[body], HoldComplete[Slot[1]]]
+integerComparisonTest[HoldComplete[Function[x_Symbol | {x_Symbol}, body_]]] := integerRelation[HoldComplete[body], HoldComplete[x]]
+integerComparisonTest[_] := None
 
 argumentTest::usage = "argumentTest[pattern, test, value, environment] gives the Boolean condition for a pattern test."
 
@@ -523,6 +600,25 @@ argumentTest[
 ] /; KeyExistsQ[environment, "Theory"] && constantDeclaredQ[environment["Theory"], integerDecision[test]] :=
 	integerBranches[value, HoldComplete[Decide[test[n]]], HoldComplete[Decide[test[n + 1]]]]
 
+argumentTest[
+	HoldComplete[Verbatim[Blank][Integer] | Verbatim[Pattern][_, Verbatim[Blank][Integer]]],
+	test : HoldComplete[_Function], value_, _
+] /; ListQ[integerComparisonTest[test]] := Replace[integerComparisonTest[test],
+	{comparison_, bound_} :> integerComparison[value, comparison, bound]]
+
+(* Reuse the same match for a named pattern test. Inspect its rules
+   only at the outer level so a test that calls itself stays opaque.
+   A name already bound by a pattern denotes that binding. *)
+argumentTest[_, test : HoldComplete[symbol_Symbol], value_, environment_] /;
+	! TrueQ[$readingPredicate] && KeyExistsQ[environment, "Theory"] &&
+	AtomQ[Unevaluated[symbol]] && Context[Unevaluated[symbol]] =!= "System`" && ! KeyExistsQ[environment["Names"], fullName[symbol]] &&
+	OwnValues[symbol] === {} && UpValues[symbol] === {} &&
+	MemberQ[{{}, {Protected}}, Attributes[symbol]] &&
+	constantDeclaredQ[environment["Theory"], HoldComplete[MatchQ]] :=
+	With[{function = predicateMatchFunction[test, definitionStatements[symbol]]},
+		matchTest[applied[function, value]] /; MatchQ[function, _HoldComplete]
+	]
+
 argumentTest[_, test_, value_, environment_] := truthTest[applied[test, value], environment]
 
 (* Keep the integer restriction of a sequence on the test of its entries. *)
@@ -533,10 +629,112 @@ sequenceEntryTest[
 		Verbatim[Pattern][_, (Verbatim[BlankSequence] | Verbatim[BlankNullSequence])[Integer]]],
 	HoldComplete[test : Positive | NonNegative | Negative | NonPositive | PrimeQ | PrimePowerQ | EvenQ | OddQ]
 ] := HoldComplete[PatternTest[Blank[Integer], test]]
+sequenceEntryTest[
+	HoldComplete[(Verbatim[BlankSequence] | Verbatim[BlankNullSequence])[Integer] |
+		Verbatim[Pattern][_, (Verbatim[BlankSequence] | Verbatim[BlankNullSequence])[Integer]]],
+	HoldComplete[test_Function]
+] /; ListQ[integerComparisonTest[HoldComplete[test]]] := HoldComplete[PatternTest[Blank[Integer], test]]
 sequenceEntryTest[_, HoldComplete[test_]] := HoldComplete[PatternTest[Blank[], test]]
 
-(* a condition or a test as the expression it evaluates, quoted, whose value must be True *)
-truthTest[test_HoldComplete, environment_] := sameTest[evaluated[quoted[test, environment]], atomTerm["System`True"]]
+(* A quoted integer needs a split on its two constructors. A literal
+   and the length of a list already give the two natural parts a and b
+   of a - b. Compare a - b with c - d by comparing a + d with c + b. *)
+integerOperand::usage = "integerOperand[term, environment] gives a matched integer, a pair of natural parts or None."
+
+integerOperand[HoldComplete[k_Integer], _] /; IntegerQ[Unevaluated[k]] := With[{positive = Max[k, 0], negative = Max[-k, 0]},
+	{HoldComplete[positive], HoldComplete[negative]}
+]
+integerOperand[HoldComplete[x_Symbol], environment_] := constrainedBinding[environment, fullName[x], Integer]
+integerOperand[HoldComplete[Length[x_Symbol]], environment_] := Replace[constrainedBinding[environment, fullName[x], List],
+	HoldComplete[items_] :> {HoldComplete[Length[{Arguments[items]}]], HoldComplete[0]}
+]
+integerOperand[_, _] := None
+
+compareOperands::usage = "compareOperands[relation, left, right] compares integers and list lengths without evaluating the matched expressions."
+
+compareOperands[relation_, left_HoldComplete, right_] := integerBranches[left, HoldComplete[n],
+	compareOperands[relation, {HoldComplete[n], HoldComplete[0]}, right],
+	compareOperands[relation, {HoldComplete[0], HoldComplete[n + 1]}, right]
+]
+compareOperands[relation_, left_List, right_HoldComplete] := integerBranches[right, HoldComplete[m],
+	compareOperands[relation, left, {HoldComplete[m], HoldComplete[0]}],
+	compareOperands[relation, left, {HoldComplete[0], HoldComplete[m + 1]}]
+]
+compareOperands[relation_, {HoldComplete[a_], HoldComplete[b_]}, {HoldComplete[c_], HoldComplete[d_]}] :=
+	HoldComplete[Decide[relation[a + d, c + b]]]
+
+(* A compound with head Integer matches an integer blank too. SameQ
+   compares such expressions as they stand. Equal accepts two
+   identical expressions. An order comparison can remain undecided
+   even when its arguments are identical. *)
+operandTest::usage = "operandTest[relation, left, right] tests a relation of two known operands."
+
+operandTest[relation_, left_, right_] := With[
+	{quotedPair = MatchQ[{left, right}, {_HoldComplete, _HoldComplete}]},
+	Which[
+		relation === SameQ || relation === UnsameQ,
+			With[{same = If[quotedPair, sameTest[left, right], compareOperands[Equal, left, right]]},
+				If[relation === SameQ, same, notTest[same]]
+			],
+		quotedPair && relation === Equal,
+			orTests[sameTest[left, right], compareOperands[relation, left, right]],
+		True,
+			compareOperands[relation, left, right]
+	]
+]
+
+(* On a compound that matches _Integer an inequality can remain
+   undecided. Negating the failure of its test would give a spurious
+   match. Push negation down to the comparisons instead. *)
+oppositeRelation::usage = "oppositeRelation[relation] gives the relation with the opposite truth value on integers."
+
+oppositeRelation[relation_] := Replace[relation, {
+	SameQ -> UnsameQ, UnsameQ -> SameQ, Equal -> Unequal, Unequal -> Equal,
+	Less -> GreaterEqual, GreaterEqual -> Less, Greater -> LessEqual, LessEqual -> Greater
+}]
+
+(* A Boolean combination is structural only where every operand is.
+   Otherwise quote the whole condition for the evaluator, preserving
+   its order and any short circuit. *)
+integerCondition::usage = "integerCondition[condition, environment] gives a structural Boolean test on bound integers or None. A third argument True tests the negation."
+
+integerCondition[condition_, environment_] := integerCondition[condition, environment, False]
+integerCondition[HoldComplete[Not[condition_]], environment_, negate_] :=
+	integerCondition[HoldComplete[condition], environment, ! negate]
+integerCondition[HoldComplete[(operation : And | Or)[conditions__]], environment_, negate_] := With[
+	{tests = Map[Function[condition, integerCondition[condition, environment, negate]], heldList[conditions]]},
+	If[MatchQ[tests, {__HoldComplete}],
+		Fold[If[(operation === And) =!= negate, andTests, orTests], tests],
+		None
+	]
+]
+integerCondition[HoldComplete[(relation : SameQ | UnsameQ)[x_Symbol, {}]], environment_, negate_] :=
+	integerCondition[HoldComplete[relation[Length[x], 0]], environment, negate]
+integerCondition[HoldComplete[(relation : SameQ | UnsameQ)[{}, x_Symbol]], environment_, negate_] :=
+	integerCondition[HoldComplete[relation[Length[x], 0]], environment, negate]
+(* Negating an arithmetic chain can expose information about
+   nonadjacent operands. For example, 1 <= x < 1 is false even
+   when a compound x leaves both individual comparisons undecided.
+   Keep the whole chain for the evaluator in this case. *)
+integerCondition[HoldComplete[(relation : Equal | SameQ | Less | LessEqual | Greater | GreaterEqual)[x_, y_, z_, rest___]], environment_, negate_] /;
+	! negate || relation === SameQ :=
+	integerCondition[HoldComplete[And[relation[x, y], relation[y, z, rest]]], environment, negate]
+integerCondition[HoldComplete[Inequality[x_, relation : Less | LessEqual | Greater | GreaterEqual | Equal, y_, rest__]], environment_, False] :=
+	integerCondition[HoldComplete[And[relation[x, y], Inequality[y, rest]]], environment, False]
+integerCondition[HoldComplete[Inequality[x_, relation : Less | LessEqual | Greater | GreaterEqual | Equal, y_]], environment_, negate_] :=
+	integerCondition[HoldComplete[relation[x, y]], environment, negate]
+integerCondition[HoldComplete[(relation : SameQ | UnsameQ | Equal | Unequal | Less | LessEqual | Greater | GreaterEqual)[x_, y_]], environment_, negate_] := With[
+	{left = integerOperand[HoldComplete[x], environment], right = integerOperand[HoldComplete[y], environment]},
+	If[left === None || right === None, None, operandTest[If[negate, oppositeRelation[relation], relation], left, right]]
+]
+integerCondition[_, _, _] := None
+
+orTests::usage = "orTests[left, right] forms the disjunction of two held Boolean tests."
+
+orTests[HoldComplete[left_], HoldComplete[right_]] := HoldComplete[Or[left, right]]
+
+truthTest[test_HoldComplete, environment_] := Replace[integerCondition[test, environment],
+	None :> sameTest[evaluated[quoted[test, environment]], atomTerm["System`True"]]]
 evaluated[HoldComplete[e_]] := HoldComplete[ExpressionEvaluate[e]]
 applied[HoldComplete[f_], HoldComplete[v_]] := HoldComplete[f[v]]
 
