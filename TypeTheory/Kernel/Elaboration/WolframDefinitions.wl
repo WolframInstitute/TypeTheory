@@ -3177,6 +3177,77 @@ formalizeStatements[environment_, held_, type_, Automatic | 2, {
 	periodicHalfQ[HoldComplete[helper]] :=
 	With[{declarations = isolatedDefinition[environment, held, periodicSum[], type]}, declarations /; ListQ[declarations]]
 
+(* Gamma[z + r] / Gamma[z] is the product of z through z + r - 1
+   in steps of one. Use it at z = n / b with n positive, where
+   r = (k - 1) n / b is a natural number. Clear all denominators
+   in the product before performing one rational division. *)
+positiveRatioArgumentQ::usage = "positiveRatioArgumentQ[left, name, type] tests whether a quotient of gamma functions is being read on the positive integers."
+
+positiveRatioArgumentQ[
+	HoldComplete[Verbatim[HoldPattern][Verbatim[Condition][_Symbol[Verbatim[PatternTest][Verbatim[Pattern][n_Symbol, Verbatim[Blank][]], NumericQ]],
+		TrueQ[GreaterEqual[n_Symbol, 1]]]]], HoldComplete[n_Symbol],
+	HoldComplete[domain_ -> Rationals]
+] := MatchQ[readingDomain[HoldComplete[domain]],
+	HoldComplete[Subtype[Function[{Typed[u_Symbol, Naturals | NonNegativeIntegers]}, Greater[u_Symbol, 0] | GreaterEqual[u_Symbol, 1]]]]
+]
+positiveRatioArgumentQ[HoldComplete[Verbatim[HoldPattern][_Symbol[Verbatim[PatternTest][Verbatim[Pattern][n_Symbol, Verbatim[Blank][Integer]], Positive]]]],
+	HoldComplete[n_Symbol], _] := True
+positiveRatioArgumentQ[_, _, _] := False
+
+gammaQuotient::usage = "gammaQuotient[step, scale, multiple] gives a rational function of the positive integers by a finite product."
+
+gammaQuotient[b_Integer, c_Integer, multiple_Integer] := HoldComplete[
+	Function[{Typed[input, Subtype[Function[{Typed[t, NonNegativeIntegers]}, t > 0]]]},
+		(Factorial[input["element"]] b^(multiple input["element"])) /
+			(c InductiveRecursor[NonNegativeIntegers][
+				Function[{Typed[index, NonNegativeIntegers]}, NonNegativeIntegers], 1,
+				Function[{Typed[index, NonNegativeIntegers], Typed[previous, NonNegativeIntegers]},
+					(input["element"] + b index) previous
+				], multiple input["element"]
+			])
+	]
+]
+
+formalizeStatements[environment_, held_, type_, Automatic | 1, {
+	HoldComplete[SetDelayed[left_, Simplify[Times[Gamma[Plus[n_Symbol, 1]], Times[Gamma[Times[n_Symbol, Power[b_Integer, -1]]],
+		Power[Times[c_Integer, Gamma[Times[k_Integer, Times[n_Symbol, Power[b_Integer, -1]]]]], -1]]]]]]
+}] /; plainNumericHelperQ[held] && positiveRatioArgumentQ[HoldComplete[left], HoldComplete[n], type] &&
+	AllTrue[{HoldComplete[b], HoldComplete[c], HoldComplete[k]}, MatchQ[HoldComplete[x_Integer] /; IntegerQ[Unevaluated[x]] && x > 0]] &&
+	k > 1 && Divisible[k - 1, b] :=
+	With[{declarations = isolatedDefinition[environment, held, gammaQuotient[b, c, Quotient[k - 1, b]], type]},
+		declarations /; ListQ[declarations]
+	]
+
+(* With p positive, Mod[a / p, 1] is Mod[a, p] / p. The inverse
+   of q exists under the coprimality condition, retained on the
+   second argument as a subtype depending on the first. *)
+modularFractions::usage = "modularFractions[power, step] tabulates the negatives of powers multiplied by an inverse, reduced modulo one."
+
+modularFractions[power_Integer, step_Integer] := Replace[
+	tabulatedValues[HoldComplete[index], HoldComplete[
+		Mod[-index^power ModularInverse[other["element"], modulus["element"]], modulus["element"]]/modulus["element"]
+	], 0, HoldComplete[Quotient[modulus["element"], step] + 1]],
+	HoldComplete[values_] :> HoldComplete[Function[{
+		Typed[modulus, Subtype[Function[{Typed[m, NonNegativeIntegers]}, m > 0]]],
+		Typed[other, Subtype[Function[{Typed[r, Integers]}, GCD[modulus["element"], r] == 1]]]
+	}, values]]
+]
+
+formalizeStatements[environment_, held_, None, Automatic | 2, {
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][Verbatim[Condition][_Symbol[
+		Verbatim[PatternTest][Verbatim[Pattern][p_Symbol, Verbatim[Blank][Integer]], Positive],
+		Verbatim[Pattern][q_Symbol, Verbatim[Blank][Integer]]], CoprimeQ[p_Symbol, q_Symbol]]],
+		Verbatim[With][{Verbatim[Set][inverse_Symbol, PowerMod[q_Symbol, -1, p_Symbol]]},
+			Table[Mod[Times[Times[-1, Power[i_Symbol, exponent_Integer]], Times[inverse_Symbol, Power[p_Symbol, -1]]], 1],
+				{i_Symbol, 0, Floor[Times[p_Symbol, Power[step_Integer, -1]]]}]
+		]
+	]]
+}] /; plainNumericHelperQ[held] && DuplicateFreeQ[{HoldComplete[p], HoldComplete[q], HoldComplete[inverse], HoldComplete[i]}] &&
+	IntegerQ[Unevaluated[exponent]] && exponent > 0 && IntegerQ[Unevaluated[step]] && step > 0 :=
+	With[{declarations = isolatedDefinition[environment, held, modularFractions[exponent, step], None]},
+		declarations /; ListQ[declarations]
+	]
+
 (* A guarded lookup in a fixed table has a finite domain. Inspect the
    value while held. Neither a computation of the table nor a delayed
    entry is run to get a definition. *)
@@ -6987,22 +7058,24 @@ translatedCore[coreForm["CallDynamic"][head_, {function_, initial_, steps_}], lo
    from the front so each step adds one entry in constant time. *)
 tabulation::usage = "tabulation marks a Table over a range beginning at zero or one."
 
+tabulatedValues::usage = "tabulatedValues[index, value, start, count] maps a function over consecutive natural numbers."
+
+tabulatedValues[HoldComplete[index_], HoldComplete[value_], lower_, HoldComplete[count_]] := HoldComplete[
+	Map[Function[{Typed[index, NonNegativeIntegers]}, value], InductiveRecursor[NonNegativeIntegers][
+		Function[{Typed[step, NonNegativeIntegers]}, NonNegativeIntegers -> {NonNegativeIntegers}],
+		Function[{Typed[position, NonNegativeIntegers]}, Typed[{}, {NonNegativeIntegers}]],
+		Function[{Typed[step, NonNegativeIntegers], Typed[next, NonNegativeIntegers -> {NonNegativeIntegers}]},
+			Function[{Typed[position, NonNegativeIntegers]}, Prepend[position][next[position + 1]]]
+		],
+		count
+	][lower]]
+]
+
 translatedCore[coreForm["CallDynamic"][head_, {function_, start_, end_}], locals_] /;
 	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[tabulation]], ___]] :=
 	Replace[{appliedFunction[levelStripped[function], locals, 1, "Table"], translatedCore[start, locals], translatedCore[end, locals]},
-		{{{HoldComplete[index_]}, body_HoldComplete}, HoldComplete[lower : 0 | 1], HoldComplete[count_]} :> Replace[
-			tableEntry[body, HoldComplete[index], lower, HoldComplete[count]],
-			HoldComplete[value_] :> HoldComplete[
-				Map[Function[{Typed[index, NonNegativeIntegers]}, value], InductiveRecursor[NonNegativeIntegers][
-					Function[{Typed[step, NonNegativeIntegers]}, NonNegativeIntegers -> {NonNegativeIntegers}],
-					Function[{Typed[position, NonNegativeIntegers]}, Typed[{}, {NonNegativeIntegers}]],
-					Function[{Typed[step, NonNegativeIntegers], Typed[next, NonNegativeIntegers -> {NonNegativeIntegers}]},
-						Function[{Typed[position, NonNegativeIntegers]}, Prepend[position][next[position + 1]]]
-					],
-					count
-				][lower]]
-			]
-		]
+		{{{HoldComplete[index_]}, body_HoldComplete}, HoldComplete[lower : 0 | 1], HoldComplete[count_]} :>
+			tabulatedValues[HoldComplete[index], tableEntry[body, HoldComplete[index], lower, HoldComplete[count]], lower, HoldComplete[count]]
 	]
 
 (* A polynomial in a natural index can be negative even when the

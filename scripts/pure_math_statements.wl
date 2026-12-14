@@ -173,5 +173,11 @@
 
 	(* A whole-number argument contributes zero, including at a nontrivial common factor. *)
 	{"negativeMultiplier", {DedekindSum}, DedekindSum[-3, 7] == 1/14, "Proved"},
-	{"compositePeriod", {DedekindSum}, DedekindSum[4, 6] == 1/18, "Refuted"}
+	{"compositePeriod", {DedekindSum}, DedekindSum[4, 6] == 1/18, "Refuted"},
+
+	(* A positive argument gives an integer shift between the two Gamma arguments. *)
+	{"gammaProduct", {Typed[MyrheimMeyerOrderingFraction, Subtype[Typed[u, Naturals] |-> u > 0] -> Rationals]},
+		MyrheimMeyerOrderingFraction[3] == 8/35, "Proved"},
+	{"gammaWrongValue", {Typed[MyrheimMeyerOrderingFraction, Subtype[Typed[u, Naturals] |-> u > 0] -> Rationals]},
+		MyrheimMeyerOrderingFraction[4] == 1/5, "Refuted"}
 }

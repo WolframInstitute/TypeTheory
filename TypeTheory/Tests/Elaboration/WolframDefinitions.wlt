@@ -4854,3 +4854,61 @@ VerificationTest[
 	True,
 	TestID -> "A-sum-of-periodic-products-uses-zero-at-a-whole-number-even-for-a-composite-period"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{ratioOfVolumes, doubleStep, unevenStep, unrestricted, base = TypeTheoryEnvironment["NumberTheory"]},
+			ratioOfVolumes[n_?NumericQ] /; TrueQ[n >= 1] := Simplify[Gamma[n + 1] Gamma[n/2]/(2 Gamma[3 n/2])];
+			doubleStep[n_Integer?Positive] := Simplify[Gamma[n + 1] Gamma[n/3]/(5 Gamma[7 n/3])];
+			unevenStep[n_Integer?Positive] := Simplify[Gamma[n + 1] Gamma[n/3]/(5 Gamma[2 n/3])];
+			unrestricted[n_Integer] := Simplify[Gamma[n + 1] Gamma[n/2]/(2 Gamma[3 n/2])];
+			With[{
+				first = TypeTheoryFormalize[ratioOfVolumes, base, "Type" -> Subtype[Typed[u, Naturals] |-> u > 0] -> Rationals],
+				second = TypeTheoryFormalize[doubleStep, base]
+			},
+				MatchQ[{first, second}, {{_TypeTheoryDefinition}, {_TypeTheoryDefinition}}] &&
+				AllTrue[{ratioOfVolumes, unevenStep, unrestricted}, Function[name,
+					! MatchQ[TypeTheoryFormalize[name, base], {__TypeTheoryDefinition}]
+				]] && With[{environment = TypeTheoryEnvironment[base, Join[first, second]]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[ratioOfVolumes[0], environment]]] &&
+					TypeTheoryProof[ratioOfVolumes[1] == 1 && ratioOfVolumes[3] == 8/35 && ratioOfVolumes[4] == 1/10 &&
+						doubleStep[1] == 9/20 && doubleStep[2] == 81/2200, environment, {"Decide"}]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Ratios-of-gamma-values-have-a-finite-product-at-positive-integer-shifts"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{inverseResidues, cubes, noCondition, base = TypeTheoryEnvironment["NumberTheory"]},
+			inverseResidues[p_Integer?Positive, q_Integer] /; CoprimeQ[p, q] :=
+				With[{r = PowerMod[q, -1, p]}, Table[Mod[-i^2 r/p, 1], {i, 0, Floor[p/2]}]];
+			cubes[p_Integer?Positive, q_Integer] /; CoprimeQ[p, q] :=
+				With[{r = PowerMod[q, -1, p]}, Table[Mod[-i^3 r/p, 1], {i, 0, Floor[p/3]}]];
+			noCondition[p_Integer?Positive, q_Integer] :=
+				With[{r = PowerMod[q, -1, p]}, Table[Mod[-i^2 r/p, 1], {i, 0, Floor[p/2]}]];
+			With[{squares = TypeTheoryFormalize[inverseResidues, base], powers = TypeTheoryFormalize[cubes, base]},
+				MatchQ[{squares, powers}, {{_TypeTheoryDefinition}, {_TypeTheoryDefinition}}] &&
+				! MatchQ[TypeTheoryFormalize[noCondition, base], {__TypeTheoryDefinition}] &&
+				With[{environment = TypeTheoryEnvironment[base, Join[squares, powers]]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[inverseResidues[4,
+						"subtype"[Typed[2, Integers], "decideSoundness"["equalityReflexivity"["true"]]]], environment]]] &&
+					TypeTheoryProof[
+						inverseResidues[5, "subtype"[Typed[-2, Integers], "decideSoundness"["equalityReflexivity"["true"]]]] ==
+							Typed[{0, 3/5, 2/5}, {Rationals}] &&
+						cubes[7, "subtype"[Typed[3, Integers], "decideSoundness"["equalityReflexivity"["true"]]]] ==
+							Typed[{0, 2/7, 2/7}, {Rationals}],
+						environment, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "A-table-of-modular-fractions-keeps-the-second-argument-coprime-to-the-first"
+]

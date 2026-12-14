@@ -1364,6 +1364,37 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+[CoprimeQ]() makes the modular inverse in this table well-defined. The second argument has a type that depends on the first. Its elements are integers coprime to $p$. For each index $i$, reduce $-i^2 r$ modulo $p$ before dividing by $p$.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+inverseResidues[p_Integer?Positive, q_Integer] /; CoprimeQ[p, q] :=
+    With[{r = PowerMod[q, -1, p]}, Table[Mod[-i^2 r/p, 1], {i, 0, Floor[p/2]}]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[inverseResidues]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[ForAll[{Typed[q, Subtype[Typed[x, Integers] |-> GCD[5, x] == 1]]},
+    Length[inverseResidues[5, q]] == 3], {"Introduce", "Reflexivity"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
 The squares modulo a positive integer $m$ are already represented by the integers from 0 through $\lfloor m/2\rfloor$. The remaining integers give the same residues by symmetry.
 
 ```wl
@@ -2367,6 +2398,37 @@ TypeTheoryProof[
     progressionFreeQ[{1, 1, 1}] && ! progressionFreeQ[{3, 1, 2}],
     {"Decide"}
 ]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+Restrict the argument of a ratio of gamma functions to positive integers. The two arguments $n/2$ and $3n/2$ differ by the integer $n$. The recurrence $\Gamma(z+1)=z\Gamma(z)$ turns their quotient into a finite product. The resulting definition needs only factorials, integer arithmetic and one rational division.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+ratioOfVolumes[n_?NumericQ] /; TrueQ[n >= 1] :=
+    Simplify[Gamma[n + 1] Gamma[n/2]/(2 Gamma[3 n/2])];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[ratioOfVolumes,
+    "Type" -> Subtype[Typed[u, Naturals] |-> u > 0] -> Rationals]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[ratioOfVolumes[3] == 8/35 && ratioOfVolumes[4] == 1/10, {"Decide"}]
 ```
 
 <!-- => Proof complete -->
