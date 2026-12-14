@@ -357,6 +357,56 @@ triangularCoefficient[_] := None
    pattern for Min and Max. A binder in the body can hide the argument. *)
 integerListOperations::usage = "integerListOperations[left, body] marks reductions of an integer list for recursion on the list."
 
+(* A fixed table may key a pair of positive integers by their sorted
+   order. Keep the priority of the tables and the final formula. *)
+orderedTableEntries::usage = "orderedTableEntries[table] gives literal entries keyed by pairs of integers."
+
+orderedTableEntries[HoldComplete[table_Symbol]] /; ! systemSymbolQ[table] && UpValues[table] === {} := Replace[OwnValues[table], {
+	{Verbatim[RuleDelayed][_, Verbatim[Association][entries : Verbatim[Rule][{_Integer, _Integer}, _Integer | {_Integer, _Integer}] ..]]} /;
+		FreeQ[HoldComplete[entries], Verbatim[Integer][___]] && DuplicateFreeQ[Map[First, {entries}]] :> {entries},
+	_ -> None
+}]
+
+orderedTableEntries[_] := None
+
+orderedTableCases::usage = "orderedTableCases[pair, clauses] gives the branches of a lookup keyed by the sorted pair, using the final formula at missing keys."
+
+orderedTableCases[_, {HoldComplete[True], value_HoldComplete}] := value
+orderedTableCases[pair : HoldComplete[key_], {HoldComplete[SameQ[First[key_], k_Integer]], HoldComplete[value_], rest__}] /; IntegerQ[Unevaluated[k]] :=
+	Replace[orderedTableCases[pair, {rest}], HoldComplete[other_] :> HoldComplete[If[First[key] == k, value, other]]]
+orderedTableCases[pair : HoldComplete[key_], {HoldComplete[KeyExistsQ[table_Symbol, key_]], value_, rest__}] := With[
+	{entries = orderedTableEntries[HoldComplete[table]], fallback = orderedTableCases[pair, {rest}]},
+	If[ListQ[entries] && Length[entries] <= 128 && MatchQ[fallback, _HoldComplete] &&
+		MemberQ[{HoldComplete[table[key]], HoldComplete[{table[key], table[key]}]}, value],
+		Fold[Function[{later, rule}, Replace[{rule, later}, {
+			{Verbatim[Rule][{i_, j_}, result_], HoldComplete[other_]} :> With[
+				{answer = If[value === HoldComplete[table[key]], result, {result, result}]},
+				HoldComplete[If[First[key] == i && Last[key] == j, answer, other]]
+			]
+		}]], fallback, Reverse[entries]],
+		None
+	]
+]
+orderedTableCases[_, _] := None
+
+(* Sort two positive integers once. Their minimum and maximum give
+   the two components of the key. A table must be a fixed value
+   distinct from the argument names and the locally bound pair. *)
+integerListOperations[left_HoldComplete, HoldComplete[Verbatim[With][
+	{Verbatim[Set][pair_Symbol, Sort[{x_Symbol, y_Symbol}]]}, Which[clauses__]
+]]] /; DuplicateFreeQ[{HoldComplete[pair], HoldComplete[x], HoldComplete[y]}] &&
+	positiveExpressionQ[HoldComplete[x]] && positiveExpressionQ[HoldComplete[y]] &&
+	! FreeQ[left, Verbatim[Pattern][x, Verbatim[Blank][Integer]]] && ! FreeQ[left, Verbatim[Pattern][y, Verbatim[Blank][Integer]]] &&
+	FreeQ[HoldComplete[clauses], _Function | _With | _Module | _Block | _Set | _SetDelayed | _Rule | _RuleDelayed] &&
+	FreeQ[reboundNames[HoldComplete[clauses]], HoldComplete[pair]] &&
+	! IntersectingQ[Cases[HoldComplete[clauses], HoldPattern[KeyExistsQ[table_Symbol, _]] :> HoldComplete[table], Infinity],
+		Prepend[Cases[left, name_Symbol :> HoldComplete[name], Infinity, Heads -> True], HoldComplete[pair]]] := With[
+	{choices = heldParts[HoldComplete[clauses]]},
+	{result = If[Length[choices] <= 48, orderedTableCases[HoldComplete[pair], choices], None]},
+	{expanded = ReplaceAll[result, {HoldPattern[First[pair]] :> Min[x, y], HoldPattern[Last[pair]] :> Max[x, y]}]},
+	expanded /; MatchQ[expanded, _HoldComplete] && FreeQ[expanded, HoldPattern[pair]]
+]
+
 integerListOperations[left_HoldComplete, HoldComplete[helper_Symbol[function_, entries_Symbol]]] /;
 	! FreeQ[left, Verbatim[Pattern][entries, {Verbatim[BlankNullSequence][Integer]}]] &&
 	triangularCoefficient[HoldComplete[function]] =!= None &&
@@ -377,6 +427,12 @@ integerListOperations[left_HoldComplete, body_HoldComplete] := If[
 		ReplaceAll[Replace[integerSetBody[body, Union[arbitrary, nonempty]],
 			HoldComplete[TrueQ[test_]] /; integerListComparisonQ[HoldComplete[test], lists, nonemptyLists] :> HoldComplete[test]
 		], {
+			HoldPattern[(Equal | SameQ)[values_Symbol, Range[0, Plus[Length[items_Symbol], -1]]]] /;
+				MemberQ[lists, HoldComplete[values]] && MemberQ[lists, HoldComplete[items]] :>
+				Equal[values, Inactive[integerListPositions][items]],
+			HoldPattern[(Equal | SameQ)[Range[0, Plus[Length[items_Symbol], -1]], values_Symbol]] /;
+				MemberQ[lists, HoldComplete[values]] && MemberQ[lists, HoldComplete[items]] :>
+				Equal[Inactive[integerListPositions][items], values],
 			HoldPattern[Total[name_Symbol]] /; MemberQ[lists, HoldComplete[name]] :> Inactive[integerListTotal][name],
 			HoldPattern[Total[Abs[name_Symbol]]] /; MemberQ[lists, HoldComplete[name]] :> Inactive[integerListAbsoluteTotal][name],
 			HoldPattern[MemberQ[name_Symbol, entry : _Symbol | _Integer]] /;
@@ -2848,11 +2904,13 @@ formalizeStatements[environment_, held_, type_HoldComplete, 1, source : {_, _, _
 integerTableValues::usage = "integerTableValues[table, kind] gives the integer keys of a literal list or association and the integers or lists of integers stored there."
 
 integerTableValues[HoldComplete[table_Symbol], List] := Replace[OwnValues[table], {
-	{Verbatim[RuleDelayed][_, values : {(_Integer | {___Integer}) ..}]} :> Thread[Range[Length[values]] -> values],
+	{Verbatim[RuleDelayed][_, values : {(_Integer | {___Integer}) ..}]} /;
+		FreeQ[HoldComplete[values], Verbatim[Integer][___]] :> Thread[Range[Length[values]] -> values],
 	_ -> None
 }]
 integerTableValues[HoldComplete[table_Symbol], Association] := Replace[OwnValues[table], {
-	{Verbatim[RuleDelayed][_, Verbatim[Association][entries : Verbatim[Rule][_Integer, _Integer | {___Integer}] ..]]} :> SortBy[{entries}, First],
+	{Verbatim[RuleDelayed][_, Verbatim[Association][entries : Verbatim[Rule][_Integer, _Integer | {___Integer}] ..]]} /;
+		FreeQ[HoldComplete[entries], Verbatim[Integer][___]] :> SortBy[{entries}, First],
 	_ -> None
 }]
 
@@ -6092,6 +6150,22 @@ distinctIntegerCount[HoldComplete[list_]] := Replace[
 translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
 	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListDistinctCount]], ___]] :=
 	distinctIntegerCount[translatedCore[argument, locals]]
+
+integerListPositions::usage = "integerListPositions marks the integers from zero up to the length of a list less one."
+
+(* The ordinal of the first entry is zero. Recursion over the length
+   builds the ordinals in descending order. An empty list gives {}. *)
+translatedCore[coreForm["CallDynamic"][head_, {list_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListPositions]], ___]] :=
+	Replace[translatedCore[list, locals], HoldComplete[items_] :> HoldComplete[
+		Reverse[InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[step, NonNegativeIntegers]}, {Integers}], {},
+			Function[{Typed[step, NonNegativeIntegers], Typed[earlier, {Integers}]},
+				Prepend[Typed[step, Integers]][earlier]
+			],
+			Length[items]
+		]]
+	]]
 
 residueClassCount::usage = "residueClassCount marks the number of distinct residues of a list of integers at a positive modulus."
 missingPrimeResidues::usage = "missingPrimeResidues marks a test for a missing residue at every prime up to a bound."

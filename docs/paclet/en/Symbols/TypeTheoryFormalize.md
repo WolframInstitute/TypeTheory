@@ -72,6 +72,8 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A factor projection that explicitly returns the empty list at 1 keeps that value in sums, products and quantifiers. In particular, every exponent in that empty list satisfies any given predicate.
 - For `f[x_] := f[x, x]`, the setting `"Arity" -> 1` with an explicit type can use a two-argument clause that accepts the entire domain in both places. Any other clause must be disjoint from the calls being read.
 - A lookup in a fixed list under `1 <= n <= Length[values]`, or in an association under `KeyExistsQ[values, n]` for positive integer *n*, gives a function on the stored indices. The values must be literal integers or lists of integers. The reading inspects the table without evaluating delayed entries.
+- A fixed table can also have pairs of integers as keys. With `key = Sort[{x, y}]` for positive integers, [Which]() can test the first component or use [KeyExistsQ]() to look up the pair. The first matching branch gives the result. A final branch gives the result at missing keys.
+- For lists of integers, `x === Range[0, Length[y] - 1]` compares `x` with the positions of `y` numbered from zero. The same reading works with [Equal]() and with the comparison reversed.
 - [Table]() can start at zero or one and run to a natural number. With indices 0 through $n-1$, it has exactly $n$ entries. Each entry can be an integer polynomial of the index and integer arguments with positive exponents, or a call such as `Fibonacci[k]` or `BernoulliB[k]`.
 - [AllTrue]() can test whether every run of a given digit in [IntegerDigits]() has even length, using [Cases]() on the groups given by [Split](). The base must be at least 2.
 - [NestWhileList]() with [All]() and a finite step count can follow a function on positive integers through the first zero or repeated value. The list includes the starting value and the value that stopped the iteration. For a step count that can also be [Infinity](), use `"Type"` to restrict the count to [Naturals]().
@@ -981,6 +983,71 @@ SetTypeTheoryEnvironment["Prelude"]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
+
+---
+
+Look up the bounds for a pair of positive integers in either order. The table stores the smaller argument first.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+edgeLimits = <|{2, 4} -> {3, 6}, {3, 5} -> {5, 8}|>;
+edgeBounds[x_Integer?Positive, y_Integer?Positive] := With[{key = Sort[{x, y}]},
+    Which[KeyExistsQ[edgeLimits, key], edgeLimits[key], True, {First[key], Last[key]}]
+];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[edgeBounds]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+For $(4,2)$ the key is $(2,4)$. For $(4,1)$ the table has no entry, so the final branch of [Which]() returns the sorted pair.
+
+```wl
+TypeTheoryProof[edgeBounds[4, 2] == {3, 6} && edgeBounds[4, 1] == {1, 4}, {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+Check that the entries of a list are its positions numbered from zero.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+positionLabelsQ[v : {___Integer}] := v === Range[0, Length[v] - 1];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[positionLabelsQ]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+The empty list has no positions. A nonempty list must start at zero and end at its length less one.
+
+```wl
+TypeTheoryProof[positionLabelsQ[{}] && positionLabelsQ[{0, 1, 2}] && ! positionLabelsQ[{1, 2}], {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ---
 

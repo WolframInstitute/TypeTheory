@@ -4207,3 +4207,91 @@ VerificationTest[
 	True,
 	TestID -> "Only-a-known-coefficient-and-the-exact-triangular-helper-are-read"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{knownLimits, openLimits, pairBounds, base = TypeTheoryEnvironment["NumberTheory"]},
+			knownLimits = <|{2, 4} -> 6, {3, 5} -> 11|>;
+			openLimits = <|{2, 4} -> {4, 8}, {4, 6} -> {7, 17}|>;
+			pairBounds[r_Integer?Positive, s_Integer?Positive] := With[{key = Sort[{r, s}]},
+				Which[
+					First[key] === 1, {1, 1},
+					KeyExistsQ[knownLimits, key], {knownLimits[key], knownLimits[key]},
+					KeyExistsQ[openLimits, key], openLimits[key],
+					True, {First[key], Last[key]}
+				]
+			];
+			With[{declarations = TypeTheoryFormalize[pairBounds, base]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					Head[read] === TypeTheoryEnvironment &&
+					FailureQ[TypeTheoryType[TypeTheoryTerm[pairBounds[0, 3], read]]] &&
+					TypeTheoryProof[
+						pairBounds[1, 6] == {1, 1} && pairBounds[4, 2] == {6, 6} && pairBounds[2, 4] == {6, 6} &&
+						pairBounds[3, 5] == {11, 11} && pairBounds[6, 4] == {7, 17} && pairBounds[5, 2] == {2, 5},
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Fixed-pair-tables-sort-the-key-and-keep-the-first-hit-and-final-formula"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{pairValues, otherValues, delayed, malformed, missingCase, changed, indirect, strange, shadow,
+			visits = 0, base = TypeTheoryEnvironment["NumberTheory"]},
+			pairValues = <|{3, 5} -> 11|>;
+			otherValues = <|{3, 5} -> 6|>;
+			delayed = <|{3, 5} :> (visits++; 4)|>;
+			malformed := Association[{3, 5} -> Integer[(visits++; 7)]];
+			missingCase[x_Integer?Positive, y_Integer?Positive] := With[{key = Sort[{x, y}]},
+				Which[KeyExistsQ[pairValues, key], pairValues[key]]
+			];
+			changed[x_Integer?Positive, y_Integer?Positive] := With[{key = Sort[{x, y}]},
+				Which[KeyExistsQ[pairValues, key], otherValues[key], True, 0]
+			];
+			indirect[x_Integer?Positive, y_Integer?Positive] := With[{key = Sort[{x, y}]},
+				Which[KeyExistsQ[delayed, key], delayed[key], True, 0]
+			];
+			strange[x_Integer?Positive, y_Integer?Positive] := With[{key = Sort[{x, y}]},
+				Which[KeyExistsQ[malformed, key], malformed[key], True, 0]
+			];
+			shadow[x_Integer?Positive, y_Integer?Positive] := With[{pairValues = Sort[{x, y}]},
+				Which[KeyExistsQ[pairValues, pairValues], pairValues[pairValues], True, 0]
+			];
+			AllTrue[{missingCase, changed, indirect, strange, shadow}, Function[name,
+				! MatchQ[TypeTheoryFormalize[name, base], {__TypeTheoryDefinition}]
+			]] && visits === 0
+		]
+	],
+	True,
+	TestID -> "A-sorted-lookup-needs-the-same-literal-table-and-a-default"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{numbered, aligned, shorter, base = TypeTheoryEnvironment["NumberTheory"]},
+			numbered[x : {___Integer}] := x === Range[0, Length[x] - 1];
+			aligned[x : {___Integer}, y : {___Integer}] := Range[0, Length[y] - 1] == x;
+			shorter[x : {___Integer}] := x === Range[0, Length[x] - 2];
+			With[{declarations = Join[TypeTheoryFormalize[numbered, base], TypeTheoryFormalize[aligned, base]]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[shorter, base], {__TypeTheoryDefinition}] &&
+				TypeTheoryProof[
+					numbered[{}] && numbered[{0, 1}] && ! numbered[{-1}] &&
+					aligned[{}, {}] && aligned[{0, 1}, {-3, 5}] &&
+					! aligned[{1, 0}, {-3, 5}] && ! aligned[{0}, {1, 2}],
+					TypeTheoryEnvironment[base, declarations], {"Decide"}
+				]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "Zero-based-positions-of-an-integer-list-include-the-empty-list"
+]
