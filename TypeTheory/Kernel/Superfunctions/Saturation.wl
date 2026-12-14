@@ -402,7 +402,7 @@ conjunctionSaturationProof[environment_, coreStatement_, universeParameters_List
 		{telescope["HypothesisIds"], telescope["Premises"]}
 	]];
 	Replace[If[TrueQ[$conjunctTacticsOnly], None,
-		Quiet[catchKernelFailure[oppositeOrdersProof[environment, coreStatement, universeParameters, telescope, split]]]
+		Quiet[catchKernelFailure[projectedFactsProof[environment, coreStatement, universeParameters, telescope, split]]]
 	], Except[_TypeTheoryProof] :> (
 		folded = Map[
 			Function[pair, With[{casts = castsFolded[First[pair], {}]}, {casts["Term"], foldedHypothesisProof[telescope["Context"], casts["Steps"], Last[pair]]}]],

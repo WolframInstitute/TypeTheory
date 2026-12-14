@@ -271,8 +271,8 @@ VerificationTest[
 ]
 
 VerificationTest[
-	(* the remainders the hypotheses know solve the backward unknown: the quotient of c by a is
-	   Quotient[b, a] Quotient[c, b], by "remainderUnique" *)
+	(* The division identity writes c as b times its quotient by b.
+	   A divisor of b divides this product. *)
 	With[{numberTheory = TypeTheoryEnvironment["NumberTheory"]},
 		With[{result = TypeTheoryDetermine[ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[c, NonNegativeIntegers]}, Implies[Divisible[b, a] && Divisible[c, b], Divisible[c, a]]], numberTheory, TimeConstraint -> 120, ProgressReporting -> False]},
 			{result["Status"], theoremAcceptedQ[numberTheory, result["Proof"]]}
@@ -447,3 +447,48 @@ VerificationTest[
 	TestID -> "The-saturation-given-its-premises-proves-with-those-alone-and-takes-a-closed-one-as-a-hypothesis"
 ]
 
+
+(* The points along a chain can themselves be expressions. Conjuncts
+   need not occur in path order, and a cycle adds no facts. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["NumberTheory"]},
+		Map[Function[statement, Replace[statement, HoldComplete[claim_] :> With[
+			{report = TypeTheoryProofReport[claim, environment, TimeConstraint -> 30, ProgressReporting -> False]},
+			{proof = report["Proof"]},
+			{
+				report["Status"], Keys[report["Axioms"]],
+				Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["checkedChain", claim, proof]}]] === TypeTheoryEnvironment,
+				Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["reversedChain", ! claim, proof]}]] === TypeTheoryEnvironment
+			}
+		]]], {
+			HoldComplete[ForAll[{Typed[a, Naturals], Typed[b, Naturals], Typed[c, Naturals], Typed[d, Naturals]},
+				Implies[Divisible[d, c] && Divisible[b, a] && Divisible[c, b], Divisible[d, a]]]],
+			HoldComplete[ForAll[{Typed[a, Naturals], Typed[b, Naturals], Typed[c, Naturals]},
+				Implies[Mod[c, b] == 0, Implies[Divisible[b, a], Mod[c, a] == 0]]]],
+			HoldComplete[ForAll[{Typed[a, Naturals], Typed[b, Naturals], Typed[c, Naturals]},
+				Implies[Divisible[b, c] && Divisible[c, b] && Divisible[b, a], Divisible[c, a]]]],
+			HoldComplete[ForAll[{Typed[a, Naturals], Typed[b, Naturals], Typed[c, Naturals]},
+				Implies[Divisible[c + 1, 2 b] && Divisible[2 b, a], Divisible[c + 1, a]]]],
+			HoldComplete[ForAll[{Typed[a, Naturals], Typed[b, Naturals], Typed[c, Naturals]},
+				Implies[Divisible[b, a] && Divisible[b, c], Divisible[c, a]]]]
+		}]
+	],
+	Append[ConstantArray[{"Proved", {}, True, False}, 4], {"Refuted", {}, False, True}],
+	TestID -> "Only-a-directed-chain-of-divisibilities-and-zero-remainders-proves-the-result"
+]
+
+(* Chaining uses the division identity and the theorem on multiples.
+   The empty premise list makes neither theorem available. *)
+VerificationTest[
+	With[{environment = TypeTheoryEnvironment["NumberTheory"]},
+		With[{goal = WolframInstitute`TypeTheory`PackageScope`resolveProposition[
+			ForAll[{Typed[a, Naturals], Typed[b, Naturals], Typed[c, Naturals]},
+				Implies[Divisible[b, a] && Divisible[c, b], Divisible[c, a]]], environment]},
+			FailureQ[WolframInstitute`TypeTheory`PackageScope`lemmaSaturationProof[
+				environment, goal["CoreStatement"], goal["UniverseParameters"], {}
+			]]
+		]
+	],
+	True,
+	TestID -> "Divisibility-chains-respect-the-selected-premises"
+]

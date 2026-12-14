@@ -18,7 +18,7 @@ PackageScoped[closeGoalBasic]
 PackageScoped[enhancedProveCore]
 PackageScoped[exponentVariableQ]
 PackageScoped[makeHeldName]
-PackageScoped[oppositeOrdersProof]
+PackageScoped[projectedFactsProof]
 PackageScoped[proveFromCore]
 
 
@@ -802,21 +802,88 @@ antisymmetryInstance[environment_, name_HoldComplete, {first_, second_}] := Repl
 	}
 ]
 
-(* Predicates of the same two numbers often compare them in opposite orders.
-   Try the orders before generating instances of unrelated theorems. Work only
-   with the terms of the two projections or the two alternatives. *)
-oppositeOrdersProof::usage = "oppositeOrdersProof[environment, statement, parameters, telescope, parts] tries an order contradiction or a strict alternative from a disequality."
+(* A path of zero remainders gives a divisibility proof without case
+   splits on the divisors. Only the natural number operations have
+   these names. Keep the expressions themselves as the vertices. *)
+divisibilityEndpoints::usage = "divisibilityEndpoints[statement] gives the dividend and divisor of a divisibility or a zero remainder, or None."
 
-oppositeOrdersProof[environment_, statement_, parameters_List, telescope_, parts_List] := With[
+divisibilityEndpoints[application[application[constantReference[HoldComplete[Divisible], {}], n_], d_]] := {n, d}
+divisibilityEndpoints[application[application[application[constantReference[HoldComplete[Equal], _], _],
+	application[application[constantReference[HoldComplete[Mod], {}], n_], d_]], naturalLiteral[0]]] := {n, d}
+divisibilityEndpoints[_] := None
+
+(* If x is divisible by y, the division identity reads x = y q + 0,
+   with q the quotient of x by y. If y is divisible by d so is y q.
+   Transport the equality Mod[y q, d] = 0 along x = y q. *)
+divisibilityStep::usage = "divisibilityStep[context, x, y, d, first, second] joins proofs that y divides x and d divides y."
+
+divisibilityStep[context_, x_, y_, d_, first_, second_] := With[
+	{
+		zero = Construct[naturalLiteral, 0],
+		quotient = makeApplication[coreConstant[HoldComplete[Quotient]], {x, y}],
+		remainder = makeApplication[coreConstant[HoldComplete[Mod]], {x, y}],
+		id = freshFreeVariable[]
+	},
+	{
+		multiple = coreNaturalTimes[y, quotient],
+		reduce = makeLambda[extendContext[context, id, HoldComplete["value"], coreNaturals[], "Explicit"], {id},
+			makeApplication[coreConstant[HoldComplete[Mod]], {freeVariable[id], d}]]
+	},
+	{expanded = makeApplication[coreConstant[HoldComplete["equalityTransitivity"], {1}], {
+		coreNaturals[], x, coreNaturalPlus[multiple, remainder], multiple,
+		makeApplication[coreConstant[HoldComplete["divisionIdentity"]], {x, y}],
+		makeApplication[coreConstant[HoldComplete["equalityCongruence"], {1, 1}], {
+			coreNaturals[], coreNaturals[], remainder, zero, makeApplication[coreConstant[HoldComplete[Plus]], {multiple}], first
+		}]
+	}]},
+	makeApplication[coreConstant[HoldComplete["equalityTransitivity"], {1}], {
+		coreNaturals[],
+		makeApplication[coreConstant[HoldComplete[Mod]], {x, d}],
+		makeApplication[coreConstant[HoldComplete[Mod]], {multiple, d}],
+		zero,
+		makeApplication[coreConstant[HoldComplete["equalityCongruence"], {1, 1}], {
+			coreNaturals[], coreNaturals[], x, multiple, reduce, expanded
+		}],
+		makeApplication[coreConstant[HoldComplete["divisibleMultiple"]], {y, d, quotient, second}]
+	}]
+]
+
+(* Starting at the divisor, keep one proof per dividend. Each pass
+   either reaches a new dividend or ends the search, even on a cycle. *)
+divisibilityPath::usage = "divisibilityPath[context, parts, endpoints] joins the hypotheses along a path to the required dividend, or gives None."
+
+divisibilityPath[context_, parts_List, {target_, divisor_}] := Module[
+	{known = <||>, changed = True, edges},
+	edges = Cases[Map[Function[part, {divisibilityEndpoints[First[part]], Last[part]}], parts], {_List, _}];
+	While[changed && ! KeyExistsQ[known, target],
+		changed = False;
+		Scan[Function[edge, With[{x = First[First[edge]], y = Last[First[edge]]},
+			If[! KeyExistsQ[known, x] && (y === divisor || KeyExistsQ[known, y]),
+				known[x] = If[y === divisor, Last[edge], divisibilityStep[context, x, y, divisor, Last[edge], known[y]]];
+				changed = True
+			]
+		]], edges]
+	];
+	Lookup[known, target, None]
+]
+divisibilityPath[_, _, None] := None
+
+(* Try a direct proof from the conjuncts before generating instances
+   of the environment's other theorems. *)
+projectedFactsProof::usage = "projectedFactsProof[environment, statement, parameters, telescope, parts] tries an order argument or a chain of natural divisibilities from the hypotheses."
+
+projectedFactsProof[environment_, statement_, parameters_List, telescope_, parts_List] := With[
 	{context = telescope["Context"], order = telescope["Order"]},
 	Replace[Replace[telescope["Target"], {
 		target : application[application[constantReference[HoldComplete[Or], _], left_], right_] /; parts =!= {} :>
 			alternativesByOrder[environment, context, parts, target, left, right],
 		constantReference[HoldComplete[False], _] /; Length[parts] >= 2 && Length[parts] <= 24 :>
 			contradictoryParts[environment, context, Select[order, Function[id, ! MemberQ[telescope["HypothesisIds"], id]]], parts, parameters],
+		goal_ /; $saturationPremises === All && 2 <= Length[parts] <= 24 :>
+			divisibilityPath[context, parts, divisibilityEndpoints[goal]],
 		_ -> None
 	}], {
-		None -> Failure["NoOppositeOrders", <||>],
+		None -> Failure["NoProjectedFact", <||>],
 		term_ :> termProof[environment, statement, parameters, makeLambda[context, order, term]]
 	}]
 ]
