@@ -5009,3 +5009,38 @@ VerificationTest[
 	True,
 	TestID -> "Rational-vector-reductions-use-the-specified-nonempty-domain-and-check-the-entry-test"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{binaryWordQ, wordSigns, overlaps, shifted, oppositeOverlapsQ, different, early, base = TypeTheoryEnvironment["NumberTheory"]},
+			binaryWordQ[v_List] := v =!= {} && (MatchQ[v, {(0 | 1) ..}] || MatchQ[v, {(1 | -1) ..}]);
+			binaryWordQ[_] := False;
+			wordSigns[v_List] := If[FreeQ[v, 0], v, (-1)^v];
+			overlaps[v_List] := With[{n = Length[v]},
+				Table[Take[v, n - j] . Drop[v, j], {j, 1, n - 1}]];
+			oppositeOverlapsQ[a_List?binaryWordQ, b_List?binaryWordQ] /; Length[a] == Length[b] :=
+				AllTrue[overlaps[wordSigns[a]] + overlaps[wordSigns[b]], # == 0 &];
+			oppositeOverlapsQ[___] := False;
+			shifted[v_List] := With[{n = Length[v]}, Table[Take[v, n - j] . Drop[v, j], {j, 1, n - 2}]];
+			early[a_List?binaryWordQ, b_List?binaryWordQ] /; Length[a] == Length[b] :=
+				AllTrue[shifted[wordSigns[a]] + shifted[wordSigns[b]], # == 0 &];
+			early[___] := False;
+			different[a_List?binaryWordQ, b_List?binaryWordQ] /; Length[a] == Length[b] :=
+				AllTrue[overlaps[wordSigns[a]] + overlaps[wordSigns[b]], # == 0 &];
+			different[___] := True;
+			With[{declarations = TypeTheoryFormalize[oppositeOverlapsQ, base]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+					AllTrue[{early, different}, Function[name, ! MatchQ[TypeTheoryFormalize[name, base], {__TypeTheoryDefinition}]]] &&
+					With[{environment = TypeTheoryEnvironment[base, declarations]},
+						TypeTheoryProof[oppositeOverlapsQ[{1, 1}, {1, -1}] && oppositeOverlapsQ[{0, 1}, {1, 1}] &&
+							! oppositeOverlapsQ[{1, -1}, {1, -1}] && ! oppositeOverlapsQ[{}, {}] &&
+							! oppositeOverlapsQ[{0, -1}, {1, 1}] && ! oppositeOverlapsQ[{1}, {1, 1}],
+							environment, {"Decide"}]["Goals"] === {}
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Cancellation-at-every-shift-counts-agreements-on-each-binary-alphabet"
+]

@@ -210,5 +210,9 @@
 		ForAll[{Typed[v, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0]]},
 			QuasiDistributionQ[v] \[Implies] ProbabilityVectorQ[v]], "Refuted"},
 	{"fractionalVariation", {Typed[TotalVariationNorm, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> Rationals]},
-		Exists[{Typed[v, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0]]}, TotalVariationNorm[v] == 1/2], "Proved"}
+		Exists[{Typed[v, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0]]}, TotalVariationNorm[v] == 1/2], "Proved"},
+
+	(* Each positive shift contributes equally many agreements and disagreements. *)
+	{"oppositeWords", {GolayComplementaryPairQ}, GolayComplementaryPairQ[{0, 0}, {0, 1}], "Proved"},
+	{"identicalWords", {GolayComplementaryPairQ}, GolayComplementaryPairQ[{1, -1}, {1, -1}], "Refuted"}
 }

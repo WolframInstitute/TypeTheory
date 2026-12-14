@@ -3358,6 +3358,106 @@ formalizeStatements[environment_, held : HoldComplete[head_Symbol], type : HoldC
 	read /; ListQ[read]
 ]
 
+(* On either alphabet the product of two signs is positive
+   exactly where the original entries agree. At shift k we need
+   n - k coincidences between the two words and their suffixes.
+   There are 2 (n - k) products altogether. *)
+complementaryWords::usage = "complementaryWords[] gives the predicate that two binary words with the same length have cancelling aperiodic correlations."
+
+complementaryWords[] := HoldComplete[Function[{Typed[a, {Integers}], Typed[b, {Integers}]},
+	Function[{Typed[alphabet, {Integers} -> Integers -> Naturals], Typed[agreements, {Integers} -> {Integers} -> Naturals]},
+		If[Length[a] > 0 && Length[a] == Length[b] &&
+			(alphabet[a, 0] == 1 || alphabet[a, -1] == 1) && (alphabet[b, 0] == 1 || alphabet[b, -1] == 1),
+			InductiveRecursor[List][
+				Function[{Typed[l, {Integers}]}, {Integers} -> Naturals],
+				Function[{Typed[other, {Integers}]}, 1],
+				Function[{Typed[x, Integers], Typed[xs, {Integers}], Typed[previous, {Integers} -> Naturals], Typed[other, {Integers}]},
+					InductiveRecursor[List][
+						Function[{Typed[l, {Integers}]}, Naturals], 0,
+						Function[{Typed[y, Integers], Typed[ys, {Integers}], Typed[unused, Naturals]},
+							If[agreements[a, xs] + agreements[b, ys] == Length[xs], previous[ys], 0]
+						], other
+					]
+				], a
+			][b],
+			0
+		] == 1
+	][
+		Function[{Typed[word, {Integers}], Typed[letter, Integers]},
+			InductiveRecursor[List][
+				Function[{Typed[l, {Integers}]}, Naturals], 1,
+				Function[{Typed[x, Integers], Typed[xs, {Integers}], Typed[previous, Naturals]},
+					If[x == 1 || x == letter, previous, 0]
+				], word
+			]
+		],
+		Function[{Typed[word, {Integers}], Typed[suffix, {Integers}]},
+			InductiveRecursor[List][
+				Function[{Typed[l, {Integers}]}, {Integers} -> Naturals],
+				Function[{Typed[other, {Integers}]}, 0],
+				Function[{Typed[x, Integers], Typed[xs, {Integers}], Typed[previous, {Integers} -> Naturals], Typed[other, {Integers}]},
+					InductiveRecursor[List][
+						Function[{Typed[l, {Integers}]}, Naturals], 0,
+						Function[{Typed[y, Integers], Typed[ys, {Integers}], Typed[unused, Naturals]},
+							If[x == y, 1, 0] + previous[ys]
+						], other
+					]
+				], word
+			][suffix]
+		]
+	]
+]]
+
+(* A sign list contains only 1 and -1, a bit list only 0 and 1.
+   The change of alphabet leaves the product of two equal letters
+   positive and of two different letters negative. *)
+binaryAlphabetQ::usage = "binaryAlphabetQ[test, signs] recognizes the two binary alphabets and the conversion to signs."
+
+binaryAlphabetQ[predicate : HoldComplete[test_Symbol], conversion : HoldComplete[signs_Symbol]] :=
+	plainNumericHelperQ[predicate] && plainNumericHelperQ[conversion] &&
+	MatchQ[definitionStatements[test], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Pattern][v_Symbol, Verbatim[Blank][List]]]],
+			And[UnsameQ[v_Symbol, {}], Or[
+				MatchQ[v_Symbol, {Verbatim[Repeated][Verbatim[Alternatives][0, 1]]}],
+				MatchQ[v_Symbol, {Verbatim[Repeated][Verbatim[Alternatives][1, -1]]}]
+			]]
+		]],
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Blank][]]], False]]
+	}] &&
+	MatchQ[definitionStatements[signs], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][signs[Verbatim[Pattern][v_Symbol, Verbatim[Blank][List]]]],
+			If[FreeQ[v_Symbol, 0], v_Symbol, Power[-1, v_Symbol]]
+		]]
+	}]
+
+aperiodicCorrelationsQ::usage = "aperiodicCorrelationsQ[name] recognizes the dot products of overlapping parts at all positive shifts shorter than a list."
+
+aperiodicCorrelationsQ[held : HoldComplete[correlations_Symbol]] :=
+	plainNumericHelperQ[held] && MatchQ[definitionStatements[correlations], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][correlations[Verbatim[Pattern][v_Symbol, Verbatim[Blank][List]]]],
+			Verbatim[With][{Verbatim[Set][n_Symbol, Length[v_Symbol]]}, Table[
+				Dot[Verbatim[Part][v_Symbol, Span[1, Plus[n_Symbol, Times[-1, j_Symbol]]]],
+					Verbatim[Part][v_Symbol, Span[Plus[j_Symbol, 1], All]]] |
+				Dot[Take[v_Symbol, Plus[n_Symbol, Times[-1, j_Symbol]]], Drop[v_Symbol, j_Symbol]],
+				{j_Symbol, 1, Plus[n_Symbol, -1]}
+			]]
+		]] /; DuplicateFreeQ[{HoldComplete[v], HoldComplete[n], HoldComplete[j]}]
+	}]
+
+formalizeStatements[environment_, held : HoldComplete[head_Symbol], type_, Automatic | 2, {
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][Verbatim[Condition][head_Symbol[
+		Verbatim[PatternTest][Verbatim[Pattern][a_Symbol, Verbatim[Blank][List]], test_Symbol],
+		Verbatim[PatternTest][Verbatim[Pattern][b_Symbol, Verbatim[Blank][List]], test_Symbol]
+	], Equal[Length[a_Symbol], Length[b_Symbol]]]],
+		AllTrue[Plus[correlations_Symbol[signs_Symbol[a_Symbol]], correlations_Symbol[signs_Symbol[b_Symbol]]],
+			Function[Equal[Slot[1], 0]]]
+	]],
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][head_Symbol[Verbatim[BlankNullSequence][]]], False]]
+}] /; plainNumericHelperQ[held] && DuplicateFreeQ[{held, HoldComplete[a], HoldComplete[b],
+	HoldComplete[test], HoldComplete[signs], HoldComplete[correlations]}] &&
+	binaryAlphabetQ[HoldComplete[test], HoldComplete[signs]] && aperiodicCorrelationsQ[HoldComplete[correlations]] :=
+	With[{declarations = isolatedDefinition[environment, held, complementaryWords[], type]}, declarations /; ListQ[declarations]]
+
 (* A guarded lookup in a fixed table has a finite domain. Inspect the
    value while held. Neither a computation of the table nor a delayed
    entry is run to get a definition. *)

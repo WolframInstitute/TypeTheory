@@ -1486,6 +1486,43 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+Two words of signs form a complementary pair when their correlations cancel at every nonzero shift. At shift $j$ each word of length $n$ contributes $n-j$ products. A product is $1$ when the letters agree and $-1$ otherwise. Thus the words need $n-j$ agreements between them. The same count works for bits after converting them to signs.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+binaryWordQ[v_List] := v =!= {} && (MatchQ[v, {(0 | 1) ..}] || MatchQ[v, {(1 | -1) ..}]);
+binaryWordQ[_] := False;
+wordSigns[v_List] := If[FreeQ[v, 0], v, (-1)^v];
+overlaps[v_List] := With[{n = Length[v]},
+    Table[Take[v, n - j] . Drop[v, j], {j, 1, n - 1}]];
+oppositeOverlapsQ[a_List?binaryWordQ, b_List?binaryWordQ] /; Length[a] == Length[b] :=
+    AllTrue[overlaps[wordSigns[a]] + overlaps[wordSigns[b]], # == 0 &];
+oppositeOverlapsQ[___] := False;
+SetTypeTheoryEnvironment[TypeTheoryFormalize[oppositeOverlapsQ]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[oppositeOverlapsQ[{0, 0}, {0, 1}] &&
+    ! oppositeOverlapsQ[{1, -1}, {1, -1}], {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
 The squares modulo a positive integer $m$ are already represented by the integers from 0 through $\lfloor m/2\rfloor$. The remaining integers give the same residues by symmetry.
 
 ```wl
