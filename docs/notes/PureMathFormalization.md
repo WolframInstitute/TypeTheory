@@ -136,6 +136,26 @@ statement and rejects the same proof with `"some"[target]` on the right. Omittin
 argument altogether gives a different theorem. In that case the rule returns
 `Typed["none", Option[Expressions]]` for every map and source.
 
+The same check fits on one row of the input to `--rule-examples`. Quantify the arrow
+itself and give each variable the type `Expressions`.
+
+```wl
+{
+	{"allMapDomains", {MapDomain},
+		ForAll[{Typed[map, Expressions], Typed[source, Expressions], Typed[target, Expressions]},
+			MapDomain[Mapping[map, source, target]] -> {source}]},
+	{"missingMapTarget", {MapDomain},
+		ForAll[{Typed[map, Expressions], Typed[source, Expressions]},
+			MapDomain[Mapping[map, source]] -> {}]}
+}
+```
+
+The runner quotes the fixed parts of both sides, leaving only the bound variables free.
+It calls `TypeTheoryProofReport` with 12 seconds for the search, then checks the exact
+theorem in the environment containing the rule. A checked refutation counts as
+`RewriteMismatch`. An unfinished search gives `Open`. If any clause in the table
+uses `ExpressionEvaluate`, the runner records `EvaluatorTests` and skips the claim.
+
 ### Comparing argument counts
 
 For a symbol with several forms, choose the argument counts to read independently. For example, save

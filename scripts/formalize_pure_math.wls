@@ -21,7 +21,9 @@
    {identifier, {functions}, statement} triples. Each search has 30 seconds and each complete attempt 75 seconds.
    Both modes can call the package functions. Neither permits the reading to introduce an axiom.
    With --rule-examples each triple is {identifier, {symbol}, input -> {output}} for a one-step rewrite
-   or {identifier, {symbol}, input -> {}} for no match. Only rules without evaluator tests or new axioms qualify.
+   or {identifier, {symbol}, input -> {}} for no match. To check a rule for every expression x, write
+   ForAll[{Typed[x, Expressions]}, input -> {output}] in the third position. List each bound variable once.
+   Only rules without evaluator tests or new axioms qualify. A refutation is a mismatch in this mode.
    The paclet Wolfram/KernelCompiler must be installed or its directory given by KERNELCOMPILER_DIR. *)
 
 given = Rest[$ScriptCommandLine]
@@ -369,37 +371,77 @@ statementOutcome[failure_Failure, _, _] := failureOutcome["SearchFailed", failur
 statementOutcome[_, _, _] := outcome["Unexpected"]
 
 (* A one-step rewrite compares quoted expressions. A singleton list
-   specifies a match, and {} means that no left side should match. *)
-rewriteEquality::usage = "rewriteEquality[name, input, result] gives the required result of one application of the matching function."
+   specifies a match, and {} means that no left side should match. In
+   a universal example only the bound variables stand for expressions.
+   Construct each surrounding call without evaluating its head or parts. *)
+rewriteArgument::usage = "rewriteArgument[expression, variables] quotes a held expression, leaving the listed variables free in the constructed term."
 
-rewriteEquality[name_String, HoldComplete[input_], HoldComplete[{result_}]] :=
-	HoldComplete[name[Unevaluated[input]] == "some"[Unevaluated[result]]]
-rewriteEquality[name_String, HoldComplete[input_], HoldComplete[{}]] :=
-	HoldComplete[name[Unevaluated[input]] == Typed["none", Option[Expressions]]]
+rewriteArgument[HoldComplete[head_[arguments___]], variables : {__}] := With[
+	{parts = Cases[HoldComplete[head, arguments], part_ :> HoldComplete[part]]},
+	Replace[Apply[Join, Map[Function[part, rewriteArgument[part, variables]], parts]],
+		HoldComplete[pieces__] :> HoldComplete[Construct[pieces]]]
+]
+rewriteArgument[held : HoldComplete[value_], variables_List] := If[MemberQ[variables, held], held, HoldComplete[Unevaluated[value]]]
 
-readRewrite::usage = "readRewrite[functions, rule] checks one held expression against a structural rewrite and its expected result."
+rewriteResult::usage = "rewriteResult[expected, variables] gives the matching function's expected result for a one-step example."
 
-readRewrite[{HoldComplete[symbol_Symbol]}, HoldComplete[Rule[input_, result : {} | {_}]]] := Replace[
+rewriteResult[HoldComplete[{}], _] := HoldComplete[Typed["none", Option[Expressions]]]
+rewriteResult[HoldComplete[{value_}], variables_] := Replace[rewriteArgument[HoldComplete[value], variables],
+	HoldComplete[result_] :> HoldComplete["some"[result]]]
+
+(* A refutation can settle a question in the statement survey. A
+   rewrite example promises a particular result, so a refutation is a
+   mismatch even when the proof of the negation checks. *)
+universalRewrite::usage = "universalRewrite[statement, environment] asks for a proof over all expression arguments and accepts only the positive direction."
+
+universalRewrite[held : HoldComplete[statement_], environment_] := Replace[
+	statementOutcome[TypeTheoryProofReport[statement, environment, TimeConstraint -> 12, ProgressReporting -> False], held, environment], {
+		row : KeyValuePattern[{"Kind" -> "Checked", "Status" -> "Refuted"}] :> Append[row, "Kind" -> "RewriteMismatch"]
+	}
+]
+
+proveRewrite::usage = "proveRewrite[name, binders, input, result, environment] checks a one-step rewrite at fixed inputs or for all quoted arguments."
+
+proveRewrite[name_String, binders : HoldComplete[parameters___], input_, result_, environment_] := With[
+	{variables = Cases[binders, Typed[variable_Symbol, Expressions] :> HoldComplete[variable]]},
+	If[ ! DuplicateFreeQ[variables],
+		outcome["BadRewriteExample"],
+		Replace[{rewriteArgument[input, variables], rewriteResult[result, variables]}, {
+			{HoldComplete[expression_], HoldComplete[expected_]} :> If[ variables === {},
+				proveValue[HoldComplete[name[expression] == expected], environment, "Reflexivity"],
+				universalRewrite[HoldComplete[ForAll[{parameters}, name[expression] == expected]], environment]
+			]
+		}]
+	]
+]
+
+readRewrite::usage = "readRewrite[functions, rule] checks a held expression against a structural rewrite and its expected result, optionally for all values of expression variables."
+
+readRewrite[functions_, rule : HoldComplete[Rule[_, {} | {_}]]] := readRewrite[functions, HoldComplete[], rule]
+readRewrite[functions_, HoldComplete[ForAll[{parameters : Typed[_Symbol, Expressions] ..}, rule : Rule[_, {} | {_}]]]] :=
+	readRewrite[functions, HoldComplete[parameters], HoldComplete[rule]]
+
+readRewrite[{HoldComplete[symbol_Symbol]}, binders_HoldComplete, HoldComplete[Rule[input_, result : {} | {_}]]] := Replace[
 	TypeTheoryFormalize[symbol, base, "Meaning" -> "Rules"], {
 		declarations : {___, TypeTheoryDefinition[name_String, _]} :> Join[
 			Which[
 				! FreeQ[declarations, _TypeTheoryAxiom], outcome["AuxiliaryAxioms"],
 				! FreeQ[declarations, ExpressionEvaluate], outcome["EvaluatorTests"],
 				True, Replace[TypeTheoryEnvironment[base, declarations], {
-					environment_TypeTheoryEnvironment :> proveValue[
-						rewriteEquality[name, HoldComplete[input], HoldComplete[result]], environment, "Reflexivity"
-					],
+					environment_TypeTheoryEnvironment :> proveRewrite[name, binders, HoldComplete[input], HoldComplete[result], environment],
 					failure_Failure :> failureOutcome["DefinitionRejected", failure],
 					_ -> outcome["Unexpected"]
 				}]
 			],
-			<|"Rewrite" -> name, "ExpectedMatch" -> (HoldComplete[result] =!= HoldComplete[{}])|>
+			<|"Rewrite" -> name, "ExpectedMatch" -> (HoldComplete[result] =!= HoldComplete[{}])|>,
+			If[Length[binders] === 0, <||>, <|"ExpressionVariables" -> Length[binders]|>]
 		],
 		failure_Failure :> failureOutcome["Failure", failure],
 		_ -> outcome["NoTargetDeclaration"]
 	}
 ]
 readRewrite[_, _] := outcome["BadRewriteExample"]
+readRewrite[_, _, _] := outcome["BadRewriteExample"]
 
 readStatement::usage = "readStatement[requests, statement] reads the required functions in order and asks for a checked proof or refutation."
 

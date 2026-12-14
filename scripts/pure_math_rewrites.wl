@@ -1,7 +1,8 @@
 (* Input to formalize_pure_math.wls with --rule-examples. The input
    and one-step output are quoted for the kernel, including the calls
    to Mean, D and Equal that would otherwise evaluate. The empty list
-   after the arrow means that no rule should match the input. *)
+   after the arrow means that no rule should match the input.
+   Variables bound by ForAll range over all quoted expressions. *)
 {
 	{"AffineVariety", {AffineVariety},
 		AffineVariety[{x + y}, {x, y}]["Polynomials"] -> {{x + y}}},
@@ -46,5 +47,32 @@
 	{"mapCodomain", {MapCodomain}, MapCodomain[Mapping[f, source, target]] -> {target}},
 	{"differentHead", {MapDomain}, MapCodomain[Mapping[f, source, target]] -> {}},
 	{"tooFewArguments", {MapDomain}, MapDomain[Mapping[f, source]] -> {}},
+	{"allMapDomains", {MapDomain},
+		ForAll[{Typed[map, Expressions], Typed[source, Expressions], Typed[target, Expressions]},
+			MapDomain[Mapping[map, source, target]] -> {source}]},
+	{"allMapCodomains", {MapCodomain},
+		ForAll[{Typed[map, Expressions], Typed[source, Expressions], Typed[target, Expressions]},
+			MapCodomain[Mapping[map, source, target]] -> {target}]},
+	{"missingMapTarget", {MapDomain},
+		ForAll[{Typed[map, Expressions], Typed[source, Expressions]},
+			MapDomain[Mapping[map, source]] -> {}]},
+	{"wrongHead", {MapDomain},
+		ForAll[{Typed[map, Expressions], Typed[source, Expressions], Typed[target, Expressions]},
+			MapCodomain[Mapping[map, source, target]] -> {}]},
+	{"allRelationDomains", {RelationDomain},
+		ForAll[{Typed[relation, Expressions], Typed[source, Expressions], Typed[target, Expressions]},
+			RelationDomain[BinaryRelation[relation, source, target]] -> {source}]},
+	{"allRelationRanges", {RelationRange},
+		ForAll[{Typed[relation, Expressions], Typed[source, Expressions], Typed[target, Expressions]},
+			RelationRange[BinaryRelation[relation, source, target]] -> {target}]},
+	{"allPriors", {PriorDistribution},
+		ForAll[{Typed[record, Expressions]},
+			PriorDistribution[record]["Distribution"] -> {record}]},
+	{"allEstimators", {Estimator},
+		ForAll[{Typed[sample, Expressions], Typed[target, Expressions]},
+			Estimator[sample, target]["Distribution"] -> {sample}]},
+	{"allOffspring", {GaltonWatsonProcess},
+		ForAll[{Typed[offspring, Expressions]},
+			GaltonWatsonProcess[offspring]["MeanOffspring"] -> {Mean[offspring]}]},
 	{"differentProperty", {SphericalTriangle}, SphericalTriangle[{u, v, w}]["Other"] -> {}}
 }
