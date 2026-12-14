@@ -3414,7 +3414,69 @@ branchingProgram[environment_, held_, type_, definitions_List] := With[{read = f
 (* whether Max, Min and Abs are read as the Ifs they choose by *)
 $branchingCallsAsCases = True
 
-formalizeProgramOnce[environment_, held_, type_, definitions_List] := Replace[translatedDefinitions[held, definitions], {
+(* A final constant Boolean clause covers integer inputs outside a guard and
+   rational inputs outside the integers. With an explicit domain read
+   the integer clause as a whole, keeping its guard. The ordinary
+   reading can continue to use a subtype for a positive argument. *)
+integerPredicateTranslation::usage = "integerPredicateTranslation[type, definitions] gives the guarded integer predicate and its requested domains, or None."
+
+integerPredicateTranslation[type_HoldComplete, definitions : {clause_, otherwise_}] /;
+	catchAllQ[otherwise] && MatchQ[definitionBody[otherwise], coreForm["Global"]["System`False" | "System`True"]] &&
+	! recurringDefinitionsQ[definitions] := With[
+	{default = If[definitionBody[otherwise] === coreForm["Global"]["System`True"], HoldComplete[True], HoldComplete[False]]},
+	Replace[chainTranslation[{clause}, default], {
+		{"Values", {value : HoldComplete[Function[{binders : Typed[_Symbol, Integers | NonNegativeIntegers] ..}, _]]}, calls_List} :>
+			Replace[curriedParts[type, Length[HoldComplete[binders]]], {
+				{domains : {HoldComplete[NonNegativeIntegers | Naturals | Integers | Rationals] ..}, HoldComplete[TypeUniverse[0]]} :>
+					If[And @@ Map[Function[position,
+						MemberQ[definitionInstructions[clause], coreForm["HeadIs"][{position}, "System`Integer"]]
+					], Range[Length[domains]]],
+						{"IntegerPredicate", domains, value, calls, default},
+						None
+					],
+				_ -> None
+			}],
+		_ -> None
+	}]
+]
+integerPredicateTranslation[_, _] := None
+
+(* On the rationals a reduced denominator of one is exactly the
+   integer pattern. Projecting an integer to its natural part is
+   justified on the branch that tests it is nonnegative. *)
+integerPredicateArgument::usage = "integerPredicateArgument[binder, domain] gives the outer parameter, the integer argument and the tests on the parameter."
+
+integerPredicateArgument[HoldComplete[Typed[x_, original_]], HoldComplete[domain_]] := With[
+	{integer = If[domain === Rationals, HoldComplete[Numerator[x]], HoldComplete[x]],
+		check = If[domain === Rationals, {HoldComplete[Denominator[x] == 1]}, {}]},
+	Replace[integer, HoldComplete[n_] :> If[
+		original === NonNegativeIntegers && MemberQ[{Integers, Rationals}, domain],
+		{HoldComplete[Typed[x, domain]], HoldComplete["integerNormalPair"[n]["first"]], Append[check, HoldComplete[n >= 0]]},
+		{HoldComplete[Typed[x, domain]], integer, check}
+	]]
+]
+
+integerPredicateValue::usage = "integerPredicateValue[value, domains, default] applies an integer predicate at explicitly requested numerical domains."
+
+integerPredicateValue[HoldComplete[function : Function[{binders__}, _]], domains_List, default_] := With[
+	{arguments = MapThread[integerPredicateArgument, {heldParts[HoldComplete[binders]], domains}]},
+	Replace[Transpose[arguments], {parameters_, inputs_, checks_} :>
+		Replace[{Join @@ parameters, Join @@ inputs}, {HoldComplete[outer__], HoldComplete[inner__]} :>
+			Replace[Switch[{Catenate[checks], default},
+				{{}, _}, HoldComplete[function[inner]],
+				{_, HoldComplete[False]}, heldConjunction[Append[Catenate[checks], HoldComplete[function[inner]]]],
+				_, Replace[heldConjunction[Catenate[checks]], HoldComplete[guard_] :> HoldComplete[Implies[guard, function[inner]]]]
+			], HoldComplete[body_] :> HoldComplete[Function[{outer}, body]]]
+		]
+	]
+]
+
+formalizeProgramOnce[environment_, held_, type_, definitions_List] := Replace[
+	Replace[integerPredicateTranslation[type, definitions], None :> translatedDefinitions[held, definitions]], {
+	{"IntegerPredicate", domains_List, value_, calls_List, default_} :> candidateDeclarations[
+		environment, held, type, definitions, calls,
+		Function[extended, Map[Function[reading, integerPredicateValue[reading, domains, default]], valueCandidates[extended, None, {value}]]]
+	],
 	{"Values", values_List, calls_List} :> candidateDeclarations[
 		environment, held, type, definitions, calls,
 		Function[extended, valueCandidates[extended, type, values]],
@@ -3457,6 +3519,19 @@ typeReason[environment_, held_, type_, {value_, ___}] := notRead["Type", Replace
 	{failure_Failure :> failureSentence[failure], _ -> "The value read from its definitions does not type."}
 ]]
 
+(* An explicit narrower domain can supply the type of an integer
+   parameter. Forgetting the integer head at a rational parameter
+   would apply the body to arguments for which its pattern fails. *)
+integerHeadWidenedQ::usage = "integerHeadWidenedQ[value, type] tests whether an integer parameter would be used at a rational domain."
+
+integerHeadWidenedQ[HoldComplete[Function[{binders___}, _]], type_HoldComplete] :=
+	Replace[curriedParts[type, Length[HoldComplete[binders]]], {
+		{domains_List, _} :> ! FreeQ[Transpose[{heldParts[HoldComplete[binders]], domains}],
+			{HoldComplete[Typed[_, Integers]], HoldComplete[Rationals | Subtype[Function[{Typed[_, Rationals]}, _]]]}],
+		_ -> False
+	}]
+integerHeadWidenedQ[_, _] := False
+
 (* the candidates of the values read: each value; where a type is given, the value without the types the heads of its
    patterns give its arguments (withoutHeadTypes), which the type decides instead; the value with its elements of a
    subtype passed as the binders (subtypeArgumentsPassed); and the value with its integers passed as their natural parts
@@ -3467,7 +3542,7 @@ typeReason[environment_, held_, type_, {value_, ___}] := notRead["Type", Replace
 valueCandidates[environment_, type_, values_List] := DeleteDuplicates[Catenate[Map[
 	Function[value, With[{passed = subtypeArgumentsPassed[environment, value]}, {
 		value,
-		If[type === None, Nothing, withoutHeadTypes[value]],
+		If[type === None || integerHeadWidenedQ[value, type], Nothing, withoutHeadTypes[value]],
 		passed,
 		guardedArgumentsPassed[environment, value],
 		If[passed === value, Nothing, guardedArgumentsPassed[environment, passed]],

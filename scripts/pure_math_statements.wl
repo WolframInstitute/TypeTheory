@@ -28,6 +28,13 @@
 		Exists[{Typed[n, Naturals]}, PerfectSquareQ[n] && n == 4], "Proved"},
 	{"digitSum", {HarshadNumberQ}, HarshadNumberQ[12, 10] && ! HarshadNumberQ[13, 10], "Proved"},
 	{"factorCount", {AlmostPrimeQ}, AlmostPrimeQ[6, 2] && ! AlmostPrimeQ[8, 2], "Proved"},
+	(* The final False clause applies outside the integer patterns and guards. *)
+	{"fractionalSquare", {Typed[PerfectSquareQ, Rationals -> TypeUniverse[0]]},
+		! PerfectSquareQ[9/4], "Proved"},
+	{"outsideFactorDomain", {Typed[AlmostPrimeQ, Naturals -> Naturals -> TypeUniverse[0]]},
+		! AlmostPrimeQ[1, 2], "Proved"},
+	{"refuteRationalSquare", {Typed[PerfectSquareQ, Rationals -> TypeUniverse[0]]},
+		PerfectSquareQ[9/4], "Refuted"},
 
 	(* An arbitrary integer word can contain zeroes. *)
 	{"weightBound", {HammingWeight},

@@ -96,7 +96,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - In `Range[l, m, s]`, a fixed nonzero integer step $s$ selects the points congruent to $l$ modulo $|s|$. A negative step reverses the bounds. A zero or variable step leaves an opaque declaration. The decision for a closed proposition in the `"NumberTheory"` environment can visit the whole interval between the bounds.
 - Range predicates can themselves contain quantifiers. For instance, `AnyTrue[Range[0, Floor[Sqrt[n]]], IntegerQ[Sqrt[n - #^2]] &]` asks whether $n$ is a sum of two squares.
 - Definitions each but the last with a condition, `f[x_ /; c] := a`, and [If]() in a body, are [If]() by the decision of the condition, a [Decidable]() instance that elaboration finds. So are definitions that call none of them with literal arguments: an integer or a string literal at an argument is the condition that the argument is that value, so that `f[x_, 0] := x; f[x_, y_] := x + y` is `If[y == 0, x, x + y]`, and an argument with no name, as `f[_Integer]`, is given one. A condition of an argument that names an argument before it, as `k_Integer /; 1 <= k <= n` after `n_`, is a condition of the whole definition, as Wolfram tests it with both names bound, and a chain of comparisons, `1 <= k <= n`, is the conjunction of the comparisons of neighbors, `1 <= k && k <= n`; the conditions of the left side hold in the right side, so that they make its integer names natural and bound them above there, as those of an [If]() do in its branches. A predicate's values [True]() and [False]() are its condition, `f[0] := True; f[_Integer] := False` the proposition that its argument is 0. [If]() is a definition of the prelude by the recursor of [Decidable](), and is declared with the definition where the environment has no [If](), as the constructive one. [Which]() whose last condition is [True]() is the [If]()s it chooses by, the last its value; [Max]() and [Min]() of two values are the [If]() on whether the first is at most the second, of more the pairs from the left, and so are those of integers where the compiler leaves them to the evaluator, as in the bound of a [Sum](), and [Abs]() the [If]() on whether its argument is at least 0, so that each computes as Wolfram does and the prover splits a statement about it into the cases.
-- A type that `"Type"` gives decides the arguments, also where the heads of the patterns, as `_Integer`, would give them another. Without one, the heads decide: an argument of `x_Integer` is an integer, and a body that takes it as a natural number, as [Factorial]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> does, is no definition, since Wolfram calls the function with any integer. The axiom's reason names each such argument and the remedies: the pattern test `x_Integer?NonNegative`, which makes it a natural number, or the type to give. A condition before the call that bounds the argument below by a natural number, as in `n >= 0 && n! < 100` or `n >= 0 && IntegerQ[Sqrt[n]]`, makes it one there: the call takes its natural part, which is the argument where the condition holds, and the function is a definition of the integers.
+- An explicit `"Type"` can narrow the domain of an argument. For a predicate with an integer clause and a final `True` or `False`, it can also give the domain [Rationals](). A reduced denominator of one selects the integers. Other fractions take the final answer. An integer pattern alone gives no values for other fractions. Without a type the heads decide, so an argument of `x_Integer` is an integer, and a body that takes it as a natural number, as [Factorial]() of <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> does, is no definition, since Wolfram calls the function with any integer. The axiom's reason names each such argument and the remedies: the pattern test `x_Integer?NonNegative`, which makes it a natural number, or the type to give. A condition before the call that bounds the argument below by a natural number, as in `n >= 0 && n! < 100` or `n >= 0 && IntegerQ[Sqrt[n]]`, makes it one there: the call takes its natural part, which is the argument where the condition holds, and the function is a definition of the integers.
 - Otherwise it is a [TypeTheoryAxiom]() with `"Implementation" -> symbol`: the Wolfram Language computes it, and the kernel never does. A function that calls itself through another function is an axiom, and a function whose rules take different numbers of arguments can need `"Arity"` to select the mathematical function to read.
 - The axiom's `"Annotation"` says why its definitions are not read, as `<|"NotRead" -> tag, "Message" -> sentence|>`, and <code>[Information]()[*environment*, "Annotations"]</code> lists it. The tag is `"Call"` for a call of a function with no meaning in the environment, `"Pattern"` for a pattern with no counterpart, `"Form"` for a part of the body with none, `"Recursion"` for a recursion that is not read, `"Definitions"` for several definitions that are no recursion and no chain of conditions, `"Domain"` for a call whose domain condition is unverified, `"Type"` for a value read that does not type, and `"Lowering"` where the compiler does not lower the definitions.
 - The option `"Type" -> type` gives the type the constant must have, and <code>[TypeTheoryFormalize]()[[Typed]()[*symbol*, *type*], ...]</code> is the same: a definition is checked against it, and where none checks, the axiom takes it. Without it, an axiom's type is `Expressions -> ... -> Expressions`, one [Expressions]() for each argument, [Expressions]() being the type of any Wolfram Language expression: the inductive type of expressions of the prelude, and an axiom, declared with the coercions of the environment's numbers into it, where the environment lacks it, as the constructive environment does.
@@ -1910,7 +1910,39 @@ TypeTheoryFormalize[styled, "Type" -> Integers -> Integers]
 
 ---
 
-A definition is checked against the type given, which decides its arguments over the head of their pattern:
+Read a test for integers less than three on a domain that also includes fractions.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+integerBelowThreeQ[n_Integer] := n < 3;
+integerBelowThreeQ[___] := False;
+SetTypeTheoryEnvironment[TypeTheoryFormalize[integerBelowThreeQ, "Type" -> Rationals -> TypeUniverse[0]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+Although $1/2 < 3$, the first pattern requires an integer. The final clause gives `False` at $1/2$.
+
+```wl
+TypeTheoryProof[integerBelowThreeQ[2] && ! integerBelowThreeQ[1/2], {"Decide"}]
+```
+
+<!-- => TypeTheoryProof summary box: Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+Restrict the argument of a function defined on integers to natural numbers.
 
 ```wl
 square[x_Integer] := x^2 + 1;

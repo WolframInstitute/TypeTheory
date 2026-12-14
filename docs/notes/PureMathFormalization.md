@@ -284,6 +284,12 @@ direction with the result once the kernel has accepted the proof. A mismatch giv
 and a nonzero exit code. The row retains the actual `Status` and any counterexample. With only three
 fields a checked proof in either direction counts as `Checked`.
 
+For two boundary cases the requests give an explicit domain. The integer predicate `PerfectSquareQ`
+returns `False` on $9/4$ because its integer pattern misses that fraction. The same call appears in
+both directions to exercise the expected status. Likewise `AlmostPrimeQ[1, 2]` reaches the final
+`False` clause. The automatic readings restrict the arguments, so record these as explicit-domain
+checks separately from the statements collected without type requests.
+
 In `refuteDichotomy`,
 for instance, the two predicates share a sum of proper divisors. At 6 the sum equals the number
 itself, so 6 is neither abundant nor deficient.

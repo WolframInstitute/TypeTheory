@@ -4337,3 +4337,64 @@ VerificationTest[
 	True,
 	TestID -> "Remainders-in-long-division-end-at-the-first-zero-or-repetition"
 ]
+
+(* Replacing an integer parameter by a rational one must retain the
+   distinction between successful and unsuccessful pattern matches. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{belowThree, outside, bare, wrong, base = TypeTheoryEnvironment["NumberTheory"]},
+			belowThree[n_Integer] := n < 3;
+			belowThree[___] := False;
+			outside[n_Integer] := n == 3;
+			outside[___] := True;
+			bare[n_Integer] := n < 3;
+			wrong[n_Integer] := n < 3;
+			wrong[___] := "other";
+			With[{declarations = Catenate[Map[Function[name,
+				TypeTheoryFormalize[name, base, "Type" -> Rationals -> TypeUniverse[0]]
+			], {belowThree, outside}]]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				AllTrue[{bare, wrong}, Function[name,
+					MatchQ[TypeTheoryFormalize[name, base, "Type" -> Rationals -> TypeUniverse[0]], {___, _TypeTheoryAxiom}]
+				]] &&
+				TypeTheoryProof[
+					belowThree[-1] && ! belowThree[1/2] && belowThree[2] && ! belowThree[3] &&
+					outside[1/2] && outside[3] && ! outside[2],
+					TypeTheoryEnvironment[base, declarations], {"Decide"}
+				]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "At-a-rational-domain-an-integer-pattern-keeps-the-Boolean-default-on-fractions"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{fewFactors, evenNatural, boundedPair, base = TypeTheoryEnvironment["NumberTheory"]},
+			fewFactors[n_Integer /; n >= 2, k_Integer?Positive] := PrimeOmega[n] <= k;
+			fewFactors[___] := False;
+			evenNatural[n_Integer?NonNegative] := EvenQ[n];
+			evenNatural[___] := False;
+			boundedPair[x_Integer?NonNegative, y_Integer] := x < y;
+			boundedPair[___] := False;
+			With[{declarations = Join[
+				TypeTheoryFormalize[fewFactors, base, "Type" -> Integers -> Integers -> TypeUniverse[0]],
+				TypeTheoryFormalize[evenNatural, base, "Type" -> Rationals -> TypeUniverse[0]],
+				TypeTheoryFormalize[boundedPair, base, "Type" -> Integers -> Rationals -> TypeUniverse[0]]
+			]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				TypeTheoryProof[
+					! fewFactors[1, 2] && ! fewFactors[2, 0] && fewFactors[6, 2] && ! fewFactors[-5, 1] &&
+					evenNatural[0] && ! evenNatural[-2] && ! evenNatural[2/3] &&
+					! boundedPair[1, 3/2] && ! boundedPair[-1, 2] && boundedPair[1, 2],
+					TypeTheoryEnvironment[base, declarations], {"Decide"}
+				]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "An-explicit-domain-keeps-the-guards-of-a-multivariate-integer-predicate"
+]
