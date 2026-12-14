@@ -929,3 +929,34 @@ VerificationTest[
 	True,
 	TestID -> "A-theorem-about-functions-specializes-before-the-implication-is-opened"
 ]
+
+(* If x is the first marker, removing it leaves the marker at
+   the end. Otherwise removing that last marker leaves x. *)
+VerificationTest[
+	Block[{withoutMarker, marker, joined, $TypeTheoryEnvironment},
+		withoutMarker[before___, marker, after___] := joined[before, after];
+		SetTypeTheoryEnvironment["Prelude"];
+		With[{environment = SetTypeTheoryEnvironment[TypeTheoryFormalize[withoutMarker, "Meaning" -> "Rules"]]},
+			{report = TypeTheoryProofReport[ForAll[{Typed[x, Expressions]},
+				"DownValues[withoutMarker]"[Construct[Unevaluated[withoutMarker], x, Unevaluated[marker]]] ==
+					"some"[Construct[Unevaluated[joined], x]]],
+				TimeConstraint -> 30, ProgressReporting -> False]},
+			{proof = report["Proof"]},
+			{
+				report["Status"], report["Axioms"], proof["Goals"],
+				Head[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["removeOneMarker",
+					ForAll[{Typed[x, Expressions]},
+						"DownValues[withoutMarker]"[Construct[Unevaluated[withoutMarker], x, Unevaluated[marker]]] ==
+							"some"[Construct[Unevaluated[joined], x]]], proof
+				]}]],
+				FailureQ[TypeTheoryEnvironment[environment, {TypeTheoryTheorem["keepOnlyMarker",
+					ForAll[{Typed[x, Expressions]},
+						"DownValues[withoutMarker]"[Construct[Unevaluated[withoutMarker], x, Unevaluated[marker]]] ==
+							"some"[Unevaluated[joined[marker]]]], proof
+				]}]]
+			}
+		]
+	],
+	{"Proved", <||>, {}, TypeTheoryEnvironment, True},
+	TestID -> "Deleting-an-earlier-copy-of-a-quoted-symbol-preserves-an-equal-argument"
+]

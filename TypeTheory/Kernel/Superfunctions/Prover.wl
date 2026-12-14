@@ -455,10 +455,155 @@ waitingMatch[environment_, context_, term_, id_, depth_] := Replace[
 	}
 ]
 
+(* The test of a quoted symbol compares natural character codes. Turn
+   a successful comparison into equality of the codes, then of their
+   strings, atoms and expressions. All five proofs are local to the
+   term. The environment gains no declarations. *)
+symbolComparisonProof::usage = "symbolComparisonProof[environment] proves that an expression testing equal to a quoted symbol is that symbol."
+
+symbolComparisonProof[environment_] := First[elaborateClosedTerm[environment, HoldComplete[
+	With[{bothTests = Typed[
+		Function[{Typed[a, Booleans], Typed[b, Booleans]},
+			InductiveRecursor[Booleans][
+				Typed[c, Booleans] |-> Implies["and"[c, b] == "true", c == "true" && b == "true"],
+				Typed[e, "false" == "true"] |-> "falseElimination"["falseNotTrue"[e]],
+				Typed[e, b == "true"] |-> "andIntroduction"["equalityReflexivity"["true"], e],
+				a
+			]
+		],
+		ForAll[{Typed[a, Booleans], Typed[b, Booleans]}, Implies["and"[a, b] == "true", a == "true" && b == "true"]]
+	]},
+
+	With[{sameCodes = Typed[
+		Function[{Typed[l, {Naturals}]},
+			InductiveRecursor[List][
+				Typed[v, {Naturals}] |-> ForAll[{Typed[w, {Naturals}]}, Implies["naturalListSameQ"[v, w] == "true", v == w]],
+				Typed[r, {Naturals}] |-> InductiveRecursor[List][
+					Typed[w, {Naturals}] |-> Implies["naturalListSameQ"[Typed[{}, {Naturals}], w] == "true", Typed[{}, {Naturals}] == w],
+					Typed[e, "true" == "true"] |-> "equalityReflexivity"[Typed[{}, {Naturals}]],
+					Function[{Typed[y, Naturals], Typed[ys, {Naturals}],
+						Typed[ignored, Implies["naturalListSameQ"[Typed[{}, {Naturals}], ys] == "true", Typed[{}, {Naturals}] == ys]],
+						Typed[e, "false" == "true"]}, "falseElimination"["falseNotTrue"[e]]],
+					r
+				],
+				Function[{Typed[x, Naturals], Typed[xs, {Naturals}],
+					Typed[previous, ForAll[{Typed[ys, {Naturals}]}, Implies["naturalListSameQ"[xs, ys] == "true", xs == ys]]],
+					Typed[r, {Naturals}]},
+					InductiveRecursor[List][
+						Typed[w, {Naturals}] |-> Implies["naturalListSameQ"[Prepend[x][xs], w] == "true", Prepend[x][xs] == w],
+						Typed[e, "false" == "true"] |-> "falseElimination"["falseNotTrue"[e]],
+						Function[{Typed[y, Naturals], Typed[ys, {Naturals}],
+							Typed[ignored, Implies["naturalListSameQ"[Prepend[x][xs], ys] == "true", Prepend[x][xs] == ys]],
+							Typed[e, "and"[Decide[x == y], "naturalListSameQ"[xs, ys]] == "true"]},
+							With[{both = bothTests[Decide[x == y], "naturalListSameQ"[xs, ys], e]},
+								"equalityTransitivity"[
+									"equalityCongruence"[Typed[z, Naturals] |-> Prepend[z][xs], "decideSoundness"["andEliminationLeft"[both]]],
+									"equalityCongruence"[Typed[zs, {Naturals}] |-> Prepend[y][zs], previous[ys, "andEliminationRight"[both]]]
+								]
+							]
+						],
+						r
+					]
+				],
+				l
+			]
+		],
+		ForAll[{Typed[l, {Naturals}], Typed[r, {Naturals}]}, Implies["naturalListSameQ"[l, r] == "true", l == r]]
+	]},
+
+	With[{sameStrings = Typed[
+		Function[{Typed[s, Strings], Typed[t, Strings]},
+			InductiveRecursor[Strings][
+				Typed[a, Strings] |-> Implies["stringSameQ"[a, t] == "true", a == t],
+				Typed[xs, {Naturals}] |-> InductiveRecursor[Strings][
+					Typed[b, Strings] |-> Implies["stringSameQ"["string"[xs], b] == "true", "string"[xs] == b],
+					Function[{Typed[ys, {Naturals}], Typed[e, "naturalListSameQ"[xs, ys] == "true"]},
+						"equalityCongruence"["string", sameCodes[xs, ys, e]]],
+					t
+				],
+				s
+			]
+		],
+		ForAll[{Typed[s, Strings], Typed[t, Strings]}, Implies["stringSameQ"[s, t] == "true", s == t]]
+	]},
+
+	With[{symbolAtomsEqual = Typed[
+		Function[{Typed[x, Atoms], Typed[name, Strings]},
+			InductiveRecursor[Atoms][
+				Typed[y, Atoms] |-> Implies["atomSameQ"[y, "symbolAtom"[name]] == "true", y == "symbolAtom"[name]],
+				Function[{Typed[other, Strings], Typed[e, "stringSameQ"[other, name] == "true"]},
+					"equalityCongruence"["symbolAtom", sameStrings[other, name, e]]],
+				Function[{Typed[n, Naturals], Typed[e, "false" == "true"]}, "falseElimination"["falseNotTrue"[e]]],
+				Function[{Typed[n, Naturals], Typed[e, "false" == "true"]}, "falseElimination"["falseNotTrue"[e]]],
+				Function[{Typed[t, Strings], Typed[e, "false" == "true"]}, "falseElimination"["falseNotTrue"[e]]],
+				Function[{Typed[h, Strings], Typed[t, Strings], Typed[e, "false" == "true"]}, "falseElimination"["falseNotTrue"[e]]],
+				x
+			]
+		],
+		ForAll[{Typed[x, Atoms], Typed[name, Strings]},
+			Implies["atomSameQ"[x, "symbolAtom"[name]] == "true", x == "symbolAtom"[name]]]
+	]},
+
+	Typed[
+		Function[{Typed[x, Expressions], Typed[name, Strings]},
+			InductiveRecursor[Expressions][
+				Typed[y, Expressions] |-> Implies[SameQ[y, "atom"["symbolAtom"[name]]] == "true", y == "atom"["symbolAtom"[name]]],
+				Typed[items, Expressions...] |-> True,
+				Function[{Typed[a, Atoms], Typed[e, "atomSameQ"[a, "symbolAtom"[name]] == "true"]},
+					"equalityCongruence"["atom", symbolAtomsEqual[a, name, e]]],
+				Function[{Typed[h, Expressions], Typed[items, Expressions...],
+					Typed[hr, Implies[SameQ[h, "atom"["symbolAtom"[name]]] == "true", h == "atom"["symbolAtom"[name]]]],
+					Typed[ir, True], Typed[e, "false" == "true"]}, "falseElimination"["falseNotTrue"[e]]],
+				"trueIntroduction",
+				Function[{Typed[h, Expressions], Typed[items, Expressions...],
+					Typed[hr, Implies[SameQ[h, "atom"["symbolAtom"[name]]] == "true", h == "atom"["symbolAtom"[name]]]],
+					Typed[ir, True]}, "trueIntroduction"],
+				x
+			]
+		],
+		ForAll[{Typed[x, Expressions], Typed[name, Strings]}, Implies[SameQ[x, "atom"["symbolAtom"[name]]] == "true", x == "atom"["symbolAtom"[name]]]]
+	]
+	]]]]
+], None, {}]]
+
+(* If x tests equal to a symbol, an earlier rule may have kept a
+   different copy of the symbol. In that branch substitute x for the
+   symbol in the proposed answer. The other branch needs only
+   reflexivity. Both equations are checked against the actual rule. *)
+symbolMatchProof::usage = "symbolMatchProof[environment, statement, parameters, opened, id, type, right, test, body] uses the equality witnessed by a successful test against a quoted symbol."
+
+symbolMatchProof[environment_, statement_, parameters_, opened_, id_, type_, right_, test_, body_] := Replace[test, {
+	application[application[constantReference[HoldComplete[SameQ], {}], variable_freeVariable],
+		other : application[constantReference[HoldComplete["atom"], {}],
+			application[constantReference[HoldComplete["symbolAtom"], {}], label_]]] /;
+				! FreeQ[right, variable] && FreeQ[label, _freeVariable] :> With[
+		{context = opened["Context"], given = freshFreeVariable[], bool = coreBooleans[],
+			expr = coreConstant[HoldComplete[Expressions]], yes = coreConstant[HoldComplete["true"]], no = coreConstant[HoldComplete["false"]]},
+		{motive = makeLambda[extendContext[context, id, HoldComplete["answer"], bool, "Explicit"], {id},
+			coreImplication[coreEquality[bool, test, freeVariable[id]], coreEquality[type, body, right]]],
+		negativeCase = makeLambda[extendContext[context, given, HoldComplete["no"], coreEquality[bool, test, no], "Explicit"], {given},
+			makeApplication[coreConstant[HoldComplete["equalityReflexivity"], {1}], {type, right}]],
+		reversed = makeApplication[coreConstant[HoldComplete["equalitySymmetry"], {1}], {
+			expr, variable, other, makeApplication[symbolComparisonProof[environment], {variable, label, freeVariable[given]}]
+		}]},
+		{positiveCase = makeLambda[extendContext[context, given, HoldComplete["yes"], coreEquality[bool, test, yes], "Explicit"], {given},
+			makeApplication[coreConstant[HoldComplete["equalityCongruence"], {1, 1}], {
+				expr, type, other, variable, makeLambda[context, {First[variable]}, right], reversed
+			}]
+		]},
+		termProof[environment, statement, parameters, makeLambda[context, opened["VariableIds"],
+			makeApplication[coreConstant[recursorName[HoldComplete[Booleans]], {0}], {
+				motive, negativeCase, positiveCase, test, makeApplication[coreConstant[HoldComplete["equalityReflexivity"], {1}], {bool, test}]
+			}]
+		]]
+	],
+	_ -> None
+}]
+
 (* For an equation m[b] == r use the motive t |-> m[t] == r.
-   Both branches must compute to r for reflexivity to prove them.
-   No claim about the result of the unknown test is needed. *)
-constantMatchProof::usage = "constantMatchProof[environment, statement, parameters] proves an equation on expressions when both outcomes of a test in its left side give the right side."
+   When the true branch computes to r, try reflexivity for both.
+   Otherwise the test may give an equality for the true branch. *)
+constantMatchProof::usage = "constantMatchProof[environment, statement, parameters] tries to prove an equation on expressions by cases on a test in its left side."
 
 constantMatchProof[environment_, statement_, parameters_List] := With[
 	{opened = peelLeadingDataBinders[environment, <||>, statement], id = freshFreeVariable[]},
@@ -469,9 +614,12 @@ constantMatchProof[environment_, statement_, parameters_List] := With[
 				{motive = makeLambda[extendContext[context, id, HoldComplete["answer"], coreBooleans[], "Explicit"],
 					{id}, coreEquality[type, body, right]],
 				proof = makeApplication[coreConstant[HoldComplete["equalityReflexivity"], {1}], {type, right}]},
-				termProof[environment, statement, parameters, makeLambda[context, opened["VariableIds"],
-					makeApplication[coreConstant[recursorName[HoldComplete[Booleans]], {0}], {motive, proof, proof, test}]
-				]]
+				If[definitionallyEqualQ[environment, context, body /. freeVariable[id] -> coreConstant[HoldComplete["true"]], right],
+					termProof[environment, statement, parameters, makeLambda[context, opened["VariableIds"],
+						makeApplication[coreConstant[recursorName[HoldComplete[Booleans]], {0}], {motive, proof, proof, test}]
+					]],
+					symbolMatchProof[environment, statement, parameters, opened, id, type, right, test, body]
+				]
 			]],
 		_ -> None
 	}]
@@ -481,7 +629,7 @@ ifSplitProof::usage = "ifSplitProof[environment, statement, parameters, seconds]
 
 ifSplitProof[environment_, statement_, parameters_List, seconds_] /; MatchQ[expressionBinders[statement, 0], _Integer?Positive] := With[
 	{proof = TimeConstrained[Quiet[catchKernelFailure[withKernelCaches[constantMatchProof[environment, statement, parameters]]]],
-		Min[2, seconds/2], None]},
+		Min[5, seconds], None]},
 	proof /; MatchQ[proof, _TypeTheoryProof]
 ]
 

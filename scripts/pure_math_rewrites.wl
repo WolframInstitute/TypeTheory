@@ -54,6 +54,8 @@
 	{"allEmptyIntersections", {EmptySet},
 		ForAll[{Typed[set, Expressions]}, Intersection[set, EmptySet] -> {EmptySet}]},
 	{"emptyUnion", {EmptySet}, Union[set, EmptySet] -> {Union[set]}},
+	{"allEmptyUnions", {EmptySet},
+		ForAll[{Typed[set, Expressions]}, Union[set, EmptySet] -> {Union[set]}]},
 
 	{"primeCharacteristic", {DrinfeldModule}, DrinfeldModule[{1}, t, 2, 0] -> {DrinfeldModule[{1}, t, 2]}},
 	{"compositeCharacteristic", {DrinfeldModule}, DrinfeldModule[{1}, t, 6, 0] -> {}},
