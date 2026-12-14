@@ -4769,3 +4769,63 @@ VerificationTest[
 	True,
 	TestID -> "Formalizing-a-function-and-its-rules-leaves-only-the-caller-s-environment"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{integerWordQ, extensionOrder, base = TypeTheoryEnvironment["NumberTheory"]},
+			integerWordQ[s_List] := VectorQ[s, IntegerQ];
+			integerWordQ[_] := False;
+			extensionOrder[s_?integerWordQ, t_?integerWordQ] :=
+				With[{i = SelectFirst[Range[Min[Length[s], Length[t]]], s[[#]] =!= t[[#]] &, None]},
+					Which[
+						i =!= None, If[s[[i]] < t[[i]], 1, -1],
+						Length[s] > Length[t], 1,
+						Length[s] < Length[t], -1,
+						True, 0
+					]
+				];
+			With[{declarations = TypeTheoryFormalize[extensionOrder, base]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[extensionOrder[{1/2}, {}], read]]] &&
+					TypeTheoryProof[
+						extensionOrder[{}, {}] == 0 && extensionOrder[{0}, {}] == 1 && extensionOrder[{}, {1}] == -1 &&
+						extensionOrder[{-2, 1}, {-2, 1}] == 0 && extensionOrder[{0, 3}, {0, 3, 5}] == -1 &&
+						extensionOrder[{0, -1}, {0, 1}] == 1 && extensionOrder[{1, -1}, {0}] == -1,
+						read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "The-first-different-entries-order-integer-lists-and-an-extension-precedes-its-prefix"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{integerWordQ, prefixFirst, broader, lengthOf, base = TypeTheoryEnvironment["NumberTheory"]},
+			integerWordQ[s_List] := VectorQ[s, IntegerQ];
+			integerWordQ[_] := False;
+			broader[s_List] := VectorQ[s, IntegerQ];
+			broader[_] := True;
+			lengthOf[s_?broader] := Length[s];
+			prefixFirst[s_?integerWordQ, t_?integerWordQ] :=
+				With[{i = SelectFirst[Range[Min[Length[s], Length[t]]], s[[#]] =!= t[[#]] &, None]},
+					Which[
+						i =!= None, If[s[[i]] < t[[i]], 1, -1],
+						Length[s] > Length[t], -1,
+						Length[s] < Length[t], 1,
+						True, 0
+					]
+				];
+			AllTrue[{prefixFirst, lengthOf}, Function[name,
+				! MatchQ[TypeTheoryFormalize[name, base], {__TypeTheoryDefinition}]
+			]]
+		]
+	],
+	True,
+	TestID -> "The-order-of-prefixes-and-the-default-of-the-vector-test-both-matter"
+]

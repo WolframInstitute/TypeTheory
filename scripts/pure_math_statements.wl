@@ -164,6 +164,10 @@
 	{"knownInterval", {Typed[HappyEndingNumber, Subtype[Function[{Typed[u, Naturals]}, u >= 3 && u <= 6]] -> Naturals]},
 		HappyEndingNumber[3] == 3 && HappyEndingNumber[6] == 17, "Proved"},
 
+	(* A proper extension precedes the sequence it extends. *)
+	{"longerFirst", {KleeneBrouwerOrder}, KleeneBrouwerOrder[{0, 1}, {0}] == 1, "Proved"},
+	{"firstDifference", {KleeneBrouwerOrder}, KleeneBrouwerOrder[{1}, {0, 5}] == 1, "Refuted"},
+
 	(* At 5 the sole index is 2. The numerator of the second Bernoulli number is 1. *)
 	{"refuteSmallIrregular", {IrregularPrimeQ}, IrregularPrimeQ[5], "Refuted"}
 }

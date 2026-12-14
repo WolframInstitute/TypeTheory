@@ -242,15 +242,29 @@ integerListTestQ::usage = "integerListTestQ[test] recognizes VectorQ with Intege
 
 integerListTestQ[HoldComplete[Function[VectorQ[Slot[1], IntegerQ]]]] := True
 integerListTestQ[HoldComplete[Function[x_Symbol | {x_Symbol}, VectorQ[x_Symbol, IntegerQ]]]] := True
-integerListTestQ[HoldComplete[test_Symbol]] := ! systemSymbolQ[test] && OwnValues[test] === {} && UpValues[test] === {} &&
-	MemberQ[{{}, {Protected}}, Attributes[test]] && MatchQ[definitionStatements[test], {
-		HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Pattern][x_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]]]],
-			VectorQ[x_Symbol, IntegerQ]]]
-	}]
+integerListTestQ[held : HoldComplete[test_Symbol]] := plainNumericHelperQ[held] && MatchQ[definitionStatements[test], {
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Pattern][x_Symbol, Verbatim[Blank][] | Verbatim[Blank][List]]]],
+		VectorQ[x_Symbol, IntegerQ]]]
+}]
 integerListTestQ[_] := False
 
+(* A named test which itself checks the list head can stand alone.
+   Its final clause must reject every other argument. *)
+integerListGuardQ::usage = "integerListGuardQ[test] tests whether a predicate accepts exactly lists of integers, with a final False clause."
+
+integerListGuardQ[held : HoldComplete[test_Symbol]] := plainNumericHelperQ[held] && MatchQ[definitionStatements[test], {
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Pattern][x_Symbol, Verbatim[Blank][List]]]],
+		VectorQ[x_Symbol, IntegerQ]]],
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Blank][]]], False]]
+}]
+integerListGuardQ[_] := False
+
 integerTestArgument[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, Verbatim[Blank][List]], test_]]] /;
-	integerListTestQ[HoldComplete[test]] :=
+	integerListTestQ[HoldComplete[test]] || integerListGuardQ[HoldComplete[test]] :=
+	ReplaceAll[HoldComplete[patternOf[name, {BlankNullSequence[Integer]}]], patternOf -> Pattern]
+
+integerTestArgument[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][name_Symbol, Verbatim[Blank][]], test_Symbol]]] /;
+	integerListGuardQ[HoldComplete[test]] :=
 	ReplaceAll[HoldComplete[patternOf[name, {BlankNullSequence[Integer]}]], patternOf -> Pattern]
 
 integerTestArgument[argument_] := argument
@@ -357,6 +371,20 @@ integerSetBody[HoldComplete[Verbatim[With][{Verbatim[Set][set_Symbol, Union[item
 	MemberQ[lists, HoldComplete[items]] && positiveExpressionQ[HoldComplete[k]] &&
 	DuplicateFreeQ[{HoldComplete[items], HoldComplete[set], HoldComplete[k]}] :=
 	HoldComplete[Inactive[distinctSums][items, k]]
+
+(* Compare the first differing entries of two sequences. A proper
+   extension of a common prefix comes first. *)
+sequenceOrder::usage = "sequenceOrder marks the comparison at the first differing position, with a proper extension ordered first."
+
+integerSetBody[HoldComplete[Verbatim[With][{Verbatim[Set][i_Symbol, SelectFirst[
+	Range[Min[Length[s_Symbol], Length[t_Symbol]]], Function[UnsameQ[Verbatim[Part][s_Symbol, Slot[1]], Verbatim[Part][t_Symbol, Slot[1]]]], None
+]]}, Which[
+	UnsameQ[i_Symbol, None], If[Less[Verbatim[Part][s_Symbol, i_Symbol], Verbatim[Part][t_Symbol, i_Symbol]], 1, -1],
+	Greater[Length[s_Symbol], Length[t_Symbol]], 1,
+	Less[Length[s_Symbol], Length[t_Symbol]], -1, True, 0
+]]], lists_List] /; MemberQ[lists, HoldComplete[s]] && MemberQ[lists, HoldComplete[t]] &&
+	DuplicateFreeQ[{HoldComplete[i], HoldComplete[s], HoldComplete[t]}] :=
+	HoldComplete[Inactive[sequenceOrder][s, t]]
 
 integerSetBody[body_HoldComplete, lists_List] := Replace[body, {
 	HoldComplete[Union[items_Symbol]] /; MemberQ[lists, HoldComplete[items]] :>
@@ -6579,6 +6607,27 @@ translatedCore[coreForm["CallDynamic"][head_, {list_, count_}], locals_] /;
 			]
 		]
 	]
+
+(* Each recursive value compares the remaining left sequence with
+   an arbitrary right sequence. Inspect its head only if it exists. *)
+translatedCore[coreForm["CallDynamic"][head_, {first_, second_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[sequenceOrder]], ___]] :=
+	Replace[{translatedCore[first, locals], translatedCore[second, locals]}, {
+		{HoldComplete[left_], HoldComplete[right_]} :> HoldComplete[
+			InductiveRecursor[List][
+				Function[{Typed[l, {Integers}]}, {Integers} -> Integers],
+				Function[{Typed[other, {Integers}]}, If[Length[other] == 0, Typed[0, Integers], -1]],
+				Function[{Typed[x, Integers], Typed[xs, {Integers}], Typed[previous, {Integers} -> Integers], Typed[other, {Integers}]},
+					InductiveRecursor[List][
+						Function[{Typed[l, {Integers}]}, Integers], Typed[1, Integers],
+						Function[{Typed[y, Integers], Typed[ys, {Integers}], Typed[unused, Integers]},
+							If[x == y, previous[ys], If[x < y, Typed[1, Integers], -1]]
+						], other
+					]
+				], left
+			][right]
+		]
+	}]
 
 integerListPositions::usage = "integerListPositions marks the integers from zero up to the length of a list less one."
 

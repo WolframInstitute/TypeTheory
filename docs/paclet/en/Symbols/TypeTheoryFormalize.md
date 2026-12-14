@@ -47,6 +47,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A string pattern `s_String` has type `Strings`. A list pattern `v_List` gives a list of expressions and `v : {___Integer}` a list of integers, including the empty list. `Total[Unitize[v]]` counts its nonzero entries.
 - A triangular sum over an integer vector can take its coefficients from [Binomial](), [StirlingS1](), [StirlingS2]() or the signed binomial coefficients of the inverse transform. The reader checks the helper's [Table]() and [Sum]() limits and the list position `k + 1`.
 - The distinct sums of $h$ elements of an integer list, with repetition, start with the one sum 0 of no elements. Each step adds the entries of the list to the previous sums and takes the union. [DuplicateFreeQ]() on the sums over multisets of positions compares the number of sums with the number of choices.
+- A test defined on lists by `VectorQ[v, IntegerQ]` with a final [False]() for other inputs gives the type `{Integers}`. A search with [SelectFirst]() for the first unequal entries can order two such lists, with a proper extension preceding its prefix.
 - On a list blank, `VectorQ[v, IntegerQ]` in a pure function or in a named test gives the domain `{Integers}`. An explicit type can restrict a broader vector test to this domain. A call that supplies an integer default can carry the restriction through to the longer definition when both use the same test.
 - To test pairs from `Union[v]` for an increasing arithmetic progression, the reader takes each pair $x < y$ in the input and tests membership of $x+i(y-x)$ for $2 \leq i < k$. The test ends immediately when the requested length $k$ exceeds the length of the list.
 - `v : {__Integer}` requires at least one entry. Its type is a [Subtype]() of integer lists with positive length. The reader can take [Min]() and [Max]() on this domain.
@@ -1020,6 +1021,48 @@ TypeTheoryProof[edgeBounds[4, 2] == {3, 6} && edgeBounds[4, 1] == {1, 4}, {"Deci
 ```
 
 <!-- => TypeTheoryProof summary box: Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+Compare two lists at the first position where they differ. If they agree up to the end of one list, place the longer list first. The result is 1 when the first list precedes the second, −1 for the reverse order and 0 for equal lists.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+integerWordQ[s_List] := VectorQ[s, IntegerQ];
+integerWordQ[_] := False;
+extensionOrder[s_?integerWordQ, t_?integerWordQ] :=
+    With[{i = SelectFirst[Range[Min[Length[s], Length[t]]], s[[#]] =!= t[[#]] &, None]},
+        Which[
+            i =!= None, If[s[[i]] < t[[i]], 1, -1],
+            Length[s] > Length[t], 1,
+            Length[s] < Length[t], -1,
+            True, 0
+        ]
+    ];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[extensionOrder]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[
+    extensionOrder[{2, 1}, {2}] == 1 && extensionOrder[{2, 1}, {2, -1}] == -1,
+    {"Decide"}
+]
+```
+
+<!-- => Proof complete -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
