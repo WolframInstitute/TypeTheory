@@ -412,6 +412,20 @@ reducedPeriodQ[held : HoldComplete[helper_Symbol]] := plainNumericHelperQ[held] 
 		]]] /; DuplicateFreeQ[{HoldComplete[v], HoldComplete[b], HoldComplete[c]}]
 	}]
 
+(* The prime divisors exclude one. Check the separate clause at one
+   before reading a product whose value there must be one. *)
+distinctPrimeFactorsQ::usage = "distinctPrimeFactorsQ[helper] tests whether a function returns the prime divisors, with the empty list at one."
+
+distinctPrimeFactorsQ[HoldComplete[helper_Symbol]] := plainNumericHelperQ[HoldComplete[helper]] &&
+	MatchQ[definitionStatements[helper], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[1]], {}]],
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[
+			Verbatim[Pattern][n_Symbol, Verbatim[Blank][] | Verbatim[Blank][Integer]] |
+			Verbatim[PatternTest][Verbatim[Pattern][n_Symbol, Verbatim[Blank][Integer]], Positive]
+		]],
+			Verbatim[Part][FactorInteger[n_Symbol], All, 1] | Map[First, FactorInteger[n_Symbol]]]]
+	}]
+
 nonrepeatingDigitsQ::usage = "nonrepeatingDigitsQ[held] tests for the maximum over common prime divisors of the ceiling of the exponent ratio."
 
 nonrepeatingDigitsQ[held : HoldComplete[helper_Symbol]] := plainNumericHelperQ[held] &&
@@ -421,13 +435,7 @@ nonrepeatingDigitsQ[held : HoldComplete[helper_Symbol]] := plainNumericHelperQ[h
 		]], Max[0, Map[Function[Ceiling[Times[IntegerExponent[q_Symbol, Slot[1]], Power[IntegerExponent[b_Symbol, Slot[1]], -1]]]],
 			primes_Symbol[GCD[q_Symbol, b_Symbol]]]]]] /;
 				DuplicateFreeQ[{HoldComplete[q], HoldComplete[b], HoldComplete[primes]}] &&
-				plainNumericHelperQ[HoldComplete[primes]] &&
-				MatchQ[definitionStatements[primes], {
-					HoldComplete[SetDelayed[Verbatim[HoldPattern][primes[1]], {}]],
-					HoldComplete[SetDelayed[Verbatim[HoldPattern][primes[Verbatim[PatternTest][
-						Verbatim[Pattern][n_Symbol, Verbatim[Blank][Integer]], Positive]]],
-						Verbatim[Part][FactorInteger[n_Symbol], All, 1] | Map[First, FactorInteger[n_Symbol]]]]
-				}]
+				distinctPrimeFactorsQ[HoldComplete[primes]]
 	}]
 
 integerArgumentNames::usage = "integerArgumentNames[left] gives the names bound by integer patterns on a left side."
@@ -732,12 +740,13 @@ guardedPartsReplaced[held : HoldComplete[_[___]], integers_List, guarded_List] /
 guardedPartsReplaced[held_HoldComplete, _List, _List] := held
 
 (* held code with its idioms rewritten (guardedIdiomsReplaced) where a condition holds: with the integer names it makes
-   natural and the upper bounds it gives *)
+   natural and the bounds it gives without rebinding those names *)
 underCondition[condition_HoldComplete, guarded_List, held_HoldComplete, integers_List] := Block[
 	{
 		$naturalNames = naturalUnder[condition, guarded, $naturalNames],
 		$positiveNames = positiveUnder[condition, guarded, $positiveNames],
-		$upperBounds = upperBoundsUnder[condition, $upperBounds]
+		$upperBounds = upperBoundsUnder[condition, $upperBounds],
+		$lowerBounds = lowerBoundsOf[{}, {}, $lowerBounds, {condition}, guarded]
 	},
 	guardedIdiomsReplaced[held, integers, guarded]
 ]
@@ -1804,6 +1813,71 @@ idiomRewritten[HoldComplete[Select[Range[lower_Integer?NonNegative, upper_], pre
 	With[{read = selectedList[HoldComplete[predicate], lower, HoldComplete[upper], False]}, read /; read =!= None]
 idiomRewritten[HoldComplete[Select[Divisors[number_], predicate_]], _] /; positiveExpressionQ[HoldComplete[number]] :=
 	With[{read = selectedList[HoldComplete[predicate], 1, HoldComplete[number], True]}, read /; read =!= None]
+(* A sum of binomial coefficients with integer weights is positive
+   for nonnegative bounds and an alphabet of at least two letters. Its initial
+   term is one, so rounding a quotient by this sum is total. *)
+binomialSumHelperQ::usage = "binomialSumHelperQ[helper] tests for the sum of Binomial[n, i] (q - 1)^i for i from zero through the second argument."
+
+binomialSumHelperQ[HoldComplete[helper_Symbol]] := plainNumericHelperQ[HoldComplete[helper]] &&
+	MatchQ[definitionStatements[helper], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[
+			Verbatim[Pattern][n_Symbol, Verbatim[Blank][]], Verbatim[Pattern][t_Symbol, Verbatim[Blank][]], Verbatim[Pattern][q_Symbol, Verbatim[Blank][]]
+		]], Sum[Times[Binomial[n_Symbol, i_Symbol], Power[Plus[q_Symbol, -1], i_Symbol]], {i_Symbol, 0, t_Symbol}]]] /;
+			DuplicateFreeQ[{HoldComplete[n], HoldComplete[t], HoldComplete[q], HoldComplete[i]}]
+	}]
+
+binomialSumBound::usage = "binomialSumBound[bound] gives the nonnegative upper limit of a binomial sum when rounding a quotient."
+
+binomialSumBound[HoldComplete[Plus[d_Symbol, -1]]] /; positiveExpressionQ[HoldComplete[d]] := HoldComplete[d - 1]
+binomialSumBound[HoldComplete[Floor[Times[Plus[d_Symbol, -1], Power[2, -1]]]]] /; positiveExpressionQ[HoldComplete[d]] := HoldComplete[Quotient[d - 1, 2]]
+binomialSumBound[_] := None
+
+(* The denominator starts with one. Since q^n is positive, rounding
+   the quotient up gives one plus the integer quotient of q^n - 1
+   by the same denominator. Preserve the order of the roundings. *)
+binomialSumQuotient::usage = "binomialSumQuotient[round, power, bound] reads a power divided by its partial binomial sum."
+
+binomialSumQuotient[round_, HoldComplete[q_, n_], HoldComplete[last_]] := With[
+	{i = Unique[sumIndex]},
+	If[round === Floor,
+		HoldComplete[Quotient[q^n, Sum[Binomial[n, i] (q - 1)^i, {i, 0, last}]]],
+		HoldComplete[Quotient[q^n - 1, Sum[Binomial[n, i] (q - 1)^i, {i, 0, last}]] + 1]
+	]
+]
+
+idiomRewritten[HoldComplete[Floor[Times[Power[q_, n_Symbol], Power[helper_Symbol[n_Symbol, limit_, q_], -1]]]], ints_List] /;
+	MemberQ[ints, HoldComplete[n]] && ! MemberQ[ints, HoldComplete[helper]] &&
+	(MemberQ[ints, HoldComplete[q]] || IntegerQ[Unevaluated[q]]) &&
+	positiveExpressionQ[HoldComplete[n]] && atLeastTwoQ[HoldComplete[q]] &&
+	MatchQ[binomialSumBound[HoldComplete[limit]], _HoldComplete] && binomialSumHelperQ[HoldComplete[helper]] :=
+	binomialSumQuotient[Floor, HoldComplete[q, n], binomialSumBound[HoldComplete[limit]]]
+
+idiomRewritten[HoldComplete[Ceiling[Times[Power[q_, n_Symbol], Power[helper_Symbol[n_Symbol, limit_, q_], -1]]]], ints_List] /;
+	MemberQ[ints, HoldComplete[n]] && ! MemberQ[ints, HoldComplete[helper]] &&
+	(MemberQ[ints, HoldComplete[q]] || IntegerQ[Unevaluated[q]]) &&
+	positiveExpressionQ[HoldComplete[n]] && atLeastTwoQ[HoldComplete[q]] &&
+	MatchQ[binomialSumBound[HoldComplete[limit]], _HoldComplete] && binomialSumHelperQ[HoldComplete[helper]] :=
+	binomialSumQuotient[Ceiling, HoldComplete[q, n], binomialSumBound[HoldComplete[limit]]]
+
+shiftedPrimeProductQ::usage = "shiftedPrimeProductQ[helper] tests whether a function multiplies its argument by the product of 1 + 1/p over its prime divisors."
+
+shiftedPrimeProductQ[HoldComplete[helper_Symbol]] := plainNumericHelperQ[HoldComplete[helper]] &&
+	MatchQ[definitionStatements[helper], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[Verbatim[Pattern][n_Symbol, Verbatim[Blank][]]]],
+			Times[n_Symbol, Apply[Times, Map[Function[Plus[1, Times[1, Power[Slot[1], -1]]]], primes_Symbol[n_Symbol]]]]]] /;
+			HoldComplete[primes] =!= HoldComplete[n] && distinctPrimeFactorsQ[HoldComplete[primes]]
+	}]
+
+idiomRewritten[HoldComplete[Floor[Times[weight_Symbol, Times[helper_Symbol[n_Symbol], Power[k_Integer, -1]]]]], ints_List] /;
+	MemberQ[ints, HoldComplete[weight]] && MemberQ[ints, HoldComplete[n]] && ! MemberQ[ints, HoldComplete[helper]] &&
+	IntegerQ[Unevaluated[k]] && k > 0 && positiveExpressionQ[HoldComplete[weight]] && positiveExpressionQ[HoldComplete[n]] &&
+	shiftedPrimeProductQ[HoldComplete[helper]] := With[{value = Unique[foldValue], divisor = Unique[divisorElement]},
+	scopesMade[HoldComplete[Quotient[weight Fold[
+		loopFunction[{value, divisor}, If[Divisible[n, divisor] && PrimeQ[divisor], Quotient[value, divisor] (divisor + 1), value]],
+		n, Range[n]
+	], k]]]
+]
+
 (* CoprimeQ[a, b], which Wolfram defines as GCD[a, b] == 1, CoprimeQ[0, 0] false *)
 idiomRewritten[HoldComplete[CoprimeQ[a_, b_]], _] := HoldComplete[GCD[a, b] == 1]
 (* a count over a range, Sum[If[c, 1, 0], {k, ...}], however it was written, with Select, Count, Boole or Sum, as the
@@ -6030,6 +6104,11 @@ naturalDifferenceQ[held_HoldComplete] := FreeQ[held, _Rational | _Real | Divide]
 (* whether a bound of a sum or a product is a natural number: a natural term, or a difference of natural terms whose
    minuend is known at least its subtrahend, as n - 1 of an n tested Positive, which the natural numbers' subtraction
    then reads as Wolfram's *)
+(* Dividing a known natural difference by a positive literal
+   keeps a sum or product bound in the natural numbers. *)
+naturalBoundQ[HoldComplete[Quotient[numerator_, d_Integer]], iterator_HoldComplete] /; IntegerQ[Unevaluated[d]] && d > 0 :=
+	naturalBoundQ[HoldComplete[numerator], iterator]
+
 naturalBoundQ[held_HoldComplete, iterator_HoldComplete] := naturalTermQ[held, iterator] || knownNaturalDifferenceQ[held, iterator]
 
 knownNaturalDifferenceQ[HoldComplete[Plus[parts__]], iterator_HoldComplete] := With[

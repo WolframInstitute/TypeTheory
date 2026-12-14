@@ -4510,3 +4510,86 @@ VerificationTest[
 	True,
 	TestID -> "Forwarding-a-list-needs-a-common-pattern-and-a-default-in-the-full-domain"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{ballVolume, packingBound, coveringBound, base = TypeTheoryEnvironment["NumberTheory"]},
+			ballVolume[n_, radius_, q_] := Sum[Binomial[n, i] (q - 1)^i, {i, 0, radius}];
+			packingBound[n_Integer, d_Integer, q_Integer : 2] :=
+				Floor[q^n/ballVolume[n, Floor[(d - 1)/2], q]] /; n >= 1 && d >= 1 && q >= 2;
+			coveringBound[n_Integer, d_Integer, q_Integer : 2] :=
+				Ceiling[q^n/ballVolume[n, d - 1, q]] /; n >= 1 && d >= 1 && q >= 2;
+			With[{
+				ordinary = Join[TypeTheoryFormalize[packingBound, base], TypeTheoryFormalize[coveringBound, base]],
+				binary = Join[TypeTheoryFormalize[packingBound, base, "Arity" -> 2], TypeTheoryFormalize[coveringBound, base, "Arity" -> 2]]
+			},
+				MatchQ[ordinary, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				MatchQ[binary, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, ordinary]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[packingBound[4, 2, 1], read]]] &&
+					TypeTheoryProof[
+						packingBound[3, 1, 2] == 8 && packingBound[7, 3, 2] == 16 &&
+						packingBound[4, 2, 3] == 81 && packingBound[4, 4, 3] == 9 &&
+						coveringBound[4, 2, 3] == 9 && coveringBound[2, 10, 3] == 1,
+						read, {"Decide"}
+					]["Goals"] === {}
+				] &&
+				TypeTheoryProof[
+					packingBound[7, 3] == 16 && coveringBound[7, 3] == 5,
+					TypeTheoryEnvironment[base, binary], {"Decide"}
+				]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "Rounded-quotients-by-a-positive-binomial-sum-retain-their-inner-and-outer-rounding"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{volume, changed, wrongStart, small, nested, missingTerm, other, hits = 0, base = TypeTheoryEnvironment["NumberTheory"]},
+			volume[n_, t_, q_] := Sum[Binomial[n, i] (q - 1)^i, {i, 0, t}];
+			changed[n_, t_, q_] := (hits++; volume[n, t, q]);
+			wrongStart[n_, t_, q_] := Sum[Binomial[n, i] (q - 1)^i, {i, 1, t}];
+			small[n_Integer?Positive, d_Integer?Positive, q_Integer?Positive] := Floor[q^n/volume[n, d - 1, q]];
+			nested[n_Integer, d_Integer, q_Integer] :=
+				Floor[q^n/volume[n, d - 1, q]] /; n >= 1 && d >= 1 && (q >= 2 || q == 1);
+			missingTerm[n_Integer?Positive, d_Integer?Positive] := Floor[2^n/wrongStart[n, d - 1, 2]];
+			other[n_Integer?Positive, d_Integer?Positive] := Floor[2^n/changed[n, d - 1, 2]];
+			AllTrue[{small, nested, missingTerm, other}, Function[name,
+				! MatchQ[TypeTheoryFormalize[name, base], {__TypeTheoryDefinition}]
+			]] && hits === 0
+		]
+	],
+	True,
+	TestID -> "The-alphabet-size-and-the-first-summand-justify-the-positive-denominator"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{distinctPrimes, primeProduct, weightedBound, includesOne, changedProduct, wrong,
+				base = TypeTheoryEnvironment["NumberTheory"]},
+			distinctPrimes[1] = {};
+			distinctPrimes[n_] := First /@ FactorInteger[n];
+			primeProduct[n_] := n Times @@ ((1 + 1/# &) /@ distinctPrimes[n]);
+			weightedBound[k_Integer?Positive, n_Integer?Positive] := Floor[k primeProduct[n]/12];
+			includesOne[n_] := First /@ FactorInteger[n];
+			changedProduct[n_] := n Times @@ ((1 + 1/# &) /@ includesOne[n]);
+			wrong[k_Integer?Positive, n_Integer?Positive] := Floor[k changedProduct[n]/12];
+			With[{declarations = TypeTheoryFormalize[weightedBound, base]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+				! MatchQ[TypeTheoryFormalize[wrong, base], {__TypeTheoryDefinition}] &&
+				TypeTheoryProof[
+					weightedBound[1, 1] == 0 && weightedBound[12, 1] == 1 &&
+					weightedBound[12, 2] == 3 && weightedBound[4, 6] == 4 && weightedBound[6, 5] == 3,
+					TypeTheoryEnvironment[base, declarations], {"Decide"}
+				]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "A-weighted-product-over-the-prime-divisors-uses-the-empty-product-at-one"
+]

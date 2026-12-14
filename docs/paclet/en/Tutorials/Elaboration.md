@@ -1384,6 +1384,8 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | A type error | a failure of compilation, or a refused argument | a [Failure]() of elaboration; the kernel accepts nothing it has not checked |
 | What runs | machine code | reduction in the kernel, or the Wolfram Language for an axiom with an `"Implementation"` |
 | Prime powers | [MapThread]() pairs the primes with products from [FoldList]() | a [Fold]() tests each prime against the product of the preceding prime powers |
+| Binomial sums | [Floor]() and [Ceiling]() round a quotient by a partial sum starting with $\binom{n}{0}$ | the initial term is 1 when the alphabet has at least two letters. The denominator is positive. |
+| Products over primes | Multiply $n$ by $1+1/p$ for each prime divisor $p$ | each division by $p$ is exact because no earlier step divided by $p$. |
 | Counting matches | [Count]() tests each integer in a range against a pure predicate | the sum has a term of 1 for a match and 0 otherwise |
 | Divisor pairs | [Select]() tests a divisor and its complementary divisor | both are positive. The largest common member of two lists of naturals can be compared to a positive literal even when their intersection is empty |
 | Common divisors | [Divisors]() lists the divisors of the greatest common divisor | with one argument positive, a sum or product keeps the divisors of that argument which divide the other |

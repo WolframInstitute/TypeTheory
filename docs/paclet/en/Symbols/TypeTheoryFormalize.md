@@ -87,6 +87,8 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - [NestWhile]()`[f, x, test]`, and the number and the last of the values of [NestWhileList]()`[f, x, test]`, of a function and a test of one variable, are read as the [While]() loop that computes them, `Module[{v = x}, While[test[v], v = f[v]]; v]`, which counts the values from 1 for [Length](), and so through fuel as such a loop is.
 - With a fixed positive integer power and a base known to be at least two, [MemberQ]() can test whether the [NestWhileList]() of sums of powers of digits reaches 1. The test `UnsameQ, All` stops at the first repeated value. The definition compares two iterates with a finite bound on the number of steps.
 - The patterns `x_Integer | x_Rational` and `x_Rational | x_Integer` both give the type [Rationals](). To compute the period of a rational number in base $b \ge 2$, [FixedPoint]() can remove common factors of the denominator and the base before [MultiplicativeOrder]() gives the period. A denominator reduced to 1 gives period zero.
+- For $q \ge 2$, the partial binomial sum $\sum_{i=0}^t \binom{n}{i}(q-1)^i$ begins with 1. Its value can divide $q^n$ inside [Floor]() or [Ceiling](). A bound on $q$ in a condition on the right of a definition applies within its body.
+- To compute $n \prod_{p \mid n}(1+1/p)$ over distinct prime divisors, divide by each such $p$ and multiply by $p+1$. The helper listing the prime divisors must return an empty list at 1.
 - [NestList]() can give the remainders of long division of $p$ by $q$ in base $b$, with $p \ge 0$, $q > 0$ and $b \ge 2$. When the step count is the number of initial digits plus one period, the reading keeps the first zero or repeated remainder. There are only $q$ possible remainders, so $q$ steps suffice.
 - The digits of a natural number *e* in a base *b*, a literal of at least 2 and 10 where none is given, are read as the [While]() loop that takes them from the last, `While[m > 0, ...; m = Quotient[m, b]]`, through fuel as the loops above: `Total[IntegerDigits[e, b]]` and `Plus @@ IntegerDigits[e, b]` are the sum of the digits, `Times @@ IntegerDigits[e, b]` their product, [Length]() their number, [First](), [Last](), [Max]() and [Min]() the leading, the last, the greatest and the least digit, [IntegerReverse]()`[e, b]` and `FromDigits[Reverse[IntegerDigits[e, b]], b]` the number of the digits reversed, [IntegerLength]()`[e, b]` the number of digits, 0 at 0, a call of the environment's `IntegerLength` where it declares it, as `"NumberTheory"` does, so that the body of a loop may call it, as `Total[IntegerDigits[n]^IntegerLength[n]]` of a positive *n*, whose power is then positive, does, and [IntegerExponent]()`[e, b]` of an *e* known positive, as `2 n` or `n (n + 1)` of a positive *n*, the number of its last digits that are 0, since Wolfram's is `Infinity` at 0, a call of the environment's `IntegerExponent` where it declares it, as `"NumberTheory"` does, and not read there of an *e* not known positive or of a base not a literal of at least 2; [DigitCount]()`[e, b, d]` of a digit *d* and `Count[IntegerDigits[e, b], d]` the number of the digits that are *d*, 1 of *d* = 0 at 0, whose digits are `{0}`, `Total[IntegerDigits[e, b]^k]` of a positive *k* the sum of the *k*-th powers of the digits, `Total[f /@ IntegerDigits[e, b]]` and `Plus @@ (f /@ IntegerDigits[e, b])` of a function *f* of one variable the sum of *f* at each digit, and `Times @@` their product, *f*`[0]` at 0, whose digits are `{0}`, [PalindromeQ]()`[e]`, which Wolfram defines as `IntegerReverse[e] == e`, that equation, and so `PalindromeQ[IntegerDigits[e, b]]` and `IntegerDigits[e, b] == Reverse[IntegerDigits[e, b]]` are `IntegerReverse[e, b] == e`, since the leading digit of *e* is not 0, and [FromDigits]()`[IntegerDigits[e, b], c]` of a literal *c* of at least 2, 10 where none is given, the digits read in the base *c*, as `FromDigits[IntegerDigits[n, 2]]` reads the binary digits of *n* as a decimal number, and *e* itself where *c* is *b*. *e* is natural where its names are tested [NonNegative]() or [Positive](); the digits of another stay an axiom.
 - For positive integer `n`, the [IntegerPart]() of the exact iteration `NestWhile[(# + n/#)/2 &, 1, Abs[#2 - #1] >= 1 &, 2]` is the integer square root of `n`. The start can also be another positive integer literal, `n`, or `2^Quotient[IntegerLength[n, 2] + 1, 2]`.
@@ -1047,6 +1049,71 @@ TypeTheoryProof[positionLabelsQ[{}] && positionLabelsQ[{0, 1, 2}] && ! positionL
 ```
 
 <!-- => TypeTheoryProof summary box: Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+Fix a word of length $n$ on $q$ letters. Exactly $\sum_{i=0}^t \binom{n}{i}(q-1)^i$ words differ from it in at most $t$ positions. Use this count as the denominator of two bounds. The condition $q \ge 2$ ensures that even the initial power has a positive base.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+ballVolume[n_, radius_, q_] := Sum[Binomial[n, i] (q - 1)^i, {i, 0, radius}];
+packingBound[n_Integer, d_Integer, q_Integer : 2] :=
+    Floor[q^n/ballVolume[n, Floor[(d - 1)/2], q]] /; n >= 1 && d >= 1 && q >= 2;
+coveringBound[n_Integer, d_Integer, q_Integer : 2] :=
+    Ceiling[q^n/ballVolume[n, d - 1, q]] /; n >= 1 && d >= 1 && q >= 2;
+SetTypeTheoryEnvironment[Join[TypeTheoryFormalize[packingBound], TypeTheoryFormalize[coveringBound]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 934 constants -->
+
+```wl
+TypeTheoryProof[packingBound[7, 3, 2] == 16 && coveringBound[7, 3, 2] == 5, {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+The next product runs over distinct prime divisors. At $n=1$ the product is empty and has value 1.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+distinctPrimes[1] = {};
+distinctPrimes[n_] := First /@ FactorInteger[n];
+primeProduct[n_] := n Times @@ ((1 + 1/# &) /@ distinctPrimes[n]);
+weightedBound[k_Integer?Positive, n_Integer?Positive] := Floor[k primeProduct[n]/12];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[weightedBound]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[weightedBound[12, 1] == 1 && weightedBound[4, 6] == 4, {"Decide"}]
+```
+
+<!-- => Proof complete -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

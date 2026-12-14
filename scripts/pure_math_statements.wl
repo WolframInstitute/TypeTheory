@@ -146,6 +146,14 @@
 	{"increasingTriple", {Typed[ArithmeticProgressionFreeQ, {Integers} -> TypeUniverse[0]]},
 		ArithmeticProgressionFreeQ[{4, -2, 1}], "Refuted"},
 
+	(* A partial binomial sum starts at one, even at radius zero. *)
+	{"packingRadiusZero", {HammingBound}, HammingBound[4, 2, 3] == 81, "Proved"},
+	{"binaryPacking", {HammingBound}, HammingBound[7, 3] == 16, "Proved"},
+	{"roundedUp", {GilbertVarshamovBound}, GilbertVarshamovBound[4, 4, 3] == 1, "Refuted"},
+	{"coveringWholeSpace", {GilbertVarshamovBound}, GilbertVarshamovBound[2, 10, 3] == 1, "Proved"},
+	{"twoPrimeDivisors", {SturmBound}, SturmBound[4, 6] == 4, "Proved"},
+	{"emptyPrimeProduct", {SturmBound}, SturmBound[12] == 0, "Refuted"},
+
 	(* At 5 the sole index is 2. The numerator of the second Bernoulli number is 1. *)
 	{"refuteSmallIrregular", {IrregularPrimeQ}, IrregularPrimeQ[5], "Refuted"}
 }
