@@ -3254,6 +3254,66 @@ formalizeStatements[environment_, held_, None, Automatic | 2, {
 		declarations /; ListQ[declarations]
 	]
 
+(* Clear denominators before comparing coordinates. Include the
+   common denominator itself, the last homogeneous coordinate. *)
+rationalHeight::usage = "rationalHeight[coordinates] gives the largest absolute integer coordinate after clearing denominators, including the common denominator."
+
+rationalHeight[HoldComplete[coordinates_]] := HoldComplete[
+	Function[{Typed[scale, NonNegativeIntegers]},
+		InductiveRecursor[List][
+			Function[{Typed[l, {Rationals}]}, Integers], Typed[scale, Integers],
+			Function[{Typed[x, Rationals], Typed[xs, {Rationals}], Typed[previous, Integers]},
+				Function[{Typed[current, Integers]}, If[current > previous, current, previous]][
+					Abs[Numerator[x]] Typed[Quotient[scale, Denominator[x]], Integers]
+				]
+			], coordinates
+		]
+	][
+		InductiveRecursor[List][
+			Function[{Typed[l, {Rationals}]}, NonNegativeIntegers], 1,
+			Function[{Typed[x, Rationals], Typed[xs, {Rationals}], Typed[previous, NonNegativeIntegers]},
+				LCM[Denominator[x], previous]
+			], coordinates
+		]
+	]
+]
+
+rationalHeightQ::usage = "rationalHeightQ[name, statements] recognizes the height of a nonempty vector of rational numbers and its scalar case."
+
+rationalHeightQ[held : HoldComplete[head_Symbol], source_List] := plainNumericHelperQ[held] && MatchQ[source, {
+	OrderlessPatternSequence[
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][head[
+			Verbatim[Pattern][v_Symbol, {Verbatim[PatternTest][Verbatim[BlankSequence][], test_Symbol]}]
+		]], Verbatim[With][{Verbatim[Set][d_Symbol, Apply[LCM, Map[Denominator, v_Symbol]]]},
+			Max[Map[Abs, Append[Times[d_Symbol, v_Symbol], d_Symbol]]]
+		]]],
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][head[
+			Verbatim[PatternTest][Verbatim[Pattern][x_Symbol, Verbatim[Blank][]], test_Symbol]
+		]], head[{x_Symbol}]]]
+	]
+} /; HoldComplete[d] =!= HoldComplete[v] && FreeQ[HoldComplete[d, v, x], HoldPattern[head] | HoldPattern[test]] &&
+	plainNumericHelperQ[HoldComplete[test]] && MatchQ[definitionStatements[test], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Pattern][z_Symbol, Verbatim[Blank][]]]],
+			MatchQ[z_Symbol, Verbatim[Alternatives][Verbatim[Blank][Integer], Verbatim[Blank][Rational]]]
+		]]
+	}]]
+
+nonemptyRationalVectorQ::usage = "nonemptyRationalVectorQ[domain] tests for a subtype of lists of rationals requiring positive length."
+
+nonemptyRationalVectorQ[domain_HoldComplete] := MatchQ[readingDomain[domain],
+	HoldComplete[Subtype[Function[{Typed[u_Symbol, {Rationals}]}, Greater[Length[u_Symbol], 0]]]]
+]
+
+formalizeStatements[environment_, held_, type : HoldComplete[domain_ -> Integers], Automatic | 1, source : {_, _}] /;
+	(HoldComplete[domain] === HoldComplete[Rationals] || nonemptyRationalVectorQ[HoldComplete[domain]]) &&
+	rationalHeightQ[held, source] := With[
+	{value = Replace[rationalHeight[If[HoldComplete[domain] === HoldComplete[Rationals], HoldComplete[{input}], HoldComplete[input["element"]]]],
+		HoldComplete[body_] :> HoldComplete[Function[{Typed[input, domain]}, body]]
+	]},
+	{read = isolatedDefinition[environment, held, value, type]},
+	read /; ListQ[read]
+]
+
 (* A guarded lookup in a fixed table has a finite domain. Inspect the
    value while held. Neither a computation of the table nor a delayed
    entry is run to get a definition. *)

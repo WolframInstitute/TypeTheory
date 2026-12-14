@@ -1424,6 +1424,38 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+For rational coordinates $x_1,\ldots,x_n$, let $d$ be the least common multiple of the denominators. The height is the largest of $d$ and the absolute values $|d x_i|$. Including $d$ gives $1/5$ height $5$. The scalar clause calls the list clause on one coordinate. Use the scalar type here.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+rationalEntryQ[x_] := MatchQ[x, _Integer | _Rational];
+scaledHeight[v : {__?rationalEntryQ}] :=
+    With[{d = LCM @@ (Denominator /@ v)}, Max[Abs /@ Append[d v, d]]];
+scaledHeight[x_?rationalEntryQ] := scaledHeight[{x}];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[scaledHeight, "Type" -> Rationals -> Integers]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[scaledHeight[-1/5] == 5 && scaledHeight[0] == 1, {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
 The squares modulo a positive integer $m$ are already represented by the integers from 0 through $\lfloor m/2\rfloor$. The remaining integers give the same residues by symmetry.
 
 ```wl

@@ -183,5 +183,11 @@
 
 	(* There are no edges inside a part. *)
 	{"twoBalancedParts", {ExtremalEdgeCount}, ExtremalEdgeCount[5, 3] == 6, "Proved"},
-	{"excessParts", {ExtremalEdgeCount}, ExtremalEdgeCount[3, 5] == 4, "Refuted"}
+	{"excessParts", {ExtremalEdgeCount}, ExtremalEdgeCount[3, 5] == 4, "Refuted"},
+
+	(* A scalar and a list call different clauses of the same symbol. *)
+	{"heightOfZero", {Typed[NaiveHeight, Rationals -> Integers]}, NaiveHeight[0] == 1, "Proved"},
+	{"heightOfCoordinates", {Typed[NaiveHeight, Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> Integers]},
+		NaiveHeight[{3/2, 5/3}] == 10, "Proved"},
+	{"scaleIsACoordinate", {Typed[NaiveHeight, Rationals -> Integers]}, NaiveHeight[-1/5] == 1, "Refuted"}
 }

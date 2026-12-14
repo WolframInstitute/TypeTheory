@@ -4936,3 +4936,35 @@ VerificationTest[
 	True,
 	TestID -> "Edge-counts-of-balanced-complete-multipartite-graphs-require-positive-arguments"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{rationalEntryQ, scaledHeight, omittedScale, base = TypeTheoryEnvironment["NumberTheory"]},
+			rationalEntryQ[x_] := MatchQ[x, _Integer | _Rational];
+			scaledHeight[v : {__?rationalEntryQ}] := With[{d = LCM @@ (Denominator /@ v)}, Max[Abs /@ Append[d v, d]]];
+			scaledHeight[x_?rationalEntryQ] := scaledHeight[{x}];
+			omittedScale[v : {__?rationalEntryQ}] := With[{d = LCM @@ (Denominator /@ v)}, Max[Abs /@ (d v)]];
+			omittedScale[x_?rationalEntryQ] := omittedScale[{x}];
+			With[{
+				number = TypeTheoryFormalize[scaledHeight, base, "Type" -> Rationals -> Integers],
+				coordinates = TypeTheoryFormalize[scaledHeight, base,
+					"Type" -> Subtype[Typed[u, {Rationals}] |-> Length[u] > 0] -> Integers]
+			},
+				MatchQ[{number, coordinates}, {{_TypeTheoryDefinition}, {_TypeTheoryDefinition}}] &&
+					! MatchQ[TypeTheoryFormalize[scaledHeight, base], {__TypeTheoryDefinition}] &&
+					! MatchQ[TypeTheoryFormalize[omittedScale, base, "Type" -> Rationals -> Integers], {__TypeTheoryDefinition}] &&
+					With[{scalar = TypeTheoryEnvironment[base, number], vector = TypeTheoryEnvironment[base, coordinates]},
+						FailureQ[TypeTheoryType[TypeTheoryTerm[scaledHeight[{}], vector]]] &&
+						FailureQ[TypeTheoryType[TypeTheoryTerm[scaledHeight[{1}], scalar]]] &&
+						TypeTheoryProof[scaledHeight[-1/5] == 5 && scaledHeight[-5] == 5 && scaledHeight[0] == 1, scalar, {"Decide"}]["Goals"] === {} &&
+						TypeTheoryProof[scaledHeight[{2, -4}] == 4 &&
+							scaledHeight[{3/2, 5/3}] == 10,
+							vector, {"Decide"}]["Goals"] === {}
+					]
+			]
+		]
+	],
+	True,
+	TestID -> "Clearing-denominators-for-the-height-of-rational-coordinates-includes-the-scale"
+]
