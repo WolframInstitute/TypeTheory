@@ -45,6 +45,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - A predicate that returns [True]() for the given patterns and [False]() for every other argument can have type `Expressions -> TypeUniverse[0]`. This reading requires the patterns to match by structure alone. Use [Unevaluated]() to give the predicate an expression.
 - A string pattern `s_String` has type `Strings`. A list pattern `v_List` gives a list of expressions and `v : {___Integer}` a list of integers, including the empty list. `Total[Unitize[v]]` counts its nonzero entries.
 - A triangular sum over an integer vector can take its coefficients from [Binomial](), [StirlingS1](), [StirlingS2]() or the signed binomial coefficients of the inverse transform. The reader checks the helper's [Table]() and [Sum]() limits and the list position `k + 1`.
+- The distinct sums of $h$ elements of an integer list, with repetition, start with the one sum 0 of no elements. Each step adds the entries of the list to the previous sums and takes the union. [DuplicateFreeQ]() on the sums over multisets of positions compares the number of sums with the number of choices.
 - On a list blank, `VectorQ[v, IntegerQ]` in a pure function or in a named test gives the domain `{Integers}`. An explicit type can restrict a broader vector test to this domain. A call that supplies an integer default can carry the restriction through to the longer definition when both use the same test.
 - To test pairs from `Union[v]` for an increasing arithmetic progression, the reader takes each pair $x < y$ in the input and tests membership of $x+i(y-x)$ for $2 \leq i < k$. The test ends immediately when the requested length $k$ exceeds the length of the list.
 - `v : {__Integer}` requires at least one entry. Its type is a [Subtype]() of integer lists with positive length. The reader can take [Min]() and [Max]() on this domain.
@@ -2291,6 +2292,80 @@ TypeTheoryProof[
     progressionFreeQ[{1, 1, 1}] && ! progressionFreeQ[{3, 1, 2}],
     {"Decide"}
 ]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+A sum of $h$ elements may repeat an element. If there are $m$ distinct entries, there are $\binom{m+h-1}{h}$ choices of summands up to order. The sums are distinct exactly when the set of sums has that length.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+integerSequenceQ[v_] := VectorQ[v, IntegerQ];
+distinctSumsQ[v_List?integerSequenceQ, h_Integer?Positive] := With[{s = Union[v]},
+    DuplicateFreeQ[Total[s[[# - Range[0, h - 1]]]] & /@
+        Subsets[Range[Length[s] + h - 1], {h}]]
+];
+distinctSumsQ[v_List?integerSequenceQ] := distinctSumsQ[v, 2];
+distinctSumsQ[___] := False;
+SetTypeTheoryEnvironment[TypeTheoryFormalize[distinctSumsQ, "Arity" -> 1]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+The two choices $1+3$ and $2+2$ give the same sum.
+
+```wl
+TypeTheoryProof[
+    distinctSumsQ[{1, 1, 2}] && ! distinctSumsQ[{1, 2, 3}],
+    {"Decide"}
+]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
+The second argument can be another vector or a count. Give the count a positive type. At each step, the reading forms all sums of one entry and a previous sum, retaining each result once.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+numbersInVectorQ[v_] := VectorQ[v, NumericQ];
+repeatedSums[v_?numbersInVectorQ, w_?numbersInVectorQ] := Union[Flatten[Outer[Plus, v, w]]];
+repeatedSums[v_?numbersInVectorQ] := repeatedSums[v, v];
+repeatedSums[v_?numbersInVectorQ, h_Integer?Positive] :=
+    Nest[repeatedSums[#, v] &, Union[v], h - 1];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[repeatedSums, "Arity" -> 2,
+    "Type" -> {Integers} -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> {Integers}]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[repeatedSums[{-1, 2}, 3] == Typed[{-3, 0, 3, 6}, {Integers}], {"Decide"}]
 ```
 
 <!-- => Proof complete -->

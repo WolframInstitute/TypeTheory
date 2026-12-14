@@ -154,6 +154,12 @@
 	{"twoPrimeDivisors", {SturmBound}, SturmBound[4, 6] == 4, "Proved"},
 	{"emptyPrimeProduct", {SturmBound}, SturmBound[12] == 0, "Refuted"},
 
+	(* Sums over multisets of the distinct entries. *)
+	{"twoSummands", {SidonSetQ}, SidonSetQ[{1, 1, 2}], "Proved"},
+	{"collision", {SidonSetQ}, SidonSetQ[{0, 1, 2}, 3], "Refuted"},
+	{"iteratedSums", {Typed[Sumset, {Integers} -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> {Integers}]},
+		Sumset[{-1, 2}, 3] == Typed[{-3, 0, 3, 6}, {Integers}], "Proved"},
+
 	(* At 5 the sole index is 2. The numerator of the second Bernoulli number is 1. *)
 	{"refuteSmallIrregular", {IrregularPrimeQ}, IrregularPrimeQ[5], "Refuted"}
 }

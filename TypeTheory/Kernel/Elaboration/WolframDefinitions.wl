@@ -345,6 +345,19 @@ integerSetBody[HoldComplete[Verbatim[With][{Verbatim[Set][set_Symbol, Union[item
 	DuplicateFreeQ[{HoldComplete[items], HoldComplete[set], HoldComplete[pair], HoldComplete[count]}] :=
 	HoldComplete[Not[Inactive[progressionOccurs][items, count]]]
 
+(* Subtracting the offsets 0 through h - 1 from an increasing
+   h-subset of 1 through m + h - 1 gives each multiset of h positions
+   in 1 through m exactly once. *)
+distinctSums::usage = "distinctSums marks a test that distinct multisets of the same size have different sums."
+
+integerSetBody[HoldComplete[Verbatim[With][{Verbatim[Set][set_Symbol, Union[items_Symbol]]},
+	DuplicateFreeQ[Map[Function[Total[Verbatim[Part][set_Symbol, Plus[Slot[1], Times[-1, Range[0, Plus[k_Symbol, -1]]]]]]],
+		Subsets[Range[Plus[Length[set_Symbol], k_Symbol, -1]], {k_Symbol}]]]
+]], lists_List] /;
+	MemberQ[lists, HoldComplete[items]] && positiveExpressionQ[HoldComplete[k]] &&
+	DuplicateFreeQ[{HoldComplete[items], HoldComplete[set], HoldComplete[k]}] :=
+	HoldComplete[Inactive[distinctSums][items, k]]
+
 integerSetBody[body_HoldComplete, lists_List] := Replace[body, {
 	HoldComplete[Union[items_Symbol]] /; MemberQ[lists, HoldComplete[items]] :>
 		HoldComplete[Inactive[integerListUnion][items]],
@@ -3052,6 +3065,39 @@ diagonalDeclaration[_, _, _, _] := None
 
 formalizeStatements[environment_, held_, type_HoldComplete, 1, source : {_, _, ___}] :=
 	With[{declarations = diagonalDeclaration[environment, held, type, source]}, declarations /; ListQ[declarations]]
+
+(* A list and a positive count select different clauses of the
+   same binary function. In the repeated call both arguments are
+   vectors, so only the clause forming all pairwise sums can match. *)
+iteratedSumsQ::usage = "iteratedSumsQ[name, statements] recognizes a positive number of additions of an integer vector to itself."
+
+iteratedSumsQ[held : HoldComplete[head_Symbol], statements_List] := plainNumericHelperQ[held] && MatchQ[statements, {
+	OrderlessPatternSequence[
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][head[
+			Verbatim[PatternTest][Verbatim[Pattern][a_Symbol, Verbatim[Blank][]], test_Symbol],
+			Verbatim[PatternTest][Verbatim[Pattern][b_Symbol, Verbatim[Blank][]], test_Symbol]
+		]], Union[Flatten[Outer[Plus, a_Symbol, b_Symbol]]]]],
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][head[
+			Verbatim[PatternTest][Verbatim[Pattern][p_Symbol, Verbatim[Blank][]], test_Symbol],
+			Verbatim[PatternTest][Verbatim[Pattern][k_Symbol, Verbatim[Blank][Integer]], Positive]
+		]], Nest[Function[head[Slot[1], p_Symbol]], Union[p_Symbol], Plus[k_Symbol, -1]]]],
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][head[
+			Verbatim[PatternTest][Verbatim[Pattern][x_Symbol, Verbatim[Blank][]], test_Symbol]
+		]], head[x_Symbol, x_Symbol]]]
+	]
+} /; HoldComplete[a] =!= HoldComplete[b] && HoldComplete[p] =!= HoldComplete[k] &&
+	FreeQ[HoldComplete[a, b, p, k, x], HoldPattern[head] | HoldPattern[test]] &&
+	plainNumericHelperQ[HoldComplete[test]] && integerVectorTestQ[HoldComplete[test]]]
+
+formalizeStatements[environment_, held_, type : HoldComplete[{Integers} ->
+	(domain : Subtype[Function[{Typed[u_Symbol, Naturals | NonNegativeIntegers]}, Greater[u_Symbol, 0]]]) -> {Integers}],
+	Automatic | 2, source : {_, _, _}] /; iteratedSumsQ[held, source] := With[
+	{declarations = Replace[
+		iteratedSums[HoldComplete[items], HoldComplete[count["element"]]], HoldComplete[sums_] :>
+			{definitionOf[held, HoldComplete[Function[{Typed[items, {Integers}], Typed[count, domain]}, sums]], type]}
+	]},
+	declarations /; withStoreCleanup[Head[Quiet[TypeTheoryEnvironment[environment, declarations]]] === TypeTheoryEnvironment]
+]
 
 (* A guarded lookup in a fixed table has a finite domain. Inspect the
    value while held. Neither a computation of the table nor a delayed
@@ -6550,7 +6596,12 @@ translatedCore[coreForm["CallDynamic"][head_, {argument_}], locals_] /;
 
 translatedCore[coreForm["CallDynamic"][head_, {first_, second_}], locals_] /;
 	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerPairSums]], ___]] :=
-	Replace[{translatedCore[first, locals], translatedCore[second, locals], insertInOrder[HoldComplete[x + y], HoldComplete[sums]]}, {
+	integerSumset[translatedCore[first, locals], translatedCore[second, locals]]
+
+integerSumset::usage = "integerSumset[first, second] gives the sorted set of pairwise sums of two lists of integers."
+
+integerSumset[first_HoldComplete, second_HoldComplete] :=
+	Replace[{first, second, insertInOrder[HoldComplete[x + y], HoldComplete[sums]]}, {
 		{HoldComplete[a_], HoldComplete[b_], HoldComplete[step_]} :> HoldComplete[
 			InductiveRecursor[List][
 				Function[{Typed[items, {Integers}]}, {Integers}], {},
@@ -6565,6 +6616,32 @@ translatedCore[coreForm["CallDynamic"][head_, {first_, second_}], locals_] /;
 			]
 		]
 	}]
+
+(* The sum of zero terms is zero. Each step adds one member
+   of the input to each sum and retains each resulting value once. *)
+iteratedSums::usage = "iteratedSums[items, count] gives the sorted set of sums of count elements with repetition."
+
+iteratedSums[items_HoldComplete, HoldComplete[k_]] := Replace[
+	integerSumset[items, HoldComplete[smaller]], HoldComplete[step_] :> HoldComplete[
+		InductiveRecursor[NonNegativeIntegers][
+			Function[{Typed[i, NonNegativeIntegers]}, {Integers}], {Typed[0, Integers]},
+			Function[{Typed[i, NonNegativeIntegers], Typed[smaller, {Integers}]}, step],
+			k
+		]
+	]
+]
+
+(* The sums are distinct exactly when the number of different
+   sums equals the number of multisets, even for an empty input. *)
+translatedCore[coreForm["CallDynamic"][head_, {list_, count_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[distinctSums]], ___]] :=
+	With[{items = translatedCore[list, locals], size = translatedCore[count, locals]},
+		Replace[{distinctIntegerCount[items], size, iteratedSums[items, size]},
+			{HoldComplete[distinct_], HoldComplete[k_], HoldComplete[sums_]} :> HoldComplete[
+				Length[sums] == Binomial[distinct + k - 1, k]
+			]
+		]
+	]
 
 (* Union leaves existence unchanged, even after reducing modulo m.
    Congruence of x + y and z depends only on the three residue classes. *)

@@ -4593,3 +4593,77 @@ VerificationTest[
 	True,
 	TestID -> "A-weighted-product-over-the-prime-divisors-uses-the-empty-product-at-one"
 ]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{integerSequenceQ, distinctSumsQ, missing, changed, base = TypeTheoryEnvironment["NumberTheory"]},
+			integerSequenceQ[v_] := VectorQ[v, IntegerQ];
+			distinctSumsQ[v_List?integerSequenceQ, h_Integer?Positive] := With[{s = Union[v]},
+				DuplicateFreeQ[Total[s[[# - Range[0, h - 1]]]] & /@
+					Subsets[Range[Length[s] + h - 1], {h}]]
+			];
+			distinctSumsQ[v_List?integerSequenceQ] := distinctSumsQ[v, 2];
+			distinctSumsQ[___] := False;
+			missing[v_List?integerSequenceQ, h_Integer?Positive] := With[{s = Union[v]},
+				DuplicateFreeQ[Total[s[[# - Range[0, h - 1]]]] & /@ Subsets[Range[Length[s] + h - 2], {h}]]
+			];
+			changed[v_List?integerSequenceQ, h_Integer?Positive] := With[{s = Union[v]},
+				DuplicateFreeQ[Total[s[[# - Range[1, h]]]] & /@ Subsets[Range[Length[s] + h - 1], {h}]]
+			];
+			With[{
+				pairs = TypeTheoryFormalize[distinctSumsQ, base, "Arity" -> 1],
+				many = TypeTheoryFormalize[distinctSumsQ, base, "Arity" -> 2]
+			},
+				MatchQ[pairs, {_TypeTheoryDefinition}] && MatchQ[many, {_TypeTheoryDefinition}] &&
+				AllTrue[{missing, changed}, Function[name, ! MatchQ[TypeTheoryFormalize[name, base], {__TypeTheoryDefinition}]]] &&
+				TypeTheoryProof[
+					distinctSumsQ[{}] && distinctSumsQ[{1, 1, 2}] && ! distinctSumsQ[{-1, 0, 1}],
+					TypeTheoryEnvironment[base, pairs], {"Decide"}
+				]["Goals"] === {} &&
+				TypeTheoryProof[
+					distinctSumsQ[{1, 2, 3}, 1] && distinctSumsQ[{-1, 2}, 3] && ! distinctSumsQ[{0, 1, 2}, 3],
+					TypeTheoryEnvironment[base, many], {"Decide"}
+				]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "Equal-sums-are-counted-on-multisets-of-distinct-values"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{numbersInVectorQ, repeatedSums, reversed, outside, base = TypeTheoryEnvironment["NumberTheory"]},
+			numbersInVectorQ[v_] := VectorQ[v, NumericQ];
+			repeatedSums[v_?numbersInVectorQ, w_?numbersInVectorQ] := Union[Flatten[Outer[Plus, v, w]]];
+			repeatedSums[v_?numbersInVectorQ] := repeatedSums[v, v];
+			repeatedSums[v_?numbersInVectorQ, h_Integer?Positive] :=
+				Nest[repeatedSums[#, v] &, Union[v], h - 1];
+			reversed[v_?numbersInVectorQ, w_?numbersInVectorQ] := Union[Flatten[Outer[Subtract, v, w]]];
+			reversed[v_?numbersInVectorQ] := reversed[v, v];
+			reversed[v_?numbersInVectorQ, h_Integer?Positive] := Nest[reversed[#, v] &, Union[v], h - 1];
+			outside[v_?numbersInVectorQ, w_?numbersInVectorQ] := Union[Flatten[Outer[Plus, v, w]]];
+			outside[v_?numbersInVectorQ] := outside[v, v];
+			outside[v_?numbersInVectorQ, h_Integer?Positive] := Nest[outside[#, v] &, Union[v], h - 1];
+			outside[v_?numbersInVectorQ, 2] := {};
+			With[{domain = {Integers} -> Subtype[Function[{Typed[u, Naturals]}, u > 0]] -> {Integers}},
+				{many = TypeTheoryFormalize[repeatedSums, base, "Type" -> domain, "Arity" -> 2]},
+				MatchQ[many, {_TypeTheoryDefinition}] &&
+				AllTrue[{reversed, outside}, Function[name, ! MatchQ[
+					TypeTheoryFormalize[name, base, "Type" -> domain, "Arity" -> 2], {__TypeTheoryDefinition}
+				]]] &&
+				With[{read = TypeTheoryEnvironment[base, many]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[repeatedSums[{1}, 0], read]]] &&
+					TypeTheoryProof[
+						repeatedSums[{}, 3] == Typed[{}, {Integers}] && repeatedSums[{2, 1, 2}, 1] == Typed[{1, 2}, {Integers}] &&
+						repeatedSums[{-1, 2}, 3] == Typed[{-3, 0, 3, 6}, {Integers}], read, {"Decide"}
+					]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "The-count-argument-of-an-iterated-sumset-selects-only-the-count-clause"
+]
