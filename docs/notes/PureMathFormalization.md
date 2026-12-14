@@ -102,6 +102,40 @@ The sample also exercises the other two tables. The value of `Continuum` rewrite
 The rule attached to `EmptySet` rewrites `Union[set, EmptySet]` to `Union[set]`. The latter
 call stays quoted even if the evaluator could simplify it further.
 
+### A rule on arbitrary expressions
+
+The rule for `MapDomain` selects the source of a mapping. To check this for all mappings,
+give each of the three arguments the type `Expressions`. The two heads stay quoted.
+`Construct` builds the inner mapping and the outer call without running either function.
+
+With both packages loaded, inspect the rule before extending the environment.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+mapRules = TypeTheoryFormalize[MapDomain, "Meaning" -> "Rules"]
+FreeQ[mapRules, ExpressionEvaluate | _TypeTheoryAxiom]
+```
+
+For this rule the check gives `True`. Ask for a proof about the three arbitrary arguments.
+
+```wl
+SetTypeTheoryEnvironment[mapRules]
+TypeTheoryProofReport[
+    ForAll[{Typed[map, Expressions], Typed[source, Expressions], Typed[target, Expressions]},
+        "DownValues[MapDomain]"[
+            Construct[Unevaluated[MapDomain], Construct[Unevaluated[Mapping], map, source, target]]
+        ] == "some"[source]
+    ],
+    TimeConstraint -> 12, ProgressReporting -> False
+]
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+The report gives `"Proved"` with an empty axiom closure. The kernel accepts the proof for this
+statement and rejects the same proof with `"some"[target]` on the right. Omitting the target
+argument altogether gives a different theorem. In that case the rule returns
+`Typed["none", Option[Expressions]]` for every map and source.
+
 ### Comparing argument counts
 
 For a symbol with several forms, choose the argument counts to read independently. For example, save
