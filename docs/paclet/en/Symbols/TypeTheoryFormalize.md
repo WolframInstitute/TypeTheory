@@ -1587,6 +1587,62 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+For a nonzero fraction the exponent of a prime in the numerator minus its exponent in the denominator gives the valuation. Specify both domains to exclude zero and composite bases.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+orderAtPrime[0, p_Integer?PrimeQ] := Infinity;
+orderAtPrime[n_Integer, p_Integer?PrimeQ] := IntegerExponent[n, p];
+orderAtPrime[q_Rational, p_Integer?PrimeQ] :=
+    IntegerExponent[Numerator[q], p] - IntegerExponent[Denominator[q], p];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[orderAtPrime,
+    "Type" -> Subtype[Typed[r, Rationals] |-> r != 0] ->
+        Subtype[Typed[p, Naturals] |-> PrimeQ[p]] -> Integers]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[orderAtPrime[45/7, 3] == 2 && orderAtPrime[2/9, 3] == -2, {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+Removing the power of $p$ leaves a fraction with numerator and denominator prime to $p$. Modulo a power of $p$, its inverse is the denominator times the modular inverse of the numerator.
+
+```wl
+hasExactValue[x_] := IntegerQ[x] || MatchQ[x, _Rational];
+nonzeroExactValue[x_] := hasExactValue[x] && x != 0;
+unitInverseModulo[x_?nonzeroExactValue, q_Integer /; q >= 2 && PrimePowerQ[q]] :=
+    With[{p = First[First[FactorInteger[q]]]},
+        With[{u = x/p^orderAtPrime[x, p]},
+            Mod[PowerMod[Numerator[u], -1, q] Denominator[u], q]]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[unitInverseModulo,
+    "Type" -> Subtype[Typed[r, Rationals] |-> r != 0] ->
+        Subtype[Typed[m, Naturals] |-> m >= 2 && PrimePowerQ[m]] -> Naturals]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 934 constants -->
+
+```wl
+TypeTheoryProof[unitInverseModulo[6, 9] == 5 && unitInverseModulo[-6/5, 9] == 2, {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
 The squares modulo a positive integer $m$ are already represented by the integers from 0 through $\lfloor m/2\rfloor$. The remaining integers give the same residues by symmetry.
 
 ```wl

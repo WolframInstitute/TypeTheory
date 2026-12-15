@@ -223,5 +223,15 @@
 	{"pointOnSegment", {Typed[BetweenQ, {Rationals} -> {Rationals} -> {Rationals} -> TypeUniverse[0]]},
 		BetweenQ[{1/2, 0}, {1, 1/2}, {3/2, 1}], "Proved"},
 	{"outsideSegment", {Typed[BetweenQ, {Rationals} -> {Rationals} -> {Rationals} -> TypeUniverse[0]]},
-		BetweenQ[{0}, {2}, {1}], "Refuted"}
+		BetweenQ[{0}, {2}, {1}], "Refuted"},
+
+	{"denominatorValuation", {Typed[PadicValuation, Subtype[Typed[r, Rationals] |-> r != 0] ->
+		Subtype[Typed[p, Naturals] |-> PrimeQ[p]] -> Integers]},
+		PadicValuation[2/9, 3] == -2, "Proved"},
+	{"unitWithNumerator", {Typed[NormResidueSymbol, Subtype[Typed[r, Rationals] |-> r != 0] ->
+		Subtype[Typed[m, Naturals] |-> m >= 2 && PrimePowerQ[m]] -> Naturals]},
+		NormResidueSymbol[6, 9] == 5, "Proved"},
+	{"unitWithDenominator", {Typed[NormResidueSymbol, Subtype[Typed[r, Rationals] |-> r != 0] ->
+		Subtype[Typed[m, Naturals] |-> m >= 2 && PrimePowerQ[m]] -> Naturals]},
+		NormResidueSymbol[1/2, 8] == 2, "Refuted"}
 }

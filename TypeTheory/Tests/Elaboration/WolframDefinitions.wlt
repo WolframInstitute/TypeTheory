@@ -5096,3 +5096,69 @@ VerificationTest[
 	True,
 	TestID -> "Membership-of-the-middle-point-in-a-segment-uses-the-sign-and-the-square"
 ]
+
+VerificationTest[
+	Block[{orderAtPrime, storedInteger, unitInverseModulo, hasExactValue, nonzeroExactValue, $TypeTheoryEnvironment},
+		orderAtPrime[0, p_Integer?PrimeQ] := Infinity;
+		orderAtPrime[n_Integer, p_Integer?PrimeQ] := IntegerExponent[n, p];
+		orderAtPrime[q_Rational, p_Integer?PrimeQ] :=
+			IntegerExponent[Numerator[q], p] - IntegerExponent[Denominator[q], p];
+		orderAtPrime[storedInteger[p_, v_]] /; v >= 0 := v;
+		hasExactValue[x_] := IntegerQ[x] || MatchQ[x, _Rational];
+		nonzeroExactValue[x_] := hasExactValue[x] && x != 0;
+		unitInverseModulo[x_?nonzeroExactValue, q_Integer /; q >= 2 && PrimePowerQ[q]] :=
+			With[{p = First[First[FactorInteger[q]]]},
+				With[{u = x/p^orderAtPrime[x, p]},
+					Mod[PowerMod[Numerator[u], -1, q] Denominator[u], q]]];
+		SetTypeTheoryEnvironment["NumberTheory"];
+		With[{
+			order = TypeTheoryFormalize[orderAtPrime,
+				"Type" -> Subtype[Typed[r, Rationals] |-> r != 0] -> Subtype[Typed[p, Naturals] |-> PrimeQ[p]] -> Integers],
+			inverse = TypeTheoryFormalize[unitInverseModulo,
+				"Type" -> Subtype[Typed[r, Rationals] |-> r != 0] -> Subtype[Typed[m, Naturals] |-> m >= 2 && PrimePowerQ[m]] -> Naturals]
+		},
+			MatchQ[{order, inverse}, {{_TypeTheoryDefinition}, {_TypeTheoryDefinition}}] &&
+			Head[SetTypeTheoryEnvironment[Join[order, inverse]]] === TypeTheoryEnvironment &&
+			TypeTheoryProof[orderAtPrime[-12, 2] == 2 && orderAtPrime[2/9, 3] == -2 &&
+				unitInverseModulo[6, 9] == 5 && unitInverseModulo[-6/5, 9] == 2 &&
+				unitInverseModulo[1/2, 8] == 1, {"Decide"}]["Goals"] === {} &&
+			AllTrue[{TypeTheoryTerm[orderAtPrime[0, 3]], TypeTheoryTerm[orderAtPrime[4, 6]],
+				TypeTheoryTerm[unitInverseModulo[1, 6]]}, Function[term, FailureQ[TypeTheoryType[term]]]]
+		]
+	],
+	True,
+	TestID -> "On-nonzero-fractions-the-valuation-and-the-inverse-unit-use-both-prime-exponents"
+]
+
+VerificationTest[
+	Block[{orderAtPrime, unitInverseModulo, hasExactValue, nonzeroExactValue, $TypeTheoryEnvironment},
+		orderAtPrime[0, p_Integer?PrimeQ] := Infinity;
+		orderAtPrime[n_Integer, p_Integer?PrimeQ] := IntegerExponent[n, p];
+		orderAtPrime[q_Rational, p_Integer?PrimeQ] :=
+			IntegerExponent[Numerator[q], p] - IntegerExponent[Denominator[q], p];
+		hasExactValue[x_] := IntegerQ[x] || MatchQ[x, _Rational];
+		nonzeroExactValue[x_] := hasExactValue[x] && x != 0;
+		unitInverseModulo[x_?nonzeroExactValue, q_Integer /; q >= 2 && PrimePowerQ[q]] :=
+			With[{p = First[First[FactorInteger[q]]]},
+				With[{u = x/p^orderAtPrime[x, p]},
+					Mod[PowerMod[Numerator[u], -1, q] Denominator[u], q]]];
+		SetTypeTheoryEnvironment["NumberTheory"];
+		With[{unrestricted = TypeTheoryFormalize[unitInverseModulo,
+			"Type" -> Rationals ->
+				Subtype[Typed[m, Naturals] |-> m >= 2 && PrimePowerQ[m]] -> Naturals],
+			composite = TypeTheoryFormalize[unitInverseModulo,
+				"Type" -> Subtype[Typed[r, Rationals] |-> r != 0] -> Naturals -> Naturals]},
+			orderAtPrime[args__] /; Length[{args}] === 2 := 0;
+			AllTrue[{unrestricted, composite,
+				TypeTheoryFormalize[orderAtPrime,
+					"Type" -> Subtype[Typed[r, Rationals] |-> r != 0] -> Subtype[Typed[p, Naturals] |-> PrimeQ[p]] -> Integers],
+				TypeTheoryFormalize[unitInverseModulo,
+					"Type" -> Subtype[Typed[r, Rationals] |-> r != 0] ->
+						Subtype[Typed[m, Naturals] |-> m >= 2 && PrimePowerQ[m]] -> Naturals]},
+				! MatchQ[#, {__TypeTheoryDefinition}] &
+			]
+		]
+	],
+	True,
+	TestID -> "A-broader-domain-or-an-extra-sequence-clause-does-not-give-the-unit-formula"
+]

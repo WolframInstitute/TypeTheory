@@ -3522,6 +3522,106 @@ formalizeStatements[environment_, held : HoldComplete[head_Symbol],
 }] /; plainNumericHelperQ[held] && DuplicateFreeQ[{held, HoldComplete[a], HoldComplete[b], HoldComplete[c]}] :=
 	With[{read = isolatedDefinition[environment, held, segmentMembership[], type]}, read /; ListQ[read]]
 
+(* A clause on a single constructed object cannot intercept a call
+   with two arguments. Retain optional and sequence patterns for the full check. *)
+unaryConstructorClauseQ::usage = "unaryConstructorClauseQ[statement] recognizes a unary clause on a constructed object with a fixed head."
+
+unaryConstructorClauseQ[HoldComplete[SetDelayed[Verbatim[HoldPattern][Verbatim[Condition][_Symbol[argument_], _]], _]]] :=
+	Replace[HoldComplete[argument], {
+		HoldComplete[Verbatim[Pattern][_Symbol, constructor_Symbol[___]]] :> AtomQ[Unevaluated[constructor]] && ! systemSymbolQ[constructor],
+		HoldComplete[constructor_Symbol[___]] :> AtomQ[Unevaluated[constructor]] && ! systemSymbolQ[constructor],
+		_ -> False
+	}]
+unaryConstructorClauseQ[_] := False
+
+valuationClausesQ::usage = "valuationClausesQ[held, statements] recognizes the valuation at a prime of nonzero integers and fractions."
+
+valuationClausesQ[held : HoldComplete[head_Symbol], statements_List] := plainNumericHelperQ[held] && MatchQ[
+	Select[statements, Not @* unaryConstructorClauseQ], {
+		OrderlessPatternSequence[
+			HoldComplete[SetDelayed[Verbatim[HoldPattern][head[
+				0, Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], PrimeQ]
+			]], Infinity]],
+			HoldComplete[SetDelayed[Verbatim[HoldPattern][head[
+				Verbatim[Pattern][n_Symbol, Verbatim[Blank][Integer]],
+				Verbatim[PatternTest][Verbatim[Pattern][p_Symbol, Verbatim[Blank][Integer]], PrimeQ]
+			]], IntegerExponent[n_Symbol, p_Symbol]]],
+			HoldComplete[SetDelayed[Verbatim[HoldPattern][head[
+				Verbatim[Pattern][q_Symbol, Verbatim[Blank][Rational]],
+				Verbatim[PatternTest][Verbatim[Pattern][b_Symbol, Verbatim[Blank][Integer]], PrimeQ]
+			]], Plus[IntegerExponent[Numerator[q_Symbol], b_Symbol], Times[-1, IntegerExponent[Denominator[q_Symbol], b_Symbol]]]]]
+		]
+	} /; HoldComplete[n] =!= HoldComplete[p] && HoldComplete[q] =!= HoldComplete[b]
+]
+
+nonzeroRationalDomainQ::usage = "nonzeroRationalDomainQ[domain] tests whether the domain is the subtype of nonzero rationals."
+
+nonzeroRationalDomainQ[domain_HoldComplete] := MatchQ[readingDomain[domain],
+	HoldComplete[Subtype[Function[{Typed[r_Symbol, Rationals]}, Unequal[r_Symbol, 0]]]]
+]
+
+formalizeStatements[environment_, held_, type : HoldComplete[domain_ -> primes_ -> Integers], Automatic | 2, statements_List] /;
+	nonzeroRationalDomainQ[HoldComplete[domain]] && MatchQ[readingDomain[HoldComplete[primes]],
+		HoldComplete[Subtype[Function[{Typed[p_Symbol, Naturals | NonNegativeIntegers]}, PrimeQ[p_Symbol]]]]
+	] && valuationClausesQ[held, statements] := With[
+	{read = isolatedDefinition[environment, held, HoldComplete[
+		Function[{Typed[x, domain], Typed[prime, primes]},
+			Typed[IntegerExponent[Numerator[x["element"]], prime["element"]], Integers] -
+				Typed[IntegerExponent[Denominator[x["element"]], prime["element"]], Integers]
+		]
+	], type]},
+	read /; ListQ[read]
+]
+
+nonzeroFractionTestQ::usage = "nonzeroFractionTestQ[held] recognizes an exact rational test followed by comparison with zero."
+
+nonzeroFractionTestQ[held : HoldComplete[predicate_Symbol]] := plainNumericHelperQ[held] &&
+	MatchQ[definitionStatements[predicate], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][predicate[Verbatim[Pattern][a_Symbol, Verbatim[Blank][]]]],
+			And[test_Symbol[a_Symbol], Unequal[a_Symbol, 0]]
+		]]
+	} /; HoldComplete[a] =!= HoldComplete[test] && plainNumericHelperQ[HoldComplete[test]] &&
+		MatchQ[definitionStatements[test], {
+			HoldComplete[SetDelayed[Verbatim[HoldPattern][test[Verbatim[Pattern][n_Symbol, Verbatim[Blank][]]]],
+				Or[IntegerQ[n_Symbol], MatchQ[n_Symbol, Verbatim[Blank][Rational]]]
+			]]
+		}]]
+
+(* The modulus is a prime power, so its first divisor above one is
+   its sole prime factor. Remove that factor from numerator and
+   denominator separately. Both remaining factors are units. *)
+inverseUnitClauseQ::usage = "inverseUnitClauseQ[held, clause] recognizes inversion modulo a prime power after removing the valuation."
+
+inverseUnitClauseQ[held : HoldComplete[head_Symbol], clause_] := plainNumericHelperQ[held] &&
+	MatchQ[clause, HoldComplete[SetDelayed[Verbatim[HoldPattern][head[
+		Verbatim[PatternTest][Verbatim[Pattern][x_Symbol, Verbatim[Blank][]], test_Symbol],
+		Verbatim[Condition][Verbatim[Pattern][q_Symbol, Verbatim[Blank][Integer]], And[GreaterEqual[q_Symbol, 2], PrimePowerQ[q_Symbol]]]
+	]], Verbatim[With][{Verbatim[Set][p_Symbol,
+		Verbatim[Part][FactorInteger[q_Symbol], 1, 1] | First[First[FactorInteger[q_Symbol]]]]},
+		Verbatim[With][{Verbatim[Set][u_Symbol, Times[x_Symbol, Power[Power[p_Symbol, valuation_Symbol[x_Symbol, p_Symbol]], -1]]]},
+			Mod[Times[PowerMod[Numerator[u_Symbol], -1, q_Symbol], Denominator[u_Symbol]], q_Symbol]
+		]
+	]]] /; DuplicateFreeQ[{held, HoldComplete[x], HoldComplete[q], HoldComplete[p], HoldComplete[u],
+		HoldComplete[test], HoldComplete[valuation]}] && nonzeroFractionTestQ[HoldComplete[test]] &&
+			valuationClausesQ[HoldComplete[valuation], definitionStatements[valuation]]]
+
+formalizeStatements[environment_, held_, type : HoldComplete[domain_ -> powers_ -> (Naturals | NonNegativeIntegers)],
+	Automatic | 2, {clause_, ___}] /;
+	nonzeroRationalDomainQ[HoldComplete[domain]] && MatchQ[readingDomain[HoldComplete[powers]],
+		HoldComplete[Subtype[Function[{Typed[m_Symbol, Naturals | NonNegativeIntegers]}, And[GreaterEqual[m_Symbol, 2], PrimePowerQ[m_Symbol]]]]]
+	] && inverseUnitClauseQ[held, clause] := With[
+	{read = isolatedDefinition[environment, held, HoldComplete[
+		Function[{Typed[x, domain], Typed[power, powers]},
+			With[{a = Numerator[x["element"]], b = Denominator[x["element"]], q = power["element"]},
+				With[{p = "firstNaturalFrom"[Typed[d, Naturals] |-> Decide[Divisible[q, d]], q, 2]},
+					Mod[ModularInverse[Quotient[a, p^IntegerExponent[a, p]], q] Quotient[b, p^IntegerExponent[b, p]], q]
+				]
+			]
+		]
+	], type]},
+	read /; ListQ[read]
+]
+
 (* A guarded lookup in a fixed table has a finite domain. Inspect the
    value while held. Neither a computation of the table nor a delayed
    entry is run to get a definition. *)
