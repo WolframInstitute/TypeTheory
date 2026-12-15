@@ -44,7 +44,8 @@ The tactics:
 	"Hole", annotation      closes the goal with a hole, a proof left to give, which the theorem declares (Holes.wl)
 	"Refine", term, goals   solves the goal with a core term whose holes are the goals listed, each with binders of its
 	                        own, an id and a case, as a program translating a proof step by step gives them (refineGoal)
-	"Focus", id             puts the open goal listed with the id first
+	"Focus", id             puts the open goal listed with the id first; "Focus", k puts the kth open goal first, counted
+	                        from the last for a negative k, so that a goal no "Refine" named can be chosen
 	"Rewrite", h            replaces the first instance in the goal of the left side of the equation h, and every
 	                        copy of it, by the right side; "Rewrite", h, "RightToLeft" replaces the right side;
 	                        with "At" -> k last, it rewrites the hypothesis k instead
@@ -173,6 +174,7 @@ TypeTheoryTactic[\"Exact\", term] solves the goal with term.\n\
 TypeTheoryTactic[\"Apply\", term] solves the goal with term applied to new goals.\n\
 TypeTheoryTactic[\"Refine\", term, goals] solves the goal with a core term whose holes metavariable[k] are the goals listed, each <|\"Type\" -> type, \"Context\" -> binders, \"Id\" -> id, \"Case\" -> case|>, as a program translating a proof gives them.\n\
 TypeTheoryTactic[\"Focus\", id] puts the open goal listed with the id first.\n\
+TypeTheoryTactic[\"Focus\", k] puts the kth open goal first, counted from the last for a negative k.\n\
 TypeTheoryTactic[\"Reflexivity\"] solves an equation whose sides are equal by computation.\n\
 TypeTheoryTactic[\"Induction\", x] splits on the variable x of an inductive type, one goal per constructor.\n\
 TypeTheoryTactic[\"Cases\", x] splits on x without induction hypotheses.\n\
@@ -636,6 +638,7 @@ runTactic["Refine", Hold[term_, goals_, Repeated["Origin" -> _String, {0, 1}]], 
 runTactic["Refine", Hold[___], data_, goal_] :=
 	tacticFailure["RefinementInvalid", "The refinement of the goal `1` is not a core term and a list of goals, with \"Origin\" -> text last.", data, goal]
 runTactic["Focus", Hold[label_String], data_, goal_] := focusGoal[data, goal, label]
+runTactic["Focus", Hold[position_Integer], data_, goal_] := focusGoal[data, goal, position]
 runTactic[name_, _, _, _] := kernelFailure["UnknownTactic", "`1` is not a tactic, or is not given the arguments it takes.", {name}]
 
 refinementArguments[data_, goal_, term_, specifications_] := If[
@@ -919,6 +922,14 @@ focusGoal[data_, goal_, label_String] := Replace[
 		{open_} :> Join[data, <|"Goals" -> Prepend[DeleteCases[data["Goals"], open], open]|>],
 		_ :> tacticFailure["GoalUnknown", "No open goal of the proof has the id `2`; the first goal is `1`.", data, goal, {label}]
 	}
+]
+
+(* "Focus", k: the kth open goal goes first, the others keep their order; a negative k counts from the last *)
+focusGoal[data_, goal_, position_Integer] := If[ 1 <= Abs[position] <= Length[data["Goals"]],
+	With[{open = First[Take[data["Goals"], {position}]]},
+		Join[data, <|"Goals" -> Prepend[DeleteCases[data["Goals"], open], open]|>]
+	],
+	tacticFailure["GoalUnknown", "The proof has `2` open goals and no goal `3`; the first goal is `1`.", data, goal, {Length[data["Goals"]], position}]
 ]
 
 

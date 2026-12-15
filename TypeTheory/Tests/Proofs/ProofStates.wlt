@@ -404,6 +404,30 @@ VerificationTest[
 	TestID -> "A-goal-of-Refine-may-mention-another-goals-hole-and-Focus-takes-a-goal-by-its-id"
 ]
 
+(* "Focus", k puts the kth open goal first, counted from the last for a negative k, so that a goal no "Refine" named, as
+   those "Constructor" leaves, can be chosen; the others keep their order, and a position beyond the goals is refused *)
+VerificationTest[
+	With[{split = TypeTheoryProof[1 == 1 && 2 == 2, prelude, {TypeTheoryTactic["Constructor"]}]},
+		With[
+			{
+				second = TypeTheoryTactic["Exact", "equalityReflexivity"[2]][TypeTheoryTactic["Focus", 2][split]],
+				last = TypeTheoryTactic["Exact", "equalityReflexivity"[2]][TypeTheoryTactic["Focus", -1][split]]
+			},
+			{
+				Lookup[split["CoreGoals"], "Id"],
+				FailureQ[TypeTheoryTactic["Exact", "equalityReflexivity"[2]][split]],
+				Length[second["CoreGoals"]],
+				Length[last["CoreGoals"]],
+				Head[Append[prelude, TypeTheoryTheorem[FocusedSecondGoal, TypeTheoryTactic["Exact", "equalityReflexivity"[1]][second]]]],
+				TypeTheoryTactic["Focus", 1][split]["CoreGoals"] === split["CoreGoals"],
+				Map[Function[position, First[TypeTheoryTactic["Focus", position][split]]], {3, -3, 0}]
+			}
+		]
+	],
+	{{None, None}, True, 1, 1, TypeTheoryEnvironment, True, {"GoalUnknown", "GoalUnknown", "GoalUnknown"}},
+	TestID -> "Focus-takes-the-kth-open-goal-counted-from-the-last-for-a-negative-k"
+]
+
 (* a closed core term, with no goals listed, solves the goal as "Exact" does *)
 VerificationTest[
 	With[
