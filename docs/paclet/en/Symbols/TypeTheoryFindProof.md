@@ -98,7 +98,7 @@ The proof is a theorem of the environment:
 TypeTheoryEnvironment[{TypeTheoryTheorem["additionExchange", findProofExchange["Proof"]]}]["additionExchange"]
 ```
 
-<!-- => theorem additionExchange : ∀_a∶ℤ ∀_b∶ℤ ∀_c∶ℤ (a + b) + c == b + (a + c) := ... -->
+<!-- => theorem additionExchange : ∀_a∶ℤ ∀_b∶ℤ ∀_c∶ℤ (a + b) + c == b + (a + c) -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
@@ -348,7 +348,7 @@ The inverse of a product, which [AxiomaticTheory]() lists among the notable theo
 TypeTheoryFindProof[ForAll[{\[FormalA], \[FormalB]}, OverBar[\[FormalA] \[CircleTimes] \[FormalB]] == OverBar[\[FormalB]] \[CircleTimes] OverBar[\[FormalA]]]]
 ```
 
-<!-- => <|"Statement" -> ∀ 𝕒∶Group ∀ 𝕓∶Group (𝕒 ⊗ 𝕓)‾ == 𝕓̄ ⊗ 𝕒̄, "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {"Associativity", "RightIdentity", "RightInverse"}, "UsedPremises" -> {"RightInverse", "Associativity", "RightIdentity"}, "ProofObject" -> ProofObject[...]|> -->
+<!-- => <|"Statement" -> ∀ 𝕒∶Group ∀ 𝕓∶Group (𝕒 ⊗ 𝕓)‾ == 𝕓̄ ⊗ 𝕒̄, "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {"RightInverse", "Associativity", "RightIdentity"}, "UsedPremises" -> {"RightInverse", "Associativity", "RightIdentity"}, "ProofObject" -> ProofObject[...]|> -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]

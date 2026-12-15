@@ -50,7 +50,7 @@ Find the missing guards for $n^2 \le 2^n$ on the natural numbers, which fails on
 assumptions = TypeTheoryAssumptions[ForAll[{n}, n^2 <= 2^n], TimeConstraint -> 60]
 ```
 
-<!-- => {<|"Assumption" -> 4 <= n, "Statement" -> ∀_n∶ℕ 4 <= n ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 5|>, "Verified" -> True|>, ..., <|"Assumption" -> ¬(n == 3), "Statement" -> ∀_n∶ℕ ¬(n == 3) ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"n" -> 0|>, "Verified" -> True|>} -->
+<!-- => {<|"Assumption" -> 4 <= n, "Statement" -> ∀_n∶ℕ 4 <= n ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Witness" -> <|"n" -> 5|>, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Verified" -> True|>, ..., <|"Assumption" -> ¬(n == 3), "Statement" -> ∀_n∶ℕ ¬(n == 3) ⇒ n^2 <= 2^n, "Proof" -> Proof complete, "Witness" -> <|"n" -> 0|>, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Verified" -> True|>} -->
 
 Each returned proof is accepted as a theorem by the kernel, as the first one is in an extension of the default environment:
 
@@ -68,7 +68,7 @@ Discover the guard $b \le a$ that natural-number subtraction needs to cancel:
 TypeTheoryAssumptions[ForAll[{a, b}, Subtract[a, b] + b == a]]
 ```
 
-<!-- => {<|"Assumption" -> b <= a, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ b <= a ⇒ (a - b) + b == a, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Witness" -> <|"a" -> 0, "b" -> 0|>, "Verified" -> True|>, ...} -->
+<!-- => {<|"Assumption" -> b <= a, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ b <= a ⇒ (a - b) + b == a, "Proof" -> Proof complete, "Witness" -> <|"a" -> 0, "b" -> 0|>, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Verified" -> True|>, ...} -->
 
 ---
 
@@ -78,7 +78,7 @@ For the cancellation $a c = b c \Rightarrow a = b$, [TypeTheoryAssumptions]() fi
 TypeTheoryAssumptions[ForAll[{a, b, c}, a c == b c \[Implies] a == b]]
 ```
 
-<!-- => {<|"Assumption" -> 1 <= c, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ 1 <= c ⇒ a c == b c ⇒ a == b, "Proof" -> Proof complete, "Scope" -> "Local", ...|>} -->
+<!-- => {<|"Assumption" -> 1 <= c, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ 1 <= c ⇒ a c == b c ⇒ a == b, "Proof" -> Proof complete, "Witness" -> <|"a" -> 1, "b" -> 1, "c" -> 2|>, "Scope" -> "Local", "Method" -> "SymbolicDomain", "Verified" -> True|>, ...} -->
 
 ## Scope
 
@@ -98,7 +98,7 @@ Where [Reduce]() solves the statement with a parameter, here `n == 2 C[1]`, the 
 TypeTheoryAssumptions[ForAll[{n}, 2 Quotient[n, 2] == n]]
 ```
 
-<!-- => {<|"Assumption" -> Mod[n, 2] == 0, "Statement" -> ∀_n∶ℕ Mod[n, 2] == 0 ⇒ 2 Quotient[n, 2] == n, "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "SymbolicDomain", ...|>} -->
+<!-- => {<|"Assumption" -> Mod[n, 2] == 0, "Statement" -> ∀_n∶ℕ Mod[n, 2] == 0 ⇒ 2 Quotient[n, 2] == n, "Proof" -> Proof complete, "Witness" -> None, "Scope" -> "Local", "Method" -> "SymbolicDomain", ...|>} -->
 
 Where [Reduce]() solves nothing, a comparison of the statement's own terms can repair it: the remainders of $a$ and $b$ add up to the remainder of $a + b$ while their sum stays below the divisor. Each comparison is tried on instances before its proof is searched, and [TimeConstraint]() `-> 60` gives the search a minute, four times the default:
 
@@ -106,7 +106,7 @@ Where [Reduce]() solves nothing, a comparison of the statement's own terms can r
 TypeTheoryAssumptions[ForAll[{a, b, s}, Mod[a + b, s] == Mod[a, s] + Mod[b, s]], TimeConstraint -> 60]
 ```
 
-<!-- => {<|"Assumption" -> (Mod[a, s] + Mod[b, s]) + 1 <= s, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_s∶ℕ (Mod[a, s] + Mod[b, s]) + 1 <= s ⇒ Mod[a + b, s] == Mod[a, s] + Mod[b, s], "Proof" -> Proof complete, "Scope" -> "Local", "Method" -> "ComparisonGuard", ...|>} -->
+<!-- => {<|"Assumption" -> (Mod[a, s] + Mod[b, s]) + 1 <= s, "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_s∶ℕ (Mod[a, s] + Mod[b, s]) + 1 <= s ⇒ Mod[a + b, s] == Mod[a, s] + Mod[b, s], "Proof" -> Proof complete, "Witness" -> None, "Scope" -> "Local", "Method" -> "ComparisonGuard", ...|>} -->
 
 The integers have no zero divisors, the library's `"integerProductZero"`, so the guard of $x y = 0 \Rightarrow x = 0$ is a nonzero factor. Its proof splits on the factors, and [TimeConstraint]() `-> 60` again gives the search a minute:
 
@@ -114,7 +114,7 @@ The integers have no zero divisors, the library's `"integerProductZero"`, so the
 TypeTheoryAssumptions[ForAll[{Typed[x, Integers], Typed[y, Integers]}, x y == 0 \[Implies] x == 0], TimeConstraint -> 60]
 ```
 
-<!-- => {<|"Assumption" -> ¬(y == 0), "Statement" -> ∀_x∶ℤ ∀_y∶ℤ ¬(y == 0) ⇒ x y == 0 ⇒ x == 0, "Proof" -> Proof complete, "Scope" -> "Local", ...|>} -->
+<!-- => {<|"Assumption" -> ¬(y == 0), "Statement" -> ∀_x∶ℤ ∀_y∶ℤ ¬(y == 0) ⇒ x y == 0 ⇒ x == 0, "Proof" -> Proof complete, "Witness" -> <|"x" -> 0, "y" -> 1|>, "Scope" -> "Local", ...|>} -->
 
 Set the prelude back as the default:
 
@@ -132,7 +132,7 @@ In `"Constructive"`, double-negation elimination lacks the law of excluded middl
 TypeTheoryAssumptions[ForAll[{Typed[p, TypeUniverse[0]]}, !!p \[Implies] p], "Constructive"]
 ```
 
-<!-- => {<|"Assumption" -> ∀_p∶Prop p ∨ ¬p, "Statement" -> (∀_p∶Prop p ∨ ¬p) ⇒ ∀_p∶Prop ¬¬p ⇒ p, "Proof" -> Proof complete, "Scope" -> "Global", "Method" -> "AxiomDiff", "Witness" -> None, "Verified" -> True, "AxiomName" -> "excludedMiddle"|>} -->
+<!-- => {<|"Assumption" -> ∀_p∶Prop p ∨ ¬p, "Statement" -> (∀_p∶Prop p ∨ ¬p) ⇒ ∀_p∶Prop ¬¬p ⇒ p, "Proof" -> Proof complete, "Witness" -> None, "Scope" -> "Global", "Method" -> "AxiomDiff", "Verified" -> True|>} -->
 
 ### Algebraic Properties
 

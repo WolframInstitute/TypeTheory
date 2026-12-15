@@ -66,7 +66,7 @@ Decide a closed true proposition by computation in the prelude:
 result = TypeTheoryDetermine[2 + 2 == 4]
 ```
 
-<!-- => <|"Status" -> "Proved", "Statement" -> 2 + 2 == 4, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> True, "Method" -> "Decide", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Proved", "Statement" -> 2 + 2 == 4, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> <||>, "Constructive" -> True, "ComputationallyDecidable" -> True, "Method" -> "Decide", "Details" -> <||>|> -->
 
 The proof it returns is accepted as a theorem by [TypeTheoryTheorem](), in an extension of the default environment:
 
@@ -84,7 +84,7 @@ Refute a false universal conjecture with an explicit counterexample and a kernel
 TypeTheoryDetermine[ForAll[{n}, n^2 <= 2^n]]
 ```
 
-<!-- => <|"Status" -> "Refuted", "Statement" -> ∀_n∶ℕ n^2 <= 2^n, "Proof" -> Proof complete, "Counterexample" -> <|"n" -> 3|>, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Counterexample", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Refuted", "Statement" -> ∀_n∶ℕ n^2 <= 2^n, "Proof" -> Proof complete, "Counterexample" -> <|"n" -> 3|>, "Witness" -> None, "Models" -> None, "Axioms" -> <||>, "Constructive" -> True, "ComputationallyDecidable" -> False, "Method" -> "Counterexample", "Details" -> <||>|> -->
 
 ---
 
@@ -94,7 +94,7 @@ Prove a universal arithmetic identity by induction. In the prelude, equality of 
 TypeTheoryDetermine[ForAll[{n}, 0 + n == n]]
 ```
 
-<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 0 + n == n, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ 0 + n == n, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> <||>, "Constructive" -> True, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
 
 ## Scope
 
@@ -106,7 +106,7 @@ Prove a linear inequality over the integers by naming the `"Integers"` environme
 TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers]}, x <= y \[Implies] x <= y + 1], "Integers"]
 ```
 
-<!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℤ ∀_y∶ℤ x <= y ⇒ x <= y + 1, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℤ ∀_y∶ℤ x <= y ⇒ x <= y + 1, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> <|"quotientSoundness" -> "Proposition"|>, "Constructive" -> False, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
 
 ---
 
@@ -124,7 +124,7 @@ term = TypeTheoryTerm[ForAll[{Typed[x, Integers]}, x - x == 0], "Integers"]
 TypeTheoryDetermine[term]
 ```
 
-<!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℤ x - x == 0, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_x∶ℤ x - x == 0, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> <|"quotientSoundness" -> "Proposition"|>, "Constructive" -> False, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
 
 ### The Environment's Theorems
 
@@ -142,7 +142,7 @@ The theorem that the remainder of a sum is the remainder of the sum of the remai
 TypeTheoryDetermine[ForAll[{a, b, c, s}, 1 <= s \[Implies] Mod[a, s] == Mod[b, s] \[Implies] Mod[a + c, s] == Mod[b + c, s]]]
 ```
 
-<!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ ∀_s∶ℕ 1 <= s ⇒ Mod[a, s] == Mod[b, s] ⇒ Mod[a + c, s] == Mod[b + c, s], "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ ∀_s∶ℕ 1 <= s ⇒ Mod[a, s] == Mod[b, s] ⇒ Mod[a + c, s] == Mod[b + c, s], "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> <|"quotientSoundness" -> "Proposition"|>, "Constructive" -> False, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
 
 A zero remainder says that $c$ is a multiple of $b$. If $a$ divides $b$, it also divides that multiple. The two forms of divisibility can occur in the same argument.
 
@@ -158,7 +158,7 @@ The uniqueness of the quotient proves an equation of quotients, with the remaind
 TypeTheoryDetermine[ForAll[{n, s}, 1 <= s \[Implies] Quotient[n + s, s] == Quotient[n, s] + 1]]
 ```
 
-<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ ∀_s∶ℕ 1 <= s ⇒ Quotient[n + s, s] == Quotient[n, s] + 1, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_n∶ℕ ∀_s∶ℕ 1 <= s ⇒ Quotient[n + s, s] == Quotient[n, s] + 1, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> <||>, "Constructive" -> True, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
 
 The integers' order is an ordered ring's: $x z \le y z$ follows from $0 \le y z - x z$, the product $(y - x) z$ of two nonnegative integers, the library's `"integerNonnegativeMultiplication"`. [TimeConstraint]() `-> 30` gives the search 30 seconds, twice the default:
 
@@ -234,26 +234,29 @@ TypeTheoryDetermine[ForAll[{a, b, d}, Divisible[a, d] \[Implies] Divisible[a b, 
 
 <!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_d∶ℕ Divisible[a, d] ⇒ Divisible[a b, d], "Proof" -> Proof complete, ..., "Method" -> "Portfolio", ...|> -->
 
-Two predicates can compare the same numbers in opposite orders. For a positive integer $n$, <code>[DivisorSigma]()[0, *n*]</code> counts its positive divisors. Define predicates for having more or fewer than two.
+Two predicates can compare the same numbers in opposite orders. For a positive integer $n$, <code>[DivisorSigma]()[0, *n*]</code> counts its positive divisors. Define predicates for having more or fewer than two divisors. Use [Positive]() in both definitions because <code>[DivisorSigma]()[0, 0]</code> stays unevaluated in the Wolfram Language.
 
 ```wl
-manyDivisorsQ[n_Integer?NonNegative] := DivisorSigma[0, n] > 2;
+manyDivisorsQ[n_Integer?Positive] := DivisorSigma[0, n] > 2;
 SetTypeTheoryEnvironment[TypeTheoryFormalize[manyDivisorsQ]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
 
 ```wl
-fewDivisorsQ[n_Integer?NonNegative] := DivisorSigma[0, n] < 2;
+fewDivisorsQ[n_Integer?Positive] := DivisorSigma[0, n] < 2;
 SetTypeTheoryEnvironment[TypeTheoryFormalize[fewDivisorsQ]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
 
-The predicates cannot both hold. Give each search 30 seconds.
+Quantify over the positive natural numbers, the domain of both predicates. The predicates cannot both hold. Give each search 30 seconds.
 
 ```wl
-TypeTheoryDetermine[ForAll[{Typed[n, Naturals]}, ! (manyDivisorsQ[n] && fewDivisorsQ[n])], TimeConstraint -> 30]
+TypeTheoryDetermine[
+    ForAll[{Typed[n, Subtype[Typed[u, Naturals] |-> u > 0]]}, ! (manyDivisorsQ[n] && fewDivisorsQ[n])],
+    TimeConstraint -> 30
+]
 ```
 
 <!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, ...|> -->
@@ -262,7 +265,8 @@ If the count differs from two, one predicate must hold. When both weak inequalit
 
 ```wl
 TypeTheoryDetermine[
-    ForAll[{Typed[n, Naturals]}, DivisorSigma[0, n] != 2 \[Implies] (manyDivisorsQ[n] || fewDivisorsQ[n])],
+    ForAll[{Typed[n, Subtype[Typed[u, Naturals] |-> u > 0]]},
+        DivisorSigma[0, n] != 2 \[Implies] (manyDivisorsQ[n] || fewDivisorsQ[n])],
     TimeConstraint -> 30
 ]
 ```
@@ -631,7 +635,7 @@ wordReport = TypeTheoryDetermine[
 ]
 ```
 
-<!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, "Witness" -> <|"word" -> {0}|>, ...|> -->
+<!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> <|"word" -> {0}|>, ...|> -->
 
 The proof can be used to declare a theorem with the original statement.
 
@@ -703,7 +707,7 @@ SetTypeTheoryEnvironment[{TypeTheoryAxiom[opaqueInv, Naturals -> Naturals]}]
 TypeTheoryDetermine[ForAll[{x}, opaqueInv[opaqueInv[x]] == x]]
 ```
 
-<!-- => <|"Status" -> "Independent", "Statement" -> ∀_x∶ℕ opaqueInv[opaqueInv[x]] == x, "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> <|"TrueModel" -> <|"Assignment" -> ..., "Proof" -> Proof complete|>, "FalseModel" -> <|"Assignment" -> ..., "Proof" -> Proof complete|>|>, "ComputationallyDecidable" -> False, "Method" -> "CertifiedModelIndependence", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Independent", "Statement" -> ∀_x∶ℕ opaqueInv[opaqueInv[x]] == x, "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> <|"TrueModel" -> <|"Assignment" -> ..., "Proof" -> Proof complete|>, "FalseModel" -> <|"Assignment" -> ..., "Proof" -> Proof complete|>|>, "Axioms" -> None, "Constructive" -> None, "ComputationallyDecidable" -> False, "Method" -> "CertifiedModelIndependence", "Details" -> <|"IndependenceKind" -> "CertifiedModelIndependence", "OpaqueConstants" -> {"opaqueInv"}|>|> -->
 
 Set the prelude back as the default:
 
@@ -732,7 +736,7 @@ Commutativity is certified independent by a 1-element commutative model and a 2-
 TypeTheoryDetermine[ForAll[{Typed[x, magmaCarrier], Typed[y, magmaCarrier]}, magmaOp[x, y] == magmaOp[y, x]]]
 ```
 
-<!-- => <|"Status" -> "Independent", "Statement" -> ∀_x∶magmaCarrier ∀_y∶magmaCarrier magmaOp[x, y] == magmaOp[y, x], ..., "Method" -> "CertifiedModelIndependence", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Independent", "Statement" -> ∀_x∶magmaCarrier ∀_y∶magmaCarrier magmaOp[x, y] == magmaOp[y, x], ..., "Method" -> "CertifiedModelIndependence", "Details" -> <|"IndependenceKind" -> "CertifiedModelIndependence", "OpaqueConstants" -> {"magmaCarrier", "magmaOp"}|>|> -->
 
 Set the prelude back as the default:
 
@@ -750,7 +754,7 @@ Double-negation elimination is not provable in `"Constructive"`; [TypeTheoryDete
 TypeTheoryDetermine[ForAll[{Typed[p, TypeUniverse[0]]}, !!p \[Implies] p], "Constructive"]
 ```
 
-<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_p∶Prop ¬¬p ⇒ p, "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> False, "Method" -> "SearchExhausted", "Details" -> <|"ClassicallyProvable" -> True, "RequiredAxioms" -> <|"choice" -> "Signature", "quotientSoundness" -> "Proposition", "propositionalExtensionality" -> "Proposition"|>, "ClassicalProof" -> Proof complete|>|> -->
+<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_p∶Prop ¬¬p ⇒ p, "Proof" -> None, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> None, "Constructive" -> None, "ComputationallyDecidable" -> False, "Method" -> "SearchExhausted", "Details" -> <|"ClassicallyProvable" -> True, "RequiredAxioms" -> <|"choice" -> "Signature", "quotientSoundness" -> "Proposition", "propositionalExtensionality" -> "Proposition"|>, "ClassicalProof" -> Proof complete|>|> -->
 
 ## Options
 
@@ -822,7 +826,7 @@ Offline heuristics return `"Undetermined"` on its additivity over [Join]():
 TypeTheoryDetermine[ForAll[{a, b}, total[Join[a, b]] == total[a] + total[b]]]
 ```
 
-<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_a∶{ℕ} ∀_b∶{ℕ} total[Join[a, b]] == total[a] + total[b], "Proof" -> None, ..., "Method" -> "SearchExhausted", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Undetermined", "Statement" -> ∀_a∶{ℕ} ∀_b∶{ℕ} total[Join[a, b]] == total[a] + total[b], "Proof" -> None, ..., "Method" -> "SearchExhausted", "Details" -> <|"Evidence" -> <|"Checked" -> 1936, "Bound" -> 3, "MaximumLength" -> 3|>|>|> -->
 
 Passing prompt guidance in [LLMConfiguration]() while still using Wolfram AI's default model lets [LLMFunction]() propose the exact structural-induction and rewriting script, which the kernel verifies:
 
@@ -854,7 +858,7 @@ A closed decidable false statement has `"ComputationallyDecidable" -> True` and 
 refuted = TypeTheoryDetermine[2 + 2 == 5]
 ```
 
-<!-- => <|"Status" -> "Refuted", "Statement" -> 2 + 2 == 5, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "ComputationallyDecidable" -> True, "Method" -> "Decide", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Refuted", "Statement" -> 2 + 2 == 5, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> <||>, "Constructive" -> True, "ComputationallyDecidable" -> True, "Method" -> "Decide", "Details" -> <||>|> -->
 
 Its proof checks against the negation of the statement:
 

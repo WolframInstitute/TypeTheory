@@ -143,7 +143,7 @@ valuationReport = TypeTheoryProofReport[
 ]
 ```
 
-<!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, "Witness" -> <|"n" -> -2|>, ...|> -->
+<!-- => <|"Status" -> "Proved", ..., "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> <|"n" -> -2|>, ...|> -->
 
 The report reads the witness from the proof. With several variables, it gives one value for each. The search limits the total number of tuples it tries. Check the exponent of 2 in the reported integer with the Wolfram Language.
 

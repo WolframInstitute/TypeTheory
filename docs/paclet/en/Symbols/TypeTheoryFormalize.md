@@ -879,7 +879,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[initialSquares]]
 {NormalForm[TypeTheoryTerm[initialSquares[0]]], NormalForm[TypeTheoryTerm[initialSquares[4]]]}
 ```
 
-<!-- => {{}, {0, 1, 4, 9}} -->
+<!-- => {{} ∶ {ℕ}, {0, 1, 4, 9}} -->
 
 In a table starting at zero, $k-1$ can be negative. The subtraction therefore takes place in the integers even when its square is the only result needed.
 
@@ -1857,10 +1857,10 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[sumOverCommonDivisors]]
 The common divisors of 4 and 2 are 1 and 2. Every divisor of 3 also divides 0.
 
 ```wl
-{NormalForm[TypeTheoryTerm[sumOverCommonDivisors[4, 2]]], NormalForm[TypeTheoryTerm[sumOverCommonDivisors[3, 0]]]}
+NormalForm[TypeTheoryTerm[Decide[sumOverCommonDivisors[4, 2] == -2 && sumOverCommonDivisors[3, 0] == 2]]]
 ```
 
-<!-- => {-2, 2} -->
+<!-- => "true" -->
 
 Jordan's totient counts the ordered $k$-tuples of residues whose entries together with $n$ have greatest common divisor 1. Restrict its first argument to natural numbers. With $k=2$ and $n=12$, the product gives $12^2(1-1/4)(1-1/9)=96$.
 
@@ -2854,6 +2854,31 @@ TypeTheoryFormalize[arityProduct, "Arity" -> 2]
 
 <!-- => {definition arityProduct := (n ∶ ℕ) (m ∶ ℕ) ↦ n m} -->
 
+If every direct call to a helper passes the same number of arguments, the reader can use that number to select a rule. Here `advanceTwice` passes one argument to `arityProduct`, so the reader selects the rule that adds one.
+
+```wl
+advanceTwice[n_Integer?NonNegative] := arityProduct[n + 1];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[advanceTwice]]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+The caller adds one to $3$ and the helper adds one to $4$.
+
+```wl
+NormalForm[TypeTheoryTerm[advanceTwice[3]]]
+```
+
+<!-- => 5 -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box -->
+
+If a definition uses both forms of `arityProduct`, the calls do not select a single meaning. When the reader must declare the helper, the calling function then becomes an axiom with the reason `"Call"`.
+
 With the default `"Arity" -> Automatic`, [TypeTheoryFormalize]() reads the longest form when the shorter rules pass their arguments in order and supply integer, rational or string literals as defaults. The resulting definition takes the full argument list. A zero-argument reading gives a constant.
 
 A single definition can also give trailing arguments literal integer defaults with [Optional](). At a shorter arity, only the omitted arguments take those defaults. If every argument is an unrestricted blank, give the arity or the type. The integer default gives no type for a supplied argument. At full arity both the slope and the intercept must be supplied.
@@ -3120,7 +3145,7 @@ positiveRun[n__Integer?Positive] := {n};
 signRules = TypeTheoryFormalize[positiveRun, "Meaning" -> "Rules"]
 ```
 
-<!-- => {DownValues[positiveRun] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[...]} -->
+<!-- => {definition "DownValues[positiveRun]" : Expressions → Option[Expressions] := ("expression" ∶ Expressions) ↦ MatchFirst[...]} -->
 
 ```wl
 FreeQ[signRules, ExpressionEvaluate]
@@ -3184,7 +3209,7 @@ slope[y_] := D[y, t];
 TypeTheoryFormalize[slope, "Meaning" -> "Rules"]
 ```
 
-<!-- => {definition DownValues[slope] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (y ∶ Expressions) ↦ MatchValue[∂_t y]] /; ¬AtomQ[expression] ∧ Decide[Length[{Arguments[expression]}] == 1]]} -->
+<!-- => {definition "DownValues[slope]" : Expressions → Option[Expressions] := ("expression" ∶ Expressions) ↦ MatchFirst[MatchPart["expression", 1, (y ∶ Expressions) ↦ MatchValue[∂_t y]] /; (¬AtomQ["expression"] ∧ Decide[Length[{Arguments["expression"]}] == 1]) ∧ Head["expression"] === slope]} -->
 
 ---
 
@@ -3285,7 +3310,7 @@ partitionedEntry[data_List, k_Integer, i_Integer, j_Integer] := Partition[data, 
 TypeTheoryFormalize[Typed[partitionedEntry, {"PackedArray"::["Integer64", 1], "Integer64", "Integer64", "Integer64"} -> "Integer64"]]
 ```
 
-<!-- => {definition partitionedEntry : PackedArray[Integer64, 1] → Integer64 → Integer64 → Integer64 → (Integer64 | Failure) := (data∶PackedArray[Integer64, 1]) (k∶Integer64) (i∶Integer64) (j∶Integer64) ↦ confirmBind[matrixOfPartition[data, k], (t5∶PackedArray[Integer64, 2]) ↦ matrixPart[t5, i, j]]} -->
+<!-- => {definition partitionedEntry : PackedArray[Integer64, 1] → Integer64 → Integer64 → Integer64 → (Integer64 | Failure) := (data∶PackedArray[Integer64, 1]) (k∶Integer64) (i∶Integer64) (j∶Integer64) ↦ confirmBind[matrixOfPartition[data, k〚"integer"〛], (t3∶PackedArray[Integer64, 2]) ↦ matrixPart[t3, i〚"integer"〛, j〚"integer"〛]]} -->
 
 Make the prelude the default again:
 
@@ -3354,7 +3379,7 @@ The value is the mean the Wolfram Language computes on machine reals:
 {N[value], value == SetPrecision[mean[0.1, 0.2], Infinity]}
 ```
 
-<!-- => {0.15, True} -->
+<!-- => {0.15000000000000002, True} -->
 
 Make the prelude the default again:
 

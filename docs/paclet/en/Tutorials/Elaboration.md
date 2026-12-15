@@ -330,7 +330,7 @@ The Wolfram Language writes a type of values of either kind as the pattern of ei
 NormalForm[TypeTheoryTerm[Typed[{2, "two"}, {Naturals | Strings}]]]
 ```
 
-<!-- => {left[2], right["two"]} -->
+<!-- => {"left"[2] ∶ ℕ | Strings, "right"["two"]} -->
 
 [Enclose]() and [Confirm]() are written with `"confirmBind"`, the bind of `A | Failure`. Each `Confirm[e]` of the body that no binder or inner `Enclose` holds is taken out, in the order the Wolfram Language evaluates them, the head first, then the arguments from the left, and the rest of the body continues with its value:
 
@@ -751,10 +751,10 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[nextIndex]]
 The index advances by the default step of 2.
 
 ```wl
-NormalForm[TypeTheoryTerm[nextIndex[5]]]
+NormalForm[TypeTheoryTerm[Decide[nextIndex[5] == 7]]]
 ```
 
-<!-- => 7 -->
+<!-- => "true" -->
 
 A condition may stand on an argument, where it is a condition of its definition, and the halves it makes exact are quotients. Stern's diatomic sequence halves its argument, $s(2 m) = s(m)$ and $s(2 m + 1) = s(m) + s(m + 1)$: under `EvenQ[n]`, `n/2` is `Quotient[n, 2]`, and under `OddQ[n]`, `(n - 1)/2` and `(n + 1)/2` are `Quotient[n, 2]` and `Quotient[n, 2] + 1`. The four definitions cover the natural numbers, the parity being the remainder by 2, and each call lowers an $n \ge 2$; $s(11) = s(5) + s(6) = 3 + 2$:
 
@@ -1209,10 +1209,10 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[largestGap]]
 The largest gap through 13 is from 7 to 11.
 
 ```wl
-NormalForm[TypeTheoryTerm[largestGap[13]]]
+NormalForm[TypeTheoryTerm[Decide[largestGap[13] == 4]]]
 ```
 
-<!-- => 4 -->
+<!-- => "true" -->
 
 A bound of 2 leaves no pair of consecutive primes.
 

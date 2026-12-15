@@ -59,7 +59,7 @@ From the hypothesis that `involFn` is an involution, $f(f(x)) = x$, [TypeTheoryC
 consequences = TypeTheoryConsequences[ForAll[{x}, involFn[involFn[x]] == x]]
 ```
 
-<!-- => {<|"Consequence" -> involFn[involFn[0]] == 0, "Statement" -> (∀_x∶ℕ involFn[involFn[x]] == x) ⇒ involFn[involFn[0]] == 0, "Proof" -> Proof complete, "Method" -> "CanonicalSpecialization", "Inconsistent" -> False, "Verified" -> True|>, ...} -->
+<!-- => {<|"Consequence" -> involFn[involFn[0]] == 0, "Statement" -> (∀_x∶ℕ involFn[involFn[x]] == x) ⇒ involFn[involFn[0]] == 0, "Proof" -> Proof complete, "Inconsistent" -> False, "Method" -> "CanonicalSpecialization", "Verified" -> True|>, ...} -->
 
 Every returned proof can be declared as a theorem, here in an extension of the default environment:
 
@@ -93,7 +93,7 @@ From the polynomial equation $x^2 + y^2 = 25$, symbolic projection derives the t
 TypeTheoryConsequences[xCircle^2 + yCircle^2 == 25]
 ```
 
-<!-- => {<|"Consequence" -> xCircle <= 5, "Statement" -> xCircle^2 + yCircle^2 == 25 ⇒ xCircle <= 5, "Proof" -> Proof complete, "Method" -> "SymbolicProjection", "Inconsistent" -> False, "Verified" -> True|>, <|"Consequence" -> yCircle <= 5, "Statement" -> xCircle^2 + yCircle^2 == 25 ⇒ yCircle <= 5, "Proof" -> Proof complete, "Method" -> "SymbolicProjection", "Inconsistent" -> False, "Verified" -> True|>} -->
+<!-- => {<|"Consequence" -> xCircle <= 5, "Statement" -> xCircle^2 + yCircle^2 == 25 ⇒ xCircle <= 5, "Proof" -> Proof complete, "Inconsistent" -> False, "Method" -> "SymbolicProjection", "Verified" -> True|>, <|"Consequence" -> yCircle <= 5, "Statement" -> xCircle^2 + yCircle^2 == 25 ⇒ yCircle <= 5, "Proof" -> Proof complete, "Inconsistent" -> False, "Method" -> "SymbolicProjection", "Verified" -> True|>} -->
 
 Set the prelude back as the default:
 
@@ -119,7 +119,7 @@ From the inequalities $a \le b$ and $b \le a$, forward chaining applies antisymm
 TypeTheoryConsequences[aOrd <= bOrd && bOrd <= aOrd]
 ```
 
-<!-- => {<|"Consequence" -> aOrd == bOrd, "Statement" -> aOrd <= bOrd ∧ bOrd <= aOrd ⇒ aOrd == bOrd, "Proof" -> Proof complete, "Method" -> "LemmaForwardChaining", "Inconsistent" -> False, "Verified" -> True|>} -->
+<!-- => {<|"Consequence" -> aOrd == bOrd, "Statement" -> aOrd <= bOrd ∧ bOrd <= aOrd ⇒ aOrd == bOrd, "Proof" -> Proof complete, "Inconsistent" -> False, "Method" -> "LemmaForwardChaining", "Verified" -> True|>} -->
 
 Set the prelude back as the default:
 
@@ -207,7 +207,7 @@ A function whose every even number is a period has the period $2$. The premise $
 TypeTheoryConsequences[ForAll[{n, x}, Divisible[n, 2] \[Implies] periodicFunction[n + x] == periodicFunction[x]], TimeConstraint -> 60]
 ```
 
-<!-- => {<|"Consequence" -> ∀_x∶ℕ periodicFunction[2 + x] == periodicFunction[x], ..., "Method" -> "PremiseSpecialization", "Inconsistent" -> False, "Verified" -> True|>, <|"Consequence" -> ∀_x∶ℕ Divisible[x, 2] ⇒ periodicFunction[x + x] == periodicFunction[x], ..., "Method" -> "DiagonalSpecialization", "Inconsistent" -> False, "Verified" -> True|>} -->
+<!-- => {<|"Consequence" -> ∀_x∶ℕ periodicFunction[2 + x] == periodicFunction[x], ..., "Inconsistent" -> False, "Method" -> "PremiseSpecialization", "Verified" -> True|>, <|"Consequence" -> ∀_x∶ℕ Divisible[x, 2] ⇒ periodicFunction[x + x] == periodicFunction[x], ..., "Inconsistent" -> False, "Method" -> "DiagonalSpecialization", "Verified" -> True|>} -->
 
 Set the prelude back as the default:
 
@@ -225,7 +225,7 @@ If the assumed proposition is refutable, [TypeTheoryConsequences]() short-circui
 TypeTheoryConsequences[ForAll[{n}, n^2 <= 2^n]]
 ```
 
-<!-- => {<|"Consequence" -> False, "Statement" -> (∀_n∶ℕ n^2 <= 2^n) ⇒ False, "Proof" -> Proof complete, "Method" -> "InconsistencyShortCircuit", "Inconsistent" -> True, "Verified" -> True|>} -->
+<!-- => {<|"Consequence" -> False, "Statement" -> (∀_n∶ℕ n^2 <= 2^n) ⇒ False, "Proof" -> Proof complete, "Inconsistent" -> True, "Method" -> "InconsistencyShortCircuit", "Verified" -> True|>} -->
 
 A predicate defined by a Wolfram Language function can be tested at small numbers. The assertion that every natural number is a square fails at $2$. The search uses the running function to find a candidate and the kernel checks a proof from its formalized definition.
 
@@ -285,7 +285,7 @@ SetTypeTheoryEnvironment[{TypeTheoryAxiom[aOrd, Naturals], TypeTheoryAxiom[bOrd,
 consequences = TypeTheoryConsequences[aOrd <= bOrd && bOrd <= aOrd]
 ```
 
-<!-- => {<|"Consequence" -> aOrd == bOrd, "Statement" -> aOrd <= bOrd ∧ bOrd <= aOrd ⇒ aOrd == bOrd, "Proof" -> Proof complete, "Method" -> "LemmaForwardChaining", "Inconsistent" -> False, "Verified" -> True|>} -->
+<!-- => {<|"Consequence" -> aOrd == bOrd, "Statement" -> aOrd <= bOrd ∧ bOrd <= aOrd ⇒ aOrd == bOrd, "Proof" -> Proof complete, "Inconsistent" -> False, "Method" -> "LemmaForwardChaining", "Verified" -> True|>} -->
 
 Every consequence's proof passes [TypeTheoryCheck]() against its `"Statement"`:
 

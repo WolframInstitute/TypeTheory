@@ -362,7 +362,7 @@ proof = TypeTheoryProof[ForAll[{Typed[l, {Naturals}]}, Join[l, {}] == l], {
 }]
 ```
 
-<!-- => Proof, 2 goals: case {} ⊢ Join[{}, {}] == {}; case Prepend ⊢ ∀_x∶ℕ ∀_l∶{ℕ} Join[l, {}] == l ⇒ Join[Prepend • x • l, {}] == Prepend • x • l -->
+<!-- => Proof, 2 goals: case {} ⊢ Join[{} ∶ {ℕ}, {}] == {}; case Prepend ⊢ ∀_x∶ℕ ∀_l∶{ℕ} Join[l, {}] == l ⇒ Join[Prepend • x • l, {}] == Prepend • x • l -->
 
 `"RewriteRepeated"` unfolds [Join]() on the empty list, and the sides are then the same:
 
@@ -972,7 +972,7 @@ The proof holds the witnesses; the decision that the kernel computes for them is
 proof["Term"]
 ```
 
-<!-- => existsIntroduction[3, existsIntroduction[4, decideSoundness[equalityReflexivity[true]]]] -->
+<!-- => existsIntroduction[3, existsIntroduction[4, decideSoundness[equalityReflexivity[true]]]] ∶ ∃_x∶ℕ ∃_y∶ℕ (x^2 + y^2 == 25 ∧ 0 < x ∧ x < y) -->
 
 ---
 
@@ -1036,7 +1036,7 @@ The witness is -3, and the kernel computed the decision of the instance:
 proof["Term"]
 ```
 
-<!-- => existsIntroduction[-3, decideSoundness[equalityReflexivity[true]]] -->
+<!-- => existsIntroduction[-3, decideSoundness[equalityReflexivity[true]]] ∶ ∃_x∶ℤ (x^2 + 2 x == 3 ∧ x ≤ -1) -->
 
 ---
 
@@ -1407,7 +1407,7 @@ The cubes of 1 and 12:
 proof["Term"]
 ```
 
-<!-- => existsIntroduction[1, existsIntroduction[12, decideSoundness[equalityReflexivity[true]]]] -->
+<!-- => existsIntroduction[1, existsIntroduction[12, decideSoundness[equalityReflexivity[true]]]] ∶ ∃_a∶ℕ ∃_b∶ℕ (a^3 + b^3 == 1729 ∧ a < b) -->
 
 ---
 
@@ -1425,7 +1425,7 @@ The cubes of 9 and 10:
 proof["Term"]
 ```
 
-<!-- => existsIntroduction[9, existsIntroduction[10, decideSoundness[equalityReflexivity[true]]]] -->
+<!-- => existsIntroduction[9, existsIntroduction[10, decideSoundness[equalityReflexivity[true]]]] ∶ ∃_a∶ℕ ∃_b∶ℕ (a^3 + b^3 == 1729 ∧ 1 < a ∧ a < b) -->
 
 ---
 
@@ -1443,4 +1443,4 @@ Its smallest solution, which the kernel checks by computing with numbers of nine
 proof["Term"]
 ```
 
-<!-- => existsIntroduction[1766319049, existsIntroduction[226153980, decideSoundness[equalityReflexivity[true]]]] -->
+<!-- => existsIntroduction[1766319049, existsIntroduction[226153980, decideSoundness[equalityReflexivity[true]]]] ∶ ∃_x∶ℕ ∃_y∶ℕ (x^2 == 61 y^2 + 1 ∧ 0 < y) -->
