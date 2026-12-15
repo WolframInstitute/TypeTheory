@@ -7,10 +7,11 @@ commits and releases that build one feature are one line.
 
 ## 2026-W51 (December 14 to 20), in progress
 
-Version 0.93.0.
+Versions 0.93.0 and 0.94.0.
 
 ### Added
 
+- **`"Witness"` takes terms as witnesses (0.94.0).** `"Witness"[t, ...]` proves an existential statement over any types with the terms given, a hypothesis among them, each elaborated at the type of its variable; the instance is the new goal, decided where its decision computes. Integers alone are checked in their domains as before.
 - **Signed integer and rational literals at subtypes (0.94.0).** A subtype of the integers or rationals accepts a literal when its condition computes to true. A list at a subtype of rational lists can mix integers and fractions.
 - **`Abs` and `Sign` of natural numbers, integers and rationals (0.93.0).** `"NumberTheory"` defines both by their Wolfram Language names, the sign of a rational as an integer, and `TypeTheoryFormalize` reads `Abs` in a definition as a case on the sign of its argument.
 - **`Decide` settles equality of lists and conditional propositions (0.93.0).** The prelude and every environment built on it decide `l1 == l2` for lists whose entries have decidable equality, entry by entry, and `If[c, p, q]` from decisions of both branches, so `DecideAt` can settle a conditional on a variable before it is instantiated.
@@ -18,6 +19,10 @@ Version 0.93.0.
 ### Fixed
 
 - **Instance search gives up at once on a goal whose class arguments are all unknown (0.93.0).** A search for an instance such as a decision of a proposition not yet known tried every instance to the depth limit, and the axiom closure of some finished proofs ran for half an hour; such a goal now has no instance.
+
+### Documentation
+
+- **Four tutorials on what the rules of type theory express (0.94.0).** *23. Infinite Objects and Programs That May Not Stop* proves equality of streams and stability of a bounded search; *24. A Compiler and Its Proof* compiles arithmetic expressions with local definitions to a stack machine and proves the compiler correct by structural induction; *25. Logics Inside Type Theory* embeds propositional modal logic, its Kripke models and the Hilbert system K, and proves the system sound; *26. Rules of Inference* derives the classical and intuitionistic rules, modus ponens to the quantifier rules, as theorems. *13. Rules and Computation* gains the section What the Rules Leave Out.
 
 ## 2026-W50 (December 7 to 13)
 
