@@ -351,9 +351,10 @@ VerificationTest[
 ]
 
 (* The local definition v is a sibling hole, or uses one lifted over x.
-   A step using v must see the same value as CoreGoals after that hole closes. The terms the proof assigns and the types
-   of its holes are core terms through and through: localDefinition holds its parts, so one built with unevaluated
-   parts kept the hypothesis it was built from, an association, in the proof *)
+   A step using v must see the same value as CoreGoals after that hole closes. The finished proof term and the types of
+   the holes are core terms through and through: localDefinition holds its parts, so one built with unevaluated parts
+   kept the hypothesis it was built from, an association, and calls of abstractFreeVariables in the proof (the raw
+   assignments keep a context in pendingAbstraction by design, so the finished term is what is checked) *)
 VerificationTest[
 	With[{
 		application = WolframInstitute`TypeTheory`PackageScope`application,
@@ -379,14 +380,15 @@ VerificationTest[
 						proved["CoreGoals"],
 						Head[Append[prelude, TypeTheoryTheorem[RefinedSiblingValue, proved]]],
 						FailureQ[TypeTheoryTactic["Exact", "equalityReflexivity"["v"]][other]],
-						FreeQ[{Values[First[proved]["Assignments"]], Lookup[Values[First[proved]["Metavariables"]], "Type"]}, _Association]
+						FreeQ[WolframInstitute`TypeTheory`PackageScope`completedProofTerm[proved], _Association | WolframInstitute`TypeTheory`PackageScope`abstractFreeVariables],
+						FreeQ[Lookup[Values[First[proved]["Metavariables"]], "Type"], _Association]
 					}
 				],
 				{lift, {False, True}}
 			]
 		]
 	],
-	ConstantArray[{{}, TypeTheoryEnvironment, True, True}, 2],
+	ConstantArray[{{}, TypeTheoryEnvironment, True, True, True}, 2],
 	TestID -> "Refine-substitutes-a-solved-sibling-in-the-value-of-a-local-definition"
 ]
 
