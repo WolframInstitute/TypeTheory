@@ -897,6 +897,13 @@ $positiveNames = {}
 $naturalNames = {}
 $untypedArguments::usage = "$untypedArguments holds patterns for the arguments of the current definition with an unrestricted blank."
 $untypedArguments = {}
+
+(* A compound expression such as Abs[x] or Mod[x, 5] can have
+   a numerical outer head even when the argument has no known type. *)
+restrictedArgumentsQ::usage = "restrictedArgumentsQ[expression] tests whether the held expression is free of arguments with an unrestricted blank."
+
+restrictedArgumentsQ[expression_HoldComplete] := AllTrue[$untypedArguments, Function[name, FreeQ[expression, name]]]
+
 idiomsRewrittenIn[statement_] := statement
 
 $idiom = HoldPattern[
@@ -948,6 +955,7 @@ $idiom = HoldPattern[
 (* With n = k q + r, the k parts have q vertices each and r of them
    have one more. Among all pairs, k Binomial[q, 2] + r q share a part. *)
 idiomRewritten[HoldComplete[EdgeCount[TuranGraph[vertices_, parts_]]], _] /;
+	restrictedArgumentsQ[HoldComplete[vertices, parts]] &&
 	positiveExpressionQ[HoldComplete[vertices]] && positiveExpressionQ[HoldComplete[parts]] :=
 	HoldComplete[Binomial[vertices, 2] - parts Binomial[Quotient[vertices, parts], 2] - Mod[vertices, parts] Quotient[vertices, parts]]
 
@@ -985,7 +993,9 @@ tableEntryQ[held_HoldComplete, index_HoldComplete, integers_List] := integerPoly
    followed by a different digit can no longer be extended. *)
 idiomRewritten[HoldComplete[AllTrue[Cases[Split[IntegerDigits[n_, b_]],
 	Verbatim[RuleDelayed][Verbatim[Pattern][run_Symbol, {Verbatim[Repeated][digit_Integer?NonNegative]}], Length[run_Symbol]]
-], EvenQ]], _] /; naturalExpressionQ[HoldComplete[n], $naturalNames] && atLeastTwoQ[HoldComplete[b]] &&
+], EvenQ]], _] /;
+	restrictedArgumentsQ[HoldComplete[n, b]] &&
+	naturalExpressionQ[HoldComplete[n], $naturalNames] && atLeastTwoQ[HoldComplete[b]] &&
 	MemberQ[$countingConstants, HoldComplete[IntegerDigits]] :=
 	HoldComplete[Inactive[evenDigitRuns][IntegerDigits[n, b], digit]]
 
@@ -1049,6 +1059,7 @@ idiomRewritten[HoldComplete[(operation : Sum | Product)[body_, {divisor_Symbol, 
 
 (* Listing the first PrimePi[n] primes is selecting the primes up to n. *)
 idiomRewritten[HoldComplete[Prime[Range[PrimePi[upper_]]] | Map[Prime, Range[PrimePi[upper_]]]], _] /;
+	restrictedArgumentsQ[HoldComplete[upper]] &&
 	MemberQ[$countingConstants, HoldComplete[PrimePi]] && naturalExpressionQ[HoldComplete[upper], $naturalNames] :=
 	HoldComplete[Select[Range[upper], PrimeQ]]
 
@@ -1066,6 +1077,7 @@ idiomRewritten[HoldComplete[Max[Differences[Prime[Range[PrimePi[upper_Symbol]]]]
 (* The consecutive differences of the primes from lower to upper have
    indices lower through upper - 1. Subtraction is exact since primes increase. *)
 idiomRewritten[HoldComplete[Differences[Prime[Range[lower_, upper_]]]], _] /;
+	restrictedArgumentsQ[HoldComplete[lower, upper]] &&
 	positiveExpressionQ[HoldComplete[lower]] && naturalExpressionQ[HoldComplete[upper], $naturalNames] := With[
 	{gaps = Unique[primeGaps], index = Unique[primeIndex]},
 	HoldComplete[Fold[Function[{gaps, index},
@@ -1305,7 +1317,9 @@ idiomRewritten[HoldComplete[Verbatim[With][{Verbatim[Set][factors_Symbol, Factor
 ]
 idiomRewritten[HoldComplete[Apply[And, MapThread[condition_Function, {primes_, Most[FoldList[Times, 1,
 	MapApply[Power, FactorInteger[number_]] | Apply[Power, FactorInteger[number_], {1}]
-]]}]]], _] /; MemberQ[$countingConstants, HoldComplete[IntegerExponent]] &&
+]]}]]], _] /;
+	restrictedArgumentsQ[HoldComplete[number]] &&
+	MemberQ[$countingConstants, HoldComplete[IntegerExponent]] &&
 	factorList[HoldComplete[primes]] === {"Primes", HoldComplete[number]} && positiveExpressionQ[HoldComplete[number]] :=
 	With[{read = factorPrefixTest[HoldComplete[number], HoldComplete[condition]]}, read /; read =!= None]
 
@@ -1361,6 +1375,7 @@ idiomRewritten[HoldComplete[Union[PowerMod[Range[0, Times[modulus_Symbol, Power[
    the accumulator when its turn comes, so the quotient is exact. FactorInteger[1] supplies {{1, 1}},
    hence the raw product at 1 is 1 + c. A separate definition at 1 can give a different value. *)
 idiomRewritten[HoldComplete[Times[number_, Apply[Times, Map[Function[Plus[1, Times[c_Integer, Power[Slot[1], -1]]]], primes_]]]], _] /;
+	restrictedArgumentsQ[HoldComplete[number]] &&
 	c >= 0 && factorList[HoldComplete[primes]] === {"Primes", HoldComplete[number]} && positiveExpressionQ[HoldComplete[number]] :=
 	With[{value = Unique[foldValue], divisor = Unique[divisorElement]},
 		scopesMade[HoldComplete[If[number == 1, 1 + c, Fold[
@@ -1672,12 +1687,16 @@ idiomRewritten[HoldComplete[
    fixed. A starting value 0 stays 0. Only use this reading in a valid integer base. *)
 idiomRewritten[HoldComplete[MemberQ[NestWhileList[
 	Function[Total[Power[IntegerDigits[Slot[1]], exponent_Integer?Positive]]], number_, UnsameQ, All
-], 1]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] &&
+], 1]], _] /;
+	restrictedArgumentsQ[HoldComplete[number]] &&
+	naturalExpressionQ[HoldComplete[number], $naturalNames] &&
 	MemberQ[$countingConstants, HoldComplete[IntegerDigits]] && MemberQ[$countingConstants, HoldComplete[IntegerLength]] :=
 	HoldComplete[Inactive[digitPowerOrbit][number, 10, exponent]]
 idiomRewritten[HoldComplete[MemberQ[NestWhileList[
 	Function[Total[Power[IntegerDigits[Slot[1], base : _Integer | _Symbol], exponent_Integer?Positive]]], number_, UnsameQ, All
-], 1]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] && atLeastTwoQ[HoldComplete[base]] &&
+], 1]], _] /;
+	restrictedArgumentsQ[HoldComplete[number, base]] &&
+	naturalExpressionQ[HoldComplete[number], $naturalNames] && atLeastTwoQ[HoldComplete[base]] &&
 	MemberQ[$countingConstants, HoldComplete[IntegerDigits]] && MemberQ[$countingConstants, HoldComplete[IntegerLength]] :=
 	HoldComplete[Inactive[digitPowerOrbit][number, base, exponent]]
 
@@ -1813,7 +1832,9 @@ idiomRewritten[HoldComplete[IntegerQ[Sqrt[Plus[terms__]]]], _] := With[
 ]
 idiomRewritten[HoldComplete[NestWhileList[f_Symbol, initial_, Function[
 	And[UnsameQ[Last[{SlotSequence[1]}], 0], UnsameQ[SlotSequence[1]]]
-], All, steps_]], _] /; naturalExpressionQ[HoldComplete[initial], $naturalNames] &&
+], All, steps_]], _] /;
+	restrictedArgumentsQ[HoldComplete[f, initial, steps]] &&
+	naturalExpressionQ[HoldComplete[initial], $naturalNames] &&
 	naturalExpressionQ[HoldComplete[steps], $naturalNames] && ! systemSymbolQ[f] :=
 	HoldComplete[Inactive[distinctOrbit][Function[{point}, f[point]], initial, steps]]
 
@@ -1843,7 +1864,7 @@ selectionDomainQ::usage = "selectionDomainQ[bounds, predicate, integers] tests t
 selectionDomainQ[bounds_HoldComplete, predicate_HoldComplete, integers_List] :=
 	1 <= Length[bounds] <= 3 &&
 	(Length[bounds] < 3 || MatchQ[bounds, HoldComplete[_, _, step_Integer /; step != 0]]) &&
-	AllTrue[$untypedArguments, Function[name, FreeQ[predicate, name]]] &&
+	restrictedArgumentsQ[predicate] &&
 	With[{names = Union[integers, $naturalNames]},
 		AllTrue[heldParts[bounds], Function[bound, selectionBoundQ[bound, names]]]
 	]
@@ -1881,6 +1902,7 @@ divisorPairQ[HoldComplete[d_Symbol], HoldComplete[Quotient[n_Symbol, d_Symbol]]]
 divisorPairQ[first_HoldComplete, second_HoldComplete] := positiveExpressionQ[first] && positiveExpressionQ[second]
 
 idiomRewritten[HoldComplete[SameQ[Max[Intersection[helper_Symbol[first_], helper_Symbol[second_]]], maximum_Integer?Positive]], _] /;
+	restrictedArgumentsQ[HoldComplete[helper, first, second]] &&
 	divisorPairQ[HoldComplete[first], HoldComplete[second]] && unitaryListQ[HoldComplete[helper]] :=
 	HoldComplete[Inactive[commonMaximum][helper[first], helper[second], maximum]]
 
@@ -1926,7 +1948,9 @@ idiomRewritten[HoldComplete[Select[Range[upper_], predicate_]], integers_List] /
 idiomRewritten[HoldComplete[Select[Range[lower_Integer?NonNegative, upper_], predicate_]], integers_List] /;
 	selectionDomainQ[HoldComplete[upper], HoldComplete[predicate], integers] :=
 	With[{read = selectedList[HoldComplete[predicate], lower, HoldComplete[upper], False]}, read /; read =!= None]
-idiomRewritten[HoldComplete[Select[Divisors[number_], predicate_]], _] /; positiveExpressionQ[HoldComplete[number]] :=
+idiomRewritten[HoldComplete[Select[Divisors[number_], predicate_]], _] /;
+	restrictedArgumentsQ[HoldComplete[number, predicate]] &&
+	positiveExpressionQ[HoldComplete[number]] :=
 	With[{read = selectedList[HoldComplete[predicate], 1, HoldComplete[number], True]}, read /; read =!= None]
 (* A sum of binomial coefficients with integer weights is positive
    for nonnegative bounds and an alphabet of at least two letters. Its initial

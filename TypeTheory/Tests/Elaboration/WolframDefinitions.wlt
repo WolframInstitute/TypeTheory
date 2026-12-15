@@ -3808,6 +3808,26 @@ VerificationTest[
 	TestID -> "The-sum-of-absolute-values-uses-the-integer-meaning-on-an-integer-vector"
 ]
 
+(* Knowing the sign of a result such as Abs[x] does not give
+   an unrestricted x a number type. The same applies to the
+   function used as a selection predicate. *)
+VerificationTest[
+	Block[{gaps, residues, selected, edges},
+		gaps[n_] := Differences[Prime[Range[1, Abs[n]]]];
+		residues[n_] := Differences[Prime[Range[1, Mod[n, 5]]]];
+		selected[n_Integer?Positive, test_] := Select[Divisors[n], test];
+		edges[n_] := EdgeCount[TuranGraph[If[n > 0, n, 1], 2]];
+		AllTrue[{gaps, residues, selected, edges}, Function[symbol,
+			With[{source = WolframInstitute`TypeTheory`PackageScope`definitionStatements[symbol]},
+				(* Prime is always held inactive until its argument has a type. *)
+				WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[source] === (source /. Prime -> Inactive[Prime])
+			]
+		]]
+	],
+	True,
+	TestID -> "Numerical-heads-do-not-supply-types-for-unrestricted-arguments"
+]
+
 (* The test and the range each need their own types. The numeric
    predicate does not supply a type for the upper bound. *)
 VerificationTest[
