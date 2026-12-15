@@ -3387,6 +3387,31 @@ VerificationTest[
 	TestID -> "Prime-indices-through-a-bound-and-their-largest-gap-respect-their-minimum-bounds"
 ]
 
+(* A tighter predicate can select the first clause, but the body
+   still needs the lower bound written in the pattern. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{primesThrough, base = TypeTheoryEnvironment["NumberTheory"]},
+			primesThrough[n_Integer /; n >= 2] := Prime[Range[PrimePi[n]]];
+			primesThrough[{a_Integer, b_Integer}] /; 2 <= a <= b := Prime[Range[PrimePi[a - 1] + 1, PrimePi[b]]];
+			With[{
+				inside = TypeTheoryFormalize[primesThrough, base, "Type" -> Subtype[Typed[u, Naturals] |-> u > 2] -> {Naturals}],
+				outside = TypeTheoryFormalize[primesThrough, base, "Type" -> Subtype[Typed[u, Naturals] |-> u >= 1] -> {Naturals}]
+			},
+				MatchQ[inside, {_TypeTheoryDefinition}] && ! MatchQ[outside, {__TypeTheoryDefinition}] &&
+				With[{read = TypeTheoryEnvironment[base, inside]},
+					FailureQ[TypeTheoryType[TypeTheoryTerm[primesThrough[2], read]]] &&
+					DefinitionallyEqualQ[TypeTheoryTerm[primesThrough[3], read], TypeTheoryTerm[{2, 3}, read]] &&
+					DefinitionallyEqualQ[TypeTheoryTerm[primesThrough[5], read], TypeTheoryTerm[{2, 3, 5}, read]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "A-stricter-natural-domain-keeps-the-lower-bound-of-the-guarded-clause"
+]
+
 (* A positive argument needs only the normal pair of its integer.
    The caller can live in Integers without the number theory library. *)
 VerificationTest[

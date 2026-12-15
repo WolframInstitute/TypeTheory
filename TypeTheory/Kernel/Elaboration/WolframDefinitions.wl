@@ -3032,16 +3032,21 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 		]},
 		If[ type === None || ! ListQ[read] || FreeQ[read, _TypeTheoryAxiom],
 			read,
-			With[{restricted = restrictedStatements[statements, type]},
-				If[restricted === statements, read, Replace[
+			(* A matching subtype can supply the guard, but the body may need
+			   the bound in the pattern itself to read a range or a loop. *)
+			Fold[Function[{prior, restricted},
+				If[restricted === statements || FreeQ[prior, _TypeTheoryAxiom], prior, Replace[
 					catchKernelFailure[formalizeStatements[environment, held, type, arity, restricted]],
 					{
 						checked : {__TypeTheoryDefinition} :> checked,
-						checked : {___, _TypeTheoryDefinition} /; MatchQ[read, {___, _TypeTheoryAxiom}] :> checked,
-						_ :> read
+						checked : {___, _TypeTheoryDefinition} /; MatchQ[prior, {___, _TypeTheoryAxiom}] :> checked,
+						_ :> prior
 					}
 				]]
-			]
+			], read, DeleteDuplicates[{
+				restrictedStatements[statements, type],
+				If[FreeQ[type, _Subtype], Nothing, restrictedStatements[statements, type, restrictedPattern]]
+			}]]
 		]
 	]
 ]
@@ -3741,9 +3746,9 @@ formalizeStatements[environment_, held_, type_, arity_, source_List] := Replace[
    common parameter in both clauses, with the same pattern in each.
    The ordinary arity check still verifies the default at the full
    function's parameter type. *)
-restrictedParameters::usage = "restrictedParameters[statements, type] restricts the common parameter of a unary call and its binary definition."
+restrictedParameters::usage = "restrictedParameters[statements, type, reader] restricts the common parameter of a unary call and its binary definition."
 
-restrictedParameters[statements : {_, _}, HoldComplete[domain_ -> Except[_Rule]]] := With[
+restrictedParameters[statements : {_, _}, HoldComplete[domain_ -> Except[_Rule]], reader_] := With[
 	{defaults = Cases[statements, HoldComplete[SetDelayed[Verbatim[HoldPattern][head_Symbol[pattern_]], head_Symbol[x_Symbol, value_Integer]]] /;
 		IntegerQ[Unevaluated[value]] && FreeQ[Attributes[head], Flat | Orderless | Listable] &&
 		Cases[HoldComplete[pattern], Verbatim[Pattern][name_Symbol, _] :> HoldComplete[name], Infinity] === {HoldComplete[x]} &&
@@ -3753,35 +3758,35 @@ restrictedParameters[statements : {_, _}, HoldComplete[domain_ -> Except[_Rule]]
 		{HoldComplete[function_, common_]} :> Replace[statements,
 			HoldComplete[SetDelayed[Verbatim[HoldPattern][function[first_, second_]], body_]] /;
 				HoldComplete[first] === HoldComplete[common] && FreeQ[HoldComplete[body], _Condition | HoldPattern[function]] :>
-				statementFromParts[HoldComplete[function], {restrictedPattern[HoldComplete[first], HoldComplete[domain]], HoldComplete[second]}, {}, HoldComplete[body]],
+				statementFromParts[HoldComplete[function], {reader[HoldComplete[first], HoldComplete[domain]], HoldComplete[second]}, {}, HoldComplete[body]],
 			{1}
 		],
 		_ -> statements
 	}]
 ]
-restrictedParameters[statements_, _] := statements
+restrictedParameters[statements_, _, _] := statements
 
 (* A type supplied by the caller can restrict a pattern before idioms on its right
    are read. Keep a checked reading unless the restriction removes its auxiliary axioms. Automatic
    never turns the exponent of an unrestricted sum into a natural number. *)
-restrictedStatements::usage = "restrictedStatements[statements, type] makes the domains in an explicit function type available to the reading of the patterns."
+restrictedStatements::usage = "restrictedStatements[statements, type, reader] makes the domains in an explicit function type available to the pattern reader."
 
-restrictedStatements[statements_List, type_HoldComplete] := With[
-	{entries = Map[Function[statement, restrictedStatement[statement, type]], restrictedParameters[statements, type]]},
+restrictedStatements[statements_List, type_HoldComplete, reader_ : dischargedPattern] := With[
+	{entries = Map[Function[statement, restrictedStatement[statement, type, reader]], restrictedParameters[statements, type, reader]]},
 	If[entries =!= {} && TrueQ[Last[First[entries]]], {First[First[entries]]}, Map[First, entries]]
 ]
 
 (* Keep the first rule alone only where its distinct plain arguments match the whole
    requested domain in order, and neither side can reject a match by a condition. *)
-restrictedStatement::usage = "restrictedStatement[statement, type] gives the restricted statement and whether it covers the requested argument types."
+restrictedStatement::usage = "restrictedStatement[statement, type, reader] gives the restricted statement and whether it covers the requested argument types."
 
-restrictedStatement[statement : HoldComplete[SetDelayed[Verbatim[HoldPattern][left_], body_]], type_] := Replace[
+restrictedStatement[statement : HoldComplete[SetDelayed[Verbatim[HoldPattern][left_], body_]], type_, reader_ : dischargedPattern] := Replace[
 	leftCallAndConditions[HoldComplete[left]], {
 		{HoldComplete[head_Symbol[arguments__]], conditions_List} /; FreeQ[Attributes[head], Flat | Orderless] :> With[
 			{parts = heldParts[HoldComplete[arguments]]},
 			Replace[curriedParts[type, Length[parts]], {
 				{domains_List, HoldComplete[Except[_Rule]]} :> With[
-					{patterns = MapThread[restrictedPattern, {parts, domains}]},
+					{patterns = MapThread[reader, {parts, domains}]},
 					{
 						If[parts === patterns, statement, statementFromParts[HoldComplete[head], patterns, conditions, HoldComplete[body]]],
 						conditions === {} && FreeQ[HoldComplete[body], _Condition | HoldPattern[head]] &&
@@ -3795,7 +3800,16 @@ restrictedStatement[statement : HoldComplete[SetDelayed[Verbatim[HoldPattern][le
 		_ -> {statement, False}
 	}
 ]
-restrictedStatement[statement_, _] := {statement, False}
+restrictedStatement[statement_, _, _ : dischargedPattern] := {statement, False}
+
+(* A tighter natural lower bound can select the clause. It does
+   not discharge the condition when reading the body. *)
+lowerDomainQ::usage = "lowerDomainQ[bound, domain] tests whether a natural domain has a lower bound at least as large as bound."
+
+lowerDomainQ[bound_Integer, HoldComplete[Subtype[Function[{Typed[u_Symbol, NonNegativeIntegers | Naturals]},
+	(relation : Greater | GreaterEqual)[u_Symbol, k_Integer]]]]] :=
+	bound >= 0 && k + If[relation === Greater, 1, 0] >= bound
+lowerDomainQ[_, _] := False
 
 domainCoveredQ::usage = "domainCoveredQ[pattern, domain] tests whether an argument pattern accepts every value of a specified domain."
 
@@ -3804,7 +3818,7 @@ domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]]
 domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][List]]], HoldComplete[{_}]] := True
 domainCoveredQ[HoldComplete[Verbatim[Pattern][_Symbol, Verbatim[Blank][String]]], HoldComplete[Strings]] := True
 domainCoveredQ[HoldComplete[Verbatim[Condition][Verbatim[Pattern][name_Symbol, Verbatim[Blank][Integer]], GreaterEqual[name_Symbol, k_Integer]]],
-	HoldComplete[Subtype[Function[{Typed[u_Symbol, NonNegativeIntegers]}, GreaterEqual[u_Symbol, k_Integer]]]]] /; k >= 0 := True
+	domain : HoldComplete[_Subtype]] /; lowerDomainQ[k, domain] := True
 domainCoveredQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][Integer]], NonNegative]],
 	HoldComplete[NonNegativeIntegers]] := True
 domainCoveredQ[HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][_Symbol, Verbatim[Blank][] | Verbatim[Blank][Integer]], Positive]],
@@ -3982,8 +3996,11 @@ restrictedPattern[HoldComplete[Verbatim[Pattern][k_Symbol, Verbatim[Alternatives
 ]]], HoldComplete[NonNegativeIntegers]] :=
 	ReplaceAll[HoldComplete[PatternTest[patternOf[k, Blank[Integer]], NonNegative]], patternOf -> Pattern]
 
-restrictedPattern[pattern : HoldComplete[_Condition | _PatternTest], domain : HoldComplete[_Subtype]] :=
+dischargedPattern::usage = "dischargedPattern[pattern, domain] restricts a pattern, dropping an integer guard only when the domain has that same predicate."
+
+dischargedPattern[pattern : HoldComplete[_Condition | _PatternTest], domain : HoldComplete[_Subtype]] :=
 	With[{result = restrictedIntegerGuard[pattern, domain]}, result /; MatchQ[result, _HoldComplete]]
+dischargedPattern[pattern_, domain_] := restrictedPattern[pattern, domain]
 
 restrictedPattern[pattern : HoldComplete[Verbatim[PatternTest][Verbatim[Pattern][x_Symbol, Verbatim[Blank][]], _Symbol]],
 	domain : HoldComplete[Subtype[Function[{Typed[u_Symbol, Rationals]}, GreaterEqual[u_Symbol, 0]]]]] /; domainCoveredQ[pattern, domain] :=
@@ -4304,6 +4321,26 @@ integerHeadWidenedQ[HoldComplete[Function[{binders___}, _]], type_HoldComplete] 
 	}]
 integerHeadWidenedQ[_, _] := False
 
+(* A guarded body projects the argument by the name of its predicate
+   variable. Keep that name when restricting the same lower bound to
+   the smaller domain the caller supplied. *)
+narrowerBinder::usage = "narrowerBinder[binder, domain] restricts a lower bound on a natural argument to a tighter one in the stated type."
+
+narrowerBinder[HoldComplete[Typed[name_Symbol, Subtype[Function[{Typed[v_Symbol, NonNegativeIntegers]}, GreaterEqual[v_Symbol, k_Integer]]]]],
+	domain : HoldComplete[Subtype[Function[{Typed[u_Symbol, NonNegativeIntegers | Naturals]}, (relation : Greater | GreaterEqual)[u_Symbol, n_Integer]]]]] /;
+	lowerDomainQ[k, domain] := HoldComplete[Typed[name, Subtype[Function[{Typed[v, NonNegativeIntegers]}, relation[v, n]]]]]
+narrowerBinder[binder_, _] := binder
+
+narrowerValue::usage = "narrowerValue[value, type] gives a guarded function with the lower bounds from a more restrictive type."
+
+narrowerValue[value : HoldComplete[Function[{binders__}, body_]], type_HoldComplete] /; ! FreeQ[HoldComplete[binders], _Subtype] :=
+	Replace[curriedParts[type, Length[HoldComplete[binders]]], {
+		{domains_List, _} :> Replace[Join @@ MapThread[narrowerBinder, {heldParts[HoldComplete[binders]], domains}],
+			HoldComplete[parameters__] :> HoldComplete[Function[{parameters}, body]]],
+		_ -> value
+	}]
+narrowerValue[value_, _] := value
+
 (* the candidates of the values read: each value; where a type is given, the value without the types the heads of its
    patterns give its arguments (withoutHeadTypes), which the type decides instead; the value with its elements of a
    subtype passed as the binders (subtypeArgumentsPassed); and the value with its integers passed as their natural parts
@@ -4314,6 +4351,7 @@ integerHeadWidenedQ[_, _] := False
 valueCandidates[environment_, type_, values_List] := DeleteDuplicates[Catenate[Map[
 	Function[value, With[{passed = subtypeArgumentsPassed[environment, value]}, {
 		value,
+		narrowerValue[value, type],
 		If[type === None || integerHeadWidenedQ[value, type], Nothing, withoutHeadTypes[value]],
 		passed,
 		guardedArgumentsPassed[environment, value],
