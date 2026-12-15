@@ -458,6 +458,29 @@ VerificationTest[
 	TestID -> "Clear-removes-hypotheses-nothing-left-depends-on"
 ]
 
+(* "Clear" takes a hypothesis by its position among the goal's hypotheses as well, counted from the last for a negative
+   position, so that it reaches one a later hypothesis of the same name shadows, which the name gives not *)
+VerificationTest[
+	With[{shadowed = TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, m == m], prelude, {"Introduce"[n, n]}]},
+		With[{cleared = TypeTheoryTactic["Clear", 1][shadowed]},
+			{
+				Lookup[First[shadowed["CoreGoals"]]["Context"], "Name"],
+				Lookup[First[cleared["CoreGoals"]]["Context"], "Name"],
+				Head[Append[prelude, TypeTheoryTheorem[ClearedShadowed, TypeTheoryTactic["Reflexivity"][cleared]]]],
+				First[TypeTheoryTactic["Clear", n][shadowed]],
+				First[TypeTheoryTactic["Clear", -1][shadowed]],
+				Length[First[TypeTheoryTactic["Clear", -2][shadowed]["CoreGoals"]]["Context"]],
+				Map[Function[position, First[TypeTheoryTactic["Clear", position][shadowed]]], {3, -3, 0}]
+			}
+		]
+	],
+	{
+		{HoldComplete[n], HoldComplete[n]}, {HoldComplete[n]}, TypeTheoryEnvironment, "HypothesisInUse", "HypothesisInUse", 1,
+		{"UnknownHypothesis", "UnknownHypothesis", "UnknownHypothesis"}
+	},
+	TestID -> "Clear-takes-a-hypothesis-by-its-position-which-reaches-one-a-later-name-shadows"
+]
+
 (* a goal of "Refine" cleared keeps its id and case; a hypothesis the hole of another goal may use is not cleared from a
    goal whose type mentions that hole, as the premise mentions its witness *)
 VerificationTest[
