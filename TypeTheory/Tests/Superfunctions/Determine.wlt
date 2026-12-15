@@ -39,9 +39,9 @@ VerificationTest[
 
 VerificationTest[
 	With[{r = TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, n^2 <= 2^n], prelude]},
-		{r["Status"], r["Counterexample"], r["Method"], theoremAcceptedQ[prelude, r["Proof"]]}
+		{r["Status"], r["ComputationallyDecidable"], r["Counterexample"], r["Method"], theoremAcceptedQ[prelude, r["Proof"]]}
 	],
-	{"Refuted", <|"n" -> 3|>, "Counterexample", True},
+	{"Refuted", False, <|"n" -> 3|>, "Counterexample", True},
 	TestID -> "Determine-refutes-false-universal-conjecture-with-counterexample"
 ]
 
@@ -52,25 +52,48 @@ VerificationTest[
 			rInt = TypeTheoryDetermine[ForAll[{Typed[x, Integers], Typed[y, Integers]}, Implies[x <= y, x <= y + 1]], integers]
 		},
 		{
-			rInd["Status"], theoremAcceptedQ[prelude, rInd["Proof"]],
+			rInd["Status"], rInd["ComputationallyDecidable"], theoremAcceptedQ[prelude, rInd["Proof"]],
 			rInt["Status"], theoremAcceptedQ[integers, rInt["Proof"]]
 		}
 	],
-	{"Proved", True, "Proved", True},
+	{"Proved", False, True, "Proved", True},
 	TestID -> "Determine-proves-inductive-natural-and-integer-linear-theorems"
 ]
 
 VerificationTest[
 	With[{r = TypeTheoryDetermine[ForAll[{Typed[p, TypeUniverse[0]]}, Implies[Not[Not[p]], p]], constructive]},
 		{
-			r["Status"],
+			r["Status"], r["ComputationallyDecidable"],
 			r["Details"]["ClassicallyProvable"],
 			Length[r["Details"]["RequiredAxioms"]] > 0,
 			theoremAcceptedQ[prelude, r["Details"]["ClassicalProof"]]
 		}
 	],
-	{"Undetermined", True, True, True},
+	{"Undetermined", False, True, True, True},
 	TestID -> "Determine-reports-Undetermined-and-classical-axiom-gap-in-Constructive"
+]
+
+(* A proof of reflexivity at each type does not itself register a decision for the quantified
+   statement. Declare that instance and search for it at a different universe parameter. *)
+VerificationTest[
+	With[{
+		extended = TypeTheoryEnvironment[prelude, {
+			TypeTheoryDefinition["reflexiveDecision", Typed[
+				"decidableTrue"[Function[{Typed[a, TypeUniverse[u]], Typed[x, a]}, "equalityReflexivity"[x]]],
+				Decidable[ForAll[{Typed[a, TypeUniverse[u]], Typed[x, a]}, x == x]]
+			], "Instance" -> True]
+		}],
+		proposition = WolframInstitute`TypeTheory`PackageScope`resolveProposition[ForAll[{Typed[a, TypeUniverse[v]], Typed[x, a]}, x == x], prelude]
+	},
+		{
+			Length[proposition["UniverseParameters"]],
+			Map[Function[environment, WolframInstitute`TypeTheory`PackageScope`decidableInstanceQ[
+				environment, proposition["CoreStatement"], proposition["UniverseParameters"]
+			]], {prelude, extended}]
+		}
+	],
+	{1, {False, True}},
+	TestID -> "Determine-looks-for-an-instance-at-the-universe-parameters-of-the-statement"
 ]
 
 VerificationTest[

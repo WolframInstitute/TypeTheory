@@ -481,16 +481,16 @@ coreComplexity[localDefinition[_, type_, val_, body_]] := 1 + coreComplexity[typ
 coreComplexity[projection[_, _, inner_]] := 1 + coreComplexity[inner]
 coreComplexity[_] := 1
 
-(* Check whether Decidable[coreStatement] synthesizes in environment *)
+(* A decision needs an instance of Decidable for the whole statement. Accept a term returned by the
+   search in the empty context. A miss gives None, and an unevaluated call is no evidence either. *)
 decidableInstanceQ[environment_, coreStatement_, universeParameters_List] := If[
 	! constantDeclaredQ[environment, HoldComplete[Decidable]],
 	False,
 
 	TrueQ @ Quiet @ catchKernelFailure[
-		withElaborationState[{environment, <||>, <||>, universeParameters},
-			With[{decType = Construct[application, coreConstant[HoldComplete[Decidable]], coreStatement]},
-				! FailureQ[findInstance[decType]]
-			]
+		MatchQ[
+			findInstance[environment, <||>, makeApplication[coreConstant[HoldComplete[Decidable]], {coreStatement}], universeParameters],
+			_application | _constantReference | _lambdaAbstraction | _projection | _localDefinition
 		]
 	]
 ]

@@ -320,6 +320,8 @@ A function there that Wolfram defines at every integer, as [Binomial]() or [Eule
 
 Instance arguments, found among the instances of a class, and coercions, inserted where a term has another type than the one expected, are [Instances and Coercions](paclet:WolframInstitute/TypeTheory/tutorial/InstancesAndCoercions).
 
+[TypeTheoryDetermine]() uses the same instance search to ask whether a proposition has a [Decidable]() instance. It keeps the universe parameters of the statement in scope. Equality of natural numbers can be decided for each $n$, while a proof that $0+n=n$ for every $n$ can require induction.
+
 ## Sums, Failures and Associations
 
 The Wolfram Language writes a type of values of either kind as the pattern of either, `A | B`, and elaboration reads it as the sum [DisjointUnionType]()`[A, B]`. Where a sum is expected, a term of one side is injected, with `"left"` or `"right"` by its type, as a coercion is put in; a literal whose meaning depends on the type expected, a string or a symbol that names nothing, is a value of the first side that takes it:
@@ -1073,7 +1075,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Lists of numeric literals | a list is stored using the element type the compiler infers or the program specifies | an expected [Subtype]() of lists supplies the element type. Rational lists can include fractions. The kernel checks the proof of the condition by computation. |
 | Function types | `TypeSpecifier[{a, b} -> c]`, arguments as a list | `a -> b -> c`, curried, and dependent: `ForAll[{Typed[n, Naturals]}, Vector[A, n]]`, whose result depends on the argument; `Sequence[a, b] -> c` of a sequence, and `a... -> c` of any number of arguments |
 | Polymorphism | `ForAllType[a, {a} -> a]`, each use specialized to machine code | `ForAll[{TypedImplicit[a, TypeUniverse[u + 1]]}, a -> a]`, one term for every type, at every universe level |
-| Constraints | conditions of `ForAllType` on a type variable | classes and their instances, found by elaboration, under a binder too, as a decision at every number |
+| Constraints | conditions of `ForAllType` on a type variable | classes and their instances, found with the universe parameters in scope, under a binder too. A decision at each number and a decision for a universal statement are different instances |
 | Propositions and proofs | none | a proposition is a type, and a proof is a term of that type |
 | Inference | forward, from the types of the arguments and of the built-ins | unification of metavariables: implicit arguments, untyped binders, universe levels |
 | A type error | a failure of compilation, or a refused argument | a [Failure]() of elaboration; the kernel accepts nothing it has not checked |

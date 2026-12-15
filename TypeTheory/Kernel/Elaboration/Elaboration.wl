@@ -134,7 +134,7 @@ settleOverloads::usage = "settleOverloads[term] decides the overloaded names sti
 explicitTerm::usage = "explicitTerm[environment, HoldComplete[term], {HoldComplete[u], ...}] gives the core term of a term that gives every argument and every \
 universe level, or that is a core term already, unchecked, or None if the term is not that explicit."
 findInstance::usage = "findInstance[environment, context, type] gives the instance of the class type that elaboration finds in context and environment, \
-or None."
+or None. findInstance[environment, context, type, universeParameters] searches with the given universe parameters in scope."
 unfoldedApplication::usage = "unfoldedApplication[environment, context, HoldComplete[name], term] gives term, an application of the definition name, \
 unfolded once where it computes, with the recursive calls of a definition by recursion folded back into it, or None."
 aliasResolvedName::usage = "aliasResolvedName[environment, HoldComplete[name]] gives the held name of the constant name stands for: a symbol whose value is a declared constant of environment stands for that constant, as Naturals does for NonNegativeIntegers, also inside InductiveRecursor."
@@ -2289,7 +2289,7 @@ localInstance[class_, goal_] := Replace[
 ]
 
 (* an instance found outside elaboration, as by a tactic, with no metavariable left *)
-findInstance[environment_, context_, type_] := withElaborationState[{environment, context, <||>, {}},
+findInstance[environment_, context_, type_, universeParameters_List : {}] := withElaborationState[{environment, context, <||>, universeParameters},
 	Replace[synthesizedInstance[type, 0], found : Except[None] :> With[{instance = instantiateMetavariables[found]},
 		If[unsolvedMetavariables[instance] === {}, instance, None]
 	]]

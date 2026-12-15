@@ -19,6 +19,7 @@ Versions 0.93.0 and 0.94.0.
 ### Fixed
 
 - **A theorem declared from a failed proof reports the failure instead of crashing when printed (0.94.1).** A tactic applied to a `Failure` gives that `Failure`, so a theorem declared from it reports the first cause. Before, the tactic stayed unevaluated around the `Failure`, and printing the theorem's "ProofExpected" failure recursed without end, which W15 ended with a segmentation fault.
+- **`TypeTheoryDetermine` reports whether the whole statement has a decision procedure (0.94.1).** `"ComputationallyDecidable"` used to be `True` whenever the environment declared `Decidable`. It now requires an instance for the statement, with its universe parameters in scope. A proof by induction can have `False` in this field.
 - **Instance search gives up at once on a goal whose class arguments are all unknown (0.93.0).** A search for an instance such as a decision of a proposition not yet known tried every instance to the depth limit, and the axiom closure of some finished proofs ran for half an hour; such a goal now has no instance.
 
 ### Documentation
