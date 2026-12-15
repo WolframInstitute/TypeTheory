@@ -35,6 +35,8 @@ RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 | `"Constructor"` | applies the first constructor of the goal's inductive type that applies |
 | `"Assumption"` | solves the goal with a hypothesis of the same type |
 | `"Hole"`, `"Hole", annotation` | closes the goal with a [TypeTheoryHole](), a proof left to give, which the theorem declared with the proof keeps |
+| `"Refine", term, goals` | solves the goal with a core term whose holes are the goals listed, each with binders of its own, an id and a case, as a program translating a proof step by step gives them; the kernel checks the term at once, each hole standing for a proof of its goal |
+| `"Focus", id` | puts the open goal that `"Refine"` listed with the id first |
 | `"Rewrite", h` | replaces the first instance of the left side of the equation `h` in the goal, and every copy of it, by the right side, then closes a goal whose sides are the same |
 | `"Rewrite", h, "RightToLeft"` | replaces the right side by the left |
 | `"Rewrite", h, "At" -> k` | rewrites the hypothesis `k` instead of the goal; `"RightToLeft"` can come before `"At" -> k` |

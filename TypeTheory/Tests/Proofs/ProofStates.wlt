@@ -263,6 +263,199 @@ VerificationTest[
 	TestID -> "A-tactic-applied-to-a-failed-proof-gives-its-Failure-and-the-theorem-reports-the-first-cause"
 ]
 
+(* "Refine" solves a goal with a core term whose hole sits under the term's binders: the hole is the function of the goal's
+   binders, lifted out and applied to them, the goal has them as hypotheses, as CoreGoals reads them back, the tactic keeps
+   its origin, and the theorem is checked again when it is declared *)
+VerificationTest[
+	With[
+		{
+			lambdaAbstraction = WolframInstitute`TypeTheory`PackageScope`lambdaAbstraction,
+			application = WolframInstitute`TypeTheory`PackageScope`application,
+			boundVariable = WolframInstitute`TypeTheory`PackageScope`boundVariable,
+			metavariable = WolframInstitute`TypeTheory`PackageScope`metavariable,
+			dependentFunctionType = WolframInstitute`TypeTheory`PackageScope`dependentFunctionType
+		},
+		With[{introduced = TypeTheoryProof[ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Implies[Implies[p, q], Implies[p, q]]], prelude, {"Introduce"[p, q]}]},
+			Replace[First[introduced["CoreGoals"]]["Type"], dependentFunctionType[_, function_, dependentFunctionType[_, argument_, _, _], _] :> With[
+				{
+					term = lambdaAbstraction[HoldComplete["f"], function, lambdaAbstraction[HoldComplete["x"], argument,
+						application[boundVariable[1], application[application[metavariable[1], boundVariable[1]], boundVariable[0]]], "Explicit"], "Explicit"],
+					goals = {<|"Id" -> "g", "Context" -> {<|"Name" -> "f", "Type" -> function|>, <|"Name" -> "x", "Type" -> argument|>}, "Type" -> boundVariable[3]|>}
+				},
+				With[{refined = TypeTheoryTactic["Refine", term, goals, "Origin" -> "{\"kind\":\"refine\"}"][introduced]},
+					With[{proved = TypeTheoryTactic["Assumption"][refined]},
+						{
+							Lookup[First[refined["CoreGoals"]], {"Id", "Case", "Type"}],
+							Lookup[First[refined["CoreGoals"]]["Context"], "Name"],
+							MatchQ[Last[refined["Tactics"]], TypeTheoryTactic["Refine", _, _, "Origin" -> "{\"kind\":\"refine\"}"]],
+							proved["CoreGoals"],
+							Head[Append[prelude, TypeTheoryTheorem[RefinedUnderBinders, proved]]]
+						}
+					]
+				]
+			]]
+		]
+	],
+	{
+		{"g", None, WolframInstitute`TypeTheory`PackageScope`boundVariable[3]},
+		{HoldComplete[p], HoldComplete[q], HoldComplete["f"], HoldComplete["x"]},
+		True,
+		{},
+		TypeTheoryEnvironment
+	},
+	TestID -> "Refine-solves-a-goal-with-a-core-term-whose-hole-under-its-binders-is-a-goal-with-them-as-hypotheses"
+]
+
+(* a goal of "Refine" keeps a local definition among its binders: the hole is applied to the other binders alone, the
+   goal has the definition with its value, and the theorem declared takes it in as a local definition *)
+VerificationTest[
+	With[
+		{
+			lambdaAbstraction = WolframInstitute`TypeTheory`PackageScope`lambdaAbstraction,
+			localDefinition = WolframInstitute`TypeTheory`PackageScope`localDefinition,
+			application = WolframInstitute`TypeTheory`PackageScope`application,
+			boundVariable = WolframInstitute`TypeTheory`PackageScope`boundVariable,
+			metavariable = WolframInstitute`TypeTheory`PackageScope`metavariable,
+			dependentFunctionType = WolframInstitute`TypeTheory`PackageScope`dependentFunctionType
+		},
+		With[{introduced = TypeTheoryProof[ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Implies[Implies[p, q], Implies[p, q]]], prelude, {"Introduce"[p, q]}]},
+			Replace[First[introduced["CoreGoals"]]["Type"], dependentFunctionType[_, function_, dependentFunctionType[_, argument_, _, _], _] :> With[
+				{
+					term = lambdaAbstraction[HoldComplete["f"], function, lambdaAbstraction[HoldComplete["x"], argument,
+						localDefinition[HoldComplete["y"], boundVariable[3], boundVariable[0],
+							application[boundVariable[2], application[application[metavariable[1], boundVariable[2]], boundVariable[1]]]], "Explicit"], "Explicit"],
+					goals = {<|
+						"Id" -> "g",
+						"Context" -> {<|"Name" -> "f", "Type" -> function|>, <|"Name" -> "x", "Type" -> argument|>, <|"Name" -> "y", "Type" -> boundVariable[3], "Value" -> boundVariable[0]|>},
+						"Type" -> boundVariable[4]
+					|>}
+				},
+				With[{refined = TypeTheoryTactic["Refine", term, goals][introduced]},
+					With[{proved = TypeTheoryTactic["Exact", "y"][refined]},
+						{
+							Lookup[Last[First[refined["CoreGoals"]]["Context"]], {"Name", "Type", "Value"}],
+							proved["CoreGoals"],
+							Head[Append[prelude, TypeTheoryTheorem[RefinedWithDefinition, proved]]]
+						}
+					]
+				]
+			]]
+		]
+	],
+	{
+		{HoldComplete["y"], WolframInstitute`TypeTheory`PackageScope`boundVariable[3], WolframInstitute`TypeTheory`PackageScope`boundVariable[0]},
+		{},
+		TypeTheoryEnvironment
+	},
+	TestID -> "A-goal-of-Refine-keeps-a-local-definition-among-its-binders"
+]
+
+(* a goal's type may mention another goal's hole, as a premise mentions its witness, listed before it or after it;
+   "Focus" takes a goal by its id; solving the premise solves the witness by unification, and a witness given first
+   leaves the premise about it *)
+VerificationTest[
+	With[
+		{
+			application = WolframInstitute`TypeTheory`PackageScope`application,
+			constantReference = WolframInstitute`TypeTheory`PackageScope`constantReference,
+			metavariable = WolframInstitute`TypeTheory`PackageScope`metavariable
+		},
+		With[{introduced = TypeTheoryProof[ForAll[{Typed[P, TypeSpecifier[{NonNegativeIntegers} -> TypeUniverse[0]]], Typed[h, P[0]]}, Exists[{Typed[x, NonNegativeIntegers]}, P[x]]], prelude, {"Introduce"[P, h]}]},
+			Replace[First[introduced["CoreGoals"]]["Type"], application[application[constantReference[HoldComplete[Exists], levels_], domain_], predicate_] :> With[
+				{
+					term = application[application[application[application[constantReference[HoldComplete["existsIntroduction"], levels], domain], predicate], metavariable[1]], metavariable[2]],
+					goals = {<|"Id" -> "witness", "Type" -> domain|>, <|"Id" -> "premise", "Type" -> application[predicate, metavariable[1]], "Case" -> "intro"|>}
+				},
+				With[
+					{
+						refined = TypeTheoryTactic["Refine", term, goals][introduced],
+						premiseFirst = TypeTheoryTactic[
+							"Refine",
+							application[application[application[application[constantReference[HoldComplete["existsIntroduction"], levels], domain], predicate], metavariable[2]], metavariable[1]],
+							{<|"Id" -> "premise", "Type" -> application[predicate, metavariable[2]]|>, <|"Id" -> "witness", "Type" -> domain|>}
+						][introduced]
+					},
+					With[
+						{
+							focused = TypeTheoryTactic["Focus", "premise"][refined],
+							witnessGiven = TypeTheoryTactic["Exact", 0][TypeTheoryTactic["Focus", "witness"][premiseFirst]]
+						},
+						With[{proved = TypeTheoryTactic["Exact", h][focused], provedAgain = TypeTheoryTactic["Exact", h][witnessGiven]},
+							{
+								Lookup[refined["CoreGoals"], "Id"],
+								Last[refined["CoreGoals"]]["Type"] === application[predicate, metavariable["witness"]],
+								Last[refined["CoreGoals"]]["Case"],
+								Lookup[focused["CoreGoals"], "Id"],
+								First[TypeTheoryTactic["Focus", "nothing"][refined]],
+								proved["CoreGoals"],
+								Head[Append[prelude, TypeTheoryTheorem[RefinedWitness, proved]]],
+								First[premiseFirst["CoreGoals"]]["Type"] === application[predicate, metavariable["witness"]],
+								Lookup[witnessGiven["CoreGoals"], "Id"],
+								provedAgain["CoreGoals"],
+								Head[Append[prelude, TypeTheoryTheorem[RefinedWitnessFirst, provedAgain]]]
+							}
+						]
+					]
+				]
+			]]
+		]
+	],
+	{{"witness", "premise"}, True, HoldComplete["intro"], {"premise", "witness"}, "GoalUnknown", {}, TypeTheoryEnvironment, True, {"premise"}, {}, TypeTheoryEnvironment},
+	TestID -> "A-goal-of-Refine-may-mention-another-goals-hole-and-Focus-takes-a-goal-by-its-id"
+]
+
+(* a closed core term, with no goals listed, solves the goal as "Exact" does *)
+VerificationTest[
+	With[
+		{
+			lambdaAbstraction = WolframInstitute`TypeTheory`PackageScope`lambdaAbstraction,
+			boundVariable = WolframInstitute`TypeTheory`PackageScope`boundVariable
+		},
+		With[{introduced = TypeTheoryProof[ForAll[{Typed[p, TypeUniverse[0]]}, Implies[p, p]], prelude, {"Introduce"[p]}]},
+			With[{proved = TypeTheoryTactic["Refine", lambdaAbstraction[HoldComplete["x"], boundVariable[0], boundVariable[0], "Explicit"], {}][introduced]},
+				{proved["CoreGoals"], Head[Append[prelude, TypeTheoryTheorem[RefinedClosed, proved]]]}
+			]
+		]
+	],
+	{{}, TypeTheoryEnvironment},
+	TestID -> "A-closed-core-term-with-no-goals-listed-solves-the-goal"
+]
+
+(* "Refine" refuses at once a hole of the wrong type, a hole that names no goal, a variable beyond the hypotheses, goals
+   whose types mention one another in a cycle, an id an open goal has, and arguments that would evaluate, which it never
+   evaluates *)
+VerificationTest[
+	With[
+		{
+			lambdaAbstraction = WolframInstitute`TypeTheory`PackageScope`lambdaAbstraction,
+			application = WolframInstitute`TypeTheory`PackageScope`application,
+			boundVariable = WolframInstitute`TypeTheory`PackageScope`boundVariable,
+			metavariable = WolframInstitute`TypeTheory`PackageScope`metavariable,
+			dependentFunctionType = WolframInstitute`TypeTheory`PackageScope`dependentFunctionType
+		},
+		With[{introduced = TypeTheoryProof[ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Implies[Implies[p, q], Implies[p, q]]], prelude, {"Introduce"[p, q]}]},
+			Replace[First[introduced["CoreGoals"]]["Type"], dependentFunctionType[_, function_, dependentFunctionType[_, argument_, _, _], _] :> With[
+				{
+					term = lambdaAbstraction[HoldComplete["f"], function, lambdaAbstraction[HoldComplete["x"], argument,
+						application[boundVariable[1], application[application[metavariable[1], boundVariable[1]], boundVariable[0]]], "Explicit"], "Explicit"],
+					binders = {<|"Name" -> "f", "Type" -> function|>, <|"Name" -> "x", "Type" -> argument|>}
+				},
+				{
+					FailureQ[TypeTheoryTactic["Refine", term, {<|"Context" -> binders, "Type" -> boundVariable[2]|>}][introduced]],
+					First[TypeTheoryTactic["Refine", application[metavariable[2], boundVariable[0]], {<|"Type" -> boundVariable[0]|>}][introduced]],
+					First[TypeTheoryTactic["Refine", boundVariable[7], {}][introduced]],
+					First[TypeTheoryTactic["Refine", metavariable[1], {<|"Type" -> metavariable[2]|>, <|"Type" -> metavariable[1]|>}][introduced]],
+					First[TypeTheoryTactic["Refine", metavariable[1], {<|"Id" -> "a", "Type" -> boundVariable[0]|>, <|"Id" -> "a", "Type" -> boundVariable[0]|>}][introduced]],
+					First[TypeTheoryTactic["Refine", $refinementEvaluated = True, {}][introduced]],
+					ValueQ[$refinementEvaluated]
+				}
+			]]
+		]
+	],
+	{True, "RefinementHole", "RefinementUnbound", "RefinementCyclic", "RefinementInvalid", "RefinementInvalid", False},
+	TestID -> "Refine-refuses-a-wrong-hole-type-an-unknown-hole-an-unbound-variable-a-cycle-a-repeated-id-and-arguments-that-evaluate"
+]
+
 (* a term in place of a tactic proves the goal as "Exact" does: a theorem applied, a hypothesis, a hypothesis applied, a
    constant alone; a name that is neither a tactic, nor a constant, nor a hypothesis is an unknown tactic *)
 VerificationTest[

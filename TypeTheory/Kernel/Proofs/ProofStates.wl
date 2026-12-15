@@ -42,6 +42,9 @@ The tactics:
 	"Constructor"           applies the first constructor of the goal's inductive type that applies
 	"Assumption"            solves the goal with a hypothesis of the same type
 	"Hole", annotation      closes the goal with a hole, a proof left to give, which the theorem declares (Holes.wl)
+	"Refine", term, goals   solves the goal with a core term whose holes are the goals listed, each with binders of its
+	                        own, an id and a case, as a program translating a proof step by step gives them (refineGoal)
+	"Focus", id             puts the open goal listed with the id first
 	"Rewrite", h            replaces the first instance in the goal of the left side of the equation h, and every
 	                        copy of it, by the right side; "Rewrite", h, "RightToLeft" replaces the right side;
 	                        with "At" -> k last, it rewrites the hypothesis k instead
@@ -168,6 +171,8 @@ Its arguments are held, and TypeTheoryTactic[name[arguments...]] is TypeTheoryTa
 TypeTheoryTactic[\"Introduce\", x, ...] introduces the variables or hypotheses of a universal statement or implication.\n\
 TypeTheoryTactic[\"Exact\", term] solves the goal with term.\n\
 TypeTheoryTactic[\"Apply\", term] solves the goal with term applied to new goals.\n\
+TypeTheoryTactic[\"Refine\", term, goals] solves the goal with a core term whose holes metavariable[k] are the goals listed, each <|\"Type\" -> type, \"Context\" -> binders, \"Id\" -> id, \"Case\" -> case|>, as a program translating a proof gives them.\n\
+TypeTheoryTactic[\"Focus\", id] puts the open goal listed with the id first.\n\
 TypeTheoryTactic[\"Reflexivity\"] solves an equation whose sides are equal by computation.\n\
 TypeTheoryTactic[\"Induction\", x] splits on the variable x of an inductive type, one goal per constructor.\n\
 TypeTheoryTactic[\"Cases\", x] splits on x without induction hypotheses.\n\
@@ -367,20 +372,68 @@ TypeTheoryProof[data_Association]["Statement"] := coreToTypeTheoryTerm[data["Env
 (* the term built so far: each open goal is a hole in it, numbered as the goals are listed, ?1 the first; the ids the
    proof keeps count across a session and say nothing to a reader. A hole carries its goal, the hypotheses and what is
    left to prove, which it shows on mouseover as every other piece of a term shows its type *)
-TypeTheoryProof[data_Association]["Term"] := holesWithGoals[data, coreToTypeTheoryTerm[data["Environment"], <||>, numberedGoals[data, instantiateProofTerm[data, metavariable[data["Root"]]]]]]
+TypeTheoryProof[data_Association]["Term"] := holesWithGoals[
+	data,
+	coreToTypeTheoryTerm[data["Environment"], <||>, numberedGoals[data, Block[{$delayedHolesShown = True}, instantiateProofTerm[data, metavariable[data["Root"]]]]]]
+]
 
 holesWithGoals[data_, term_] := ReplaceAll[term, MapIndexed[Function[{goal, position}, holeRule["?" <> ToString[First[position]], goalTerm[data, goal]]], data["Goals"]]]
 
 holeRule[name_String, TypeTheoryTerm[goal_, ___]] := HoldPattern[Placeholder[name]] :> Placeholder[name, goal]
 holeRule[name_String, _] := HoldPattern[Placeholder[name]] :> Placeholder[name]
 TypeTheoryProof[data_Association]["Environment"] := data["Environment"]
+(* the open goals as data, first goal first, in the form Refine takes: each goal's hypotheses in order, a hypothesis's type
+   and value referring to those before it, and its type to all of them, as variables bound outside them, the last nearest;
+   an open goal in them is metavariable[id] by the id a step listed it with, or else by its place among the open goals,
+   and the hole of a goal with binders of its own the same, applied to their values *)
+TypeTheoryProof[data_Association]["CoreGoals"] := With[{rules = goalReferenceRules[data]},
+	Map[Function[goal, ReplaceAll[coreGoal[data, goal], rules]], data["Goals"]]
+]
 (* the tactics applied to the proof, in order, each as it was given: TypeTheoryProof[statement, proof["Tactics"]] proves
    the statement again. A tactic that ran inside another, as the portfolio Automatic runs its own, is not one of them *)
 TypeTheoryProof[data_Association]["Tactics"] := Lookup[data, "Tactics", {}]
 TypeTheoryProof[data_Association]["ProofTree"] := TypeTheoryProofTree[TypeTheoryProof[data]]
 
 (* the properties of a proof, which proof[property] and Information[proof, property] give alike *)
-$proofProperties = {"Statement", "Goals", "Term", "Tactics", "Environment", "ProofTree"}
+$proofProperties = {"Statement", "Goals", "CoreGoals", "Term", "Tactics", "Environment", "ProofTree"}
+
+coreGoal[data_, goal_] := With[{current = currentGoal[data, goal], entry = data["Metavariables"][goal]},
+	{ids = Keys[current["Context"]]},
+	<|
+		"Id" -> Lookup[entry, "Label", None],
+		"Case" -> entry["Case"],
+		"Context" -> MapThread[
+			Function[{id, earlier}, coreHypothesis[data, current["Context"][id], earlier]],
+			{ids, Most[FoldList[Append, {}, ids]]}
+		],
+		"Type" -> abstractFreeVariables[current["Type"], ids]
+	|>
+]
+
+coreHypothesis[data_, hypothesis_Association, earlier_List] := Join[
+	<|"Name" -> hypothesis["Name"], "Type" -> abstractFreeVariables[hypothesis["Type"], earlier]|>,
+	If[ KeyExistsQ[hypothesis, "Value"],
+		<|"Value" -> abstractFreeVariables[instantiateProofTerm[data, hypothesis["Value"]], earlier]|>,
+		<|"Binder" -> hypothesis["Binder"]|>
+	]
+]
+
+(* each open goal, and the hole lifted out of the binders of one, by the goal's id, or else by its place *)
+goalReferenceRules[data_] := With[
+	{
+		names = AssociationThread[
+			data["Goals"],
+			MapIndexed[Function[{goal, position}, Replace[Lookup[data["Metavariables"][goal], "Label", None], None -> First[position]]], data["Goals"]]
+		]
+	},
+	Join[
+		KeyValueMap[Function[{goal, name}, metavariable[goal] -> metavariable[name]], names],
+		KeyValueMap[
+			Function[{hole, entry}, metavariable[hole] -> metavariable[names[entry["Goal"]]]],
+			Select[Lookup[data, "DelayedHoles", <||>], Function[entry, KeyExistsQ[names, entry["Goal"]]]]
+		]
+	]
+]
 TypeTheoryProof[_Association]["Properties"] := $proofProperties
 TypeTheoryProof /: Information[proof : TypeTheoryProof[_Association], property_String] /; MemberQ[Append[$proofProperties, "Properties"], property] := proof[property]
 
@@ -405,12 +458,27 @@ completedProofTerm[TypeTheoryProof[data_Association]] := If[ data["Goals"] =!= {
 
 instantiateProofTerm[data_, term_] := resolvePendingAbstractions @ ReplaceRepeated[
 	term,
-	metavariable[id_] /; KeyExistsQ[data["Assignments"], id] :> With[{assigned = data["Assignments"][id]}, assigned /; True]
+	metavariable[id_] /; KeyExistsQ[data["Assignments"], id] && delayedHoleFilledQ[data, id] :> With[{assigned = data["Assignments"][id]}, assigned /; True]
+]
+
+(* A hole Refine lifted out of binders is the function of its goal's proof, taken in only once that proof is whole: the
+   function of an open goal, applied, would reduce to the goal without the values in place of its variables. The term a
+   proof shows takes it in at once ($delayedHolesShown). *)
+delayedHoleFilledQ[data_, id_] := Or[
+	! KeyExistsQ[Lookup[data, "DelayedHoles", <||>], id],
+	TrueQ[$delayedHolesShown],
+	FreeQ[instantiateProofTerm[data, data["Assignments"][id]], _metavariable]
 ]
 
 resolvePendingAbstractions[term_] := ReplaceRepeated[
 	term,
-	pendingAbstraction[context_, ids_, body_] /; FreeQ[body, _pendingAbstraction] :> With[{function = makeLambda[context, ids, body]}, function /; True]
+	pendingAbstraction[context_, ids_, body_] /; FreeQ[body, _pendingAbstraction] :> With[{function = pendingFunction[context, ids, body]}, function /; True]
+]
+
+(* the function of the variables ids, a variable with a value bound by a local definition, as Refine's goals keep it *)
+pendingFunction[context_, ids_, body_] := If[ NoneTrue[ids, Function[id, KeyExistsQ[context[id], "Value"]]],
+	makeLambda[context, ids, body],
+	bindersWithDefinitions[lambdaAbstraction, context, ids, body]
 ]
 
 (* a goal with the solutions found so far filled into its hypotheses and type *)
@@ -561,7 +629,20 @@ runTactic["Rewrite", Hold[term_, direction : "LeftToRight" | "RightToLeft"], dat
 runTactic["Rewrite", Hold[term_, "At" -> (hypothesis : _Symbol | _String)], data_, goal_] := rewrite[data, goal, HoldComplete[term], "LeftToRight", HoldComplete[hypothesis]]
 runTactic["Rewrite", Hold[term_, direction : "LeftToRight" | "RightToLeft", "At" -> (hypothesis : _Symbol | _String)], data_, goal_] :=
 	rewrite[data, goal, HoldComplete[term], direction, HoldComplete[hypothesis]]
+(* a core term with holes and the goals they leave, as a program translating a proof step by step gives them (refineGoal);
+   the origin, text the program keeps for its reader, is recorded with the tactic and read by nothing here *)
+runTactic["Refine", Hold[term_, goals_, Repeated["Origin" -> _String, {0, 1}]], data_, goal_] /; inertRefinementQ[term, goals] :=
+	With[{core = term, specifications = goals}, refinementArguments[data, goal, core, specifications]]
+runTactic["Refine", Hold[___], data_, goal_] :=
+	tacticFailure["RefinementInvalid", "The refinement of the goal `1` is not a core term and a list of goals, with \"Origin\" -> text last.", data, goal]
+runTactic["Focus", Hold[label_String], data_, goal_] := focusGoal[data, goal, label]
 runTactic[name_, _, _, _] := kernelFailure["UnknownTactic", "`1` is not a tactic, or is not given the arguments it takes.", {name}]
+
+refinementArguments[data_, goal_, term_, specifications_] := If[
+	ListQ[specifications] && AllTrue[specifications, refinementSpecificationQ] && refinementLabelsQ[data, specifications],
+	refineGoal[data, goal, term, specifications],
+	tacticFailure["RefinementInvalid", "The goals of the refinement of the goal `1` are not a list of goals, each with its type, binders, case and an id no other open goal has.", data, goal]
+]
 
 
 tacticFailure[tag_String, template_String, data_, goal_, parameters_List : {}] :=
@@ -644,6 +725,200 @@ applyUntilUnified[data_, goal_, term_, type_, target_] := If[ attemptOrRestore[u
 		],
 		_ :> tacticFailure["ApplyFailed", "The conclusion of the term does not match the goal `1`.", data, goal]
 	}]
+]
+
+
+(* "Refine", term, goals: the goal solved by a core term with holes, its new goals listed with it, as a program gives them
+   that translates a proof from another system step by step. The term refers to the goal's hypotheses as variables bound
+   outside it, the last hypothesis nearest, and to the k-th goal listed as metavariable[k], applied to the values of that
+   goal's own binders, which are not local definitions: a hole under the term's binders is a function of them, lifted out,
+   and one hole may occur several times. metavariable[id] is the open goal another step listed with the id, where its
+   hypotheses are this goal's. A goal is <|"Type" -> type, "Context" -> {binder, ...}, "Id" -> id, "Case" -> case|>: its
+   binders follow the goal's hypotheses, each <|"Name" -> name, "Type" -> type|>, with "Binder" -> kind or with "Value" ->
+   value, a local definition, each referring to those before it; its type is under all of them, and may mention the other
+   goals' holes, as a premise mentions a witness, but not in a cycle. A goal of no binders of its own is its hole; one with
+   binders is a goal in the context they extend, and its hole is the function of its proof, which other terms take in only
+   once that proof is whole (delayedHoleFilledQ). The partial term is checked when the tactic runs, every hole standing
+   for a term of its type, and the whole proof again when it is declared. *)
+refineGoal[data_, goal_, term_, specifications_List] := With[
+	{
+		current = currentGoal[data, goal],
+		environment = data["Environment"],
+		goalTypes = openGoalTypes[data],
+		holes = Table[freshMetavariableId[], Length[specifications]]
+	},
+	{hypotheses = Keys[current["Context"]], holeRules = refinementHoleRules[data, goal, holes, current["Context"]]},
+	{
+		built = MapThread[
+			Function[{hole, specification}, refinementGoal[data, goal, current["Context"], hypotheses, holeRules, hole, specification]],
+			{holes, specifications}
+		]
+	},
+	(* each value of a built goal taken by Map, as Lookup over a list of none gives its default and not a list *)
+	{solution = refinementCore[data, goal, term, holeRules, freeVariable /@ hypotheses], holeTypes = AssociationThread[holes, Map[Function[entry, entry["HoleType"]], built]]},
+	If[ ! acyclicDependenciesQ[Map[Function[type, Intersection[Cases[type, metavariable[id_] :> id, {0, Infinity}], holes]], holeTypes]],
+		tacticFailure["RefinementCyclic", "The types of the goals of the refinement of the goal `1` mention one another in a cycle.", data, goal]
+	];
+	Block[{$metavariableTypes = Join[goalTypes, holeTypes], $metavariableAssignments = <||>},
+		withKernelCaches[
+			Scan[Function[type, sortLevel[environment, current["Context"], type]], Values[holeTypes]];
+			checkHasType[environment, current["Context"], solution, current["Type"]]
+		]
+	];
+	With[{solved = solveGoal[data, goal, solution, Map[Function[entry, entry["Goal"]], built]], lifted = Select[built, Function[entry, entry["Lifted"] =!= None]]},
+		Join[solved, <|
+			"Assignments" -> Join[solved["Assignments"], Association[Map[Function[entry, entry["Lifted"]], lifted]]],
+			"DelayedHoles" -> Join[
+				Lookup[data, "DelayedHoles", <||>],
+				Association[Map[Function[entry, First[entry["Lifted"]] -> <|"Type" -> entry["HoleType"], "Goal" -> First[entry["Goal"]]|>], lifted]]
+			]
+		|>]
+	]
+]
+
+(* metavariable[k] the k-th hole, and metavariable[id] the open goal listed with the id, other than this one, whose
+   hypotheses are all this goal's *)
+refinementHoleRules[data_, goal_, holes_List, context_Association] := Join[
+	MapIndexed[Function[{hole, position}, metavariable[First[position]] -> metavariable[hole]], holes],
+	Map[
+		Function[open, metavariable[data["Metavariables"][open]["Label"]] -> metavariable[open]],
+		Select[
+			DeleteCases[data["Goals"], goal],
+			Function[open, And[
+				StringQ[Lookup[data["Metavariables"][open], "Label", None]],
+				SubsetQ[Keys[context], Keys[data["Metavariables"][open]["Context"]]]
+			]]
+		]
+	]
+]
+
+(* a core term of Refine in the goal's context: its holes renamed, and the variables bound outside it those of scope, the
+   last nearest. A hole that names no goal of the refinement, or a variable beyond scope, is refused. *)
+refinementCore[data_, goal_, term_, holeRules_List, scope_List] := Which[
+	! FreeQ[term, metavariable[hole_] /; ! MemberQ[Keys[holeRules], metavariable[hole]]],
+		tacticFailure[
+			"RefinementHole",
+			"The refinement of the goal `1` has the hole `2`, which names neither a goal it lists nor an open goal with these hypotheses.",
+			data,
+			goal,
+			{FirstCase[term, metavariable[hole_] /; ! MemberQ[Keys[holeRules], metavariable[hole]], None, {0, Infinity}]}
+		],
+	looseBoundRange[term] > Length[scope],
+		tacticFailure["RefinementUnbound", "The refinement of the goal `1` refers to a variable bound outside it that is neither a hypothesis nor a binder of its goal.", data, goal],
+	True,
+		instantiateBoundVariables[ReplaceAll[term, holeRules], scope]
+]
+
+(* a goal of the refinement: its binders in a context extending the goal's, its type in that context, and its hole *)
+refinementGoal[data_, goal_, context_, hypotheses_, holeRules_, hole_, specification_Association] := With[
+	{binders = Lookup[specification, "Context", {}]},
+	{ids = Table[freshFreeVariable[], Length[binders]]},
+	{
+		extended = Fold[
+			Function[{accumulated, binder}, refinementBinder[data, goal, accumulated, hypotheses, holeRules, binder]],
+			context,
+			MapThread[List, {ids, binders, Most[FoldList[Append, {}, ids]]}]
+		]
+	},
+	{type = refinementCore[data, goal, specification["Type"], holeRules, freeVariable /@ Join[hypotheses, ids]]},
+	{
+		entry = <|
+			"Context" -> extended,
+			"Type" -> type,
+			"Case" -> Replace[Lookup[specification, "Case", None], name_String :> HoldComplete[name]],
+			"Label" -> Lookup[specification, "Id", None]
+		|>
+	},
+	If[ ids === {},
+		<|"Goal" -> (hole -> entry), "HoleType" -> type, "Lifted" -> None|>,
+		With[{inner = freshMetavariableId[]},
+			<|
+				"Goal" -> (inner -> entry),
+				"HoleType" -> bindersWithDefinitions[dependentFunctionType, extended, ids, type],
+				"Lifted" -> (hole -> pendingAbstraction[extended, ids, metavariable[inner]])
+			|>
+		]
+	]
+]
+
+refinementBinder[data_, goal_, context_, hypotheses_, holeRules_, {id_, binder_Association, earlier_List}] := With[
+	{scope = freeVariable /@ Join[hypotheses, earlier], name = Replace[binder["Name"], name_String :> HoldComplete[name]]},
+	If[ KeyExistsQ[binder, "Value"],
+		extendLocalDefinition[context, id, name, refinementCore[data, goal, binder["Type"], holeRules, scope], refinementCore[data, goal, binder["Value"], holeRules, scope]],
+		extendContext[context, id, name, refinementCore[data, goal, binder["Type"], holeRules, scope], Lookup[binder, "Binder", "Explicit"]]
+	]
+]
+
+(* the holes whose types mention no hole left, taken away until none is left, or a cycle is *)
+acyclicDependenciesQ[dependencies_Association] := FixedPoint[
+	Function[remaining, Select[remaining, Function[mentioned, IntersectingQ[mentioned, Keys[remaining]]]]],
+	dependencies
+] === <||>
+
+(* Refine's arguments are values: every symbol in them, outside the held names, is a head of a core term or of the lists,
+   rules and associations around it, none of which evaluates to anything but itself. They are checked so before they are
+   used, so a term from elsewhere cannot run as they are read. *)
+SetAttributes[inertRefinementQ, HoldAllComplete]
+inertRefinementQ[arguments___] := SubsetQ[
+	$refinementSymbols,
+	DeleteDuplicates @ Cases[ReplaceAll[Hold[arguments], HoldPattern[HoldComplete[_]] :> Null], symbol_Symbol :> HoldComplete[symbol], {0, Infinity}, Heads -> True]
+]
+
+$refinementSymbols = HoldComplete /@ Unevaluated[{
+	Hold, List, Rule, Association, Null, None, boundVariable, metavariable, universeSort, constantReference, application,
+	lambdaAbstraction, dependentFunctionType, localDefinition, naturalLiteral, projection, levelParameter, levelSuccessor,
+	levelMaximum, levelImpredicativeMaximum
+}]
+
+$binderKinds = "Explicit" | "Implicit" | "StrictImplicit" | "InstanceImplicit"
+
+refinementSpecificationQ[specification_Association] := And[
+	KeyExistsQ[specification, "Type"],
+	SubsetQ[{"Type", "Context", "Id", "Case"}, Keys[specification]],
+	MatchQ[Lookup[specification, "Context", {}], {___Association}],
+	AllTrue[Lookup[specification, "Context", {}], refinementBinderQ],
+	MatchQ[Lookup[specification, "Id", None], None | _String],
+	MatchQ[Lookup[specification, "Case", None], None | _String | HoldComplete[_]]
+]
+refinementSpecificationQ[_] := False
+
+refinementBinderQ[binder_Association] := And[
+	KeyExistsQ[binder, "Name"] && KeyExistsQ[binder, "Type"],
+	SubsetQ[{"Name", "Type", "Value", "Binder"}, Keys[binder]],
+	MatchQ[binder["Name"], _String | HoldComplete[_]],
+	! (KeyExistsQ[binder, "Value"] && KeyExistsQ[binder, "Binder"]),
+	MatchQ[Lookup[binder, "Binder", "Explicit"], $binderKinds | {$binderKinds, 0 | 1}]
+]
+
+(* the ids of the goals listed are distinct, and none is an open goal's *)
+refinementLabelsQ[data_, specifications_List] := With[
+	{
+		labels = DeleteCases[Map[Function[specification, Lookup[specification, "Id", None]], specifications], None],
+		open = DeleteCases[Map[Function[open, Lookup[data["Metavariables"][open], "Label", None]], data["Goals"]], None]
+	},
+	DuplicateFreeQ[labels] && ! IntersectingQ[labels, open]
+]
+
+(* the binders of the variables ids of context around body, as makeLambda and makeDependentFunctionType make them, a
+   variable with a value bound by a local definition, as Refine's goals keep it *)
+bindersWithDefinitions[head_, context_Association, ids_List, body_] := Fold[
+	Function[{accumulated, pair}, With[{entry = context[First[pair]], earlier = Last[pair]},
+		If[ KeyExistsQ[entry, "Value"],
+			localDefinition[entry["Name"], abstractFreeVariables[entry["Type"], earlier], abstractFreeVariables[entry["Value"], earlier], accumulated],
+			Construct[head, entry["Name"], abstractFreeVariables[entry["Type"], earlier], accumulated, entry["Binder"]]
+		]
+	]],
+	abstractFreeVariables[body, ids],
+	Reverse[MapThread[List, {ids, Most[FoldList[Append, {}, ids]]}]]
+]
+
+(* "Focus", id: the open goal listed with the id goes first *)
+focusGoal[data_, goal_, label_String] := Replace[
+	Select[data["Goals"], Function[open, Lookup[data["Metavariables"][open], "Label", None] === label]],
+	{
+		{open_} :> Join[data, <|"Goals" -> Prepend[DeleteCases[data["Goals"], open], open]|>],
+		_ :> tacticFailure["GoalUnknown", "No open goal of the proof has the id `2`; the first goal is `1`.", data, goal, {label}]
+	}
 ]
 
 
