@@ -3894,6 +3894,34 @@ VerificationTest[
 	TestID -> "Counting-and-selecting-retain-their-heads-at-unknown-bounds-or-with-untyped-arguments"
 ]
 
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{count, countWithTest, namedTest, visits = 0, base = TypeTheoryEnvironment["NumberTheory"]},
+			count[values_List] := Count[Range[Length[values]], _?(EvenQ[#] &)];
+			countWithTest[values_List] := Count[Range[Length[values]], _?((visits++; EvenQ[#]) &)];
+			namedTest := (visits++; EvenQ);
+			MatchQ[TypeTheoryFormalize[count, base], {___, TypeTheoryAxiom[count, _, __,
+				"Annotation" -> KeyValuePattern[{
+					"NotRead" -> "Form", "Message" -> _String?(StringContainsQ[#, "pattern test using EvenQ"] &)
+				}]
+			]}] &&
+			MatchQ[TypeTheoryFormalize[countWithTest, base], {___, TypeTheoryAxiom[countWithTest, _, __,
+				"Annotation" -> KeyValuePattern[{
+					"NotRead" -> "Form", "Message" -> _String?(StringContainsQ[#, "visits"] && StringContainsQ[#, "EvenQ"] &)
+				}]
+			]}] &&
+			WolframInstitute`TypeTheory`Elaboration`WolframDefinitions`Private`formDescription[
+				WolframInstitute`TypeTheory`PackageScope`coreForm["Interpret"][HoldComplete[_?namedTest], {}]
+			] === "an unevaluated pattern test using namedTest" &&
+			visits === 0
+		]
+	],
+	True,
+	{},
+	TestID -> "An-unevaluated-pattern-test-identifies-its-predicate-in-the-annotation"
+]
+
 (* An intersection need not contain natural numbers. Check the
    helper's definition without ever evaluating it. *)
 VerificationTest[

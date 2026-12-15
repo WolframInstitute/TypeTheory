@@ -8284,7 +8284,13 @@ rangeProposition[quantifier_, HoldComplete[k_], HoldComplete[type_], HoldComplet
 	NoneTrue :> HoldComplete[ForAll[{Typed[k, type]}, Implies[l <= k && k <= m, ! body]]]
 }]
 
+formDescription::usage = "formDescription[form] describes the part of a definition that stopped the reading, keeping a predicate held."
+
 formDescription[coreForm["Global"][name_String]] := "the symbol " <> Last[StringSplit[name, "`"]]
+(* Substitute the predicate inside Unevaluated. A function can have a
+   body with effects, and a symbol can have a value of its own. *)
+formDescription[coreForm["Interpret"][HoldComplete[Verbatim[PatternTest][_, test_]], ___]] :=
+	"an unevaluated pattern test using " <> StringTrim[ToString[Unevaluated[test], InputForm]]
 formDescription[coreForm["Interpret"][___]] := "code that the compiler leaves to the evaluator"
 formDescription[coreForm["Constant"][constant_]] := "the constant " <> ToString[constant, InputForm]
 formDescription[coreForm[name_String][___]] := "the form " <> name <> " of the compiler's Core"
