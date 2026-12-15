@@ -7,7 +7,7 @@ commits and releases that build one feature are one line.
 
 ## 2026-W51 (December 14 to 20), in progress
 
-Versions 0.93.0 and 0.94.0.
+Versions 0.93.0, 0.94.0 and 0.94.1.
 
 ### Added
 
