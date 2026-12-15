@@ -337,6 +337,18 @@ can leave a group only partly represented. The identifier preserves the source p
 and original position within a group. Count the resulting claims separately from whole source
 tests. The runner reads the current definitions, so use the same checkout in both commands.
 
+The `--ranges` switch selects a separate set of tests. It collects calls such as
+`Primorial /@ Range[0, 13]` and `Table[NarayanaNumber[4, k], {k, 1, 4}]` with a literal
+list of expected results. Each range contains at most thirty terms. Its bounds and any
+step must be integer literals. The collector substitutes an index only where it fills
+a whole argument, so an input like `k + 1` is excluded. It keeps the original position
+in the expected list even when the size limit excludes other calls.
+
+```bash
+wolframscript -f scripts/collect_pure_math_statements.wls /path/to/PureMath/PureMath ranges.wl --ranges
+wolframscript -f scripts/formalize_pure_math.wls /path/to/PureMath/PureMath ranges.jsonl ranges.wl --statements
+```
+
 ### A proof about all positive inputs
 
 [The smoothness example](../../scripts/prove_pure_math_smoothness.wls) takes the two definitions from the

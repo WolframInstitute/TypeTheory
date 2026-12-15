@@ -3,15 +3,18 @@
 
 (* Collect small arithmetic claims from the tests of a trusted PureMath checkout.
 
-       wolframscript -f scripts/collect_pure_math_statements.wls path/to/PureMath claims.wl [Tests/subdirectory]
+       wolframscript -f scripts/collect_pure_math_statements.wls path/to/PureMath claims.wl [Tests/subdirectory] [--ranges]
 
    Every generated statement requests a proof, even when it asserts that a predicate is false.
+   With --ranges collect only calls mapped or tabulated over short integer ranges.
    Supply the directory with PacletInfo.wl. The optional selector names a file or directory
    inside Tests, relative to the paclet directory. The output is input for --statements in
    formalize_pure_math.wls. Loading the package runs its initialization. Read the tests under
    hold, without running their setup, their function calls or their comparisons. *)
 
-arguments = Rest[$ScriptCommandLine]
+given = Rest[$ScriptCommandLine]
+ranges = Last[given, None] === "--ranges"
+arguments = If[ranges, Most[given], given]
 If[! MemberQ[{2, 3}, Length[arguments]],
 	Print["Expected a PureMath paclet directory, a new output file and optionally a directory or file under Tests."];
 	Exit[1]
@@ -75,6 +78,32 @@ pairedValues[calls_List, values_List] := If[
 	{}
 ]
 
+(* The bounds must be literals before they can be used in arithmetic.
+   Check the number of terms before constructing even a descending range. *)
+boundedRange::usage = "boundedRange[held] gives at most thirty integer indices for a literal Range or Table iterator."
+
+boundedRange[HoldComplete[n_Integer]] := boundedRange[HoldComplete[1, n, 1]]
+boundedRange[HoldComplete[first_Integer, last_Integer]] := boundedRange[HoldComplete[first, last, 1]]
+boundedRange[HoldComplete[first_Integer, last_Integer, step_Integer]] /;
+	IntegerQ[Unevaluated[first]] && IntegerQ[Unevaluated[last]] && IntegerQ[Unevaluated[step]] &&
+	step != 0 && 0 <= Quotient[last - first, step] < 30 := Range[first, last, step]
+boundedRange[_] := {}
+
+(* Substitute only for a whole argument. Do not evaluate the call, the
+   iterator or any expression of the index in a test. *)
+rangeCases::usage = "rangeCases[actual, expected] pairs calls on a literal range with the expected list."
+
+rangeCases[HoldComplete[Map[name_Symbol, Range[bounds__]]], HoldComplete[{values___}]] :=
+	pairedValues[Map[Function[i, HoldComplete[name[i]]], boundedRange[HoldComplete[bounds]]], heldParts[HoldComplete[values]]]
+rangeCases[HoldComplete[Table[name_Symbol[inputs___], {index_Symbol, bounds__}]], HoldComplete[{values___}]] /;
+	AtomQ[Unevaluated[index]] && Context[Unevaluated[index]] === $Context &&
+	MemberQ[heldParts[HoldComplete[inputs]], HoldComplete[index]] && HoldComplete[name] =!= HoldComplete[index] :=
+	pairedValues[Map[
+		Function[i, Replace[HoldComplete[name[inputs]], HoldPattern[index] :> i, {2}]],
+		boundedRange[HoldComplete[bounds]]
+	], heldParts[HoldComplete[values]]]
+rangeCases[_, _] := {}
+
 testCases::usage = "testCases[actual, expected] collects the individual claims in a literal test."
 
 testCases[HoldComplete[{calls___}], HoldComplete[{values___}]] :=
@@ -108,9 +137,9 @@ testClaims::usage = "testClaims[group, held] gives the statements of one top-lev
 
 testClaims[group_, HoldComplete[CompoundExpression[test_, Null]]] := testClaims[group, HoldComplete[test]]
 testClaims[group_, HoldComplete[VerificationTest[actual_, expected_, Rule[TestID, label_String]]]] /; StringQ[Unevaluated[label]] := With[
-	{cases = testCases[HoldComplete[actual], HoldComplete[expected]],
+	{cases = If[ranges, rangeCases, testCases][HoldComplete[actual], HoldComplete[expected]],
 		id = group <> "#" <> label,
-		single = ! MatchQ[HoldComplete[actual], HoldComplete[_List | _Map | _Select]]},
+		single = ! ranges && ! MatchQ[HoldComplete[actual], HoldComplete[_List | _Map | _Select]]},
 	MapIndexed[Function[{pair, index}, sourceClaim[
 		If[single, id, id <> "/" <> ToString[First[index]]], First[pair], Last[pair]
 	]], cases]
