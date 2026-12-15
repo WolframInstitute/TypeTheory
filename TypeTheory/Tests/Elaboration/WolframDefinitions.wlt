@@ -3380,6 +3380,29 @@ VerificationTest[
 	TestID -> "A-range-does-not-give-the-captured-value-in-a-count-or-selection-a-type"
 ]
 
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{residues, optional, scale, base = TypeTheoryEnvironment["NumberTheory"]},
+			residues[m_Integer?Positive] := Union[PowerMod[Range[0, m/2], 2, m]];
+			optional[x_, n_ : 2] := MemberQ[residues[n], x];
+			scale[x_, n_ : 2] := n x;
+			With[{
+				full = TypeTheoryFormalize[scale, base, "Type" -> Integers -> Integers -> Integers],
+				short = TypeTheoryFormalize[scale, base, "Type" -> Integers -> Integers, "Arity" -> 1]
+			},
+				MatchQ[TypeTheoryFormalize[optional, base], Failure["Unformalizable", _]] &&
+				ListQ[TypeTheoryFormalize[optional, base, "Arity" -> 1]] &&
+				MatchQ[full, {_TypeTheoryDefinition}] && MatchQ[short, {_TypeTheoryDefinition}] &&
+				TypeTheoryProof[scale[-3, 4] == -12, TypeTheoryEnvironment[base, full], {"Decide"}]["Goals"] === {} &&
+				TypeTheoryProof[scale[-3] == -6, TypeTheoryEnvironment[base, short], {"Decide"}]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "An-integer-default-alone-does-not-select-the-domain-of-an-unrestricted-pattern"
+]
+
 (* The result of a modular power is natural. An unrestricted name
    or a pattern in the same position can mean something else. *)
 VerificationTest[

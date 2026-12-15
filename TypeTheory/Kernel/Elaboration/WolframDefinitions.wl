@@ -3117,7 +3117,7 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 			FareySequence, NumberDecompose, BitOr
 		}], Function[name, constantDeclaredQ[environment, name]]]
 	},
-	With[{statements = fixedOptionalArguments[definitionStatements[symbol], arity]},
+	With[{statements = fixedOptionalArguments[definitionStatements[symbol], arity, type]},
 		{read = Replace[formalizeStatements[environment, held, type, arity, statements],
 			opaque : {___, _TypeTheoryAxiom} /; MatchQ[arity, Automatic | 1] && MatchQ[type, None | HoldComplete[Expressions -> TypeUniverse[0]]] :>
 				structuralPredicate[environment, held, type, statements, opaque]
@@ -4102,15 +4102,20 @@ restrictedPattern[pattern_, _] := pattern
 
 (* A single clause ending in optional named blanks with literal integer defaults. The compiler otherwise
    sends the whole match back to the evaluator. At a fixed arity keep the supplied patterns and substitute
-   only the omitted defaults, in the guards as well as the body. Automatic takes all arguments explicitly.
+   only the omitted defaults, in the guards as well as the body. A literal default alone says nothing about
+   the domain of a supplied argument. Keep the arity diagnostic for a wholly unrestricted call.
    Leave overlapping clauses, sequences, reordered arguments and defaults computed by code to the compiler. *)
-fixedOptionalArguments::usage = "fixedOptionalArguments[statements, arity] gives the fixed form of one definition with trailing integer defaults where it is unambiguous."
-fixedOptionalArguments[statements : {HoldComplete[SetDelayed[Verbatim[HoldPattern][left_], body_]]}, arity_] /; ! FreeQ[HoldComplete[left], _Optional] :=
+fixedOptionalArguments::usage = "fixedOptionalArguments[statements, arity, type] gives the fixed form of one definition with trailing integer defaults where it is unambiguous."
+fixedOptionalArguments[statements : {HoldComplete[SetDelayed[Verbatim[HoldPattern][left_], body_]]}, arity_, type_] /; ! FreeQ[HoldComplete[left], _Optional] :=
 	Replace[leftCallAndConditions[HoldComplete[left]], {
 		{HoldComplete[head_Symbol[arguments___]], conditions_List} /; FreeQ[Attributes[head], Flat | Orderless] :> With[
 			{parts = heldParts[HoldComplete[arguments]]},
 			{required = LengthWhile[parts, FreeQ[#, _Optional] &], count = Replace[arity, Automatic :> Length[parts]]},
 			If[ required <= count <= Length[parts] &&
+				(arity =!= Automatic || type =!= None || conditions =!= {} || ! AllTrue[parts, MatchQ[HoldComplete[
+					Verbatim[Pattern][_Symbol, Verbatim[Blank][]] |
+					Verbatim[Optional][Verbatim[Pattern][_Symbol, Verbatim[Blank][]], _Integer]
+				]]]) &&
 				FreeQ[parts, _BlankSequence | _BlankNullSequence | _Repeated | _RepeatedNull | _OptionsPattern | _PatternSequence | _OrderlessPatternSequence] &&
 				DuplicateFreeQ[Cases[parts, Verbatim[Pattern][name_Symbol, _] :> HoldComplete[name], Infinity]] &&
 				AllTrue[Drop[parts, required], MatchQ[HoldComplete[Verbatim[Optional][
@@ -4122,7 +4127,7 @@ fixedOptionalArguments[statements : {HoldComplete[SetDelayed[Verbatim[HoldPatter
 		],
 		_ :> statements
 	}]
-fixedOptionalArguments[statements_List, _] := statements
+fixedOptionalArguments[statements_List, _, _] := statements
 
 withIntegerDefaults::usage = "withIntegerDefaults[head, given, omitted, conditions, body] fills omitted integer arguments unless the statement binds one of their names again."
 withIntegerDefaults[head_HoldComplete, given_List, omitted_List, conditions_List, body_HoldComplete] := With[

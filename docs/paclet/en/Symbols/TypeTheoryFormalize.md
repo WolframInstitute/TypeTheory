@@ -2855,7 +2855,7 @@ TypeTheoryFormalize[arityProduct, "Arity" -> 2]
 
 With the default `"Arity" -> Automatic`, [TypeTheoryFormalize]() reads the longest form when the shorter rules pass their arguments in order and supply integer, rational or string literals as defaults. The resulting definition takes the full argument list. A zero-argument reading gives a constant.
 
-A single definition can also give trailing arguments literal integer defaults with [Optional](). At a shorter arity, only the omitted arguments take those defaults. At full arity both the slope and the intercept must be supplied.
+A single definition can also give trailing arguments literal integer defaults with [Optional](). At a shorter arity, only the omitted arguments take those defaults. If every argument is an unrestricted blank, give the arity or the type. The integer default gives no type for a supplied argument. At full arity both the slope and the intercept must be supplied.
 
 ```wl
 SetTypeTheoryEnvironment["Integers"]
