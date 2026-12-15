@@ -1739,7 +1739,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[biunitaryFactors]]
 
 <!-- => TypeTheoryEnvironment summary box -->
 
-Both arguments of `unitaryFactors` are positive at each selected divisor. At $n=12$, the divisors 2 and 6 are excluded because they share the unitary divisor 2.
+Both arguments of `unitaryFactors` are positive at each selected divisor. The reader recognizes the two lists from the definition of `unitaryFactors`, so it can compare their common divisors as natural numbers. At $n=12$, the divisors 2 and 6 are excluded because they share the unitary divisor 2.
 
 ```wl
 NormalForm[TypeTheoryTerm[biunitaryFactors[12]]]

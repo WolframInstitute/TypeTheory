@@ -3352,6 +3352,34 @@ VerificationTest[
 	TestID -> "An-unrestricted-count-and-its-callers-keep-their-original-axiom-readings"
 ]
 
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{literal, call, pair, unitary, base = TypeTheoryEnvironment["NumberTheory"]},
+			unitary[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
+			literal[x_] := Max[Intersection[x, {1, 2}]] === 1;
+			call[x_] := Max[Intersection[unitary[x], unitary[8]]] === 1;
+			pair[x_, y_] := Max[Intersection[x, y]] === 1;
+			AllTrue[{literal, call, pair}, Function[symbol, MatchQ[TypeTheoryFormalize[symbol, base], {___, _TypeTheoryAxiom}]]]
+		]
+	],
+	True,
+	TestID -> "An-unknown-list-or-an-unknown-argument-keeps-the-maximum-of-an-intersection-opaque"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{count, select, base = TypeTheoryEnvironment["NumberTheory"]},
+			count[x_, n_Integer?Positive] := Count[Range[n], _?(# == x &)];
+			select[x_, n_Integer?Positive] := Select[Range[n], # == x &];
+			AllTrue[{count, select}, Function[symbol, MatchQ[TypeTheoryFormalize[symbol, base], {___, _TypeTheoryAxiom}]]]
+		]
+	],
+	True,
+	TestID -> "A-range-does-not-give-the-captured-value-in-a-count-or-selection-a-type"
+]
+
 (* The result of a modular power is natural. An unrestricted name
    or a pattern in the same position can mean something else. *)
 VerificationTest[
@@ -3780,6 +3808,44 @@ VerificationTest[
 	TestID -> "The-sum-of-absolute-values-uses-the-integer-meaning-on-an-integer-vector"
 ]
 
+(* The test and the range each need their own types. The numeric
+   predicate does not supply a type for the upper bound. *)
+VerificationTest[
+	Block[{count, select, captured, shifted, named},
+		count[n_] := Count[Range[n], _?(EvenQ[#] &)];
+		select[n_] := Select[Range[2, n], OddQ];
+		captured[k_, n_Integer?Positive] := Count[Range[n], _?(# == k &)];
+		shifted[n_] := Select[Range[0, n - 1], EvenQ];
+		named[test_, n_Integer?Positive] := Select[Range[n], test];
+		AllTrue[{count, select, captured, shifted, named}, Function[symbol,
+			With[{source = WolframInstitute`TypeTheory`PackageScope`definitionStatements[symbol]},
+				WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[source] === source
+			]
+		]]
+	],
+	True,
+	TestID -> "Counting-and-selecting-retain-their-heads-at-unknown-bounds-or-with-untyped-arguments"
+]
+
+(* An intersection need not contain natural numbers. Check the
+   helper's definition without ever evaluating it. *)
+VerificationTest[
+	Block[{common, unitary, argument, visited = False, unknown, mixed},
+		common[first_, second_] := Max[Intersection[first, second]] === 1;
+		unitary[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
+		argument[n_] := Max[Intersection[unitary[n], unitary[8]]] === 1;
+		unknown[_] := (visited = True; {1});
+		mixed[n_Integer?Positive] := Max[Intersection[unknown[n], unknown[8]]] === 1;
+		AllTrue[{common, argument, mixed}, Function[symbol,
+			With[{source = WolframInstitute`TypeTheory`PackageScope`definitionStatements[symbol]},
+				WolframInstitute`TypeTheory`PackageScope`idiomsRewritten[source] === source
+			]
+		]] && ! visited
+	],
+	True,
+	TestID -> "A-maximum-of-an-intersection-requires-two-known-lists-of-naturals"
+]
+
 (* A positive argument without an integer pattern can be restricted
    explicitly. Count applies its test to each element of the range. *)
 VerificationTest[
@@ -3837,6 +3903,26 @@ VerificationTest[
 	],
 	True,
 	TestID -> "The-two-divisors-in-a-selection-reach-a-positive-parameter-only-at-a-valid-index"
+]
+
+(* A local name is temporary. Giving it a threading attribute also
+   changes how it applies, so the ordinary helper rule no longer fits. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Module[{unitary, shared, base = TypeTheoryEnvironment["NumberTheory"]},
+			unitary[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
+			shared[n_Integer?Positive] := Max[Intersection[unitary[n], unitary[8]]] === 1;
+			With[{reading = TypeTheoryFormalize[shared, base], attributes = Attributes[unitary]},
+				SetAttributes[unitary, Listable];
+				MemberQ[attributes, Temporary] &&
+				MatchQ[reading, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				MatchQ[TypeTheoryFormalize[shared, base], {___, _TypeTheoryAxiom}]
+			]
+		]
+	],
+	True,
+	TestID -> "A-local-divisor-helper-can-be-temporary-but-cannot-be-listable"
 ]
 
 (* Removing common factors of the base leaves either one or a

@@ -1386,8 +1386,8 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Prime powers | [MapThread]() pairs the primes with products from [FoldList]() | a [Fold]() tests each prime against the product of the preceding prime powers |
 | Binomial sums | [Floor]() and [Ceiling]() round a quotient by a partial sum starting with $\binom{n}{0}$ | the initial term is 1 when the alphabet has at least two letters. The denominator is positive. |
 | Products over primes | Multiply $n$ by $1+1/p$ for each prime divisor $p$ | each division by $p$ is exact because no earlier step divided by $p$. |
-| Counting matches | [Count]() tests each integer in a range against a pure predicate | the sum has a term of 1 for a match and 0 otherwise |
-| Divisor pairs | [Select]() tests a divisor and its complementary divisor | both are positive. The largest common member of two lists of naturals can be compared to a positive literal even when their intersection is empty |
+| Counting matches | [Count]() tests each integer in a range against a pure predicate | the bounds must be integers and the test must have types for the other arguments it uses. The sum has a term of 1 for a match and 0 otherwise |
+| Divisor pairs | [Select]() tests a divisor and its complementary divisor | both are positive. For two lists of unitary divisors the reader can compare the largest common member to a positive integer literal |
 | Common divisors | [Divisors]() lists the divisors of the greatest common divisor | with one argument positive, a sum or product keeps the divisors of that argument which divide the other |
 | Factored polynomials | [Factor]() changes the form of a polynomial | on integer arguments its value is unchanged. An explicit type can rule out excluded heads |
 | Newton iteration | [NestWhile]() compares consecutive exact values | [IntegerPart]() of the iteration for the positive square root uses the integer square root when the change is less than one |

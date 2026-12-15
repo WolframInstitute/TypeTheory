@@ -655,6 +655,7 @@ idiomsRewrittenIn[HoldComplete[SetDelayed[lhs_, rhs_]]] := With[
 	},
 	Block[
 		{
+			$untypedArguments = Cases[HoldComplete[lhs], Verbatim[Pattern][name_Symbol, Verbatim[Blank][]] :> HoldPattern[name], Infinity],
 			$positiveNames = Fold[
 				Function[{names, condition}, positiveUnder[condition, Complement[integers, reboundNames[HoldComplete[rhs]]], names]],
 				Union[positives, Keys[Select[iterators, Positive]]],
@@ -894,6 +895,8 @@ rangeIterators[held_HoldComplete] := Select[
    HoldComplete[name] *)
 $positiveNames = {}
 $naturalNames = {}
+$untypedArguments::usage = "$untypedArguments holds patterns for the arguments of the current definition with an unrestricted blank."
+$untypedArguments = {}
 idiomsRewrittenIn[statement_] := statement
 
 $idiom = HoldPattern[
@@ -1827,9 +1830,28 @@ idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[variable_Sym
 idiomRewritten[HoldComplete[Length[Select[Range[bounds__], Function[body_]]]], _] := With[{element = Unique[selectedElement]},
 	Replace[ReplaceAll[HoldComplete[body], HoldPattern[Slot[1]] -> element], HoldComplete[property_] :> HoldComplete[Sum[If[property, 1, 0], {element, bounds}]]]
 ]
+(* A natural range must be a range of numbers before its predicate can
+   become a test on the index. Floor can disappear on a known integer.
+   Do not infer the domain of another argument from a use in the test. *)
+selectionBoundQ::usage = "selectionBoundQ[bound, integers] recognizes an integral bound of a selection or count."
+
+selectionBoundQ[HoldComplete[Floor[value_]], integers_List] := integerFormQ[HoldComplete[value], integers]
+selectionBoundQ[bound_HoldComplete, integers_List] := integerFormQ[bound, integers]
+
+selectionDomainQ::usage = "selectionDomainQ[bounds, predicate, integers] tests the bounds and the free arguments of a range predicate."
+
+selectionDomainQ[bounds_HoldComplete, predicate_HoldComplete, integers_List] :=
+	1 <= Length[bounds] <= 3 &&
+	(Length[bounds] < 3 || MatchQ[bounds, HoldComplete[_, _, step_Integer /; step != 0]]) &&
+	AllTrue[$untypedArguments, Function[name, FreeQ[predicate, name]]] &&
+	With[{names = Union[integers, $naturalNames]},
+		AllTrue[heldParts[bounds], Function[bound, selectionBoundQ[bound, names]]]
+	]
+
 (* Test a pure predicate on each value, once. A predicate with other
    slots or a nested binder needs its own reading. *)
-idiomRewritten[HoldComplete[Count[Range[bounds__], Verbatim[PatternTest][Verbatim[Blank][], predicate_Function]]], _] /;
+idiomRewritten[HoldComplete[Count[Range[bounds__], Verbatim[PatternTest][Verbatim[Blank][], predicate_Function]]], integers_List] /;
+	selectionDomainQ[HoldComplete[bounds], HoldComplete[predicate], integers] &&
 	FreeQ[HoldComplete[predicate], _SlotSequence | Slot[Except[1]] | _Module | _With | _Block] := With[
 	{element = Unique[selectedElement]},
 	Replace[heldApplication[HoldComplete[predicate], element], {
@@ -1842,8 +1864,25 @@ idiomRewritten[HoldComplete[Count[Range[bounds__], Verbatim[PatternTest][Verbati
 idiomRewritten[HoldComplete[Floor[number_Symbol]], integers_List] /;
 	MemberQ[integers, HoldComplete[number]] := HoldComplete[number]
 
-idiomRewritten[HoldComplete[SameQ[Max[Intersection[first_, second_]], maximum_Integer?Positive]], _] :=
-	HoldComplete[Inactive[commonMaximum][first, second, maximum]]
+(* A common maximum of two lists of unitary divisors compares
+   natural numbers. The quotient paired with a divisor in a selection
+   is passed to the positive argument only within the divisor range. *)
+unitaryListQ::usage = "unitaryListQ[helper] tests whether a function selects the divisors coprime to their complements."
+
+unitaryListQ[held : HoldComplete[helper_Symbol]] := plainNumericHelperQ[held] && MatchQ[definitionStatements[helper], {
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[Verbatim[PatternTest][Verbatim[Pattern][n_Symbol, Verbatim[Blank][Integer]], Positive]]],
+		Select[Divisors[n_Symbol], Function[CoprimeQ[Slot[1], Times[n_Symbol, Power[Slot[1], -1]]]]]]]
+}]
+
+divisorPairQ::usage = "divisorPairQ[first, second] recognizes two positive arguments or a divisor with its complementary quotient."
+
+divisorPairQ[HoldComplete[d_Symbol], HoldComplete[Quotient[n_Symbol, d_Symbol]]] :=
+	MemberQ[$positiveNames, HoldComplete[d]] && MemberQ[$positiveNames, HoldComplete[n]]
+divisorPairQ[first_HoldComplete, second_HoldComplete] := positiveExpressionQ[first] && positiveExpressionQ[second]
+
+idiomRewritten[HoldComplete[SameQ[Max[Intersection[helper_Symbol[first_], helper_Symbol[second_]]], maximum_Integer?Positive]], _] /;
+	divisorPairQ[HoldComplete[first], HoldComplete[second]] && unitaryListQ[HoldComplete[helper]] :=
+	HoldComplete[Inactive[commonMaximum][helper[first], helper[second], maximum]]
 
 idiomRewritten[HoldComplete[Count[Range[bounds__], Verbatim[Condition][Verbatim[Pattern][variable_Symbol, Verbatim[Blank][]], condition_]]], _] := HoldComplete[Sum[If[condition, 1, 0], {variable, bounds}]]
 (* a predicate by its name, Length[Select[Range[n], PrimeQ]] or Count[Range[n], _?PrimeQ], called at a symbol of its
@@ -1881,9 +1920,11 @@ idiomRewritten[HoldComplete[MemberQ[Fold[
 	]
 (* A selection that returns the list itself, in increasing order. Fold starts at 1 for a positive
    lower bound. Testing the lower bound first keeps the original predicate on its stated domain. *)
-idiomRewritten[HoldComplete[Select[Range[upper_], predicate_]], _] :=
+idiomRewritten[HoldComplete[Select[Range[upper_], predicate_]], integers_List] /;
+	selectionDomainQ[HoldComplete[upper], HoldComplete[predicate], integers] :=
 	With[{read = selectedList[HoldComplete[predicate], 1, HoldComplete[upper], False]}, read /; read =!= None]
-idiomRewritten[HoldComplete[Select[Range[lower_Integer?NonNegative, upper_], predicate_]], _] :=
+idiomRewritten[HoldComplete[Select[Range[lower_Integer?NonNegative, upper_], predicate_]], integers_List] /;
+	selectionDomainQ[HoldComplete[upper], HoldComplete[predicate], integers] :=
 	With[{read = selectedList[HoldComplete[predicate], lower, HoldComplete[upper], False]}, read /; read =!= None]
 idiomRewritten[HoldComplete[Select[Divisors[number_], predicate_]], _] /; positiveExpressionQ[HoldComplete[number]] :=
 	With[{read = selectedList[HoldComplete[predicate], 1, HoldComplete[number], True]}, read /; read =!= None]
