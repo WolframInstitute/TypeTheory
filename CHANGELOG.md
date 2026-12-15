@@ -11,11 +11,12 @@ Versions 0.93.0, 0.94.0 and 0.94.1.
 
 ### Added
 
+- **`TypeTheoryFormalize` reads more functions on integers and lists (0.94.0).** A specified type can restrict a pattern to integer or rational vectors. The reader follows guarded calls, preserves the domain of a fixed table and reads sums with repetition, triangular transforms, digit iterations, prime products and periods of rational expansions.
+- **Rules on symbols and their arguments (0.94.0).** With `"Meaning" -> "Rules"`, `TypeTheoryFormalize` can read `OwnValues` and `UpValues` as well as ordinary calls and property calls. Sign tests, integer comparisons and certain named pattern tests compute on the quoted arguments. A long rule can share repeated quotations of a symbol.
+- **Proofs and counterexamples on more domains (0.94.0).** `TypeTheoryDetermine` and `TypeTheoryProofReport` try small lists, exact fractions and quoted expressions. They can prove claims about a range with a step, follow a chain of divisibility hypotheses and report the theorem used for an instance. The kernel checks the proof in either direction.
+- **`TypeTheoryConsequences` uses a left inverse (0.94.0).** From $g(f(x))=x$ the search can prove that $f$ is injective and $g$ is surjective, including when their domains differ.
 - **`"Witness"` takes terms as witnesses (0.94.0).** `"Witness"[t, ...]` proves an existential statement over any types with the terms given, a hypothesis among them, each elaborated at the type of its variable; the instance is the new goal, decided where its decision computes. Integers alone are checked in their domains as before.
 - **Signed integer and rational literals at subtypes (0.94.0).** A subtype of the integers or rationals accepts a literal when its condition computes to true. A list at a subtype of rational lists can mix integers and fractions.
-- **`TypeTheoryFormalize` reads more functions on integers and lists.** A specified type can restrict a pattern to integer vectors. The reader follows guarded calls, reads sums of pairs from two lists, and gives lookups in fixed tables a domain containing just the stored keys. It also reads digit iterations, finite orbits, prime products and periods of rational expansions.
-- **A rule can come from the value of a symbol or a rule attached to an argument.** With `"Meaning" -> "Rules"`, `TypeTheoryFormalize` can read `OwnValues` and `UpValues` as well as ordinary calls and property calls. Sign tests on integer blanks and sequences of integers compute on the quoted arguments.
-- **`TypeTheoryDetermine` and `TypeTheoryProofReport` find witnesses and counterexamples on more domains.** The search tries small lists of integers and exact fractions, checks the chosen instances in the kernel and reports the axioms of the resulting proof in either direction.
 - **`Abs` and `Sign` of natural numbers, integers and rationals (0.93.0).** `"NumberTheory"` defines both by their Wolfram Language names, the sign of a rational as an integer, and `TypeTheoryFormalize` reads `Abs` in a definition as a case on the sign of its argument.
 - **`Decide` settles equality of lists and conditional propositions (0.93.0).** The prelude and every environment built on it decide `l1 == l2` for lists whose entries have decidable equality, entry by entry, and `If[c, p, q]` from decisions of both branches, so `DecideAt` can settle a conditional on a variable before it is instantiated.
 
@@ -24,6 +25,10 @@ Versions 0.93.0, 0.94.0 and 0.94.1.
 - **A theorem declared from a failed proof reports the failure instead of crashing when printed (0.94.1).** A tactic applied to a `Failure` gives that `Failure`, so a theorem declared from it reports the first cause. Before, the tactic stayed unevaluated around the `Failure`, and printing the theorem's "ProofExpected" failure recursed without end, which W15 ended with a segmentation fault.
 - **`TypeTheoryDetermine` reports whether the whole statement has a decision procedure (0.94.1).** `"ComputationallyDecidable"` used to be `True` whenever the environment declared `Decidable`. It now requires an instance for the statement, with its universe parameters in scope. A proof by induction can have `False` in this field.
 - **Instance search gives up at once on a goal whose class arguments are all unknown (0.93.0).** A search for an instance such as a decision of a proposition not yet known tried every instance to the depth limit, and the axiom closure of some finished proofs ran for half an hour; such a goal now has no instance.
+
+### Performance
+
+- **Temporary environments in `TypeTheoryFormalize` (0.94.0).** The reader releases intermediate environments used to check helpers and rewriting rules when it returns declarations or reports a failure.
 
 ### Documentation
 

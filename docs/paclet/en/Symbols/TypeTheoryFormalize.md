@@ -1316,8 +1316,8 @@ SetTypeTheoryEnvironment["Integers"]
 <!-- => TypeTheoryEnvironment summary box -->
 
 ```wl
-wordWeight[word : {___Integer}] := Total[Unitize[word]];
-SetTypeTheoryEnvironment[TypeTheoryFormalize[wordWeight]]
+nonzeroLetterCount[word : {___Integer}] := Total[Unitize[word]];
+SetTypeTheoryEnvironment[TypeTheoryFormalize[nonzeroLetterCount]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
@@ -1325,7 +1325,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[wordWeight]]
 The empty word and a word with two nonzero entries give different weights.
 
 ```wl
-{NormalForm[TypeTheoryTerm[wordWeight[{}]]], NormalForm[TypeTheoryTerm[wordWeight[{0, -3, 0, 7}]]]}
+{NormalForm[TypeTheoryTerm[nonzeroLetterCount[{}]]], NormalForm[TypeTheoryTerm[nonzeroLetterCount[{0, -3, 0, 7}]]]}
 ```
 
 <!-- => {0, 2} -->
@@ -3478,14 +3478,14 @@ TypeTheoryFormalize[listed, "Constructive", "Meaning" -> "Rules"]
 Adding the same rules twice would give two declarations with the same name. When the environment rejects translated rules, the failure keeps the original diagnostic under `"Cause"`.
 
 ```wl
-swapped[x_, y_] := {y, x};
-SetTypeTheoryEnvironment[TypeTheoryFormalize[swapped, "Meaning" -> "Rules"]]
+swapRuleParts[x_, y_] := {y, x};
+SetTypeTheoryEnvironment[TypeTheoryFormalize[swapRuleParts, "Meaning" -> "Rules"]]
 ```
 
 <!-- => TypeTheoryEnvironment summary box -->
 
 ```wl
-repeatedRules = TypeTheoryFormalize[swapped, "Meaning" -> "Rules"]
+repeatedRules = TypeTheoryFormalize[swapRuleParts, "Meaning" -> "Rules"]
 ```
 
 <!-- => Failure["Unformalizable", ...] -->
