@@ -94,7 +94,9 @@ The tactics:
 	                        to a positive factor, which Wolfram finds (SumsOfSquares.wl)
 	"Witness"               proves Exists[{Typed[x1, A1], ...}, p], each Ai the natural numbers or the integers, with
 	                        values that Wolfram finds, by FindInstance or among the smallest values, p of them proved
-	                        by "Decide" or left as the goal; "Witness", v1, ... takes the values given
+	                        by "Decide" or left as the goal; "Witness", v1, ... takes the integers given, and
+	                        "Witness", t1, ... with terms takes them as the witnesses of the first variables of an
+	                        existential statement over any types
 	"Counterexample"        proves Not[ForAll[{Typed[x1, A1], ...}, p]] with values at which p fails that Wolfram
 	                        finds, the smallest first: the universal statement applied to them and to a proof of each
 	                        premise of p gives the conclusion of p there, which a proof of its negation refutes; the
@@ -540,6 +542,7 @@ runTactic["FindProof", Hold[{premises___}, options___Rule], data_, goal_] :=
 runTactic["SumOfSquares", Hold[], data_, goal_] := sumOfSquares[data, goal]
 runTactic["Witness", Hold[], data_, goal_] := witnessTactic[data, goal, Automatic]
 runTactic["Witness", Hold[values__Integer], data_, goal_] := witnessTactic[data, goal, {values}]
+runTactic["Witness", Hold[values__], data_, goal_] := termWitnessTactic[data, goal, HoldComplete[values]]
 runTactic["Counterexample", Hold[], data_, goal_] := counterexampleTactic[data, goal, Automatic]
 runTactic["Counterexample", Hold[values__Integer], data_, goal_] := counterexampleTactic[data, goal, {values}]
 runTactic[Automatic, Hold[], data_, goal_] := portfolioProof[data, goal]
@@ -2319,6 +2322,48 @@ witnessTactic[data_, goal_, given_] := With[{current = currentGoal[data, goal], 
 				solveGoal[data, goal, First[witnessed], {newGoal -> <|"Context" -> current["Context"], "Type" -> Last[witnessed], "Case" -> None|>}],
 				newGoal
 			]
+		]
+	]
+]
+
+(* "Witness", t1, ... with terms: for a goal Exists[{Typed[x1, A1], ...}, p] over any types, the terms t1, ... are the
+   witnesses of the first variables, each elaborated at the type of its variable in the goal's context, so a
+   hypothesis can be one. "existsIntroduction" takes them; p of them, an existential statement still where fewer
+   terms than variables are given, is the new goal, proved by "Decide" where it decides it. Integers alone go to
+   witnessTactic, which checks them in their domains. *)
+termWitnessTactic[data_, goal_, held_HoldComplete] := With[{current = currentGoal[data, goal], environment = data["Environment"]},
+	If[ ! AllTrue[HoldComplete /@ Unevaluated[{Exists, "existsIntroduction"}], Function[name, constantDeclaredQ[environment, name]]],
+		tacticFailure["OracleUnavailable", "The environment of the goal `1` lacks the existential statements of the prelude.", data, goal]
+	];
+	With[{newGoal = freshMetavariableId[]},
+		{witnessed = witnessedProof[environment, current["Context"], current["Type"], termWitnesses[data, goal, current["Type"], held], newGoal]},
+		decidedInstance[
+			solveGoal[data, goal, First[witnessed], {newGoal -> <|"Context" -> current["Context"], "Type" -> Last[witnessed], "Case" -> None|>}],
+			newGoal
+		]
+	]
+]
+
+(* the core terms of the witnesses, in order: each held term elaborated at the type of the next existential
+   variable of statement, the statement instantiated at it before the next *)
+termWitnesses[data_, goal_, statement_, HoldComplete[]] := {}
+termWitnesses[data_, goal_, statement_, HoldComplete[first_, rest___]] := With[{current = currentGoal[data, goal], environment = data["Environment"]},
+	Replace[weakHeadNormalForm[environment, current["Context"], statement], {
+		application[application[constantReference[HoldComplete[Exists], _], type_], predicate_] :> With[
+			{witness = elaboratedWitness[data, goal, type, HoldComplete[first]]},
+			Prepend[termWitnesses[data, goal, betaNormalize[application[predicate, witness]], HoldComplete[rest]], witness]
+		],
+		_ :> tacticFailure["ExistentialExpected", "The goal `1` has fewer existential variables than the witnesses given.", data, goal]
+	}]
+]
+
+(* a held term elaborated at type in the goal's context, its metavariables solved, and checked by the kernel *)
+elaboratedWitness[data_, goal_, type_, held_HoldComplete] := With[{current = currentGoal[data, goal], environment = data["Environment"]},
+	withElaborationState[{environment, current["Context"], contextScope[current["Context"]], data["UniverseParameters"]},
+		With[{syntax = toSyntax @@ held},
+			{result = elaborateSyntax[syntax, type]},
+			unifyOrFail[Last[result], type, syntax];
+			First @ finishElaboration[environment, current["Context"], result, instantiateMetavariables[type]]
 		]
 	]
 ]

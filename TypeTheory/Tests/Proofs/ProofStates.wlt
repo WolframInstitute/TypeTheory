@@ -1181,6 +1181,46 @@ VerificationTest[
 	TestID -> "Witness-fails-where-it-finds-no-values-or-the-goal-is-no-existential-statement"
 ]
 
+(* "Witness" with terms: any term of its variable's type is a witness, a hypothesis among them; the instance is the new
+   goal, decided where its decision computes; fewer terms than variables leave an existential statement *)
+VerificationTest[
+	With[
+		{
+			generalization = TypeTheoryProof[
+				ForAll[{Typed[property, NonNegativeIntegers -> TypeUniverse[0]], Typed[m, NonNegativeIntegers]}, property[m] \[Implies] Exists[{Typed[n, NonNegativeIntegers]}, property[n]]],
+				prelude,
+				{"Introduce"[property, m, instance], "Witness"[m], "Exact"[instance]}
+			],
+			pending = TypeTheoryProof[
+				ForAll[{Typed[property, NonNegativeIntegers -> TypeUniverse[0]], Typed[m, NonNegativeIntegers]}, property[m] \[Implies] Exists[{Typed[n, NonNegativeIntegers]}, property[n]]],
+				prelude,
+				{"Introduce"[property, m, instance], "Witness"[m]}
+			]
+		},
+		{
+			generalization["Goals"],
+			Head[Append[prelude, TypeTheoryTheorem[TermWitnessGeneralization, generalization]]],
+			Length[pending["Goals"]],
+			FailureQ[Append[prelude, TypeTheoryTheorem[TermWitnessPending, pending]]],
+			TypeTheoryProof[Exists[{Typed[b, Booleans]}, b == "not"["false"]], prelude, {"Witness"["true"]}]["Goals"],
+			TypeTheoryProof[Exists[{Typed[n, NonNegativeIntegers]}, n + n == 6], prelude, {"Witness"[1 + 2]}]["Goals"],
+			TypeTheoryProof[Exists[{Typed[x, NonNegativeIntegers], Typed[y, NonNegativeIntegers]}, x + y == 5 && x == 2], prelude, {"Witness"[1 + 1], "Witness"[3]}]["Goals"]
+		}
+	],
+	{{}, TypeTheoryEnvironment, 1, True, {}, {}, {}},
+	TestID -> "Witness-with-terms-proves-an-existential-statement-over-any-type-and-leaves-the-instance-as-the-goal"
+]
+
+VerificationTest[
+	{
+		First @ TypeTheoryProof[Exists[{Typed[n, NonNegativeIntegers]}, n == 1], prelude, {"Witness"[0 + 1, 0 + 1]}],
+		FailureQ @ TypeTheoryProof[Exists[{Typed[n, NonNegativeIntegers]}, n == 1], prelude, {"Witness"["true"]}],
+		First @ TypeTheoryProof[Exists[{Typed[n, NonNegativeIntegers]}, n + n == 6], prelude, {"Witness"[1 + 1]}]
+	},
+	{"ExistentialExpected", True, "InstanceRejected"},
+	TestID -> "Witness-with-terms-refuses-more-terms-than-variables-a-term-of-another-type-and-a-false-instance"
+]
+
 (* "Counterexample": the negation of a universal statement, from values at which the statement fails that Wolfram finds,
    smallest first, or values given; a condition on the variables is a premise that the values make true, so the
    counterexample of n + 1 <= n^2 among the numbers at least 1 is 1, not 0 *)

@@ -280,7 +280,7 @@ Map[$TypeTheoryEnvironment, {
 
 ## Quantifiers over the Natural Numbers
 
-Over [Naturals](), universal generalization is `"Introduce"`, universal instantiation is function application (`universalProof[m]`), existential generalization applies `"existsIntroduction"`, and existential instantiation eliminates an [Exists]() hypothesis with `"Cases"`. For negation duality, $\exists x\, \neg P(x) \Rightarrow \neg \forall x\, P(x)$ is intuitionistic, whereas the converse $\neg \forall x\, P(x) \Rightarrow \exists x\, \neg P(x)$ applies `DoubleNegationElimination` twice:
+Over [Naturals](), universal generalization is `"Introduce"`, universal instantiation is function application (`universalProof[m]`), existential generalization is `"Witness"` with the instance's term as the witness, and existential instantiation eliminates an [Exists]() hypothesis with `"Cases"`. For negation duality, $\exists x\, \neg P(x) \Rightarrow \neg \forall x\, P(x)$ is intuitionistic, whereas the converse $\neg \forall x\, P(x) \Rightarrow \exists x\, \neg P(x)$ applies `DoubleNegationElimination` twice:
 
 ```wl
 SetTypeTheoryEnvironment[{
@@ -290,7 +290,7 @@ SetTypeTheoryEnvironment[{
 	]],
 	TypeTheoryTheorem[ExistentialGeneralization, TypeTheoryProof[
 		ForAll[{Typed[property, Naturals -> TypeUniverse[0]], Typed[m, Naturals]}, property[m] \[Implies] Exists[{Typed[n, Naturals]}, property[n]]],
-		{"Introduce"[property, m, instanceProof], "Exact"["existsIntroduction"[m, instanceProof]]}
+		{"Introduce"[property, m, instanceProof], "Witness"[m], "Exact"[instanceProof]}
 	]],
 	TypeTheoryTheorem[ExistentialInstantiation, TypeTheoryProof[
 		ForAll[{Typed[property, Naturals -> TypeUniverse[0]], Typed[target, TypeUniverse[0]]},
@@ -314,7 +314,8 @@ SetTypeTheoryEnvironment[{
 			"Apply"[DoubleNegationElimination],
 			"Introduce"[negatedInstance],
 			"Apply"[noCounterexample],
-			"Exact"["existsIntroduction"[n, negatedInstance]]
+			"Witness"[n],
+			"Exact"[negatedInstance]
 		}
 	]]
 }]

@@ -48,6 +48,7 @@ RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 | `"FindInstance"` | proves <code>[Exists]()[{[Typed]()[*x*, [Naturals]()], ...}, *p*]</code> with witnesses that Wolfram's [FindInstance]() finds, proving *p* of them by `"Decide"` |
 | `"Witness"` | proves <code>[Exists]()[{[Typed]()[*x*, *domain*], ...}, *p*]</code>, each *domain* [Naturals]() or, in <code>[TypeTheoryEnvironment]()["Integers"]</code>, [Integers](), with values from [ExtendedGCD]() for integer linear equations, [FindInstance]() over the integers, or the first values, smallest first, at which *p* is [True](). `"Decide"` proves *p* of them, or *p* of them is left as the goal where its decision does not compute |
 | `"Witness", v, ...` | does the same with the integers `v, ...` as the values |
+| `"Witness", t, ...` | proves <code>[Exists]()[{[Typed]()[*x*, *type*], ...}, *p*]</code> over any types with the terms `t, ...`, a hypothesis among them, as the witnesses of the first variables; *p* of them is the new goal, proved by `"Decide"` where its decision computes |
 | `"Counterexample"` | proves the negation of <code>[ForAll]()[{[Typed]()[*x*, *domain*], ...}, *p*]</code>, each *domain* [Naturals]() or [Integers](), with values at which *p* fails: the first that Wolfram finds, smallest first, or else those of [FindInstance](). The statement applied to them, and to a proof of each premise of *p*, gives the conclusion of *p* at them, which the proof of its negation refutes; `"Decide"` proves each premise and the negation, or leaves it as a goal |
 | `"Counterexample", v, ...` | does the same with the integers `v, ...` as the values |
 | `"PolynomialReduce"` | proves an equation of natural numbers from the equations among the hypotheses, by a polynomial combination whose cofactors Wolfram finds, with [PolynomialReduce]() or linear algebra, and `"Ring"` checks; in <code>[TypeTheoryEnvironment]()["Integers"]</code>, an equation of integers from the equations of integers, and in <code>[TypeTheoryEnvironment]()["Rationals"]</code> an equation of rationals from the equations of rationals, each by a combination with integer cofactors |
@@ -1042,6 +1043,19 @@ proof["Term"]
 
 ```wl
 TypeTheoryProof[Exists[{x, y}, x^2 == 2 y^2 + 1 && 1 < y], {"Witness"[17, 12]}]
+```
+
+<!-- => Proof complete -->
+
+---
+
+A witness can be any term of its variable's type, such as a hypothesis. Then the instance is the new goal, here closed by the hypothesis that proves it:
+
+```wl
+TypeTheoryProof[
+	ForAll[{Typed[property, Naturals -> TypeUniverse[0]], Typed[m, Naturals]}, property[m] \[Implies] Exists[{Typed[n, Naturals]}, property[n]]],
+	{"Introduce"[property, m, instance], "Witness"[m], "Exact"[instance]}
+]
 ```
 
 <!-- => Proof complete -->
