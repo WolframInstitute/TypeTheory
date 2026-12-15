@@ -245,6 +245,24 @@ VerificationTest[
 	TestID -> "A-tactic-that-does-not-apply-gives-a-Failure"
 ]
 
+(* a tactic applied to a failed proof gives its Failure, so a theorem declared from it reports the first cause, and the
+   Failure prints: the tactic left around the Failure made a message whose template filled the inner Failure's slot
+   again without end, which crashed W15 (exit 139); the recursion limit here is far below that depth *)
+VerificationTest[
+	With[{failed = TypeTheoryProof["undeclaredStatement", prelude, {"Introduce"[a]}]},
+		With[{declared = TypeTheoryEnvironment[prelude, {TypeTheoryTheorem[TheoremOfAFailedProof, TypeTheoryTactic["Exact", "undeclaredTerm"[a]][failed]]}]},
+			{
+				First[failed],
+				TypeTheoryTactic["Exact", "undeclaredTerm"[a]][failed] === failed,
+				First[declared],
+				StringQ[Block[{$RecursionLimit = 400}, TimeConstrained[ToString[declared, StandardForm], 60]]]
+			}
+		]
+	],
+	{"ElaborationFailed", True, "ElaborationFailed", True},
+	TestID -> "A-tactic-applied-to-a-failed-proof-gives-its-Failure-and-the-theorem-reports-the-first-cause"
+]
+
 (* a term in place of a tactic proves the goal as "Exact" does: a theorem applied, a hypothesis, a hypothesis applied, a
    constant alone; a name that is neither a tactic, nor a constant, nor a hypothesis is an unknown tactic *)
 VerificationTest[

@@ -162,7 +162,7 @@ which tries the tactics of a portfolio in turn until one proves it; in a list of
 proof[\"Goals\"] gives the open goals as TypeTheoryTerm[RightTee[{Typed[x, type], ...}, goal], environment]; proof[\"Term\"] gives the proof term; \
 proof[\"Statement\"] gives the statement; proof[\"Environment\"] gives the environment. \
 The option \"UniverseParameters\" -> {u, ...} lists the universe parameters; Automatic takes the symbols and strings in universe levels in the order they appear."
-TypeTheoryTactic::usage = "TypeTheoryTactic[name, arguments...] is a tactic: TypeTheoryTactic[name, arguments...][proof] applies it to the first goal of the TypeTheoryProof proof. \
+TypeTheoryTactic::usage = "TypeTheoryTactic[name, arguments...] is a tactic: TypeTheoryTactic[name, arguments...][proof] applies it to the first goal of the TypeTheoryProof proof, and gives proof itself where proof is a Failure. \
 Its arguments are held, and TypeTheoryTactic[name[arguments...]] is TypeTheoryTactic[name, arguments...].\n\
 TypeTheoryTactic[\"Introduce\", x, ...] introduces the variables or hypotheses of a universal statement or implication.\n\
 TypeTheoryTactic[\"Exact\", term] solves the goal with term.\n\
@@ -475,6 +475,12 @@ goalDisplay[data_, goal_] := Quiet @ catchKernelFailure[goalTerm[data, goal]]
 (* ::Subsection:: *)
 (*Tactics*)
 
+
+(* a tactic applied to a Failure, as to a proof that failed, gives that Failure: a theorem declared from it then reports
+   the cause, where the tactic left unevaluated around the Failure was no proof, and the Failure's message, which takes
+   that expression as its parameter, held the inner Failure's template, whose slot the outer template filled again
+   without end (exit 139 in W15) *)
+TypeTheoryTactic[_String | Automatic, ___][failure_Failure] := failure
 
 (* a tactic by its name, or Automatic, the portfolio; the proof it gives records it after the tactics of the proof it
    was applied to, whatever the tactics that ran inside it recorded *)

@@ -70,6 +70,7 @@ RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 - [Automatic]() tries the tactics of its portfolio on the first goal, and a tactic that does not close the goal leaves nothing behind. A hypothesis whose binder has no name, as in [Implies]() or [Not](), is introduced as `h1`, `h2`, …. When no tactic closes the goal, the result is a [Failure]() tagged `"NoProofFound"`, whose `"Tried"` gives, for each goal tried, the tag of each tactic's failure, or `"GoalsLeft"` for a tactic that left goals of its own. In a list of tactics, [Automatic]() stands for <code>[TypeTheoryTactic]()[[Automatic]()]</code>.
 - `"NonlinearArithmetic"` multiplies once: it adds products of two factors, not of three.
 - A tactic that does not apply gives a [Failure]() that says why, with the goal.
+- A tactic applied to a [Failure](), such as the result of a proof that failed, gives that [Failure](), so a later tactic or a theorem declared from it reports the first cause.
 
 ## Basic Examples
 
