@@ -448,6 +448,56 @@ VerificationTest[
 	TestID -> "Compiler-local-bindings-translate-without-discarding-a-global-assignment"
 ]
 
+(* The compiler sees only the binary clauses' length until the reader combines the alternatives of the unary
+   pattern. If a single definition still cannot cover both arities, keep the original two-argument axiom. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{expansion, numericInput, visits = 0, base = TypeTheoryEnvironment["NumberTheory"]},
+			numericInput[x_] := NumericQ[x];
+			expansion[x_Rational | x_Integer] /; 0 < x <= 1 := Denominator[x];
+			expansion[x_?numericInput, n_Integer?Positive] /; 0 < x <= 1 := n;
+			expansion[x_?numericInput, n_Integer?Positive] /; ! (0 < x <= 1) := Null /; (visits++; False);
+			expansion[x_Rational | x_Integer] /; ! (0 < x <= 1) := Null /; (visits++; False);
+			With[{read = TypeTheoryFormalize[expansion, base]},
+				MatchQ[read, {___, TypeTheoryAxiom[expansion, Expressions -> Expressions -> Expressions, __,
+					"Annotation" -> KeyValuePattern["NotRead" -> "Pattern"]]}] &&
+					Head[TypeTheoryEnvironment[base, read]] === TypeTheoryEnvironment &&
+					TypeTheoryFormalize[expansion, base, "Arity" -> 3]["FixedArities"] === {1, 2} &&
+					visits === 0
+			]
+		]
+	],
+	True,
+	TestID -> "An-alternative-on-one-argument-preserves-the-opaque-two-argument-reading"
+]
+
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{choice, ordinary, base = TypeTheoryEnvironment["NumberTheory"]},
+			choice[x_Integer | x_Rational] := Denominator[x];
+			choice[n_Integer?NonNegative, k_Integer?NonNegative] := n + k;
+			ordinary[x_Rational] := Denominator[x];
+			ordinary[n_Integer?NonNegative, k_Integer?NonNegative] := n + k;
+			With[{
+				one = TypeTheoryFormalize[choice, base, "Arity" -> 1],
+				two = TypeTheoryFormalize[choice, base, "Arity" -> 2],
+				ambiguous = TypeTheoryFormalize[ordinary, base]
+			},
+				MatchQ[TypeTheoryFormalize[choice, base],
+					{___, TypeTheoryAxiom[choice, Expressions -> Expressions -> Expressions, ___]}] &&
+					MatchQ[ambiguous, Failure["Unformalizable", _]] && ambiguous["FixedArities"] === {1, 2} &&
+					AllTrue[{one, two}, MatchQ[#, {_TypeTheoryDefinition}] &] &&
+					First[NormalForm[TypeTheoryTerm[choice[1/3], TypeTheoryEnvironment[base, one]]]] === 3 &&
+					First[NormalForm[TypeTheoryTerm[choice[4, 5], TypeTheoryEnvironment[base, two]]]] === 9
+			]
+		]
+	],
+	True,
+	TestID -> "Both-fixed-argument-counts-remain-selectable-after-combining-rational-alternatives"
+]
+
 (* A helper with a variable pattern and one fixed arity is still opaque at that arity.
    Its caller can use the axiom, with the original annotation. An explicit selection
    must not silently drop a variable pattern, nor select another fixed arity instead. *)

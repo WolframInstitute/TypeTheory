@@ -4827,6 +4827,35 @@ subtypeArgumentsCall[environment_, call : HoldComplete[callee_Symbol[arguments__
 definitionOf[HoldComplete[symbol_], HoldComplete[value_], None] := TypeTheoryDefinition[symbol, value]
 definitionOf[HoldComplete[symbol_], HoldComplete[value_], HoldComplete[type_]] := TypeTheoryDefinition[symbol, Typed[value, type]]
 
+(* A pattern with alternatives can hide a length test from the compiler. Combining x_Integer | x_Rational into
+   x_Rational can reveal a second fixed arity. If there is no definition, preserve the original axiom at the one
+   fixed arity of the unmodified patterns. *)
+rationalAlternativeQ::usage = "rationalAlternativeQ[statement] tests whether statement has a parameter x_Integer | x_Rational \
+that the reader combines into one rational parameter."
+
+rationalAlternativeQ[HoldComplete[SetDelayed[Verbatim[HoldPattern][left_], _]]] := MatchQ[
+	First[leftCallAndConditions[HoldComplete[left]]],
+	HoldComplete[_[___, argument_Alternatives, ___]] /;
+		integerTestArgument[HoldComplete[argument]] =!= HoldComplete[argument]
+]
+rationalAlternativeQ[_] := False
+
+originalFixedArity::usage = "originalFixedArity[name] gives a sole fixed argument count before combining the alternatives in an argument pattern."
+
+originalFixedArity[HoldComplete[symbol_Symbol]] := With[{source = definitionStatements[symbol]},
+	If[ ! FreeQ[source, _Alternatives] && AnyTrue[source, rationalAlternativeQ],
+		Replace[catchKernelFailure[lowerRewritten[source]], {
+			_[definitions_Association, ___] :>
+				Replace[definitionArities[Lookup[definitions, fullName[symbol], {}]], {
+					{arity_Integer} :> arity,
+					_ -> None
+				}],
+			_ -> None
+		}],
+		None
+	]
+]
+
 (* the axiom that the symbol computes, of the type given, or of the type Expressions -> ... -> Expressions its
    arguments take, with the reason it is no definition *)
 fallbackDeclarations[_, held : HoldComplete[symbol_Symbol], None, {}, _] /; DownValues[symbol] === {} && SubValues[symbol] =!= {} :=
@@ -4841,10 +4870,23 @@ fallbackDeclarations[_, held_, None, {}, _] /; definitionStatements @@ held =!= 
 	kernelFailure["Unformalizable", "`1` has DownValues, but the compiler gave no definition of a call of it. Read the patterns with \"Meaning\" -> \"Rules\" or give a function type with \"Type\".", {HoldForm @@ held}]
 fallbackDeclarations[_, held_, None, {}, _] :=
 	kernelFailure["Unformalizable", "`1` has no definitions to formalize: define it, or give its type with \"Type\".", {HoldForm @@ held}]
-fallbackDeclarations[environment_, held_, None, definitions_, reason_] := Replace[definitionArities[definitions], {
-	{arity_Integer} :> Append[missingDeclarations[environment, expressionsDeclarations[environment]], implementedAxiom[held, expressionsType[arity], reason]],
-	_ :> arityFailure[held, definitions, Automatic]
-}]
+fallbackDeclarations[environment_, held_, None, definitions_, reason_] := With[
+	{signature = Replace[definitionArities[definitions], {
+		{arity_Integer} :> {arity, reason},
+		choices : {_Integer, _Integer, ___} :> Replace[originalFixedArity[held], {
+			arity_Integer /; MemberQ[choices, arity] :> {arity, notRead["Pattern",
+				"Its clauses take " <> ToString[choices, InputForm] <>
+				" arguments. Before combining alternative patterns, only the clauses of arity " <> ToString[arity] <>
+				" have a fixed length test. Select another count with \"Arity\"."]},
+			_ -> None
+		}]
+	}]},
+	Replace[signature, {
+		{arity_Integer, note_notRead} :> Append[missingDeclarations[environment, expressionsDeclarations[environment]],
+			implementedAxiom[held, expressionsType[arity], note]],
+		_ :> arityFailure[held, definitions, Automatic]
+	}]
+]
 fallbackDeclarations[_, held_, type_HoldComplete, _, reason_] := {implementedAxiom[held, type, reason]}
 
 (* the annotation goes in evaluated, as TypeTheoryAxiom holds its arguments *)
