@@ -513,7 +513,7 @@ VerificationTest[
 			]]
 		]
 	],
-	{{"witness", "premise"}, {HoldComplete[P]}, "HypothesisInUse", {"premise", "intro"}, {}, TypeTheoryEnvironment},
+	{{"witness", "premise"}, {HoldComplete[P]}, "HypothesisInUse", {"premise", HoldComplete["intro"]}, {}, TypeTheoryEnvironment},
 	TestID -> "A-goal-of-Refine-cleared-keeps-its-id-and-a-hypothesis-a-mentioned-hole-may-use-stays"
 ]
 
