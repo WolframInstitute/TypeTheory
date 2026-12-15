@@ -3272,6 +3272,72 @@ VerificationTest[
 	TestID -> "Stern-s-sequence-by-literal-cases-and-conditions-on-its-argument-reads-through-fuel"
 ]
 
+(* Six calls can use the general membership declaration. With
+   both arguments unknown or an untyped input to the residue
+   test, the compiler needs a type for the function itself. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{inPair, hasZero, fromRange, hasPair, arbitrary, reduced, entry, natural, signed,
+			residues, base = TypeTheoryEnvironment["NumberTheory"]},
+			residues[m_Integer?Positive] := Union[PowerMod[Range[0, m/2], 2, m]];
+			inPair[x_] := MemberQ[{0, 1}, x];
+			hasZero[x_] := MemberQ[x, 0];
+			fromRange[x_] := MemberQ[Range[5], x];
+			hasPair[x_] := MemberQ[x, {1, 2}];
+			arbitrary[x_, a_] := MemberQ[x, a];
+			reduced[a_, m_Integer?Positive] := MemberQ[residues[m], Mod[a, m]];
+			entry[a_, m_Integer?Positive] := MemberQ[residues[m], a];
+			natural[x_, a_Integer?NonNegative] := MemberQ[x, a];
+			signed[v_, a_Integer] := MemberQ[v, a];
+			AllTrue[{inPair, hasZero, fromRange, hasPair, natural, signed}, Function[symbol,
+				With[{read = TypeTheoryFormalize[symbol, base]},
+					MatchQ[read, {___, _TypeTheoryDefinition}] && ! FreeQ[read, MemberQ] &&
+					(symbol =!= fromRange || ! FreeQ[read, Range])
+				]
+			]] &&
+			AllTrue[{arbitrary, reduced, entry}, Function[symbol, MatchQ[TypeTheoryFormalize[symbol, base], {___, _TypeTheoryAxiom}]]]
+		]
+	],
+	True,
+	TestID -> "Unrestricted-membership-keeps-the-general-declaration-or-asks-for-a-type"
+]
+
+(* The result of a modular power is natural. An unrestricted name
+   or a pattern in the same position can mean something else. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{residues, contains, literal, arbitrary, untyped, unknown, unrestricted, modulus, base = TypeTheoryEnvironment["NumberTheory"]},
+			residues[m_Integer?Positive] := Union[PowerMod[Range[0, m/2], 2, m]];
+			contains[a_Integer?NonNegative, m_Integer?Positive] := MemberQ[residues[m], a];
+			literal[m_Integer?Positive] := MemberQ[residues[m], 0];
+			arbitrary[items_, entry_] := MemberQ[items, entry];
+			untyped[a_, m_Integer?Positive] := MemberQ[residues[m], Mod[a, m]];
+			unknown[items_, a_Integer?NonNegative] := MemberQ[items, a];
+			unrestricted[items : {___Integer}, a_] := MemberQ[items, a];
+			modulus[a_Integer, m_] := MemberQ[residues[m], Mod[a, m]];
+			With[{declarations = TypeTheoryFormalize[contains, base]},
+				MatchQ[declarations, {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				MatchQ[TypeTheoryFormalize[literal, base], {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				! FreeQ[TypeTheoryFormalize[unknown, base], MemberQ] &&
+				MatchQ[TypeTheoryFormalize[unrestricted, base], {TypeTheoryAxiom[unrestricted, _, __,
+					"Annotation" -> KeyValuePattern["NotRead" -> "Pattern"]]}] &&
+				MatchQ[TypeTheoryFormalize[modulus, base], {TypeTheoryAxiom[modulus, _, __,
+					"Annotation" -> KeyValuePattern[{"NotRead" -> "Type", "Message" -> _String?(StringContainsQ[#, "modulus"] &)}]]}] &&
+				AllTrue[{untyped, arbitrary}, Function[symbol, MatchQ[TypeTheoryFormalize[symbol, base], {___, _TypeTheoryAxiom}]]] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[contains[4, 5], read, {"Decide"}]["Goals"] === {} &&
+					TypeTheoryProof[! contains[2, 5], read, {"Decide"}]["Goals"] === {} &&
+					FailureQ[TypeTheoryType[TypeTheoryTerm[contains[0, 0], read]]]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Membership-of-a-natural-residue-needs-both-the-list-and-the-entry-types"
+]
+
 (* Compute a list in ascending order with no repetitions, then test a signed
    value modulo m against the computed list. Missing 0 would break m = 1. *)
 VerificationTest[

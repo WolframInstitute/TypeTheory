@@ -314,6 +314,7 @@ heldConjunction[conditions_List] := Replace[Join @@ conditions, HoldComplete[par
 integerListAbsoluteTotal::usage = "integerListAbsoluteTotal marks the sum of absolute values over an integer list."
 integerListTotal::usage = "integerListTotal marks the sum of an integer list."
 integerListMember::usage = "integerListMember marks membership of an integer in a list of integers."
+naturalListMember::usage = "naturalListMember marks membership of a natural number in a list of natural numbers."
 
 (* TrueQ can be omitted from an exact comparison. Each reducer below is
    defined on every list in its declared domain. *)
@@ -435,7 +436,7 @@ plainNumericHelperQ::usage = "plainNumericHelperQ[held] tests whether a function
 
 plainNumericHelperQ[HoldComplete[helper_Symbol]] := AtomQ[Unevaluated[helper]] && ! systemSymbolQ[helper] &&
 	OwnValues[helper] === {} && UpValues[helper] === {} &&
-	MemberQ[{{}, {Protected}}, Attributes[helper]]
+	MemberQ[{{}, {Protected}}, DeleteCases[Attributes[helper], Temporary]]
 
 reducedPeriodQ::usage = "reducedPeriodQ[held] tests for the multiplicative order after removing the factors of the base from the denominator."
 
@@ -530,6 +531,30 @@ orderedTableCases[pair : HoldComplete[key_], {HoldComplete[KeyExistsQ[table_Symb
 	]
 ]
 orderedTableCases[_, _] := None
+
+(* MemberQ can match a pattern. Compare numbers only when the argument
+   is a natural number and the helper makes a list of natural residues.
+   The helper itself is still read and checked as a separate declaration. *)
+residueListQ::usage = "residueListQ[helper] tests whether a function lists the distinct residues of modular powers for a positive modulus."
+
+residueListQ[held : HoldComplete[helper_Symbol]] := plainNumericHelperQ[held] && MatchQ[definitionStatements[helper], {
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[Verbatim[PatternTest][Verbatim[Pattern][n_Symbol, Verbatim[Blank][Integer]], Positive]]],
+		Union[PowerMod[Range[0, Times[n_Symbol, Power[divisor_Integer, -1]]], exponent_Integer, n_Symbol]]]] /;
+		divisor > 0 && exponent > 0
+}]
+
+naturalEntryQ::usage = "naturalEntryQ[entry, modulus, left] tests for a natural number or the remainder of an integer by the positive modulus."
+
+naturalEntryQ[HoldComplete[n_Integer], _, _] := n >= 0
+naturalEntryQ[name : HoldComplete[_Symbol], _, _] := MemberQ[$naturalNames, name]
+naturalEntryQ[HoldComplete[Mod[x_Symbol, m_Symbol]], HoldComplete[m_Symbol], left_] :=
+	! FreeQ[left, Verbatim[Pattern][x, Verbatim[Blank][Integer]]]
+naturalEntryQ[_, _, _] := False
+
+integerListOperations[left_HoldComplete, HoldComplete[MemberQ[helper_Symbol[m_Symbol], entry_]]] /;
+	MemberQ[$positiveNames, HoldComplete[m]] && FreeQ[left, helper] &&
+	naturalEntryQ[HoldComplete[entry], HoldComplete[m], left] && residueListQ[HoldComplete[helper]] :=
+	HoldComplete[Inactive[naturalListMember][helper[m], entry]]
 
 (* Sort two positive integers once. Their minimum and maximum give
    the two components of the key. A table must be a fixed value
@@ -4260,16 +4285,45 @@ integerPredicateValue[HoldComplete[function : Function[{binders__}, _]], domains
 	]
 ]
 
+(* A computed list can now supply the element type to the general
+   MemberQ declaration. That does not restrict a blank in the second
+   argument. It can still stand for a pattern or a noninteger. *)
+unrestrictedEntryReason::usage = "unrestrictedEntryReason[value] gives the reason a membership check cannot use an unrestricted argument as an entry in a numerical list, or None."
+
+unrestrictedEntryReason[HoldComplete[Function[{binders__}, MemberQ[list_, entry_]]]] /;
+	AnyTrue[Cases[HoldComplete[binders], name_Symbol :> HoldPattern[name], {1}],
+		Function[name, ! FreeQ[HoldComplete[entry], name]]] := Replace[HoldComplete[list], {
+	HoldComplete[name_Symbol] /; ! FreeQ[HoldComplete[binders], HoldPattern[Typed[name, {Integers}]]] :>
+		notRead["Pattern", "The second argument of MemberQ can be a pattern. To test an integer value, give that argument an integer pattern or specify the type."],
+	HoldComplete[helper_Symbol[modulus_Symbol]] /;
+		MemberQ[HoldComplete[binders], HoldPattern[modulus]] && residueListQ[HoldComplete[helper]] :>
+		notRead["Type", "The modulus of the residue list needs a positive integer type. Give it a pattern such as m_Integer?Positive."],
+	HoldComplete[helper_Symbol[_]] /; residueListQ[HoldComplete[helper]] :>
+		notRead["Type", "The entry tested for membership in a residue list needs a type. Specify a natural entry or the remainder of an integer."],
+	_ -> None
+}]
+unrestrictedEntryReason[_] := None
+
 formalizeProgramOnce[environment_, held_, type_, definitions_List] := Replace[
 	Replace[integerPredicateTranslation[type, definitions], None :> translatedDefinitions[held, definitions]], {
 	{"IntegerPredicate", domains_List, value_, calls_List, default_} :> candidateDeclarations[
 		environment, held, type, definitions, calls,
 		Function[extended, Map[Function[reading, integerPredicateValue[reading, domains, default]], valueCandidates[extended, None, {value}]]]
 	],
-	{"Values", values_List, calls_List} :> candidateDeclarations[
-		environment, held, type, definitions, calls,
-		Function[extended, valueCandidates[extended, type, values]],
-		Function[{extended, candidates}, valuesTypeReason[extended, held, type, values, candidates]]
+	{"Values", values_List, calls_List} :> With[{
+		reason = If[type === None && MemberQ[calls, HoldComplete[MemberQ]],
+			SelectFirst[Map[unrestrictedEntryReason, values], Function[problem, problem =!= None], None],
+			None
+		]
+	},
+		If[reason === None,
+			candidateDeclarations[
+				environment, held, type, definitions, calls,
+				Function[extended, valueCandidates[extended, type, values]],
+				Function[{extended, candidates}, valuesTypeReason[extended, held, type, values, candidates]]
+			],
+			fallbackDeclarations[environment, held, type, definitions, reason]
+		]
 	],
 	{"NaturalRecursion", parts_Association, calls_List} :>
 		candidateDeclarations[environment, held, type, definitions, calls, Function[extended, naturalRecursionCandidates[extended, type, parts]]],
@@ -7407,7 +7461,8 @@ membershipTerm[HoldComplete[items_], HoldComplete[value_], type_] := HoldComplet
 translatedCore[coreForm["CallDynamic"][head_, {list_, element_}], locals_] /;
 	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[integerListMember]], ___]] :=
 	listMembership[list, element, Integers, locals]
-translatedCore[coreForm["Call"]["System`MemberQ", {list_, element_}], locals_] :=
+translatedCore[coreForm["CallDynamic"][head_, {list_, element_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[naturalListMember]], ___]] :=
 	listMembership[list, element, NonNegativeIntegers, locals]
 
 digitPeriod::usage = "digitPeriod marks the order of the base modulo the remaining denominator, or zero when that denominator is one."
