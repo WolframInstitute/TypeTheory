@@ -917,7 +917,7 @@ refinementLabelsQ[data_, specifications_List] := With[
 bindersWithDefinitions[head_, context_Association, ids_List, body_] := Fold[
 	Function[{accumulated, pair}, With[{entry = context[First[pair]], earlier = Last[pair]},
 		If[ KeyExistsQ[entry, "Value"],
-			localDefinition[entry["Name"], abstractFreeVariables[entry["Type"], earlier], abstractFreeVariables[entry["Value"], earlier], accumulated],
+			Construct[localDefinition, entry["Name"], abstractFreeVariables[entry["Type"], earlier], abstractFreeVariables[entry["Value"], earlier], accumulated],
 			Construct[head, entry["Name"], abstractFreeVariables[entry["Type"], earlier], accumulated, entry["Binder"]]
 		]
 	]],

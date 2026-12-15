@@ -351,7 +351,9 @@ VerificationTest[
 ]
 
 (* The local definition v is a sibling hole, or uses one lifted over x.
-   A step using v must see the same value as CoreGoals after that hole closes. *)
+   A step using v must see the same value as CoreGoals after that hole closes. The terms the proof assigns and the types
+   of its holes are core terms through and through: localDefinition holds its parts, so one built with unevaluated
+   parts kept the hypothesis it was built from, an association, in the proof *)
 VerificationTest[
 	With[{
 		application = WolframInstitute`TypeTheory`PackageScope`application,
@@ -376,14 +378,15 @@ VerificationTest[
 					{
 						proved["CoreGoals"],
 						Head[Append[prelude, TypeTheoryTheorem[RefinedSiblingValue, proved]]],
-						FailureQ[TypeTheoryTactic["Exact", "equalityReflexivity"["v"]][other]]
+						FailureQ[TypeTheoryTactic["Exact", "equalityReflexivity"["v"]][other]],
+						FreeQ[{Values[First[proved]["Assignments"]], Lookup[Values[First[proved]["Metavariables"]], "Type"]}, _Association]
 					}
 				],
 				{lift, {False, True}}
 			]
 		]
 	],
-	ConstantArray[{{}, TypeTheoryEnvironment, True}, 2],
+	ConstantArray[{{}, TypeTheoryEnvironment, True, True}, 2],
 	TestID -> "Refine-substitutes-a-solved-sibling-in-the-value-of-a-local-definition"
 ]
 
