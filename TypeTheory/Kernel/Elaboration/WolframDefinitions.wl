@@ -3458,6 +3458,29 @@ formalizeStatements[environment_, held : HoldComplete[head_Symbol], type_, Autom
 	binaryAlphabetQ[HoldComplete[test], HoldComplete[signs]] && aperiodicCorrelationsQ[HoldComplete[correlations]] :=
 	With[{declarations = isolatedDefinition[environment, held, complementaryWords[], type]}, declarations /; ListQ[declarations]]
 
+(* Every term is nonnegative. At a negative length the source
+   rejects the whole word. Returning 2 from that step makes the
+   final bound fail, regardless of earlier entries. *)
+lengthBound::usage = "lengthBound[radix] checks the sum of inverse powers for a list of code lengths in the given radix."
+
+lengthBound[radix_Integer] := HoldComplete[Function[{Typed[lengths, {Integers}]},
+	InductiveRecursor[List][
+		Function[{Typed[rest, {Integers}]}, Rationals], Typed[0, Rationals],
+		Function[{Typed[x, Integers], Typed[tail, {Integers}], Typed[prior, Rationals]},
+			If[x < 0, Typed[2, Rationals], (1/radix)^"integerAbsoluteNatural"[x] + prior]
+		], lengths
+	] <= 1
+]]
+
+formalizeStatements[environment_, held : HoldComplete[head_Symbol], type_, Automatic | 1, {
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][head_Symbol[Verbatim[Pattern][v_Symbol, Verbatim[Blank][List]]]],
+		TrueQ[And[VectorQ[v_Symbol, Function[And[IntegerQ[Slot[1]], GreaterEqual[Slot[1], 0]]]],
+			LessEqual[Total[Power[radix_Integer, Times[-1, v_Symbol]]], 1]]]
+	]],
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][head_Symbol[Verbatim[BlankNullSequence][]]], False]]
+}] /; plainNumericHelperQ[held] && IntegerQ[Unevaluated[radix]] && radix >= 2 :=
+	With[{read = isolatedDefinition[environment, held, lengthBound[radix], type]}, read /; ListQ[read]]
+
 (* A guarded lookup in a fixed table has a finite domain. Inspect the
    value while held. Neither a computation of the table nor a delayed
    entry is run to get a definition. *)

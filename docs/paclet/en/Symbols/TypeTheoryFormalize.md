@@ -1523,6 +1523,36 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+A codeword of length $n$ uses a fraction $2^{-n}$ of a binary code tree. The lengths satisfy the Kraft inequality when all are nonnegative and their fractions add up to at most one. A fixed alphabet size greater than two works in the same way.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+lengthsFit[v_List] := TrueQ[VectorQ[v, (IntegerQ[#] && # >= 0) &] && Total[2^(-v)] <= 1];
+lengthsFit[___] := False;
+SetTypeTheoryEnvironment[TypeTheoryFormalize[lengthsFit]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[lengthsFit[{1, 2, 2}] && ! lengthsFit[{1, 1, 1}], {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
 The squares modulo a positive integer $m$ are already represented by the integers from 0 through $\lfloor m/2\rfloor$. The remaining integers give the same residues by symmetry.
 
 ```wl

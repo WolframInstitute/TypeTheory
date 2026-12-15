@@ -214,5 +214,9 @@
 
 	(* Each positive shift contributes equally many agreements and disagreements. *)
 	{"oppositeWords", {GolayComplementaryPairQ}, GolayComplementaryPairQ[{0, 0}, {0, 1}], "Proved"},
-	{"identicalWords", {GolayComplementaryPairQ}, GolayComplementaryPairQ[{1, -1}, {1, -1}], "Refuted"}
+	{"identicalWords", {GolayComplementaryPairQ}, GolayComplementaryPairQ[{1, -1}, {1, -1}], "Refuted"},
+
+	{"completeCode", {KraftInequalityQ}, KraftInequalityQ[{1, 2, 2}], "Proved"},
+	{"negativeCodeLength", {KraftInequalityQ}, KraftInequalityQ[{2, -1}], "Refuted"},
+	{"overfullCode", {KraftInequalityQ}, KraftInequalityQ[{1, 1, 1}], "Refuted"}
 }

@@ -5044,3 +5044,28 @@ VerificationTest[
 	True,
 	TestID -> "Cancellation-at-every-shift-counts-agreements-on-each-binary-alphabet"
 ]
+
+VerificationTest[
+	Block[{lengthsFit, ternaryLengths, strictLengths, singletonBase},
+		With[{base = TypeTheoryEnvironment["NumberTheory"]},
+			lengthsFit[v_List] := TrueQ[VectorQ[v, (IntegerQ[#] && # >= 0) &] && Total[2^(-v)] <= 1];
+			lengthsFit[___] := False;
+			ternaryLengths[v_List] := TrueQ[VectorQ[v, (IntegerQ[#] && # >= 0) &] && Total[3^(-v)] <= 1];
+			ternaryLengths[___] := False;
+			strictLengths[v_List] := TrueQ[VectorQ[v, (IntegerQ[#] && # >= 0) &] && Total[2^(-v)] < 1];
+			strictLengths[___] := False;
+			singletonBase[v_List] := TrueQ[VectorQ[v, (IntegerQ[#] && # >= 0) &] && Total[1^(-v)] <= 1];
+			singletonBase[___] := False;
+			With[{first = TypeTheoryFormalize[lengthsFit, base], second = TypeTheoryFormalize[ternaryLengths, base]},
+				AllTrue[{first, second}, MatchQ[{_TypeTheoryDefinition}]] &&
+					AllTrue[{strictLengths, singletonBase}, Function[name, ! MatchQ[TypeTheoryFormalize[name, base], {__TypeTheoryDefinition}]]] &&
+					TypeTheoryProof[lengthsFit[{}] && lengthsFit[{0}] && lengthsFit[{1, 2, 2}] &&
+						! lengthsFit[{0, 1}] && ! lengthsFit[{-1, 2}] && ! lengthsFit[{1, 1, 1}] && ternaryLengths[{1, 1, 1}],
+						TypeTheoryEnvironment[base, Join[first, second]], {"Decide"}
+					]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "Lengths-of-codewords-must-be-nonnegative-and-their-inverse-powers-must-fit-in-one"
+]
