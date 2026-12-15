@@ -235,6 +235,8 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[swapped, "Meaning" -> "Rules"]]
 
 <!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
+The reading quotes each symbol by its full name. In a long rule it can bind one copy of a repeated name, then use that binding wherever the name occurs. Applying the function gives the same quoted expressions.
+
 The definition, as the environment holds it:
 
 ```wl

@@ -652,3 +652,39 @@ VerificationTest[
 	True,
 	TestID -> "Incomplete-exceptional-and-recursive-predicates-keep-their-evaluator-test"
 ]
+
+(* Sharing a name used under a quotation must preserve the matched
+   integer in every position and leave the right side unevaluated. *)
+VerificationTest[
+	Block[{manyCopies, repeatedLetter, ink, seen = 0, $TypeTheoryEnvironment},
+		ink[___] := (seen++; 0);
+		manyCopies[k_Integer] := ink[
+			repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k],
+			repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k],
+			repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k],
+			repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k],
+			repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k],
+			repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k], repeatedLetter[repeatedLetter[k], k]
+		];
+		SetTypeTheoryEnvironment["Prelude"];
+		With[{declarations = TypeTheoryFormalize[manyCopies, "Meaning" -> "Rules"]},
+			MatchQ[declarations, {_TypeTheoryDefinition}] &&
+			Count[declarations, HoldPattern[repeatedLetter], Infinity, Heads -> True] === 1 &&
+			Head[SetTypeTheoryEnvironment[declarations]] === TypeTheoryEnvironment &&
+			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[manyCopies]"[Unevaluated[manyCopies[7]]]],
+				TypeTheoryTerm["some"[Unevaluated[ink[
+					repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7],
+					repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7],
+					repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7],
+					repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7],
+					repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7],
+					repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7]
+				]]]]] &&
+			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[manyCopies]"[Unevaluated[manyCopies["seven"]]]],
+				TypeTheoryTerm[Typed["none", Option[Expressions]]]] &&
+			seen === 0
+		]
+	],
+	True,
+	TestID -> "Many-copies-of-one-quoted-symbol-preserve-the-matched-argument-and-stay-held"
+]

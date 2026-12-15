@@ -67,7 +67,10 @@ rulesDeclarations[environment_, held : HoldComplete[symbol_Symbol]] := Which[
 			Block[{$rootEnvironment = Append[$rootEnvironment, "Theory" -> environment]},
 				Reap[translatedRules[statements], atomDeclaration]
 			], {
-			{value_HoldComplete, atoms_} :> With[{declarations = Append[missingDeclarations[environment, DeleteDuplicates[Catenate[Catenate[atoms]]]], rulesDefinition[source, held, value]]},
+			{value_HoldComplete, atoms_} :> With[{declarations = Append[
+				missingDeclarations[environment, DeleteDuplicates[Catenate[Catenate[atoms]]]],
+				rulesDefinition[source, held, sharedQuotations[environment, value]]
+			]},
 				With[{checked = Quiet[TypeTheoryEnvironment[environment, declarations]]},
 					If[ FailureQ[checked],
 						throwFailure[Failure["Unformalizable", <|
@@ -81,6 +84,47 @@ rulesDeclarations[environment_, held : HoldComplete[symbol_Symbol]] := Which[
 			],
 			{{"Untranslatable", rule_}, _} :> kernelFailure["Untranslatable", "The rule `1` does not translate: its pattern has a part without a counterpart in matches.", {rule}]
 		}]]
+]
+
+(* In a long right side the same name can occur dozens of times.
+   A quotation uses one natural number for every character of the
+   full name. Share at most 24 symbols, each saving at least 55
+   character codes. Applying the bindings gives the original term. *)
+quotationNames::usage = "quotationNames[term] gives symbols of the held term, including its heads."
+
+quotationNames[term_HoldComplete] := Cases[term, s_Symbol /; AtomQ[Unevaluated[s]] :> HoldComplete[s], {1, Infinity}, Heads -> True]
+
+sharedQuotations::usage = "sharedQuotations[environment, term] binds symbols repeated in quotations, leaving the names of variables and splice operations alone."
+
+sharedQuotations[environment_, term : HoldComplete[Function[_, _]]] /; LeafCount[term] > 120 := With[
+	{symbols = quotationNames[term], outside = ReplaceAll[term, Verbatim[Unevaluated][_] :> 0]},
+	{forbidden = Join[quotationNames[outside], {HoldComplete[Unevaluated], HoldComplete[Apply],
+		HoldComplete[Sequence], HoldComplete[Prepend]}]},
+	{groups = KeyDrop[Counts[symbols], forbidden]},
+	{savings = Association[KeyValueMap[Function[{name, count},
+		If[count >= 3 && ! constantDeclaredQ[environment, name], name -> (count - 1) quotationLength[name], Nothing]
+	], groups]]},
+	{selected = Take[Keys[ReverseSort[Select[savings, Function[codes, codes >= 55]]]], UpTo[24]]},
+	If[selected === {}, term, Block[{$partCount = 0},
+		With[{parameters = Table[freshVariable["quotation"], {Length[selected]}]},
+			If[ContainsNone[parameters, symbols], shareSymbols[term, selected, parameters], term]
+		]
+	]]
+]
+sharedQuotations[_, term_] := term
+
+quotationLength::usage = "quotationLength[held] counts the characters of a symbol's full name."
+
+quotationLength[HoldComplete[symbol_Symbol]] := StringLength[Context[Unevaluated[symbol]]] + StringLength[SymbolName[Unevaluated[symbol]]]
+
+shareSymbols::usage = "shareSymbols[term, names, variables] abstracts the names over variables of type Expressions and supplies their quotations."
+
+shareSymbols[term_HoldComplete, names_List, variables_List] := Replace[
+	{ReplaceAll[term, MapThread[renaming, {names, variables}]],
+		Apply[Join, Map[Replace[HoldComplete[v_] :> HoldComplete[Typed[v, Expressions]]], variables]],
+		Apply[Join, Map[quotation, names]]},
+	{HoldComplete[Function[domain_, body_]], HoldComplete[types__], HoldComplete[values__]} :>
+		HoldComplete[Function[domain, Function[{types}, body][values]]]
 ]
 
 (* Keep the original reading wherever a symbol has DownValues. For an accessor such as
