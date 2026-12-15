@@ -239,6 +239,18 @@ If[! TrueQ[checkedSpecializationQ[determined]] || determined["Details"]["UsedPre
 ]
 Print["Determine proved the instance by applying ", First[determined["Details"]["UsedPremises"]], "."]
 
+cited = TypeTheoryProofReport[
+	ForAll[{Typed[n, Subtype[Function[{Typed[u, Naturals]}, u > 0]]]},
+		PowerSmoothNumberQ[n, 2] \[Implies] SmoothNumberQ[n["element"], 2]],
+	theory, "Search" -> "FindProof", "Premises" -> {"strongSmoothImpliesSmooth"}, TimeConstraint -> 30
+]
+If[! TrueQ[checkedSpecializationQ[cited]] || cited["UsedPremises"] =!= {"strongSmoothImpliesSmooth"} ||
+	cited["Prover"] =!= None || cited["ProofObject"] =!= None,
+	Print["FindProof did not use the named theorem directly."];
+	Exit[2]
+]
+Print["FindProof proved the instance by applying ", First[cited["UsedPremises"]], "."]
+
 (* Specialize the theorem at two, then check the original statement
    again when admitting the proof. *)
 atTwo = TypeTheoryProof[

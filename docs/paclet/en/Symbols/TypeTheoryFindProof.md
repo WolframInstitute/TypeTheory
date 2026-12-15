@@ -38,6 +38,7 @@ RelatedGuides: [Proofs, TypeTheory]
   - Where a step is not proved, the premises the prover cites are the only theorems from which the saturation of [TypeTheoryDetermine]() proves the goal again, and the kernel checks that proof.
   - An equation that the equational route does not prove takes the first-order route next, which also reads the hypotheses and premises that are no equations, as `h : PrimeQ[p]` or <code>[ForAll]()[{*x*}, *p*[*x*] \[Implies] *f*[*x*] == *c*]</code>. Each route's prover gets the [TimeConstraint]().
   - Without the clausal prover in the kernel's process, such a goal fails as before. TypeTheory never runs THVMLink's FindProof program, another process.
+- With [Method]() `->` [Automatic]() and one to eight named theorems, a goal outside the prover's language can still be an instance of a theorem. For a goal and theorems without universe parameters, [TypeTheoryFindProof]() tries to apply the theorems directly, for at most two seconds in total or the shorter [TimeConstraint](). The kernel checks the resulting proof term. If none applies, the original [Failure]() stands.
 - The result is an [Association]():
 
 | Key | Value |
@@ -45,9 +46,9 @@ RelatedGuides: [Proofs, TypeTheory]
 | `"Statement"` | *statement*, a [TypeTheoryTerm]() |
 | `"Proof"` | the finished [TypeTheoryProof](), checked by the kernel |
 | `"Prover"` | `"TFindProof"` or `"FindEquationalProof"`, or [None]() where no search was needed |
-| `"Premises"` | the premises given to the prover, in the order of their selection |
+| `"Premises"` | the selected premises in order, or the names supplied for a direct application |
 | `"UsedPremises"` | the premises the checked proof term cites |
-| `"ProofObject"` | the prover's [ProofObject](), or [None]() on the first-order route |
+| `"ProofObject"` | the prover's [ProofObject](), or [None]() for a first-order proof or a direct application |
 
 - A premise named by a string is the string, and one named by a symbol is the symbol in [HoldForm](); either is a premise again in `"Premises"`.
 - The tactic <code>[TypeTheoryTactic]()["FindProof"]</code> runs the same stages on a goal of a [TypeTheoryProof](): <code>[TypeTheoryTactic]()["FindProof", {*name*, ...}]</code> takes the premises named, and <code>[TypeTheoryTactic]()["FindProof", [All]()]</code> every one; [Method](), [TimeConstraint]() and `"MaxPremises"` follow as options.
@@ -198,6 +199,58 @@ Length[TypeTheoryFindProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, a + 
 ```
 
 <!-- => 18 -->
+
+---
+
+If every value of a function on the natural numbers is at most $b$, its first value is at most $b$. Prove this once for every bound.
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+```wl
+SetTypeTheoryEnvironment[{
+    TypeTheoryDefinition[AllValuesBounded,
+        {Typed[f, Naturals -> Naturals], Typed[b, Naturals]} |-> ForAll[{Typed[n, Naturals]}, f[n] <= b]
+    ],
+    TypeTheoryDefinition[InitialValueBounded,
+        {Typed[f, Naturals -> Naturals], Typed[b, Naturals]} |-> f[0] <= b
+    ],
+    TypeTheoryTheorem[BoundAtZero,
+        ForAll[{Typed[f, Naturals -> Naturals], Typed[b, Naturals]},
+            AllValuesBounded[f, b] \[Implies] InitialValueBounded[f, b]],
+        {f, b, bounded} |-> bounded[0]
+    ]
+}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 281 constants -->
+
+The new goal quantifies over functions, so the first-order prover cannot express it. Name the theorem to apply it directly with $b=2$. The result shows which theorem the proof uses.
+
+```wl
+TypeTheoryFindProof[ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 2]],
+    "Premises" -> {BoundAtZero}]
+```
+
+<!-- => <|"Statement" -> ∀_f∶ℕ→ℕ AllValuesBounded[f, 2] ⇒ InitialValueBounded[f, 2], "Proof" -> Proof complete, "Prover" -> None, "Premises" -> {BoundAtZero}, "UsedPremises" -> {BoundAtZero}, "ProofObject" -> None|> -->
+
+Give the same premise to the tactic in a proof.
+
+```wl
+TypeTheoryProof[ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 2]],
+    {TypeTheoryTactic["FindProof", {BoundAtZero}]}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ### MaxPremises
 

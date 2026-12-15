@@ -565,3 +565,100 @@ VerificationTest[
 	},
 	TestID -> "FindProof-skips-equational-route-for-predicates-hypotheses-and-numerals"
 ]
+
+(* The implication is an instance of a theorem about functions. Its
+   binder is outside first-order logic and the conclusion is no equation.
+   Test each original failure with a different set of available provers. *)
+functionBoundEnvironment = Block[{AllValuesBounded, InitialValueBounded, BoundAtZero},
+	TypeTheoryEnvironment["Prelude", {
+		TypeTheoryDefinition[AllValuesBounded,
+			{Typed[f, Naturals -> Naturals], Typed[b, Naturals]} |-> ForAll[{Typed[n, Naturals]}, f[n] <= b]
+		],
+		TypeTheoryDefinition[InitialValueBounded,
+			{Typed[f, Naturals -> Naturals], Typed[b, Naturals]} |-> f[0] <= b
+		],
+		TypeTheoryTheorem[BoundAtZero,
+			ForAll[{Typed[f, Naturals -> Naturals], Typed[b, Naturals]},
+				AllValuesBounded[f, b] \[Implies] InitialValueBounded[f, b]],
+			{f, b, bounded} |-> bounded[0]
+		]
+	}]
+]
+
+VerificationTest[
+	Block[{AllValuesBounded, InitialValueBounded, BoundAtZero, calls = 0},
+		And @@ Map[Function[enabled,
+			Block[{
+				WolframInstitute`TypeTheory`PackageScope`$theoremProver = None,
+				WolframInstitute`TypeTheory`PackageScope`$clausalProver = If[enabled,
+					Function[{problem, specifications, option}, calls++; <|"Status" -> "GaveUp"|>], None]
+			},
+				With[{
+					fail = If[enabled, "NotFirstOrder", "EquationExpected"],
+					search = Function[options, TypeTheoryFindProof[
+						ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 2]],
+						functionBoundEnvironment, Sequence @@ options
+					]]
+				},
+					With[{
+						result = search[{"Premises" -> {BoundAtZero}}],
+						tactic = TypeTheoryProof[
+							ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 2]],
+							functionBoundEnvironment, {TypeTheoryTactic["FindProof", {BoundAtZero}]}
+						],
+						afterIntroduction = TypeTheoryProof[
+							ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 2]],
+							functionBoundEnvironment, {TypeTheoryTactic["Introduce"], TypeTheoryTactic["FindProof", {BoundAtZero}]}
+						]
+					},
+						AssociationQ[result] && result["Proof"]["Goals"] === {} &&
+						result["Prover"] === None && result["ProofObject"] === None &&
+						result["UsedPremises"] === {HoldForm[BoundAtZero]} && tactic["Goals"] === {} &&
+						afterIntroduction["Goals"] === {} &&
+						With[{proof = result["Proof"]},
+							Head[TypeTheoryEnvironment[functionBoundEnvironment, {TypeTheoryTheorem["acceptedBound",
+								ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 2]], proof
+							]}]] === TypeTheoryEnvironment &&
+							FailureQ[TypeTheoryEnvironment[functionBoundEnvironment, {TypeTheoryTheorem["rejectedConverse",
+								ForAll[{Typed[f, Naturals -> Naturals]}, InitialValueBounded[f, 2] \[Implies] AllValuesBounded[f, 2]], proof
+							]}]]
+						] &&
+						AllTrue[{
+							search[{}],
+							search[{"Premises" -> {}}],
+							search[{"Premises" -> {"additionZeroLeft"}}],
+							search[{"Premises" -> {BoundAtZero, "absentTheorem"}}],
+							search[{"Premises" -> ConstantArray[BoundAtZero, 9]}],
+							TypeTheoryFindProof[
+								ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 1]],
+								functionBoundEnvironment, "Premises" -> {BoundAtZero}
+							]
+						}, Function[failure, FailureQ[failure] && failure["Tag"] === fail]]
+					]
+				]
+			]
+		], {False, True}] && calls === 0
+	],
+	True,
+	TestID -> "Named-theorems-can-specialize-outside-the-prover-languages-within-the-bound"
+]
+
+VerificationTest[
+	Block[{AllValuesBounded, InitialValueBounded, BoundAtZero,
+		WolframInstitute`TypeTheory`PackageScope`$theoremProver = None,
+		WolframInstitute`TypeTheory`PackageScope`$clausalProver = None},
+		Map[
+			Function[option,
+				With[{result = TypeTheoryFindProof[
+					ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 2]],
+					functionBoundEnvironment, "Premises" -> {BoundAtZero}, option
+				]},
+					If[FailureQ[result], result["Tag"], result]
+				]
+			],
+			{TimeConstraint -> 0, Method -> "TFindProof", Method -> "FindEquationalProof"}
+		]
+	],
+	{"InvalidTimeConstraint", "ProverUnavailable", "EquationExpected"},
+	TestID -> "Specialization-preserves-invalid-time-and-explicit-method-failures"
+]

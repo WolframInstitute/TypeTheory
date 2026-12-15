@@ -2042,11 +2042,43 @@ findEquationalProof[data_, goal_] := equationalGoalProof[data, goal, {}, $wolfra
    non-equational hypothesis, or whose sides hold a natural numeral at least 2 goes to the first-order route first,
    falling back to the equational route only if the goal is not first-order; and any other equation tries the
    equational route first and then the first-order route, each route's prover given the TimeConstraint *)
-findProof[data_, goal_, premises_, options_List] := With[
-	{
-		settings = findProofSettings[options],
-		introduced = introducedHypotheses[data, goal, 0]
-	},
+findProof[data_, goal_, premises_, options_List] := With[{settings = findProofSettings[options]},
+	If[settings[Method] === Automatic && ListQ[premises] && 0 < Length[premises] <= 8 && data["UniverseParameters"] === {},
+		Replace[catchKernelFailure[findProofAfterIntroduction[data, goal, premises, settings]], {
+			failure : Failure["NotFirstOrder" | "EquationExpected", _] :>
+				Replace[catchKernelFailure[specializedGoalProof[data, goal, premises, settings[TimeConstraint]]], {
+					solved_Association :> solved,
+					_ :> throwFailure[failure]
+				}],
+			failure_Failure :> throwFailure[failure]
+		}],
+		findProofAfterIntroduction[data, goal, premises, settings]
+	]
+]
+
+(* The goal can fall outside both external languages even though it is
+   an instance of a theorem the caller supplied. Restore its original
+   binders before applying that theorem, including any local variables. *)
+specializedGoalProof::usage = "specializedGoalProof[data, goal, premises, seconds] tries a direct application of a named theorem at the original goal."
+
+specializedGoalProof[data_, goal_, premises_List, seconds_] := With[
+	{current = currentGoal[data, goal]}, {ids = Keys[current["Context"]]},
+	{statement = makeDependentFunctionType[current["Context"], ids, current["Type"]]},
+	Replace[theoremSpecialization[data["Environment"], statement, premises, seconds], {
+		result_Association :> With[
+			{term = makeApplication[completedProofTerm[result["Proof"]], Map[freeVariable, ids]]},
+			{solved = solvedByCheckedProof[data, goal, current, term]},
+			recordEquationalReport["Premises" -> premises, "Prover" -> None, "ProofObject" -> None];
+			solved
+		],
+		_ -> None
+	}]
+]
+
+findProofAfterIntroduction::usage = "findProofAfterIntroduction[data, goal, premises, settings] tries the equational and first-order provers on the introduced goal."
+
+findProofAfterIntroduction[data_, goal_, premises_, settings_Association] := With[
+	{introduced = introducedHypotheses[data, goal, 0]},
 	With[{target = If[introduced === data, goal, First[introduced["Goals"]]], prover = equationalProver[settings[Method], settings[TimeConstraint]]},
 		Which[
 			settings[Method] === "FindEquationalProof" || clausalProver[] === None,
