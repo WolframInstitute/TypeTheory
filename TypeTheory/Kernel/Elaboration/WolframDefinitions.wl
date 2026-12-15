@@ -3481,6 +3481,47 @@ formalizeStatements[environment_, held : HoldComplete[head_Symbol], type_, Autom
 }] /; plainNumericHelperQ[held] && IntegerQ[Unevaluated[radix]] && radix >= 2 :=
 	With[{read = isolatedDefinition[environment, held, lengthBound[radix], type]}, read /; ListQ[read]]
 
+(* If the distances from a to b and from b to c have squares u
+   and v, then b lies on the segment precisely when the square w
+   of the distance from a to c satisfies w - u - v = 2 Sqrt[u v].
+   Compare the sign first, then the squares, all over the rationals. *)
+segmentMembership::usage = "segmentMembership[] gives the predicate that the middle point lies on the closed segment between the other two rational vectors."
+
+segmentMembership[] := HoldComplete[Function[{Typed[a, {Rationals}], Typed[b, {Rationals}], Typed[c, {Rationals}]},
+	Length[a] > 0 && Length[a] == Length[b] && Length[b] == Length[c] &&
+	With[{square = Function[{Typed[u, {Rationals}], Typed[v, {Rationals}]},
+		InductiveRecursor[List][
+			Function[{Typed[l, {Rationals}]}, {Rationals} -> Rationals],
+			Function[{Typed[other, {Rationals}]}, Typed[0, Rationals]],
+			Function[{Typed[x, Rationals], Typed[xs, {Rationals}], Typed[previous, {Rationals} -> Rationals], Typed[other, {Rationals}]},
+				InductiveRecursor[List][
+					Function[{Typed[l, {Rationals}]}, Rationals], Typed[0, Rationals],
+					Function[{Typed[y, Rationals], Typed[ys, {Rationals}], Typed[unused, Rationals]},
+						(x - y)^2 + previous[ys]
+					], other
+				]
+			], u
+		][v]
+	]},
+		With[{left = square[a, b], right = square[b, c], across = square[a, c]},
+			across >= left + right && (across - left - right)^2 == 4 left right
+		]
+	]
+]]
+
+formalizeStatements[environment_, held : HoldComplete[head_Symbol],
+	type : HoldComplete[{Rationals} -> {Rationals} -> {Rationals} -> TypeUniverse[0]], Automatic | 3, {
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][Verbatim[Condition][head_Symbol[
+		Verbatim[Pattern][a_Symbol, {Verbatim[PatternTest][Verbatim[BlankSequence][], NumericQ]}],
+		Verbatim[Pattern][b_Symbol, {Verbatim[PatternTest][Verbatim[BlankSequence][], NumericQ]}],
+		Verbatim[Pattern][c_Symbol, {Verbatim[PatternTest][Verbatim[BlankSequence][], NumericQ]}]
+	], And[SameQ[Length[a_Symbol], Length[b_Symbol]], SameQ[Length[b_Symbol], Length[c_Symbol]]]]],
+		If[SameQ[a_Symbol, c_Symbol], SameQ[b_Symbol, a_Symbol], TrueQ[RegionMember[Line[{a_Symbol, c_Symbol}], b_Symbol]]]
+	]],
+	HoldComplete[SetDelayed[Verbatim[HoldPattern][head_Symbol[Verbatim[BlankNullSequence][]]], False]]
+}] /; plainNumericHelperQ[held] && DuplicateFreeQ[{held, HoldComplete[a], HoldComplete[b], HoldComplete[c]}] :=
+	With[{read = isolatedDefinition[environment, held, segmentMembership[], type]}, read /; ListQ[read]]
+
 (* A guarded lookup in a fixed table has a finite domain. Inspect the
    value while held. Neither a computation of the table nor a delayed
    entry is run to get a definition. *)

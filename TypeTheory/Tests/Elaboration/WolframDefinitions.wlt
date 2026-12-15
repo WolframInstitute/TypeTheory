@@ -5069,3 +5069,30 @@ VerificationTest[
 	True,
 	TestID -> "Lengths-of-codewords-must-be-nonnegative-and-their-inverse-powers-must-fit-in-one"
 ]
+
+VerificationTest[
+	Block[{onInterval, elsewhere},
+		With[{base = TypeTheoryEnvironment["NumberTheory"]},
+			onInterval[a : {__?NumericQ}, b : {__?NumericQ}, c : {__?NumericQ}] /;
+				Length[a] === Length[b] && Length[b] === Length[c] :=
+				If[a === c, b === a, TrueQ[RegionMember[Line[{a, c}], b]]];
+			onInterval[___] := False;
+			elsewhere[a : {__?NumericQ}, b : {__?NumericQ}, c : {__?NumericQ}] /;
+				Length[a] === Length[b] && Length[b] === Length[c] :=
+				If[a === c, b === a, TrueQ[RegionMember[Line[{a, b}], c]]];
+			elsewhere[___] := False;
+			With[{type = {Rationals} -> {Rationals} -> {Rationals} -> TypeUniverse[0]},
+				{read = TypeTheoryFormalize[onInterval, base, "Type" -> type]},
+				MatchQ[read, {_TypeTheoryDefinition}] &&
+					! MatchQ[TypeTheoryFormalize[elsewhere, base, "Type" -> type], {__TypeTheoryDefinition}] &&
+					TypeTheoryProof[onInterval[{0}, {1/2}, {1}] && onInterval[{1}, {1}, {1}] &&
+						! onInterval[{0}, {2}, {1}] && ! onInterval[{0, 0}, {1, 0}, {2, 2}] &&
+						! onInterval[{0}, {0, 0}, {0}] && ! onInterval[{}, {}, {}],
+						TypeTheoryEnvironment[base, read], {"Decide"}
+					]["Goals"] === {}
+			]
+		]
+	],
+	True,
+	TestID -> "Membership-of-the-middle-point-in-a-segment-uses-the-sign-and-the-square"
+]

@@ -1553,6 +1553,39 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
+Three rational points determine three squared distances $u$, $v$ and $w$. The middle point lies on the segment between the endpoints when $\sqrt{u}+\sqrt{v}=\sqrt{w}$, with $w$ the squared distance between the endpoints. The reading checks that $w-u-v$ is nonnegative and its square is $4 u v$. Both tests use rational arithmetic.
+
+```wl
+SetTypeTheoryEnvironment["NumberTheory"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
+
+```wl
+onInterval[a : {__?NumericQ}, b : {__?NumericQ}, c : {__?NumericQ}] /;
+    Length[a] === Length[b] && Length[b] === Length[c] :=
+    If[a === c, b === a, TrueQ[RegionMember[Line[{a, c}], b]]];
+onInterval[___] := False;
+SetTypeTheoryEnvironment[TypeTheoryFormalize[onInterval,
+    "Type" -> {Rationals} -> {Rationals} -> {Rationals} -> TypeUniverse[0]]]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
+
+```wl
+TypeTheoryProof[onInterval[{0}, {1/2}, {1}] && ! onInterval[{0}, {2}, {1}], {"Decide"}]
+```
+
+<!-- => Proof complete -->
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
+
+---
+
 The squares modulo a positive integer $m$ are already represented by the integers from 0 through $\lfloor m/2\rfloor$. The remaining integers give the same residues by symmetry.
 
 ```wl

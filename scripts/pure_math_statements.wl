@@ -218,5 +218,10 @@
 
 	{"completeCode", {KraftInequalityQ}, KraftInequalityQ[{1, 2, 2}], "Proved"},
 	{"negativeCodeLength", {KraftInequalityQ}, KraftInequalityQ[{2, -1}], "Refuted"},
-	{"overfullCode", {KraftInequalityQ}, KraftInequalityQ[{1, 1, 1}], "Refuted"}
+	{"overfullCode", {KraftInequalityQ}, KraftInequalityQ[{1, 1, 1}], "Refuted"},
+
+	{"pointOnSegment", {Typed[BetweenQ, {Rationals} -> {Rationals} -> {Rationals} -> TypeUniverse[0]]},
+		BetweenQ[{1/2, 0}, {1, 1/2}, {3/2, 1}], "Proved"},
+	{"outsideSegment", {Typed[BetweenQ, {Rationals} -> {Rationals} -> {Rationals} -> TypeUniverse[0]]},
+		BetweenQ[{0}, {2}, {1}], "Refuted"}
 }
