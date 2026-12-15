@@ -374,6 +374,28 @@ In fact 4 is smooth at 2, but the power of 2 dividing 4 is 4. A final check requ
 forward proof for the reverse implication. Count this as a supplied proof separately from the results
 of `--statements`, which uses automatic search.
 
+### Probability vectors and total variation
+
+[The probability example](../../scripts/prove_pure_math_mass.wls) reads `ProbabilityVectorQ`
+and `TotalVariationNorm` on nonempty lists of rationals. A probability vector has no
+negative coordinates and has sum one. Taking absolute values preserves each coordinate,
+so the total variation norm is one.
+
+```bash
+wolframscript -f scripts/prove_pure_math_mass.wls /path/to/PureMath/PureMath
+```
+
+The script supplies a proof by list induction. Its three reductions also take empty
+lists, since the tail of a singleton is empty. The proof first shows that a nonnegative
+minimum makes both the head and the minimum of the tail nonnegative. It then replaces
+the absolute value of the head and applies the induction hypothesis to the tail.
+The kernel checks the result on the two original functions.
+
+The script calls `TypeTheoryProofReport` on the converse. A one-coordinate vector
+such as `{-1}` has total variation norm one and fails the probability test. The script
+checks the proof of the negation separately and verifies that the forward proof cannot
+prove the converse. The output shows the proof dependencies in each direction.
+
 ### Sharing helpers in a statement
 
 For a statement about several functions, extend one environment in sequence. Reading each from the
