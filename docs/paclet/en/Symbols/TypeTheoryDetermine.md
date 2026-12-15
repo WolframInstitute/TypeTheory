@@ -150,7 +150,7 @@ A zero remainder says that $c$ is a multiple of $b$. If $a$ divides $b$, it also
 TypeTheoryDetermine[ForAll[{a, b, c}, Mod[c, b] == 0 \[Implies] Divisible[b, a] \[Implies] Mod[c, a] == 0]]
 ```
 
-<!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ Mod[c, b] == 0 ⇒ Divisible[b, a] ⇒ Mod[c, a] == 0, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> <||>, "Constructive" -> True, "ComputationallyDecidable" -> True, "Method" -> "Portfolio", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Proved", "Statement" -> ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ Mod[c, b] == 0 ⇒ Divisible[b, a] ⇒ Mod[c, a] == 0, "Proof" -> Proof complete, "Counterexample" -> None, "Witness" -> None, "Models" -> None, "Axioms" -> <||>, "Constructive" -> True, "ComputationallyDecidable" -> False, "Method" -> "Portfolio", "Details" -> <||>|> -->
 
 The uniqueness of the quotient proves an equation of quotients, with the remainder it needs, <code>[Mod]()[*n*, *s*]</code>, solved from $n + s = s (q + 1) + r$, $q$ the quotient of $n$:
 
