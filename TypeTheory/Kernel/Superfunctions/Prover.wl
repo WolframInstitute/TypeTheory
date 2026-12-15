@@ -614,7 +614,7 @@ constantMatchProof[environment_, statement_, parameters_List] := With[
 				{motive = makeLambda[extendContext[context, id, HoldComplete["answer"], coreBooleans[], "Explicit"],
 					{id}, coreEquality[type, body, right]],
 				proof = makeApplication[coreConstant[HoldComplete["equalityReflexivity"], {1}], {type, right}]},
-				If[definitionallyEqualQ[environment, context, body /. freeVariable[id] -> coreConstant[HoldComplete["true"]], right],
+				If[withKernelCaches[definitionallyEqualQ[environment, context, body /. freeVariable[id] -> coreConstant[HoldComplete["true"]], right]],
 					termProof[environment, statement, parameters, makeLambda[context, opened["VariableIds"],
 						makeApplication[coreConstant[recursorName[HoldComplete[Booleans]], {0}], {motive, proof, proof, test}]
 					]],
@@ -1564,11 +1564,11 @@ listStepBound[env_, context_, value_] := With[
 	{id = If[context === <||>, Throw[Failure["NoListHypothesis", <||>], listBoundProof], Last[Keys[context]]]},
 	Replace[weakHeadNormalForm[env, context, context[id]["Type"]], {
 		application[application[constantReference[HoldComplete[LessEqual], _], count_], length_] :>
-			With[{lemma = Which[
+			With[{lemma = withKernelCaches[Which[
 				definitionallyEqualQ[env, context, value, count], HoldComplete["lessEqualStep"],
 				definitionallyEqualQ[env, context, value, makeApplication[coreConstant[HoldComplete["successor"]], {count}]], HoldComplete["lessEqualSuccessor"],
 				True, Throw[Failure["NoListStep", <||>], listBoundProof]
-			]},
+			]]},
 				makeApplication[coreConstant[lemma], {count, length, freeVariable[id]}]
 			],
 		_ :> Throw[Failure["NoListHypothesis", <||>], listBoundProof]
