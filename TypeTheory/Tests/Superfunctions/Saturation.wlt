@@ -321,6 +321,29 @@ VerificationTest[
 	TestID -> "Determine-proves-a-sum-by-induction-with-its-definition's-equations"
 ]
 
+(* A failed induction can be tried again after generalizing the
+   other entries of the context. Count attempts without relying on
+   the time a particular machine takes to search. *)
+VerificationTest[
+	Block[{attempts = {}, base = TypeTheoryEnvironment["Prelude"]},
+		Block[{WolframInstitute`TypeTheory`Superfunctions`Prover`Private`runInductionOnVar =
+			Function[{proof, variable, generalized}, AppendTo[attempts, generalized]; Failure["InductionFailed", <||>]]},
+			WolframInstitute`TypeTheory`Superfunctions`Prover`Private`tryInductionProof[
+				TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n == n + 1], base]
+			];
+			With[{one = attempts},
+				attempts = {};
+				WolframInstitute`TypeTheory`Superfunctions`Prover`Private`tryInductionProof[
+					TypeTheoryProof[ForAll[{Typed[m, Naturals], Typed[n, Naturals]}, m == n], base]
+				];
+				{one, attempts}
+			]
+		]
+	],
+	{{False}, {False, False, True, True}},
+	TestID -> "Induction-retries-a-variable-only-when-another-entry-can-be-generalized"
+]
+
 VerificationTest[
 	(* the step of 4 cubes[n] == (2 triangle[n])^2 needs triangle's closed form, which no one stated: the polynomial through
 	   triangle's values, 2 triangle[n] == n^2 + n, is conjectured, proved with its equations, and a theorem of the search

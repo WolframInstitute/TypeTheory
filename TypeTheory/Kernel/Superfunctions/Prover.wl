@@ -1610,7 +1610,12 @@ tryNaturalInductionProof[introduced_TypeTheoryProof, current_] := Module[
 				Function[pair, With[{res = runInductionOnVar[introduced, First[pair], Last[pair]]},
 					If[ ! FailureQ[res] && goalsClosedQ[res], Throw[res, runInductionOnVar]]
 				]],
-				Join[Map[Function[id, {id, False}], Take[natVars, UpTo[3]]], Map[Function[id, {id, True}], Take[natVars, UpTo[2]]]]
+				(* With only the induction variable in the context, there is nothing
+				   to generalize. A second attempt would repeat the first proof search. *)
+				Join[
+					Map[Function[id, {id, False}], Take[natVars, UpTo[3]]],
+					If[Length[current["Context"]] > 1, Map[Function[id, {id, True}], Take[natVars, UpTo[2]]], {}]
+				]
 			];
 			None,
 			runInductionOnVar
