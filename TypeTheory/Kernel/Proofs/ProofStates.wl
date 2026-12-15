@@ -39,6 +39,8 @@ The tactics:
 	"Induction", term       for a term that is no hypothesis, splits on a new variable that takes the place of
 	"Cases", term           every copy of the term in the goal; a proof is split though the goal has no copy of it
 	"Generalize", h, ...    moves the hypotheses h, ..., with those that depend on them, back into the goal
+	"Clear", h, ...         removes the hypotheses h, ..., which nothing left depends on: not the goal, another
+	                        hypothesis, nor the hole of a goal that may use them; the goal keeps its id and case
 	"Constructor"           applies the first constructor of the goal's inductive type that applies
 	"Assumption"            solves the goal with a hypothesis of the same type
 	"Hole", annotation      closes the goal with a hole, a proof left to give, which the theorem declares (Holes.wl)
@@ -179,6 +181,7 @@ TypeTheoryTactic[\"Reflexivity\"] solves an equation whose sides are equal by co
 TypeTheoryTactic[\"Induction\", x] splits on the variable x of an inductive type, one goal per constructor.\n\
 TypeTheoryTactic[\"Cases\", x] splits on x without induction hypotheses.\n\
 TypeTheoryTactic[\"Generalize\", h, ...] moves the hypotheses h, ..., and those that depend on them, back into the goal.\n\
+TypeTheoryTactic[\"Clear\", h, ...] removes the hypotheses h, ... from the goal, which nothing left depends on.\n\
 TypeTheoryTactic[\"Constructor\"] applies the first constructor of the goal's inductive type that applies to it.\n\
 TypeTheoryTactic[\"Assumption\"] solves the goal with a hypothesis of the same type.\n\
 TypeTheoryTactic[\"Rewrite\", h] replaces an instance of the left side of the equation h in the goal by its right side; \
@@ -596,6 +599,7 @@ runTactic[mode : "Induction" | "Cases", Hold[variable : _Symbol | _String], data
 	eliminate[data, goal, HoldComplete[variable], mode]
 runTactic[mode : "Induction" | "Cases", Hold[term_], data_, goal_] := eliminateTerm[data, goal, HoldComplete[term], mode]
 runTactic["Generalize", Hold[names : (_Symbol | _String) ..], data_, goal_] := generalize[data, goal, HoldComplete /@ Unevaluated[{names}]]
+runTactic["Clear", Hold[names : (_Symbol | _String) ..], data_, goal_] := clearHypotheses[data, goal, HoldComplete /@ Unevaluated[{names}]]
 runTactic["Constructor", Hold[], data_, goal_] := constructorTactic[data, goal]
 runTactic["Change", Hold[statement_], data_, goal_] := change[data, goal, HoldComplete[statement]]
 runTactic["Have", Hold[name : _Symbol | _String, statement_], data_, goal_] := have[data, goal, HoldComplete[name], HoldComplete[statement]]
@@ -3481,6 +3485,41 @@ generalize[data_, goal_, names_List] := With[{current = currentGoal[data, goal],
 			]
 		]
 	]
+]
+
+
+(* "Clear", h, ...: the goal without the hypotheses h, ..., as a goal of the same type, id and case whose term the
+   cleared goal takes as it is; refused where something left mentions one of them: the goal's type, a hypothesis kept,
+   its type or its value, or a hole in them of a goal whose hypotheses include it, which that goal's proof may use *)
+clearHypotheses[data_, goal_, names_List] := With[{current = currentGoal[data, goal], newGoal = freshMetavariableId[]},
+	With[{cleared = Function[name, hypothesisId[data, goal, current["Context"], name]] /@ names},
+		With[{kept = KeyDrop[current["Context"], cleared], entry = data["Metavariables"][goal]},
+			If[ FreeQ[{current["Type"], Values[kept]}, freeVariable[Alternatives @@ cleared]] &&
+				! IntersectingQ[cleared, Catenate[Map[Function[hole, holeHypotheses[data, hole]], holesMentioned[{current["Type"], Values[kept]}]]]],
+				solveGoal[data, goal, metavariable[newGoal], {newGoal -> Join[
+					<|"Case" -> None|>,
+					KeyTake[entry, {"Case", "Label"}],
+					<|"Context" -> kept, "Type" -> current["Type"]|>
+				]}],
+				tacticFailure[
+					"HypothesisInUse",
+					"The goal `1` still depends on `2`: its type, another hypothesis or the hole of a goal that may use it mentions it.",
+					data,
+					goal,
+					{Row[Map[Function[name, HoldForm @@ name], names], ", "]}
+				]
+			]
+		]
+	]
+]
+
+(* the ids of the metavariables a term mentions *)
+holesMentioned[term_] := DeleteDuplicates[Cases[term, metavariable[id_] :> id, {0, Infinity}, Heads -> True]]
+
+(* the ids of the hypotheses the term filling a hole may use: those of its goal, or of the goal a hole lifted out of a
+   goal by "Refine" stands for *)
+holeHypotheses[data_, hole_] := With[{owner = Lookup[Lookup[Lookup[data, "DelayedHoles", <||>], hole, <||>], "Goal", hole]},
+	Keys[Lookup[Lookup[data["Metavariables"], owner, <||>], "Context", <||>]]
 ]
 
 

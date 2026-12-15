@@ -32,6 +32,7 @@ RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 | `"Cases", x` | one goal per constructor of the type of `x`, without induction hypotheses |
 | `"Induction", term` or `"Cases", term` | for a term that is no hypothesis, splits on a new variable in the place of every copy of the term in the goal; each goal states its case with the recursors that meet a constructor computed; a proof, such as a fact that an order is total, is split though the goal has no copy of it |
 | `"Generalize", h, ...` | moves the hypotheses `h, ...`, with those that depend on them, back into the goal |
+| `"Clear", h, ...` | removes the hypotheses *h*, ... from the goal, which nothing left depends on; the goal keeps its id |
 | `"Constructor"` | applies the first constructor of the goal's inductive type that applies |
 | `"Assumption"` | solves the goal with a hypothesis of the same type |
 | `"Hole"`, `"Hole", annotation` | closes the goal with a [TypeTheoryHole](), a proof left to give, which the theorem declared with the proof keeps |

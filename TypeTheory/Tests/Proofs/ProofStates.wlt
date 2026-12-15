@@ -428,6 +428,72 @@ VerificationTest[
 	TestID -> "Focus-takes-the-kth-open-goal-counted-from-the-last-for-a-negative-k"
 ]
 
+(* "Clear" removes hypotheses nothing left depends on, so that "Assumption" no longer sees them, and refuses one the goal,
+   another hypothesis or an unknown name needs *)
+VerificationTest[
+	With[
+		{
+			pair = TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, m == m], prelude, {"Introduce"[n, m]}],
+			guarded = TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, Implies[n == 0, True]], prelude, {"Introduce"[n, h]}],
+			assumed = TypeTheoryProof[ForAll[{Typed[p, TypeUniverse[0]]}, Implies[p, p]], prelude, {"Introduce"[p, h]}]
+		},
+		With[{cleared = TypeTheoryTactic["Clear", n][pair]},
+			{
+				Lookup[First[cleared["CoreGoals"]]["Context"], "Name"],
+				Head[Append[prelude, TypeTheoryTheorem[ClearedUnused, TypeTheoryTactic["Reflexivity"][cleared]]]],
+				First[TypeTheoryTactic["Clear", m][pair]],
+				First[TypeTheoryTactic["Clear", n][guarded]],
+				First[TypeTheoryTactic["Clear", h, n][guarded]["CoreGoals"]]["Context"],
+				TypeTheoryTactic["Assumption"][assumed]["CoreGoals"],
+				FailureQ[TypeTheoryTactic["Assumption"][TypeTheoryTactic["Clear", h][assumed]]],
+				First[TypeTheoryTactic["Clear", p][assumed]],
+				First[TypeTheoryTactic["Clear", k][assumed]]
+			}
+		]
+	],
+	{
+		{HoldComplete[m]}, TypeTheoryEnvironment, "HypothesisInUse", "HypothesisInUse", {}, {}, True, "HypothesisInUse",
+		"UnknownHypothesis"
+	},
+	TestID -> "Clear-removes-hypotheses-nothing-left-depends-on"
+]
+
+(* a goal of "Refine" cleared keeps its id and case; a hypothesis the hole of another goal may use is not cleared from a
+   goal whose type mentions that hole, as the premise mentions its witness *)
+VerificationTest[
+	With[
+		{
+			application = WolframInstitute`TypeTheory`PackageScope`application,
+			constantReference = WolframInstitute`TypeTheory`PackageScope`constantReference,
+			metavariable = WolframInstitute`TypeTheory`PackageScope`metavariable
+		},
+		With[{introduced = TypeTheoryProof[ForAll[{Typed[P, TypeSpecifier[{NonNegativeIntegers} -> TypeUniverse[0]]], Typed[h, P[0]]}, Exists[{Typed[x, NonNegativeIntegers]}, P[x]]], prelude, {"Introduce"[P, h]}]},
+			Replace[First[introduced["CoreGoals"]]["Type"], application[application[constantReference[HoldComplete[Exists], levels_], domain_], predicate_] :> With[
+				{
+					term = application[application[application[application[constantReference[HoldComplete["existsIntroduction"], levels], domain], predicate], metavariable[1]], metavariable[2]],
+					goals = {<|"Id" -> "witness", "Type" -> domain|>, <|"Id" -> "premise", "Type" -> application[predicate, metavariable[1]], "Case" -> "intro"|>}
+				},
+				With[{refined = TypeTheoryTactic["Refine", term, goals][introduced]},
+					With[{cleared = TypeTheoryTactic["Clear", h][refined]},
+						With[{proved = TypeTheoryTactic["Exact", h][TypeTheoryTactic["Exact", 0][cleared]]},
+							{
+								Lookup[cleared["CoreGoals"], "Id"],
+								Lookup[First[cleared["CoreGoals"]]["Context"], "Name"],
+								First[TypeTheoryTactic["Clear", h][TypeTheoryTactic["Focus", "premise"][refined]]],
+								Lookup[First[TypeTheoryTactic["Clear", h][TypeTheoryTactic["Focus", "premise"][TypeTheoryTactic["Exact", 0][refined]]]["CoreGoals"]], {"Id", "Case"}],
+								proved["CoreGoals"],
+								Head[Append[prelude, TypeTheoryTheorem[ClearedWitness, proved]]]
+							}
+						]
+					]
+				]
+			]]
+		]
+	],
+	{{"witness", "premise"}, {HoldComplete[P]}, "HypothesisInUse", {"premise", "intro"}, {}, TypeTheoryEnvironment},
+	TestID -> "A-goal-of-Refine-cleared-keeps-its-id-and-a-hypothesis-a-mentioned-hole-may-use-stays"
+]
+
 (* a closed core term, with no goals listed, solves the goal as "Exact" does *)
 VerificationTest[
 	With[
