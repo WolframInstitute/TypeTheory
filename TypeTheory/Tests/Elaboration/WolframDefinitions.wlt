@@ -3403,6 +3403,30 @@ VerificationTest[
 	TestID -> "An-integer-default-alone-does-not-select-the-domain-of-an-unrestricted-pattern"
 ]
 
+(* Known domains allow each of the six readings without any axiom. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{residues, reduced, natural, signed, weight, direct, delegated, unitary, common,
+			base = TypeTheoryEnvironment["NumberTheory"]},
+			residues[m_Integer?Positive] := Union[PowerMod[Range[0, m/2], 2, m]];
+			reduced[a_Integer, m_Integer?Positive] := MemberQ[residues[m], Mod[a, m]];
+			natural[a_Integer?NonNegative, m_Integer?Positive] := MemberQ[residues[m], a];
+			signed[v : {___Integer}, a_Integer] := MemberQ[v, a];
+			weight[v_] := Total[Unitize[v]];
+			direct[x : {___Integer}] := Total[Unitize[x]];
+			delegated[x : {___Integer}] := weight[x];
+			unitary[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
+			common[x_Integer?Positive] := Max[Intersection[unitary[x], unitary[8]]] === 1;
+			AllTrue[{reduced, natural, signed, direct, delegated, common}, Function[symbol,
+				MatchQ[TypeTheoryFormalize[symbol, base], {__TypeTheoryDefinition}]
+			]]
+		]
+	],
+	True,
+	TestID -> "Typed-membership-nonzero-counts-and-common-unitary-divisors-need-no-axioms"
+]
+
 (* The result of a modular power is natural. An unrestricted name
    or a pattern in the same position can mean something else. *)
 VerificationTest[
