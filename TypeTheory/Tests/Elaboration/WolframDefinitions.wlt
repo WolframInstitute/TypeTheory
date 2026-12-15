@@ -162,6 +162,29 @@ VerificationTest[
 	TestID -> "String-and-list-patterns-and-nonzero-counts-have-computing-definitions"
 ]
 
+(* A nonzero count does not give an unrestricted argument an
+   integer list type. The caller or a supplied type may do so. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{count, unknown, scalar, other, base = TypeTheoryEnvironment["Integers"]},
+			count[items_] := Total[Unitize[items]];
+			unknown[items_] := count[items];
+			scalar[n_Integer] := count[n];
+			other[items : {___Integer}, value_] := count[value];
+			With[{declarations = TypeTheoryFormalize[count, base, "Type" -> {Integers} -> Naturals]},
+				MatchQ[declarations, {_TypeTheoryDefinition}] &&
+				AllTrue[{count, unknown, scalar, other}, Function[symbol, ! MatchQ[TypeTheoryFormalize[symbol, base], {__TypeTheoryDefinition}]]] &&
+				With[{read = TypeTheoryEnvironment[base, declarations]},
+					TypeTheoryProof[count[{}] == 0 && count[{-2, 0, 7}] == 2, read, {"Decide"}]["Goals"] === {}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "Counting-nonzero-entries-needs-an-integer-list-domain"
+]
+
 (* A minimum or maximum needs a nonempty argument. Zero in the unreachable empty case
    must not influence the answer for a singleton or for an all-negative list. *)
 VerificationTest[
@@ -3301,6 +3324,32 @@ VerificationTest[
 	],
 	True,
 	TestID -> "Unrestricted-membership-keeps-the-general-declaration-or-asks-for-a-type"
+]
+
+(* Reading a second caller in the original environment must not
+   reuse a type inferred for a different declaration. *)
+VerificationTest[
+	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		True,
+		Block[{weight, firstCaller, joined, secondCaller, typed, base = TypeTheoryEnvironment["NumberTheory"]},
+			weight[x_] := Total[Unitize[x]];
+			firstCaller[x_] := weight[x];
+			joined[x_] := weight[Join[x, x]];
+			typed[x : {___Integer}] := weight[x];
+			secondCaller[x_] := weight[x];
+			With[{before = TypeTheoryFormalize[firstCaller, base]},
+				MatchQ[before, {_TypeTheoryAxiom, _TypeTheoryDefinition}] && ! FreeQ[before, weight] &&
+				MatchQ[TypeTheoryFormalize[weight, base], {___, _TypeTheoryAxiom}] &&
+				MatchQ[TypeTheoryFormalize[joined, base], {___, _TypeTheoryAxiom}] &&
+				MatchQ[TypeTheoryFormalize[typed, base], {_TypeTheoryDefinition, _TypeTheoryDefinition}] &&
+				With[{after = TypeTheoryFormalize[secondCaller, base]},
+					MatchQ[after, {_TypeTheoryAxiom, _TypeTheoryDefinition}] && ! FreeQ[after, weight]
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "An-unrestricted-count-and-its-callers-keep-their-original-axiom-readings"
 ]
 
 (* The result of a modular power is natural. An unrestricted name

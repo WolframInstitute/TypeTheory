@@ -313,6 +313,7 @@ heldConjunction[conditions_List] := Replace[Join @@ conditions, HoldComplete[par
 
 integerListAbsoluteTotal::usage = "integerListAbsoluteTotal marks the sum of absolute values over an integer list."
 integerListTotal::usage = "integerListTotal marks the sum of an integer list."
+nonzeroIntegerEntries::usage = "nonzeroIntegerEntries marks the count of nonzero entries in an integer list."
 integerListMember::usage = "integerListMember marks membership of an integer in a list of integers."
 naturalListMember::usage = "naturalListMember marks membership of a natural number in a list of natural numbers."
 
@@ -601,6 +602,7 @@ integerListOperations[left_HoldComplete, body_HoldComplete] := If[
 				MemberQ[lists, HoldComplete[values]] && MemberQ[lists, HoldComplete[items]] :>
 				Equal[Inactive[integerListPositions][items], values],
 			HoldPattern[Total[name_Symbol]] /; MemberQ[lists, HoldComplete[name]] :> Inactive[integerListTotal][name],
+			HoldPattern[Total[Unitize[name_Symbol]]] /; MemberQ[lists, HoldComplete[name]] :> Inactive[nonzeroIntegerEntries][name],
 			HoldPattern[Total[Abs[name_Symbol]]] /; MemberQ[lists, HoldComplete[name]] :> Inactive[integerListAbsoluteTotal][name],
 			HoldPattern[MemberQ[name_Symbol, entry : _Symbol | _Integer]] /;
 				MemberQ[lists, HoldComplete[name]] && (
@@ -4802,6 +4804,20 @@ calledDeclarations[environment_, held_, calls_List, definitions_List] := Catch[
 	Function[{value, tag}, value]
 ]
 
+(* A helper that counts nonzero entries can take its integer list
+   from the caller if the caller passes precisely its sole argument.
+   Neither an arbitrary call nor the helper alone supplies that domain. *)
+forwardedCountType::usage = "forwardedCountType[caller, helper] gives the type of a nonzero count applied directly to an integer list."
+
+forwardedCountType[HoldComplete[caller_Symbol], held : HoldComplete[helper_Symbol]] /;
+	MatchQ[definitionStatements[caller], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][caller[Verbatim[Pattern][v_Symbol, {Verbatim[BlankNullSequence][Integer]}]]], helper[v_Symbol]]]
+	}] && FreeQ[Attributes[caller], Flat | Orderless | Listable] && plainNumericHelperQ[held] &&
+	MatchQ[definitionStatements[helper], {
+		HoldComplete[SetDelayed[Verbatim[HoldPattern][helper[Verbatim[Pattern][x_Symbol, Verbatim[Blank][]]]], Total[Unitize[x_Symbol]]]]
+	}] := HoldComplete[{Integers} -> NonNegativeIntegers]
+forwardedCountType[_, _] := None
+
 calledDeclaration[environment_, held_, call_HoldComplete, definitions_List] := Which[
 	constantDeclaredQ[environment, call],
 		{},
@@ -4824,7 +4840,7 @@ calledDeclaration[environment_, held_, call_HoldComplete, definitions_List] := W
 	systemSymbolQ @@ call,
 		Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which has no meaning in the environment."], untranslatable],
 	True,
-		Replace[catchKernelFailure[formalize[environment, call, None, calledArity[call, definitions]]], {
+		Replace[catchKernelFailure[formalize[environment, call, forwardedCountType[held, call], calledArity[call, definitions]]], {
 			declarations_List :> declarations,
 			failure_Failure :> Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which is not formalized: " <> failureSentence[failure]], untranslatable],
 			_ :> Throw[notRead["Call", "It calls " <> heldName @@ call <> ", which is not formalized."], untranslatable]
@@ -7668,22 +7684,20 @@ commonMaximumTests[held_HoldComplete] := If[ FreeQ[held, Inactive[commonMaximum]
 	]]]
 ]
 
-(* Unitize replaces each nonzero integer by 1. Its total is the number of such entries, read
-   by recursion on the list. This also infers the argument of a helper f[v_] := Total[Unitize[v]]. *)
-translatedCore[coreForm["Call"]["System`Total", {terms_}], locals_] /;
-	MatchQ[levelStripped[terms], coreForm["Call"]["System`Unitize", {_}]] :=
-	Replace[levelStripped[terms], coreForm["Call"]["System`Unitize", {values_}] :>
-		Replace[translatedCore[levelStripped[values], locals], HoldComplete[list_] :> HoldComplete[
-			InductiveRecursor[List][
-				Function[{Typed[items, {Integers}]}, NonNegativeIntegers],
-				0,
-				Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[count, NonNegativeIntegers]},
-					If[item == 0, count, count + 1]
-				],
-				list
-			]
-		]]
-	]
+(* Unitize replaces each nonzero integer by 1. Count such entries
+   only in a list whose integer element type the pattern supplies. *)
+translatedCore[coreForm["CallDynamic"][head_, {values_}], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[nonzeroIntegerEntries]], ___]] :=
+	Replace[translatedCore[levelStripped[values], locals], HoldComplete[list_] :> HoldComplete[
+		InductiveRecursor[List][
+			Function[{Typed[items, {Integers}]}, NonNegativeIntegers],
+			0,
+			Function[{Typed[item, Integers], Typed[tail, {Integers}], Typed[count, NonNegativeIntegers]},
+				If[item == 0, count, count + 1]
+			],
+			list
+		]
+	]]
 
 translatedCore[coreForm["Call"][callee_String, arguments_List], locals_] := With[{head = ToExpression[callee, InputForm, HoldComplete]},
 	If[! MemberQ[$surfaceHeads, callee], Sow[head, untranslatedCall]];
