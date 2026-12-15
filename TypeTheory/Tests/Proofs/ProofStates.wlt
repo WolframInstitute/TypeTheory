@@ -350,6 +350,43 @@ VerificationTest[
 	TestID -> "A-goal-of-Refine-keeps-a-local-definition-among-its-binders"
 ]
 
+(* The local definition v is a sibling hole, or uses one lifted over x.
+   A step using v must see the same value as CoreGoals after that hole closes. *)
+VerificationTest[
+	With[{
+		application = WolframInstitute`TypeTheory`PackageScope`application,
+		metavariable = WolframInstitute`TypeTheory`PackageScope`metavariable,
+		naturalLiteral = WolframInstitute`TypeTheory`PackageScope`naturalLiteral,
+		start = TypeTheoryProof[1 == 1, prelude]
+	},
+		With[{type = First[start["CoreGoals"]]["Type"]}, {nat = type[[1, 1, 2]]},
+			Table[
+				With[{
+					witness = If[lift, {<|"Name" -> "x", "Type" -> nat|>}, {}],
+					value = If[lift, application[metavariable[1], naturalLiteral[1]], metavariable[1]]
+				}, {
+					refined = TypeTheoryTactic["Refine", metavariable[2], {
+						<|"Id" -> "w", "Context" -> witness, "Type" -> nat|>,
+						<|"Id" -> "goal", "Context" -> {<|"Name" -> "v", "Type" -> nat, "Value" -> value|>}, "Type" -> type|>
+					}][start]
+				}, {
+					given = If[lift, TypeTheoryTactic["Exact", "x"][refined], TypeTheoryTactic["Exact", 1][refined]],
+					other = TypeTheoryTactic["Exact", 0][refined]
+				}, {proved = TypeTheoryTactic["Exact", "equalityReflexivity"["v"]][given]},
+					{
+						proved["CoreGoals"],
+						Head[Append[prelude, TypeTheoryTheorem[RefinedSiblingValue, proved]]],
+						FailureQ[TypeTheoryTactic["Exact", "equalityReflexivity"["v"]][other]]
+					}
+				],
+				{lift, {False, True}}
+			]
+		]
+	],
+	ConstantArray[{{}, TypeTheoryEnvironment, True}, 2],
+	TestID -> "Refine-substitutes-a-solved-sibling-in-the-value-of-a-local-definition"
+]
+
 (* a goal's type may mention another goal's hole, as a premise mentions its witness, listed before it or after it;
    "Focus" takes a goal by its id; solving the premise solves the witness by unification, and a witness given first
    leaves the premise about it *)

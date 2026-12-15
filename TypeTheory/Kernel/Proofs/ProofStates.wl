@@ -410,17 +410,17 @@ coreGoal[data_, goal_] := With[{current = currentGoal[data, goal], entry = data[
 		"Id" -> Lookup[entry, "Label", None],
 		"Case" -> entry["Case"],
 		"Context" -> MapThread[
-			Function[{id, earlier}, coreHypothesis[data, current["Context"][id], earlier]],
+			Function[{id, earlier}, coreHypothesis[current["Context"][id], earlier]],
 			{ids, Most[FoldList[Append, {}, ids]]}
 		],
 		"Type" -> abstractFreeVariables[current["Type"], ids]
 	|>
 ]
 
-coreHypothesis[data_, hypothesis_Association, earlier_List] := Join[
+coreHypothesis[hypothesis_Association, earlier_List] := Join[
 	<|"Name" -> hypothesis["Name"], "Type" -> abstractFreeVariables[hypothesis["Type"], earlier]|>,
 	If[ KeyExistsQ[hypothesis, "Value"],
-		<|"Value" -> abstractFreeVariables[instantiateProofTerm[data, hypothesis["Value"]], earlier]|>,
+		<|"Value" -> abstractFreeVariables[hypothesis["Value"], earlier]|>,
 		<|"Binder" -> hypothesis["Binder"]|>
 	]
 ]
@@ -488,10 +488,14 @@ pendingFunction[context_, ids_, body_] := If[ NoneTrue[ids, Function[id, KeyExis
 	bindersWithDefinitions[lambdaAbstraction, context, ids, body]
 ]
 
-(* a goal with the solutions found so far filled into its hypotheses and type *)
+(* a goal with the solutions found so far filled into its hypotheses, the values of local definitions too, and its type:
+   a local definition whose value is another goal's hole reads as that goal's solution once it is solved *)
 currentGoal[data_, goal_] := With[{entry = data["Metavariables"][goal]},
 	<|
-		"Context" -> Function[hypothesis, Append[hypothesis, "Type" -> instantiateProofTerm[data, hypothesis["Type"]]]] /@ entry["Context"],
+		"Context" -> Map[
+			Function[hypothesis, Join[hypothesis, Map[Function[term, instantiateProofTerm[data, term]], KeyTake[hypothesis, {"Type", "Value"}]]]],
+			entry["Context"]
+		],
 		"Type" -> instantiateProofTerm[data, entry["Type"]]
 	|>
 ]
