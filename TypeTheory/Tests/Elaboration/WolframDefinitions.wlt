@@ -493,8 +493,12 @@ VerificationTest[
 	TestID -> "Compiler-local-bindings-translate-without-discarding-a-global-assignment"
 ]
 
-(* The compiler sees only the binary clauses' length until the reader combines the alternatives of the unary
-   pattern. If a single definition still cannot cover both arities, keep the original two-argument axiom. *)
+(* The compiler of the paclet Wolfram/KernelCompiler gives a definition whose argument is x_Rational | x_Integer no test
+   of its count of arguments: it sees only the binary clauses' length until the reader combines the alternatives of the
+   unary pattern, and if a single definition still cannot cover both arities, the reading keeps the original
+   two-argument axiom. The compiler of the paclet Wolfram/Kernel tests the count of every definition whose patterns take
+   one argument each, alternatives among them: both counts are fixed as written, neither is the original one, and the
+   reading is the failure that lists them. Under either, both counts are listed and no definition is evaluated. *)
 VerificationTest[
 	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
@@ -505,9 +509,12 @@ VerificationTest[
 			expansion[x_?numericInput, n_Integer?Positive] /; ! (0 < x <= 1) := Null /; (visits++; False);
 			expansion[x_Rational | x_Integer] /; ! (0 < x <= 1) := Null /; (visits++; False);
 			With[{read = TypeTheoryFormalize[expansion, base]},
-				MatchQ[read, {___, TypeTheoryAxiom[expansion, Expressions -> Expressions -> Expressions, __,
-					"Annotation" -> KeyValuePattern["NotRead" -> "Pattern"]]}] &&
-					Head[TypeTheoryEnvironment[base, read]] === TypeTheoryEnvironment &&
+				If[ WolframInstitute`TypeTheory`PackageScope`kernelCompilerPaclet[] === "Wolfram/Kernel",
+					MatchQ[read, Failure["Unformalizable", _]] && read["FixedArities"] === {1, 2},
+					MatchQ[read, {___, TypeTheoryAxiom[expansion, Expressions -> Expressions -> Expressions, __,
+						"Annotation" -> KeyValuePattern["NotRead" -> "Pattern"]]}] &&
+						Head[TypeTheoryEnvironment[base, read]] === TypeTheoryEnvironment
+				] &&
 					TypeTheoryFormalize[expansion, base, "Arity" -> 3]["FixedArities"] === {1, 2} &&
 					visits === 0
 			]
@@ -517,6 +524,8 @@ VerificationTest[
 	TestID -> "An-alternative-on-one-argument-preserves-the-opaque-two-argument-reading"
 ]
 
+(* Each count selects one definition under either compiler. Without a choice, the reading is the two-argument axiom
+   under Wolfram/KernelCompiler and the failure that lists both counts under Wolfram/Kernel, as in the test before. *)
 VerificationTest[
 	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
@@ -530,8 +539,12 @@ VerificationTest[
 				two = TypeTheoryFormalize[choice, base, "Arity" -> 2],
 				ambiguous = TypeTheoryFormalize[ordinary, base]
 			},
-				MatchQ[TypeTheoryFormalize[choice, base],
-					{___, TypeTheoryAxiom[choice, Expressions -> Expressions -> Expressions, ___]}] &&
+				With[{automatic = TypeTheoryFormalize[choice, base]},
+					If[ WolframInstitute`TypeTheory`PackageScope`kernelCompilerPaclet[] === "Wolfram/Kernel",
+						MatchQ[automatic, Failure["Unformalizable", _]] && automatic["FixedArities"] === {1, 2},
+						MatchQ[automatic, {___, TypeTheoryAxiom[choice, Expressions -> Expressions -> Expressions, ___]}]
+					]
+				] &&
 					MatchQ[ambiguous, Failure["Unformalizable", _]] && ambiguous["FixedArities"] === {1, 2} &&
 					AllTrue[{one, two}, MatchQ[#, {_TypeTheoryDefinition}] &] &&
 					First[NormalForm[TypeTheoryTerm[choice[1/3], TypeTheoryEnvironment[base, one]]]] === 3 &&

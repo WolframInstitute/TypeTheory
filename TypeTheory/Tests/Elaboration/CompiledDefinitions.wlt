@@ -1568,7 +1568,9 @@ VerificationTest[
 (* Vectors of machine reals, in TypeTheoryEnvironment["MachineReals"], with the definitions of the integers' vectors
    at "Real64": a dot product, a vector made by setting its parts, and Take. Their values are the evaluator's machine
    reals, to the last bit, and a part that is not there leaves. A function of real vectors is refused among the integers
-   alone, and "Machine" by name formalizes it among the reals; typed code has no Total of reals. *)
+   alone, and "Machine" by name formalizes it among the reals. Total of reals is refused under either compiler: that of
+   the paclet Wolfram/KernelCompiler gives it no typed entry, and that of Wolfram/Kernel types it, where the machine
+   model does not have it yet. *)
 realDot[u_List, v_List] := Module[{s = 0., i = 1}, While[i <= Length[u], s = s + u[[i]] v[[i]]; i = i + 1]; s]
 realHalves[n_Integer] := Module[{a = ConstantArray[0., n], i = 1}, While[i <= n, a[[i]] = 0.5 i; i = i + 1]; a]
 realHead[v_List, k_Integer] := Take[v, k]
@@ -1596,7 +1598,7 @@ VerificationTest[
 	},
 	{
 		"NoMachineReals",
-		"NoTypedEntry",
+		If[WolframInstitute`TypeTheory`PackageScope`kernelCompilerPaclet[] === "Wolfram/Kernel", "UnmodeledOperation", "NoTypedEntry"],
 		SetPrecision[realHalves[3], Infinity],
 		SetPrecision[realDot[realHalves[3], realHalves[3]], Infinity],
 		SetPrecision[realHead[realHalves[3], 2], Infinity],
