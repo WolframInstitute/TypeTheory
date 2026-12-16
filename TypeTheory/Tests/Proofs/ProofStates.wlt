@@ -419,11 +419,12 @@ VerificationTest[
 					Nest[Function[held, Replace[held, HoldComplete[term_] :> HoldComplete[Implies[p, term]]]], HoldComplete[p], depth],
 					HoldComplete[statement_] :> TypeTheoryProof[ForAll[{Typed[p, TypeUniverse[0]]}, statement], prelude, {"Introduce"[p]}]
 				]],
-				(* the goal argument -> body solved by fun x => ?g x, ?g a goal of type body with x a hypothesis *)
+				(* the goal argument -> body solved by fun x => ?1 x, ?1 a goal of type body with x a hypothesis; the goals have no
+				   id, which the goal refined, still open, would repeat *)
 				step = Function[proof, Replace[First[proof["CoreGoals"]]["Type"], dependentFunctionType[_, argument_, body_, _] :> TypeTheoryTactic[
 					"Refine",
 					lambdaAbstraction[HoldComplete["x"], argument, application[metavariable[1], boundVariable[0]], "Explicit"],
-					{<|"Id" -> "g", "Context" -> {<|"Name" -> "x", "Type" -> argument|>}, "Type" -> body|>}
+					{<|"Context" -> {<|"Name" -> "x", "Type" -> argument|>}, "Type" -> body|>}
 				][proof]]],
 				(* the calls of the test while expression evaluates *)
 				counted = Function[expression, Internal`InheritedBlock[{filled}, Module[{count = 0},
