@@ -392,6 +392,108 @@ VerificationTest[
 	TestID -> "Refine-substitutes-a-solved-sibling-in-the-value-of-a-local-definition"
 ]
 
+(* A finished proof takes in each hole Refine lifted out of binders at once, and gets the term that testing each hole's
+   proof to be whole gets. In a chain of such holes, each in the goal of the one before, as the steps of a proof by blocks
+   make, the work grows with the chain as the term does, where testing each hole again doubled it at every hole: the calls
+   of the test, counted, and the size of the term each grow by the same amount at each step. Each term is admitted by the
+   kernel. A proof with a goal open is not finished, also where one goal's type uses another's hole; and a finished state
+   whose innermost goal lost its assignment keeps a metavariable, which is not admitted *)
+VerificationTest[
+	With[
+		{
+			lambdaAbstraction = WolframInstitute`TypeTheory`PackageScope`lambdaAbstraction,
+			application = WolframInstitute`TypeTheory`PackageScope`application,
+			boundVariable = WolframInstitute`TypeTheory`PackageScope`boundVariable,
+			metavariable = WolframInstitute`TypeTheory`PackageScope`metavariable,
+			naturalLiteral = WolframInstitute`TypeTheory`PackageScope`naturalLiteral,
+			dependentFunctionType = WolframInstitute`TypeTheory`PackageScope`dependentFunctionType,
+			completed = WolframInstitute`TypeTheory`PackageScope`completedProofTerm,
+			instantiate = WolframInstitute`TypeTheory`PackageScope`instantiateProofTerm,
+			catch = WolframInstitute`TypeTheory`PackageScope`catchKernelFailure,
+			filled = WolframInstitute`TypeTheory`Proofs`ProofStates`Private`delayedHoleFilledQ
+		},
+		With[
+			{
+				(* p -> ... -> p with depth + 1 p, held, after Introduce[p] *)
+				start = Function[depth, Replace[
+					Nest[Function[held, Replace[held, HoldComplete[term_] :> HoldComplete[Implies[p, term]]]], HoldComplete[p], depth],
+					HoldComplete[statement_] :> TypeTheoryProof[ForAll[{Typed[p, TypeUniverse[0]]}, statement], prelude, {"Introduce"[p]}]
+				]],
+				(* the goal argument -> body solved by fun x => ?g x, ?g a goal of type body with x a hypothesis *)
+				step = Function[proof, Replace[First[proof["CoreGoals"]]["Type"], dependentFunctionType[_, argument_, body_, _] :> TypeTheoryTactic[
+					"Refine",
+					lambdaAbstraction[HoldComplete["x"], argument, application[metavariable[1], boundVariable[0]], "Explicit"],
+					{<|"Id" -> "g", "Context" -> {<|"Name" -> "x", "Type" -> argument|>}, "Type" -> body|>}
+				][proof]]],
+				(* the calls of the test while expression evaluates *)
+				counted = Function[expression, Internal`InheritedBlock[{filled}, Module[{count = 0},
+					DownValues[filled] = Prepend[DownValues[filled], HoldPattern[filled[___]] :> Null /; (count++; False)];
+					expression;
+					count
+				]], HoldFirst],
+				uniform = Function[values, Min[values] > 0 && Union[Differences[values, 2]] === {0}]
+			},
+			With[{chains = Map[Function[depth, Nest[step, start[depth], depth]], Range[5]]},
+				With[{proofs = Map[TypeTheoryTactic["Assumption"], chains]},
+					{
+						Map[Function[proof, completed[proof] === instantiate[First[proof], metavariable[First[proof]["Root"]]]], proofs],
+						MapIndexed[Function[{proof, index}, With[{name = "nestedLiftedHoles" <> ToString[First[index]]}, Head[Append[prelude, TypeTheoryTheorem[name, proof]]]]], proofs],
+						uniform[Map[Function[proof, counted[completed[proof]]], proofs]],
+						uniform[Map[Function[proof, LeafCount[completed[proof]]], proofs]],
+						catch[completed[Last[chains]]]["Tag"],
+						With[{initial = TypeTheoryProof[1 == 1, prelude]},
+							With[{type = First[initial["CoreGoals"]]["Type"]}, {nat = type[[1, 1, 2]]},
+								Table[
+									With[{
+										witness = If[lift, {<|"Name" -> "x", "Type" -> nat|>}, {}],
+										value = If[lift, application[metavariable[1], naturalLiteral[1]], metavariable[1]]
+									}, {
+										refined = TypeTheoryTactic["Refine", metavariable[2], {
+											<|"Id" -> "w", "Context" -> witness, "Type" -> nat|>,
+											<|"Id" -> "goal", "Context" -> {<|"Name" -> "v", "Type" -> nat, "Value" -> value|>}, "Type" -> type|>
+										}][initial]
+									}, {given = If[lift, TypeTheoryTactic["Exact", "x"][refined], TypeTheoryTactic["Exact", 1][refined]]},
+									{proved = TypeTheoryTactic["Exact", "equalityReflexivity"["v"]][given]},
+										{
+											catch[completed[refined]]["Tag"],
+											catch[completed[given]]["Tag"],
+											completed[proved] === instantiate[First[proved], metavariable[First[proved]["Root"]]]
+										}
+									],
+									{lift, {False, True}}
+								]
+							]
+						],
+						With[{state = First[proofs[[3]]]},
+							With[{innermost = SelectFirst[Lookup[Values[state["DelayedHoles"]], "Goal"], Function[goal, FreeQ[state["Assignments"][goal], _metavariable]]]},
+								With[{forgedState = Append[state, "Assignments" -> KeyDrop[state["Assignments"], {innermost}]]},
+									With[{forged = TypeTheoryProof[forgedState]},
+										{
+											forgedState["Goals"],
+											! FreeQ[completed[forged], _metavariable],
+											FailureQ[Append[prelude, TypeTheoryTheorem["missingInnermostAssignment", forged]]]
+										}
+									]
+								]
+							]
+						]
+					}
+				]
+			]
+		]
+	],
+	{
+		ConstantArray[True, 5],
+		ConstantArray[TypeTheoryEnvironment, 5],
+		True,
+		True,
+		"ProofIncomplete",
+		ConstantArray[{"ProofIncomplete", "ProofIncomplete", True}, 2],
+		{{}, True, True}
+	},
+	TestID -> "A-finished-proof-takes-in-a-chain-of-lifted-holes-in-linear-work-the-same-term-admitted"
+]
+
 (* a goal's type may mention another goal's hole, as a premise mentions its witness, listed before it or after it;
    "Focus" takes a goal by its id; solving the premise solves the witness by unification, and a witness given first
    leaves the premise about it *)

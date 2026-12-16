@@ -451,11 +451,15 @@ numberedGoals[data_, term_] := ReplaceAll[term, Thread[Map[metavariable, data["G
 proofStatement[TypeTheoryProof[data_Association]] := data["Statement"]
 proofUniverseParameters[TypeTheoryProof[data_Association]] := data["UniverseParameters"]
 
-(* a proof's holes go to the declaration being made, which declares a constant for each (Holes.wl) *)
+(* a proof's holes go to the declaration being made, which declares a constant for each (Holes.wl). With no open goal,
+   the goal of every hole Refine lifted out of binders is proved, so each such hole is taken in at once, as the term a
+   proof shows takes it ($delayedHolesShown): testing that its goal's proof is whole would instantiate that proof again,
+   twice as often at each hole nested in another. A metavariable with no assignment stays in the term, and the kernel
+   refuses it. *)
 completedProofTerm[TypeTheoryProof[data_Association]] := If[ data["Goals"] =!= {},
 	kernelFailure["ProofIncomplete", "The proof has `1` open goals.", {Length[data["Goals"]]}],
 	If[ListQ[$elaboratedHoles], $elaboratedHoles = Join[$elaboratedHoles, Values[Lookup[data, "Holes", <||>]]]];
-	instantiateProofTerm[data, metavariable[data["Root"]]]
+	Block[{$delayedHolesShown = True}, instantiateProofTerm[data, metavariable[data["Root"]]]]
 ]
 
 
