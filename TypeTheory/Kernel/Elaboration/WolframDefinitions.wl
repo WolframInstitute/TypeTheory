@@ -78,9 +78,8 @@ $fuelReadings::usage = "$fuelReadings is True where TypeTheoryFormalize may read
 
 
 (* how to get the compiler where it is missing, the one place that says it, as the sentence that ends the message of
-   the Failure "KernelCompilerMissing". Wolfram/Kernel has no public archive yet, and the resource of the name it had
-   before, which is loaded as well, is public *)
-$kernelCompilerInstallation = "Wolfram/Kernel has no public archive yet: install the earlier one with PacletInstall[ResourceObject[\"https://www.wolframcloud.com/obj/nikm/DeployedResources/Paclet/Wolfram/KernelCompiler\"]]."
+   the Failure "KernelCompilerMissing": the public resource of Wolfram/Kernel *)
+$kernelCompilerInstallation = "Install it with PacletInstall[ResourceObject[\"https://www.wolframcloud.com/obj/nikm/DeployedResources/Paclet/Wolfram/Kernel\"]]."
 
 (* the version of the compiler's Core`/Match` forms that reading definitions is written for, and the paclet's versions
    that write it *)
