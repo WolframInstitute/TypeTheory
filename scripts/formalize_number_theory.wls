@@ -10,8 +10,9 @@
        wolframscript -f scripts/formalize_number_theory.wls [environment]
 
    The environment is "NumberTheory" by default, which gives Divisible and PowerMod their meanings; "Integers" shows what
-   the reading does without them. It needs the paclet Wolfram/KernelCompiler, as TypeTheoryFormalize does: installed, or
-   in the directory KERNELCOMPILER_DIR names, as on a machine where it is not installed. *)
+   the reading does without them. It needs the paclet Wolfram/Kernel, or Wolfram/KernelCompiler as it was named before,
+   as TypeTheoryFormalize does: installed, or in the directory KERNELCOMPILER_DIR names, as on a machine where it is not
+   installed. *)
 
 Replace[Environment["KERNELCOMPILER_DIR"], directory_String /; DirectoryQ[directory] :> PacletDirectoryLoad[directory]]
 

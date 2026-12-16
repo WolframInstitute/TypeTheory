@@ -3,10 +3,11 @@
 (*
 WolframDefinitions: reading the definitions of a Wolfram Language symbol, the first step of typing them.
 
-The definitions are lowered by the compiler of the WolframKernel project, which the paclet Wolfram/KernelCompiler
-publishes: its ToCore turns a symbol's definitions into a Core`Program, each definition a match program of the Match
-IR for its left side and Core for its right side. TypeTheory loads that paclet only when definitions are read,
-and gives a Failure naming how to install it where it is missing. The Core`/Match` forms
+The definitions are lowered by the compiler of the WolframKernel project, which the paclet Wolfram/Kernel publishes,
+and the paclet Wolfram/KernelCompiler published before it was renamed: its ToCore turns a symbol's definitions into a
+Core`Program, each definition a match program of the Match IR for its left side and Core for its right side.
+TypeTheory loads one of the two paclets only when definitions are read, Wolfram/Kernel where both are installed,
+and gives a Failure naming how to install it where both are missing. The Core`/Match` forms
 are versioned by $CoreVersion, which must be the version this file is written for; they are read by their names, in
 whichever context the paclet puts them, as coreForm["Call"][...].
 
@@ -42,6 +43,8 @@ PackageExported[TypeTheoryFormalize]
 PackageScoped[lowerDefinitions]
 PackageScoped[loadKernelCompiler]
 PackageScoped[kernelCompilerSymbol]
+PackageScoped[kernelCompilerInstalledQ]
+PackageScoped[kernelCompilerPaclet]
 PackageScoped[coreNormal]
 PackageScoped[coreForm]
 PackageScoped[definitionStatements]
@@ -57,14 +60,16 @@ PackageScoped[$fuelReadings]
 
 TypeTheoryFormalize::usage = "TypeTheoryFormalize[symbol] gives the declarations that make the Wolfram Language function symbol a constant of the default environment: a definition read off its definitions where they translate, typed by elaboration, and otherwise an axiom that symbol computes. TypeTheoryFormalize[symbol, environment] makes them for environment. The option \"Type\" -> type gives the type the constant must have. The option \"Arity\" -> n selects the fixed clauses of a mathematical function for n arguments. Automatic reads the longest form where the shorter ones only forward with literal defaults. With \"Meaning\" -> \"Rules\", it reads the first nonempty table of symbol among DownValues, SubValues, OwnValues and UpValues as a definition of type Expressions -> Option[Expressions] in TypeTheoryEnvironment[\"WolframLanguage\"]: the expression each expression rewrites to by the first rule that matches it. In an environment of the machine integers, TypeTheoryEnvironment[\"Machine\"], or with \"Meaning\" -> \"Compiled\", it gives what the compiler's typed code of symbol computes, a function of \"Integer64\" whose value is the result or the leave Failure[\"IntegerOverflow\", <||>]. TypeTheoryFormalize[Typed[symbol, type], ...] is TypeTheoryFormalize[symbol, ..., \"Type\" -> type]: for typed code, type is {types} -> result, as FunctionCompile takes it, which an argument other than x_Integer and x_Real needs, such as a vector \"PackedArray\"::[\"Integer64\", 1]. TypeTheoryFormalize[AxiomaticTheory[theory], ...] gives the declarations that make a theory of AxiomaticTheory axioms: its domain, a type named by the option \"Type\" or by the theory, \"Group\" for \"GroupAxioms\"; each operator, under its own name, a function of the domain or, where the axioms apply it as a proposition, a predicate; and each axiom, under its name in AxiomaticTheory[theory, \"AxiomsAssociation\"], its variables of the domain."
 lowerDefinitions::usage = "lowerDefinitions[HoldComplete[symbol]] gives the Core`Program of the definitions of symbol, by the compiler's ToCore, or a Failure."
-kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of the compiler named name, in the context the paclet Wolfram/KernelCompiler puts it, or None."
+kernelCompilerSymbol::usage = "kernelCompilerSymbol[name] gives the symbol of the compiler named name, in the context of the paclet that loadKernelCompiler loaded, or None where it has loaded none or the compiler has no such name."
+kernelCompilerPaclet::usage = "kernelCompilerPaclet[] gives the name of the paclet that loadKernelCompiler loaded the compiler from, \"Wolfram/Kernel\" or \"Wolfram/KernelCompiler\", or None where it has loaded none."
+kernelCompilerInstalledQ::usage = "kernelCompilerInstalledQ[] gives True where a paclet that publishes the compiler is installed in any version, Wolfram/Kernel or Wolfram/KernelCompiler as it was named before, and False otherwise."
 coreNormal::usage = "coreNormal[program] gives program with each form of Core and Match as coreForm[name]."
 coreForm::usage = "coreForm[name] is the form of Core or Match named name, as coreNormal writes it."
 definitionStatements::usage = "definitionStatements[symbol] gives the DownValues of symbol as held statements HoldComplete[lhs := rhs], in the order the Wolfram Language tries them."
 idiomsRewritten::usage = "idiomsRewritten[statements] gives the held statements with idioms of counting and rounding written as the forms the reading reads, each equal to the idiom on the integers: Boole[c] as If[c, 1, 0], Floor[x/y] as Quotient[x, y] by the factors of a product, Total[Table[body, iterator]] and Plus @@ Table[body, iterator] as Sum[body, iterator], Times @@ Table[...] as Product, Total[Range[...]], Plus @@ Range[...] and Times @@ Range[...] as Sum and Product over the range, GCD @@ Range[...] and GCD @@ Table[...] as the Fold of GCD over the range from 0, and LCM @@ Range[...] and LCM @@ Table[...] of a range not empty, as Range[n] of a positive n, as the Fold of LCM from 1, Length[Select[Range[...], p]] and Count[Range[...], _?p] as a sum of If[..., 1, 0], Total[Select[Range[...], p]], Plus @@ and Times @@ of it, and Sum and Product over Select[Range[...], p] or Select[Divisors[n], p] of a positive n, as the Sum or Product over the range of If[p[k], ..., 0] or If[p[k], ..., 1], CoprimeQ[a, b] as GCD[a, b] == 1, a count of the primes up to a natural n, Sum[If[PrimeQ[k], 1, 0], {k, n}] however it was written, as PrimePi[n], of the k <= n coprime to n as EulerPhi[n] and of the prime divisors of a positive n as PrimeNu[n] where the environment declares them, FactorInteger[e] of a positive e by the number of its primes, the sum of its exponents, the sum and the product of its primes and the greatest and the least of them, Length, Total[Last /@ ...], Total[First /@ ...], Times @@ First /@ ..., FactorInteger[e][[-1, 1]] and First[First[...]], as the count, the call of PrimeOmega, the sum, the product and the folds over the k <= e they equal, 1 at e = 1 as Wolfram's, and where the environment declares IntegerExponent any other Total, Plus @@, Times @@, GCD @@, LCM @@, Max or Min of f /@ FactorInteger[e] or g @@@ FactorInteger[e] as the Sum, Product or Fold over the primes p <= e that divide e of the function at p and IntegerExponent[e, p], and at (1, 1) for e = 1, e/b^IntegerExponent[e, b] and Quotient[e, b^IntegerExponent[e, b]] of a positive e and a literal b >= 2 as the While loop that divides by b while b divides, a b / GCD[a, b] of natural numbers one of which is positive as LCM[a, b], n!/(k! (n - k)!) of natural numbers as Binomial[n, k], Binomial[2 n, n]/(n + 1) and (2 n)!/(n! (n + 1)!) of a natural n as CatalanNumber[n] where the environment declares it, PrimeNu, PrimeOmega and Prime of an n not known positive inactive, since Wolfram leaves them unevaluated at 0, and Total[Divisors[n]], Length[Divisors[n]], Total[Divisors[n]^k] and DivisorSigma[k, n] of a positive n as DivisorSigma, the library's sum over the divisors, a sum, a product or a count over the divisors of a positive n, Sum[body, {d, Divisors[n]}], Product, DivisorSum, Total[f /@ Divisors[n]], Length[Select[Divisors[n], p]] and Count[Divisors[n], ...], as the one over 1 <= d <= n where d divides n, and such a sum of d^k as DivisorSigma[k, n] where the environment declares it, and any other DivisorSigma inactive, since Wolfram leaves it unevaluated at 0, where the iterators of sums, products, tables and quantifiers over a Range are natural from a lower bound of 0 and positive from 1, and an integer argument is natural in the parts of the right side that the conditions of If, && and || before them bound it below by a natural number; NestWhile[f, x, test] and the number and the last of the values of NestWhileList[f, x, test] as the While loops that compute them; the sum, product, number, first, last, greatest and least of the digits IntegerDigits[e, b] of a natural number e in a literal base b, the number of those that are a digit d, Count and DigitCount, the sum of their k-th powers, Total[IntegerDigits[e, b]^k], and the sum and product of a function f at each, Total[f /@ IntegerDigits[e, b]] and Times @@ (f /@ IntegerDigits[e, b]), IntegerReverse, IntegerLength and IntegerExponent of a positive e, and FromDigits[IntegerDigits[e, b], c] of a literal c >= 2, the digits read in the base c, as the While loops that take the digits from the last, IntegerExponent[e, b] of a positive e as the environment's IntegerExponent where it declares it, and of another e or base inactive; PalindromeQ[e] of a natural e, and PalindromeQ[IntegerDigits[e, b]] and IntegerDigits[e, b] == Reverse[IntegerDigits[e, b]], as IntegerReverse[e, b] == e; Floor[Sqrt[e]] of a natural number e as the integer square root \"integerSquareRoot\"[e], given the compiler inactive by its name, where the environment declares it, and as Newton's loop elsewhere, and IntegerQ[Sqrt[e]] as whether its square is e, Floor[Log[b, e]], Floor[Log2[e]] and Floor[Log10[e]] of a positive e and a literal b >= 2 as IntegerLength[Quotient[e, b], b], Multinomial of natural numbers as the product of the binomial coefficients that place each part after the ones before it, BitShiftRight[n, k] and BitShiftLeft[n, k] of natural numbers as Quotient[n, 2^k] and n 2^k, MemberQ[{k1, ..., km}, x] of m >= 1 integer literals and an integer x, a polynomial of integer names or Mod or Quotient of one by a literal other than 0, as x == k1 || ... || x == km, n!/k! in the body of a Sum, Product or Table whose iterator k runs up to n as Quotient[n!, k!], n!/(k! (n - 2 k)! 2^k) as Binomial[n, 2 k] Quotient[(2 k)!, k! 2^k], and IntegerQ[Sqrt[x - y]] of natural numbers x and y as whether some r <= x has r^2 + y == x, Min and Max of integers as the Ifs that pick one, a sum, product or table over several iterators as the one over the first of the one over the others, a quantifier's predicate written with # as the pure function of rangeElement, a chain of comparisons, a <= b <= c, as a <= b && b <= c, a sum or product from a literal l >= 2 as the one from 0 of If[k >= l, body, 0] or 1, and one to e - c of a natural e and a literal c as the one from c of the body at k - c, where a condition of an argument that names an argument before it is one of the whole definition, and the conditions of the left side bound its names in the right side as those of If do in its branches, n!/k! being Quotient[n!, k!] where they say k <= n; a Module whose Do loop accumulates its one local as the Fold or Nest it computes, and one whose Do or While loop over a counter updates several as the Fold or Nest of the tuple of their values; and x/k where the conditions it is under, of If, Which, the left side and the test of a While whose body it is in, say that k divides x, as n/2 under EvenQ[n], as Quotient[x, k], and x /= k there as x = Quotient[x, k], and a polynomial P of integers and of powers of literals to natural exponents over a literal k that divides it at every integer, as n (n + 1)/2 or (2^n - (-1)^n)/3 of a natural n, as Quotient[P, k]."
 fullName::usage = "fullName[symbol] gives the full name of symbol, its context and its name, without evaluating it."
 missingDeclarations::usage = "missingDeclarations[environment, declarations] gives the declarations whose constants environment does not declare yet."
-loadKernelCompiler::usage = "loadKernelCompiler[] loads the paclet Wolfram/KernelCompiler and gives True, or gives a Failure where it is missing or writes Core of another version."
+loadKernelCompiler::usage = "loadKernelCompiler[] loads the compiler from the paclet Wolfram/Kernel, or from Wolfram/KernelCompiler as it was named before where that one alone is installed, and gives True, or gives a Failure where both are missing or the one loaded writes Core of another version."
 $fuelReadings::usage = "$fuelReadings is True where TypeTheoryFormalize may read a recursion by a decreasing argument through fuel, and False where it must not, as inside such a reading and where TypeTheoryTermination asks for a structural recursion."
 
 
@@ -72,42 +77,77 @@ $fuelReadings::usage = "$fuelReadings is True where TypeTheoryFormalize may read
 (*Function Definitions*)
 
 
-$kernelCompilerResource = "https://www.wolframcloud.com/obj/nikm/DeployedResources/Paclet/Wolfram/KernelCompiler"
+(* how to get the compiler where it is missing, the one place that says it, as the sentence that ends the message of
+   the Failure "KernelCompilerMissing". Wolfram/Kernel has no public archive yet, and the resource of the name it had
+   before, which is loaded as well, is public *)
+$kernelCompilerInstallation = "Wolfram/Kernel has no public archive yet: install the earlier one with PacletInstall[ResourceObject[\"https://www.wolframcloud.com/obj/nikm/DeployedResources/Paclet/Wolfram/KernelCompiler\"]]."
 
 (* the version of the compiler's Core`/Match` forms that reading definitions is written for, and the paclet's versions
    that write it *)
 $kernelCompilerCoreVersion = 1
 $kernelCompilerVersions = "0.1."
 
-$kernelCompilerLoaded = False
+(* the paclets that publish the compiler, the current name first and then the name it had before, each with the context
+   that loads it and the contexts it has put the compiler's functions in, the published one first *)
+$kernelCompilerProviders = {
+	<|"Paclet" -> "Wolfram/Kernel", "Context" -> "Wolfram`Kernel`", "Contexts" -> {"Wolfram`Kernel`"}|>,
+	<|"Paclet" -> "Wolfram/KernelCompiler", "Context" -> "Wolfram`KernelCompiler`", "Contexts" -> {"Wolfram`KernelCompiler`", "Compiler`"}|>
+}
 
-(* the contexts the paclet has put the compiler in, the published one first *)
-kernelCompilerSymbol[name_String] := Replace[SelectFirst[{"Wolfram`KernelCompiler`", "Compiler`"}, Function[context, NameQ[context <> name]]], {
+(* the one of them that the compiler is loaded from, and None before it is loaded *)
+$kernelCompilerProvider = None
+
+kernelCompilerPaclet[] := Replace[$kernelCompilerProvider, provider_Association :> provider["Paclet"]]
+
+kernelCompilerInstalledQ[] := AnyTrue[$kernelCompilerProviders, Function[provider, PacletFind[provider["Paclet"]] =!= {}]]
+
+(* the first of the paclets that is installed in a version that reading definitions is written for, or None *)
+installedKernelCompilerProvider[] := SelectFirst[
+	$kernelCompilerProviders,
+	Function[provider, AnyTrue[PacletFind[provider["Paclet"]], Function[paclet, StringStartsQ[paclet["Version"], $kernelCompilerVersions]]]],
+	None
+]
+
+compilerSymbol[contexts_List, name_String] := Replace[SelectFirst[contexts, Function[context, NameQ[context <> name]]], {
 	context_String :> Symbol[context <> name],
 	_ :> None
 }]
 
-(* loaded once; a paclet installed after a failure is found the next time *)
-loadKernelCompiler[] := Which[
-	$kernelCompilerLoaded,
-		True,
-	! AnyTrue[PacletFind["Wolfram/KernelCompiler"], Function[paclet, StringStartsQ[paclet["Version"], $kernelCompilerVersions]]],
-		Failure["KernelCompilerMissing", <|
-			"MessageTemplate" -> messageTemplate["Reading Wolfram Language definitions needs the paclet Wolfram/KernelCompiler `1`*. Install it with `2`."],
-			"MessageParameters" -> {$kernelCompilerVersions, "PacletInstall[ResourceObject[\"" <> $kernelCompilerResource <> "\"]]"}
-		|>],
+(* in the contexts of the one paclet that is loaded, so that where both are installed the compiler's functions and the
+   forms they give are never those of two *)
+kernelCompilerSymbol[name_String] := Replace[$kernelCompilerProvider, {
+	provider_Association :> compilerSymbol[provider["Contexts"], name],
+	_ :> None
+}]
+
+(* loaded once, from one paclet, the current name where both are installed; only a success is kept, so a paclet
+   installed after a failure is found the next time *)
+loadKernelCompiler[] := If[ $kernelCompilerProvider =!= None,
 	True,
-		(* off the context path, which it would join: the paclet's names, its own TypeTheoryCheck among them, must not
-		   shadow TypeTheory's; its functions are called by their full names *)
-		Block[{$ContextPath = $ContextPath}, Needs["Wolfram`KernelCompiler`"]];
-		If[ kernelCompilerSymbol["$CoreVersion"] === $kernelCompilerCoreVersion,
-			$kernelCompilerLoaded = True,
+	Replace[installedKernelCompilerProvider[], {
+		None :> Failure["KernelCompilerMissing", <|
+			"MessageTemplate" -> messageTemplate["Reading Wolfram Language definitions needs the paclet Wolfram/Kernel `1`*, or Wolfram/KernelCompiler `1`* as it was named before. `2`"],
+			"MessageParameters" -> {$kernelCompilerVersions, $kernelCompilerInstallation}
+		|>],
+		provider_Association :> loadedKernelCompiler[provider]
+	}]
+]
+
+(* off the context path, which it would join: the paclet's names, its own TypeTheoryCheck among them, must not shadow
+   TypeTheory's; its functions are called by their full names *)
+loadedKernelCompiler[provider_Association] := (
+	Block[{$ContextPath = $ContextPath}, Needs[provider["Context"]]];
+	With[{coreVersion = compilerSymbol[provider["Contexts"], "$CoreVersion"]},
+		If[ coreVersion === $kernelCompilerCoreVersion,
+			$kernelCompilerProvider = provider;
+			True,
 			Failure["KernelCompilerVersion", <|
-				"MessageTemplate" -> messageTemplate["The paclet Wolfram/KernelCompiler writes Core of version `1`, and reading definitions is written for version `2`."],
-				"MessageParameters" -> {kernelCompilerSymbol["$CoreVersion"], $kernelCompilerCoreVersion}
+				"MessageTemplate" -> messageTemplate["The paclet `3` writes Core of version `1`, and reading definitions is written for version `2`."],
+				"MessageParameters" -> {coreVersion, $kernelCompilerCoreVersion, provider["Paclet"]}
 			|>]
 		]
-]
+	]
+)
 
 (* the definitions as held statements, lhs := rhs, which is what ToCore takes; nothing of them evaluates *)
 SetAttributes[definitionStatements, HoldAllComplete]
@@ -2979,7 +3019,10 @@ boundNames[_HoldComplete] := {}
 coreNormal[program_] := ReplaceAll[program, form_Symbol /; coreContextQ[form] :> coreForm[SymbolName[Unevaluated[form]]]]
 
 SetAttributes[coreContextQ, HoldAllComplete]
-coreContextQ[form_Symbol] := MemberQ[{"Core`", "Match`", "Wolfram`KernelCompiler`Core`", "Wolfram`KernelCompiler`Match`"}, Context[Unevaluated[form]]]
+coreContextQ[form_Symbol] := MemberQ[
+	{"Wolfram`Kernel`Core`", "Wolfram`Kernel`Match`", "Wolfram`KernelCompiler`Core`", "Wolfram`KernelCompiler`Match`", "Core`", "Match`"},
+	Context[Unevaluated[form]]
+]
 
 
 (* ::Subsection:: *)

@@ -21,6 +21,10 @@ Versions 0.93.0, 0.94.0 and 0.94.1.
 - **`Abs` and `Sign` of natural numbers, integers and rationals (0.93.0).** `"NumberTheory"` defines both by their Wolfram Language names, the sign of a rational as an integer, and `TypeTheoryFormalize` reads `Abs` in a definition as a case on the sign of its argument.
 - **`Decide` settles equality of lists and conditional propositions (0.93.0).** The prelude and every environment built on it decide `l1 == l2` for lists whose entries have decidable equality, entry by entry, and `If[c, p, q]` from decisions of both branches, so `DecideAt` can settle a conditional on a variable before it is instantiated.
 
+### Changed
+
+- **`TypeTheoryFormalize` reads the compiler from the paclet Wolfram/Kernel (0.95.0).** The WolframKernel project renamed its compiler paclet from Wolfram/KernelCompiler to Wolfram/Kernel, with the context `` Wolfram`Kernel` ``. TypeTheory loads the new name where it is installed, and the earlier name where that one alone is: the two are never mixed, and the version of the Core forms is checked for either. A machine with only Wolfram/Kernel used to get the failure `"KernelCompilerMissing"`. The failure keeps its tag, names Wolfram/Kernel and ends in how to install the compiler. The tests that need the compiler run under either name.
+
 ### Fixed
 
 - **A theorem declared from a failed proof reports the failure instead of crashing when printed (0.94.1).** A tactic applied to a `Failure` gives that `Failure`, so a theorem declared from it reports the first cause. Before, the tactic stayed unevaluated around the `Failure`, and printing the theorem's "ProofExpected" failure recursed without end, which W15 ended with a segmentation fault.

@@ -58,7 +58,7 @@ VerificationTest[
 		tested[x_?EvenQ] := x;
 		conditioned[x_] := x^2 /; x < 3;
 		last[x___, y_] := y;
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Map[
 				Function[held, Replace[held, HoldComplete[symbol_] :> With[{rules = TypeTheoryFormalize[symbol, "Meaning" -> "Rules"]},

@@ -4,9 +4,10 @@
 CompiledDefinitions: the meaning of a Wolfram Language function as the compiler's typed entry runs it, in an environment
 of the machine integers, TypeTheoryEnvironment["Machine"].
 
-The compiler of the WolframKernel project, the paclet Wolfram/KernelCompiler, gives a function that computes on machine
-numbers a typed entry: its TypedSignatures gives the types of the parameters and the result, and the body in
-administrative normal form, one statement for each step the C takes. Each step is read as what the machine computes:
+The compiler of the WolframKernel project, the paclet Wolfram/Kernel or Wolfram/KernelCompiler as it was named before,
+gives a function that computes on machine numbers a typed entry: its TypedSignatures gives the types of the parameters
+and the result, and the body in administrative normal form, one statement for each step the C takes. Each step is read
+as what the machine computes:
 
 	t = Plus[a, b], Times[a, b]     "machinePlus" and "machineTimes" of the integers of a and b, a[["integer"]] for a machine
 	                                integer a: the machine result of the exact sum or product, the leave

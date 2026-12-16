@@ -186,7 +186,7 @@ VerificationTest[
 (* Multiset coefficients are integers because the upper argument of Binomial can be -1. A prime
    test of such a result uses the integer predicate, even if both inputs were natural numbers. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{multisets, read, result},
 			multisets[n_Integer?NonNegative, k_Integer?NonNegative] := Binomial[n + k - 1, k];
@@ -206,7 +206,7 @@ VerificationTest[
 (* Both arguments are subtypes. One receives a variable and the other a positive
    literal. Up to 2 there is just one prime. Up to 3 there are two. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{fewFactors, read, result},
 			fewFactors[n_Integer /; n >= 2, k_Integer?Positive] := Select[Range[2, n], PrimeOmega[#] <= k &];
@@ -338,7 +338,7 @@ VerificationTest[
 (* A count increases by zero or one at each entry. Induction uses the
    actual step, so doubling that count must not yield the same bound. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{weight, doubled, declarations, environment},
 			weight[word : {___Integer}] := Total[Unitize[word]];
@@ -498,7 +498,7 @@ VerificationTest[
 	Block[{trialPrime, perfectSquare},
 		trialPrime[n_Integer] := n > 1 && AllTrue[Range[2, n - 1], Function[d, Mod[n, d] != 0]];
 		perfectSquare[n_Integer?NonNegative] := AnyTrue[Range[0, n], #^2 == n &];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryEnvironment["Integers", Join[TypeTheoryFormalize[trialPrime, "Integers"], TypeTheoryFormalize[perfectSquare, "Integers"]]]},
 				Map[
@@ -545,7 +545,7 @@ VerificationTest[
 		clampAtThree[x_Integer?NonNegative] := If[x <= 3, x, 3];
 		largerOf[x_Integer?NonNegative, y_Integer?NonNegative] := If[x <= y, y, x];
 		absoluteValue[x_Integer] := If[x >= 0, x, -x];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[clampAtThree, "NumberTheory"], TypeTheoryFormalize[largerOf, "NumberTheory"], TypeTheoryFormalize[absoluteValue, "NumberTheory"]]]},
 				Map[
@@ -575,7 +575,7 @@ VerificationTest[
 		signByWhich[x_Integer] := Which[x < 0, -1, x == 0, 0, True, 1];
 		largerByMax[x_Integer?NonNegative, y_Integer?NonNegative] := Max[x, y];
 		smallerByMin[x_Integer?NonNegative, y_Integer?NonNegative] := Min[x, y];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryEnvironment["NumberTheory", Join @@ Map[Function[f, TypeTheoryFormalize[f, "NumberTheory"]], {shiftedClamp, signByWhich, largerByMax, smallerByMin}]]},
 				Map[
@@ -605,7 +605,7 @@ VerificationTest[
 	Block[{absoluteValue, distanceOf},
 		absoluteValue[x_Integer] := If[x >= 0, x, -x];
 		distanceOf[x_Integer?NonNegative, y_Integer?NonNegative] := If[x <= y, y - x, x - y];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[absoluteValue, "NumberTheory"], TypeTheoryFormalize[distanceOf, "NumberTheory"]]]},
 				Map[
@@ -632,7 +632,7 @@ VerificationTest[
 	Block[{signOfWhich, absoluteOfIf},
 		signOfWhich[x_Integer] := Which[x < 0, -1, x == 0, 0, True, 1];
 		absoluteOfIf[x_Integer] := If[x >= 0, x, -x];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[signOfWhich, "NumberTheory"], TypeTheoryFormalize[absoluteOfIf, "NumberTheory"]]]},
 				Map[
@@ -659,7 +659,7 @@ VerificationTest[
 		euclideanOf[a_, b_] := euclideanOf[b, Mod[a, b]];
 		factorialByRecursion[0] = 1;
 		factorialByRecursion[n_Integer?NonNegative] := n factorialByRecursion[n - 1];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[euclideanOf, "NumberTheory"], TypeTheoryFormalize[factorialByRecursion, "NumberTheory"]]]},
 				Map[

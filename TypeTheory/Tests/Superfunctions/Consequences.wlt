@@ -31,7 +31,7 @@ VerificationTest[
 (* The test of a square is a definition over the integers. Applying it to the natural number 2
    refutes the universal hypothesis. The result must be a proof of the negation in this environment. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{squareQ, numbers = TypeTheoryEnvironment["NumberTheory"], read, result},
 			squareQ[n_Integer] := n >= 0 && IntegerQ[Sqrt[n]];

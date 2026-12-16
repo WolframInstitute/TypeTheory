@@ -8,8 +8,8 @@
 
        wolframscript -f scripts/prove_pure_math_mass.wls path/to/PureMath
 
-   Give the directory containing PacletInfo.wl. Wolfram/KernelCompiler
-   must be installed or its directory given by KERNELCOMPILER_DIR. *)
+   Give the directory containing PacletInfo.wl. Wolfram/Kernel, or
+   Wolfram/KernelCompiler as it was named before, must be installed or its directory given by KERNELCOMPILER_DIR. *)
 
 arguments = Rest[$ScriptCommandLine]
 If[Length[arguments] =!= 1 || ! FileExistsQ[FileNameJoin[{First[arguments], "PacletInfo.wl"}]],

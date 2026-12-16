@@ -351,7 +351,7 @@ VerificationTest[
 	Block[{cubesTo, triangleTo},
 		cubesTo[n_Integer?NonNegative] := Sum[k^3, {k, 0, n}];
 		triangleTo[n_Integer?NonNegative] := Sum[k, {k, 1, n}];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{sums = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[cubesTo, "NumberTheory"], TypeTheoryFormalize[triangleTo, "NumberTheory"]]]},
 				With[{result = TypeTheoryDetermine[ForAll[{n}, 4 cubesTo[n] == (2 triangleTo[n])^2], sums, TimeConstraint -> 60, ProgressReporting -> False]},
@@ -379,7 +379,7 @@ VerificationTest[
 		tribonacciNumber[1] = 0;
 		tribonacciNumber[2] = 1;
 		tribonacciNumber[n_Integer?Positive] := n + tribonacciNumber[n - 1] + tribonacciNumber[n - 2] + tribonacciNumber[n - 3];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryEnvironment["NumberTheory", Join[TypeTheoryFormalize[fibonacciNumber, "NumberTheory"], TypeTheoryFormalize[tribonacciNumber, "NumberTheory"]]]},
 				Map[
@@ -403,7 +403,7 @@ VerificationTest[
 	   sums is no rule of their recursion, and the binomial theorem needs the sums at 0 and at m + 1 *)
 	Block[{binomialPartial},
 		binomialPartial[n_Integer?NonNegative, a_Integer?NonNegative, m_Integer?NonNegative] := Sum[Binomial[n, k] a^k, {k, 0, m}];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[binomialPartial, "NumberTheory"]]},
 				With[{pascal = TypeTheoryEnvironment[read, {
@@ -430,7 +430,7 @@ VerificationTest[
 	Block[{factorialOf},
 		factorialOf[0] = 1;
 		factorialOf[n_Integer] := n factorialOf[n - 1];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[factorialOf, "NumberTheory"]]},
 				With[{result = TypeTheoryDetermine[ForAll[{Typed[n, NonNegativeIntegers]}, n <= factorialOf[n]], read, TimeConstraint -> 30, ProgressReporting -> False]},

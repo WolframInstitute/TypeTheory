@@ -12,8 +12,8 @@
 
    The file is benchmarks/superfunctions/library-corpus.jsonl by default. A run took 25 to 40 minutes on one CPU of
    the pod at 0.4 of its time, by the pod's load, and a theorem whose search takes close to the 30 s can change its
-   status between runs: 4 of 284 did between two runs at the same code. It needs the paclet Wolfram/KernelCompiler,
-   installed or in the directory KERNELCOMPILER_DIR names. *)
+   status between runs: 4 of 284 did between two runs at the same code. It needs the paclet Wolfram/Kernel, or
+   Wolfram/KernelCompiler as it was named before, installed or in the directory KERNELCOMPILER_DIR names. *)
 
 Replace[Environment["KERNELCOMPILER_DIR"], directory_String /; DirectoryQ[directory] :> PacletDirectoryLoad[directory]]
 

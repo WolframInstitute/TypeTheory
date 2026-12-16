@@ -886,7 +886,7 @@ VerificationTest[
 			FailureQ[TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, If[n >= 3, n - 3, "a"]], integers]]],
 			Block[{distanceFromThree, numbers = TypeTheoryEnvironment["NumberTheory"]},
 				distanceFromThree[n_Integer?NonNegative] := Abs[n - 3];
-				If[ PacletFind["Wolfram/KernelCompiler"] === {},
+				If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 					True,
 					With[{read = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[distanceFromThree, numbers]]},
 						{

@@ -7,19 +7,64 @@ PacletDirectoryLoad[Directory[]]
 
 Needs["WolframInstitute`TypeTheory`"]
 
-(* with the compiler a Core`Program with a definition for each of the symbol's; without it a Failure naming the
-   paclet *)
+(* with the compiler a Core`Program with a definition for each of the symbol's; without it a Failure whose message
+   names the paclet Wolfram/Kernel and ends in how to install it *)
 VerificationTest[
 	Block[{size},
 		size[{}] = 0;
 		size[{x_, rest___}] := 1 + size[{rest}];
 		Replace[WolframInstitute`TypeTheory`PackageScope`lowerDefinitions[HoldComplete[size]], {
-			Failure["KernelCompilerMissing", KeyValuePattern["MessageParameters" -> {_, install_String}]] :> StringContainsQ[install, "Wolfram/KernelCompiler"],
+			failure : Failure["KernelCompilerMissing", KeyValuePattern["MessageParameters" -> {_, install_String}]] :>
+				StringContainsQ[failure["Message"], "the paclet Wolfram/Kernel 0.1."] && install =!= "" && StringEndsQ[failure["Message"], install],
 			program_ :> Length[Catenate[Values[First[program]]]] >= 2
 		}]
 	],
 	True,
 	TestID -> "Definitions-are-lowered-by-the-compiler-or-its-install-is-named"
+]
+
+(* the tests of this file that need the compiler ask kernelCompilerInstalledQ, which holds for either name of the
+   paclet, the current one and the one it had before, so they run where only one of the two is installed *)
+VerificationTest[
+	WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
+	PacletFind["Wolfram/Kernel"] =!= {} || PacletFind["Wolfram/KernelCompiler"] =!= {},
+	TestID -> "The-compiler-is-installed-under-either-name-of-its-paclet"
+]
+
+(* the compiler is loaded from one paclet, Wolfram/Kernel where both are installed in a version of 0.1: its functions
+   are in that paclet's context, and the definitions of the program read, taken out of it as a reader takes them, have
+   no form left in the Core or Match context of either paclet, each being coreForm[name]; without a paclet nothing is
+   loaded *)
+VerificationTest[
+	Block[{successor},
+		successor[x_Integer] := x + 1;
+		With[
+			{
+				program = WolframInstitute`TypeTheory`PackageScope`lowerDefinitions[HoldComplete[successor]],
+				supportedQ = Function[name, AnyTrue[PacletFind[name], Function[paclet, StringStartsQ[paclet["Version"], "0.1."]]]]
+			},
+			MatchQ[
+				{
+					WolframInstitute`TypeTheory`PackageScope`kernelCompilerPaclet[],
+					Replace[WolframInstitute`TypeTheory`PackageScope`kernelCompilerSymbol["ToCore"], {None -> None, toCore_Symbol :> Context[toCore]}],
+					FailureQ[program],
+					Count[
+						If[FailureQ[program], {}, Values[First[program]]],
+						form_Symbol /; MemberQ[{"Wolfram`Kernel`Core`", "Wolfram`Kernel`Match`", "Wolfram`KernelCompiler`Core`", "Wolfram`KernelCompiler`Match`"}, Context[form]],
+						{0, Infinity},
+						Heads -> True
+					]
+				},
+				Which[
+					supportedQ["Wolfram/Kernel"], {"Wolfram/Kernel", "Wolfram`Kernel`", False, 0},
+					supportedQ["Wolfram/KernelCompiler"], {"Wolfram/KernelCompiler", "Wolfram`KernelCompiler`" | "Compiler`", False, 0},
+					True, {None, None, True, 0}
+				]
+			]
+		]
+	],
+	True,
+	TestID -> "The-compiler-is-loaded-from-one-paclet-the-current-name-first"
 ]
 
 (* with the compiler: a definition that translates is typed by elaboration, the symbols it calls formalized first and
@@ -34,7 +79,7 @@ VerificationTest[
 		styled[x_] := Style[x, Bold];
 		reversed[s_] := StringReverse[s];
 		greeting[s_] := StringJoin["Hello, ", s];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			MatchQ[
 				TypeTheoryFormalize[styled, "Type" -> Integers -> Integers],
 				{TypeTheoryAxiom[styled, Integers -> Integers, "Implementation" -> styled, "Annotation" -> KeyValuePattern["NotRead" -> "Lowering"]]}
@@ -74,7 +119,7 @@ VerificationTest[
 (* A rule can bind the whole expression. It has DownValues even though it has no fixed call
    pattern from which the mathematical reader could infer an arity. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{container, accessor, missing, environment = TypeTheoryEnvironment["Prelude"]},
 			entry_container /; Length[Unevaluated[entry]] > 0 := Hold[entry];
@@ -94,7 +139,7 @@ VerificationTest[
 (* A predicate may be decided by the shape of an unevaluated expression.
    Its patterns must give True and its last clause must give False. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{cell, cellQ, heldTest, guardedQ, partialQ, attempts = 0, prelude = TypeTheoryEnvironment["Prelude"]},
 			cellQ[cell[_Integer, _]] := True;
@@ -129,7 +174,7 @@ VerificationTest[
 (* A sequence within a list is a single argument. Its type includes the empty list only for ___.
    The helper for the weight is inferred from its body, just as when called through another symbol. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{nonzeroCount, weight, appendWords, countItems, stringIdentity, nonempty, prefix, integers = TypeTheoryEnvironment["Integers"]},
 			nonzeroCount[v_] := Total[Unitize[v]];
@@ -165,7 +210,7 @@ VerificationTest[
 (* A nonzero count does not give an unrestricted argument an
    integer list type. The caller or a supplied type may do so. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{count, unknown, scalar, other, base = TypeTheoryEnvironment["Integers"]},
 			count[items_] := Total[Unitize[items]];
@@ -188,7 +233,7 @@ VerificationTest[
 (* A minimum or maximum needs a nonempty argument. Zero in the unreachable empty case
    must not influence the answer for a singleton or for an all-negative list. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{leastEntry, greatestEntry, spread, unrestricted, declarations, integers = TypeTheoryEnvironment["Integers"]},
 			leastEntry[v : {__Integer}] := Min[v];
@@ -219,7 +264,7 @@ VerificationTest[
 (* Only an explicit number type restricts NumericQ. A list with a required first
    member cannot acquire a definition on the empty list from the next clause. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{numberScore, lowerValue, present, declarations, integers = TypeTheoryEnvironment["Integers"]},
 			numberScore[x_?NumericQ] := x^2 + 1;
@@ -250,7 +295,7 @@ VerificationTest[
 (* Count distinct entries, sum squared differences and take power sums by recursion.
    A zero exponent at a zero entry does not define an integer. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{distinctCount, variation, powers, allPowers, declarations, integers = TypeTheoryEnvironment["Integers"]},
 			distinctCount[v : {___Integer}] := Length[DeleteDuplicates[v]];
@@ -283,7 +328,7 @@ VerificationTest[
 (* The type is the caller's choice of domain. It can supply the exponent of the divisor
    sum or the element type of a list. A broader exponent does not acquire a natural type. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{sums, count, weight, environment = TypeTheoryEnvironment["NumberTheory"]},
 			sums[k_, n_Integer?Positive] := Sum[DivisorSigma[k, m], {m, 1, n}];
@@ -318,7 +363,7 @@ VerificationTest[
 (* Only a first clause that covers the entire requested domain makes later clauses
    irrelevant. A literal exception must survive, as must a guard on the right. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{signed, exception, guarded, repeated, environment = TypeTheoryEnvironment["Integers"]},
 			signed[n_Integer] := n + 2;
@@ -356,7 +401,7 @@ VerificationTest[
 (* A digit base can be tested by its own predicate, a condition, or a pure function. In each case
    the integer bound is part of the type and the digit sum computes without an auxiliary axiom. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{validRadixQ, divisibleByDigitsQ, digitsIn, digitsByTest, decimalSum, fewFactorsQ, environment = TypeTheoryEnvironment["NumberTheory"]},
 			validRadixQ[b_] := IntegerQ[b] && b >= 2;
@@ -394,7 +439,7 @@ VerificationTest[
 (* Neither a comparison on its own nor the success of one clause proves a base is an integer at least 2.
    The reader inspects held definitions and must never try the predicate on sample inputs. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{weakQ, ambiguousQ, observedQ, observed = False, weak, ambiguous, observedBase, zeroPossible, environment = TypeTheoryEnvironment["NumberTheory"]},
 			weakQ[x_] := x >= 2;
@@ -416,7 +461,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{sequentialBindings, nestedBindings, globalAssignment, saved, mixedArity, usesMixedArity, usesBoth, prelude = TypeTheoryEnvironment["Prelude"]},
 			sequentialBindings[n_Integer?NonNegative] := Module[{successor = n + 1, product}, product = successor successor; product + successor];
@@ -451,7 +496,7 @@ VerificationTest[
 (* The compiler sees only the binary clauses' length until the reader combines the alternatives of the unary
    pattern. If a single definition still cannot cover both arities, keep the original two-argument axiom. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{expansion, numericInput, visits = 0, base = TypeTheoryEnvironment["NumberTheory"]},
 			numericInput[x_] := NumericQ[x];
@@ -473,7 +518,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{choice, ordinary, base = TypeTheoryEnvironment["NumberTheory"]},
 			choice[x_Integer | x_Rational] := Denominator[x];
@@ -502,7 +547,7 @@ VerificationTest[
    Its caller can use the axiom, with the original annotation. An explicit selection
    must not silently drop a variable pattern, nor select another fixed arity instead. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{classified, usesClassified, otherArity, prelude = TypeTheoryEnvironment["Prelude"]},
 			classified[x_Integer] := x;
@@ -526,7 +571,7 @@ VerificationTest[
 
 (* A short default rule leaves a full-arity reading, and a requested arity selects independent clauses. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{arithmeticDefault, byArity, prelude = TypeTheoryEnvironment["Prelude"]},
 			arithmeticDefault[n_Integer?NonNegative] := arithmeticDefault[n, 10];
@@ -564,7 +609,7 @@ VerificationTest[
    Applying the full function checks that literal. It cannot turn a call outside the subtype into
    a value or silently widen the domain of the shorter rule. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{inBase, decimalDigits, byFactor, outside, wider, numbers = TypeTheoryEnvironment["NumberTheory"]},
 			inBase[n_Integer?Positive] := inBase[n, 10];
@@ -602,7 +647,7 @@ VerificationTest[
 (* Read the full form or just the arguments supplied by the caller. The two shorter forms use
    different suffixes of defaults, which can occur in the guards as well as the value. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{affine, guarded, usesDefault, leading, environment = TypeTheoryEnvironment["Integers"]},
 			affine[n_Integer, k_Integer : 2, b_Integer : 3] := k n + b;
@@ -635,7 +680,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{computed, dynamicDefault, misplaced, reordered, repeated, ran = False, environment = TypeTheoryEnvironment["Integers"]},
 			(* Define the default's code after installation of the pattern. Otherwise SetDelayed
@@ -674,7 +719,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{one, increment, singleton, environment = TypeTheoryEnvironment["Prelude"]},
 			one[] := 1;
@@ -699,7 +744,7 @@ VerificationTest[
 
 (* The cases must cover the common domain, which can include a lower bound shared by every branch. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{byPositiveTail, byPositiveDomain, byOneHole, rootDigit, integers = TypeTheoryEnvironment["Integers"]},
 			byPositiveTail[0] := 3;
@@ -734,7 +779,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{ceilingLogExample, numbers = TypeTheoryEnvironment["NumberTheory"]},
 			ceilingLogExample[n_Integer, b_Integer] /; n >= 1 && b >= 2 := With[{k = IntegerLength[n, b] - 1}, If[b^k === n, k, k + 1]];
@@ -753,7 +798,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{primeFactors, smoothCandidate, fermatCandidate, pierpontCandidate, numbers = TypeTheoryEnvironment["NumberTheory"]},
 			primeFactors[1] := {};
@@ -793,7 +838,7 @@ VerificationTest[
 		size[{x_, rest___}] := 1 + size[{rest}];
 		total[{}] = 0;
 		total[{x_, rest___}] := x + total[{rest}];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{sized = TypeTheoryEnvironment[integers, TypeTheoryFormalize[size, integers]]},
 				{
@@ -816,7 +861,7 @@ VerificationTest[
 		sign[n_Integer /; n == 0] := 0;
 		sign[n_Integer] := 1;
 		clamp[x_Integer] := If[x <= 3, x, 3];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[
 				{
@@ -847,7 +892,7 @@ VerificationTest[
 		double[n_Integer /; n > 0] := double[n - 1] + 2;
 		power[x_, 0] = 1;
 		power[x_, n_] := x power[x, n - 1];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[
 				{
@@ -878,7 +923,7 @@ VerificationTest[
 		triangle[n_] := If[n > 0, n + triangle[n - 1], 0];
 		remembered[n_Integer?NonNegative] := remembered[n] = If[n == 0, 0, n + remembered[n - 1]];
 		positiveOnly[n_Integer?Positive] := If[n == 0, 1, n positiveOnly[n - 1]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[
 				{
@@ -914,7 +959,7 @@ VerificationTest[
 		tribonacci[1] = 0;
 		tribonacci[2] = 1;
 		tribonacci[n_Integer?Positive] := n + tribonacci[n - 1] + tribonacci[n - 2] + tribonacci[n - 3];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[
 				{
@@ -952,7 +997,7 @@ VerificationTest[
 		doubledBy[a_Integer, n_Integer?Positive] := doubledBy[2 a, n - 1];
 		nestedCall[0, k_Integer] := k;
 		nestedCall[n_Integer?Positive, k_Integer] := nestedCall[n - 1, nestedCall[n - 1, k] + 1];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[
 				{
@@ -991,7 +1036,7 @@ VerificationTest[
 		withOne[0, k_Integer] := k;
 		withOne[n_Integer, 1] := 10;
 		withOne[n_Integer?Positive, k_Integer] := withOne[n - 1, k + 1];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[
 				{
@@ -1025,7 +1070,7 @@ VerificationTest[
 		smallerByMin[x_Integer?NonNegative, y_Integer?NonNegative] := Min[x, y];
 		magnitudeByAbs[x_Integer] := Abs[x];
 		expressionMagnitude[x_] := Abs[x];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[
 				{
@@ -1075,7 +1120,7 @@ VerificationTest[
 		partialOf[1] := 2;
 		addOrKeepNatural[x_Integer?NonNegative, 0] := x;
 		addOrKeepNatural[x_Integer?NonNegative, y_Integer?NonNegative] := x + y;
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[
 				{
@@ -1118,7 +1163,7 @@ VerificationTest[
 	Block[{upTo, firstOf, prelude = TypeTheoryEnvironment["Prelude"]},
 		upTo[n_] := Range[n];
 		firstOf[l_] := First[l];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			{
 				MatchQ[TypeTheoryType[TypeTheoryTerm[upTo, TypeTheoryEnvironment[prelude, TypeTheoryFormalize[upTo, prelude]]]], TypeTheoryTerm[HoldPattern[NonNegativeIntegers -> {NonNegativeIntegers}], _]],
@@ -1139,7 +1184,7 @@ VerificationTest[
 		euclid[a_, 0] := a;
 		euclid[a_, b_] := euclid[b, Mod[a, b]];
 		summed[n_Integer?NonNegative, m_Integer?NonNegative] := Sum[k, {k, 0, n - m}];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{reasons = Map[Function[symbol, Last[TypeTheoryFormalize[symbol, integers]], HoldFirst], Unevaluated[{framed, symbolic, euclid, summed}]]},
 				{
@@ -1177,7 +1222,7 @@ VerificationTest[
 		divides[d_Integer, n_Integer] := Mod[n, d] == 0;
 		congruent[a_Integer, b_Integer, m_Integer] := divides[m, a - b];
 		square[n_Integer?NonNegative] := n^2;
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{formalized = TypeTheoryEnvironment[integers, TypeTheoryFormalize[tested, integers]]},
 				{
@@ -1222,7 +1267,7 @@ VerificationTest[
 		differenceBelow[n_Integer?NonNegative, m_Integer?NonNegative] := Sum[k, {k, 0, n - m}];
 		integerSquares[n_Integer] := Sum[k^2, {k, 0, n}];
 		integerBelow[n_Integer] := Product[k + 1, {k, 1, n - 1}];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryEnvironment[numbers, Join @@ Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {squares, partialBinomials, factorial, alternating, naturalBelow, integerSquares, integerBelow}]]},
 				{
@@ -1263,7 +1308,7 @@ VerificationTest[
 		factorialsFromTwo[n_Integer?NonNegative] := Sum[(k - 2)!, {k, 2, n}];
 		productFromTwo[n_Integer?NonNegative] := Product[k, {k, 2, n}];
 		sumBelowTwo[n_Integer?NonNegative] := Sum[k, {k, 0, n - 2}];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {leftFactorialOf, squaresFromTwo, factorialsFromTwo, productFromTwo, sumBelowTwo}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -1298,7 +1343,7 @@ VerificationTest[
 		quotientWhereBounded[n_Integer?NonNegative, k_Integer?NonNegative] := If[k <= n, n!/k!, 0];
 		withinTen[n_Integer] := 1 < n <= 10;
 		laterArgument[k_Integer /; k <= n, n_Integer?NonNegative] := k;
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {lahNumber, binomialByChain, quotientWhereBounded, withinTen}]},
 				With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
@@ -1338,7 +1383,7 @@ VerificationTest[
 		triangleProducts[n_Integer?NonNegative] := Sum[i j, {i, 1, n}, {j, 1, i}];
 		productOfTriangles[n_Integer?NonNegative] := Product[Sum[j, {j, 1, i}], {i, 1, n}];
 		delannoyNumber[m_Integer?NonNegative, n_Integer?NonNegative] := Sum[Binomial[m, k] Binomial[n, k] 2^k, {k, 0, Min[m, n]}];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {coprimePairsOf, nestedCoprimePairs, triangleProducts, productOfTriangles, delannoyNumber}]},
 				With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
@@ -1379,7 +1424,7 @@ VerificationTest[
 		listedQ[n_Integer] := AllTrue[{1, 2, n}, Function[d, d > 0]];
 		closedQ[l_Integer] := AllTrue[Range[l], Function[d, d >= 1 || d == 1]];
 		closedSlotQ[l_Integer] := NoneTrue[Range[l], # < 1 &];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			{
 				TypeTheoryFormalize[trialPrimeQ, integers] === {TypeTheoryDefinition[trialPrimeQ, Function[{Typed[n, Integers]}, n > 1 && ForAll[{Typed[d, Integers]}, Implies[2 <= d && d <= n - 1, Mod[n, d] != 0]]]]},
@@ -1407,7 +1452,7 @@ VerificationTest[
 		twoSquaresQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], Function[a, AnyTrue[Range[a, n], Function[b, a^2 + b^2 == n]]]];
 		noProductQ[n_Integer] := AllTrue[Range[2, n - 1], Function[d, AllTrue[Range[2, n - 1], Function[e, d e != n]]]];
 		offsetQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], Function[a, a - 1 == 0 || NoneTrue[Range[n], Function[b, a b == n]]]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			{
 				TypeTheoryFormalize[twoSquaresQ, integers] === {TypeTheoryDefinition[twoSquaresQ, Function[{Typed[n, NonNegativeIntegers]},
@@ -1440,7 +1485,7 @@ VerificationTest[
 		twoSquaresBelowRootQ[n_Integer?NonNegative] := AnyTrue[Range[0, Floor[Sqrt[n]]], IntegerQ[Sqrt[n - #^2]] &];
 		trialDivisionQ[n_Integer] := n > 1 && AllTrue[Range[2, n - 1], Function[d, Mod[n, d] != 0]];
 		quadraticResidueQ[a_Integer?NonNegative, p_Integer?Positive] := AnyTrue[Range[0, p - 1], Function[x, Mod[x^2, p] == Mod[a, p]]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Map[
 				Function[entry, With[{function = First[entry]}, With[{environment = TypeTheoryEnvironment[numbers, TypeTheoryFormalize[function, numbers]]},
@@ -1499,7 +1544,7 @@ VerificationTest[
 		halving[n_] := If[n <= 1, 0, halving[Quotient[n, 2]] + 1];
 		trapped[n_] := If[n - 5 == 0, 0, trapped[n - 1]];
 		countdown[n_] := If[n - 5 == 0, 0, If[n == 0, 1, countdown[n - 1]]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{euclideanRead = TypeTheoryFormalize[euclidean, numbers]},
 				With[
@@ -1545,7 +1590,7 @@ VerificationTest[
 		below[0] := 0;
 		below[n_Integer?NonNegative] := n - 1;
 		decrement[m_Integer?Positive] := m - 1;
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryEnvironment[numbers, Join @@ Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {fiveAway, gap, below, decrement}]]},
 				{
@@ -1583,7 +1628,7 @@ VerificationTest[
 		pascalClauses[n_Integer?Positive, k_Integer?Positive] := pascalClauses[n - 1, k - 1] + pascalClauses[n - 1, k];
 		uncovered[0] = 0;
 		uncovered[n_Integer /; 1 <= n <= 5] := uncovered[n - 1] + 1;
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[
 				{
@@ -1624,7 +1669,7 @@ VerificationTest[
 		squaresFromOne[n_Integer?Positive] := Sum[k^2, {k, 1, n}];
 		belowTwo[n_Integer /; n > 1] := n - 1;
 		callsBelowTwo[n_Integer?Positive] := belowTwo[n];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{declarations = DeleteDuplicates[Join @@ Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {perfectNumberQ, squaresFromOne}]]},
 				With[{read = TypeTheoryEnvironment[numbers, declarations]},
@@ -1661,7 +1706,7 @@ VerificationTest[
 		binaryDigits[0] = 0;
 		binaryDigits[n_Integer?Positive] := 1 + binaryDigits[Floor[n/2]];
 		realHalfUp[x_Real] := Ceiling[x/2];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {divisorCountByBoole, divisorCountBySelect, divisorCountBySlot, divisorCountByCount, halfDown, halfUp, cubesTotal, binaryDigits}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -1695,7 +1740,7 @@ VerificationTest[
 		squaresByFold[n_Integer?NonNegative] := Fold[Function[{acc, k}, acc + k^2], 0, Range[n]];
 		triangleFromZero[n_Integer?NonNegative] := Fold[#1 + #2 &, 0, Range[0, n]];
 		productFromTwo[n_Integer?NonNegative] := Fold[Times, 1, Range[2, n]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {powerByNest, mersenneByNest, factorialByFold, squaresByFold, triangleFromZero}]},
 				With[{read = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
@@ -1730,7 +1775,7 @@ VerificationTest[
 		halvingSteps[n_Integer?Positive] := If[EvenQ[n], 1 + halvingSteps[n/2], 1 + halvingSteps[n - 1]];
 		halfOfAny[n_Integer] := n/2;
 		realHalf[x_Real] := If[OddQ[x], 0, x/2];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {collatzStep, collatzByOddQ, halvesByWhich, thirdOfMultiple, halvingSteps}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -1780,7 +1825,7 @@ VerificationTest[
 		realTriangular[x_Real] := x (x + 1)/2;
 		integerExponentThirds[n_Integer] := (4^n - 1)/3;
 		notAlwaysThirds[n_Integer?NonNegative] := (2^n + 1)/3;
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[
 				{
@@ -1841,7 +1886,7 @@ VerificationTest[
 		otherByDo[n_Integer] := Module[{s = 0}, Do[t = k; s += t, {k, n}]; s];
 		rebindByDo[n_Integer] := Module[{s = 0}, Do[s += k, {k, n}]; Table[s, {s, 2}]];
 		realByDo[x_Real] := Module[{s = 0}, Do[s += k, {k, x}]; s];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {sumByDo, factorialByDo, divisorCountByDo, doublingByDo, halvesByDo}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -1885,7 +1930,7 @@ VerificationTest[
 		printingByDo[n_Integer?NonNegative] := Module[{a = 0, b = 1}, Do[{a, b} = {b, a + b}; Print[a], {n}]; a];
 		euclidByWhile[x0_Integer?NonNegative, y0_Integer?NonNegative] := Module[{x = x0, y = y0}, While[y != 0, {x, y} = {y, Mod[x, y]}]; x];
 		evenSumByWhile[n_Integer?NonNegative] := Module[{s = 0, k = 0}, While[k < n, s += k; k += 2]; s];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {fibonacciByDo, fibonacciByWhile, fibonacciBySteps, tribonacciByDo, evenExcessByDo, countUpByWhile, squaresByWhile, countDownByWhile}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -1929,7 +1974,7 @@ VerificationTest[
 		quotientByLoop[n_Integer?NonNegative, d_Integer?Positive] := Module[{m = n, q = 0}, While[m >= d, m -= d; q++]; q];
 		negatedDigitSumByLoop[n_Integer?NonNegative] := Module[{m = n, s = 0}, While[m > 0, s -= Mod[m, 10]; m = Quotient[m, 10]]; s];
 		climbingByLoop[n_Integer?NonNegative] := Module[{m = n}, While[m > 0, m = m + 1]; m];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {digitSumByLoop, euclidByLoop, reversedDigitsByLoop, leadingDigitByLoop, remainderByLoop, quotientByLoop, negatedDigitSumByLoop}]},
 				{
@@ -1979,7 +2024,7 @@ VerificationTest[
 		harshadByDigits[n_Integer?Positive] := Divisible[n, Total[IntegerDigits[n]]];
 		digitsOfAnInteger[n_Integer] := Total[IntegerDigits[n]];
 		exponentOfANatural[n_Integer?NonNegative] := IntegerExponent[n, 2];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[
 				{
@@ -2028,7 +2073,7 @@ VerificationTest[
 		outOfRangeDigit[n_Integer?NonNegative] := DigitCount[n, 10, 12];
 		anyBaseOnes[n_Integer?NonNegative, b_Integer?NonNegative] := DigitCount[n, b, 1];
 		integerSquares[x_Integer] := Total[IntegerDigits[x]^2];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {binaryOnes, zeroDigits, binaryZeros, digitSquares, thueMorseTerm, ternaryCubes, evilNumberQ}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -2074,7 +2119,7 @@ VerificationTest[
 		ternaryMirrorQ[n_Integer?NonNegative] := Reverse[IntegerDigits[n, 3]] === IntegerDigits[n, 3];
 		doublePalindromeQ[n_Integer?NonNegative] := PalindromeQ[n] && IntegerDigits[n, 2] == Reverse[IntegerDigits[n, 2]];
 		integerPalindromeQ[x_Integer] := PalindromeQ[x];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {factorionQ, digitFactorials, digitSuccessorProduct, binaryOddTotal, leastDigit, palindromeNumberQ, binaryPalindromeQ, ternaryMirrorQ, doublePalindromeQ}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -2119,7 +2164,7 @@ VerificationTest[
 		divisorTotalByDivisorSum[n_Integer?Positive] := DivisorSum[n, Function[d, d]];
 		divisorsOfAnInteger[m_Integer] := Sum[d, {d, Divisors[m]}];
 		divisorCountOfNatural[n_Integer?NonNegative] := Sum[If[Divisible[n, d], 1, 0], {d, n}];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {divisorSquaresBySum, totientsOverDivisors, divisorProduct, oddDivisorCount, primeDivisorCount, oddTotalByDivisorSum, totientsMapped, divisorTotalByDivisorSum}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -2165,7 +2210,7 @@ VerificationTest[
 		twosOfNatural[n_Integer?NonNegative] := IntegerExponent[n, 2];
 		lcmOfNatural[n_Integer?NonNegative] := LCM @@ Range[n];
 		lcmOfStep[n_Integer?Positive] := LCM @@ Range[1, n, 2];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {rulerOfDouble, tensOfProduct, lcmUpTo, lcmFromZero, lcmOfOdds, gcdOfPronics, gcdUpTo}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -2199,7 +2244,7 @@ VerificationTest[
 		squareByRoot[n_Integer?NonNegative] := IntegerQ[Sqrt[n]];
 		primeUpToRoot[n_Integer?Positive] := n > 1 && AllTrue[Range[2, Floor[Sqrt[n]]], Function[d, Mod[n, d] != 0]];
 		rootOfAnInteger[n_Integer] := Floor[Sqrt[n]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {rootOfNatural, squareByRoot, primeUpToRoot}]},
 				{
@@ -2245,7 +2290,7 @@ VerificationTest[
 		quadrantPoints[n_Integer?NonNegative] := Sum[Floor[Sqrt[n - k^2]], {k, 0, Floor[Sqrt[n]]}];
 		discPoints[n_Integer?NonNegative] := 1 + 4 Floor[Sqrt[n]] + 4 Sum[Floor[Sqrt[n - k^2]], {k, 1, Floor[Sqrt[n]]}];
 		pastTheRoot[n_Integer?NonNegative] := Sum[Floor[Sqrt[n - k^2]], {k, 0, n}];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], {quadrantPoints, discPoints}]},
 				{
@@ -2272,7 +2317,7 @@ VerificationTest[
 	Block[{squarePlusSquareQ, boundedSquarePlusSquareQ, numbers = TypeTheoryEnvironment["NumberTheory"]},
 		squarePlusSquareQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], Function[a, IntegerQ[Sqrt[n - a^2]]]];
 		boundedSquarePlusSquareQ[n_Integer?NonNegative] := AnyTrue[Range[0, n], Function[a, a^2 <= n && IntegerQ[Sqrt[n - a^2]]]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			{
 				MatchQ[TypeTheoryFormalize[squarePlusSquareQ, numbers], {TypeTheoryDefinition[squarePlusSquareQ, Function[{Typed[n, NonNegativeIntegers]},
@@ -2296,7 +2341,7 @@ VerificationTest[
 VerificationTest[
 	Block[{twoSquaresBySlot, numbers = TypeTheoryEnvironment["NumberTheory"]},
 		twoSquaresBySlot[n_Integer?NonNegative] := AnyTrue[Range[0, Floor[Sqrt[n]]], IntegerQ[Sqrt[n - #^2]] &];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{read = TypeTheoryFormalize[twoSquaresBySlot, numbers]},
 				MatchQ[read, {___, TypeTheoryDefinition[twoSquaresBySlot, Function[{Typed[n, NonNegativeIntegers]},
@@ -2318,7 +2363,7 @@ VerificationTest[
 		halvings[n_Integer?Positive] := Length[NestWhileList[Quotient[#, 2] &, n, # > 1 &]];
 		remainderByThrees[n_Integer?NonNegative] := NestWhile[# - 3 &, n, # >= 3 &];
 		lastHalving[n_Integer?NonNegative] := Last[NestWhileList[Function[m, Quotient[m, 2]], n, Function[m, m > 5]]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Map[
 				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
@@ -2350,7 +2395,7 @@ VerificationTest[
 		twoExponent[n_Integer?Positive] := Module[{m = n, e = 0}, While[EvenQ[m], m = m/2; e++]; e];
 		factorFreePart[n_Integer?Positive, p_Integer?Positive] := Module[{m = n}, While[Divisible[m, p], m = Quotient[m, p]]; m];
 		oddPartOfNatural[n_Integer?NonNegative] := NestWhile[Quotient[#, 2] &, n, EvenQ];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Join[
 				Map[
@@ -2387,7 +2432,7 @@ VerificationTest[
 		smallestFactorByDivisible[n_Integer] /; n > 1 := Module[{p = 2}, While[! Divisible[n, p], p++]; p];
 		smallestFactorBelow[n_Integer /; n >= 2] := Module[{p = 2}, While[p < n && Mod[n, p] > 0, p += 1]; p];
 		smallestFactorOfPositive[n_Integer?Positive] := Module[{p = 2}, While[Mod[n, p] != 0, p++]; p];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Append[
 				Map[
@@ -2417,7 +2462,7 @@ VerificationTest[
 		primeCountBySelect[n_Integer?NonNegative] := Length[Select[Range[n], PrimeQ]];
 		primeCountByCount[n_Integer?NonNegative] := Count[Range[n], _?PrimeQ];
 		totientByCoprime[n_Integer?Positive] := Length[Select[Range[n], CoprimeQ[#, n] &]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Map[
 				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
@@ -2443,7 +2488,7 @@ VerificationTest[
 		properDivisorSum[n_Integer?Positive] := Sum[If[Divisible[n, d], d, 0], {d, n - 1}];
 		productBelow[n_Integer?Positive] := Product[k, {k, 1, n - 1}];
 		perfectByProperDivisors[n_Integer?Positive] := Sum[If[Divisible[n, d], d, 0], {d, 1, n - 1}] == n;
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Append[
 				Map[
@@ -2484,7 +2529,7 @@ VerificationTest[
 				{{0, 0}, {0, 5}, {4, 6}, {12, 18}, {7, 5}},
 				{1}
 			],
-			If[ PacletFind["Wolfram/KernelCompiler"] === {},
+			If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 				True,
 				Append[
 					Apply[
@@ -2516,7 +2561,7 @@ VerificationTest[
 		binomialByFactorials[n_Integer?NonNegative, k_Integer?NonNegative] := If[k <= n, n!/(k! (n - k)!), 0];
 		chooseByFactorials[n_Integer?NonNegative, k_Integer?NonNegative] := n!/((n - k)! k!);
 		chooseInSteps[n_Integer?NonNegative, k_Integer?NonNegative] := n!/k!/(n - k)!;
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Map[
 				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
@@ -2546,7 +2591,7 @@ VerificationTest[
 		totientBySelectedCoprimes[n_Integer?Positive] := Length[Select[Range[n], CoprimeQ[#, n] &]];
 		totientByCountedGcd[n_Integer?Positive] := Count[Range[n], k_ /; GCD[n, k] == 1];
 		coprimesFromZero[n_Integer?Positive] := Count[Range[0, n], k_ /; GCD[k, n] == 1];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Apply[
 				Function[{symbol, constant, calls}, With[{read = TypeTheoryFormalize[symbol, numbers]},
@@ -2580,7 +2625,7 @@ VerificationTest[
 		primeDivisorsByCount[n_Integer?Positive] := Count[Divisors[n], _?PrimeQ];
 		primeDivisorsBySelect[n_Integer?Positive] := Length[Select[Divisors[n], PrimeQ]];
 		primeDivisorsBySum[n_Integer?Positive] := Sum[If[Mod[n, k] == 0 && PrimeQ[k], 1, 0], {k, n}];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Map[
 				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
@@ -2616,7 +2661,7 @@ VerificationTest[
 		greatestPrimeOf[n_Integer?Positive] := FactorInteger[n][[-1, 1]];
 		leastPrimeOf[n_Integer?Positive] := First[First[FactorInteger[n]]];
 		radicalOfNatural[n_Integer?NonNegative] := Times @@ First /@ FactorInteger[n];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Join[
 				Map[
@@ -2654,7 +2699,7 @@ VerificationTest[
 		radicalOverPrimeDivisors[n_Integer?Positive] := Product[p, {p, Select[Divisors[n], PrimeQ]}];
 		oddPartByExponent[n_Integer?Positive] := n/2^IntegerExponent[n, 2];
 		primeFactorSum[n_Integer?Positive] := Total[First /@ FactorInteger[n]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Map[
 				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
@@ -2677,7 +2722,7 @@ VerificationTest[
    At 20 the prime 5 follows 4 and passes. At 10 it follows 2 and fails.
    A gap in the fixed clauses cannot be discarded with the catch-all. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{prefixesQ, gapQ, environment = TypeTheoryEnvironment["NumberTheory"]},
 			prefixesQ[1] := True;
@@ -2708,7 +2753,7 @@ VerificationTest[
 (* The divisors of GCD[n, q] are exactly the positive divisors of q that divide n,
    including all of them at n = 0. Without a positive argument the GCD can vanish. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{commonSum, commonProduct, unbounded, environment = TypeTheoryEnvironment["NumberTheory"]},
 			commonSum[q_Integer?Positive, n_Integer] := Sum[d MoebiusMu[q/d], {d, Divisors[GCD[n, q]]}];
@@ -2734,7 +2779,7 @@ VerificationTest[
 (* The excluded heads are disjoint from the specified integer domain.
    Factoring preserves a polynomial there. A quotient can have a pole. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{centeredNumber, excludesIntegers, pole, environment = TypeTheoryEnvironment["NumberTheory"]},
 			centeredNumber[r_Integer /; r >= 3, n_ /; ! MatchQ[n, _Real | _Complex | _Rational | _String]] := Factor[r n (n - 1)/2 + 1];
@@ -2759,7 +2804,7 @@ VerificationTest[
 (* A test on the whole orbit asks whether the iteration ever reaches one. In base 3
    the orbit of 2 alternates with 4. In base 10 the sum of the cubes fixes 153. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{reachesOneQ, decimalQ, cubesQ, partialQ, zeroPowerQ, shortTestQ, environment = TypeTheoryEnvironment["NumberTheory"]},
 			reachesOneQ[n_Integer?Positive] := reachesOneQ[n, 10];
@@ -2798,7 +2843,7 @@ VerificationTest[
 (* Proper divisors, each used at most once. At 1 there are none. At 6 and 12 a subset exists,
    and at 4 the proper divisors sum only to 3. Calling the predicate passes the positive binder. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{subsetTotalQ, noSubsetQ, smallerLimitQ, environment = TypeTheoryEnvironment["NumberTheory"]},
 			subsetTotalQ[n_Integer?Positive] := MemberQ[Fold[Union[#1, Select[#1 + #2, # <= n &]] &, {0}, Most[Divisors[n]]], n];
@@ -2826,7 +2871,7 @@ VerificationTest[
 (* A selection returns the elements themselves in order, even when the range starts above 1.
    In a divisor predicate, the quotient by the selected element is exact. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{fewFactors, unitary, evenFromZero, environment = TypeTheoryEnvironment["NumberTheory"]},
 			fewFactors[n_Integer /; n >= 2, k_Integer?Positive] := Select[Range[2, n], PrimeOmega[#] <= k &];
@@ -2856,7 +2901,7 @@ VerificationTest[
 (* The stopping inequality is essential. For example, from x = 1 at n = 3 a tolerance of 2
    returns 2 rather than the integer square root 1. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{wholeRoot, loose, unsafe, environment = TypeTheoryEnvironment["NumberTheory"]},
 			wholeRoot[0] := 0;
@@ -2883,7 +2928,7 @@ VerificationTest[
 (* A product can divide the accumulator first because every prime in the list occurs only once.
    At 1, the raw list has a factor 1. A separate clause at 1 has priority over the product. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{primeProduct, scaledProduct, wrongList, zeroPossible, modularProductQ, numbers = TypeTheoryEnvironment["NumberTheory"]},
 			primeProduct[1] := 1;
@@ -2918,7 +2963,7 @@ VerificationTest[
 (* A supplied natural type restricts a power in a product or a range bound.
    The product over the row at 1 gives 0 unless a separate clause supplies its value. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{totientProduct, rawProduct, latticeCount, numbers = TypeTheoryEnvironment["NumberTheory"]},
 			totientProduct[k_, 1] := 1;
@@ -2952,7 +2997,7 @@ VerificationTest[
 
 (* Integer switches preserve the first matching case, and indexed prime products include the empty product. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{byIntegerCase, missingCase, indexedPrimeProduct, mappedPrimeProduct, numbers = TypeTheoryEnvironment["NumberTheory"]},
 			byIntegerCase[n_Integer?NonNegative, k_Integer] := Switch[k, -1, n + 4, 2, n n, 2, n + 9, _, n + 1];
@@ -2988,7 +3033,7 @@ VerificationTest[
 		binaryAsDecimal[n_Integer?NonNegative] := FromDigits[IntegerDigits[n, 2]];
 		ternaryInFive[n_Integer?NonNegative] := FromDigits[IntegerDigits[n, 3], 5];
 		septenaryInSeven[n_Integer?NonNegative] := FromDigits[IntegerDigits[n, 7], 7];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Append[
 				Map[
@@ -3028,7 +3073,7 @@ VerificationTest[
 		primePowerTotal[n_Integer?Positive] := Total[Power @@@ FactorInteger[n]];
 		weightedExponentTotal[n_Integer?Positive] := Total[Map[(#[[1]] + 1) #[[2]] &, FactorInteger[n]]];
 		primeFactorTotalOfNatural[n_Integer?NonNegative] := Total[Times @@@ FactorInteger[n]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Append[
 				Map[
@@ -3068,7 +3113,7 @@ VerificationTest[
 (* A positive argument and a computed positive argument can occur in the
    same expression. The second call requires its own strict inequality. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{properSum, amicableQ, declarations, environment},
 			properSum[n_Integer?Positive] := DivisorSigma[1, n] - n;
@@ -3091,7 +3136,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{offset, successor, branch, alternative, weak, negative, other, reversed, read},
 			offset[n_Integer?Positive] := n - 2;
@@ -3118,7 +3163,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{primeDifferences, descending, declarations},
 			primeDifferences[m_Integer?Positive, n_Integer?Positive] /; m <= n := Differences[Prime[Range[m, n]]];
@@ -3157,7 +3202,7 @@ VerificationTest[
 		twiceLessPlusOne[0] = 1;
 		twiceLessPlusOne[1] = 2;
 		twiceLessPlusOne[n_Integer /; n >= 2] := 2 twiceLessPlusOne[n - 1] - twiceLessPlusOne[n - 2] + 1;
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			Map[
 				Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
@@ -3193,7 +3238,7 @@ VerificationTest[
 		sigmaOfSuccessor[n_Integer?NonNegative] := DivisorSigma[1, n + 1];
 		divisorSumOfInteger[n_Integer] := Total[Divisors[n]];
 		sigmaOfNatural[n_Integer?NonNegative] := DivisorSigma[1, n];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {triangularByApply, factorialByApply, triangularByTotal, squaresByApply, divisorSumByDivisors, divisorCountByDivisors, divisorSquaresBySigma, sigmaOfSuccessor}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -3234,7 +3279,7 @@ VerificationTest[
 		sigmaFromZero[n_Integer?NonNegative] := Sum[DivisorSigma[1, k], {k, 0, n}];
 		shadowedIterator[k_Integer?NonNegative] := Sum[DivisorSigma[1, k], {k, 1, 3}];
 		sigmaAboveItself[n_Integer?Positive] := AllTrue[Range[n], Function[d, DivisorSigma[1, d] >= d + 1 || d == 1]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {sigmaSummatory, divisorCountSummatory, rootSummatory}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -3277,7 +3322,7 @@ VerificationTest[
 		binaryLengthFromOne[1] = 1;
 		binaryLengthFromOne[n_Integer?Positive] := 1 + binaryLengthFromOne[Quotient[n, 2]];
 		stepDown[n_Integer?Positive] := If[n == 1, 0, 1 + stepDown[n - 2]];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {oddPart, twoAdicValuation, binaryLengthFromOne}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -3322,7 +3367,7 @@ VerificationTest[
 		sternWithoutOne[0] = 0;
 		sternWithoutOne[n_Integer /; n >= 2 && EvenQ[n]] := sternWithoutOne[n/2];
 		sternWithoutOne[n_Integer /; n >= 2 && OddQ[n]] := sternWithoutOne[(n - 1)/2] + sternWithoutOne[(n + 1)/2];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{symbols = {sternByLiterals, sternByTests, sternByIf}},
 				With[{reads = Map[Function[symbol, TypeTheoryFormalize[symbol, numbers]], symbols]},
@@ -3349,7 +3394,7 @@ VerificationTest[
    both arguments unknown or an untyped input to the residue
    test, the compiler needs a type for the function itself. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{inPair, hasZero, fromRange, hasPair, arbitrary, reduced, entry, natural, signed,
 			residues, base = TypeTheoryEnvironment["NumberTheory"]},
@@ -3379,7 +3424,7 @@ VerificationTest[
 (* Reading a second caller in the original environment must not
    reuse a type inferred for a different declaration. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{weight, firstCaller, joined, secondCaller, typed, base = TypeTheoryEnvironment["NumberTheory"]},
 			weight[x_] := Total[Unitize[x]];
@@ -3403,7 +3448,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{literal, call, pair, unitary, base = TypeTheoryEnvironment["NumberTheory"]},
 			unitary[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
@@ -3418,7 +3463,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{count, select, base = TypeTheoryEnvironment["NumberTheory"]},
 			count[x_, n_Integer?Positive] := Count[Range[n], _?(# == x &)];
@@ -3431,7 +3476,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{residues, optional, scale, base = TypeTheoryEnvironment["NumberTheory"]},
 			residues[m_Integer?Positive] := Union[PowerMod[Range[0, m/2], 2, m]];
@@ -3455,7 +3500,7 @@ VerificationTest[
 
 (* Known domains allow each of the six readings without any axiom. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{residues, reduced, natural, signed, weight, direct, delegated, unitary, common,
 			base = TypeTheoryEnvironment["NumberTheory"]},
@@ -3480,7 +3525,7 @@ VerificationTest[
 (* The result of a modular power is natural. An unrestricted name
    or a pattern in the same position can mean something else. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{residues, contains, literal, arbitrary, untyped, unknown, unrestricted, modulus, base = TypeTheoryEnvironment["NumberTheory"]},
 			residues[m_Integer?Positive] := Union[PowerMod[Range[0, m/2], 2, m]];
@@ -3515,7 +3560,7 @@ VerificationTest[
 (* Compute a list in ascending order with no repetitions, then test a signed
    value modulo m against the computed list. Missing 0 would break m = 1. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{squares, member, cubes, unknownSign, unrestricted, pattern, environment = TypeTheoryEnvironment["NumberTheory"]},
 			squares[m_Integer?Positive] := Union[PowerMod[Range[0, m/2], 2, m]];
@@ -3547,7 +3592,7 @@ VerificationTest[
 
 (* The number of indices in 0 through n - 1 is n, also at n = 0. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{evens, unbounded, environment = TypeTheoryEnvironment["NumberTheory"]},
 			evens[n_Integer?NonNegative] := Select[Range[0, n - 1], EvenQ];
@@ -3570,7 +3615,7 @@ VerificationTest[
 (* Only the chosen branches know that the division is exact. A fact about
    one argument cannot justify dividing another. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{quarter, either, opposite, otherArgument, wrongBranch, environment = TypeTheoryEnvironment["NumberTheory"]},
 			quarter[n_Integer] := Mod[n, 4] == 0 && SquareFreeQ[n/4] && MemberQ[{2, 3}, Mod[n/4, 4]];
@@ -3597,7 +3642,7 @@ VerificationTest[
 
 (* The first two primes are 2 and 3. A list of primes through 2 has no gaps. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{sift, largest, mayBeEmpty, environment = TypeTheoryEnvironment["NumberTheory"]},
 			sift[n_Integer /; n >= 2] := Prime[Range[PrimePi[n]]];
@@ -3630,7 +3675,7 @@ VerificationTest[
 (* A tighter predicate can select the first clause, but the body
    still needs the lower bound written in the pattern. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{primesThrough, base = TypeTheoryEnvironment["NumberTheory"]},
 			primesThrough[n_Integer /; n >= 2] := Prime[Range[PrimePi[n]]];
@@ -3655,7 +3700,7 @@ VerificationTest[
 (* A positive argument needs only the normal pair of its integer.
    The caller can live in Integers without the number theory library. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{equalsThree, guarded, unsafe, base = TypeTheoryEnvironment["Integers"]},
 			equalsThree[n_Integer?Positive] := n == 3;
@@ -3677,7 +3722,7 @@ VerificationTest[
 (* The position of zero in the index range determines whether an empty table or a
    singleton is produced. Check the entries of a rational table through both projections. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{squares, fromZero, initialNumbers, records, invalidPower, negativeBound, base = TypeTheoryEnvironment["NumberTheory"]},
 			squares[n_Integer?NonNegative] := Table[j^2, {j, n}];
@@ -3715,7 +3760,7 @@ VerificationTest[
 (* An odd run in the middle cannot be repaired by an even run at the end.
    These include zero, no runs, a run at either end, and an interior run. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{evenZeroes, evenOnes, other, unrestricted, base = TypeTheoryEnvironment["NumberTheory"]},
 			evenZeroes[0] := 1;
@@ -3746,7 +3791,7 @@ VerificationTest[
 (* NestList includes the initial value and takes one fewer step than the
    requested length. Both the positive length and the initial value matter. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{rows, fractions, possiblyEmpty, fromZero, base = TypeTheoryEnvironment["NumberTheory"]},
 			rows[n_Integer?Positive] := NestList[Function[row, FoldList[Plus, Last[row], row]], {1}, n - 1];
@@ -3777,7 +3822,7 @@ VerificationTest[
 (* k - 1 is negative at the first index. Even in a square, reading
    the subtraction as natural subtraction would change its value. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{shift, square, through, after, base = TypeTheoryEnvironment["NumberTheory"]},
 			shift[n_Integer?NonNegative] := Table[k - 1, {k, 0, n}];
@@ -3809,7 +3854,7 @@ VerificationTest[
 (* Compare signed entries by integer equality. A wildcard in MemberQ
    is a pattern and cannot be substituted for an integer value. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{balance, occurs, point, hasInteger, environment = TypeTheoryEnvironment["NumberTheory"]},
 			balance[v : {___Integer}] := Total[v];
@@ -3841,7 +3886,7 @@ VerificationTest[
 (* The test of entries must accept every exact integer. Check the
    guard in held form, even when the helper would have side effects. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{realEntry, vector, distribution, unit, positives, restrictive, calls = 0, touched, unknown,
 			environment = TypeTheoryEnvironment["NumberTheory"]},
@@ -3880,7 +3925,7 @@ VerificationTest[
 (* The sum of absolute values uses integer addition, including the
    empty sum. The second clause cannot apply on the vector domain. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{size, sizeOfVector, base = TypeTheoryEnvironment["NumberTheory"]},
 			size[v : {___Integer}] := Total[Abs[v]];
@@ -3945,7 +3990,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{count, countWithTest, namedTest, visits = 0, base = TypeTheoryEnvironment["NumberTheory"]},
 			count[values_List] := Count[Range[Length[values]], _?(EvenQ[#] &)];
@@ -3994,7 +4039,7 @@ VerificationTest[
 (* A positive argument without an integer pattern can be restricted
    explicitly. Count applies its test to each element of the range. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{count, residues, base = TypeTheoryEnvironment["NumberTheory"]},
 			count[x_?Positive] := Count[Range[Floor[x]], _?(EvenQ[#] &)];
@@ -4021,7 +4066,7 @@ VerificationTest[
 (* Both factors of a positive integer are positive. This matters when
    the selection calls a function whose parameter is a subtype. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{unitary, common, twice, unsafe, zero, base = TypeTheoryEnvironment["NumberTheory"]},
 			unitary[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
@@ -4053,7 +4098,7 @@ VerificationTest[
 (* A local name is temporary. Giving it a threading attribute also
    changes how it applies, so the ordinary helper rule no longer fits. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{unitary, shared, base = TypeTheoryEnvironment["NumberTheory"]},
 			unitary[n_Integer?Positive] := Select[Divisors[n], CoprimeQ[#, n/#] &];
@@ -4074,7 +4119,7 @@ VerificationTest[
    denominator coprime to the base. Both orders of alternatives cover
    exactly the rationals. A change to the order calculation matters. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{period, reversed, unguarded, swapped, base = TypeTheoryEnvironment["NumberTheory"]},
 			period[x_Rational | x_Integer, b_Integer] /; b >= 2 := With[
@@ -4113,7 +4158,7 @@ VerificationTest[
 (* A positive integer is one of its own divisors. Only the sum
    with exponent one and this same subtrahend has the stated bound. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{properSum, fewer, different, base = TypeTheoryEnvironment["NumberTheory"]},
 			properSum[n_Integer?Positive] := DivisorSigma[1, n] - n;
@@ -4142,7 +4187,7 @@ VerificationTest[
 (* The final test sees the entire list. A repeated value or zero
    belongs to the result, but the next value must never be taken. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{properSum, walk, endless, different, base = TypeTheoryEnvironment["NumberTheory"]},
 			properSum[n_Integer?Positive] := DivisorSigma[1, n] - n;
@@ -4175,7 +4220,7 @@ VerificationTest[
 (* Union and DeleteDuplicates count the same integer entries.
    With a positive modulus, compare the residues as integers. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{entries, different, classes, unrestricted, base = TypeTheoryEnvironment["NumberTheory"]},
 			entries[v : {___Integer}] := Length[Union[v]];
@@ -4207,7 +4252,7 @@ VerificationTest[
 (* A distinct tuple of length k misses a residue at every prime
    greater than k. Test the smaller primes including k itself. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Module[{admissible, altered, base = TypeTheoryEnvironment["NumberTheory"]},
 			admissible[v : {__Integer}] /; DuplicateFreeQ[v] :=
@@ -4233,7 +4278,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{held, label, request, hits = 0, environment = TypeTheoryEnvironment["Prelude"]},
 			held := (++hits; 3);
@@ -4251,7 +4296,7 @@ VerificationTest[
 (* The pairwise sums have the order of Union. Empty lists, repeated
    sums and negative entries exercise the base and insertion cases. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{inOrder, pairSums, vector, sortedVector, base = TypeTheoryEnvironment["NumberTheory"]},
 			inOrder[v : {___Integer}] := Union[v];
@@ -4284,7 +4329,7 @@ VerificationTest[
 (* Both operands of a sum can be the same entry. Congruence of the sum
    and the third entry has the same truth value on representatives. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{noSum, noResidue, unguarded, base = TypeTheoryEnvironment["NumberTheory"]},
 			noSum[v : {___Integer}] := With[{s = Union[v]},
@@ -4340,7 +4385,7 @@ VerificationTest[
    the specified domain. A third clause with a count cannot match two
    lists, whereas one taking a particular list can. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{integerListQ, sums, narrower, square, wrong, base = TypeTheoryEnvironment["NumberTheory"]},
 			integerListQ[v_] := VectorQ[v, IntegerQ];
@@ -4380,7 +4425,7 @@ VerificationTest[
 (* A finite table contributes its literal entries and only its actual keys.
    The signed entries have a common type even when the first is positive. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{byPosition, byKey, values = {1, 4, 14}, sparse = <|5 -> {3, -1}, 1 -> {2}|>, base = TypeTheoryEnvironment["Integers"]},
 			byPosition[n_Integer] /; 1 <= n <= Length[values] := values[[n]];
@@ -4404,7 +4449,7 @@ VerificationTest[
 (* The guard must describe the same table as the body. The reader never
    computes a value to turn a delayed entry into a literal. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{unevaluatedKey, otherTable, mixed, overlapping, calls = 0,
 			index = <|1 -> 7|>, values = <|2 -> 8|>, table, base = TypeTheoryEnvironment["Integers"]},
@@ -4429,7 +4474,7 @@ VerificationTest[
 (* A negative step keeps the residue of the first point. Empty ranges
    and steps beyond the other end are determined by the bounds alone. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{ascending, backward, reachesOrigin, noOddPosition, positiveIndex, zeroStep, variableStep, shadows,
 			base = TypeTheoryEnvironment["NumberTheory"]},
@@ -4495,7 +4540,7 @@ VerificationTest[
 		shadowed[n_Integer] /; n >= 3 := With[{n = n/2^IntegerExponent[n, 2]},
 			n === 1 || AllTrue[FactorInteger[n], Last[#] === 1 && smallPrime[First[#]] &]
 		];
-		If[ PacletFind["Wolfram/KernelCompiler"] === {},
+		If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 			True,
 			With[{base = TypeTheoryEnvironment["NumberTheory"]},
 				{first = TypeTheoryFormalize[afterTwo, base]},
@@ -4518,7 +4563,7 @@ VerificationTest[
 (* Triangular sums use exactly k + 1 as the list position. The
    first row has one term. Check each inverse in both orders. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{transform, forward, backward, powers, differences, base = TypeTheoryEnvironment["NumberTheory"]},
 			transform[f_, a_List] := With[{m = Length[a]},
@@ -4556,7 +4601,7 @@ VerificationTest[
 (* Neither the helper nor a proposed coefficient is called. A
    different index, rectangle or shadowed binder changes the sum. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{transform, rectangle, shifted, shadowed, impure, changedBounds, changedPosition, changedBinder,
 			changedHelper, changedFunction, touched = 0, base = TypeTheoryEnvironment["NumberTheory"]},
@@ -4580,7 +4625,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{knownLimits, openLimits, pairBounds, base = TypeTheoryEnvironment["NumberTheory"]},
 			knownLimits = <|{2, 4} -> 6, {3, 5} -> 11|>;
@@ -4612,7 +4657,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{pairValues, otherValues, delayed, malformed, missingCase, changed, indirect, strange, shadow,
 			visits = 0, base = TypeTheoryEnvironment["NumberTheory"]},
@@ -4645,7 +4690,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{numbered, aligned, shorter, base = TypeTheoryEnvironment["NumberTheory"]},
 			numbered[x : {___Integer}] := x === Range[0, Length[x] - 1];
@@ -4668,7 +4713,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{primeDivisors, initialDigits, cycleSize, divisionSteps, changedPeriod, wrongCount, otherStart,
 				calls = 0, base = TypeTheoryEnvironment["NumberTheory"]},
@@ -4712,7 +4757,7 @@ VerificationTest[
 (* Replacing an integer parameter by a rational one must retain the
    distinction between successful and unsuccessful pattern matches. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{belowThree, outside, bare, wrong, base = TypeTheoryEnvironment["NumberTheory"]},
 			belowThree[n_Integer] := n < 3;
@@ -4742,7 +4787,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{fewFactors, evenNatural, boundedPair, base = TypeTheoryEnvironment["NumberTheory"]},
 			fewFactors[n_Integer /; n >= 2, k_Integer?Positive] := PrimeOmega[n] <= k;
@@ -4773,7 +4818,7 @@ VerificationTest[
 (* The list blank rules out other kinds of array. Each supported
    spelling of the test means that the entries are integers. *)
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{integerEntries, sumAll, squaredLength, asList, bySlots, base = TypeTheoryEnvironment["NumberTheory"]},
 			integerEntries[v_] := VectorQ[v, IntegerQ];
@@ -4801,7 +4846,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{integersOnly, broad, array, changed, count = 0, visits, base = TypeTheoryEnvironment["NumberTheory"]},
 			integersOnly[v_] := VectorQ[v, IntegerQ];
@@ -4819,7 +4864,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{numericVectorQ, progressionFreeQ, base = TypeTheoryEnvironment["NumberTheory"]},
 			numericVectorQ[v_] := VectorQ[v, NumericQ];
@@ -4853,7 +4898,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{numeric, positive, good, tooSmall, different, extra, guarded, base = TypeTheoryEnvironment["NumberTheory"]},
 			numeric[v_] := VectorQ[v, NumericQ];
@@ -4883,7 +4928,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{ballVolume, packingBound, coveringBound, base = TypeTheoryEnvironment["NumberTheory"]},
 			ballVolume[n_, radius_, q_] := Sum[Binomial[n, i] (q - 1)^i, {i, 0, radius}];
@@ -4918,7 +4963,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{volume, changed, wrongStart, small, nested, missingTerm, other, hits = 0, base = TypeTheoryEnvironment["NumberTheory"]},
 			volume[n_, t_, q_] := Sum[Binomial[n, i] (q - 1)^i, {i, 0, t}];
@@ -4939,7 +4984,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{distinctPrimes, primeProduct, weightedBound, includesOne, changedProduct, wrong,
 				base = TypeTheoryEnvironment["NumberTheory"]},
@@ -4966,7 +5011,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{integerSequenceQ, distinctSumsQ, missing, changed, base = TypeTheoryEnvironment["NumberTheory"]},
 			integerSequenceQ[v_] := VectorQ[v, IntegerQ];
@@ -5004,7 +5049,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{numbersInVectorQ, repeatedSums, reversed, outside, base = TypeTheoryEnvironment["NumberTheory"]},
 			numbersInVectorQ[v_] := VectorQ[v, NumericQ];
@@ -5040,7 +5085,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{boundedCount, base = TypeTheoryEnvironment["NumberTheory"]},
 			boundedCount[n_Integer /; 3 <= n <= 6] := 2^(n - 2) + 1;
@@ -5066,7 +5111,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{discriminantQ, discriminantValue, impostorQ, trap, visits = 0, base = TypeTheoryEnvironment["NumberTheory"]},
 			discriminantQ[n_Integer] := n =!= 0 && n =!= 1 && SquareFreeQ[n];
@@ -5092,7 +5137,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{realNumberQ, nonnegativeRealQ, positiveRealQ, capped, open, base = TypeTheoryEnvironment["NumberTheory"]},
 			realNumberQ[x_] := NumericQ[x] && Im[x] == 0;
@@ -5117,7 +5162,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{nextValue, twiceNext, $TypeTheoryEnvironment = TypeTheoryEnvironment["NumberTheory"]},
 			nextValue[n_Integer?NonNegative] := n + 1;
@@ -5142,7 +5187,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{integerWordQ, extensionOrder, base = TypeTheoryEnvironment["NumberTheory"]},
 			integerWordQ[s_List] := VectorQ[s, IntegerQ];
@@ -5175,7 +5220,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{integerWordQ, prefixFirst, broader, lengthOf, base = TypeTheoryEnvironment["NumberTheory"]},
 			integerWordQ[s_List] := VectorQ[s, IntegerQ];
@@ -5202,7 +5247,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{periodicOffset, differentOffset, periodicProducts, different, shorter, base = TypeTheoryEnvironment["NumberTheory"]},
 			periodicOffset[x_] := If[IntegerQ[x], 0, x - Floor[x] - 1/2];
@@ -5227,7 +5272,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{ratioOfVolumes, doubleStep, unevenStep, unrestricted, base = TypeTheoryEnvironment["NumberTheory"]},
 			ratioOfVolumes[n_?NumericQ] /; TrueQ[n >= 1] := Simplify[Gamma[n + 1] Gamma[n/2]/(2 Gamma[3 n/2])];
@@ -5254,7 +5299,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{inverseResidues, cubes, noCondition, base = TypeTheoryEnvironment["NumberTheory"]},
 			inverseResidues[p_Integer?Positive, q_Integer] /; CoprimeQ[p, q] :=
@@ -5285,7 +5330,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{cliqueBound, balancedEdges, emptyParts, zeroVertices, base = TypeTheoryEnvironment["NumberTheory"]},
 			cliqueBound[n_Integer?Positive, r_Integer] /; r >= 2 := EdgeCount[TuranGraph[n, r - 1]];
@@ -5309,7 +5354,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{rationalEntryQ, scaledHeight, omittedScale, base = TypeTheoryEnvironment["NumberTheory"]},
 			rationalEntryQ[x_] := MatchQ[x, _Integer | _Rational];
@@ -5341,7 +5386,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{signedEntry, signedList, integerList, fractionalMass, signedMass, vectorNorm,
 			smallestValue, largestValue, onlyIntegers, base = TypeTheoryEnvironment["NumberTheory"]},
@@ -5382,7 +5427,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	If[ PacletFind["Wolfram/KernelCompiler"] === {},
+	If[ ! WolframInstitute`TypeTheory`PackageScope`kernelCompilerInstalledQ[],
 		True,
 		Block[{binaryWordQ, wordSigns, overlaps, shifted, oppositeOverlapsQ, different, early, base = TypeTheoryEnvironment["NumberTheory"]},
 			binaryWordQ[v_List] := v =!= {} && (MatchQ[v, {(0 | 1) ..}] || MatchQ[v, {(1 | -1) ..}]);

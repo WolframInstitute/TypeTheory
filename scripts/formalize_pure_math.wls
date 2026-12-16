@@ -25,7 +25,8 @@
    or {identifier, {symbol}, input -> {}} for no match. To check a rule for every expression x, write
    ForAll[{Typed[x, Expressions]}, input -> {output}] in the third position. List each bound variable once.
    Only rules without evaluator tests or new axioms qualify. A refutation is a mismatch in this mode.
-   The paclet Wolfram/KernelCompiler must be installed or its directory given by KERNELCOMPILER_DIR. *)
+   The paclet Wolfram/Kernel, or Wolfram/KernelCompiler as it was named before, must be installed or its directory
+   given by KERNELCOMPILER_DIR. *)
 
 given = Rest[$ScriptCommandLine]
 rules = Last[given, None] === "--rules"
@@ -135,8 +136,11 @@ If[Head[base] =!= TypeTheoryEnvironment || ! TrueQ[Block[{twice},
 	Print["Building the base or checking a local arithmetic definition failed."];
 	Exit[1]
 ]
+(* the check above has loaded the compiler, from the paclet whose name and version are printed *)
+compilerPaclet = WolframInstitute`TypeTheory`PackageScope`kernelCompilerPaclet[]
 Print[{$Version, PacletObject["WolframInstitute/PureMath"]["Version"], PacletObject["WolframInstitute/TypeTheory"]["Version"],
-	PacletObject["Wolfram/KernelCompiler"]["Version"], WolframInstitute`TypeTheory`PackageScope`compiledKernelAvailableQ[]}]
+	PacletObject[compilerPaclet]["Version"], WolframInstitute`TypeTheory`PackageScope`compiledKernelAvailableQ[]}]
+Print["The compiler is read from the paclet ", compilerPaclet, "."]
 Print[Length[selectedNames], " of ", Length[publicNames], " public names, ", Length[base], " constants."]
 If[rules, Print["Measuring one-step rewrites of expressions."]]
 If[arities, Print["Reading ", Total[Length /@ Values[selection]], " forms at the specified argument counts."]]

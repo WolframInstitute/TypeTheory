@@ -6,8 +6,9 @@ reads their actual DownValues. It works across fields and uses the same base env
 
 ## Reproduce the census
 
-Run in a fresh kernel from the TypeTheory checkout with Wolfram/KernelCompiler installed or
-`KERNELCOMPILER_DIR` set to its paclet directory. Pass the PureMath directory containing `PacletInfo.wl`
+Run in a fresh kernel from the TypeTheory checkout with Wolfram/Kernel installed, or Wolfram/KernelCompiler as the
+paclet was named before, or `KERNELCOMPILER_DIR` set to the paclet's directory. The runs recorded below used
+Wolfram/KernelCompiler. Pass the PureMath directory containing `PacletInfo.wl`
 and a new file for the results.
 
 ```sh
