@@ -164,7 +164,7 @@ SetTypeTheoryEnvironment[{
 
 <!-- => TypeTheoryEnvironment summary box: 285 constants -->
 
-The identity is also a right identity, which the prover derives from all three axioms:
+The identity is also a right identity, which the prover derives from all three axioms. Expand the [ProofObject]() to see the equation and axioms in the prover's notation. In this example `f1`, `f2` and `f3` stand for `mul`, `x` and `one`, respectively.
 
 ```wl
 TypeTheoryFindProof[ForAll[{Typed[x, G]}, mul[x, one] == x]]
