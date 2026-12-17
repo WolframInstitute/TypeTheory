@@ -817,7 +817,8 @@ decodeLazyPart[source_Symbol, rootPart_Integer, allowProof_] := Block[
 			kernelFailure["SavedEnvironmentInvalid", "`1` exceeds maximum term depth `2`.", {decPath, $kernelRecursionLimit}]
 		];
 		If[ ! KeyExistsQ[decBuilt, decRowId],
-			decRow = fetchNodeRow[source, decRowId, allowProof];
+			(* The ready frame carries the row whose children were checked on the way down. *)
+			decRow = If[decReady, Last[decEntry], fetchNodeRow[source, decRowId, allowProof]];
 			decCode = decRow[[1]];
 			If[ decReady,
 				decHeight = 1;
@@ -858,7 +859,7 @@ decodeLazyPart[source_Symbol, rootPart_Integer, allowProof_] := Block[
 						kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {decPath}]
 				];
 				Scan[Function[c, validatePartRef[c, decRowId, decLeafCount, decPath]], decChildren];
-				decStack = {{decRowId, True, decDepth}, decStack};
+				decStack = {{decRowId, True, decDepth, decRow}, decStack};
 				Scan[
 					Function[c, If[c > 0 && ! KeyExistsQ[decBuilt, c], decStack = {{c, False, decDepth + 1}, decStack}]],
 					Reverse[decChildren]
