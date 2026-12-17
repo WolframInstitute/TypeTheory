@@ -459,6 +459,37 @@ VerificationTest[
 	TestID -> "Every-library-environment-the-release-saves-is-an-asset-of-the-paclet"
 ]
 
+(* The compiled checker erases binder names. The signature must preserve them and reflect a
+   change to one leaf at every ancestor, including a subtree shared by two children. *)
+VerificationTest[
+	Module[{
+		records, original, changed, renamed, packed = WolframInstitute`TypeTheory`PackageScope`signatureFingerprints,
+		ordinary = WolframInstitute`TypeTheory`PackageScope`recordFingerprints
+	},
+		records = Function[{number, binder}, Module[{leaf, fixed, shared, abstraction, product, local, projected},
+			leaf = WolframInstitute`TypeTheory`PackageScope`naturalLiteral[number];
+			fixed = WolframInstitute`TypeTheory`PackageScope`universeSort[0];
+			shared = WolframInstitute`TypeTheory`PackageScope`application[fixed, leaf];
+			abstraction = WolframInstitute`TypeTheory`PackageScope`lambdaAbstraction[binder, fixed, shared, "Explicit"];
+			product = WolframInstitute`TypeTheory`PackageScope`dependentFunctionType[HoldComplete[y], shared, abstraction, "Implicit"];
+			local = WolframInstitute`TypeTheory`PackageScope`localDefinition[HoldComplete[z], shared, abstraction, product];
+			projected = WolframInstitute`TypeTheory`PackageScope`projection[HoldComplete[structure], 1, local];
+			AssociationThread[Range[6], Map[Function[type, <|"Kind" -> "Axiom", "Type" -> type|>],
+				{leaf, shared, abstraction, product, local, projected}]]
+		]];
+		original = records[7, HoldComplete[x]];
+		changed = records[8, HoldComplete[x]];
+		renamed = records[7, HoldComplete[w]];
+		{
+			AllTrue[{original, changed, renamed}, Function[set, packed[set] === ordinary[set]]],
+			MapThread[UnsameQ, {Values[packed[original]], Values[packed[changed]]}],
+			MapThread[UnsameQ, {Values[packed[original]], Values[packed[renamed]]}]
+		}
+	],
+	{True, {True, True, True, True, True, True}, {False, False, True, True, True, True}},
+	TestID -> "Packed-signatures-preserve-binder-labels-and-propagate-a-leaf-change-through-every-row-kind"
+]
+
 (* Iterative nodeRow: a term deeper than $RecursionLimit (1,600 nested applications) and a DAG with shared composite
    subterms (application[x, x] nested 12 times = 4,096 tree leaves, 24 distinct DAG nodes) save, fingerprint, and
    reload without hitting $RecursionLimit or duplicating shared rows. *)

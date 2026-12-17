@@ -69,6 +69,7 @@ PackageScoped[rememberContentHash]
 PackageScoped[environmentBase]
 PackageScoped[environmentRecordHashes]
 PackageScoped[recordFingerprints]
+PackageScoped[signatureFingerprints]
 PackageScoped[recordHashesOf]
 PackageScoped[rowFingerprints]
 PackageScoped[rowDepths]
@@ -326,6 +327,81 @@ environmentRecordHashes[environment : TypeTheoryEnvironment[store_Symbol]] := Re
 	])
 ]
 
+(* The checker forgets binder names and labels. For a signature emit the lossless five integers
+   directly from the records instead. The row number is local to this walk and does not enter the
+   fingerprint. Equal rows can therefore be emitted twice, in particular across recursors, without
+   needing a second index of tuples. The depth and fingerprint passes read only the packed table. *)
+signatureFingerprints::usage = "signatureFingerprints[records] hashes the signature records using a temporary packed table."
+signatureFingerprints[<||>] := <||>
+signatureFingerprints[records_Association] := Block[{hashes = Catch[packedSignature[records], signatureFingerprints]},
+	If[hashes === None, recordFingerprints[records], hashes]
+]
+
+packedSignature::usage = "packedSignature[records] hashes packed rows, leaving a record set with cubical systems to format 1."
+packedSignature[records_Association] := Block[
+	{$localNodeRow = <||>, $nodeCount = 0, $packedLeaves = <||>, $packedLabels = <||>, references, rows},
+	{references, rows} = Reap[Map[signatureRecordRefs, records], signatureFingerprints];
+	With[{table = Developer`ToPackedArray[Replace[rows, {{values_List} :> values, {} -> {}}]]},
+		recordHashesOf[references, rowFingerprints[table, rowDepths[table], valueFingerprints[Keys[$packedLeaves]], valueFingerprints[Keys[$packedLabels]]]]
+	]
+]
+
+signatureRecordRefs::usage = "signatureRecordRefs[record] replaces composite terms by packed row references, isolating rebuilt recursor terms."
+signatureRecordRefs[record_Association] := If[ record["Kind"] === "Recursor",
+	Block[{$localNodeRow = <||>}, Map[signatureValue, record]],
+	Map[signatureValue, record]
+]
+
+signatureValue::usage = "signatureValue[value] preserves leaf roots as written in the record and numbers only composite roots."
+signatureValue[value_] := Which[
+	compositeTermQ[value], termRef[signaturePart[value, 0]],
+	AssociationQ[value], Map[signatureValue, value],
+	ListQ[value], Map[signatureValue, value],
+	True, value
+]
+
+signaturePart::usage = "signaturePart[term, depth] gives a positive row or negative leaf index, switching to a stack on long paths."
+signaturePart[term_, depth_] := Which[
+	! compositeTermQ[term], packedPart[term],
+	KeyExistsQ[$localNodeRow, term], Lookup[$localNodeRow, Key[term]],
+	depth >= 32, signatureStackRow[term],
+	True,
+		Sow[signatureTuple[term, depth + 1], signatureFingerprints];
+		$localNodeRow[term] = ++$nodeCount
+]
+
+signatureTuple::usage = "signatureTuple[term, depth] gives the packed row of term after emitting its children."
+signatureTuple[application[function_, argument_], depth_] :=
+	{1, signaturePart[function, depth], signaturePart[argument, depth], 0, 0}
+signatureTuple[lambdaAbstraction[name_, domain_, body_, binder_], depth_] :=
+	{2, packedLabel[name], signaturePart[domain, depth], signaturePart[body, depth], packedLabel[binder]}
+signatureTuple[dependentFunctionType[name_, domain_, body_, binder_], depth_] :=
+	{3, packedLabel[name], signaturePart[domain, depth], signaturePart[body, depth], packedLabel[binder]}
+signatureTuple[localDefinition[name_, type_, value_, body_], depth_] :=
+	{4, packedLabel[name], signaturePart[type, depth], signaturePart[value, depth], signaturePart[body, depth]}
+signatureTuple[projection[structure_, index_, term_], depth_] :=
+	{5, packedLabel[structure], index, signaturePart[term, depth], 0}
+
+signatureTuple[_, _] := Throw[None, signatureFingerprints]
+
+(* At a ready frame each composite child already has a number, so signatureTuple cannot descend. *)
+signatureStackRow::usage = "signatureStackRow[root] emits a deep subtree in postorder on an explicit stack."
+signatureStackRow[root_] := Block[{stack = {{root, False}, None}, frame, term},
+	While[ stack =!= None,
+		frame = First[stack];
+		stack = Last[stack];
+		term = First[frame];
+		If[ ! KeyExistsQ[$localNodeRow, term],
+			If[ Last[frame],
+				Sow[signatureTuple[term, 32], signatureFingerprints];
+				$localNodeRow[term] = ++$nodeCount,
+				stack = pushNodeChildren[term, {{term, True}, stack}]
+			]
+		]
+	];
+	Lookup[$localNodeRow, Key[root]]
+]
+
 (* The structural hash of records that are in no environment, as a theorem's read as an axiom of its statement: the
    records' terms in a table of their own, fingerprinted as an environment's are. *)
 recordFingerprints[<||>] := <||>
@@ -520,9 +596,9 @@ packedContents[contents_Association] := Block[{packedTable, packedLeafList, pack
 
 (* the rows of nodes as integers, numbering their leaves and labels after those given: {rows, leaves, labels} *)
 packedRowsOver[nodes_List, leaves_List, labels_List] := Block[
-	{packedLeaves = AssociationThread[leaves, Range[Length[leaves]]], packedLabels = AssociationThread[labels, Range[Length[labels]]], packedRows},
+	{$packedLeaves = AssociationThread[leaves, Range[Length[leaves]]], $packedLabels = AssociationThread[labels, Range[Length[labels]]], packedRows},
 	packedRows = packedRow /@ nodes;
-	{packedRows, Keys[packedLeaves], Keys[packedLabels]}
+	{packedRows, Keys[$packedLeaves], Keys[$packedLabels]}
 ]
 
 packedRow[{"a", function_, argument_}] := {1, packedPart[function], packedPart[argument], 0, 0}
@@ -532,9 +608,9 @@ packedRow[{"d", name_, type_, value_, body_}] := {4, packedLabel[name], packedPa
 packedRow[{"j", structure_, index_, term_}] := {5, packedLabel[structure], index, packedPart[term], 0}
 
 packedPart[termRef[row_Integer]] := row
-packedPart[leaf_] := -Lookup[packedLeaves, Key[leaf], packedLeaves[leaf] = Length[packedLeaves] + 1]
+packedPart[leaf_] := -Lookup[$packedLeaves, Key[leaf], $packedLeaves[leaf] = Length[$packedLeaves] + 1]
 
-packedLabel[label_] := Lookup[packedLabels, Key[label], packedLabels[label] = Length[packedLabels] + 1]
+packedLabel[label_] := Lookup[$packedLabels, Key[label], $packedLabels[label] = Length[$packedLabels] + 1]
 
 (* Each row's depth, one more than the deepest row it names, in one compiled pass over the table: a row names rows only
    before it, so one pass in order finds every depth. The mask says which of columns 2 to 5 of a row of each code hold

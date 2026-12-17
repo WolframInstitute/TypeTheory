@@ -715,8 +715,8 @@ signatureRecords[environment_] := Association[Map[
    never walked and cubical environments always use one consistent format version across all records. *)
 signatureRecordHashes[environment : TypeTheoryEnvironment[store_Symbol]] := If[
 	environmentRules[environment]["Cubical"] === False && (AssociationQ[store["RecordHashes"]] || lazySourceQ[store["LazySource"]]),
-	Join[environmentRecordHashes[environment], recordFingerprints[theoremStatements[environment]]],
-	recordFingerprints[signatureRecords[environment]]
+	Join[environmentRecordHashes[environment], signatureFingerprints[theoremStatements[environment]]],
+	signatureFingerprints[signatureRecords[environment]]
 ]
 
 (* a theorem's name as a key: its string, or its symbol held; a rule of its own, as an enclosing -> would scope the pattern *)
