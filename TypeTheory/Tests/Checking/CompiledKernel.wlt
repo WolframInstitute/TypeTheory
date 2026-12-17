@@ -1106,6 +1106,44 @@ VerificationTest[
 	TestID -> "Both-kernels-leave-a-match-on-a-proposition-with-data-or-on-an-indexed-recursive-family-alone"
 ]
 
+(* Check the thresholds without allocating large inputs. Force the two extreme table sizes on the
+   same small environment and check that a retry preserves the selected size. *)
+VerificationTest[
+	Module[
+		{
+			exponent = compiledPrivate["universeCacheExponent"], encode = compiledPrivate["environmentInput"],
+			check = compiledPrivate["compiledCheckWith"], settingsFor = compiledPrivate["compiledRunSettings"],
+			honest, forged, extended, sized, retryPreservesSize, checkProof
+		},
+		honest = encode[prelude, 0, 0, 1];
+		forged = encode[forge[prelude, HoldComplete["additionZeroLeft"], Function[record, Association[record, "Value" -> naturalLiteral[0]]]], 0, 0, 1];
+		extended = Developer`ToPackedArray[Join[ReplacePart[Normal[honest["Settings"]], 8 -> 21], {17, 500}]];
+		sized[input_, bits_] := Append[input, "Settings" -> Developer`ToPackedArray[ReplacePart[Normal[input["Settings"]], 8 -> bits]]];
+		checkProof[input_] := check[compiledPrivate["compiledKernelFunction"][], input, 1];
+		retryPreservesSize[input_, bits_] := Module[{calls = {}, retry, verdict},
+			retry[_, _, _, _, _, settings_] := (
+				AppendTo[calls, settings[[8]]];
+				If[Length[calls] == 1, {22, 1, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}]
+			);
+			verdict = check[retry, input, 1];
+			MatchQ[verdict, _Success] && calls === {bits, bits}
+		];
+		And[
+			exponent /@ {2^20, 2^20 + 1, 2^21, 2^21 + 1, 2^24} === {20, 21, 21, 22, 22},
+			honest["Settings"][[8]] === 20,
+			settingsFor[Append[honest, "Settings" -> extended]] === extended,
+			AllTrue[{20, 22}, Function[bits,
+				retryPreservesSize[sized[honest, bits], bits] && (! available || (
+					MatchQ[checkProof[sized[honest, bits]], Success["EnvironmentChecked", _]] &&
+					MatchQ[checkProof[sized[forged, bits]], Failure["TypeMismatch", _]]
+				))
+			]]
+		]
+	],
+	True,
+	TestID -> "Universe-cache-sizing-preserves-explicit-settings-retries-and-proof-checks"
+]
+
 (* an eCapacity retry keeps Settings packed so programInputQ accepts the retried input instead of returning None,
    scales capacities by 2 and memoBits by +1 (capped at 25), and still refuses failures on the retried run *)
 VerificationTest[

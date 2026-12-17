@@ -2802,6 +2802,11 @@ lazyConeSelection[environment : TypeTheoryEnvironment[store_Symbol], trusted_Int
 	{Join[baseNames, coneLocalNames, Keys[overlay]], Length[baseNames] + Length[coneLocalNames]}
 ]
 
+(* Universe instantiations share a table across declarations. A lookup gives up after 64 probes.
+   Allow one slot per input row, rounded up to a power of two, within 32 to 128 MiB. *)
+universeCacheExponent::usage = "universeCacheExponent[count] gives the exponent of the universe instantiation table size for count input nodes."
+universeCacheExponent[count_Integer] := Which[count <= 2^20, 20, count <= 2^21, 21, True, 22]
+
 (* The equations of the registrations after the first trustedRegistrations go in as theorems after the environment's
    constants, under names no constant has (registrationEquationRecords): the kernel checks them as it checks any
    theorem, and a registration then need not compare them again. *)
@@ -2874,7 +2879,7 @@ environmentInput[environment_, trusted_Integer, trustedRegistrations_Integer, ca
 			If[AssociationQ[natural], $constantIndex[natural["Type"]], 0],
 			If[AssociationQ[natural], $constantIndex[natural["Zero"]], 0],
 			If[AssociationQ[natural], $constantIndex[natural["Successor"]], 0],
-			Min[24, Max[20, Ceiling[Log2[Max[Length[nodes], 1]]] + 1]], 20, 18, 2^20, capacityFactor 2^20, 0
+			Min[24, Max[20, Ceiling[Log2[Max[Length[nodes], 1]]] + 1]], universeCacheExponent[Length[nodes]], 18, 2^20, capacityFactor 2^20, 0
 		}],
 		"Names" -> names,
 		"Records" -> records,
