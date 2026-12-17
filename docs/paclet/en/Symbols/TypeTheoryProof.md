@@ -33,7 +33,7 @@ RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 - The arguments come in the order statement, environment, list of tactics, options. Any other order gives a [Failure]() tagged `"ProofArguments"`.
 - A statement without an environment is in the default environment, the prelude unless [SetTypeTheoryEnvironment]() set another. The prelude has the expressions of the Wolfram Language, so a statement about an expression or [Replace]() with a rule names no environment. A statement about the integers or the rationals names their environment.
 - The statement is held. It may hold the patterns of a rule, as `Replace[f[5], f[x_] :> x] == 5` does, but a statement that is a pattern or an [Association]() starts no proof: <code>[TypeTheoryProof]()[_[Association]()]</code> stays as it is.
-- A list of tactics written out is held as well: <code>{"Introduce"[n], "Reflexivity"}</code> stands for <code>{[TypeTheoryTactic]()["Introduce", n], [TypeTheoryTactic]()["Reflexivity"]}</code>, whose arguments are not evaluated. An environment, options and a list of tactics kept in a symbol evaluate. A statement kept in a symbol is used only when its value is a [TypeTheoryTerm]().
+- A list of tactics written out is held as well: <code>{"Introduce"[n], "Reflexivity"}</code> stands for <code>{[TypeTheoryTactic]()["Introduce"[n]], [TypeTheoryTactic]()["Reflexivity"]}</code>, whose arguments are not evaluated. An environment, options and a list of tactics kept in a symbol evaluate. A statement kept in a symbol is used only when its value is a [TypeTheoryTerm]().
 - The tactics run in turn. The first that does not apply gives its [Failure](), which says why, and the proof stops there.
 - With [Automatic]() in place of the tactics, the proof is <code>[TypeTheoryTactic]()[[Automatic]()]</code> applied to the statement: `"Assumption"`, `"Decide"`, `"Counterexample"`, `"Intuitionistic"` and `"Classical"` are tried on the statement as it stands, then its variables and hypotheses are introduced and `"Reflexivity"`, `"Assumption"`, `"Decide"`, `"Ring"`, `"LinearArithmetic"`, `"NonlinearArithmetic"`, `"PolynomialReduce"`, `"SumOfSquares"`, `"FindEquationalProof"`, `"Witness"`, `"Intuitionistic"` and `"Classical"` are tried on what is left, until one finishes the proof. A statement that none of them proves gives a [Failure]() tagged `"NoProofFound"`, whose `"Tried"` gives what each tactic gave. In a list of tactics, [Automatic]() stands for <code>[TypeTheoryTactic]()[[Automatic]()]</code>.
 - In a notebook a proof shows each open goal as its hypotheses over the goal, with the name of the constructor on goals that come from induction, as `case zero` or `case Prepend`. A finished proof shows `Proof complete`, with the number of holes the tactic `"Hole"` left. The display stands for the proof itself: copied, or evaluated again, it gives the [TypeTheoryProof]().
@@ -55,7 +55,7 @@ proof = TypeTheoryProof[ForAll[{n}, 0 + n == n]]
 A tactic applied to a proof gives the next proof. Introduce `n` and split it by induction, a goal for each constructor of the natural numbers:
 
 ```wl
-proof = TypeTheoryTactic["Induction", n][TypeTheoryTactic["Introduce", n][proof]]
+proof = TypeTheoryTactic["Induction"[n]][TypeTheoryTactic["Introduce"[n]][proof]]
 ```
 
 <!-- => Proof, 2 goals: case zero ⊢ 0 + 0 == 0; case successor ⊢ ∀_n∶ℕ 0 + n == n ⇒ 0 + (n + 1) == n + 1 -->
@@ -71,7 +71,7 @@ proof = TypeTheoryTactic["Reflexivity"][proof]
 Introduce the number `k` and the induction hypothesis `ih`:
 
 ```wl
-proof = TypeTheoryTactic["Introduce", k, ih][proof]
+proof = TypeTheoryTactic["Introduce"[k, ih]][proof]
 ```
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 0 + k == k ⊢ 0 + (k + 1) == k + 1 -->
@@ -79,7 +79,7 @@ proof = TypeTheoryTactic["Introduce", k, ih][proof]
 The theorem `"equalityCongruence"` applies a function, here `"successor"`, to both sides of an equation. Adding 1 to both sides of `ih` finishes the proof:
 
 ```wl
-proof = TypeTheoryTactic["Exact", "equalityCongruence"["successor", ih]][proof]
+proof = TypeTheoryTactic["Exact"["equalityCongruence"["successor", ih]]][proof]
 ```
 
 <!-- => Proof complete -->
@@ -172,7 +172,7 @@ The substitution step supplies a local lemma. Its proof uses transitivity on the
 proof["Tactics"]
 ```
 
-<!-- => {TypeTheoryTactic["Introduce", "U", a, c, b, "law1", "law2"], TypeTheoryTactic["Have", "substitution1", a == c], TypeTheoryTactic["Exact", "equalityTransitivity"["law1", "law2"]], TypeTheoryTactic["Rewrite", "substitution1"]} -->
+<!-- => {TypeTheoryTactic["Introduce"["U", a, c, b, "law1", "law2"]], TypeTheoryTactic["Have"["substitution1", a == c]], TypeTheoryTactic["Exact"["equalityTransitivity"["law1", "law2"]]], TypeTheoryTactic["Rewrite"["substitution1"]]} -->
 
 Replay the tactics from the statement alone.
 
@@ -377,7 +377,7 @@ The tactics that built it, in order, which prove the statement again:
 proof["Tactics"]
 ```
 
-<!-- => {TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Induction", n], TypeTheoryTactic["Reflexivity"], TypeTheoryTactic["Introduce", k, ih], TypeTheoryTactic["Exact", "equalityCongruence"["successor", ih]]} -->
+<!-- => {TypeTheoryTactic["Introduce"[n]], TypeTheoryTactic["Induction"[n]], TypeTheoryTactic["Reflexivity"], TypeTheoryTactic["Introduce"[k, ih]], TypeTheoryTactic["Exact"["equalityCongruence"["successor", ih]]]} -->
 
 ```wl
 TypeTheoryProof[ForAll[{n}, 0 + n == n], proof["Tactics"]]["Term"] === proof["Term"]
@@ -506,7 +506,7 @@ proof = TypeTheoryProof[ForAll[{a, b}, total[Join[a, b]] == total[a] + total[b]]
 `"RewriteRepeated"` unfolds [Join]() inside `total` first, so that `total[Join[rest, b]]` appears and the induction hypothesis rewrites it:
 
 ```wl
-proof = TypeTheoryTactic["RewriteRepeated", total, Join, ih][proof]
+proof = TypeTheoryTactic["RewriteRepeated"[total, Join, ih]][proof]
 ```
 
 <!-- => Proof, 1 goal: b ∶ {ℕ}, x ∶ ℕ, rest ∶ {ℕ}, ih ∶ total[Join[rest, b]] == total[rest] + total[b] ⊢ x + (total[rest] + total[b]) == (x + total[rest]) + total[b] -->
@@ -545,7 +545,7 @@ A list of tactics does what the tactics do applied one at a time: the two proofs
 
 ```wl
 TypeTheoryProof[ForAll[{n}, n + 0 == n], {"Introduce"[n], "Reflexivity"}]["Term"] ===
-    TypeTheoryTactic["Reflexivity"][TypeTheoryTactic["Introduce", n][TypeTheoryProof[ForAll[{n}, n + 0 == n]]]]["Term"]
+    TypeTheoryTactic["Reflexivity"][TypeTheoryTactic["Introduce"[n]][TypeTheoryProof[ForAll[{n}, n + 0 == n]]]]["Term"]
 ```
 
 <!-- => True -->

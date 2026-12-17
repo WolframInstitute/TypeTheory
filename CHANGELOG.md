@@ -12,6 +12,11 @@ Version 0.100.0.
 ### Added
 
 - **Equational proof replay (0.100.0).** `TypeTheoryProof[object]` checks an equational `ProofObject` and records tactics that replay its derivation. `TypeTheoryFindProof[equation, laws]` accepts explicit laws as hypotheses. The kernel checks the resulting proof in the prelude.
+- **Custom tactics in the Wolfram Language (unreleased).** [`TypeTheoryTactic[operator]`](docs/paclet/en/Symbols/TypeTheoryTactic.md#writing-tactics-in-the-wolfram-language) passes the open proof to a function. It can match a goal and return a term, a tactic, a sequence of steps as a list, an updated proof or a failure. The proof records the built-in steps for replay.
+
+### Changed
+
+- **Tactic notation (unreleased).** `TypeTheoryTactic["Introduce"[n]]` keeps the argument on the tactic name. The reference pages and notebook displays use that notation. Earlier proof scripts and saved tactic records remain readable.
 
 ### Documentation
 

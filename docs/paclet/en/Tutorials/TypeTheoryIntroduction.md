@@ -245,7 +245,7 @@ proof = TypeTheoryProof[ForAll[{n}, 0 + n == n]]
 A [TypeTheoryTactic]() works on the first goal. `"Introduce"` takes the variable `n` into the context, and `"Induction"` on `n` leaves a goal for each constructor of the natural numbers:
 
 ```wl
-proof = TypeTheoryTactic["Induction", n][TypeTheoryTactic["Introduce", n][proof]]
+proof = TypeTheoryTactic["Induction"[n]][TypeTheoryTactic["Introduce"[n]][proof]]
 ```
 
 <!-- => Proof, 2 goals: case zero ⊢ 0 + 0 == 0; case successor ⊢ ∀_n∶ℕ 0 + n == n ⇒ 0 + (n + 1) == n + 1 -->
@@ -261,7 +261,7 @@ proof = TypeTheoryTactic["Reflexivity"][proof]
 In the second, `"Introduce"` names the number `k` and the induction hypothesis `ih`, which says $0 + k = k$. The goal reads $0 + (k + 1) = k + 1$, where $k + 1$ is how <code>"successor"[k]</code> shows. Addition recurses on its second argument, so the goal computes to $(0 + k) + 1 = k + 1$, which `"equalityCongruence"` proves from `ih`:
 
 ```wl
-proof = TypeTheoryTactic["Exact", "equalityCongruence"["successor", ih]][TypeTheoryTactic["Introduce", k, ih][proof]]
+proof = TypeTheoryTactic["Exact"["equalityCongruence"["successor", ih]]][TypeTheoryTactic["Introduce"[k, ih]][proof]]
 ```
 
 <!-- => Proof complete -->

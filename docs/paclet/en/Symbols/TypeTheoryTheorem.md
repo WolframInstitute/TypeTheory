@@ -274,7 +274,7 @@ Its declaration keeps the tactics:
 zeroRight[ZeroRight]["Tactics"]
 ```
 
-<!-- => {TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Ring"]} -->
+<!-- => {TypeTheoryTactic["Introduce"[n]], TypeTheoryTactic["Ring"]} -->
 
 They prove the statement again:
 
