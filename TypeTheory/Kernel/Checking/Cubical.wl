@@ -3,7 +3,7 @@
 (*
 Cubical type theory, after Cohen, Coquand, Huber and Mörtberg: a path is a function from an interval, and
 univalence is a theorem that computes. TypeTheoryCubical[sum] declares its primitives where the rules have
-"Cubical", which excludes Prop:
+"Cubical" -> "DeMorgan", which excludes Prop:
 
 	Interval                                    the interval, a pretype: it is no type of a universe, and only a
 	                                            function or a path type may take an element of it
@@ -193,8 +193,8 @@ $saturatedArity = <|"Transport" -> 3, "Composition" -> 3, "GlueType" -> 2, "Glue
 
 declareCubical[environment_, sum_HoldComplete] := withCheckedTerms[
 	(* the live check of quantities does not count the uses in a system, so the two do not go together *)
-	If[ ! TrueQ[rulesSetting[environment, "Cubical"]] || TrueQ[rulesSetting[environment, "Prop"]] || TrueQ[rulesSetting[environment, "Quantities"]],
-		kernelFailure["CubicalNotAllowed", "The rules of the environment are not cubical: they need \"Cubical\" -> True, no Prop and no quantities.", {}]
+	If[ rulesSetting[environment, "Cubical"] =!= "DeMorgan" || TrueQ[rulesSetting[environment, "Prop"]] || TrueQ[rulesSetting[environment, "Quantities"]],
+		kernelFailure["CubicalNotAllowed", "The rules of the environment are not cubical: they need \"Cubical\" -> \"DeMorgan\", no Prop and no quantities.", {}]
 	];
 	If[ ! sumQ[environment, sum],
 		kernelFailure[
@@ -219,7 +219,7 @@ declareCubical[environment_, sum_HoldComplete] := withCheckedTerms[
 	]]
 ]
 
-cubicalDeclaredQ[environment_] := TrueQ[rulesSetting[environment, "Cubical"]] && cubicalRole[environment, HoldComplete[Interval]] === "Interval"
+cubicalDeclaredQ[environment_] := rulesSetting[environment, "Cubical"] === "DeMorgan" && cubicalRole[environment, HoldComplete[Interval]] === "Interval"
 
 cubicalRole[environment_, name_HoldComplete] := If[ constantDeclaredQ[environment, name],
 	Replace[constantRecord[environment, name], {record : KeyValuePattern["Kind" -> "Cubical"] :> record["CubicalRole"], _ -> None}],

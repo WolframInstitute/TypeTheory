@@ -297,16 +297,22 @@ environmentContentHash[environment : TypeTheoryEnvironment[store_Symbol]] := Rep
    contentHashOf makes it again from the records' terms, as TypeTheoryCheck compares it. *)
 contentHashOf[environment_] := contentHashFromRecords[environment, freshContents[environment, None]["RecordHashes"]]
 
-contentHashFromRecords[environment : TypeTheoryEnvironment[store_Symbol], recordHashes_Association] := Hash[
-	BinarySerialize[<|
-		"Rules" -> environmentRules[environment],
-		"NaturalNumbers" -> store["NaturalNumbers"],
-		"RewriteRuleIndex" -> store["RewriteRuleIndex"],
-		"Records" -> recordHashes
-	|>],
-	"SHA256",
-	"HexString"
+contentHashFromRecords[environment : TypeTheoryEnvironment[store_Symbol], recordHashes_Association] := With[
+	{settings = hashedSettings[First[environmentRules[environment]]], naturalNumbers = store["NaturalNumbers"], rewriteRuleIndex = store["RewriteRuleIndex"]},
+	Block[{TypeTheoryRules},
+		Hash[
+			BinarySerialize[<|"Rules" -> TypeTheoryRules[settings], "NaturalNumbers" -> naturalNumbers, "RewriteRuleIndex" -> rewriteRuleIndex, "Records" -> recordHashes|>],
+			"SHA256",
+			"HexString"
+		]
+	]
 ]
+
+(* The settings of the rules as the content hash writes them. "Cubical" -> "DeMorgan" is written "Cubical" -> True, its
+   value when the setting was a Boolean, so that an environment saved then keeps its hash, and a file saved over it its
+   base; True is no value of the setting now, so no two rules are written alike. The hash writes the rules with
+   TypeTheoryRules blocked, its definitions out of reach, as TypeTheoryRules would read True as "DeMorgan" again. *)
+hashedSettings[settings_Association] := If[settings["Cubical"] === "DeMorgan", Join[settings, <|"Cubical" -> True|>], settings]
 
 rememberContentHash[environment : TypeTheoryEnvironment[store_Symbol], recordHashes_Association] :=
 	If[! StringQ[store["ContentHash"]], store["ContentHash"] = contentHashFromRecords[environment, recordHashes]]

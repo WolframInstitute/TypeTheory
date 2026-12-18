@@ -706,7 +706,7 @@ signatureRecords[environment_] := Association[Map[
    non-theorem hashes and hash only the theorem statements; otherwise hash signatureRecords directly so proof Values are
    never walked and cubical environments always use one consistent format version across all records. *)
 signatureRecordHashes[environment : TypeTheoryEnvironment[store_Symbol]] := If[
-	! TrueQ[environmentRules[environment]["Cubical"]] && (AssociationQ[store["RecordHashes"]] || lazySourceQ[store["LazySource"]]),
+	environmentRules[environment]["Cubical"] === False && (AssociationQ[store["RecordHashes"]] || lazySourceQ[store["LazySource"]]),
 	Join[environmentRecordHashes[environment], recordFingerprints[theoremStatements[environment]]],
 	recordFingerprints[signatureRecords[environment]]
 ]

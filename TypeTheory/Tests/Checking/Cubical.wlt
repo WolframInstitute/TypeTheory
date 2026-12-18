@@ -47,7 +47,7 @@ definitionFailure[environment_, value_] := Replace[TypeTheoryEnvironment[environ
 VerificationTest[
 	{
 		First @ TypeTheoryEnvironment[TypeTheoryEnvironment[TypeTheoryRules["MartinLofTypeTheory"]], {TypeTheoryCubical[DependentSum]}],
-		First @ TypeTheoryEnvironment[TypeTheoryEnvironment[TypeTheoryRules["CalculusOfInductiveConstructions", "Cubical" -> True]], {TypeTheoryCubical[DependentSum]}],
+		First @ TypeTheoryEnvironment[TypeTheoryEnvironment[TypeTheoryRules["CalculusOfInductiveConstructions", "Cubical" -> "DeMorgan"]], {TypeTheoryCubical[DependentSum]}],
 		First @ TypeTheoryEnvironment[TypeTheoryEnvironment[TypeTheoryRules["CubicalTypeTheory", "Quantities" -> True]], {TypeTheoryCubical[DependentSum]}],
 		First @ TypeTheoryEnvironment[TypeTheoryEnvironment[TypeTheoryRules["CubicalTypeTheory"]], {TypeTheoryCubical[DependentSum]}],
 		First @ TypeTheoryEnvironment[cubical, {TypeTheoryCubical[DependentSum]}],
