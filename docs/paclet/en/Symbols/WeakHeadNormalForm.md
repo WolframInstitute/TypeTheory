@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/WeakHeadNormalForm
 Keywords: [reduction, weak head normal form, computation, beta reduction, unfolding, recursor, head, constructor, lazy evaluation]
 SeeAlso: [NormalForm, DefinitionallyEqualQ, TypeTheoryCheck, TypeTheoryTerm, TypeTheoryDefinition]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [RulesAndComputation]
+RelatedTutorials: [Foundations]
 ---
 
 ## Usage

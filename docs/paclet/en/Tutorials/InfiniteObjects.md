@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/InfiniteObjects
 Keywords: [streams, coinduction, bisimulation, corecursion, iteration, fuel, halting, partial functions]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ThePrelude, ProgramsAndProofs, RulesAndComputation, Paradoxes]
+RelatedTutorials: [ThePrelude, ProgramsAndProofs, Foundations, Paradoxes]
 ---
 
 The even numbers form the stream $0,2,4,\ldots$. To find its entry at index $n$, compute $2n$. Now reverse the question. At what index does a given number occur? A search for 6 succeeds at index 3. How can we describe a search that might never find its target?
@@ -348,7 +348,7 @@ TypeTheoryEnvironment[{
 
 ## What Is Native and What Is Encoded
 
-Natural numbers, functions, inductive types and their recursors are native. As [What the Rules Leave Out](tutorial/RulesAndComputation) explains, there is no native coinductive type of streams. Each stream here is productive because it supplies a value at every natural index. An observation computes by recursion on the index. To define a stream by its head and tail, we had to give the function that answers each index. Bisimulation became a theorem proved by induction and function extensionality.
+Natural numbers, functions, inductive types and their recursors are native. As [What the Rules Leave Out](tutorial/Foundations) explains, there is no native coinductive type of streams. Each stream here is productive because it supplies a value at every natural index. An observation computes by recursion on the index. To define a stream by its head and tail, we had to give the function that answers each index. Bisimulation became a theorem proved by induction and function extensionality.
 
 Each bounded search is a total function. Termination of the unbounded search is a proposition about its finite runs. A success persists with more fuel. Running out of fuel leaves open what a longer run might find.
 

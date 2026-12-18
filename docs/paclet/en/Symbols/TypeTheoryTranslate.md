@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/TypeTheoryTranslate
 Keywords: [translation, rules, Martin-Löf type theory, calculus of inductive constructions, Prop, universes, environment, kernel, impredicativity, axioms, rewrite rules]
 SeeAlso: [TypeTheoryRules, TypeTheoryEnvironment, TypeTheoryCheck, TypeTheoryAxiom, TypeUniverse]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [RulesAndComputation, Quantities]
+RelatedTutorials: [Foundations, Quantities]
 ---
 
 ## Usage

@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/NormalForm
 Keywords: [normal form, reduction, computation, evaluation, reduce, beta reduction, unfolding, under binders, proof by computation, #reduce]
 SeeAlso: [WeakHeadNormalForm, DefinitionallyEqualQ, TypeTheoryExpression, TypeTheoryTerm, TypeTheoryType, TypeTheoryDefinition]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [PatternsAndRewriting, RulesAndComputation]
+RelatedTutorials: [PatternsAndRewriting, Foundations]
 ---
 
 ## Usage

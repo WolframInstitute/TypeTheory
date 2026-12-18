@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/QuotientInduction
 Keywords: [quotient, induction, classes, prelude, integers, Induction tactic, proof by representatives]
 SeeAlso: [QuotientType, QuotientIntroduction, QuotientLift, TypeTheoryQuotients, TypeTheoryProof, Construct]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ThePrelude, RulesAndComputation, TheIntegers]
+RelatedTutorials: [ThePrelude, Foundations, TheIntegers]
 ---
 
 ## Usage

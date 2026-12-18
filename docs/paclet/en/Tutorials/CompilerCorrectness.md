@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/CompilerCorrectness
 Keywords: [compiler, compiler correctness, stack machine, de Bruijn indices, strict positivity, inductive type, induction, NormalForm, TypeTheoryProof]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ProgramsAndProofs, RulesAndComputation, Paradoxes, ThePrelude]
+RelatedTutorials: [ProgramsAndProofs, Foundations, Paradoxes, ThePrelude]
 ---
 
 A compiler translates expressions into instructions for a stack machine, and a proof of compiler correctness shows that running the compiled code always produces the same value as evaluating the expression directly. In this tutorial we build a language of arithmetic expressions with local definitions, a stack machine, a compiler between them, and a kernel-checked correctness proof by structural induction. Because inductive types in this kernel must be strictly positive, local variables are encoded by de Bruijn indices rather than by functions of expressions.

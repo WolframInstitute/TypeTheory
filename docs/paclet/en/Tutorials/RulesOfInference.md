@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/RulesOfInference
 Keywords: [rules of inference, modus ponens, modus tollens, modus non excipiens, syllogism, dilemma, De Morgan, replacement rules, quantifiers, intuitionistic, classical, excluded middle, TautologyQ]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ThePrelude, LogicsInsideTypeTheory, RulesAndComputation, Quantities]
+RelatedTutorials: [ThePrelude, LogicsInsideTypeTheory, Foundations, Quantities]
 ---
 
 A rule of inference is a theorem quantified over propositions, `ForAll[{Typed[p, TypeUniverse[0]], ...}, premises \[Implies] conclusion]`, where `TypeUniverse[0]` is the universe of propositions, shown as `Prop`. Using a rule is applying that theorem, first to concrete propositions (substitution) and then to proofs of its premises (detachment). Working in the prelude, this tutorial proves the classical and intuitionistic rules of inference, shows which proofs need the excluded middle and which use no axioms at all, and compares kernel-checked proof terms with Wolfram's truth tables.

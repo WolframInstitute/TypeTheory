@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/TypeTheoryNaturalNumbers
 Keywords: [natural numbers, literals, addition, multiplication, arithmetic, integers, GMP, trusted, declaration, environment, unary numbers, GCD, decision]
 SeeAlso: [TypeTheoryInductiveType, TypeTheoryEnvironment, Naturals, WeakHeadNormalForm, Decide]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ThePrelude, RulesAndComputation]
+RelatedTutorials: [ThePrelude, Foundations]
 ---
 
 ## Usage

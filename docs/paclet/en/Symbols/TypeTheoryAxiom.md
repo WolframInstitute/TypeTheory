@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/TypeTheoryAxiom
 Keywords: [axiom, declaration, assumption, postulate, excluded middle, classical logic, constructive, environment, conjecture, overloading, implementation, inconsistency]
 SeeAlso: [TypeTheoryEnvironment, TypeTheoryDefinition, TypeTheoryTheorem, TypeTheoryInductiveType, TypeTheoryRewriteRule, TypeTheoryAxiomClosure]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ThePrelude, RulesAndComputation]
+RelatedTutorials: [ThePrelude, Foundations]
 ---
 
 ## Usage

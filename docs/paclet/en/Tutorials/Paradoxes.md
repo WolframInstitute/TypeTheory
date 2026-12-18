@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/Paradoxes
 Keywords: [paradox, inconsistency, unsound, False, Girard, Hurkens, Curry, Russell, positivity, large elimination, proof irrelevance, Type in Type, axiom, registration, trusted base]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [RulesAndComputation, TypeTheoryIntroduction, HomotopyTypeTheory, ThePrelude]
+RelatedTutorials: [Foundations, TypeTheoryIntroduction, HomotopyTypeTheory, ThePrelude]
 ---
 
 An environment is consistent when no term of it has the type `False`. The kernel keeps the prelude consistent by refusing every declaration that would let a proof of `False` through: a type defined by its own negation, an elimination of a proof into data, a definition that refers to itself, a universe that contains itself. What it does not refuse is what it is told to trust: an axiom, a registration of an operation on natural numbers, a rewrite rule. Each section below shows a declaration the kernel refuses, then the same thing assumed, the proof of `False` it gives, and what [TypeTheoryAxiomClosure]() finds that proof rests on.
@@ -301,7 +301,7 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ## Rewrite Rules and Univalence
 
-A rewrite rule is trusted as an axiom is, and two rules that disagree prove two constructors equal, as the section *Rewrite Rules Are Trusted* of the tutorial *Rules and Computation* shows. Univalence contradicts proof irrelevance, as the tutorial *Homotopy Type Theory* shows, which is why its environment has no Prop.
+A rewrite rule is trusted as an axiom is, and two rules that disagree prove two constructors equal, as the section *Rewrite Rules Are Trusted* of the tutorial *Foundations* shows. Univalence contradicts proof irrelevance, as the tutorial *Homotopy Type Theory* shows, which is why its environment has no Prop.
 
 ## Summary
 

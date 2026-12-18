@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/CubicalTypeTheory
 Keywords: [cubical type theory, interval, path, univalence, Glue type, transport, composition, function extensionality, homotopy type theory, CCHM]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [HomotopyTypeTheory, RulesAndComputation]
+RelatedTutorials: [HomotopyTypeTheory, Foundations]
 ---
 
 In cubical type theory a path is a function from an interval, and univalence, an axiom in homotopy type theory, is a theorem that computes. TypeTheory's cubical rules follow the theory of Cohen, Coquand, Huber and Mörtberg: an interval with the operations of a De Morgan algebra, paths over lines of types, transport and composition, and Glue types. <code>[TypeTheoryEnvironment]()["Cubical"]</code> has them with a small library, and no axiom.

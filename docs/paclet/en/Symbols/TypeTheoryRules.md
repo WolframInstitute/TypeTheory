@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/TypeTheoryRules
 Keywords: [rules, type theory, Prop, universes, impredicativity, proof irrelevance, rewrite rules, Martin-Löf, calculus of inductive constructions, Rocq, HoTT, quotients, quantities, affine, erasure, cubical]
 SeeAlso: [TypeTheoryEnvironment, TypeTheoryRewriteRule, TypeTheoryQuotients, TypeTheoryCubical, TypeTheoryTheorem, TypeTheoryTranslate, TypeUniverse]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [RulesAndComputation, HomotopyTypeTheory, Quantities, CubicalTypeTheory]
+RelatedTutorials: [Foundations, HomotopyTypeTheory, Quantities, CubicalTypeTheory]
 ---
 
 ## Usage

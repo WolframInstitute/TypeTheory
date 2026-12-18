@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/TypeTheoryQuotients
 Keywords: [quotient, quotient type, kernel, declaration, environment, trusted, equivalence classes, lift, parity, integers]
 SeeAlso: [QuotientType, QuotientIntroduction, QuotientLift, QuotientInduction, TypeTheoryRules, TypeTheoryEnvironment]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ThePrelude, RulesAndComputation, TheIntegers]
+RelatedTutorials: [ThePrelude, Foundations, TheIntegers]
 ---
 
 ## Usage

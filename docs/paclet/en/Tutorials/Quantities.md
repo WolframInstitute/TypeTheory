@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/Quantities
 Keywords: [quantities, affine, linear, erasure, erased arguments, quantitative type theory, BendTT, resources, rules]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [RulesAndComputation, ThePrelude]
+RelatedTutorials: [Foundations, ThePrelude]
 ---
 
 Under rules with quantities, every binder says how many times the code that runs may use its variable: 0, never, so the variable is erased; 1, at most once, so it is affine; or Infinity, any number of times, the quantity of every binder written without one. This follows BendTT, an affine dependent type theory, and the quantitative type theory of McBride and Atkey. The kernel checks types as it always does, then counts how many times each variable is used outside the types, and rejects a function that uses its variable more than its quantity allows. The rules only ever reject more terms, so they are consistent whenever the calculus of inductive constructions is.

@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/TypeTheoryRewriteRule
 Keywords: [rewrite rule, computation, axiom, definitional equality, higher inductive type, homotopy type theory, circle, trusted, confluence]
 SeeAlso: [TypeTheoryRules, TypeTheoryAxiom, TypeTheoryEnvironment, WeakHeadNormalForm, DefinitionallyEqualQ, TypeTheoryAxiomClosure]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [RulesAndComputation, HomotopyTypeTheory]
+RelatedTutorials: [Foundations, HomotopyTypeTheory]
 ---
 
 ## Usage

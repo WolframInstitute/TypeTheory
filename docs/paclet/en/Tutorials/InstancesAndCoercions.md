@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/InstancesAndCoercions
 Keywords: [instance, type class, instance-implicit, coercion, Decidable, decide, elaboration]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, RulesAndComputation]
+RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, Foundations]
 ---
 
 A term leaves out more than implicit arguments. An argument in square brackets, `[Decidable p]`, is found among the instances of its class, and a term of the wrong type gets a coercion, `↑x`, in front of it. Elaboration does both. A definition declared with `"Instance" -> True` is an instance of the class its type ends in, and fills an argument of an instance-implicit binder; a definition declared with `"Coercion" -> True` is applied where a term's type is not the one its place expects. Neither is trusted: the kernel checks every term that elaboration builds with them.

@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/LogicsInsideTypeTheory
 Keywords: [modal logic, Kripke model, system K, soundness, axiom T, countermodel, inductive family, deep embedding, object logic, TypeTheoryProof]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [RulesAndComputation, CompilerCorrectness, ThePrelude]
+RelatedTutorials: [Foundations, CompilerCorrectness, ThePrelude]
 ---
 
 When a logic is not built into [TypeTheoryRules](), it can still be studied inside an environment by deep embedding: its formulas are an inductive type, its semantics is a recursive function, and its proofs are an inductive family indexed by formulas. In this tutorial we encode propositional modal logic, Kripke models, and the Hilbert system $\mathbf{K}$, prove soundness by induction on derivations, show that reflexive models validate $\Box \varphi \to \varphi$, and construct a two-world countermodel proving that $\Box p_0 \to p_0$ is not derivable in $\mathbf{K}$.

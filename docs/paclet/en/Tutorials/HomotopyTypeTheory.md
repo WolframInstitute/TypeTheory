@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/HomotopyTypeTheory
 Keywords: [HoTT, homotopy type theory, univalence, paths, equivalence, circle, higher inductive type, rewrite rules, Martin-Löf, rules]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [TypeTheoryIntroduction, RulesAndComputation, ThePrelude]
+RelatedTutorials: [TypeTheoryIntroduction, Foundations, ThePrelude]
 ---
 
 <code>[TypeTheoryEnvironment]()["HomotopyTypeTheory"]</code> is homotopy type theory as the HoTT book presents it: an equality is a path, equivalent types are equal by univalence, and the circle is a higher inductive type. It follows other rules than the prelude, given by [TypeTheoryRules](). This tutorial says why, and then goes through the environment.

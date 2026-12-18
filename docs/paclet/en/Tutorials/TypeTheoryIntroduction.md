@@ -342,7 +342,7 @@ Information[TypeTheoryEnvironment["HomotopyTypeTheory"], "Rules"]["Name"]
 
 <!-- => "MartinLofTypeTheory" -->
 
-The tutorial *Rules and Computation* shows what the rules change, and *Homotopy Type Theory* goes through that environment. The section "What the Rules Leave Out" in [Rules and Computation](tutorial/RulesAndComputation) lists the frameworks that [TypeTheoryRules]() does not provide natively and explains what an encoding inside an environment gives up for each.
+The tutorial *Foundations* shows what the rules change, with equality, extensionality and univalence under each of them, and *Homotopy Type Theory* goes through that environment. The section "What the Rules Leave Out" in [Foundations](tutorial/Foundations) lists the frameworks that [TypeTheoryRules]() does not provide natively and explains what an encoding inside an environment gives up for each.
 
 ## Lean
 
