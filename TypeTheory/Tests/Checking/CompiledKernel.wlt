@@ -391,6 +391,40 @@ VerificationTest[
 	TestID -> "Both-kernels-catch-a-forged-height-and-hint"
 ]
 
+(* An opaque definition never contributes the height of its value to a later definition. *)
+VerificationTest[
+	With[
+		{
+			nat = constantReference[HoldComplete[NonNegativeIntegers], {}],
+			zero = naturalLiteral[0],
+			baseRef = constantReference[HoldComplete["walkBase"], {}],
+			nextRef = constantReference[HoldComplete["walkNext"], {}],
+			hiddenRef = constantReference[HoldComplete["walkHidden"], {}]
+		},
+		With[{declarations = {
+			TypeTheoryDefinition["walkBase", Typed[zero, nat], "UniverseParameters" -> {}],
+			TypeTheoryDefinition["walkNext", Typed[baseRef, nat], "UniverseParameters" -> {}],
+			TypeTheoryDefinition["walkHidden", Typed[nextRef, nat], "UniverseParameters" -> {}, "Opaque" -> True],
+			TypeTheoryDefinition["walkAfter", Typed[hiddenRef, nat], "UniverseParameters" -> {}]
+		}},
+			With[{sequential = TypeTheoryEnvironment[prelude, declarations], batch = TypeTheoryEnvironment[prelude, declarations, Method -> compiledMethod]},
+				With[{records = First[batch]["Records"]},
+					{
+						records === First[sequential]["Records"],
+						records[HoldComplete["walkBase"]]["Height"],
+						records[HoldComplete["walkNext"]]["Height"],
+						KeyExistsQ[records[HoldComplete["walkHidden"]], "Height"],
+						records[HoldComplete["walkAfter"]]["Height"],
+						bothKernels[forge[batch, HoldComplete["walkNext"], Function[record, Association[record, "Height" -> 1]]]]
+					}
+				]
+			]
+		]
+	],
+	{True, 1, 2, False, 1, {"DeclarationMismatch", "DeclarationMismatch"}},
+	TestID -> "Definition-heights-stop-at-opaque-values-and-both-kernels-reject-a-forged-height"
+]
+
 (* the compiled kernel takes a recursor as it is, and the inductive types are declared again after it *)
 VerificationTest[
 	bothKernels[forge[prelude, HoldComplete[InductiveRecursor[Or]], Function[record, Association[record, "EliminationUniverse" -> True]]]],
