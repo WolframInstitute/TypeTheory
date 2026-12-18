@@ -2420,7 +2420,7 @@ levelRowOf[_] := notHandled[]
 levelListRow[{}] := $nilRow
 levelListRow[{first_, rest___}] := Lookup[$levelIndex, Key[{"List", first, rest}], addLevelRow[{"List", first, rest}, {6, levelRow[first], levelListRow[{rest}]}]]
 
-(* Two-level iterative term encoder: non-recursor records share $localCompiledTermRow across the batch so
+(* Two-level term encoder: non-recursor records share $localCompiledTermRow across the batch so
    shared DAG subterms from an import table are visited once, while each kernel-generated Recursor record
    (whose terms were rebuilt by InductiveTypes.wl with distinct pointers) runs inside a fresh per-record
    $localCompiledTermRow so it never triggers cross-record structural SameQ. Global deduplication across
@@ -2466,7 +2466,34 @@ termRow[root_] := If[ ! compiledCompositeTermQ[root],
 	]
 ]
 
-recursorTermRow[root_] := Block[{$localCompiledTermRow = <||>}, termRow[root]]
+(* A recursor has many short paths. Visit the composite children directly for the first 32 levels,
+   then let the explicit stack finish any deeper subtree. As on that stack, a leaf gets its row
+   only when its parent builds its tuple, after all composite siblings have been visited. *)
+recursorRootRow::usage = "recursorRootRow[term] gives the row of a recursor type or rule in the current record's table."
+recursorRootRow[term_] := (visitRecursorPart[term, 0]; compiledTermChildRow[term])
+
+visitRecursorPart::usage = "visitRecursorPart[term, depth] records the row of a composite subterm once in the current recursor."
+visitRecursorPart[term_, depth_] := If[ compiledCompositeTermQ[term] && ! KeyExistsQ[$localCompiledTermRow, term],
+	If[ depth >= 32,
+		termRow[term],
+		visitRecursorChildren[term, depth + 1];
+		With[{tuple = compiledCompositeTupleOf[term]},
+			$localCompiledTermRow[term] = Lookup[$termTupleIndex, Key[tuple], Sow[tuple, compiledKernelInput]; $termTupleIndex[tuple] = ++$termCount]
+		]
+	]
+]
+
+visitRecursorChildren::usage = "visitRecursorChildren[term, depth] visits the children of a composite in the order of the explicit stack."
+visitRecursorChildren[application[function_, argument_], depth_] :=
+	(visitRecursorPart[function, depth]; visitRecursorPart[argument, depth])
+visitRecursorChildren[(lambdaAbstraction | dependentFunctionType)[_, domain_, body_, _String], depth_] :=
+	(visitRecursorPart[domain, depth]; visitRecursorPart[body, depth])
+visitRecursorChildren[localDefinition[_, type_, value_, body_], depth_] :=
+	(visitRecursorPart[type, depth]; visitRecursorPart[value, depth]; visitRecursorPart[body, depth])
+visitRecursorChildren[projection[_, _Integer, term_], depth_] := visitRecursorPart[term, depth]
+visitRecursorChildren[_, _] := notHandled[]
+
+recursorTermRow[root_] := Block[{$localCompiledTermRow = <||>}, recursorRootRow[root]]
 
 pushCompiledTermChild[child_, stack_] := If[compiledCompositeTermQ[child] && ! KeyExistsQ[$localCompiledTermRow, child], {{child, False}, stack}, stack]
 
@@ -2745,7 +2772,7 @@ kindColumns[record_] := Switch[record["Kind"],
 			Boole[TrueQ[record["EliminationUniverse"]]],
 			Length[record["Rules"]],
 			flatAppend[Block[{$localCompiledTermRow = <||>}, Catenate[KeyValueMap[
-				Function[{constructor, rule}, {$constantIndex[constructor], rule["NumberOfParameters"], rule["NumberOfFields"], -termRow[rule["RightHandSide"]]}],
+				Function[{constructor, rule}, {$constantIndex[constructor], rule["NumberOfParameters"], rule["NumberOfFields"], -recursorRootRow[rule["RightHandSide"]]}],
 				record["Rules"]
 			]]]]
 		},
