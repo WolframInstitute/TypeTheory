@@ -99,13 +99,13 @@ SetTypeTheoryEnvironment["HomotopyTypeTheory"]
 
 <!-- => TypeTheoryEnvironment summary box: 41 constants -->
 
-Its constants need no environment named, here the loop of the circle, a path from its base point to itself:
+Look up `"circleLoop"` in the current environment. This axiom gives a path from the base point of the circle to itself.
 
 ```wl
-TypeTheoryType["circleLoop"]
+$TypeTheoryEnvironment["circleLoop"]
 ```
 
-<!-- => circleBase == circleBase -->
+<!-- => axiom circleLoop : circleBase == circleBase -->
 
 Make the prelude the default again:
 
@@ -188,10 +188,10 @@ Block[{$TypeTheoryEnvironment = "Constructive"}, TypeTheoryType["excludedMiddle"
 Outside the [Block](), the default is the prelude, where it is a theorem:
 
 ```wl
-TypeTheoryType["excludedMiddle"]
+$TypeTheoryEnvironment["excludedMiddle"]
 ```
 
-<!-- => ∀_p∶Prop (p ∨ ¬p) -->
+<!-- => theorem excludedMiddle : ∀_p∶Prop (p ∨ ¬p) -->
 
 ## Properties and Relations
 

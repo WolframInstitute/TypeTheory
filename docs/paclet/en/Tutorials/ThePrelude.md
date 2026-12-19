@@ -10,7 +10,7 @@ RelatedGuides: [TypeTheory]
 RelatedTutorials: [InstancesAndCoercions, TypeTheoryIntroduction, HomotopyTypeTheory]
 ---
 
-The prelude is the environment of every term, proof and list of declarations that names no other, unless [SetTypeTheoryEnvironment]() makes another the default. It declares the propositions of logic and their proofs, equality, a few functions, the natural numbers with their arithmetic, their order and the theorems about them, the Booleans, decisions of propositions, quotient types, pairs, sums, optional values, and lists with their operations and laws. It is classical: it assumes propositional extensionality, quotient soundness and choice, the three axioms, and proves function extensionality and the excluded middle from them. Each theorem is a constant whose type is its statement, so it applies to arguments like a function. This tutorial goes through all of it.
+The prelude is the environment of every term, proof and list of declarations that names no other, unless [SetTypeTheoryEnvironment]() makes another the default. It declares the propositions of logic and their proofs, equality, a few functions, the natural numbers with their arithmetic, their order and the theorems about them, the Booleans, decisions of propositions, quotient types, pairs, sums, optional values, and lists with their operations and laws. It is classical: it assumes propositional extensionality, quotient soundness and choice, the three logical axioms, and proves function extensionality and the excluded middle from them. Each theorem is a constant whose type is its statement, so it applies to arguments like a function. This tutorial goes through all of it.
 
 ## What the Prelude Declares
 
@@ -22,7 +22,7 @@ Information[TypeTheoryEnvironment["Prelude"], "Kinds"]
 
 <!-- => <|"InductiveType" -> 28, "Constructor" -> 42, "Recursor" -> 29, "Definition" -> 99, "Quotient" -> 4, "Theorem" -> 72, "Axiom" -> 4|> -->
 
-It is read when the paclet loads from a file saved with the paclet, whose declarations the kernel checked when it was saved, under the rules of the calculus of inductive constructions, [TypeTheoryRules](). Three of its constants are axioms, assumed and not proved:
+It is read when the paclet loads from a file saved with the paclet, whose declarations the kernel checked when it was saved, under the rules of the calculus of inductive constructions, [TypeTheoryRules](). The prelude declares four axioms.
 
 ```wl
 Information[TypeTheoryEnvironment["Prelude"], "Axioms"]
@@ -43,10 +43,10 @@ WeakHeadNormalForm[TypeTheoryTerm[!(1 == 2)]]
 From [False](), `"falseElimination"` proves anything:
 
 ```wl
-TypeTheoryType["falseElimination"]
+$TypeTheoryEnvironment["falseElimination"]
 ```
 
-<!-- => ∀_{a ∶ Prop} False ⇒ a -->
+<!-- => theorem falseElimination : ∀_{a∶Prop} False ⇒ a -->
 
 [And]() is proved by `"andIntroduction"` and used by `"andEliminationLeft"` and `"andEliminationRight"`; a proof of a conjunction is a structure, so `h[[1]]` and `h[[2]]` are its two parts. Conjunction is commutative:
 
@@ -75,10 +75,10 @@ TypeTheoryType[{p, q, Typed[h, p || q]} |-> InductiveRecursor[Or][q || p &, "orI
 [Equivalent](), shown as `⧦`, is proved by `"equivalentIntroduction"` from the two implications, and used by `"equivalentForward"` and `"equivalentBackward"`. It is reflexive, symmetric and transitive:
 
 ```wl
-TypeTheoryType["equivalentTransitivity"]
+$TypeTheoryEnvironment["equivalentTransitivity"]
 ```
 
-<!-- => ∀_{a ∶ Prop} ∀_{b ∶ Prop} ∀_{c ∶ Prop} (a ⧦ b) ⇒ (b ⧦ c) ⇒ (a ⧦ c) -->
+<!-- => theorem equivalentTransitivity : ∀_{a∶Prop} ∀_{b∶Prop} ∀_{c∶Prop} (a ⧦ b) ⇒ (b ⧦ c) ⇒ (a ⧦ c) -->
 
 [Exists]() is proved by `"existsIntroduction"` from a witness and a proof about it:
 
@@ -93,10 +93,10 @@ TypeTheoryCheck[TypeTheoryTerm["existsIntroduction"[3, "equalityReflexivity"[6]]
 [Equal]() is proved by `"equalityReflexivity"`, and computation counts: $2 + 2 = 4$ holds because both sides compute to $4$. `"equalitySymmetry"`, `"equalityTransitivity"`, `"equalityCongruence"` and `"equalitySubstitution"` are its laws; congruence applies a function to both sides:
 
 ```wl
-TypeTheoryType["equalityCongruence"]
+$TypeTheoryEnvironment["equalityCongruence"]
 ```
 
-<!-- => ∀_{α ∶ Sort u} ∀_{β ∶ Sort v} ∀_{x ∶ α} ∀_{y ∶ α} ∀_f∶α → β x == y ⇒ f[x] == f[y] -->
+<!-- => theorem equalityCongruence : ∀_{α∶Sort u} ∀_{β∶Sort v} ∀_{x∶α} ∀_{y∶α} ∀_f∶α → β x == y ⇒ f[x] == f[y] -->
 
 [Unequal](), written `x != y`, unfolds to <code>[Not]()[*x* == *y*]</code>, which unfolds in turn to an implication into [False]():
 
@@ -189,26 +189,26 @@ The recursor [InductiveRecursor]() of the natural numbers defines functions by r
 The prelude proves the laws of addition, multiplication, subtraction and powers. Commutativity of addition:
 
 ```wl
-TypeTheoryType["additionCommutativity"]
+$TypeTheoryEnvironment["additionCommutativity"]
 ```
 
-<!-- => ∀_m∶ℕ ∀_n∶ℕ m + n == n + m -->
+<!-- => theorem additionCommutativity : ∀_m∶ℕ ∀_n∶ℕ m + n == n + m -->
 
 Distributivity:
 
 ```wl
-TypeTheoryType["multiplicationDistributivityLeft"]
+$TypeTheoryEnvironment["multiplicationDistributivityLeft"]
 ```
 
-<!-- => ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ a (b + c) == a b + a c -->
+<!-- => theorem multiplicationDistributivityLeft : ∀_a∶ℕ ∀_b∶ℕ ∀_c∶ℕ a (b + c) == a b + a c -->
 
 Powers add their exponents:
 
 ```wl
-TypeTheoryType["powerAddition"]
+$TypeTheoryEnvironment["powerAddition"]
 ```
 
-<!-- => ∀_m∶ℕ ∀_a∶ℕ ∀_b∶ℕ m^(a + b) == m^a m^b -->
+<!-- => theorem powerAddition : ∀_m∶ℕ ∀_a∶ℕ ∀_b∶ℕ m^(a + b) == m^a m^b -->
 
 The others are `"additionZeroRight"`, `"additionZeroLeft"`, `"additionSuccessorRight"`, `"additionSuccessorLeft"`, `"additionAssociativity"`, `"multiplicationZeroRight"`, `"multiplicationZeroLeft"`, `"multiplicationSuccessorRight"`, `"multiplicationSuccessorLeft"`, `"multiplicationOneRight"`, `"multiplicationOneLeft"`, `"multiplicationCommutativity"`, `"multiplicationDistributivityRight"`, `"multiplicationAssociativity"`, `"subtractionZeroRight"`, `"subtractionZeroLeft"`, `"subtractionSuccessor"`, `"subtractionSelf"`, `"additionSubtractionCancellation"`, `"multiplicationCancellation"`, `"powerZero"`, `"powerSuccessor"` and `"powerOne"`, with `"successorInjectivity"` and `"successorNotZero"`.
 
@@ -244,10 +244,10 @@ TypeTheoryCheck[TypeTheoryTerm["lessEqualAddition"[4, 2]], TypeTheoryTerm[3 < 6]
 The order is reflexive, transitive and antisymmetric, and $n < n$ never holds:
 
 ```wl
-TypeTheoryType["lessEqualAntisymmetry"]
+$TypeTheoryEnvironment["lessEqualAntisymmetry"]
 ```
 
-<!-- => ∀_{a ∶ ℕ} ∀_{b ∶ ℕ} a ≤ b ⇒ b ≤ a ⇒ a == b -->
+<!-- => theorem lessEqualAntisymmetry : ∀_{a ∶ ℕ} ∀_{b ∶ ℕ} a ≤ b ⇒ b ≤ a ⇒ a == b -->
 
 The other theorems are `"lessEqualZero"`, `"lessEqualSuccessor"`, `"lessEqualPredecessor"`, `"lessEqualTransitivity"`, `"lessIrreflexivity"`, `"successorNotLessEqualZero"`, `"predecessorLessEqual"` and `"lessEqualTotality"`, and `"additionMonotonicity"` and `"multiplicationMonotonicity"`, which add and multiply inequalities.
 
@@ -357,7 +357,15 @@ lengthJoin = TypeTheoryProof[ForAll[{Typed[a, {Naturals}], Typed[b, {Naturals}]}
 
 ## Classical Logic
 
-The prelude has three axioms. `"propositionalExtensionality"` makes equivalent propositions equal:
+Of the four axioms, one describes [ExpressionEvaluate]() and three concern logic. The first logical axiom, `"propositionalExtensionality"`, makes equivalent propositions equal.
+
+```wl
+$TypeTheoryEnvironment["propositionalExtensionality"]
+```
+
+<!-- => axiom propositionalExtensionality : ∀_{a∶Prop} ∀_{b∶Prop} (a ⧦ b) ⇒ a == b -->
+
+Apply it to proofs of both directions of $\mathrm{True} \Leftrightarrow \mathrm{True} \wedge \mathrm{True}$ to obtain an equality.
 
 ```wl
 TypeTheoryType["propositionalExtensionality"["equivalentIntroduction"[Typed[h, True] |-> "andIntroduction"[h, h], h |-> "andEliminationLeft"[h]]]]
@@ -389,13 +397,13 @@ TypeTheoryType[Typed[h, Exists[n |-> n + n == 6]] |-> "chosenWitnessProperty"[h]
 
 <!-- => ∀_h∶∃_n∶ℕ n + n == 6 ChosenWitness[h] + ChosenWitness[h] == 6 -->
 
-From the three axioms the prelude proves the excluded middle, by Diaconescu's argument:
+The prelude proves excluded middle from the three logical axioms by Diaconescu’s argument.
 
 ```wl
-TypeTheoryType["excludedMiddle"]
+$TypeTheoryEnvironment["excludedMiddle"]
 ```
 
-<!-- => ∀_p∶Prop (p ∨ ¬p) -->
+<!-- => theorem excludedMiddle : ∀_p∶Prop (p ∨ ¬p) -->
 
 So every proposition is [True]() or [False](), by cases on the excluded middle and propositional extensionality:
 

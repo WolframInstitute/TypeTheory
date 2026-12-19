@@ -26,7 +26,7 @@ The rules and environments, in brief:
 The prelude follows the calculus of inductive constructions:
 
 ```wl
-Information[TypeTheoryEnvironment[], "Rules"]["Name"]
+Information[$TypeTheoryEnvironment, "Rules"]["Name"]
 ```
 
 <!-- => "CalculusOfInductiveConstructions" -->
@@ -137,10 +137,10 @@ Two terms are definitionally equal when they compute to the same term. The kerne
 The other equality is a proposition, $a = b$, written `a == b`: a type whose elements are proofs. It is an inductive type with one constructor, reflexivity, $\mathrm{refl}_a : a = a$, and its recursor, path induction, says that to prove a statement $P(b, p)$ about every $b$ and every proof $p : a = b$ it is enough to prove $P(a, \mathrm{refl}_a)$. That $0 + n = n$ holds for every $n$ is a theorem of the prelude, proved by induction on $n$, while no computation shows it:
 
 ```wl
-TypeTheoryType["additionZeroLeft"]
+$TypeTheoryEnvironment["additionZeroLeft"]
 ```
 
-<!-- => ∀_n∶ℕ 0 + n == n -->
+<!-- => theorem additionZeroLeft : ∀_n∶ℕ 0 + n == n -->
 
 Definitional equality is decided and never proved; propositional equality is proved and never decided. The rules differ in how much they say about the proofs of an equality. Path induction alone does not prove that any two proofs of $a = b$ are equal, the uniqueness of identity proofs. Rules that add it, as the axiom K does, make every type a set, whose elements are equal in at most one way. Martin-Löf type theory leaves it out, and in homotopy type theory the proofs of an equality are paths, two of which may differ.
 
@@ -209,10 +209,10 @@ An extensionality principle says that things that behave alike are equal. None f
 Function extensionality says that two functions equal at every argument are equal, $(\forall x.\, f(x) = g(x)) \Rightarrow f = g$. The two functions above are equal at every argument by `"additionZeroLeft"`, but not definitionally. Function extensionality makes them equal:
 
 ```wl
-TypeTheoryType["functionExtensionality"]
+$TypeTheoryEnvironment["functionExtensionality"]
 ```
 
-<!-- => ∀_{α∶Sort u} ∀_{β∶α → Sort v} ∀_{f∶∀_x∶α β[x]} ∀_{g∶∀_x∶α β[x]} (∀_x∶α f[x] == g[x]) ⇒ f == g -->
+<!-- => theorem functionExtensionality : ∀_{α∶Sort u} ∀_{β∶α → Sort v} ∀_{f∶∀_x∶α β[x]} ∀_{g∶∀_x∶α β[x]} (∀_x∶α f[x] == g[x]) ⇒ f == g -->
 
 The prelude proves it from the soundness of quotients, the axiom that a relation's related elements have equal classes: a function is a class of the quotient of functions by pointwise equality, and the class determines the function. So a theorem that uses it rests on that axiom:
 
@@ -249,10 +249,10 @@ cubical = TypeTheoryEnvironment["Cubical"]
 <!-- => TypeTheoryEnvironment summary box: 34 constants -->
 
 ```wl
-TypeTheoryType["pathFunctionExtensionality", cubical]
+cubical["pathFunctionExtensionality"]
 ```
 
-<!-- => ∀_{A∶Type u} ∀_{B∶Type v} ∀_{f∶A → B} ∀_{g∶A → B} (∀_x∶A f[x] ≡ g[x]) → f ≡ g -->
+<!-- => definition pathFunctionExtensionality : ∀_{A∶Type u} ∀_{B∶Type v} ∀_{f∶A → B} ∀_{g∶A → B} (∀_x∶A f[x] ≡ g[x]) → f ≡ g := {A∶Type u} {B∶Type v} ... ↦ h[x, i] -->
 
 It rests on no axiom:
 
@@ -265,10 +265,10 @@ TypeTheoryAxiomClosure[TypeTheoryTerm["pathFunctionExtensionality", cubical]]
 Propositional extensionality says that two propositions each of which implies the other are equal, $(p \Leftrightarrow q) \Rightarrow p = q$. The prelude takes it as an axiom:
 
 ```wl
-TypeTheoryType["propositionalExtensionality"]
+$TypeTheoryEnvironment["propositionalExtensionality"]
 ```
 
-<!-- => ∀_{a∶Prop} ∀_{b∶Prop} (a ⧦ b) ⇒ a == b -->
+<!-- => axiom propositionalExtensionality : ∀_{a∶Prop} ∀_{b∶Prop} (a ⧦ b) ⇒ a == b -->
 
 In homotopy type theory it is the case of univalence for propositions, where an equivalence is a pair of implications. With choice and the soundness of quotients, it proves excluded middle in the prelude, as Diaconescu showed, so excluded middle rests on all three axioms there:
 
@@ -346,10 +346,10 @@ hott[IsEquivalence]
 Univalence is an axiom there:
 
 ```wl
-TypeTheoryType["univalence", hott]
+hott["univalence"]
 ```
 
-<!-- => ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
+<!-- => axiom univalence : ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
 
 An axiom does not compute. Carrying `true` along the path that negation gives, `"equivalenceToEquality"["negationEquivalence"]`, stops at the axiom:
 
@@ -362,10 +362,10 @@ WeakHeadNormalForm[TypeTheoryTerm[Transport[X |-> X, "equivalenceToEquality"["ne
 That it gives `false` is the theorem `"univalenceComputation"`, an equation proved up to a path. With it, the universe has two different paths from the Booleans to themselves, so it is not a set:
 
 ```wl
-TypeTheoryType["universeNotSet", hott]
+hott["universeNotSet"]
 ```
 
-<!-- => ¬IsSet[Type] -->
+<!-- => theorem universeNotSet : ¬IsSet[Type] -->
 
 This is why univalence contradicts Prop: under the prelude's rules every type is a set.
 
@@ -610,10 +610,10 @@ Keys[martinLof["Failures"]]
 The laws of arithmetic hold there, proved as in the prelude:
 
 ```wl
-TypeTheoryType["additionCommutativity", martinLof["Environment"]]
+martinLof["Environment"]["additionCommutativity"]
 ```
 
-<!-- => ∀_m∶ℕ ∀_n∶ℕ m + n == n + m -->
+<!-- => theorem additionCommutativity : ∀_m∶ℕ ∀_n∶ℕ m + n == n + m -->
 
 Axioms stay behind unless `"Axioms" -> True` asks for them, since an axiom about propositions need not hold of types. Propositional extensionality, kept, does not check there, as [First]() of its failure, the tag, says; if every type counted as a proposition it would be inconsistent:
 

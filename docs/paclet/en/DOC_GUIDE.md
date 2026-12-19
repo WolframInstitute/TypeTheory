@@ -83,6 +83,10 @@ section gave a value.
 - **[TypeTheoryType]() gives a term's type, never [TypeOf]().** [TypeOf]() is the compiler's: it holds
   its argument, so it sees neither a term in a variable nor one written with `PacletSymbol`, as code
   copied from a page is.
+- **Show a declaration by its key.** When a page identifies an axiom, theorem, definition or rewrite rule,
+  use a lookup such as <code>*env*["univalence"]</code> or <code>[$TypeTheoryEnvironment]()["excludedMiddle"]</code>.
+  The output gives the declaration kind, as in `axiom univalence : ...`. Use [TypeTheoryType]() when the example
+  asks for the type itself.
 - **Name constants with fresh symbols.** A declaration holds its name, but [Keys]() and
   <code>*env*[*name*]</code> evaluate it, and System symbols with values (`Red`, `Tree`, `Next`) do
   not stay names. Use descriptive names that are not System symbols, such as `BinaryTree` or

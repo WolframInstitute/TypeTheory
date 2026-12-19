@@ -14,7 +14,7 @@ In the prelude, a pattern is a function from an expression to its matches, the [
 
 ## Rules and Replace
 
-[Replace]() is a definition of the prelude: it takes an expression and rules, a function from an expression to its matches, and gives an expression:
+The type of [Replace]() shows that it takes an expression and a function that finds matches, and returns an expression.
 
 ```wl
 TypeTheoryType[Replace]

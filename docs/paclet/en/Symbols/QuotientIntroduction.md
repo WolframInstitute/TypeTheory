@@ -161,10 +161,10 @@ SetTypeTheoryEnvironment["Prelude"]
 The axiom that makes the classes of related elements equal:
 
 ```wl
-TypeTheoryType["quotientSoundness"]
+$TypeTheoryEnvironment["quotientSoundness"]
 ```
 
-<!-- => ∀_{α ∶ Sort u} ∀_{r ∶ α → α → Prop} ∀_{a ∶ α} ∀_{b ∶ α} r[a, b] ⇒ QuotientIntroduction[r, a] == QuotientIntroduction[r, b] -->
+<!-- => axiom quotientSoundness : ∀_{α∶Sort u} ∀_{r∶α → α → Prop} ∀_{a∶α} ∀_{b∶α} r[a, b] ⇒ QuotientIntroduction[r, a] == QuotientIntroduction[r, b] -->
 
 ---
 

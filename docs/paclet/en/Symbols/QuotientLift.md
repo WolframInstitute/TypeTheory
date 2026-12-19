@@ -198,10 +198,10 @@ SetTypeTheoryEnvironment["Prelude"]
 The prelude proves function extensionality with a lift: applying a function to a point respects being equal at every point, so it lifts to the classes of functions by that relation, and `"quotientSoundness"` makes two such functions one class:
 
 ```wl
-TypeTheoryType["functionExtensionality"]
+$TypeTheoryEnvironment["functionExtensionality"]
 ```
 
-<!-- => ∀_{α ∶ Sort u} ∀_{β ∶ α → Sort v} ∀_{f ∶ ∀_x∶α β[x]} ∀_{g ∶ ∀_x∶α β[x]} (∀_x∶α f[x] == g[x]) ⇒ f == g -->
+<!-- => theorem functionExtensionality : ∀_{α∶Sort u} ∀_{β∶α → Sort v} ∀_{f∶∀_x∶α β[x]} ∀_{g∶∀_x∶α β[x]} (∀_x∶α f[x] == g[x]) ⇒ f == g -->
 
 ---
 

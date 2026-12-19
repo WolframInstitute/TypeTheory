@@ -136,10 +136,10 @@ TypeTheoryType[QuotientType[{Typed[h, True], Typed[k, True]} |-> True]]
 Function extensionality, which the prelude proves from the quotient of functions: two functions equal at every point have one class, and applying a class to a point is a lift:
 
 ```wl
-TypeTheoryType["functionExtensionality"]
+$TypeTheoryEnvironment["functionExtensionality"]
 ```
 
-<!-- => ∀_{α ∶ Sort u} ∀_{β ∶ α → Sort v} ∀_{f ∶ ∀_x∶α β[x]} ∀_{g ∶ ∀_x∶α β[x]} (∀_x∶α f[x] == g[x]) ⇒ f == g -->
+<!-- => theorem functionExtensionality : ∀_{α∶Sort u} ∀_{β∶α → Sort v} ∀_{f∶∀_x∶α β[x]} ∀_{g∶∀_x∶α β[x]} (∀_x∶α f[x] == g[x]) ⇒ f == g -->
 
 ---
 

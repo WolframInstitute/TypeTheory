@@ -103,28 +103,28 @@ TypeTheoryType["negationEquivalence"]
 A path between types gives an equivalence, `"equalityToEquivalence"`, with the identity for reflexivity. `"univalence"` is the axiom that this map is itself an equivalence:
 
 ```wl
-TypeTheoryType["univalence"]
+$TypeTheoryEnvironment["univalence"]
 ```
 
-<!-- => ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
+<!-- => axiom univalence : ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
 
 Its right inverse, `"equivalenceToEquality"`, gives a path for each equivalence, and `"univalenceComputation"` says that carrying along that path is the equivalence:
 
 ```wl
-TypeTheoryType["univalenceComputation"]
+$TypeTheoryEnvironment["univalenceComputation"]
 ```
 
-<!-- => ∀_{A ∶ Type u} ∀_{B ∶ Type u} ∀_e∶Equivalence[A, B] equalityToEquivalence[equivalenceToEquality[e]] == e -->
+<!-- => theorem univalenceComputation : ∀_{A ∶ Type u} ∀_{B ∶ Type u} ∀_e∶Equivalence[A, B] equalityToEquivalence[equivalenceToEquality[e]] == e -->
 
 ## The Universe Is Not a Set
 
 A type is a set when any two paths between the same elements are equal, [IsSet](). Under the prelude's rules every type is one. Here the universe is not:
 
 ```wl
-TypeTheoryType["universeNotSet"]
+$TypeTheoryEnvironment["universeNotSet"]
 ```
 
-<!-- => ¬IsSet[Type] -->
+<!-- => theorem universeNotSet : ¬IsSet[Type] -->
 
 The proof is the HoTT book's. If any two paths between types were equal, the path that negation gives through univalence would be reflexivity, so carrying `true` along it would give `true`. By `"univalenceComputation"` it gives what negation does, `false`, and a path from `false` to `true` carries the element of [True]() to an element of [False]().
 
@@ -149,10 +149,10 @@ WeakHeadNormalForm[TypeTheoryTerm["circleInduction"[Booleans &, True, "transport
 On the loop, induction gives its path only up to a path, by the axiom `"circleInductionLoop"`. Its two sides are paths between `"circleInduction"[P, b, l, "circleBase"]` and `b`, so the statement type-checks only because the rewrite rule computes:
 
 ```wl
-TypeTheoryType["circleInductionLoop"]
+$TypeTheoryEnvironment["circleInductionLoop"]
 ```
 
-<!-- => ∀_P∶𝕊¹ → Type u ∀_b∶P[circleBase] ∀_l∶Transport[P, circleLoop, b] == b dependentCongruence[(x∶𝕊¹) ↦ circleInduction[P, b, l, x], circleLoop] == l -->
+<!-- => axiom circleInductionLoop : ∀_P∶𝕊¹ → Type u ∀_b∶P[circleBase] ∀_l∶Transport[P, circleLoop, b] == b (dependentCongruence[(x∶𝕊¹) ↦ circleInduction[P, b, l, x], circleLoop] ∶ Transport[P, circleLoop, ((x∶𝕊¹) ↦ circleInduction[P, b, l, x])[circleBase]] == ((x∶𝕊¹) ↦ circleInduction[P, b, l, x])[circleBase]) == l -->
 
 ## Rules of Your Own
 

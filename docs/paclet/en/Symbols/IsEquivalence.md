@@ -50,13 +50,13 @@ TypeTheoryType[Typed[EquivalenceProof[
 
 ---
 
-Univalence: taking a path between types to an equivalence is itself an equivalence:
+The univalence axiom in the HoTT environment states that the map from paths between types to equivalences is itself an equivalence.
 
 ```wl
-TypeTheoryType["univalence", "HomotopyTypeTheory"]
+TypeTheoryEnvironment["HomotopyTypeTheory"]["univalence"]
 ```
 
-<!-- => ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p ∶ A == B) ↦ equalityToEquivalence[p]] -->
+<!-- => axiom univalence : ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
 
 ## Scope
 

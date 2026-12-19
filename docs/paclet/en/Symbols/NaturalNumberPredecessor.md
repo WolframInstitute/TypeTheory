@@ -150,10 +150,10 @@ TypeTheoryProof[ForAll[{m, n}, m - (n + 1) == NaturalNumberPredecessor[m - n]], 
 The predecessor is never larger, a theorem of the prelude:
 
 ```wl
-TypeTheoryType["predecessorLessEqual"]
+$TypeTheoryEnvironment["predecessorLessEqual"]
 ```
 
-<!-- => ∀_n∶ℕ n - 1 <= n -->
+<!-- => theorem predecessorLessEqual : ∀_n∶ℕ n - 1 ≤ n -->
 
 ## Possible Issues
 

@@ -548,10 +548,10 @@ SetTypeTheoryEnvironment[{TypeTheoryDefinition[IntegerSquare, Typed[x, Integers]
 The definition is a constant of the default:
 
 ```wl
-TypeTheoryType[IntegerSquare]
+$TypeTheoryEnvironment[IntegerSquare]
 ```
 
-<!-- => ℤ → ℤ -->
+<!-- => definition IntegerSquare : ℤ → ℤ := (x∶ℤ) ↦ x x -->
 
 Make the prelude the default again:
 

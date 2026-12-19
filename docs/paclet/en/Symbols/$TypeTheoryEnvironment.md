@@ -67,13 +67,13 @@ Block[{$TypeTheoryEnvironment = TypeTheoryEnvironment[{TypeTheoryDefinition[Doub
 
 ---
 
-Homotopy type theory as the default, where univalence is an axiom:
+Use homotopy type theory as the default. <code>[TypeTheoryEnvironment]()[{}]</code> extends the default by no declarations, so looking up `"univalence"` shows the axiom in that environment.
 
 ```wl
-Block[{$TypeTheoryEnvironment = "HomotopyTypeTheory"}, TypeTheoryType["univalence"]]
+Block[{$TypeTheoryEnvironment = "HomotopyTypeTheory"}, TypeTheoryEnvironment[{}]["univalence"]]
 ```
 
-<!-- => ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p ∶ A == B) ↦ equalityToEquivalence[p]] -->
+<!-- => axiom univalence : ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
 
 ---
 
@@ -167,10 +167,10 @@ TypeTheoryType[TypeTheoryTerm[Typed[x, Integers] |-> -x, "Integers"]]
 
 ---
 
-A name of a library environment stands for that environment; any other value that is no environment leaves the prelude, where the excluded middle is a theorem:
+The library has no environment named `"Classical"`. The default falls back to the prelude, where excluded middle is a theorem.
 
 ```wl
-Block[{$TypeTheoryEnvironment = "Classical"}, TypeTheoryType["excludedMiddle"]]
+Block[{$TypeTheoryEnvironment = "Classical"}, TypeTheoryEnvironment[{}]["excludedMiddle"]]
 ```
 
-<!-- => ∀_p∶Prop (p ∨ ¬p) -->
+<!-- => theorem excludedMiddle : ∀_p∶Prop (p ∨ ¬p) -->

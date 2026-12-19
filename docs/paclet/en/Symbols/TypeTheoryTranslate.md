@@ -84,10 +84,10 @@ SetTypeTheoryEnvironment[TypeTheoryTranslate["Constructive", TypeTheoryRules["Ma
 The laws of arithmetic hold there, proved as in the prelude:
 
 ```wl
-TypeTheoryType["additionCommutativity"]
+$TypeTheoryEnvironment["additionCommutativity"]
 ```
 
-<!-- => ∀_m∶ℕ ∀_n∶ℕ m + n == n + m -->
+<!-- => theorem additionCommutativity : ∀_m∶ℕ ∀_n∶ℕ m + n == n + m -->
 
 An equation is a type there:
 
