@@ -7,7 +7,7 @@ commits and releases that build one feature are one line.
 
 ## 2026-W51 (December 14 to 20), in progress
 
-Versions 0.93.0, 0.94.0, 0.94.1 and 0.95.0.
+Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0 and 0.95.1.
 
 ### Added
 
@@ -38,7 +38,7 @@ Versions 0.93.0, 0.94.0, 0.94.1 and 0.95.0.
 
 ### Documentation
 
-- **13. Foundations covers extensional type theory.** A worked example shows why the prelude rejects a term that relies on equality reflection and how explicit transport makes it check. The tutorial also describes the limits of support for observational equality, two-level type theory, strict predicative propositions and subsystems of the lambda cube.
+- **13. Foundations covers extensional type theory (0.95.1).** A worked example shows why the prelude rejects a term that relies on equality reflection and how explicit transport makes it check. The tutorial also describes the limits of support for observational equality, two-level type theory, strict predicative propositions and subsystems of the lambda cube.
 - **13. Foundations replaces Rules and Computation (0.95.0).** The tutorial adds the two kinds of equality, predicative and impredicative universes, function and propositional extensionality, and univalence as an axiom and as a theorem that computes through Glue types, with how each environment has each one and how the Cartesian cubical type theory differs.
 - **Four tutorials on what the rules of type theory express (0.94.0).** *23. Infinite Objects and Programs That May Not Stop* proves equality of streams and stability of a bounded search; *24. A Compiler and Its Proof* compiles arithmetic expressions with local definitions to a stack machine and proves the compiler correct by structural induction; *25. Logics Inside Type Theory* embeds propositional modal logic, its Kripke models and the Hilbert system K, and proves the system sound; *26. Rules of Inference* derives the classical and intuitionistic rules, modus ponens to the quantifier rules, as theorems. *13. Rules and Computation* gains the section What the Rules Leave Out.
 
