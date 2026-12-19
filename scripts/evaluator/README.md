@@ -1,6 +1,6 @@
-# A checked pass of the v2 evaluator
+# Argument evaluation and sequence splicing in the v2 evaluator
 
-What is the arity of `pick[Sequence[a,b]]` when its downvalues see it? That depends on the attributes of the head. This example connects one step of argument preparation to the existing translation of pattern rules.
+What is the arity of `pick[Sequence[a,b]]` when its downvalues see it? That depends on the attributes of the head. This example connects two steps of argument preparation to the existing translation of pattern rules.
 
 From the TypeTheory repository root, with Wolfram/Kernel available for reading downvalues, run
 
@@ -8,14 +8,27 @@ From the TypeTheory repository root, with Wolfram/Kernel available for reading d
 wolframscript -f scripts/evaluator/check_v2.wls /path/to/kernel/library/SystemLibrary/Core/Evaluator.wl
 ```
 
-The check requires the file from kernel commit `6cfe7982e04cee2c6569aac2dc000958a2e92cc3`. It verifies the complete file digest before reading the two helper definitions on lines 143 and 349–358. It runs those definitions in the host Wolfram kernel with two representative attribute masks. It never loads the entire evaluator.
+For short jobs, append one group number to that command. Group `0` runs the rule proofs and the single-pass splice checks. Groups `1` through `4` each cover eight consecutive attribute masks, starting at zero. Each group loads the model and checks the axiom closures.
+
+The check requires the file from kernel commit `6cfe7982e04cee2c6569aac2dc000958a2e92cc3`. It verifies the complete file digest before reading the selected definitions. The host kernel interprets the pure bodies of the two typed bit helpers with the native unchecked wrapper removed. Five distinct bits stand for the stage-0 masks. The script runs the source's held-list helpers, argument evaluation and splicing definitions. It never loads the entire evaluator.
 
 ## Run just the model
 
 ```wl
 PacletDirectoryLoad[Directory[]]
 Needs["WolframInstitute`TypeTheory`"]
-env = Get["scripts/evaluator/SequenceSplicing.wl"];
+env = Get["scripts/evaluator/ArgumentEvaluation.wl"];
+First[NormalForm[TypeTheoryTerm[
+    "prepareArguments"[Typed[x, Expressions] |-> x,
+        "false", "true", "false", "false", "false",
+        {Construct["evaluateHead", 1, 2]}], env]]]
+```
+
+The first parameter represents the evaluator used for nested calls. Here it returns its input. The next five arguments represent `HoldAllComplete`, `HoldAll`, `HoldFirst`, `HoldRest` and `SequenceHold` in that order. The result is a list of the two quoted integers. Despite `HoldAll`, a directly written `Evaluate[1,2]` becomes a sequence and the splicing pass inserts its two elements. With `SequenceHold` the result contains the sequence expression as a single argument. With `HoldAllComplete` it contains the original `Evaluate` expression.
+
+To start at the splice step instead, use the same environment or load just `SequenceSplicing.wl`.
+
+```wl
 First[NormalForm[TypeTheoryTerm[
     "spliceSequences"["false", "false",
         {1, Construct["sequenceHead", 2, 3], Construct["sequenceHead"], 4}], env]]]
@@ -25,9 +38,17 @@ The result is a list of four quoted integers in order. Change the first flag to 
 
 ## What is proved
 
+`ArgumentEvaluation.wl` separates the first position from the rest. The model tests for a direct `Evaluate` or `Unevaluated` before applying an ordinary hold. A complete hold bypasses the entire map. The five theorems about this phase quantify over an arbitrary pure nested evaluator.
+
+- `completeHoldPreservesPreparation` covers both passes, every input list and every setting of the other flags.
+- `evaluateOverridesOrdinaryHold` handles a single argument under either value of the positional hold.
+- `writtenUnevaluatedIsMarked` preserves an arbitrary sequence of parts under the internal marker.
+- `emptyEvaluateDisappears` shows how an empty application vanishes after splicing.
+- `evaluatePairSplicesOnce` shows that under `HoldAll` with splicing enabled, two arguments give exactly the two nested results.
+
 The model reuses the prelude's `Expressions`, `Head`, `Arguments`, equality, list operations and ordered match combinators. `argumentChoice` models the two rules of the source's `Replace`. Its first alternative can succeed with an empty list. `MatchFirst` then selects that empty list and skips the singleton fallback. A map followed by concatenation models the implementation.
 
-The kernel checks five theorems in the environment. `argumentChoiceCorrect` covers both guard values. Two preservation theorems cover the two hold flags independently. `spliceDirectSequence` describes a direct sequence of arbitrary length followed by any tail. `spliceSequencesCorrect` proves by induction that, for every input and suffix, appending the suffix to the output agrees with a separate list recursion starting from that suffix. The recursion copies the parts of a direct sequence without rescanning them.
+The kernel checks five more theorems about splicing. `argumentChoiceCorrect` covers both guard values. Two preservation theorems cover the two hold flags independently. `spliceDirectSequence` describes a direct sequence of arbitrary length followed by any tail. `spliceSequencesCorrect` proves by induction that, for every input and suffix, appending the suffix to the output agrees with a separate list recursion starting from that suffix. The recursion copies the parts of a direct sequence without rescanning them.
 
 The script also translates real downvalues with `TypeTheoryFormalize[pick, "Meaning" -> "Rules"]` and rechecks three proofs. For arbitrary expression arguments, `pick[x_] := x` and `pick[x_, y_] := y` give the following one-step results.
 
@@ -41,6 +62,8 @@ The model declarations and the three proofs have empty axiom closures. In partic
 
 ## Relation to the source
 
-The call at line 10285 takes the output of `evaluatorEvalArgs` and feeds this pass into `evaluatorSpliceArgs`. The inputs here are already at that boundary. The downvalue examples isolate the effect of this pass when intervening steps leave the arguments alone.
+In the pinned source the call at line 10285 nests `evaluatorEvalArgs` inside `evaluatorSpliceSequences` before `evaluatorSpliceArgs`. The downvalue examples isolate the effect of splicing when intervening steps leave the arguments alone.
 
-The translation of the helper is manual. A separate differential test compares 13 held inputs under four combinations of the two flags, covering nested and empty sequences, a symbol with the same spelling in another context, compound heads and a side effect. Agreement on those inputs is evidence for the translation. The universal proofs concern the formal model. Argument evaluation, subsequent `Splice` and `Flat` processing, rule scheduling, repeated evaluation and termination remain outside these proofs.
+The translation is manual. The universal proofs concern the formal model. A separate differential test compares 13 held inputs under four combinations of the two splice flags, including nested and empty sequences, a symbol with the same spelling in another context, a compound head and a side effect. For the two-pass check, a wrapper around a quoted input represents the result of a nested evaluation. The test compares seven lists at both boundaries under all 32 combinations of the five flags. An explicit counter checks that the host never ran the quoted increments.
+
+This establishes properties of argument preparation for a supplied pure function. It leaves out the implementation of recursive evaluation, effects and ordering of nested calls, depth limits, subsequent marker handling, `Splice` and `Flat`, rule scheduling, repeated evaluation and termination.
