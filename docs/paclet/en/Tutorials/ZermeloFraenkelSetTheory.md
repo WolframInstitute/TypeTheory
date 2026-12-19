@@ -5,7 +5,7 @@ Title: 18. Zermelo-Fraenkel Set Theory
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/ZermeloFraenkelSetTheory
-Keywords: [set theory, ZFC, Zermelo-Fraenkel, axiom of choice, Aczel, model, W-type, quotient, extensionality, regularity, replacement, classes, membership, Metamath, set.mm]
+Keywords: [set theory, ZF, ZFC, Zermelo-Fraenkel, Grothendieck universe, Tarski-Grothendieck, axiom of choice, Aczel, model, W-type, quotient, extensionality, regularity, replacement, classes, membership, Metamath, set.mm]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [ThePrelude, TheIntegers, Paradoxes]
 ---
@@ -20,7 +20,7 @@ Type theory and set theory are two foundations of mathematics, and each can mode
 SetTypeTheoryEnvironment["ZFC"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 343 constants -->
+<!-- => TypeTheoryEnvironment summary box: 392 constants -->
 
 Its axioms are the prelude's:
 
@@ -139,7 +139,7 @@ SetTypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 344 constants -->
+<!-- => TypeTheoryEnvironment summary box: 393 constants -->
 
 ```wl
 $TypeTheoryEnvironment["pairSingleton"]
@@ -188,11 +188,90 @@ $TypeTheoryEnvironment["choiceAxiom"]
 ```wl
 AssociationMap[
 	Function[name, Sort[Keys[TypeTheoryAxiomClosure[TypeTheoryTerm[name]]]]],
-	{"extensionality", "elementOfPair", "elementOfUnion", "elementOfPower", "regularity", "replacement", "infinity", "choiceAxiom"}
+	{"extensionality", "elementOfPair", "elementOfUnion", "elementOfPower", "elementOfSeparation", "emptySetEmpty", "regularity", "replacement", "infinity", "choiceAxiom"}
 ]
 ```
 
 <!-- => <|"extensionality" -> {"propositionalExtensionality", "quotientSoundness"}, "elementOfPair" -> {"choice", "propositionalExtensionality", "quotientSoundness"}, ...|>: every other one the three -->
+
+## ZF and the Role of Choice
+
+To interpret ZF, take the ZF axioms alone as the assumptions of a set-theoretic argument. The same model satisfies them. Omitting `"choiceAxiom"` from the argument leaves a separate question about how the model itself was built.
+
+The calculation above distinguishes these two uses of choice. The proof of extensionality uses just quotient soundness and propositional extensionality. The proof of replacement also uses the prelude’s `"choice"` to select representatives when forming a range. This tells us about this implementation of replacement. It does not show that replacement implies the axiom of choice in ZF.
+
+The model still validates choice. A model of ZF in which choice fails would show that ZF alone cannot prove choice.
+
+## A Grothendieck Universe
+
+To collect all the sets of this model into a single set we move up one level. The indices of a pre-set belong to <code>[TypeUniverse]()[1]</code>, while `"Set"` itself belongs to <code>[TypeUniverse]()[2]</code>. A second copy of the tree and quotient construction takes its indices from <code>[TypeUniverse]()[2]</code>. The resulting `"LargeSet"` belongs to <code>[TypeUniverse]()[3]</code>. Membership at this level is `"largeElement"[a, b]`.
+
+The levels are fixed. Lifting a tree requires a new index type for its branches. For a small index type $A$, the functions from <code>[TypeUniverse]()[1]</code> to $A$ form a type at the next level. Evaluation at [Booleans]() reaches every $i \in A$ by way of the constant function with value $i$. Repeated branches make no difference to a set.
+
+Lifting the trees in this way respects their equivalence, so it gives a function on sets. It identifies no two distinct sets and preserves and reflects membership.
+
+```wl
+$TypeTheoryEnvironment["liftSetInjective"]
+```
+
+<!-- => theorem liftSetInjective : ∀_a∶Set ∀_b∶Set liftSet[a] == liftSet[b] ⇒ a == b -->
+
+```wl
+$TypeTheoryEnvironment["liftSetMembership"]
+```
+
+<!-- => theorem liftSetMembership : ∀_a∶Set ∀_b∶Set a ∈ b ⇔ largeElement[liftSet[a], liftSet[b]] -->
+
+The range of the lift is a single large set $U$. Its definition uses choice to pick representatives.
+
+```wl
+$TypeTheoryEnvironment["grothendieckUniverse"]
+```
+
+<!-- => definition grothendieckUniverse : LargeSet := largeSetRange[PreSet, liftPreSet] -->
+
+```wl
+$TypeTheoryEnvironment["grothendieckUniverseImage"]
+```
+
+<!-- => theorem grothendieckUniverseImage : ∀_c∶LargeSet largeElement[c, grothendieckUniverse] ⇔ ∃_a∶Set c == liftSet[a] -->
+
+The set $U$ is transitive. If $a \in U$ and $b \in a$, then $b \in U$.
+
+```wl
+$TypeTheoryEnvironment["grothendieckUniverseTransitive"]
+```
+
+<!-- => theorem grothendieckUniverseTransitive : ∀_a∶LargeSet ∀_b∶LargeSet largeElement[a, grothendieckUniverse] ⇒ largeElement[b, a] ⇒ largeElement[b, grothendieckUniverse] -->
+
+Each member of $U$ has a small type of indices. Two indices suffice for a pair, and a dependent pair of indices enumerates a union. Predicates on the indices enumerate the power set. In particular, the theorem quantifies over **all** subsets in the larger model.
+
+```wl
+$TypeTheoryEnvironment["grothendieckUniversePower"]
+```
+
+<!-- => theorem grothendieckUniversePower : ∀_a∶LargeSet largeElement[a, grothendieckUniverse] ⇒ ∃_y∶LargeSet largeElement[y, grothendieckUniverse] ∧ ∀_c∶LargeSet largeElement[c, y] ⇔ ∀_z∶LargeSet largeElement[z, c] ⇒ largeElement[z, a] -->
+
+Replacement takes a relation with exactly one value in $U$ at each member of $a \in U$. Its image belongs to $U$ as well. Together with union this gives closure under indexed unions.
+
+```wl
+$TypeTheoryEnvironment["grothendieckUniverseReplacement"]
+```
+
+<!-- => theorem grothendieckUniverseReplacement : ∀_a∶LargeSet ∀_ψ∶LargeSet→LargeSet→Prop largeElement[a, grothendieckUniverse] ⇒ (∀_b∶LargeSet largeElement[b, a] ⇒ ∃_z∶LargeSet largeElement[z, grothendieckUniverse] ∧ ∀_c∶LargeSet (ψ[c, b] ⇔ c == z)) ⇒ ∃_y∶LargeSet largeElement[y, grothendieckUniverse] ∧ ∀_c∶LargeSet (largeElement[c, y] ⇔ ∃_b∶LargeSet largeElement[b, a] ∧ ψ[c, b]) -->
+
+Collect the distinct lists of axioms used in the five closure proofs. They all give the same list.
+
+```wl
+Union[Map[
+	Function[name, Sort[Keys[TypeTheoryAxiomClosure[TypeTheoryTerm[name]]]]],
+	{"grothendieckUniverseTransitive", "grothendieckUniversePair", "grothendieckUniverseUnion", "grothendieckUniversePower", "grothendieckUniverseReplacement"}
+]]
+```
+
+<!-- => {{"choice", "propositionalExtensionality", "quotientSoundness"}} -->
+
+Tarski–Grothendieck set theory asks for a universe containing each given set. This construction places every small set in one universe in the larger model. It leaves open the corresponding assertion for an arbitrary large set within that model.
 
 ## Classes
 

@@ -20,6 +20,9 @@ The rules and environments, in brief:
 | `"MartinLofTypeTheory"` | none: every universe predicative | two paths may differ | an axiom | <code>[TypeTheoryEnvironment]()["HomotopyTypeTheory"]</code>, with rewrite rules |
 | `"CubicalTypeTheory"`, `"Cubical" -> "DeMorgan"` | none | paths are functions of an interval | a theorem that computes | <code>[TypeTheoryEnvironment]()["Cubical"]</code> |
 | extensional type theory (worked translation) | Prop in the target prelude | equality reflection in the source, explicit transport in the target | incompatible with reflection for the same equality | the example uses the prelude |
+| ZF ([library model](tutorial/ZermeloFraenkelSetTheory)) | Prop for formulas | Sets with the same members are equal | Outside the set language | The ZF axioms hold in the model built by <code>[TypeTheoryEnvironment]()["ZFC"]</code> |
+| ZFC ([library model](tutorial/ZermeloFraenkelSetTheory)) | Prop for formulas | The same extensional equality | Outside the set language | The model also validates the axiom of choice |
+| Tarski–Grothendieck ([one universe](tutorial/ZermeloFraenkelSetTheory)) | Prop for formulas | The lift preserves and reflects equality | Outside the set language | The ZFC library constructs one Grothendieck universe across two levels. A universe for every ambient set remains open here |
 
 ## Rules and Declarations
 
@@ -280,7 +283,7 @@ TypeTheoryAxiomClosure[TypeTheoryTerm["excludedMiddle"]]
 
 Under univalence, excluded middle for every type, $\forall A.\, A + \neg A$, a sum that picks one side, is refuted: a choice of an element of every inhabited type would have to be respected by every path between types, and negation gives the Booleans a path to themselves that moves both of their elements. Excluded middle for propositions alone is consistent with univalence.
 
-Function extensionality gives a proof of equality. What would change if the kernel could use that proof directly when comparing types?
+Function extensionality gives a proof of equality. Equality reflection lets the kernel use that proof when comparing types, as in the extensional theory in the next section.
 
 ## Extensional Type Theory
 
@@ -633,7 +636,7 @@ TypeTheoryTranslate[TypeTheoryEnvironment["HomotopyTypeTheory"], TypeTheoryRules
 
 ## What the Rules Leave Out
 
-There are two ways a proof engine can cover a logical or type-theoretic framework. It covers a framework natively when the kernel's own judgments enforce its rules and perform its computation directly, as this kernel does for inductive types, quotients, cubical paths and quantities. It covers a framework by encoding when the framework is built as a theory inside an environment, either by declaring axioms (as <code>[TypeTheoryEnvironment]()["ZFC"]</code> does in [Zermelo-Fraenkel Set Theory](tutorial/ZermeloFraenkelSetTheory)) or by defining inductive types for the object language's formulas and derivations.
+There are two ways a proof engine can cover a logical or type-theoretic framework. It covers a framework natively when the kernel's own judgments enforce its rules and perform its computation directly, as this kernel does for inductive types, quotients, cubical paths and quantities. An encoding builds the framework inside an environment. It can declare axioms, construct a model or define inductive types for formulas and derivations. In [Zermelo-Fraenkel Set Theory](tutorial/ZermeloFraenkelSetTheory) the axioms of ZFC are theorems about a model constructed in the prelude.
 
 One limit applies to every choice of rules. The calculus of inductive constructions with its universe hierarchy has a fixed proof-theoretic strength, so its own consistency and principles beyond that strength cannot be proved inside it without extra axioms. Whenever a theorem relies on such an axiom, [TypeTheoryAxiomClosure]() lists it explicitly.
 

@@ -90,3 +90,89 @@ VerificationTest[
 	{True, True},
 	TestID -> "Forged-proofs-about-sets-are-rejected"
 ]
+
+(* Both the branching types and the quotient are at fixed successive levels. In particular
+   the small quotient can index a large set, but cannot index an ordinary set. *)
+VerificationTest[
+	{
+		MatchQ[TypeTheoryCheck[TypeTheoryTerm["Set", zfc], TypeTheoryTerm[TypeUniverse[2], zfc]], _Success],
+		MatchQ[TypeTheoryCheck[TypeTheoryTerm["LargeSet", zfc], TypeTheoryTerm[TypeUniverse[3], zfc]], _Success],
+		FailureQ[TypeTheoryEnvironment[zfc, {TypeTheoryDefinition[
+			"forgedSmallUniverse", Typed["setRange"["Set", Function[{Typed[x, "Set"]}, x]], "Set"]
+		]}]]
+	},
+	{True, True, True},
+	TestID -> "Set-and-LargeSet-live-at-different-fixed-levels"
+]
+
+VerificationTest[
+	{
+		MatchQ[TypeTheoryCheck[TypeTheoryTerm["liftSetInjective", zfc], TypeTheoryTerm[
+			ForAll[{Typed[a, "Set"], Typed[b, "Set"]}, Implies["liftSet"[a] == "liftSet"[b], a == b]], zfc
+		]], _Success],
+		MatchQ[TypeTheoryCheck[TypeTheoryTerm["liftSetMembership", zfc], TypeTheoryTerm[
+			ForAll[{Typed[a, "Set"], Typed[b, "Set"]}, Equivalent[Element[a, b], "largeElement"["liftSet"[a], "liftSet"[b]]]], zfc
+		]], _Success],
+		MatchQ[TypeTheoryCheck[TypeTheoryTerm["grothendieckUniverseImage", zfc], TypeTheoryTerm[
+			ForAll[{Typed[c, "LargeSet"]}, Equivalent["largeElement"[c, "grothendieckUniverse"], Exists[{Typed[a, "Set"]}, c == "liftSet"[a]]]], zfc
+		]], _Success]
+	},
+	{True, True, True},
+	TestID -> "The-universe-is-the-image-of-a-faithful-membership-embedding"
+]
+
+(* The power set must include every large subset. Replacement requires a unique value in
+   the universe on the given domain and imposes no condition elsewhere. *)
+VerificationTest[
+	{
+		MatchQ[TypeTheoryCheck[TypeTheoryTerm["grothendieckUniversePower", zfc], TypeTheoryTerm[
+			ForAll[{Typed[a, "LargeSet"]}, Implies[
+				"largeElement"[a, "grothendieckUniverse"],
+				Exists[{Typed[y, "LargeSet"]}, And["largeElement"[y, "grothendieckUniverse"], ForAll[{Typed[c, "LargeSet"]}, Equivalent[
+					"largeElement"[c, y], ForAll[{Typed[z, "LargeSet"]}, Implies["largeElement"[z, c], "largeElement"[z, a]]]
+				]]]]
+			]], zfc
+		]], _Success],
+		MatchQ[TypeTheoryCheck[TypeTheoryTerm["grothendieckUniverseReplacement", zfc], TypeTheoryTerm[
+			ForAll[{Typed[a, "LargeSet"], Typed[\[Psi], TypeSpecifier[{"LargeSet", "LargeSet"} -> TypeUniverse[0]]]}, Implies[
+				"largeElement"[a, "grothendieckUniverse"],
+				Implies[
+					ForAll[{Typed[b, "LargeSet"]}, Implies["largeElement"[b, a], Exists[{Typed[z, "LargeSet"]}, And[
+						"largeElement"[z, "grothendieckUniverse"], ForAll[{Typed[c, "LargeSet"]}, Equivalent[\[Psi][c, b], c == z]]
+					]]]],
+					Exists[{Typed[y, "LargeSet"]}, And["largeElement"[y, "grothendieckUniverse"], ForAll[{Typed[c, "LargeSet"]}, Equivalent[
+						"largeElement"[c, y], Exists[{Typed[b, "LargeSet"]}, And["largeElement"[b, a], \[Psi][c, b]]]
+					]]]]
+				]
+			]], zfc
+		]], _Success]
+	},
+	{True, True},
+	TestID -> "Power-and-replacement-quantify-over-the-ambient-model"
+]
+
+VerificationTest[
+	Sort[Keys[TypeTheoryAxiomClosure[TypeTheoryTerm["grothendieckUniverse", zfc]]]],
+	{"choice"},
+	TestID -> "Building-the-universe-chooses-representatives"
+]
+
+VerificationTest[
+	AllTrue[
+		{"grothendieckUniverseImage", "grothendieckUniverseTransitive", "grothendieckUniversePair",
+			"grothendieckUniverseUnion", "grothendieckUniversePower", "grothendieckUniverseReplacement"},
+		Function[name, Sort[Keys[TypeTheoryAxiomClosure[TypeTheoryTerm @@ {name, zfc}]]] === {"choice", "propositionalExtensionality", "quotientSoundness"}]
+	],
+	True,
+	TestID -> "The-universe-and-all-its-closure-theorems-use-only-the-prelude"
+]
+
+VerificationTest[
+	FailureQ[TypeTheoryEnvironment[zfc, {TypeTheoryTheorem[
+		"forgedUniversalSet",
+		ForAll[{Typed[c, "LargeSet"]}, "largeElement"[c, "grothendieckUniverse"]],
+		Function[{Typed[c, "LargeSet"]}, "grothendieckUniverseImage"[c][[2]]]
+	]}]],
+	True,
+	TestID -> "The-image-equivalence-does-not-give-every-large-set-a-small-preimage"
+]

@@ -38,6 +38,10 @@ Classes are predicates on sets:
 "classElementFunction" and "setClassEqualFunction" are equalities of functions, (B, z) |-> "classElement"["setClass"[z], B]
 equal to (B, z) |-> B[z] and (x, y) |-> "setClass"[x] == "setClass"[y] equal to (x, y) |-> x == y: one substitution with
 either carries a statement about classes of sets to one about Element and == of sets.
+
+A second copy of the construction has "LargeSet" in TypeUniverse[3] and indices in TypeUniverse[2]. The embedding
+"liftSet" identifies the original sets with the elements of "grothendieckUniverse", a transitive large set closed
+under pairs, unions, power sets and replacement. This constructs one universe across two fixed levels.
 *)
 
 
@@ -53,6 +57,10 @@ either carries a statement about classes of sets to one about Element and == of 
 
 PackageScoped[zfcEnvironment]
 PackageScoped[$zfcDeclarations]
+PackageScoped[$aczelDeclarations]
+PackageScoped[$setConstructions]
+PackageScoped[largeAczelDeclarations]
+PackageScoped[$universeDeclarations]
 
 
 (* ::Section:: *)
@@ -61,6 +69,10 @@ PackageScoped[$zfcDeclarations]
 
 zfcEnvironment::usage = "zfcEnvironment[] gives the prelude with the sets of Aczel's model of ZFC, built and checked the first time it is asked for."
 $zfcDeclarations::usage = "$zfcDeclarations is the list of the declarations of Aczel's model of ZFC, in order: definitions and theorems, no axioms."
+$aczelDeclarations::usage = "$aczelDeclarations holds the declarations for trees, sets, membership and ranges."
+$setConstructions::usage = "$setConstructions holds the constructions on sets and the proofs of the ZFC axioms."
+largeAczelDeclarations::usage = "largeAczelDeclarations[] gives the same tree and quotient construction with indices one universe higher."
+$universeDeclarations::usage = "$universeDeclarations holds the image of small trees in the larger model and its closure theorems."
 
 
 (* ::Section:: *)
@@ -73,7 +85,7 @@ zfcEnvironment[] := zfcEnvironment[] = withoutStoreTracking[
 	libraryEnvironment["ZFC", preludeEnvironment[], TypeTheoryEnvironment[preludeEnvironment[], $zfcDeclarations]]
 ]
 
-$zfcDeclarations = {
+$aczelDeclarations = {
 	(* pre-sets: a small type of indices and a function to pre-sets, their indices, elements, equivalence *)
 	TypeTheoryInductiveType[
 		"PreSet",
@@ -542,8 +554,10 @@ $zfcDeclarations = {
 				"elementOfSetOfPreSet"["setRepresentative"[a], c]
 			]
 		]
-	],
+	]
+}
 
+$setConstructions = {
 	(* the empty set, pairs, unions *)
 	TypeTheoryDefinition[
 		"emptySet",
@@ -1257,3 +1271,548 @@ $zfcDeclarations = {
 		]
 	]
 }
+
+(* The two sets of declarations share the universe-polymorphic elimination rule for Exists. Rename only
+   the constants introduced by the remaining declarations, including the constructor and Element. Shift
+   both fixed levels in one pass on the held declarations. Prop stays at level zero. *)
+largeAczelDeclarations[] := With[
+	{declarations = DeleteCases[$aczelDeclarations, TypeTheoryDefinition["existsElimination", _]]},
+	declarations /. Join[
+		{
+			TypeUniverse[1] -> TypeUniverse[2], TypeUniverse[2] -> TypeUniverse[3],
+			"PreSet" -> "LargePreSet", "preSet" -> "largePreSet", "Set" -> "LargeSet", Element -> "largeElement"
+		},
+		Cases[declarations, (TypeTheoryDefinition | TypeTheoryTheorem)[name : Except["Set", _String], __] :> (name -> ("large" <> Capitalize[name]))]
+	]
+]
+
+$universeDeclarations = {
+	(* Lift a small tree recursively. For a small index type A the functions TypeUniverse[1] -> A live
+	   at the next level. Evaluation at Booleans is onto, with the constant functions as a section. *)
+	TypeTheoryDefinition[
+		"liftPreSet",
+		Typed[
+			Function[{Typed[x, "PreSet"]},
+				InductiveRecursor["PreSet"][
+					Function[{Typed[t, "PreSet"]}, "LargeSet"],
+					Function[
+						{Typed[\[Alpha], TypeUniverse[1]], Typed[f, TypeSpecifier[{\[Alpha]} -> "PreSet"]], Typed[r, TypeSpecifier[{\[Alpha]} -> "LargeSet"]]},
+						"largeSetRange"[TypeSpecifier[{TypeUniverse[1]} -> \[Alpha]], Function[{Typed[g, TypeSpecifier[{TypeUniverse[1]} -> \[Alpha]]]}, r[g[Booleans]]]]
+					],
+					x
+				]
+			],
+			TypeSpecifier[{"PreSet"} -> "LargeSet"]
+		]
+	],
+	TypeTheoryTheorem[
+		"elementOfLiftPreSet",
+		ForAll[{Typed[x, "PreSet"], Typed[c, "LargeSet"]}, Equivalent[
+			"largeElement"[c, "liftPreSet"[x]],
+			Exists[{Typed[i, "preSetIndex"[x]]}, c == "liftPreSet"["preSetElement"[x][i]]]
+		]],
+		Function[{Typed[x, "PreSet"]},
+			InductiveRecursor["PreSet"][
+				Function[{Typed[t, "PreSet"]}, ForAll[{Typed[c, "LargeSet"]}, Equivalent[
+					"largeElement"[c, "liftPreSet"[t]],
+					Exists[{Typed[i, "preSetIndex"[t]]}, c == "liftPreSet"["preSetElement"[t][i]]]
+				]]],
+				Function[
+					{
+						Typed[\[Alpha], TypeUniverse[1]], Typed[f, TypeSpecifier[{\[Alpha]} -> "PreSet"]],
+						Typed[r, ForAll[{Typed[j, \[Alpha]], Typed[c, "LargeSet"]}, Equivalent[
+							"largeElement"[c, "liftPreSet"[f[j]]],
+							Exists[{Typed[i, "preSetIndex"[f[j]]]}, c == "liftPreSet"["preSetElement"[f[j]][i]]]
+						]]],
+						Typed[c, "LargeSet"]
+					},
+					With[
+						{range = "largeElementOfRange"[TypeSpecifier[{TypeUniverse[1]} -> \[Alpha]], Function[{Typed[g, TypeSpecifier[{TypeUniverse[1]} -> \[Alpha]]]}, "liftPreSet"[f[g[Booleans]]]], c]},
+						"equivalentIntroduction"[
+							Function[{Typed[m, "largeElement"[c, "liftPreSet"["preSet"[\[Alpha], f]]]]},
+								"existsElimination"[range[[1]][m], Function[{Typed[g, TypeSpecifier[{TypeUniverse[1]} -> \[Alpha]]], Typed[e, c == "liftPreSet"[f[g[Booleans]]]]},
+									Typed["existsIntroduction"[g[Booleans], e], Exists[{Typed[i, \[Alpha]]}, c == "liftPreSet"[f[i]]]]
+								]]
+							],
+							Function[{Typed[m, Exists[{Typed[i, \[Alpha]]}, c == "liftPreSet"[f[i]]]]},
+								"existsElimination"[m, Function[{Typed[i, \[Alpha]], Typed[e, c == "liftPreSet"[f[i]]]},
+									range[[2]][Typed[
+										"existsIntroduction"[Function[{Typed[t, TypeUniverse[1]]}, i], e],
+										Exists[{Typed[g, TypeSpecifier[{TypeUniverse[1]} -> \[Alpha]]]}, c == "liftPreSet"[f[g[Booleans]]]]
+									]]
+								]]
+							]
+						]
+					]
+				],
+				x
+			]
+		]
+	],
+	TypeTheoryDefinition["grothendieckUniverse", Typed["largeSetRange"["PreSet", "liftPreSet"], "LargeSet"]],
+	TypeTheoryTheorem[
+		"elementOfGrothendieckUniverse",
+		ForAll[{Typed[c, "LargeSet"]}, Equivalent["largeElement"[c, "grothendieckUniverse"], Exists[{Typed[x, "PreSet"]}, c == "liftPreSet"[x]]]],
+		"largeElementOfRange"["PreSet", "liftPreSet"]
+	],
+	TypeTheoryTheorem[
+		"grothendieckUniverseTransitive",
+		ForAll[{Typed[a, "LargeSet"], Typed[b, "LargeSet"]}, Implies[
+			"largeElement"[a, "grothendieckUniverse"], Implies["largeElement"[b, a], "largeElement"[b, "grothendieckUniverse"]]
+		]],
+		Function[{Typed[a, "LargeSet"], Typed[b, "LargeSet"], Typed[h, "largeElement"[a, "grothendieckUniverse"]], Typed[m, "largeElement"[b, a]]},
+			"existsElimination"["elementOfGrothendieckUniverse"[a][[1]][h], Function[{Typed[x, "PreSet"], Typed[e, a == "liftPreSet"[x]]},
+				"existsElimination"[
+					"elementOfLiftPreSet"[x, b][[1]][Construct["equalitySubstitution", "LargeSet", Function[{Typed[t, "LargeSet"]}, "largeElement"[b, t]], a, "liftPreSet"[x], e, m]],
+					Function[{Typed[i, "preSetIndex"[x]], Typed[k, b == "liftPreSet"["preSetElement"[x][i]]]},
+						"elementOfGrothendieckUniverse"[b][[2]][Typed[
+							"existsIntroduction"["preSetElement"[x][i], k],
+							Exists[{Typed[y, "PreSet"]}, b == "liftPreSet"[y]]
+						]]
+					]
+				]
+			]]
+		]
+	],
+	(* Pick a tree for each member. Its original index type gives a small enumeration of the
+	   member, even if its representative in the larger quotient has a large index type. *)
+	TypeTheoryDefinition[
+		"universeTree",
+		Function[{Typed[a, "LargeSet"], Typed[h, "largeElement"[a, "grothendieckUniverse"]]},
+			ChosenWitness["elementOfGrothendieckUniverse"[a][[1]][h]]
+		]
+	],
+	TypeTheoryTheorem[
+		"universeTreeProperty",
+		ForAll[{Typed[a, "LargeSet"], Typed[h, "largeElement"[a, "grothendieckUniverse"]]}, a == "liftPreSet"["universeTree"[a, h]]],
+		Function[{Typed[a, "LargeSet"], Typed[h, "largeElement"[a, "grothendieckUniverse"]]},
+			"chosenWitnessProperty"["elementOfGrothendieckUniverse"[a][[1]][h]]
+		]
+	],
+	TypeTheoryTheorem[
+		"universeElements",
+		ForAll[{Typed[a, "LargeSet"], Typed[h, "largeElement"[a, "grothendieckUniverse"]], Typed[c, "LargeSet"]}, Equivalent[
+			"largeElement"[c, a],
+			Exists[{Typed[i, "preSetIndex"["universeTree"[a, h]]]}, c == "liftPreSet"["preSetElement"["universeTree"[a, h]][i]]]
+		]],
+		Function[{Typed[a, "LargeSet"], Typed[h, "largeElement"[a, "grothendieckUniverse"]], Typed[c, "LargeSet"]},
+			With[{x = "universeTree"[a, h]},
+				Construct[
+					"equalitySubstitution", "LargeSet",
+					Function[{Typed[t, "LargeSet"]}, Equivalent["largeElement"[c, t], Exists[{Typed[i, "preSetIndex"[x]]}, c == "liftPreSet"["preSetElement"[x][i]]]]],
+					"liftPreSet"[x], a, "equalitySymmetry"["universeTreeProperty"[a, h]], "elementOfLiftPreSet"[x, c]
+				]
+			]
+		]
+	],
+	(* A predicate enumerated by a small family of trees defines a set in the universe. *)
+	TypeTheoryTheorem[
+		"universeComprehension",
+		ForAll[{Typed[P, TypeSpecifier[{"LargeSet"} -> TypeUniverse[0]]], Typed[\[Alpha], TypeUniverse[1]], Typed[f, TypeSpecifier[{\[Alpha]} -> "PreSet"]]}, Implies[
+			ForAll[{Typed[c, "LargeSet"]}, Equivalent[Exists[{Typed[i, \[Alpha]]}, c == "liftPreSet"[f[i]]], P[c]]],
+			Exists[{Typed[y, "LargeSet"]}, And["largeElement"[y, "grothendieckUniverse"], ForAll[{Typed[c, "LargeSet"]}, Equivalent["largeElement"[c, y], P[c]]]]]
+		]],
+		Function[
+			{
+				Typed[P, TypeSpecifier[{"LargeSet"} -> TypeUniverse[0]]], Typed[\[Alpha], TypeUniverse[1]], Typed[f, TypeSpecifier[{\[Alpha]} -> "PreSet"]],
+				Typed[enumeration, ForAll[{Typed[c, "LargeSet"]}, Equivalent[Exists[{Typed[i, \[Alpha]]}, c == "liftPreSet"[f[i]]], P[c]]]]
+			},
+			With[{x = "preSet"[\[Alpha], f]},
+				"existsIntroduction"[
+					"liftPreSet"[x],
+					"andIntroduction"[
+						"elementOfGrothendieckUniverse"["liftPreSet"[x]][[2]][Typed[
+							"existsIntroduction"[x, "equalityReflexivity"["liftPreSet"[x]]],
+							Exists[{Typed[t, "PreSet"]}, "liftPreSet"[x] == "liftPreSet"[t]]
+						]],
+						Function[{Typed[c, "LargeSet"]}, "equivalentTransitivity"["elementOfLiftPreSet"[x, c], enumeration[c]]]
+					]
+				]
+			]
+		]
+	],
+	TypeTheoryTheorem[
+		"grothendieckUniversePair",
+		ForAll[{Typed[a, "LargeSet"], Typed[b, "LargeSet"]}, Implies[
+			"largeElement"[a, "grothendieckUniverse"], Implies["largeElement"[b, "grothendieckUniverse"],
+				Exists[{Typed[y, "LargeSet"]}, And["largeElement"[y, "grothendieckUniverse"], ForAll[{Typed[c, "LargeSet"]}, Equivalent["largeElement"[c, y], Or[c == a, c == b]]]]]
+			]
+		]],
+		Function[{Typed[a, "LargeSet"], Typed[b, "LargeSet"], Typed[h, "largeElement"[a, "grothendieckUniverse"]], Typed[k, "largeElement"[b, "grothendieckUniverse"]]},
+			With[
+				{f = Function[{Typed[t, Booleans]}, InductiveRecursor[Booleans][Function[{Typed[r, Booleans]}, "PreSet"], "universeTree"[a, h], "universeTree"[b, k], t]]},
+				"universeComprehension"[Function[{Typed[c, "LargeSet"]}, Or[c == a, c == b]], Booleans, f,
+					Function[{Typed[c, "LargeSet"]},
+						"equivalentIntroduction"[
+							Function[{Typed[m, Exists[{Typed[t, Booleans]}, c == "liftPreSet"[f[t]]]]},
+								"existsElimination"[m, Function[{Typed[t, Booleans]},
+									InductiveRecursor[Booleans][
+										Function[{Typed[r, Booleans]}, Implies[c == "liftPreSet"[f[r]], Or[c == a, c == b]]],
+										Function[{Typed[e, c == "liftPreSet"[f["false"]]]}, "orIntroductionLeft"["equalityTransitivity"[e, "equalitySymmetry"["universeTreeProperty"[a, h]]]]],
+										Function[{Typed[e, c == "liftPreSet"[f["true"]]]}, "orIntroductionRight"["equalityTransitivity"[e, "equalitySymmetry"["universeTreeProperty"[b, k]]]]],
+										t
+									]
+								]]
+							],
+							Function[{Typed[o, Or[c == a, c == b]]},
+								InductiveRecursor[Or][
+									Function[{Typed[p, Or[c == a, c == b]]}, Exists[{Typed[t, Booleans]}, c == "liftPreSet"[f[t]]]],
+									Function[{Typed[e, c == a]}, "existsIntroduction"["false", "equalityTransitivity"[e, "universeTreeProperty"[a, h]]]],
+									Function[{Typed[e, c == b]}, "existsIntroduction"["true", "equalityTransitivity"[e, "universeTreeProperty"[b, k]]]],
+									o
+								]
+							]
+						]
+					]
+				]
+			]
+		]
+	],
+	(* Flatten two levels of a representative with the small dependent sum of the indices. *)
+	TypeTheoryTheorem[
+		"grothendieckUniverseUnion",
+		ForAll[{Typed[a, "LargeSet"]}, Implies[
+			"largeElement"[a, "grothendieckUniverse"],
+			Exists[{Typed[y, "LargeSet"]}, And["largeElement"[y, "grothendieckUniverse"], ForAll[{Typed[c, "LargeSet"]}, Equivalent[
+				"largeElement"[c, y], Exists[{Typed[b, "LargeSet"]}, And["largeElement"[b, a], "largeElement"[c, b]]]
+			]]]]
+		]],
+		Function[{Typed[a, "LargeSet"], Typed[h, "largeElement"[a, "grothendieckUniverse"]]},
+			With[{\[Alpha] = "preSetIndex"["universeTree"[a, h]], f = "preSetElement"["universeTree"[a, h]]},
+				With[{\[Beta] = Function[{Typed[i, \[Alpha]]}, "preSetIndex"[f[i]]]},
+					With[{g = Function[{Typed[p, "DependentPair"[\[Alpha], \[Beta]]]}, "preSetElement"[f[p[[1]]]][p[[2]]]]},
+						"universeComprehension"[
+							Function[{Typed[c, "LargeSet"]}, Exists[{Typed[b, "LargeSet"]}, And["largeElement"[b, a], "largeElement"[c, b]]]],
+							"DependentPair"[\[Alpha], \[Beta]], g,
+							Function[{Typed[c, "LargeSet"]},
+								"equivalentIntroduction"[
+									Function[{Typed[m, Exists[{Typed[p, "DependentPair"[\[Alpha], \[Beta]]]}, c == "liftPreSet"[g[p]]]]},
+										"existsElimination"[m, Function[{Typed[p, "DependentPair"[\[Alpha], \[Beta]]], Typed[e, c == "liftPreSet"[g[p]]]},
+											With[{b = "liftPreSet"[f[p[[1]]]]},
+												Typed[
+													"existsIntroduction"[b, "andIntroduction"[
+														"universeElements"[a, h, b][[2]][Typed["existsIntroduction"[p[[1]], "equalityReflexivity"[b]], Exists[{Typed[i, \[Alpha]]}, b == "liftPreSet"[f[i]]]]],
+														"elementOfLiftPreSet"[f[p[[1]]], c][[2]][Typed[
+															"existsIntroduction"[p[[2]], e], Exists[{Typed[j, \[Beta][p[[1]]]]}, c == "liftPreSet"["preSetElement"[f[p[[1]]]][j]]]
+														]]
+													]],
+													Exists[{Typed[w, "LargeSet"]}, And["largeElement"[w, a], "largeElement"[c, w]]]
+												]
+											]
+										]]
+									],
+									Function[{Typed[m, Exists[{Typed[b, "LargeSet"]}, And["largeElement"[b, a], "largeElement"[c, b]]]]},
+										"existsElimination"[m, Function[{Typed[b, "LargeSet"], Typed[k, And["largeElement"[b, a], "largeElement"[c, b]]]},
+											"existsElimination"["universeElements"[a, h, b][[1]][k[[1]]], Function[{Typed[i, \[Alpha]], Typed[e, b == "liftPreSet"[f[i]]]},
+												"existsElimination"[
+													"elementOfLiftPreSet"[f[i], c][[1]][Construct["equalitySubstitution", "LargeSet", Function[{Typed[t, "LargeSet"]}, "largeElement"[c, t]], b, "liftPreSet"[f[i]], e, k[[2]]]],
+													Function[{Typed[j, \[Beta][i]], Typed[q, c == "liftPreSet"["preSetElement"[f[i]][j]]]},
+														Typed["existsIntroduction"["dependentPair"[i, j], q], Exists[{Typed[p, "DependentPair"[\[Alpha], \[Beta]]]}, c == "liftPreSet"[g[p]]]]
+													]
+												]
+											]]
+										]]
+									]
+								]
+							]
+						]
+					]
+				]
+			]
+		]
+	],
+	(* Every large subset c of a member a comes from the predicate on the small indices of a
+	   selecting just the branches in c. Conversely every predicate gives such a subset. *)
+	TypeTheoryTheorem[
+		"grothendieckUniversePower",
+		ForAll[{Typed[a, "LargeSet"]}, Implies[
+			"largeElement"[a, "grothendieckUniverse"],
+			Exists[{Typed[y, "LargeSet"]}, And["largeElement"[y, "grothendieckUniverse"], ForAll[{Typed[c, "LargeSet"]}, Equivalent[
+				"largeElement"[c, y], ForAll[{Typed[z, "LargeSet"]}, Implies["largeElement"[z, c], "largeElement"[z, a]]]
+			]]]]
+		]],
+		Function[{Typed[a, "LargeSet"], Typed[h, "largeElement"[a, "grothendieckUniverse"]]},
+			With[{\[Alpha] = "preSetIndex"["universeTree"[a, h]], f = "preSetElement"["universeTree"[a, h]]},
+				With[{\[Beta] = TypeSpecifier[{\[Alpha]} -> TypeUniverse[0]]},
+					With[{g = Function[{Typed[p, \[Beta]]}, "preSet"[Subtype[p], Function[{Typed[s, Subtype[p]]}, f[s[[1]]]]]]},
+						"universeComprehension"[
+							Function[{Typed[c, "LargeSet"]}, ForAll[{Typed[z, "LargeSet"]}, Implies["largeElement"[z, c], "largeElement"[z, a]]]],
+							\[Beta], g,
+							Function[{Typed[c, "LargeSet"]},
+								"equivalentIntroduction"[
+									Function[{Typed[m, Exists[{Typed[p, \[Beta]]}, c == "liftPreSet"[g[p]]]], Typed[z, "LargeSet"], Typed[n, "largeElement"[z, c]]},
+										"existsElimination"[m, Function[{Typed[p, \[Beta]], Typed[e, c == "liftPreSet"[g[p]]]},
+											"existsElimination"[
+												"elementOfLiftPreSet"[g[p], z][[1]][Construct["equalitySubstitution", "LargeSet", Function[{Typed[t, "LargeSet"]}, "largeElement"[z, t]], c, "liftPreSet"[g[p]], e, n]],
+												Function[{Typed[s, Subtype[p]], Typed[q, z == "liftPreSet"[f[s[[1]]]]]},
+													"universeElements"[a, h, z][[2]][Typed["existsIntroduction"[s[[1]], q], Exists[{Typed[i, \[Alpha]]}, z == "liftPreSet"[f[i]]]]]
+												]
+											]
+										]]
+									],
+									Function[{Typed[subset, ForAll[{Typed[z, "LargeSet"]}, Implies["largeElement"[z, c], "largeElement"[z, a]]]]},
+										With[{p = Function[{Typed[i, \[Alpha]]}, "largeElement"["liftPreSet"[f[i]], c]]},
+											Typed[
+												"existsIntroduction"[p, "largeExtensionality"[c, "liftPreSet"[g[p]], Function[{Typed[z, "LargeSet"]},
+													"equivalentIntroduction"[
+														Function[{Typed[n, "largeElement"[z, c]]},
+															"existsElimination"["universeElements"[a, h, z][[1]][subset[z, n]], Function[{Typed[i, \[Alpha]], Typed[e, z == "liftPreSet"[f[i]]]},
+																"elementOfLiftPreSet"[g[p], z][[2]][Typed[
+																	"existsIntroduction"["subtype"[i, Construct["equalitySubstitution", "LargeSet", Function[{Typed[t, "LargeSet"]}, "largeElement"[t, c]], z, "liftPreSet"[f[i]], e, n]], e],
+																	Exists[{Typed[s, Subtype[p]]}, z == "liftPreSet"[f[s[[1]]]]]
+																]]
+															]]
+														],
+														Function[{Typed[n, "largeElement"[z, "liftPreSet"[g[p]]]]},
+															"existsElimination"["elementOfLiftPreSet"[g[p], z][[1]][n], Function[{Typed[s, Subtype[p]], Typed[e, z == "liftPreSet"[f[s[[1]]]]]},
+																Construct["equalitySubstitution", "LargeSet", Function[{Typed[t, "LargeSet"]}, "largeElement"[t, c]], "liftPreSet"[f[s[[1]]]], z, "equalitySymmetry"[e], s[[2]]]
+															]]
+														]
+													]
+												]]],
+												Exists[{Typed[q, \[Beta]]}, c == "liftPreSet"[g[q]]]
+											]
+										]
+									]
+								]
+							]
+						]
+					]
+				]
+			]
+		]
+	],
+	(* Replacement for any relation with a unique value in the universe at each member of a.
+	   No bound on the relation away from a is needed. *)
+	TypeTheoryTheorem[
+		"grothendieckUniverseReplacement",
+		ForAll[{Typed[a, "LargeSet"], Typed[\[Psi], TypeSpecifier[{"LargeSet", "LargeSet"} -> TypeUniverse[0]]]}, Implies[
+			"largeElement"[a, "grothendieckUniverse"],
+			Implies[
+				ForAll[{Typed[b, "LargeSet"]}, Implies["largeElement"[b, a], Exists[{Typed[z, "LargeSet"]}, And[
+					"largeElement"[z, "grothendieckUniverse"], ForAll[{Typed[c, "LargeSet"]}, Equivalent[\[Psi][c, b], c == z]]
+				]]]],
+				Exists[{Typed[y, "LargeSet"]}, And["largeElement"[y, "grothendieckUniverse"], ForAll[{Typed[c, "LargeSet"]}, Equivalent[
+					"largeElement"[c, y], Exists[{Typed[b, "LargeSet"]}, And["largeElement"[b, a], \[Psi][c, b]]]
+				]]]]
+			]
+		]],
+		Function[
+			{
+				Typed[a, "LargeSet"], Typed[\[Psi], TypeSpecifier[{"LargeSet", "LargeSet"} -> TypeUniverse[0]]], Typed[h, "largeElement"[a, "grothendieckUniverse"]],
+				Typed[functional, ForAll[{Typed[b, "LargeSet"]}, Implies["largeElement"[b, a], Exists[{Typed[z, "LargeSet"]}, And[
+					"largeElement"[z, "grothendieckUniverse"], ForAll[{Typed[c, "LargeSet"]}, Equivalent[\[Psi][c, b], c == z]]
+				]]]]]
+			},
+			With[{\[Alpha] = "preSetIndex"["universeTree"[a, h]], f = "preSetElement"["universeTree"[a, h]]},
+				With[{
+					value = Function[{Typed[i, \[Alpha]]},
+						With[{b = "liftPreSet"[f[i]]},
+							functional[b, "universeElements"[a, h, b][[2]][Typed["existsIntroduction"[i, "equalityReflexivity"[b]], Exists[{Typed[j, \[Alpha]]}, b == "liftPreSet"[f[j]]]]]]
+						]
+					]
+				},
+					With[{g = Function[{Typed[i, \[Alpha]]}, "universeTree"[ChosenWitness[value[i]], "chosenWitnessProperty"[value[i]][[1]]]]},
+						"universeComprehension"[
+							Function[{Typed[c, "LargeSet"]}, Exists[{Typed[b, "LargeSet"]}, And["largeElement"[b, a], \[Psi][c, b]]]],
+							\[Alpha], g,
+							Function[{Typed[c, "LargeSet"]},
+								"equivalentIntroduction"[
+									Function[{Typed[m, Exists[{Typed[i, \[Alpha]]}, c == "liftPreSet"[g[i]]]]},
+										"existsElimination"[m, Function[{Typed[i, \[Alpha]], Typed[e, c == "liftPreSet"[g[i]]]},
+											With[{b = "liftPreSet"[f[i]], k = "chosenWitnessProperty"[value[i]]},
+												Typed[
+													"existsIntroduction"[b, "andIntroduction"[
+														"universeElements"[a, h, b][[2]][Typed["existsIntroduction"[i, "equalityReflexivity"[b]], Exists[{Typed[j, \[Alpha]]}, b == "liftPreSet"[f[j]]]]],
+														k[[2]][c][[2]]["equalityTransitivity"[e, "equalitySymmetry"["universeTreeProperty"[ChosenWitness[value[i]], k[[1]]]]]]
+													]],
+													Exists[{Typed[w, "LargeSet"]}, And["largeElement"[w, a], \[Psi][c, w]]]
+												]
+											]
+										]]
+									],
+									Function[{Typed[m, Exists[{Typed[b, "LargeSet"]}, And["largeElement"[b, a], \[Psi][c, b]]]]},
+										"existsElimination"[m, Function[{Typed[b, "LargeSet"], Typed[k, And["largeElement"[b, a], \[Psi][c, b]]]},
+											"existsElimination"["universeElements"[a, h, b][[1]][k[[1]]], Function[{Typed[i, \[Alpha]], Typed[e, b == "liftPreSet"[f[i]]]},
+												With[{q = "chosenWitnessProperty"[value[i]]},
+													Typed[
+														"existsIntroduction"[i, "equalityTransitivity"[
+															q[[2]][c][[1]][Construct["equalitySubstitution", "LargeSet", Function[{Typed[t, "LargeSet"]}, \[Psi][c, t]], b, "liftPreSet"[f[i]], e, k[[2]]]],
+															"universeTreeProperty"[ChosenWitness[value[i]], q[[1]]]
+														]],
+														Exists[{Typed[j, \[Alpha]]}, c == "liftPreSet"[g[j]]]
+													]
+												]
+											]]
+										]]
+									]
+								]
+							]
+						]
+					]
+				]
+			]
+		]
+	],
+	(* Equivalence of small trees is exactly equality of their lifts. Thus the image depends
+	   only on the quotient and no two different sets are identified there. *)
+	TypeTheoryTheorem[
+		"liftPreSetExact",
+		ForAll[{Typed[x, "PreSet"], Typed[y, "PreSet"]}, Equivalent["preSetEquivalent"[x, y], "liftPreSet"[x] == "liftPreSet"[y]]],
+		Function[{Typed[x, "PreSet"]},
+			InductiveRecursor["PreSet"][
+				Function[{Typed[t, "PreSet"]}, ForAll[{Typed[y, "PreSet"]}, Equivalent["preSetEquivalent"[t, y], "liftPreSet"[t] == "liftPreSet"[y]]]],
+				Function[
+					{
+						Typed[\[Alpha], TypeUniverse[1]], Typed[f, TypeSpecifier[{\[Alpha]} -> "PreSet"]],
+						Typed[r, ForAll[{Typed[i, \[Alpha]], Typed[y, "PreSet"]}, Equivalent["preSetEquivalent"[f[i], y], "liftPreSet"[f[i]] == "liftPreSet"[y]]]],
+						Typed[y, "PreSet"]
+					},
+					With[{t = "preSet"[\[Alpha], f], \[Beta] = "preSetIndex"[y], g = "preSetElement"[y]},
+						"equivalentIntroduction"[
+							Function[{Typed[h, "preSetEquivalent"[t, y]]},
+								"largeExtensionality"["liftPreSet"[t], "liftPreSet"[y], Function[{Typed[c, "LargeSet"]},
+									"equivalentIntroduction"[
+										Function[{Typed[m, "largeElement"[c, "liftPreSet"[t]]]},
+											"existsElimination"["elementOfLiftPreSet"[t, c][[1]][m], Function[{Typed[i, \[Alpha]], Typed[e, c == "liftPreSet"[f[i]]]},
+												"existsElimination"[h[[1]][i], Function[{Typed[j, \[Beta]], Typed[k, "preSetEquivalent"[f[i], g[j]]]},
+													"elementOfLiftPreSet"[y, c][[2]][Typed[
+														"existsIntroduction"[j, "equalityTransitivity"[e, r[i, g[j]][[1]][k]]],
+														Exists[{Typed[l, \[Beta]]}, c == "liftPreSet"[g[l]]]
+													]]
+												]]
+											]]
+										],
+										Function[{Typed[m, "largeElement"[c, "liftPreSet"[y]]]},
+											"existsElimination"["elementOfLiftPreSet"[y, c][[1]][m], Function[{Typed[j, \[Beta]], Typed[e, c == "liftPreSet"[g[j]]]},
+												"existsElimination"[h[[2]][j], Function[{Typed[i, \[Alpha]], Typed[k, "preSetEquivalent"[f[i], g[j]]]},
+													"elementOfLiftPreSet"[t, c][[2]][Typed[
+														"existsIntroduction"[i, "equalityTransitivity"[e, "equalitySymmetry"[r[i, g[j]][[1]][k]]]],
+														Exists[{Typed[l, \[Alpha]]}, c == "liftPreSet"[f[l]]]
+													]]
+												]]
+											]]
+										]
+									]
+								]]
+							],
+							Function[{Typed[e, "liftPreSet"[t] == "liftPreSet"[y]]},
+								"andIntroduction"[
+									Function[{Typed[i, \[Alpha]]},
+										With[{c = "liftPreSet"[f[i]]},
+											"existsElimination"[
+												"elementOfLiftPreSet"[y, c][[1]][Construct[
+													"equalitySubstitution", "LargeSet", Function[{Typed[s, "LargeSet"]}, "largeElement"[c, s]], "liftPreSet"[t], "liftPreSet"[y], e,
+													"elementOfLiftPreSet"[t, c][[2]][Typed["existsIntroduction"[i, "equalityReflexivity"[c]], Exists[{Typed[l, \[Alpha]]}, c == "liftPreSet"[f[l]]]]]
+												]],
+												Function[{Typed[j, \[Beta]], Typed[k, c == "liftPreSet"[g[j]]]},
+													Typed["existsIntroduction"[j, r[i, g[j]][[2]][k]], Exists[{Typed[l, \[Beta]]}, "preSetEquivalent"[f[i], g[l]]]]
+												]
+											]
+										]
+									],
+									Function[{Typed[j, \[Beta]]},
+										With[{c = "liftPreSet"[g[j]]},
+											"existsElimination"[
+												"elementOfLiftPreSet"[t, c][[1]][Construct[
+													"equalitySubstitution", "LargeSet", Function[{Typed[s, "LargeSet"]}, "largeElement"[c, s]], "liftPreSet"[y], "liftPreSet"[t], "equalitySymmetry"[e],
+													"elementOfLiftPreSet"[y, c][[2]][Typed["existsIntroduction"[j, "equalityReflexivity"[c]], Exists[{Typed[l, \[Beta]]}, c == "liftPreSet"[g[l]]]]]
+												]],
+												Function[{Typed[i, \[Alpha]], Typed[k, c == "liftPreSet"[f[i]]]},
+													Typed["existsIntroduction"[i, r[i, g[j]][[2]]["equalitySymmetry"[k]]], Exists[{Typed[l, \[Alpha]]}, "preSetEquivalent"[f[l], g[j]]]]
+												]
+											]
+										]
+									]
+								]
+							]
+						]
+					]
+				],
+				x
+			]
+		]
+	],
+	TypeTheoryDefinition[
+		"liftSet",
+		Typed[
+			Function[{Typed[a, "Set"]}, QuotientLift["liftPreSet", Function[{Typed[x, "PreSet"], Typed[y, "PreSet"]}, "liftPreSetExact"[x, y][[1]]], a]],
+			TypeSpecifier[{"Set"} -> "LargeSet"]
+		]
+	],
+	TypeTheoryTheorem[
+		"liftSetInjective",
+		ForAll[{Typed[a, "Set"], Typed[b, "Set"]}, Implies["liftSet"[a] == "liftSet"[b], a == b]],
+		Function[{Typed[a, "Set"]},
+			Construct[
+				QuotientInduction, "PreSet", "preSetEquivalent",
+				Function[{Typed[t, "Set"]}, ForAll[{Typed[b, "Set"]}, Implies["liftSet"[t] == "liftSet"[b], t == b]]],
+				Function[{Typed[x, "PreSet"], Typed[b, "Set"]},
+					Construct[
+						QuotientInduction, "PreSet", "preSetEquivalent",
+						Function[{Typed[t, "Set"]}, Implies["liftPreSet"[x] == "liftSet"[t], "setOfPreSet"[x] == t]],
+						Function[{Typed[y, "PreSet"], Typed[e, "liftPreSet"[x] == "liftPreSet"[y]]}, "quotientSoundness"["liftPreSetExact"[x, y][[2]][e]]],
+						b
+					]
+				],
+				a
+			]
+		]
+	],
+	TypeTheoryTheorem[
+		"grothendieckUniverseImage",
+		ForAll[{Typed[c, "LargeSet"]}, Equivalent["largeElement"[c, "grothendieckUniverse"], Exists[{Typed[a, "Set"]}, c == "liftSet"[a]]]],
+		Function[{Typed[c, "LargeSet"]},
+			"equivalentIntroduction"[
+				Function[{Typed[h, "largeElement"[c, "grothendieckUniverse"]]},
+					"existsElimination"["elementOfGrothendieckUniverse"[c][[1]][h], Function[{Typed[x, "PreSet"], Typed[e, c == "liftPreSet"[x]]},
+						Typed["existsIntroduction"["setOfPreSet"[x], e], Exists[{Typed[a, "Set"]}, c == "liftSet"[a]]]
+					]]
+				],
+				Function[{Typed[h, Exists[{Typed[a, "Set"]}, c == "liftSet"[a]]]},
+					"existsElimination"[h, Function[{Typed[a, "Set"], Typed[e, c == "liftSet"[a]]},
+						"elementOfGrothendieckUniverse"[c][[2]][Typed[
+							"existsIntroduction"["setRepresentative"[a], "equalityTransitivity"[e, "equalitySymmetry"["equalityCongruence"["liftSet", "setRepresentativeProperty"[a]]]]],
+							Exists[{Typed[x, "PreSet"]}, c == "liftPreSet"[x]]
+						]]
+					]]
+				]
+			]
+		]
+	],
+	TypeTheoryTheorem[
+		"liftSetMembership",
+		ForAll[{Typed[a, "Set"], Typed[b, "Set"]}, Equivalent[Element[a, b], "largeElement"["liftSet"[a], "liftSet"[b]]]],
+		Function[{Typed[a, "Set"], Typed[b, "Set"]},
+			Construct[
+				QuotientInduction, "PreSet", "preSetEquivalent",
+				Function[{Typed[t, "Set"]}, Equivalent[Element[a, t], "largeElement"["liftSet"[a], "liftSet"[t]]]],
+				Function[{Typed[x, "PreSet"]},
+					With[{\[Alpha] = "preSetIndex"[x], f = "preSetElement"[x]},
+						"equivalentIntroduction"[
+							Function[{Typed[m, Element[a, "setOfPreSet"[x]]]},
+								"existsElimination"["elementOfSetOfPreSet"[x, a][[1]][m], Function[{Typed[i, \[Alpha]], Typed[e, a == "setOfPreSet"[f[i]]]},
+									"elementOfLiftPreSet"[x, "liftSet"[a]][[2]][Typed[
+										"existsIntroduction"[i, "equalityCongruence"["liftSet", e]],
+										Exists[{Typed[j, \[Alpha]]}, "liftSet"[a] == "liftPreSet"[f[j]]]
+									]]
+								]]
+							],
+							Function[{Typed[m, "largeElement"["liftSet"[a], "liftPreSet"[x]]]},
+								"existsElimination"["elementOfLiftPreSet"[x, "liftSet"[a]][[1]][m], Function[{Typed[i, \[Alpha]], Typed[e, "liftSet"[a] == "liftPreSet"[f[i]]]},
+									"elementOfSetOfPreSet"[x, a][[2]][Typed[
+										"existsIntroduction"[i, "liftSetInjective"[a, "setOfPreSet"[f[i]], e]],
+										Exists[{Typed[j, \[Alpha]]}, a == "setOfPreSet"[f[j]]]
+									]]
+								]]
+							]
+						]
+					]
+				],
+				b
+			]
+		]
+	]
+}
+
+$zfcDeclarations = Join[$aczelDeclarations, $setConstructions, largeAczelDeclarations[], $universeDeclarations]
