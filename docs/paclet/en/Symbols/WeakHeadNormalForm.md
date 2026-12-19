@@ -66,14 +66,14 @@ The second of two rules applies to `f[1, 2, 3]`: the weak head normal form says 
 WeakHeadNormalForm[TypeTheoryTerm[MatchFirst[ReplaceList[f[1, 2, 3], {f[x_, y_] :> {y, x}, f[x__] :> {x}}]]]]
 ```
 
-<!-- => some[Construct[List, Sequence @@ {Arguments[f[1, 2, 3]]}]] -->
+<!-- => some[Construct[List, Sequence @@ {ExpressionArguments[f[1, 2, 3]]}]] -->
 
 ## Scope
 
 A Boolean that decides a proposition reduces to its value:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[2^10 == 1024]]]
+WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[2^10 == 1024]]]
 ```
 
 <!-- => true -->

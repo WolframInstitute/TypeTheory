@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/GlueType
 Keywords: [Glue type, univalence, equivalence, path of types, cubical type theory, system, face, equivalenceToPath]
-SeeAlso: [GlueIntroduction, GlueElimination, CubicalTransport, Equivalence, DependentSum, TypeTheoryCubical]
+SeeAlso: [GlueIntroduction, GlueElimination, CubicalTransport, TypeEquivalence, DependentSum, TypeTheoryCubical]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [CubicalTypeTheory]
 ---
@@ -17,7 +17,7 @@ RelatedTutorials: [CubicalTypeTheory]
 ## Details & Options
 
 - A pair may be written as `{T, e}`, or with the constructor of the dependent sum, as <code>"dependentPair"[*T*, *e*]</code>.
-- An equivalence is a function with contractible fibers, the type the kernel writes with the dependent sum and paths; <code>[Equivalence]()[*T*, *A*]</code> is that type in the cubical environment. A function that is not an equivalence is refused.
+- An equivalence is a function with contractible fibers, the type the kernel writes with the dependent sum and paths; <code>[TypeEquivalence]()[*T*, *A*]</code> is that type in the cubical environment. A function that is not an equivalence is refused.
 - Where a face holds, the Glue type is its glued type; where none holds, it is a type of its own over *A*. Any two pairs must agree where both their faces hold. A Glue type is in the universe of *A*.
 - Univalence, `"equivalenceToPath"`, is a line of Glue types over *B*: *A* glued along *e* where $i = 0$, and *B* along the identity where $i = 1$. It turns an equivalence into a path of types, and transport along it, [CubicalTransport](), applies the equivalence.
 - [GlueIntroduction]() builds an element of a Glue type over an element of *A*, and [GlueElimination]() takes it to *A*.
@@ -41,7 +41,7 @@ Univalence glues along the equivalence at 0 and along the identity at 1:
 TypeTheoryEnvironment["Cubical"]["equivalenceToPath"]
 ```
 
-<!-- => definition equivalenceToPath : ∀_{A ∶ Type u} ∀_{B ∶ Type u} Equivalence[A, B] → A ≡ B := {A ∶ Type u} {B ∶ Type u} (e ∶ Equivalence[A, B]) (i ∶ Interval) ↦ GlueType[B, {i == 0 → 〈A, e〉, i == 1 → 〈B, identityEquivalence[B]〉}] -->
+<!-- => definition equivalenceToPath : ∀_{A ∶ Type u} ∀_{B ∶ Type u} TypeEquivalence[A, B] → A ≡ B := {A ∶ Type u} {B ∶ Type u} (e ∶ TypeEquivalence[A, B]) (i ∶ Interval) ↦ GlueType[B, {i == 0 → 〈A, e〉, i == 1 → 〈B, identityEquivalence[B]〉}] -->
 
 ---
 
@@ -105,13 +105,13 @@ TypeTheoryType[GlueType[Booleans, {1 -> {Booleans, "negationEquivalence"}}], "Cu
 
 ## Properties and Relations
 
-The equivalence of a pair is an element of [Equivalence]():
+The equivalence of a pair is an element of [TypeEquivalence]():
 
 ```wl
 TypeTheoryType["negationEquivalence", "Cubical"]
 ```
 
-<!-- => Equivalence[𝔹, 𝔹] -->
+<!-- => TypeEquivalence[𝔹, 𝔹] -->
 
 ---
 

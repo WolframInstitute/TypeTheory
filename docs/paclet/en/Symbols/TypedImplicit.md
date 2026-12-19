@@ -54,13 +54,13 @@ WeakHeadNormalForm[TypeTheoryTerm[PolymorphicIdentity[5], identity]]
 
 ---
 
-The constructor `"some"` of [Option]() takes the type of its value implicitly:
+The constructor `"some"` of [OptionType]() takes the type of its value implicitly:
 
 ```wl
 TypeTheoryType["some"]
 ```
 
-<!-- => ∀_{α ∶ Type u} α → Option[α] -->
+<!-- => ∀_{α ∶ Type u} α → OptionType[α] -->
 
 ## Scope
 
@@ -107,10 +107,10 @@ TypeTheoryType[{Typed[h1, 2 <= 3], Typed[h2, 3 <= 2]} |-> "lessEqualAntisymmetry
 `"none"` has no argument to find its type from, so the type it is expected to have gives it:
 
 ```wl
-TypeTheoryType[Typed["none", Option[Naturals]]]
+TypeTheoryType[Typed["none", OptionType[Naturals]]]
 ```
 
-<!-- => Option[ℕ] -->
+<!-- => OptionType[ℕ] -->
 
 ---
 
@@ -120,7 +120,7 @@ TypeTheoryType[Typed["none", Option[Naturals]]]
 TypeTheoryType[Construct["none", Naturals]]
 ```
 
-<!-- => Option[ℕ] -->
+<!-- => OptionType[ℕ] -->
 
 ---
 
@@ -200,10 +200,10 @@ TypeTheoryType[{Annotation[Typed[A, TypeUniverse[1]], "StrictImplicit"], Typed[x
 
 ---
 
-An instance implicit binder is found among the instances of a class, here the decision of a proposition, which [Decide]() turns into a Boolean:
+An instance implicit binder is found among the instances of a class, here the decision of a proposition, which [DecideProposition]() turns into a Boolean:
 
 ```wl
-TypeTheoryType[{p, Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]} |-> Decide[!p]]
+TypeTheoryType[{p, Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]} |-> DecideProposition[!p]]
 ```
 
 <!-- => ∀_p∶Prop ∀_[d∶Decidable[p]] 𝔹 -->

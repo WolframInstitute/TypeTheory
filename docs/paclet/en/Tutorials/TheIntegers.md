@@ -261,10 +261,10 @@ TypeTheoryProof[ForAll[{Typed[x, Integers]}, x^2 <= 2], {"Introduce"[x], "SumOfS
 
 ## Deciding Equations
 
-An equation of integers is decidable, by `"integerEqualityDecidable"`: the Boolean it computes compares $a + d$ and $c + b$ for the pairs $(a, b)$ and $(c, d)$. So [Decide]() computes:
+An equation of integers is decidable, by `"integerEqualityDecidable"`: the Boolean it computes compares $a + d$ and $c + b$ for the pairs $(a, b)$ and $(c, d)$. So [DecideProposition]() computes:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[Typed[2 - 5, Integers] == -3]]]
+WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Typed[2 - 5, Integers] == -3]]]
 ```
 
 <!-- => true -->

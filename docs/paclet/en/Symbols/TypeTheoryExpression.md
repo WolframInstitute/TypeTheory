@@ -21,7 +21,7 @@ RelatedTutorials: [TheWolframLanguage, Elaboration]
 - [TypeTheoryExpression]() reads *term* as it is written, without reducing it: its constants are the symbols that name them, and the type theory's own notation is read as the Wolfram Language writes it. The expression evaluates in the Wolfram Language.
 - An ascription, <code>[Typed]()[*e*, *T*]</code> or <code>[TypeHint]()[*e*, *T*]</code>, is *e*. A function is a [Function]() of its explicit arguments: its implicit binders are left out, and so are the types of the others.
 - A quantifier over variables of a domain of the Wolfram Language, the natural numbers, [Integers](), [Rationals]() or [Booleans](), reads with the domain in its condition, as the Wolfram Language writes it and elaboration reads it back: <code>[ForAll]()[{[Typed]()[n, [Integers]()]}, *body*]</code> is <code>[ForAll]()[n, [Element]()[n, [Integers]()], *body*]</code>, and the variables of one domain share an [Element](), `Element[x | y, Integers]`. Where the environment declares [Element](), as `"ZFC"` does for the membership of sets, the domain is left out, as every other type is.
-- A constructor is the data the Wolfram Language writes: `"true"` and `"false"` are [True]() and [False](), `"none"` is `Missing["NotAvailable"]`, a value of `A | B` or of <code>[Option]()[*A*]</code> is the value in it, and a pair is a list of two. <code>[Decide]()[*p*]</code> is *p*, <code>[Arguments]()[*e*]</code> is `Sequence @@ e`, and <code>[FromString]()[*s*]</code> of the strings is *s*.
+- A constructor is the data the Wolfram Language writes: `"true"` and `"false"` are [True]() and [False](), `"none"` is `Missing["NotAvailable"]`, a value of `A | B` or of <code>[OptionType]()[*A*]</code> is the value in it, and a pair is a list of two. <code>[DecideProposition]()[*p*]</code> is *p*, <code>[ExpressionArguments]()[*e*]</code> is `Sequence @@ e`, and <code>[FromStringLiteral]()[*s*]</code> of the strings is *s*.
 - [Unevaluated]() around the whole of *term* is the expression itself. Inside, it stays, as the Wolfram Language passes the argument on unevaluated.
 - <code>[TypeTheoryExpression]()[[NormalForm]()[*term*]]</code> reads the value the kernel computes, in which a class of the integers or the rationals is its number. Where every constant in *term* is defined as the Wolfram Language defines it, as the prelude defines [Plus](), [Map]() and [Lookup](), and as [TypeTheoryFormalize]() reads a definition of the Wolfram Language, the reading evaluates to the reading of the value.
 - A constant of your own reads as the symbol that names it, which the Wolfram Language evaluates by its own definitions, if it has any.
@@ -94,17 +94,17 @@ TypeTheoryExpression[TypeTheoryTerm[Typed[-3, Integers] + 1, "Integers"], HoldFo
 A decision is the proposition it decides, which the Wolfram Language evaluates to a Boolean:
 
 ```wl
-TypeTheoryExpression[TypeTheoryTerm[Decide[2 <= 3]], HoldForm]
+TypeTheoryExpression[TypeTheoryTerm[DecideProposition[2 <= 3]], HoldForm]
 ```
 
 <!-- => 2 <= 3 -->
 
 ---
 
-No value of an [Option]() is the [Missing]() the Wolfram Language gives:
+No value of an [OptionType]() is the [Missing]() the Wolfram Language gives:
 
 ```wl
-TypeTheoryExpression[TypeTheoryTerm[Typed["none", Option[Naturals]]]]
+TypeTheoryExpression[TypeTheoryTerm[Typed["none", OptionType[Naturals]]]]
 ```
 
 <!-- => Missing["NotAvailable"] -->
@@ -124,7 +124,7 @@ TypeTheoryExpression[TypeTheoryTerm[ReplaceRepeated[log[a b c], log[x_ y_] :> lo
 The arguments of an expression are a [Sequence](), spliced into the list around them:
 
 ```wl
-TypeTheoryExpression[TypeTheoryTerm[{Arguments[f[1, 2, 3]]}]]
+TypeTheoryExpression[TypeTheoryTerm[{ExpressionArguments[f[1, 2, 3]]}]]
 ```
 
 <!-- => {1, 2, 3} -->

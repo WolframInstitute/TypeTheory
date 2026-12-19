@@ -17,10 +17,10 @@ Homotopy type theory with univalence and the circle, and cubical type theory wit
 
 ### Homotopy type theory
 
-- [Transport](), `"dependentCongruence"`, `"transportConstant"` — carrying along paths, which compute on reflexivity
-- [IsEquivalence](), [EquivalenceProof](), [Equivalence](), `"equivalenceIntroduction"`, `"identityEquivalence"` — equivalences
+- [HomotopyTransport](), `"dependentCongruence"`, `"transportConstant"` — carrying along paths, which compute on reflexivity
+- [IsTypeEquivalence](), `"equivalenceProof"`, [TypeEquivalence](), `"equivalenceIntroduction"`, `"identityEquivalence"` — equivalences
 - `"equalityToEquivalence"`, `"univalence"`, `"equivalenceToEquality"`, `"univalenceComputation"` — univalence
-- `"negationEquivalence"`, [IsSet](), `"universeNotSet"` — the universe is not a set
+- `"negationEquivalence"`, `"isSet"`, `"universeNotSet"` — the universe is not a set
 - `"circleBase"`, `"circleLoop"`, `"circleInduction"`, `"circleInductionBase"`, `"circleInductionLoop"` — the circle, a higher inductive type
 
 ### Cubical type theory
@@ -33,5 +33,5 @@ Homotopy type theory with univalence and the circle, and cubical type theory wit
 - [GlueType](), [GlueIntroduction](), [GlueElimination]() — types glued along equivalences, their elements, and the elements under them
 - [DependentSum](), `"dependentPair"` — the dependent sum of the cubical environment
 - `"pathSymmetry"`, `"pathTransitivity"`, `"pathCongruence"`, `"pathFunctionExtensionality"`, `"pathInduction"` — the operations on paths, as terms
-- [Fiber](), [IsContractible](), `"isomorphismEquivalence"`, `"negationInvolution"` — equivalences as functions with contractible fibers
+- `"fiber"`, `"isContractible"`, `"isomorphismEquivalence"`, `"negationInvolution"` — equivalences as functions with contractible fibers
 - `"equivalenceToPath"` — univalence, a path of Glue types along which transport applies the equivalence

@@ -228,16 +228,16 @@ TypeTheoryProof[(Typed[n, Naturals] |-> 2 n) == IterateStream[AdvanceByTwo, 0], 
 
 ## A Search That May Not Stop
 
-To search an iteration, test each value and stop at the first one that passes. Count one unit of fuel for each test. The answer has type [Option]() of [Naturals](). A successful test gives `"some"[x]`. After a failed test, continue with the next value and one less unit of fuel. At zero fuel the search returns `"none"` without testing the value.
+To search an iteration, test each value and stop at the first one that passes. Count one unit of fuel for each test. The answer has type [OptionType]() of [Naturals](). A successful test gives `"some"[x]`. After a failed test, continue with the next value and one less unit of fuel. At zero fuel the search returns `"none"` without testing the value.
 
 ```wl
 SetTypeTheoryEnvironment[{
-	TypeTheoryDefinition[ChooseResult, {Typed[found, Booleans], Typed[x, Naturals], Typed[rest, Option[Naturals]]} |->
-		InductiveRecursor[Booleans][Option[Naturals] &, rest, "some"[x], found]
+	TypeTheoryDefinition[ChooseResult, {Typed[found, Booleans], Typed[x, Naturals], Typed[rest, OptionType[Naturals]]} |->
+		InductiveRecursor[Booleans][OptionType[Naturals] &, rest, "some"[x], found]
 	],
 	TypeTheoryDefinition[SearchWithFuel, {Typed[test, Naturals -> Booleans], Typed[next, Naturals -> Naturals], Typed[fuel, Naturals]} |->
 		InductiveRecursor[Naturals][
-			(Naturals -> Option[Naturals]) &,
+			(Naturals -> OptionType[Naturals]) &,
 			x |-> "none",
 			{k, previous} |-> (x |-> ChooseResult[test[x], x, previous[next[x]]]),
 			fuel
@@ -257,17 +257,17 @@ The prelude's `"equal"[x, 6]` is a Boolean comparison of natural numbers that th
 }
 ```
 
-<!-- => {none ∶ Option[ℕ], some[6]} -->
+<!-- => {none ∶ OptionType[ℕ], some[6]} -->
 
-A search halts if there is a finite amount of fuel for which it returns a value. To compare two runs, require the second to keep any answer the first produced. The recursor of [Option]() makes this condition true when the first run ran out of fuel, and an equation when it returned a value.
+A search halts if there is a finite amount of fuel for which it returns a value. To compare two runs, require the second to keep any answer the first produced. The recursor of [OptionType]() makes this condition true when the first run ran out of fuel, and an equation when it returned a value.
 
 ```wl
 SetTypeTheoryEnvironment[{
 	TypeTheoryDefinition[SearchHalts, {Typed[test, Naturals -> Booleans], Typed[next, Naturals -> Naturals], Typed[x, Naturals]} |->
 		Exists[{Typed[fuel, Naturals], Typed[value, Naturals]}, SearchWithFuel[test, next, fuel, x] == "some"[value]]
 	],
-	TypeTheoryDefinition[KeepsResult, {Typed[first, Option[Naturals]], Typed[second, Option[Naturals]]} |->
-		InductiveRecursor[Option][TypeUniverse[0] &, True, value |-> second == "some"[value], first]
+	TypeTheoryDefinition[KeepsResult, {Typed[first, OptionType[Naturals]], Typed[second, OptionType[Naturals]]} |->
+		InductiveRecursor[OptionType][TypeUniverse[0] &, True, value |-> second == "some"[value], first]
 	]
 }]
 ```
@@ -289,7 +289,7 @@ Induct on the original fuel. At zero there is no answer to preserve. At a succes
 ```wl
 SetTypeTheoryEnvironment[{
 	TypeTheoryTheorem[SameChoice,
-		ForAll[{Typed[found, Booleans], Typed[x, Naturals], Typed[a, Option[Naturals]], Typed[b, Option[Naturals]]},
+		ForAll[{Typed[found, Booleans], Typed[x, Naturals], Typed[a, OptionType[Naturals]], Typed[b, OptionType[Naturals]]},
 			KeepsResult[a, b] \[Implies] KeepsResult[ChooseResult[found, x, a], ChooseResult[found, x, b]]
 		],
 		{found, x, a, b, keep} |-> InductiveRecursor[Booleans][

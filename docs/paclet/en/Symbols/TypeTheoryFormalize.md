@@ -20,7 +20,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 
 <code>[TypeTheoryFormalize]()[[Typed]()[*symbol*, {*type*<sub>1</sub>, ...} -> *result*], "Machine"]</code> gives what the typed code of *symbol* computes for arguments of the types given, as [FunctionCompile]() takes a function with its types, such as a vector `"PackedArray"::["Integer64", 1]`.
 
-<code>[TypeTheoryFormalize]()[*symbol*, *environment*, "Meaning" -> "Rules"]</code> gives the rules of *symbol* instead, a definition of type `Expressions -> Option[Expressions]`, in an environment with the Wolfram Language's expressions, as the prelude.
+<code>[TypeTheoryFormalize]()[*symbol*, *environment*, "Meaning" -> "Rules"]</code> gives the rules of *symbol* instead, a definition of type `Expressions -> OptionType[Expressions]`, in an environment with the Wolfram Language's expressions, as the prelude.
 
 <code>[TypeTheoryFormalize]()[[AxiomaticTheory]()[*theory*]]</code> gives the declarations that make a theory of [AxiomaticTheory]() axioms of the default environment: its domain, its operators and its axioms.
 
@@ -130,7 +130,7 @@ RelatedTutorials: [Elaboration, TheWolframLanguage, PatternsAndRewriting]
 - On an integer blank, [Positive](), [NonNegative](), [Negative]() and [NonPositive]() test the sign in the kernel. This also applies to a sequence of integer blanks. A pattern such as `x_?Positive` can match other expressions, so it uses [ExpressionEvaluate]().
 - A rule can compare matched integers, integer literals and lengths of matched lists. The kernel tests these comparisons, chains of inequalities and combinations of comparisons with [And](), [Or]() and [Not](). A negated chain such as `! (a <= b < c)` keeps its evaluator test, since a symbolic middle expression can leave individual comparisons undecided. For example, `f[n_Integer, a_List] /; 0 < n <= Length[a]` checks whether $n$ is a valid positive position in $a$. A pure function such as `# < 2 &` can test an integer blank or each member of an integer sequence.
 - A named test can recognize a pattern by returning `True` on the shapes it accepts and `False` on every other input. If all the shapes can be matched without [ExpressionEvaluate](), the kernel can check a rule with this test directly.
-- Each rule gives one step of evaluation. [MatchSum]() tries the matches in rule order and [MatchFirst]() takes the first. [Length](), [Arguments]() and [MatchPart]() inspect a call. [SameQ]() tests its head and literal parts. A sequence tries each split, an [Orderless]() head each order, [MatchSum]() each alternative and [MatchQ]() each exception. A condition that needs evaluation compares [ExpressionEvaluate]() of the whole condition with `True`. The right side stays quoted, with the matched parts substituted for the pattern names. See [Patterns and Rewriting](tutorial/PatternsAndRewriting).
+- Each rule gives one step of evaluation. [MatchSum]() tries the matches in rule order and [MatchFirst]() takes the first. [Length](), [ExpressionArguments]() and [MatchPart]() inspect a call. [SameQ]() tests its head and literal parts. A sequence tries each split, an [Orderless]() head each order, [MatchSum]() each alternative and [MatchQ]() each exception. A condition that needs evaluation compares [ExpressionEvaluate]() of the whole condition with `True`. The right side stays quoted, with the matched parts substituted for the pattern names. See [Patterns and Rewriting](tutorial/PatternsAndRewriting).
 - The atoms of the rules are data of the type [Atoms](), which nothing declares, so the kernel computes every test but a condition or a pattern test, which only the Wolfram Language evaluates.
 - [KeyValuePattern]() does not translate, as an [Association]() is an atom, and gives a [Failure]() tagged `"Untranslatable"`.
 - A theory of [AxiomaticTheory](), named, as `"GroupAxioms"`, or with operators of its own, as `{"GroupAxioms", <|"Multiplication" -> mul, ...|>}`, is declared in three parts. Its domain is a type, named by the option `"Type"` or by the theory without `Axioms`, as `"Group"`. Each operator of <code>[AxiomaticTheory]()[*theory*, "OperatorArities"]</code> is declared under its own name, as [CircleTimes]() or `OverTilde[1]`: an element of the domain for arity 0, and otherwise a function of the domain, whose value is a proposition where the axioms apply the operator as one, as `"FieldAxioms"` apply the equivalence [Tilde](). Each axiom of <code>[AxiomaticTheory]()[*theory*, "AxiomsAssociation"]</code> is declared under its name, its formal variables bound over the domain.
@@ -846,8 +846,8 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[markedPairQ]]
 The head agrees in both calls. Only the first pair has an integer in the required position.
 
 ```wl
-{NormalForm[TypeTheoryTerm[Decide[markedPairQ[Unevaluated[markedPair[1, a]]]]]],
- NormalForm[TypeTheoryTerm[Decide[markedPairQ[Unevaluated[markedPair["one", a]]]]]]}
+{NormalForm[TypeTheoryTerm[DecideProposition[markedPairQ[Unevaluated[markedPair[1, a]]]]]],
+ NormalForm[TypeTheoryTerm[DecideProposition[markedPairQ[Unevaluated[markedPair["one", a]]]]]]}
 ```
 
 <!-- => {true, false} -->
@@ -1343,7 +1343,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[entrySpread]]
 The largest entry of this list is $-2$ and the smallest is $-5$.
 
 ```wl
-NormalForm[TypeTheoryTerm[Decide[entrySpread[{-4, -2, -5}] == 3]]]
+NormalForm[TypeTheoryTerm[DecideProposition[entrySpread[{-4, -2, -5}] == 3]]]
 ```
 
 <!-- => "true" -->
@@ -1710,7 +1710,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[quarterSquareFreeQ]]
 The quotient $-3$ is squarefree. The number 6 fails the divisibility test, and the quotient of 16 by 4 has a square factor.
 
 ```wl
-Map[Function[d, NormalForm[TypeTheoryTerm[Decide[quarterSquareFreeQ[d]]]]], {-12, 6, 16}]
+Map[Function[d, NormalForm[TypeTheoryTerm[DecideProposition[quarterSquareFreeQ[d]]]]], {-12, 6, 16}]
 ```
 
 <!-- => {"true", "false", "false"} -->
@@ -1808,7 +1808,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[divisorSubsetQ]]
 Decide whether each number belongs to the final set of sums.
 
 ```wl
-{NormalForm[TypeTheoryTerm[Decide[divisorSubsetQ[4]]]], NormalForm[TypeTheoryTerm[Decide[divisorSubsetQ[12]]]]}
+{NormalForm[TypeTheoryTerm[DecideProposition[divisorSubsetQ[4]]]], NormalForm[TypeTheoryTerm[DecideProposition[divisorSubsetQ[12]]]]}
 ```
 
 <!-- => {false, true} -->
@@ -1857,7 +1857,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[sumOverCommonDivisors]]
 The common divisors of 4 and 2 are 1 and 2. Every divisor of 3 also divides 0.
 
 ```wl
-NormalForm[TypeTheoryTerm[Decide[sumOverCommonDivisors[4, 2] == -2 && sumOverCommonDivisors[3, 0] == 2]]]
+NormalForm[TypeTheoryTerm[DecideProposition[sumOverCommonDivisors[4, 2] == -2 && sumOverCommonDivisors[3, 0] == 2]]]
 ```
 
 <!-- => "true" -->
@@ -1920,8 +1920,8 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[reachesOneQ]]
 Test both orbits in the kernel.
 
 ```wl
-{NormalForm[TypeTheoryTerm[Decide[reachesOneQ[13, 10]]]],
- NormalForm[TypeTheoryTerm[Decide[reachesOneQ[2, 3]]]]}
+{NormalForm[TypeTheoryTerm[DecideProposition[reachesOneQ[13, 10]]]],
+ NormalForm[TypeTheoryTerm[DecideProposition[reachesOneQ[2, 3]]]]}
 ```
 
 <!-- => {true, false} -->
@@ -2014,7 +2014,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[smallFactorialQ]]
 It is false at a negative integer, as Wolfram's is, and true where the factorial is below 100:
 
 ```wl
-Map[Function[n, NormalForm[TypeTheoryTerm[Decide[smallFactorialQ[n]]]]], {-7, 4, 5}]
+Map[Function[n, NormalForm[TypeTheoryTerm[DecideProposition[smallFactorialQ[n]]]]], {-7, 4, 5}]
 ```
 
 <!-- => {false, true, false} -->
@@ -2032,7 +2032,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[amicableQ]]
 The numbers 1 and 6 are excluded. The numbers 220 and 284 are partners.
 
 ```wl
-Map[Function[n, NormalForm[TypeTheoryTerm[Decide[amicableQ[n]]]]], {1, 6, 220, 284}]
+Map[Function[n, NormalForm[TypeTheoryTerm[DecideProposition[amicableQ[n]]]]], {1, 6, 220, 284}]
 ```
 
 <!-- => {false, false, true, true} -->
@@ -2048,10 +2048,10 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[twoSquaresDecidedQ]]
 
 <!-- => TypeTheoryEnvironment summary box -->
 
-[Decide]() computes it as Wolfram does, 13 a sum of two squares and 21 not:
+[DecideProposition]() computes it as Wolfram does, 13 a sum of two squares and 21 not:
 
 ```wl
-Map[Function[n, NormalForm[TypeTheoryTerm[Decide[twoSquaresDecidedQ[n]]]]], {13, 21}]
+Map[Function[n, NormalForm[TypeTheoryTerm[DecideProposition[twoSquaresDecidedQ[n]]]]], {13, 21}]
 ```
 
 <!-- => {true, false} -->
@@ -2068,7 +2068,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[squareModuloQ]]
 2 is a square modulo 7, as $3^2 = 9$, and 3 is not:
 
 ```wl
-{NormalForm[TypeTheoryTerm[Decide[squareModuloQ[2, 7]]]], NormalForm[TypeTheoryTerm[Decide[squareModuloQ[3, 7]]]]}
+{NormalForm[TypeTheoryTerm[DecideProposition[squareModuloQ[2, 7]]]], NormalForm[TypeTheoryTerm[DecideProposition[squareModuloQ[3, 7]]]]}
 ```
 
 <!-- => {true, false} -->
@@ -2225,7 +2225,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[cofactorWeightOf]]
 Decide the value in the extended environment.
 
 ```wl
-NormalForm[TypeTheoryTerm[Decide[cofactorWeightOf[6] == 12]]]
+NormalForm[TypeTheoryTerm[DecideProposition[cofactorWeightOf[6] == 12]]]
 ```
 
 <!-- => "true" -->
@@ -2577,7 +2577,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[lowestEntry,
 The first entry can be positive even when another entry is negative.
 
 ```wl
-NormalForm[TypeTheoryTerm[Decide[lowestEntry[{3, -1, 0}] == -1]]]
+NormalForm[TypeTheoryTerm[DecideProposition[lowestEntry[{3, -1, 0}] == -1]]]
 ```
 
 <!-- => "true" -->
@@ -2951,7 +2951,7 @@ listed[x_, y_, z___] := {x, y, z};
 rules = TypeTheoryFormalize[listed, "Meaning" -> "Rules"]
 ```
 
-<!-- => {definition DownValues[listed] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[...]} -->
+<!-- => {definition DownValues[listed] : Expressions → OptionType[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[...]} -->
 
 Extend the default environment with them:
 
@@ -2975,7 +2975,7 @@ A call of another head stays as it is, even with two arguments.
 NormalForm[TypeTheoryTerm["DownValues[listed]"[anotherHead[1, 2]]]]
 ```
 
-<!-- => none ∶ Option[Expressions] -->
+<!-- => none ∶ OptionType[Expressions] -->
 
 So does a call of `listed` with fewer arguments.
 
@@ -2983,12 +2983,12 @@ So does a call of `listed` with fewer arguments.
 NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1]]]]
 ```
 
-<!-- => none ∶ Option[Expressions] -->
+<!-- => none ∶ OptionType[Expressions] -->
 
 The same, by [DefinitionallyEqualQ]():
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1, 2]]], TypeTheoryTerm[Typed["some"[{1, 2}], Option[Expressions]]]]
+DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1, 2]]], TypeTheoryTerm[Typed["some"[{1, 2}], OptionType[Expressions]]]]
 ```
 
 <!-- => True -->
@@ -3046,7 +3046,7 @@ The rule matches the whole call, including its head.
 }
 ```
 
-<!-- => {some[{1, 2, 3}], none ∶ Option[Expressions]} -->
+<!-- => {some[{1, 2, 3}], none ∶ OptionType[Expressions]} -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
@@ -3102,7 +3102,7 @@ shortShift[n_Integer] /; -2 <= n <= 1 := {n, n + 1};
 shiftRules = TypeTheoryFormalize[shortShift, "Meaning" -> "Rules"]
 ```
 
-<!-- => {definition "DownValues[shortShift]" : Expressions → Option[Expressions] := ("expression" ∶ Expressions) ↦ MatchFirst[MatchPart[...]]} -->
+<!-- => {definition "DownValues[shortShift]" : Expressions → OptionType[Expressions] := ("expression" ∶ Expressions) ↦ MatchFirst[MatchPart[...]]} -->
 
 Check that the match uses no evaluator test.
 
@@ -3127,7 +3127,7 @@ The lower endpoint gives a result with its sum still quoted. A smaller argument 
 }
 ```
 
-<!-- => {"some"[{-2, -2 + 1}], "none" ∶ Option[Expressions]} -->
+<!-- => {"some"[{-2, -2 + 1}], "none" ∶ OptionType[Expressions]} -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
@@ -3145,7 +3145,7 @@ positiveRun[n__Integer?Positive] := {n};
 signRules = TypeTheoryFormalize[positiveRun, "Meaning" -> "Rules"]
 ```
 
-<!-- => {definition "DownValues[positiveRun]" : Expressions → Option[Expressions] := ("expression" ∶ Expressions) ↦ MatchFirst[...]} -->
+<!-- => {definition "DownValues[positiveRun]" : Expressions → OptionType[Expressions] := ("expression" ∶ Expressions) ↦ MatchFirst[...]} -->
 
 ```wl
 FreeQ[signRules, ExpressionEvaluate]
@@ -3177,7 +3177,7 @@ One composite argument prevents a match.
 }
 ```
 
-<!-- => {some[{2, -3, 5}], none ∶ Option[Expressions]} -->
+<!-- => {some[{2, -3, 5}], none ∶ OptionType[Expressions]} -->
 
 ```wl
 SetTypeTheoryEnvironment["Prelude"]
@@ -3192,7 +3192,7 @@ numericRow[row : {__?NumericQ}] := row;
 rowRules = TypeTheoryFormalize[numericRow, "Meaning" -> "Rules"]
 ```
 
-<!-- => {definition DownValues[numericRow] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[...]} -->
+<!-- => {definition DownValues[numericRow] : Expressions → OptionType[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[...]} -->
 
 The term contains a call to the evaluator for the sequence test.
 
@@ -3209,7 +3209,7 @@ slope[y_] := D[y, t];
 TypeTheoryFormalize[slope, "Meaning" -> "Rules"]
 ```
 
-<!-- => {definition "DownValues[slope]" : Expressions → Option[Expressions] := ("expression" ∶ Expressions) ↦ MatchFirst[MatchPart["expression", 1, (y ∶ Expressions) ↦ MatchValue[∂_t y]] /; (¬AtomQ["expression"] ∧ Decide[Length[{Arguments["expression"]}] == 1]) ∧ Head["expression"] === slope]} -->
+<!-- => {definition "DownValues[slope]" : Expressions → OptionType[Expressions] := ("expression" ∶ Expressions) ↦ MatchFirst[MatchPart["expression", 1, (y ∶ Expressions) ↦ MatchValue[∂_t y]] /; (¬AtomQ["expression"] ∧ DecideProposition[Length[{ExpressionArguments["expression"]}] == 1]) ∧ Head["expression"] === slope]} -->
 
 ---
 

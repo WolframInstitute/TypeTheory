@@ -83,6 +83,11 @@ section gave a value.
 - **[TypeTheoryType]() gives a term's type, never [TypeOf]().** [TypeOf]() is the compiler's: it holds
   its argument, so it sees neither a term in a variable nor one written with `PacletSymbol`, as code
   copied from a page is.
+- **Choose a spelling by its use.** A documented operation or type has a specific UpperCamelCase
+  symbol, such as [HomotopyTransport]() or [OptionType](). A local constructor, lemma or helper
+  usually has a lowerCamelCase string key, such as `"equivalenceProof"` or `"isSet"`. A key's
+  spelling does not determine its declaration kind. Keep imported names intact. Check [Keys]()
+  for the stored key before claiming that two names denote the same declaration.
 - **Show a declaration by its key.** When a page identifies an axiom, theorem, definition or rewrite rule,
   use a lookup such as <code>*env*["univalence"]</code> or <code>[$TypeTheoryEnvironment]()["excludedMiddle"]</code>.
   The output gives the declaration kind, as in `axiom univalence : ...`. Use [TypeTheoryType]() when the example

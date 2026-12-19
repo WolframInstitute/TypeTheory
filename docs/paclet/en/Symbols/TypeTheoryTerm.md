@@ -19,7 +19,7 @@ RelatedTutorials: [Elaboration, TypeTheoryIntroduction]
 ## Details & Options
 
 - [TypeTheoryTerm]() has the attributes [HoldFirst]() and [SequenceHold](). It has to: on its own, <code>[ForAll]()[[Typed]()[x, A], B]</code> evaluates to `B`, and `1 + 1 == 2` to [True](). The environment is evaluated: an environment, or the name of a library environment, such as `"Integers"`. A name of none gives a [Failure]() tagged `"UnknownEnvironment"`, and so does an environment that is that [Failure]().
-- A term without an environment is in the default environment, except beside a term that has one, as in <code>[TypeTheoryCheck]()[*term*, *type*]</code>, where it takes that term's. The prelude has the expressions, strings and matches of the Wolfram Language, such as [Arguments]() and [Head]().
+- A term without an environment is in the default environment, except beside a term that has one, as in <code>[TypeTheoryCheck]()[*term*, *type*]</code>, where it takes that term's. The prelude has the expressions, strings and matches of the Wolfram Language, such as [ExpressionArguments]() and [Head]().
 - <code>[TypeTheoryType]()[[TypeTheoryTerm]()[*term*, *env*]]</code> gives the type of *term*, and <code>[TypeTheoryType]()[[TypeTheoryTerm]()[*term*], *env*]</code> gives its type in *env*.
 - The surface language:
 

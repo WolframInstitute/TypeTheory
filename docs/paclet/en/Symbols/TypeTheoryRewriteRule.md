@@ -178,7 +178,7 @@ The rule of the HoTT environment that makes induction on the circle compute on i
 TypeTheoryEnvironment["HomotopyTypeTheory"]["circleInductionBase"]
 ```
 
-<!-- => rewrite circleInductionBase : ∀_P∶𝕊¹ → Type u ∀_b∶P[circleBase] ∀_l∶Transport[P, circleLoop, b] == b circleInduction[P, b, l, circleBase] ⟶ b -->
+<!-- => rewrite circleInductionBase : ∀_P∶𝕊¹ → Type u ∀_b∶P[circleBase] ∀_l∶HomotopyTransport[P, circleLoop, b] == b circleInduction[P, b, l, circleBase] ⟶ b -->
 
 So induction on the base point computes:
 

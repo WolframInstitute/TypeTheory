@@ -10,11 +10,11 @@ RelatedGuides: [TypeTheory]
 RelatedTutorials: [PatternsAndRewriting, WolframLanguageTheorems, Elaboration, ThePrelude, TypeTheoryIntroduction]
 ---
 
-The prelude declares the expressions of the Wolfram Language as an inductive type, and the monad of pattern matching, so every term, proof and query can use them without naming an environment; <code>[TypeTheoryEnvironment]()["WolframLanguage"]</code> is the prelude by the name it had when they were an environment of their own. A pattern is a function from expressions to its matches, and a definition is the first match of its rules, so a Wolfram Language function has a meaning in the type theory: a total function, whose value is an [Option]() that is none where no rule matches and the expression stays as it is.
+The prelude declares the expressions of the Wolfram Language as an inductive type, and the monad of pattern matching, so every term, proof and query can use them without naming an environment; <code>[TypeTheoryEnvironment]()["WolframLanguage"]</code> is the prelude by the name it had when they were an environment of their own. A pattern is a function from expressions to its matches, and a definition is the first match of its rules, so a Wolfram Language function has a meaning in the type theory: a total function, whose value is an [OptionType]() that is none where no rule matches and the expression stays as it is.
 
 ## Expressions
 
-An expression is an atom, a symbol, a number or a string, which has no parts, or a head applied to a sequence of expressions, its arguments, [Construct]()`[h, a, b]`, which is `h[a, b]`. An atom is data, of the type [Atoms](): a symbol by its full name, an integer, a string, the list of its character codes, or any other atom by its head and its [InputForm](). So [Head](), [Arguments](), [AtomQ]() and [SameQ]() are definitions, which the kernel computes, and only [ExpressionEvaluate](), the expression an expression evaluates to, is an axiom that the Wolfram Language computes. A natural number is an expression where one is expected:
+An expression is an atom, a symbol, a number or a string, which has no parts, or a head applied to a sequence of expressions, its arguments, [Construct]()`[h, a, b]`, which is `h[a, b]`. An atom is data, of the type [Atoms](): a symbol by its full name, an integer, a string, the list of its character codes, or any other atom by its head and its [InputForm](). So [Head](), [ExpressionArguments](), [AtomQ]() and [SameQ]() are definitions, which the kernel computes, and only [ExpressionEvaluate](), the expression an expression evaluates to, is an axiom that the Wolfram Language computes. A natural number is an expression where one is expected:
 
 ```wl
 TypeTheoryType[Construct[7, 1, 2]]
@@ -33,10 +33,10 @@ DefinitionallyEqualQ[
 
 <!-- => True -->
 
-[Arguments]() gives the sequence of an expression's arguments, so that [Construct]()`[Head[e], Arguments[e]]` is *e*, and `{Arguments[e]}` is their list:
+[ExpressionArguments]() gives the sequence of an expression's arguments, so that [Construct]()`[Head[e], ExpressionArguments[e]]` is *e*, and `{ExpressionArguments[e]}` is their list:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[{Arguments[Construct[7, 1, 2]]}], TypeTheoryTerm[Typed[{1, 2}, {Expressions}]]]
+DefinitionallyEqualQ[TypeTheoryTerm[{ExpressionArguments[Construct[7, 1, 2]]}], TypeTheoryTerm[Typed[{1, 2}, {Expressions}]]]
 ```
 
 <!-- => True -->
@@ -119,7 +119,7 @@ TypeTheoryType[n |-> Typed[If[n == 0, Failure["Zero", <|"Value" -> n|>], n - 1],
 
 <!-- => ℕ → (ℕ | Failure) -->
 
-`A | Failure` is a monad, as [Option]() is: `"confirmBind"` continues a value with the function it is given and passes a failure on:
+`A | Failure` is a monad, as [OptionType]() is: `"confirmBind"` continues a value with the function it is given and passes a failure on:
 
 ```wl
 TypeTheoryType["confirmBind"]
@@ -211,19 +211,19 @@ TypeTheoryType[Typed[stock, Association[Strings, Naturals]] |-> Sequence[Keys[st
 
 ## The Monad of Matches
 
-[Match]()`[A]` is the list of the results of a match, in the order they are tried: none, one, or several, as a pattern with an [Orderless]() head or a sequence matches in several ways. Its constants follow the match objects of the prototype paclet Wolfram/Patterns and the Match IR that the compiler of the WolframKernel project built from them. A result is one value, and every match with several results is a sum:
+[MatchResults]()`[A]` is the list of the results of a match, in the order they are tried: none, one, or several, as a pattern with an [Orderless]() head or a sequence matches in several ways. Its constants follow the match objects of the prototype paclet Wolfram/Patterns and the Match IR that the compiler of the WolframKernel project built from them. A result is one value, and every match with several results is a sum:
 
 | | Wolfram/Patterns | the Match IR | in the type theory |
 |---|---|---|---|
-| one result | `MatchValues` | `Values` | [MatchValue]()` : A -> Match[A]` |
-| one result of several values | `MatchValues` | `Values` | [MatchValue]()`[Sequence[a, b]] : Match[Sequence[A, B]]` |
+| one result | `MatchValues` | `Values` | [MatchValue]()` : A -> MatchResults[A]` |
+| one result of several values | `MatchValues` | `Values` | [MatchValue]()`[Sequence[a, b]] : MatchResults[Sequence[A, B]]` |
 | no result | | `Sum[]` | `{}` |
-| alternatives, in order | `MatchSum` | `Sum` | [MatchSum]()` : Match[A] -> Match[A] -> Match[A]` |
-| parts in turn | `MatchProduct` | `Product` | [MatchBind]()` : Match[A] -> (A -> Match[B]) -> Match[B]` |
-| a match at a position | `MatchPart` | `Part` | [MatchPart]()` : Expressions -> ℕ -> (Expressions -> Match[A]) -> Match[A]` |
-| a condition | | `Guard` | [Condition]()` : Match[A] -> Booleans -> Match[A]` |
-| whether it matches | | | [MatchQ]()` : Match[A] -> Booleans` |
-| the rule applied | the first result | the leftmost result | [MatchFirst]()` : Match[A] -> Option[A]` |
+| alternatives, in order | `MatchSum` | `Sum` | [MatchSum]()` : MatchResults[A] -> MatchResults[A] -> MatchResults[A]` |
+| parts in turn | `MatchProduct` | `Product` | [MatchBind]()` : MatchResults[A] -> (A -> MatchResults[B]) -> MatchResults[B]` |
+| a match at a position | `MatchPart` | `Part` | [MatchPart]()` : Expressions -> ℕ -> (Expressions -> MatchResults[A]) -> MatchResults[A]` |
+| a condition | | `Guard` | [Condition]()` : MatchResults[A] -> Booleans -> MatchResults[A]` |
+| whether it matches | | | [MatchQ]()` : MatchResults[A] -> Booleans` |
+| the rule applied | the first result | the leftmost result | [MatchFirst]()` : MatchResults[A] -> OptionType[A]` |
 
 These are the operations of the monad of lists, the monad of nondeterminism, with its alternatives in order: [MatchValue]() is its unit and [MatchBind]() its bind.
 
@@ -238,7 +238,7 @@ DefinitionallyEqualQ[TypeTheoryTerm[MatchFirst[MatchSum[MatchValue[1], MatchValu
 A match with no result gives none, the expression left as it is:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[MatchFirst[Typed[{}, Match[Naturals]]]], TypeTheoryTerm[Typed["none", Option[Naturals]]]]
+DefinitionallyEqualQ[TypeTheoryTerm[MatchFirst[Typed[{}, MatchResults[Naturals]]]], TypeTheoryTerm[Typed["none", OptionType[Naturals]]]]
 ```
 
 <!-- => True -->
@@ -249,14 +249,14 @@ A result holds one value; a sequence of values is one value, a result of the typ
 TypeTheoryType[MatchValue[Sequence[1, "true"]]]
 ```
 
-<!-- => Match[[ℕ, 𝔹]] -->
+<!-- => MatchResults[[ℕ, 𝔹]] -->
 
 [MatchPart]() matches at the part of an expression at a position, its head at 0, with no result out of range, where [Part]() fails:
 
 ```wl
 {
     DefinitionallyEqualQ[TypeTheoryTerm[MatchPart[Construct[7, 1, 2], 2, MatchValue]], TypeTheoryTerm[MatchValue[Typed[2, Expressions]]]],
-    DefinitionallyEqualQ[TypeTheoryTerm[MatchPart[Construct[7, 1], 5, MatchValue]], TypeTheoryTerm[Typed[{}, Match[Expressions]]]]
+    DefinitionallyEqualQ[TypeTheoryTerm[MatchPart[Construct[7, 1], 5, MatchValue]], TypeTheoryTerm[Typed[{}, MatchResults[Expressions]]]]
 }
 ```
 
@@ -264,14 +264,14 @@ TypeTheoryType[MatchValue[Sequence[1, "true"]]]
 
 ## The Rules of a Symbol
 
-The rules of a symbol, its [DownValues](), are a definition of type `Expressions -> Option[Expressions]`, which [TypeTheoryFormalize]() reads with `"Meaning" -> "Rules"`: the expression that an expression rewrites to by the first rule that matches it, and none where no rule does. The left side of each rule is translated from its pattern, every pattern the Wolfram Language has but [KeyValuePattern](), as the tutorial *Patterns and Rewriting* shows construct by construct. The right side is quoted as it is, its pattern variables the parts they match, a sequence variable the sequence of its expressions, `Unevaluated @@ l`, shown `[Sequence @@ l]`, of the type `Expressions...`, spliced where it stands: the rules give one step of evaluation, and the Wolfram Language evaluates the result further. A function whose third argument is a sequence:
+The rules of a symbol, its [DownValues](), are a definition of type `Expressions -> OptionType[Expressions]`, which [TypeTheoryFormalize]() reads with `"Meaning" -> "Rules"`: the expression that an expression rewrites to by the first rule that matches it, and none where no rule does. The left side of each rule is translated from its pattern, every pattern the Wolfram Language has but [KeyValuePattern](), as the tutorial *Patterns and Rewriting* shows construct by construct. The right side is quoted as it is, its pattern variables the parts they match, a sequence variable the sequence of its expressions, `Unevaluated @@ l`, shown `[Sequence @@ l]`, of the type `Expressions...`, spliced where it stands: the rules give one step of evaluation, and the Wolfram Language evaluates the result further. A function whose third argument is a sequence:
 
 ```wl
 listed[x_, y_, z___] := {x, y, z};
 rules = TypeTheoryFormalize[listed, "Meaning" -> "Rules"]
 ```
 
-<!-- => {definition DownValues[listed] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[...]} -->
+<!-- => {definition DownValues[listed] : Expressions → OptionType[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[...]} -->
 
 [SetTypeTheoryEnvironment]() adds the definition to the default:
 
@@ -285,8 +285,8 @@ Lengths, parts, sequences, heads and atoms are all definitions, so the kernel co
 
 ```wl
 {
-    DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1, 2, 3]]], TypeTheoryTerm[Typed["some"[{1, 2, 3}], Option[Expressions]]]],
-    DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1]]], TypeTheoryTerm[Typed["none", Option[Expressions]]]]
+    DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1, 2, 3]]], TypeTheoryTerm[Typed["some"[{1, 2, 3}], OptionType[Expressions]]]],
+    DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[listed[1]]], TypeTheoryTerm[Typed["none", OptionType[Expressions]]]]
 }
 ```
 
@@ -296,7 +296,7 @@ A condition or a pattern test is [SameQ]() of the [ExpressionEvaluate]() of an e
 
 ## Reading Terms Back
 
-[TypeTheoryExpression]() goes the other way from elaboration: it reads a term as the expression of the Wolfram Language it is written as, and the normal form of a term as the value the kernel computes. The step of evaluation by the rules of `listed`, computed in the kernel, is a value of [Option](), and reads as a list:
+[TypeTheoryExpression]() goes the other way from elaboration: it reads a term as the expression of the Wolfram Language it is written as, and the normal form of a term as the value the kernel computes. The step of evaluation by the rules of `listed`, computed in the kernel, is a value of [OptionType](), and reads as a list:
 
 ```wl
 TypeTheoryExpression[NormalForm[TypeTheoryTerm["DownValues[listed]"[listed[1, 2, 3]]]]]

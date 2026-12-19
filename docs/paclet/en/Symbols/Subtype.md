@@ -132,10 +132,10 @@ TypeTheoryType[Subtype[Typed[h, True] |-> True]]
 An option of an element of a subtype, here the number 3 with the proof that its double is 6:
 
 ```wl
-TypeTheoryType[Typed["some"["subtype"[3, "equalityReflexivity"[6]]], Option[Subtype[n |-> n + n == 6]]]]
+TypeTheoryType[Typed["some"["subtype"[3, "equalityReflexivity"[6]]], OptionType[Subtype[n |-> n + n == 6]]]]
 ```
 
-<!-- => Option[{n ∶ ℕ /; n + n == 6}] -->
+<!-- => OptionType[{n ∶ ℕ /; n + n == 6}] -->
 
 ---
 

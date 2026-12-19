@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/MatchBind
 Keywords: [Wolfram Language, expressions, pattern matching, Match, bind, monad, parts in turn, several results, match program, prelude]
-SeeAlso: [Match, MatchValue, MatchSum, MatchPart, MatchFirst, Expressions]
+SeeAlso: [MatchResults, MatchValue, MatchSum, MatchPart, MatchFirst, Expressions]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 ---
@@ -16,7 +16,7 @@ RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 
 ## Details & Options
 
-- For *m* of the type <code>[Match]()[*A*]</code> and *f* a function from *A* to <code>[Match]()[*B*]</code>, <code>[MatchBind]()[*m*, *f*]</code> has the type <code>[Match]()[*B*]</code>. It is a definition of the prelude, by the recursor of lists: the [Join]() of the results of *f* for each result of *m*.
+- For *m* of the type <code>[MatchResults]()[*A*]</code> and *f* a function from *A* to <code>[MatchResults]()[*B*]</code>, <code>[MatchBind]()[*m*, *f*]</code> has the type <code>[MatchResults]()[*B*]</code>. It is a definition of the prelude, by the recursor of lists: the [Join]() of the results of *f* for each result of *m*.
 - A match is the list of its results in the order they are tried, the monad of pattern matching: [MatchBind]() is its bind, the parts of a pattern matched in turn, and [MatchValue]() its unit.
 - A result of *m* for which *f* gives no result is left out, so a [Condition]() in *f* keeps the results that pass it, and one for which *f* gives several results gives them all, in order.
 - Two matches combine by a [MatchBind]() in each, keeping the two results as one value, such as <code>[MatchValue]()[[Sequence]()[*a*, *b*]]</code>.
@@ -29,7 +29,7 @@ RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 TypeTheoryType[MatchBind]
 ```
 
-<!-- => ∀_{A ∶ Type u} ∀_{B ∶ Type v} Match[A] → (A → Match[B]) → Match[B] -->
+<!-- => ∀_{A ∶ Type u} ∀_{B ∶ Type v} MatchResults[A] → (A → MatchResults[B]) → MatchResults[B] -->
 
 ---
 
@@ -39,7 +39,7 @@ The two arguments of `f[1, 2]` matched in turn, the two parts kept as one result
 TypeTheoryType[MatchBind[MatchPart[f[1, 2], 1, MatchValue], x |-> MatchPart[f[1, 2], 2, y |-> MatchValue[Sequence[x, y]]]]]
 ```
 
-<!-- => Match[[Expressions, Expressions]] -->
+<!-- => MatchResults[[Expressions, Expressions]] -->
 
 ---
 
@@ -47,8 +47,8 @@ Of the two ways to split `f[1, 2, 3]`, a condition after the match keeps the one
 
 ```wl
 NormalForm[TypeTheoryTerm[MatchBind[
-    Typed[f[x__, y__] :> {x}, Expressions -> Match[Expressions]][f[1, 2, 3]],
-    e |-> (MatchValue[e] /; Decide[Length[{Arguments[e]}] == 2])
+    Typed[f[x__, y__] :> {x}, Expressions -> MatchResults[Expressions]][f[1, 2, 3]],
+    e |-> (MatchValue[e] /; DecideProposition[Length[{ExpressionArguments[e]}] == 2])
 ]]]
 ```
 
@@ -59,10 +59,10 @@ NormalForm[TypeTheoryTerm[MatchBind[
 The continuation can change the type of the results, here from natural numbers to expressions:
 
 ```wl
-TypeTheoryType[MatchBind[Typed[{1, 2}, Match[Naturals]], n |-> MatchValue[Construct[f, n]]]]
+TypeTheoryType[MatchBind[Typed[{1, 2}, MatchResults[Naturals]], n |-> MatchValue[Construct[f, n]]]]
 ```
 
-<!-- => Match[Expressions] -->
+<!-- => MatchResults[Expressions] -->
 
 ---
 
@@ -70,8 +70,8 @@ Every result of one match with every result of another, in order:
 
 ```wl
 NormalForm[TypeTheoryTerm[MatchBind[
-    Typed[f[___, x_, ___] :> x, Expressions -> Match[Expressions]][f[a, b]],
-    x |-> MatchBind[Typed[g[___, y_, ___] :> y, Expressions -> Match[Expressions]][g[1, 2]], y |-> MatchValue[Unevaluated[{x, y}]]]
+    Typed[f[___, x_, ___] :> x, Expressions -> MatchResults[Expressions]][f[a, b]],
+    x |-> MatchBind[Typed[g[___, y_, ___] :> y, Expressions -> MatchResults[Expressions]][g[1, 2]], y |-> MatchValue[Unevaluated[{x, y}]]]
 ]]]
 ```
 
@@ -86,7 +86,7 @@ restOf[x_, y__] := {y};
 Last[TypeTheoryFormalize[restOf, "Meaning" -> "Rules"]]
 ```
 
-<!-- => definition DownValues[restOf] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (x ∶ Expressions) ↦ MatchBind[MatchValue[[Sequence @@ Drop[{Arguments[expression]}, 1]]], (y ∶ Expressions...) ↦ MatchValue[{y}]]] /; ¬AtomQ[expression] ∧ Decide[2 <= Length[{Arguments[expression]}]]] -->
+<!-- => definition DownValues[restOf] : Expressions → OptionType[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (x ∶ Expressions) ↦ MatchBind[MatchValue[[Sequence @@ Drop[{ExpressionArguments[expression]}, 1]]], (y ∶ Expressions...) ↦ MatchValue[{y}]]] /; ¬AtomQ[expression] ∧ DecideProposition[2 <= Length[{ExpressionArguments[expression]}]]] -->
 
 ## Applications
 
@@ -107,12 +107,12 @@ It is a function from an expression to its matches, as the rule is:
 TypeTheoryType[program]
 ```
 
-<!-- => Expressions → Match[Expressions] -->
+<!-- => Expressions → MatchResults[Expressions] -->
 
 It gives the same match as the rule on `f[1, "a"]`, by computation:
 
 ```wl
-DefinitionallyEqualQ[TypeTheoryTerm[program[f[1, "a"]]], TypeTheoryTerm[Typed[f[x_Integer, y_] :> {y, x}, Expressions -> Match[Expressions]][f[1, "a"]]]]
+DefinitionallyEqualQ[TypeTheoryTerm[program[f[1, "a"]]], TypeTheoryTerm[Typed[f[x_Integer, y_] :> {y, x}, Expressions -> MatchResults[Expressions]][f[1, "a"]]]]
 ```
 
 <!-- => True -->
@@ -123,7 +123,7 @@ With a string first, the test fails and the second argument is never matched:
 NormalForm[TypeTheoryTerm[program[f["a", 1]]]]
 ```
 
-<!-- => {} ∶ Match[Expressions] -->
+<!-- => {} ∶ MatchResults[Expressions] -->
 
 ## Properties and Relations
 
@@ -133,7 +133,7 @@ The definition of [MatchBind]():
 TypeTheoryEnvironment["Prelude"][MatchBind]
 ```
 
-<!-- => definition MatchBind : ∀_{A ∶ Type u} ∀_{B ∶ Type v} Match[A] → (A → Match[B]) → Match[B] := {A ∶ Type u} {B ∶ Type v} (m ∶ Match[A]) (f ∶ A → Match[B]) ↦ List_rec[(t ∶ {A}) ↦ {B}, {}, (x ∶ A) (rest ∶ {A}) (r ∶ {B}) ↦ Join[f[x], r], m] -->
+<!-- => definition MatchBind : ∀_{A ∶ Type u} ∀_{B ∶ Type v} MatchResults[A] → (A → MatchResults[B]) → MatchResults[B] := {A ∶ Type u} {B ∶ Type v} (m ∶ MatchResults[A]) (f ∶ A → MatchResults[B]) ↦ List_rec[(t ∶ {A}) ↦ {B}, {}, (x ∶ A) (rest ∶ {A}) (r ∶ {B}) ↦ Join[f[x], r], m] -->
 
 ---
 
@@ -164,4 +164,4 @@ TypeTheoryType[MatchBind[{1, 2}, x |-> x + 1]]
 TypeTheoryType[MatchBind[{1, 2}, x |-> MatchValue[x + 1]]]
 ```
 
-<!-- => Match[ℕ] -->
+<!-- => MatchResults[ℕ] -->

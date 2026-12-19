@@ -50,10 +50,10 @@ TypeTheoryType[undeclaredName]
 
 <!-- => Failure["ElaborationFailed", ...]: undeclaredName is not a term of the type theory -->
 
-A string on its own is so the name of a constant, and one that names none is refused rather than taken for a string, as a misspelled name would be. Where a string is expected it is the string, and [FromString]()`[s]` is the value of the type expected whose string is *s*, the string where nothing decides, even where *s* names a constant:
+A string on its own is so the name of a constant, and one that names none is refused rather than taken for a string, as a misspelled name would be. Where a string is expected it is the string, and [FromStringLiteral]()`[s]` is the value of the type expected whose string is *s*, the string where nothing decides, even where *s* names a constant:
 
 ```wl
-TypeTheoryType[FromString["true"]]
+TypeTheoryType[FromStringLiteral["true"]]
 ```
 
 <!-- => Strings -->
@@ -561,7 +561,7 @@ TypeTheoryFormalize[squareIntegerQ, "NumberTheory"]
 It decides as Wolfram's does, false at $-4$:
 
 ```wl
-NormalForm[TypeTheoryTerm[Decide[squareIntegerQ[-4]], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[squareIntegerQ, "NumberTheory"]]]]
+NormalForm[TypeTheoryTerm[DecideProposition[squareIntegerQ[-4]], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[squareIntegerQ, "NumberTheory"]]]]
 ```
 
 <!-- => false -->
@@ -645,7 +645,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[powerTotal]]
 An odd power preserves the signs of the entries.
 
 ```wl
-NormalForm[TypeTheoryTerm[Decide[powerTotal[3, {-4, 2, 0}] == -56]]]
+NormalForm[TypeTheoryTerm[DecideProposition[powerTotal[3, {-4, 2, 0}] == -56]]]
 ```
 
 <!-- => "true" -->
@@ -699,11 +699,11 @@ TypeTheoryFormalize[sumOfTwoSquaresQ]
 
 <!-- => {definition sumOfTwoSquaresQ := (n ∶ ℕ) ↦ ∃_{a∶ℕ} (0 ≤ a ∧ a ≤ n ∧ ∃_{b∶ℕ} (a ≤ b ∧ b ≤ n ∧ a^2 + b^2 = n))} -->
 
-The number theory environment decides a statement over a range of natural numbers or of integers by the decision of its property at each number, which elaboration finds under the quantifier's binder, so [Decide]() computes the reading as Wolfram does, 5 and 13 sums of two squares and 7 not:
+The number theory environment decides a statement over a range of natural numbers or of integers by the decision of its property at each number, which elaboration finds under the quantifier's binder, so [DecideProposition]() computes the reading as Wolfram does, 5 and 13 sums of two squares and 7 not:
 
 ```wl
 With[{environment = TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[sumOfTwoSquaresQ, "NumberTheory"]]},
-    Map[Function[n, NormalForm[TypeTheoryTerm[Decide[sumOfTwoSquaresQ[n]], environment]]], {5, 7, 13}]
+    Map[Function[n, NormalForm[TypeTheoryTerm[DecideProposition[sumOfTwoSquaresQ[n]], environment]]], {5, 7, 13}]
 ]
 ```
 
@@ -751,7 +751,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[nextIndex]]
 The index advances by the default step of 2.
 
 ```wl
-NormalForm[TypeTheoryTerm[Decide[nextIndex[5] == 7]]]
+NormalForm[TypeTheoryTerm[DecideProposition[nextIndex[5] == 7]]]
 ```
 
 <!-- => "true" -->
@@ -1034,7 +1034,7 @@ A digit base can also be an argument. The single definition of `admissibleRadixQ
 ```wl
 admissibleRadixQ[b_] := IntegerQ[b] && b >= 2;
 digitSumDividesQ[n_Integer?Positive, b_?admissibleRadixQ] := Divisible[n, DigitSum[n, b]];
-NormalForm[TypeTheoryTerm[Decide[digitSumDividesQ[12, 10]], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[digitSumDividesQ, "NumberTheory"]]]]
+NormalForm[TypeTheoryTerm[DecideProposition[digitSumDividesQ[12, 10]], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[digitSumDividesQ, "NumberTheory"]]]]
 ```
 
 <!-- => true -->
@@ -1106,8 +1106,8 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[allDivisorSumsQ]]
 The powers of 2 in 20 supply every sum needed before the factor 5. The single factor 2 in 10 leaves a gap at 4.
 
 ```wl
-{NormalForm[TypeTheoryTerm[Decide[allDivisorSumsQ[20]]]],
- NormalForm[TypeTheoryTerm[Decide[allDivisorSumsQ[10]]]]}
+{NormalForm[TypeTheoryTerm[DecideProposition[allDivisorSumsQ[20]]]],
+ NormalForm[TypeTheoryTerm[DecideProposition[allDivisorSumsQ[10]]]]}
 ```
 
 <!-- => {true, false} -->
@@ -1209,7 +1209,7 @@ SetTypeTheoryEnvironment[TypeTheoryFormalize[largestGap]]
 The largest gap through 13 is from 7 to 11.
 
 ```wl
-NormalForm[TypeTheoryTerm[Decide[largestGap[13] == 4]]]
+NormalForm[TypeTheoryTerm[DecideProposition[largestGap[13] == 4]]]
 ```
 
 <!-- => "true" -->
@@ -1258,7 +1258,7 @@ TypeTheoryFormalize[squareSumResidueQ, "NumberTheory"]
 The kernel decides it as Wolfram's `MemberQ` does, false at $-1$, which is 3 modulo 4:
 
 ```wl
-NormalForm[TypeTheoryTerm[Decide[squareSumResidueQ[-1]], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[squareSumResidueQ, "NumberTheory"]]]]
+NormalForm[TypeTheoryTerm[DecideProposition[squareSumResidueQ[-1]], TypeTheoryEnvironment["NumberTheory", TypeTheoryFormalize[squareSumResidueQ, "NumberTheory"]]]]
 ```
 
 <!-- => false -->
@@ -1289,14 +1289,14 @@ SetTypeTheoryEnvironment["Prelude"]
 
 <!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
-A function has a second meaning, its rules, which every definition with a deterministic pattern has, whatever its body: with `"Meaning" -> "Rules"`, [TypeTheoryFormalize]() reads the match program of each rule as a match of the prelude, and the rules as a definition of type `Expressions -> Option[Expressions]`, the expression that an expression rewrites to. Nothing is elaborated but the term, and the types are those of expressions, so it is faithful to the Wolfram Language where the first meaning is mathematical. [The Wolfram Language](paclet:WolframInstitute/TypeTheory/tutorial/TheWolframLanguage) tutorial reads the rules of a function:
+A function has a second meaning, its rules, which every definition with a deterministic pattern has, whatever its body: with `"Meaning" -> "Rules"`, [TypeTheoryFormalize]() reads the match program of each rule as a match of the prelude, and the rules as a definition of type `Expressions -> OptionType[Expressions]`, the expression that an expression rewrites to. Nothing is elaborated but the term, and the types are those of expressions, so it is faithful to the Wolfram Language where the first meaning is mathematical. [The Wolfram Language](paclet:WolframInstitute/TypeTheory/tutorial/TheWolframLanguage) tutorial reads the rules of a function:
 
 ```wl
 reversed[s_] := StringReverse[s];
 Last[TypeTheoryFormalize[reversed, "Meaning" -> "Rules"]]
 ```
 
-<!-- => definition DownValues[reversed] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (s ∶ Expressions) ↦ MatchValue[StringReverse[s]]] /; ¬AtomQ[expression] ∧ Decide[Length[{Arguments[expression]}] == 1]] -->
+<!-- => definition DownValues[reversed] : Expressions → OptionType[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (s ∶ Expressions) ↦ MatchValue[StringReverse[s]]] /; ¬AtomQ[expression] ∧ DecideProposition[Length[{ExpressionArguments[expression]}] == 1]] -->
 
 A condition on the entire left side can test the bound variables together. In `f[n_Integer, v_List] /; 0 < n <= Length[v] := {n, v}`, the match compares the integer with zero and with the number of entries of the list. Both comparisons compute on the quoted arguments. A match returns the quoted pair. Wrapping the left side in [HoldPattern]() leaves the match unchanged.
 
@@ -1404,7 +1404,7 @@ TypeTheoryType[ForAll[{Typed[n, Naturals]}, n + 0 == n]]
 | Guarded clauses | rule matching takes the first case whose condition holds | the last case may have a guard when the conditions cover the shared domain, as a literal zero case followed by a positive case covers all natural numbers |
 | Overflow | a typed entry leaves for the generic code, which computes the exact value | none in ℤ; in [TypeTheoryEnvironment]()`["Machine"]`, the leave is a value, `Failure["IntegerOverflow", <||>]` |
 | Arrays | `"PackedArray"::["Integer64", 1]`, memory of a rank and an element type, whose parts are checked as they are read; a matrix, `"PackedArray"::["Integer64", 2]`, made inside a function by `Partition`, rows times columns in one block | lists `{A}` of any length; in [TypeTheoryEnvironment]()`["Machine"]`, `"PackedArray"[A, 1]`, the lists a machine holds, and `"PackedArray"[A, 2]`, its columns and its rows, each as long as the columns; a part that is not there is the value `Failure["PartRange", <||>]` |
-| Pattern matching | a match program, compiled to code that tests and binds the parts of the call | a term of the monad of matches, `Match[A]`, whose first result is the rule applied: a function's rules have type `Expressions -> Option[Expressions]` |
+| Pattern matching | a match program, compiled to code that tests and binds the parts of the call | a term of the monad of matches, `MatchResults[A]`, whose first result is the rule applied: a function's rules have type `Expressions -> OptionType[Expressions]` |
 | Predicates on expressions | a series of patterns gives `True`, with a final `False` | match the structure of the unevaluated argument. This reading accepts only patterns that need no evaluator tests |
 | Quoted sequences | [Apply]() with [Sequence]() can supply the arguments of a call | a single rule application builds the [Apply]() expression. A sequence bound in the pattern supplies its matched arguments directly |
 | Heads and sequences in rules | the head participates in a match and a test on a sequence applies to each member | the match checks the head and length. A test such as `__?NumericQ` uses [ExpressionEvaluate]() for the members |

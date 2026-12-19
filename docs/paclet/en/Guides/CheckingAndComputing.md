@@ -23,11 +23,11 @@ Types, checking, axiom closures, formalizing Wolfram Language functions, and com
 - [TypeTheorySignature]() — the signature of an environment, each constant's structural hash, a theorem's as an axiom of its statement: environments that state the same constants have the same one
 - [TypeTheoryProofTree]() — the natural-deduction derivation of a proof of propositional logic, drawn
 - [TypeTheoryFormalize]() — the declarations that make a Wolfram Language function a constant: a definition where its definitions translate, an axiom it computes otherwise
-- [Expressions]() — the expressions of the Wolfram Language, written as they are, as `a + b c`, `Unevaluated[e]` keeping one from computing, with [Atoms](), `"atom"`, [Construct](), [Arguments]() and [ExpressionEvaluate](), all in the prelude, where [Replace](), [ReplaceList](), [ReplaceAll]() and [ReplaceRepeated]() rewrite with rules translated to matches
-- [Strings]() — the strings, each literal one where a string is expected, with signatures for the string functions; [FromString]() the value of a type written by a string, of the class `"IsString"`
+- [Expressions]() — the expressions of the Wolfram Language, written as they are, as `a + b c`, `Unevaluated[e]` keeping one from computing, with [Atoms](), `"atom"`, [Construct](), [ExpressionArguments]() and [ExpressionEvaluate](), all in the prelude, where [Replace](), [ReplaceList](), [ReplaceAll]() and [ReplaceRepeated]() rewrite with rules translated to matches
+- [Strings]() — the strings, each literal one where a string is expected, with signatures for the string functions; [FromStringLiteral]() the value of a type written by a string, of the class `"IsString"`
 - `"emptySequence"` and `"sequencePrepend"` — the sequences of elements of different types, `Sequence[a, b]`, of the type `Sequence[A, B]`: the arguments a Wolfram Language function is applied to
 - `A...` — the sequences of any number of elements of `A`, written held as the Wolfram Language holds them, `Unevaluated[a, b, ...]`, and shown in brackets, `[a, b, ...]`, with [Prepend]() and `Unevaluated @@ l`: the arguments of an expression, which [Construct]() takes
-- [Match]() — the matches, lists of results, with [MatchValue]() one result, [MatchSum]() alternatives in order, [MatchBind]() parts in turn, [MatchPart]() a part of an expression and [MatchFirst]() the result the Wolfram Language applies
+- [MatchResults]() — the matches, lists of results, with [MatchValue]() one result, [MatchSum]() alternatives in order, [MatchBind]() parts in turn, [MatchPart]() a part of an expression and [MatchFirst]() the result the Wolfram Language applies
 - [DefinitionallyEqualQ]() — whether two terms are equal by computation
 - [WeakHeadNormalForm]() — a term reduced until its head can no longer reduce
 - [NormalForm]() — a term reduced in every part, under its binders too: its value

@@ -134,7 +134,7 @@ TypeTheoryEnvironment["Integers"]["integerEqual"]
 So deciding whether $-3 + 3$ is 0 computes through the lifts to a Boolean:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[Typed[2 - 5, Integers] + Typed[4 - 1, Integers] == 0], "Integers"]]
+WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Typed[2 - 5, Integers] + Typed[4 - 1, Integers] == 0], "Integers"]]
 ```
 
 <!-- => true -->

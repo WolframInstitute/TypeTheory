@@ -89,7 +89,7 @@ WeakHeadNormalForm[TypeTheoryTerm[Typed[Default, CartesianProductType[Naturals, 
 The instances are tried the latest declared first, at most 32 deep. Where none applies, elaboration fails:
 
 ```wl
-TypeTheoryType[Typed[Default, Option[Naturals]]]
+TypeTheoryType[Typed[Default, OptionType[Naturals]]]
 ```
 
 <!-- => Failure["NoInstance", ...] -->
@@ -127,10 +127,10 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ## Decisions
 
-The prelude's decisions are instances. [Decide]() takes a proposition and finds its decision, a term of <code>[Decidable]()[*p*]</code>, among them; [Less]() and [Unequal]() unfold to propositions that have one:
+The prelude's decisions are instances. [DecideProposition]() takes a proposition and finds its decision, a term of <code>[Decidable]()[*p*]</code>, among them; [Less]() and [Unequal]() unfold to propositions that have one:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[2 < 3 && 4 != 5]]]
+WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[2 < 3 && 4 != 5]]]
 ```
 
 <!-- => true -->
@@ -159,7 +159,7 @@ An instance-implicit argument whose type is a function type, as a decision of a 
 SetTypeTheoryEnvironment[{
     TypeTheoryDefinition[DecideAt, Function[
         {Typed[p, Naturals -> TypeUniverse[0]], Annotation[Typed[d, ForAll[{Typed[k, Naturals]}, Decidable[p[k]]]], "InstanceImplicit"], Typed[n, Naturals]},
-        Construct[Decide, p[n], d[n]]
+        Construct[DecideProposition, p[n], d[n]]
     ]]
 }]
 ```
@@ -174,7 +174,7 @@ WeakHeadNormalForm[TypeTheoryTerm[DecideAt[Function[{Typed[k, Naturals]}, k <= 3
 
 <!-- => true -->
 
-So <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> decides a statement about the numbers of a range with [Decide](), by the decision of its property at each number. A property with no decision at a variable has none:
+So <code>[TypeTheoryEnvironment]()["NumberTheory"]</code> decides a statement about the numbers of a range with [DecideProposition](), by the decision of its property at each number. A property with no decision at a variable has none:
 
 ```wl
 TypeTheoryType[DecideAt[Function[{Typed[k, Naturals]}, Exists[{Typed[j, Naturals]}, j == k]], 2]]
@@ -185,7 +185,7 @@ TypeTheoryType[DecideAt[Function[{Typed[k, Naturals]}, Exists[{Typed[j, Naturals
 The prelude builds decisions from decisions it finds. Two lists are equal when their entries are, so equality of lists of numbers is decided entry by entry:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[{1, 2, 3} == {1, 2, 3} && {1, 2} != {1, 3} && {1} != {1, 1}]]]
+WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[{1, 2, 3} == {1, 2, 3} && {1, 2} != {1, 3} && {1} != {1, 1}]]]
 ```
 
 <!-- => true -->
@@ -238,7 +238,7 @@ WeakHeadNormalForm[TypeTheoryTerm["successor"["true"]]]
 Coercions chain, at most three of them: a Boolean where an optional natural number is expected becomes a number, then its option:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Typed["true", Option[Naturals]]]]
+WeakHeadNormalForm[TypeTheoryTerm[Typed["true", OptionType[Naturals]]]]
 ```
 
 <!-- => some[↑true] -->

@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/MatchSum
 Keywords: [Wolfram Language, pattern matching, Match, alternatives, order, several results, rules in turn, Join, monad, prelude]
-SeeAlso: [Match, MatchValue, MatchBind, MatchFirst, Alternatives, Join, ReplaceList]
+SeeAlso: [MatchResults, MatchValue, MatchBind, MatchFirst, Alternatives, Join, ReplaceList]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 ---
@@ -16,7 +16,7 @@ RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 
 ## Details & Options
 
-- <code>[MatchSum]()[*m1*, *m2*]</code> has the type <code>[Match]()[*A*]</code> when *m1* and *m2* have it. It is a definition of the prelude, the [Join]() of the two lists of results.
+- <code>[MatchSum]()[*m1*, *m2*]</code> has the type <code>[MatchResults]()[*A*]</code> when *m1* and *m2* have it. It is a definition of the prelude, the [Join]() of the two lists of results.
 - [MatchSum]() is where a match gets several results: the alternatives of a pattern, the rules tried in turn, and the ways a sequence or an [Orderless]() head matches. [MatchValue]() holds one value, and `{}` is the match with no result, the unit of [MatchSum]().
 - The alternatives keep their order, and a result that both give is there twice. [MatchFirst]() takes a result of *m1* before any of *m2*, as the Wolfram Language applies the first rule that matches.
 - [MatchSum]() takes two matches; more alternatives are sums of sums.
@@ -29,7 +29,7 @@ RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 TypeTheoryType[MatchSum]
 ```
 
-<!-- => ∀_{A ∶ Type u} Match[A] → Match[A] → Match[A] -->
+<!-- => ∀_{A ∶ Type u} MatchResults[A] → MatchResults[A] → MatchResults[A] -->
 
 ---
 
@@ -37,10 +37,10 @@ A list of rules is the sum of the matches of each rule, the same by computation:
 
 ```wl
 DefinitionallyEqualQ[
-    TypeTheoryTerm[Typed[{f[x_, y_] :> {y, x}, f[x__] :> {x}}, Expressions -> Match[Expressions]][f[1, 2]]],
+    TypeTheoryTerm[Typed[{f[x_, y_] :> {y, x}, f[x__] :> {x}}, Expressions -> MatchResults[Expressions]][f[1, 2]]],
     TypeTheoryTerm[MatchSum[
-        Typed[f[x_, y_] :> {y, x}, Expressions -> Match[Expressions]][f[1, 2]],
-        Typed[f[x__] :> {x}, Expressions -> Match[Expressions]][f[1, 2]]
+        Typed[f[x_, y_] :> {y, x}, Expressions -> MatchResults[Expressions]][f[1, 2]],
+        Typed[f[x__] :> {x}, Expressions -> MatchResults[Expressions]][f[1, 2]]
     ]]
 ]
 ```
@@ -95,7 +95,7 @@ They are the first result of the sum of the matches of the two rules:
 swapping["DownValues[swapped]"]
 ```
 
-<!-- => definition DownValues[swapped] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchSum[...]] -->
+<!-- => definition DownValues[swapped] : Expressions → OptionType[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchSum[...]] -->
 
 ## Properties and Relations
 
@@ -105,14 +105,14 @@ The definition of [MatchSum]():
 TypeTheoryEnvironment["Prelude"][MatchSum]
 ```
 
-<!-- => definition MatchSum : ∀_{A ∶ Type u} Match[A] → Match[A] → Match[A] := {A ∶ Type u} (m ∶ Match[A]) (n ∶ Match[A]) ↦ Join[m, n] -->
+<!-- => definition MatchSum : ∀_{A ∶ Type u} MatchResults[A] → MatchResults[A] → MatchResults[A] := {A ∶ Type u} (m ∶ MatchResults[A]) (n ∶ MatchResults[A]) ↦ Join[m, n] -->
 
 ---
 
 The match with no result is a unit on the left for every match, by computation:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[m, Match[Naturals]]}, MatchSum[{}, m] == m], {"Introduce"[m], "Reflexivity"}]
+TypeTheoryProof[ForAll[{Typed[m, MatchResults[Naturals]]}, MatchSum[{}, m] == m], {"Introduce"[m], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
@@ -120,7 +120,7 @@ TypeTheoryProof[ForAll[{Typed[m, Match[Naturals]]}, MatchSum[{}, m] == m], {"Int
 On the right it is one by induction on the list of results:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[m, Match[Naturals]]}, MatchSum[m, {}] == m], {
+TypeTheoryProof[ForAll[{Typed[m, MatchResults[Naturals]]}, MatchSum[m, {}] == m], {
     "Introduce"[m],
     "Induction"[m],
     "Reflexivity",
@@ -137,7 +137,7 @@ TypeTheoryProof[ForAll[{Typed[m, Match[Naturals]]}, MatchSum[m, {}] == m], {
 The first result of a sum is the left alternative's where it has one, whatever the right one:
 
 ```wl
-TypeTheoryProof[ForAll[{a, Typed[m, Match[Naturals]]}, MatchFirst[MatchSum[MatchValue[a], m]] == "some"[a]], {"Introduce"[a, m], "Reflexivity"}]
+TypeTheoryProof[ForAll[{a, Typed[m, MatchResults[Naturals]]}, MatchFirst[MatchSum[MatchValue[a], m]] == "some"[a]], {"Introduce"[a, m], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
@@ -158,7 +158,7 @@ Three alternatives are a sum of sums:
 TypeTheoryType[MatchSum[MatchValue[1], MatchSum[MatchValue[2], MatchValue[3]]]]
 ```
 
-<!-- => Match[ℕ] -->
+<!-- => MatchResults[ℕ] -->
 
 ---
 

@@ -73,7 +73,7 @@ Use homotopy type theory as the default. <code>[TypeTheoryEnvironment]()[{}]</co
 Block[{$TypeTheoryEnvironment = "HomotopyTypeTheory"}, TypeTheoryEnvironment[{}]["univalence"]]
 ```
 
-<!-- => axiom univalence : ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
+<!-- => axiom univalence : ∀_A∶Type u ∀_B∶Type u IsTypeEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
 
 ---
 

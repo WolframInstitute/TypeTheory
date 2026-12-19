@@ -52,7 +52,7 @@ Every machine and rewriting system along the ladder is a single partial step fun
 $TypeTheoryEnvironment["steps"]
 ```
 
-<!-- => definition steps : ∀_{S ∶ Type} (S → Option[S]) → ℕ → S → Option[S] := {S ∶ Type} (step ∶ S → Option[S]) (n ∶ ℕ) (s ∶ S) ↦ ℕ_rec[(k ∶ ℕ) ↦ Option[S], some[s], (k ∶ ℕ) (previous ∶ Option[S]) ↦ optionBind[previous, step], n] -->
+<!-- => definition steps : ∀_{S ∶ Type} (S → OptionType[S]) → ℕ → S → OptionType[S] := {S ∶ Type} (step ∶ S → OptionType[S]) (n ∶ ℕ) (s ∶ S) ↦ ℕ_rec[(k ∶ ℕ) ↦ OptionType[S], some[s], (k ∶ ℕ) (previous ∶ OptionType[S]) ↦ optionBind[previous, step], n] -->
 
 Iteration obeys the additive law `"stepsAdd"`: taking $m + n$ steps is taking $m$ steps and then $n$ more from whatever configuration they reach:
 
@@ -60,7 +60,7 @@ Iteration obeys the additive law `"stepsAdd"`: taking $m + n$ steps is taking $m
 $TypeTheoryEnvironment["stepsAdd"]
 ```
 
-<!-- => theorem stepsAdd : ∀_S∶Type ∀_step∶S → Option[S] ∀_m∶ℕ ∀_n∶ℕ ∀_s∶S steps[step, m + n, s] == optionBind[steps[step, m, s], (y ∶ S) ↦ steps[step, n, y]] -->
+<!-- => theorem stepsAdd : ∀_S∶Type ∀_step∶S → OptionType[S] ∀_m∶ℕ ∀_n∶ℕ ∀_s∶S steps[step, m + n, s] == optionBind[steps[step, m, s], (y ∶ S) ↦ steps[step, n, y]] -->
 
 Each rung is stated as a `"forwardSimulation"` along a binary relation $R : S \to T \to \mathrm{Prop}$. Whenever $R(s, t)$ holds and the source system $f$ steps from $s$ to $s_2$, the target system $g$ takes $k \ge 1$ steps from $t$ to some $t_2$ with $R(s_2, t_2)$. Relations are needed for two reasons: Wolfram's (2,3) machine has no periodic orbits, so no time-independent function can follow a cyclic tag system step for step; and for finite runs the remaining step budgets live inside $R$:
 
@@ -68,7 +68,7 @@ Each rung is stated as a `"forwardSimulation"` along a binary relation $R : S \t
 $TypeTheoryEnvironment["forwardSimulation"]
 ```
 
-<!-- => definition forwardSimulation : ∀_{S ∶ Type} ∀_{T ∶ Type} (S → Option[S]) → (T → Option[T]) → (S → T → Prop) → Prop := {S ∶ Type} {T ∶ Type} (f ∶ S → Option[S]) (g ∶ T → Option[T]) (R ∶ S → T → Prop) ↦ ∀_s∶S ∀_t∶T ∀_s2∶S R[s, t] ⇒ f[s] == some[s2] ⇒ ∃_k∶ℕ (1 ≤ k ∧ ∃_t2∶T (steps[g, k, t] == some[t2] ∧ R[s2, t2])) -->
+<!-- => definition forwardSimulation : ∀_{S ∶ Type} ∀_{T ∶ Type} (S → OptionType[S]) → (T → OptionType[T]) → (S → T → Prop) → Prop := {S ∶ Type} {T ∶ Type} (f ∶ S → OptionType[S]) (g ∶ T → OptionType[T]) (R ∶ S → T → Prop) ↦ ∀_s∶S ∀_t∶T ∀_s2∶S R[s, t] ⇒ f[s] == some[s2] ⇒ ∃_k∶ℕ (1 ≤ k ∧ ∃_t2∶T (steps[g, k, t] == some[t2] ∧ R[s2, t2])) -->
 
 By induction on $n$, `"forwardSimulationSteps"` lifts a single-step simulation to multi-step runs: $n$ steps of $f$ are matched by $j \ge n$ steps of $g$:
 
@@ -76,7 +76,7 @@ By induction on $n$, `"forwardSimulationSteps"` lifts a single-step simulation t
 $TypeTheoryEnvironment["forwardSimulationSteps"]
 ```
 
-<!-- => theorem forwardSimulationSteps : ∀_S∶Type ∀_T∶Type ∀_f∶S → Option[S] ∀_g∶T → Option[T] ∀_R∶S → T → Prop forwardSimulation[f, g, R] ⇒ ∀_n∶ℕ ∀_s∶S ∀_t∶T ∀_s2∶S R[s, t] ⇒ steps[f, n, s] == some[s2] ⇒ ∃_j∶ℕ (n ≤ j ∧ ∃_t2∶T (steps[g, j, t] == some[t2] ∧ R[s2, t2])) -->
+<!-- => theorem forwardSimulationSteps : ∀_S∶Type ∀_T∶Type ∀_f∶S → OptionType[S] ∀_g∶T → OptionType[T] ∀_R∶S → T → Prop forwardSimulation[f, g, R] ⇒ ∀_n∶ℕ ∀_s∶S ∀_t∶T ∀_s2∶S R[s, t] ⇒ steps[f, n, s] == some[s2] ⇒ ∃_j∶ℕ (n ≤ j ∧ ∃_t2∶T (steps[g, j, t] == some[t2] ∧ R[s2, t2])) -->
 
 Two simulations compose through `"forwardSimulationCompose"` along the relational composition $\exists t : T.\ R(s, t) \land R_2(t, u)$: a step of $f$ gives $k \ge 1$ steps of $g$, and `"forwardSimulationSteps"` lifts those $k$ steps to $j \ge k \ge 1$ steps of $h$:
 
@@ -84,7 +84,7 @@ Two simulations compose through `"forwardSimulationCompose"` along the relationa
 $TypeTheoryEnvironment["forwardSimulationCompose"]
 ```
 
-<!-- => theorem forwardSimulationCompose : ∀_S∶Type ∀_T∶Type ∀_U∶Type ∀_f∶S → Option[S] ∀_g∶T → Option[T] ∀_h∶U → Option[U] ∀_R∶S → T → Prop ∀_R2∶T → U → Prop forwardSimulation[f, g, R] ⇒ forwardSimulation[g, h, R2] ⇒ forwardSimulation[f, h, (s ∶ S) (u ∶ U) ↦ ∃_t∶T (R[s, t] ∧ R2[t, u])] -->
+<!-- => theorem forwardSimulationCompose : ∀_S∶Type ∀_T∶Type ∀_U∶Type ∀_f∶S → OptionType[S] ∀_g∶T → OptionType[T] ∀_h∶U → OptionType[U] ∀_R∶S → T → Prop ∀_R2∶T → U → Prop forwardSimulation[f, g, R] ⇒ forwardSimulation[g, h, R2] ⇒ forwardSimulation[f, h, (s ∶ S) (u ∶ U) ↦ ∃_t∶T (R[s, t] ∧ R2[t, u])] -->
 
 Two recurring special cases construct simulations in one line. First, a map $\varphi : S \to T$ that commutes with $f$ and $g$ induces a one-step simulation along $d = \varphi(c)$, written `phi` in the theorem:
 
@@ -92,7 +92,7 @@ Two recurring special cases construct simulations in one line. First, a map $\va
 $TypeTheoryEnvironment["relabelingSimulation"]
 ```
 
-<!-- => theorem relabelingSimulation : ∀_S∶Type ∀_T∶Type ∀_f∶S → Option[S] ∀_g∶T → Option[T] ∀_phi∶S → T (∀_c∶S g[phi[c]] == optionMap[phi, f[c]]) ⇒ forwardSimulation[f, g, (c ∶ S) (d ∶ T) ↦ d == phi[c]] -->
+<!-- => theorem relabelingSimulation : ∀_S∶Type ∀_T∶Type ∀_f∶S → OptionType[S] ∀_g∶T → OptionType[T] ∀_phi∶S → T (∀_c∶S g[phi[c]] == optionMap[phi, f[c]]) ⇒ forwardSimulation[f, g, (c ∶ S) (d ∶ T) ↦ d == phi[c]] -->
 
 Second, a step function $g$ that agrees with $f$ wherever $f$ is defined (stated as `g[c] == orElse[f[c], g[c]]`, so cases where $f(c)$ is `"none"` reduce to $g(c) = g(c)$) simulates $f$ along equality:
 
@@ -100,7 +100,7 @@ Second, a step function $g$ that agrees with $f$ wherever $f$ is defined (stated
 $TypeTheoryEnvironment["agreementSimulation"]
 ```
 
-<!-- => theorem agreementSimulation : ∀_S∶Type ∀_f∶S → Option[S] ∀_g∶S → Option[S] (∀_c∶S g[c] == orElse[f[c], g[c]]) ⇒ forwardSimulation[f, g, (c ∶ S) (d ∶ S) ↦ d == c] -->
+<!-- => theorem agreementSimulation : ∀_S∶Type ∀_f∶S → OptionType[S] ∀_g∶S → OptionType[S] (∀_c∶S g[c] == orElse[f[c], g[c]]) ⇒ forwardSimulation[f, g, (c ∶ S) (d ∶ S) ↦ d == c] -->
 
 ## Rung 6: System 3 to Wolfram's (2,3) Machine
 
@@ -164,7 +164,7 @@ At the edge of the tape, `"lookaheadStep"` stops with `"none"`:
 NormalForm[TypeTheoryTerm["lookaheadStep"["system0", "lookaheadConfiguration"[{"color2"}, "color0", {}, "stateA"]]]]
 ```
 
-<!-- => none ∶ Option[LookaheadConfiguration] -->
+<!-- => none ∶ OptionType[LookaheadConfiguration] -->
 
 The standard Turing machine step `"turingMachineStep"` instead extends the tape by a blank `"color0"`:
 
@@ -256,7 +256,7 @@ The proof term of `"system0Simulates1"` builds the existential witness `"system0
 $TypeTheoryEnvironment["system0Simulates1"]["Term"]
 ```
 
-<!-- => (s ∶ LookaheadConfiguration) (t ∶ LookaheadConfiguration) (s2 ∶ LookaheadConfiguration) (related ∶ t == s) (stepped ∶ lookaheadStep[system1, s] == some[s2]) ↦ existsIntroduction[system0Steps[s], andIntroduction[system0StepsPositive[s], existsIntroduction[s2, andIntroduction[equalityTransitivity[equalityTransitivity[equalityCongruence[(x ∶ LookaheadConfiguration) ↦ steps[lookaheadStep[system0], system0Steps[s], x], related], system0FollowsSystem1[s]], equalityCongruence[(o ∶ Option[LookaheadConfiguration]) ↦ orElse[o, steps[lookaheadStep[system0], system0Steps[s], s]], stepped]], equalityReflexivity[s2]]]]] ∶ forwardSimulation[lookaheadStep[system1], lookaheadStep[system0], (c ∶ LookaheadConfiguration) (d ∶ LookaheadConfiguration) ↦ d == c] -->
+<!-- => (s ∶ LookaheadConfiguration) (t ∶ LookaheadConfiguration) (s2 ∶ LookaheadConfiguration) (related ∶ t == s) (stepped ∶ lookaheadStep[system1, s] == some[s2]) ↦ existsIntroduction[system0Steps[s], andIntroduction[system0StepsPositive[s], existsIntroduction[s2, andIntroduction[equalityTransitivity[equalityTransitivity[equalityCongruence[(x ∶ LookaheadConfiguration) ↦ steps[lookaheadStep[system0], system0Steps[s], x], related], system0FollowsSystem1[s]], equalityCongruence[(o ∶ OptionType[LookaheadConfiguration]) ↦ orElse[o, steps[lookaheadStep[system0], system0Steps[s], s]], stepped]], equalityReflexivity[s2]]]]] ∶ forwardSimulation[lookaheadStep[system1], lookaheadStep[system0], (c ∶ LookaheadConfiguration) (d ∶ LookaheadConfiguration) ↦ d == c] -->
 
 And [TypeTheoryProofTree]() draws the derivation of `"system0Simulates3"`: `"phi3Step"` and `"phi2Step"` each pass through `"relabelingSimulation"`, join by `"forwardSimulationCompose"`, and compose with `"system0Simulates1"`:
 
@@ -278,7 +278,7 @@ A 2-tag system is polymorphic over its symbol type $S$: `"tagStep"[productions, 
 TypeTheoryType["tagStep"]
 ```
 
-<!-- => ∀_{S ∶ Type} (S → {S}) → {S} → Option[{S}] -->
+<!-- => ∀_{S ∶ Type} (S → {S}) → {S} → OptionType[{S}] -->
 
 A cyclic tag configuration holds a bit list `data` and a list of bit-list `appendants`. Each step of `"cyclicTagStep"` removes the first bit $b$ of `data`, appends the first appendant $a$ when $b$ is `"true"` (and nothing when `"false"`), and rotates $a$ to the back of `appendants`. Carrying the rotated appendants inside the configuration eliminates any phase counter:
 
@@ -760,7 +760,7 @@ Table[
 ]
 ```
 
-<!-- => {some[{false, false, true, true}], some[{true, true}], some[{true, true, false, false}], Typed[none, Option[{𝔹}]]} -->
+<!-- => {some[{false, false, true, true}], some[{true, true}], some[{true, true, false, false}], Typed[none, OptionType[{𝔹}]]} -->
 
 ### The Relation and the Theorem
 
@@ -983,7 +983,7 @@ TypeTheoryAxiomClosure[TypeTheoryTerm["system0SimulatesSystem4"]]
 
 ### The Proof
 
-Over $\mathrm{GF}(2)$, Rule 60's step function `"stepR"` satisfies the Frobenius identity `"stepRIteratePow2"`: iterating `"stepR"` $2^w$ times equals shifting right by $2^w$ XOR the identity. From that identity, induction on $w$ establishes orthogonality (`"parAtRowBits"`): `"parAt"["rowBits"[2^w, i], k] == Decide[k == i]` for all $i, k < 2^w$:
+Over $\mathrm{GF}(2)$, Rule 60's step function `"stepR"` satisfies the Frobenius identity `"stepRIteratePow2"`: iterating `"stepR"` $2^w$ times equals shifting right by $2^w$ XOR the identity. From that identity, induction on $w$ establishes orthogonality (`"parAtRowBits"`): `"parAt"["rowBits"[2^w, i], k] == DecideProposition[k == i]` for all $i, k < 2^w$:
 
 ```wl
 {$TypeTheoryEnvironment["stepRIteratePow2"], $TypeTheoryEnvironment["parAtRowBits"]}
@@ -1049,7 +1049,7 @@ Each layer computes directly in the kernel:
 $TypeTheoryEnvironment["decodeTM"]
 ```
 
-<!-- => definition decodeTM : ℕ → ℕ → ℕ → LookaheadConfiguration → Option[BinaryConfiguration] := (S ∶ ℕ) (N ∶ ℕ) (b ∶ ℕ) (cfg ∶ LookaheadConfiguration) ↦ optionBind[decodeW23[N, b, cfg], (dw ∶ {𝔹}) ↦ optionBind[undbl[dw], decodeCTS[S]]] -->
+<!-- => definition decodeTM : ℕ → ℕ → ℕ → LookaheadConfiguration → OptionType[BinaryConfiguration] := (S ∶ ℕ) (N ∶ ℕ) (b ∶ ℕ) (cfg ∶ LookaheadConfiguration) ↦ optionBind[decodeW23[N, b, cfg], (dw ∶ {𝔹}) ↦ optionBind[undbl[dw], decodeCTS[S]]] -->
 
 ### The Universality Theorem
 

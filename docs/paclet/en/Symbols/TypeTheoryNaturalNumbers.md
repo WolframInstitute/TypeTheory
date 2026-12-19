@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/TypeTheoryNaturalNumbers
 Keywords: [natural numbers, literals, addition, multiplication, arithmetic, integers, GMP, trusted, declaration, environment, unary numbers, GCD, decision]
-SeeAlso: [TypeTheoryInductiveType, TypeTheoryEnvironment, Naturals, WeakHeadNormalForm, Decide]
+SeeAlso: [TypeTheoryInductiveType, TypeTheoryEnvironment, Naturals, WeakHeadNormalForm, DecideProposition]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [ThePrelude, Foundations]
 ---

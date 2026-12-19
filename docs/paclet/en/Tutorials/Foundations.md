@@ -338,10 +338,10 @@ Two types with the same structure are then interchangeable in every statement. T
 In the HoTT environment, an equivalence is bi-invertible, a function with a left inverse and a right inverse:
 
 ```wl
-hott[IsEquivalence]
+hott[IsTypeEquivalence]
 ```
 
-<!-- => inductive IsEquivalence : ∀_{A∶Type u} ∀_{B∶Type v} (A → B) → Type (max u v) | EquivalenceProof : ∀_{A∶Type u} ∀_{B∶Type v} ∀_{f∶A → B} ∀_leftInverse∶B → A (∀_x∶A leftInverse[f[x]] == x) → ∀_rightInverse∶B → A (∀_y∶B f[rightInverse[y]] == y) → IsEquivalence[f] -->
+<!-- => inductive IsTypeEquivalence : ∀_{A∶Type u} ∀_{B∶Type v} (A → B) → Type (max u v) | equivalenceProof : ∀_{A∶Type u} ∀_{B∶Type v} ∀_{f∶A → B} ∀_leftInverse∶B → A (∀_x∶A leftInverse[f[x]] == x) → ∀_rightInverse∶B → A (∀_y∶B f[rightInverse[y]] == y) → IsTypeEquivalence[f] -->
 
 Univalence is an axiom there:
 
@@ -349,12 +349,12 @@ Univalence is an axiom there:
 hott["univalence"]
 ```
 
-<!-- => axiom univalence : ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
+<!-- => axiom univalence : ∀_A∶Type u ∀_B∶Type u IsTypeEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
 
 An axiom does not compute. Carrying `true` along the path that negation gives, `"equivalenceToEquality"["negationEquivalence"]`, stops at the axiom:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Transport[X |-> X, "equivalenceToEquality"["negationEquivalence"], "true"], hott]]
+WeakHeadNormalForm[TypeTheoryTerm[HomotopyTransport[X |-> X, "equivalenceToEquality"["negationEquivalence"], "true"], hott]]
 ```
 
 <!-- => Equal_rec[(z∶Type) (q∶𝔹 == z)↦((X∶Type)↦X)[z],true,equivalenceToEquality[negationEquivalence]] -->
@@ -365,7 +365,7 @@ That it gives `false` is the theorem `"univalenceComputation"`, an equation prov
 hott["universeNotSet"]
 ```
 
-<!-- => theorem universeNotSet : ¬IsSet[Type] -->
+<!-- => theorem universeNotSet : ¬isSet[Type] -->
 
 This is why univalence contradicts Prop: under the prelude's rules every type is a set.
 
@@ -374,10 +374,10 @@ This is why univalence contradicts Prop: under the prelude's rules every type is
 In cubical type theory, a path is a function from the interval, and univalence is a theorem whose proof computes. An equivalence there is a function whose fibers are contractible:
 
 ```wl
-cubical[Equivalence]
+cubical[TypeEquivalence]
 ```
 
-<!-- => definition Equivalence : Type u → Type u → Type u := (A ∶ Type u) (B ∶ Type u) ↦ Σ_f∶A → B IsEquivalence[f] -->
+<!-- => definition TypeEquivalence : Type u → Type u → Type u := (A ∶ Type u) (B ∶ Type u) ↦ Σ_f∶A → B IsTypeEquivalence[f] -->
 
 The two forms of an equivalence, bi-invertible and contractible fibers, are logically equivalent, and each is a proposition, so either serves univalence. `"equivalenceToPath"` turns an equivalence into a line of Glue types, and transport along it applies the equivalence, by computation:
 

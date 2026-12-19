@@ -61,7 +61,7 @@ WeakHeadNormalForm[TypeTheoryTerm[double[5]]]
 The recursor of the Booleans is a conditional, with the case of `"false"` first; $3 \le 2$ decides to `"false"`:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[InductiveRecursor[Booleans][Naturals &, 10, 20, Decide[3 <= 2]]]]
+WeakHeadNormalForm[TypeTheoryTerm[InductiveRecursor[Booleans][Naturals &, 10, 20, DecideProposition[3 <= 2]]]]
 ```
 
 <!-- => 10 -->

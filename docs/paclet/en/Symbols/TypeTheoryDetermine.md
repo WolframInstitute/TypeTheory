@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/TypeTheoryDetermine
 Keywords: [determine, decision, theorem proving, proof, refutation, counterexample, independence, finite models, undetermined, automatic, LLM, LLMFunction, verification]
-SeeAlso: [TypeTheoryProof, TypeTheoryProofReport, TypeTheoryAssumptions, TypeTheoryConsequences, TypeTheoryTermination, TypeTheoryTactic, TypeTheoryTheorem, Decide, LLMFunction]
+SeeAlso: [TypeTheoryProof, TypeTheoryProofReport, TypeTheoryAssumptions, TypeTheoryConsequences, TypeTheoryTermination, TypeTheoryTactic, TypeTheoryTheorem, DecideProposition, LLMFunction]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [AutomatedAnalysisAndDiscovery, DeterminingFermatsLittleTheorem, TypeTheoryIntroduction, ProgramsAndProofs]
 ---

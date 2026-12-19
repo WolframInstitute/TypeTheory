@@ -56,7 +56,7 @@ The default environment: logic and equality, quotients, classical logic, the nat
 ### Decisions
 
 - [Decidable]() — the class of decisions of a proposition, made with `"decidableTrue"` and `"decidableFalse"`
-- [Decide]() — the Boolean of a proposition's decision, found among the instances, and `"decideSoundness"` the proof from a decision that computes to `"true"`
+- [DecideProposition]() — the Boolean of a proposition's decision, found among the instances, and `"decideSoundness"` the proof from a decision that computes to `"true"`
 - `"naturalNumberEqualityDecidable"`, `"lessEqualDecidable"` — the instances deciding `==` and `<=` of natural numbers
 - `"notDecidable"`, `"andDecidable"`, `"orDecidable"`, `"impliesDecidable"` — the instances deciding [Not](), [And](), [Or]() and [Implies]() from the decisions of their parts
 - `"trueDecidable"`, `"falseDecidable"`, `"booleanEqualityDecidable"` — the instances deciding [True](), [False]() and `==` of Booleans
@@ -68,7 +68,7 @@ The default environment: logic and equality, quotients, classical logic, the nat
 - [Failure]() — failures, `Failure[tag, details]`: a computation that may fail has a value of `A | Failure`, written with [Enclose]() and [Confirm](), and [If]() branches by a Boolean, as [SameQ]() gives, or a [Decidable]() proposition
 - [Association]() — associations, `<|k -> v, ...|>`, with [Lookup]() giving `V | Missing`, [Keys](), [Values](), [KeyExistsQ]() and [Length](); [Missing]() missing values, `Missing[reason, details...]`
 - [Dimensions]() — the dimensions of every expression, list, association and scalar, as the Wolfram Language computes them, the method of the class `"Dimensional"`
-- [Option]() — optional values, `"none"` and `"some"`
+- [OptionType]() — optional values, `"none"` and `"some"`
 - [List]() — lists, built from `{}` by [Prepend](), with [Join](), [Length](), [Map](), [Append]() and [Reverse]()
 - `"joinEmptyRight"`, `"joinAssociativity"`, `"lengthJoin"`, `"lengthMap"`, `"mapJoin"`, `"mapComposition"`, `"reverseJoin"`, `"reverseReverse"`, `"lengthReverse"` — the laws of lists
 

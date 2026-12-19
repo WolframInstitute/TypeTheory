@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/CartesianProductType
 Keywords: [pair, product, Cartesian product, tuple, structure, projection, field, eta, prelude, inductive type, Prod]
-SeeAlso: [DisjointUnionType, Option, List, DependentSum, Subtype, InductiveRecursor]
+SeeAlso: [DisjointUnionType, OptionType, List, DependentSum, Subtype, InductiveRecursor]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [ThePrelude]
 ---

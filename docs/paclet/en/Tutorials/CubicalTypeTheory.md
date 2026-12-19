@@ -141,13 +141,29 @@ WeakHeadNormalForm[TypeTheoryTerm[CubicalComposition[Booleans, j |-> {1 -> "true
 
 ## Glue Types and Univalence
 
-An equivalence is a function whose fibers are contractible, [Equivalence]():
+The fiber of negation over true consists of a Boolean and a path from its negation to true.
 
 ```wl
-$TypeTheoryEnvironment[Equivalence]
+WeakHeadNormalForm[TypeTheoryTerm["fiber"["not", "true"]]]
 ```
 
-<!-- => definition Equivalence : Type u → Type u → Type u := (A ∶ Type u) (B ∶ Type u) ↦ Σ_f∶A → B IsEquivalence[f] -->
+<!-- => Σ_x∶𝔹 !x ≡ true -->
+
+Contractibility asks for a center and a path from the center to each point. Here is that condition for the Booleans themselves.
+
+```wl
+WeakHeadNormalForm[TypeTheoryTerm["isContractible"[Booleans]]]
+```
+
+<!-- => Σ_c∶𝔹 ∀_z∶𝔹 c ≡ z -->
+
+An equivalence is a function whose fibers are contractible, [TypeEquivalence]():
+
+```wl
+$TypeTheoryEnvironment[TypeEquivalence]
+```
+
+<!-- => definition TypeEquivalence : Type u → Type u → Type u := (A ∶ Type u) (B ∶ Type u) ↦ Σ_f∶A → B IsTypeEquivalence[f] -->
 
 A [GlueType]() over `B` is, where each face of its system holds, a type glued to `B` along an equivalence. Univalence, `"equivalenceToPath"`, is the line of Glue types over `B` that is `A` at 0, glued along the equivalence `e`, and `B` at 1, glued along the identity:
 
@@ -155,7 +171,7 @@ A [GlueType]() over `B` is, where each face of its system holds, a type glued to
 $TypeTheoryEnvironment["equivalenceToPath"]
 ```
 
-<!-- => definition equivalenceToPath : ∀_{A∶Type u} ∀_{B∶Type u} Equivalence[A,B]→A≡B := {A∶Type u} {B∶Type u} (e∶Equivalence[A,B]) (i∶Interval)↦GlueType[B,{i == 0->〈A,e〉,i == 1->〈B,identityEquivalence[B]〉}] -->
+<!-- => definition equivalenceToPath : ∀_{A∶Type u} ∀_{B∶Type u} TypeEquivalence[A,B]→A≡B := {A∶Type u} {B∶Type u} (e∶TypeEquivalence[A,B]) (i∶Interval)↦GlueType[B,{i == 0->〈A,e〉,i == 1->〈B,identityEquivalence[B]〉}] -->
 
 Transport along it applies the equivalence. Negation is an equivalence of the Booleans, `"negationEquivalence"`, made from the isomorphism it is with itself by `"isomorphismEquivalence"`:
 
@@ -176,7 +192,7 @@ WeakHeadNormalForm[transported]
 In the HoTT environment univalence is an axiom, so the same transport stops at it:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Transport[X |-> X, "equivalenceToEquality"["negationEquivalence"], "true"], TypeTheoryEnvironment["HomotopyTypeTheory"]]]
+WeakHeadNormalForm[TypeTheoryTerm[HomotopyTransport[X |-> X, "equivalenceToEquality"["negationEquivalence"], "true"], TypeTheoryEnvironment["HomotopyTypeTheory"]]]
 ```
 
 <!-- => Equal_rec[(z∶Type) (q∶𝔹 == z)↦((X∶Type)↦X)[z],true,equivalenceToEquality[negationEquivalence]] -->

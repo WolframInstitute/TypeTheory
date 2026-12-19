@@ -60,7 +60,7 @@ positive[x_ /; x > 0] := x;
 Last[TypeTheoryFormalize[positive, "Meaning" -> "Rules"]]
 ```
 
-<!-- => definition DownValues[positive] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (x ∶ Expressions) ↦ (MatchValue[x] /; ExpressionEvaluate[x > 0] === True)] /; ¬AtomQ[expression] ∧ Decide[Length[{Arguments[expression]}] == 1]] -->
+<!-- => definition DownValues[positive] : Expressions → OptionType[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (x ∶ Expressions) ↦ (MatchValue[x] /; ExpressionEvaluate[x > 0] === True)] /; ¬AtomQ[expression] ∧ DecideProposition[Length[{ExpressionArguments[expression]}] == 1]] -->
 
 ## Scope
 
@@ -81,7 +81,7 @@ halved[n_?EvenQ] := n/2;
 Last[TypeTheoryFormalize[halved, "Meaning" -> "Rules"]]
 ```
 
-<!-- => definition DownValues[halved] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (n ∶ Expressions) ↦ (MatchValue[n/2] /; ExpressionEvaluate[EvenQ[n]] === True)] /; ¬AtomQ[expression] ∧ Decide[Length[{Arguments[expression]}] == 1]] -->
+<!-- => definition DownValues[halved] : Expressions → OptionType[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (n ∶ Expressions) ↦ (MatchValue[n/2] /; ExpressionEvaluate[EvenQ[n]] === True)] /; ¬AtomQ[expression] ∧ DecideProposition[Length[{ExpressionArguments[expression]}] == 1]] -->
 
 ---
 
@@ -100,7 +100,7 @@ They take an expression to the option of the expression it rewrites to:
 TypeTheoryType["DownValues[positive]"]
 ```
 
-<!-- => Expressions → Option[Expressions] -->
+<!-- => Expressions → OptionType[Expressions] -->
 
 An expression with two arguments does not match the pattern, so the kernel computes that no rule applies without the test:
 
@@ -108,7 +108,7 @@ An expression with two arguments does not match the pattern, so the kernel compu
 NormalForm[TypeTheoryTerm["DownValues[positive]"[positive[1, 2]]]]
 ```
 
-<!-- => none ∶ Option[Expressions] -->
+<!-- => none ∶ OptionType[Expressions] -->
 
 Make the prelude the default again:
 

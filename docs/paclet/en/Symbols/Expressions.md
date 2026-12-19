@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/Expressions
 Keywords: [Wolfram Language, expressions, Construct, atom, head, arguments, sequences, Unevaluated, nested inductive type, recursor, pattern matching, Match, rewriting, derivative, prelude]
-SeeAlso: [Atoms, Arguments, Strings, ExpressionEvaluate, Match, MatchPart, NormalForm, TypeTheoryFormalize]
+SeeAlso: [Atoms, ExpressionArguments, Strings, ExpressionEvaluate, MatchResults, MatchPart, NormalForm, TypeTheoryFormalize]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 ---
@@ -24,7 +24,7 @@ RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 - <code>[Unevaluated]()[*e*]</code> keeps *e* from computing, as the Wolfram Language passes *e* on unevaluated: `Unevaluated[1 + 2]` is the expression `1 + 2`. A variable of expressions in an expression is the expression it stands for. An expression shows bare, without the [Unevaluated](). [HoldForm]() is a head as any other.
 - Where nothing says what is expected, the whole term of a query, as <code>[TypeTheoryType]()[f[1, 2]]</code> or <code>[TypeTheoryType]()[a + b c]</code>, is an expression too. Inside a term, as in the value of a declaration, a head that names nothing is an expression where it is applied to an expression, as `f[x]` of a variable `x` of expressions, a template, and is no term where it is applied to numbers alone, as a misspelled name, or the name being defined, which a definition may not use, most often is. A lone symbol that names nothing is no term anywhere, and <code>[Typed]()[*s*, [Expressions]()]</code> makes it one.
 - Nothing in the kernel evaluates an expression as the Wolfram Language does: the arguments of `b + a` are not sorted, and [ExpressionEvaluate]() is the axiom for what the Wolfram Language evaluates an expression to.
-- [Head](), [Arguments](), [AtomQ]() and [SameQ]() are definitions by the recursor of [Expressions](), which the kernel computes, and so are [Replace](), [ReplaceList](), [ReplaceAll]() and [ReplaceRepeated](). [ExpressionEvaluate](), the expression the Wolfram Language evaluates an expression to, is an axiom.
+- [Head](), [ExpressionArguments](), [AtomQ]() and [SameQ]() are definitions by the recursor of [Expressions](), which the kernel computes, and so are [Replace](), [ReplaceList](), [ReplaceAll]() and [ReplaceRepeated](). [ExpressionEvaluate](), the expression the Wolfram Language evaluates an expression to, is an axiom.
 - [Unevaluated]() of one expression is that one argument, as the Wolfram Language passes it on: quoted where an expression is expected, as among the arguments of [Construct](), and the element itself anywhere else. [Unevaluated]() of none or several is a sequence.
 - [TypeTheoryTerm](), [TypeTheoryType]() and [TypeTheoryProof]() keep an [Unevaluated]() they are given, so a sequence on its own is <code>[TypeTheoryType]()[Unevaluated[1, 2]]</code>.
 - The prelude, and the integers and the rationals that extend it, have [Expressions](); the constructive, homotopy and cubical environments do not.
@@ -115,7 +115,7 @@ TypeTheoryType[Head]
 The arguments of a sum are a sequence of expressions:
 
 ```wl
-TypeTheoryType[Arguments[a + b + c]]
+TypeTheoryType[ExpressionArguments[a + b + c]]
 ```
 
 <!-- => Expressions... -->
@@ -171,10 +171,10 @@ TypeTheoryType[Construct[n |-> n + 1, 2]]
 Two rules for a derivative, one for a sum and one for a power, written as a term, are a function from an expression to its matches:
 
 ```wl
-TypeTheoryType[Typed[{d[u_ + v_] :> d[u] + d[v], d[x^n_] :> n x^(n - 1)}, Expressions -> Match[Expressions]]]
+TypeTheoryType[Typed[{d[u_ + v_] :> d[u] + d[v], d[x^n_] :> n x^(n - 1)}, Expressions -> MatchResults[Expressions]]]
 ```
 
-<!-- => Expressions → Match[Expressions] -->
+<!-- => Expressions → MatchResults[Expressions] -->
 
 [ReplaceRepeated]() applies them in the kernel until neither applies:
 

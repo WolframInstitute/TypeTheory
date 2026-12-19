@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/CubicalTransport
 Keywords: [transport, line of types, path of types, cubical type theory, face, univalence, coercion, transp, path induction, transport filler]
-SeeAlso: [CubicalComposition, GlueType, Transport, IntervalMeet, IntervalReverse, TypeTheoryCubical]
+SeeAlso: [CubicalComposition, GlueType, HomotopyTransport, IntervalMeet, IntervalReverse, TypeTheoryCubical]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [CubicalTypeTheory]
 ---
@@ -21,7 +21,7 @@ RelatedTutorials: [CubicalTypeTheory]
 - Transport computes by the type it is in: it is *a* where *φ* holds, and in a universe or an inductive type with no parameters and no indices. In a function type it carries the argument back along the domain and the value forward along the codomain; in a path type it composes, with the path's endpoints as two more sides.
 - In a Glue type, where *φ* is 0 and no face of the Glue type holds all along the line, it carries the element under *a* along the base and takes the centers of the fibers of the equivalences at the end: along the path of `"equivalenceToPath"`, it applies the equivalence.
 - Where no rule applies the transport does not compute: in a type that is a variable, and along a line through a composition in a universe, such as the concatenation of two paths of types. Path induction, `"pathInduction"`, is a transport, so on the constant path it computes to its value only where transport in the family computes; in general it is its value up to a path, as in cubical type theory.
-- [CubicalTransport]() must be given all three arguments. In the HoTT environment, [Transport]() is a definition by path induction, and univalence is an axiom, along which it does not compute.
+- [CubicalTransport]() must be given all three arguments. In the HoTT environment, [HomotopyTransport]() is a definition by path induction, and univalence is an axiom, along which it does not compute.
 
 ## Basic Examples
 
@@ -175,7 +175,7 @@ DefinitionallyEqualQ[
 In the HoTT environment univalence is an axiom, so transport along the path of negation stops at it:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Transport[X |-> X, "equivalenceToEquality"["negationEquivalence"], "true"], "HomotopyTypeTheory"]]
+WeakHeadNormalForm[TypeTheoryTerm[HomotopyTransport[X |-> X, "equivalenceToEquality"["negationEquivalence"], "true"], "HomotopyTypeTheory"]]
 ```
 
 <!-- => Equal_rec[(z ∶ Type) (q ∶ 𝔹 == z) ↦ ((X ∶ Type) ↦ X)[z], true, equivalenceToEquality[negationEquivalence]] -->

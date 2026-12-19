@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/DisjointUnionType
 Keywords: [disjoint union, sum, sum type, Alternatives, |, coproduct, tagged union, either, case analysis, prelude, inductive type, Sum]
-SeeAlso: [CartesianProductType, Option, InductiveRecursor, Or, Alternatives]
+SeeAlso: [CartesianProductType, OptionType, InductiveRecursor, Or, Alternatives]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [ThePrelude, TheWolframLanguage]
 ---

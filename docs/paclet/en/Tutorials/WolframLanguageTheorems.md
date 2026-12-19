@@ -45,7 +45,7 @@ No tactic of the [Automatic]() portfolio proves it, since every one of them wait
 ```wl
 order = TypeTheoryProof[ForAll[{Typed[e, Expressions]}, Replace[e, {x_Integer :> "integer", y_ :> "other"}] == If[Head[e] === Integer, "integer", "other"]], {
     "Introduce"[e],
-    "Change"[InductiveRecursor[Option][Typed[o, Option[Expressions]] |-> Expressions, e, Typed[r, Expressions] |-> r,
+    "Change"[InductiveRecursor[OptionType][Typed[o, OptionType[Expressions]] |-> Expressions, e, Typed[r, Expressions] |-> r,
         MatchFirst[MatchSum[Condition[MatchValue["integer"], Head[e] === Integer], MatchValue["other"]]]] == If[Head[e] === Integer, "integer", "other"]],
     "Cases"[Head[e] === Integer],
     "Reflexivity",
@@ -100,8 +100,8 @@ The prelude proves that a decision that is true proves its proposition, `"decide
 
 ```wl
 SetTypeTheoryEnvironment[{
-    TypeTheoryTheorem["decideCompleteness", ForAll[{TypedImplicit[p, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]}, p \[Implies] Decide[p] == True],
-        TypeTheoryProof[ForAll[{TypedImplicit[p, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]}, p \[Implies] Decide[p] == True],
+    TypeTheoryTheorem["decideCompleteness", ForAll[{TypedImplicit[p, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]}, p \[Implies] DecideProposition[p] == True],
+        TypeTheoryProof[ForAll[{TypedImplicit[p, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]}, p \[Implies] DecideProposition[p] == True],
             {"Introduce"[p, d, proof], "Cases"[d], "Introduce"[refuted], "Apply"["falseElimination"], "Exact"[refuted[proof]], "Introduce"[proved], "Reflexivity"}]]
 }]
 ```
@@ -162,7 +162,7 @@ TypeTheoryProof[ForAll[{Typed[a, Expressions], Typed[b, Expressions]}, "DownValu
 and three arguments match no rule, so `paired[a, b, c]` stays as it is:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[a, Expressions], Typed[b, Expressions], Typed[c, Expressions]}, "DownValues[paired]"[paired[a, b, c]] == Typed["none", Option[Expressions]]], {"Introduce"[a, b, c], "Reflexivity"}]
+TypeTheoryProof[ForAll[{Typed[a, Expressions], Typed[b, Expressions], Typed[c, Expressions]}, "DownValues[paired]"[paired[a, b, c]] == Typed["none", OptionType[Expressions]]], {"Introduce"[a, b, c], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->
@@ -352,7 +352,7 @@ TypeTheoryProof[ForAll[{Typed[a, Expressions]}, ReplaceAll[f[a, g[a]], g[y_] :> 
 An expression is an atom or an application whose arguments are a sequence of expressions, two types defined together, and `"Cases"` and `"Induction"` do not split such a type yet, so a statement about every expression that needs its two forms is out of their reach for now:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[e, Expressions]}, AtomQ[e] == False \[Implies] Construct[Head[e], Arguments[e]] == e], {"Introduce"[e], "Cases"[e]}]
+TypeTheoryProof[ForAll[{Typed[e, Expressions]}, AtomQ[e] == False \[Implies] Construct[Head[e], ExpressionArguments[e]] == e], {"Introduce"[e], "Cases"[e]}]
 ```
 
 <!-- => Failure["MutualInduction", ...] -->

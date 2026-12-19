@@ -295,10 +295,10 @@ TypeTheoryType[b |-> InductiveRecursor[Booleans][t |-> Not[Not[t]] == t, "equali
 
 ## Decisions
 
-A decision of a proposition *p*, an element of <code>[Decidable]()[*p*]</code>, is a proof of *p* or a proof of its negation, made with `"decidableTrue"` or `"decidableFalse"`. It is data, so it computes, and <code>[Decide]()[*p*]</code> turns the decision of *p* into a Boolean. [Decidable]() is a class: <code>[Decide]()[*p*]</code> finds the decision among its instances. The prelude's instances decide equations and inequalities of natural numbers with `"naturalNumberEqualityDecidable"` and `"lessEqualDecidable"`, combine decisions with `"notDecidable"`, `"andDecidable"`, `"orDecidable"` and `"impliesDecidable"`, and decide [True](), [False]() and equations of Booleans. The first two are what the Boolean comparisons `"equal"` and `"lessEqual"` give; the kernel computes the comparisons on literals with integers, so deciding literals of any size is one step:
+A decision of a proposition *p*, an element of <code>[Decidable]()[*p*]</code>, is a proof of *p* or a proof of its negation, made with `"decidableTrue"` or `"decidableFalse"`. It is data, so it computes, and <code>[DecideProposition]()[*p*]</code> turns the decision of *p* into a Boolean. [Decidable]() is a class: <code>[DecideProposition]()[*p*]</code> finds the decision among its instances. The prelude's instances decide equations and inequalities of natural numbers with `"naturalNumberEqualityDecidable"` and `"lessEqualDecidable"`, combine decisions with `"notDecidable"`, `"andDecidable"`, `"orDecidable"` and `"impliesDecidable"`, and decide [True](), [False]() and equations of Booleans. The first two are what the Boolean comparisons `"equal"` and `"lessEqual"` give; the kernel computes the comparisons on literals with integers, so deciding literals of any size is one step:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[1 <= 2 && 2 == 2]]]
+WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[1 <= 2 && 2 == 2]]]
 ```
 
 <!-- => true -->
@@ -323,7 +323,7 @@ The tutorial *Instances and Coercions* shows how an environment adds instances o
 
 ## Pairs, Sums and Options
 
-<code>[CartesianProductType]()[α, β]</code> is the type of pairs, made with `"pair"`, whose fields are `p[[1]]` and `p[[2]]`; <code>[DisjointUnionType]()[α, β]</code> has the elements of *α* on the left, with `"left"`, and those of *β* on the right, with `"right"`; and <code>[Option]()[α]</code> has `"none"` and the values <code>"some"[x]</code>. Each is an inductive type:
+<code>[CartesianProductType]()[α, β]</code> is the type of pairs, made with `"pair"`, whose fields are `p[[1]]` and `p[[2]]`; <code>[DisjointUnionType]()[α, β]</code> has the elements of *α* on the left, with `"left"`, and those of *β* on the right, with `"right"`; and <code>[OptionType]()[α]</code> has `"none"` and the values <code>"some"[x]</code>. Each is an inductive type:
 
 ```wl
 WeakHeadNormalForm[TypeTheoryTerm["pair"[2, 3][[1]]]]

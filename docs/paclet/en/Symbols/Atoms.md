@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/Atoms
 Keywords: [Wolfram Language, expressions, atoms, symbols, contexts, integers, strings, real numbers, rationals, AtomQ, SameQ, Head, Unevaluated, pattern matching, prelude]
-SeeAlso: [Expressions, Strings, Arguments, TypeTheoryEnvironment]
+SeeAlso: [Expressions, Strings, ExpressionArguments, TypeTheoryEnvironment]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 ---
@@ -19,7 +19,7 @@ RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 - [Atoms]() is an inductive type of the prelude, with five constructors: `"symbolAtom"` of a symbol's full name, `"naturalAtom"` of a natural number, `"negativeAtom"` of $n$ for the integer $-(n + 1)$, `"stringAtom"` of a string, and `"otherAtom"` of the head and the [InputForm]() of any other atom, as a real or a rational number.
 - `"atom"`, of the type `Atoms -> Expressions`, makes an expression of an atom, and an atom shows as the Wolfram Language atom it stands for.
 - A quotation, <code>[Unevaluated]()[*e*]</code>, makes the atoms of *e* itself, and nothing declares them. Where an expression is expected, a natural number or a string is its atom by a coercion, a negative integer is its atom, and a symbol that names nothing stands for its own atom.
-- The head of an atom is [Symbol](), [Integer]() or [String](), or the head that `"otherAtom"` was given, so a pattern such as `_Integer` or `_Symbol` matches the atoms of that kind. [AtomQ]() of an atom is `"true"`, and its [Arguments]() are the empty sequence.
+- The head of an atom is [Symbol](), [Integer]() or [String](), or the head that `"otherAtom"` was given, so a pattern such as `_Integer` or `_Symbol` matches the atoms of that kind. [AtomQ]() of an atom is `"true"`, and its [ExpressionArguments]() are the empty sequence.
 - [SameQ]() of two atoms is a definition, which the kernel computes: two symbols are the same where their full names are, and two other atoms where their values are. Two real numbers are the same where their [InputForm]() is, which [SameQ]() of the Wolfram Language relaxes by a tolerance.
 
 ## Basic Examples
@@ -179,7 +179,7 @@ TypeTheoryProof[ForAll[{Typed[a, Atoms]}, AtomQ["atom"[a]] == "true"], {"Introdu
 An atom has no arguments, whatever atom it is:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[a, Atoms]}, Length[{Arguments["atom"[a]]}] == 0], {"Introduce"[a], "Reflexivity"}]
+TypeTheoryProof[ForAll[{Typed[a, Atoms]}, Length[{ExpressionArguments["atom"[a]]}] == 0], {"Introduce"[a], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->

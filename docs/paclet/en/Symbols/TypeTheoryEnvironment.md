@@ -57,6 +57,7 @@ RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, TheIntegers, NumberTheory
 - Every environment carries the rules it was started with, which say what the kernel allows and computes: the prelude follows the calculus of inductive constructions, the HoTT environment Martin-Löf type theory with rewrite rules, and the cubical environment cubical type theory. Environments made from one follow its rules, and <code>[Information]()[*env*, "Rules"]</code> gives them.
 - The prelude is classical: it assumes `"propositionalExtensionality"`, `"quotientSoundness"` and `"choice"`, and proves `"functionExtensionality"` and `"excludedMiddle"` from them. Its fourth axiom, [ExpressionEvaluate](), is the evaluation of the Wolfram Language. The constructive environment has none of these, so other axioms can be declared on it with [TypeTheoryAxiom]().
 - An environment never changes: adding declarations gives a new one and leaves the old one as it was.
+- An environment holds its lookup argument with [SubValuesHoldAll](). A literal key takes precedence. If the key is a preferred spelling, lookup uses the original declaration in that library. Other expressions can compute a key. [Keys]() and [TypeTheorySignature]() keep the original ordered names.
 - An environment behaves like an [Association]() of its constants. <code>*env*[*name*]</code> gives the declaration that introduced the constant *name*, and [Keys](), [Length](), [KeyExistsQ]() and [Normal]() work as for an [Association](). [Normal]() gives all the declarations, the prelude's included, written out exactly, so <code>[TypeTheoryEnvironment]()[[TypeTheoryEnvironment]()[[Information]()[*env*, "Rules"]], [Normal]()[*env*]]</code> rebuilds *env* on the empty environment of its rules.
 - <code>[Information]()[*env*, *property*]</code> gives `"Constants"`, `"Kinds"`, `"Theorems"`, `"Axioms"`, `"Holes"`, the open theorems with their holes, `"Annotations"`, the annotation of each constant whose declaration gives one, `"RewriteRules"`, `"NaturalNumbers"`, `"Rules"`, `"Provenance"`, which says whether *env* was read from a file without checking it, and `"Signature"`, the rules, the natural numbers and each record's structural hash, with a theorem read as an axiom of its statement, which [TypeTheorySignature]() gives too. `"Properties"` lists them, and any other property gives a [Failure]().
 - An environment is a handle to a store: a symbol whose definitions, its [DownValues](), hold the constants. The handle is small, so terms and proofs carry their environment with them, and a store lasts for the session. A library environment is built once a session, the first time it is asked for.
@@ -464,6 +465,29 @@ Information[TypeTheoryEnvironment[file, "Check" -> True], "Provenance"]["Checked
 <!-- => True -->
 
 ## Properties and Relations
+
+[HomotopyTransport]() evaluates to a term. Inside an environment lookup the symbol itself identifies the declaration.
+
+```wl
+With[{env = TypeTheoryEnvironment["HomotopyTypeTheory"]},
+    {Head[HomotopyTransport], Head[env[HomotopyTransport]], env[HomotopyTransport] === env[Transport]}
+]
+```
+
+<!-- => {TypeTheoryTerm, TypeTheoryDefinition, True} -->
+
+---
+
+The same spelling can denote different declarations. In homotopy type theory [TypeEquivalence]() is inductive. In cubical type theory it is defined by a dependent sum.
+
+```wl
+{Head[TypeTheoryEnvironment["HomotopyTypeTheory"][TypeEquivalence]],
+ Head[TypeTheoryEnvironment["Cubical"][TypeEquivalence]]}
+```
+
+<!-- => {TypeTheoryInductiveType, TypeTheoryDefinition} -->
+
+---
 
 Add a theorem to the prelude:
 

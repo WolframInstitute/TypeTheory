@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/Decidable
 Keywords: [decidable, decision, proposition, Boolean, prelude, inductive type, class, instance, type class resolution, excluded middle, constructive]
-SeeAlso: [Decide, TypeTheoryTactic, TypeTheoryDefinition, InductiveRecursor]
+SeeAlso: [DecideProposition, TypeTheoryTactic, TypeTheoryDefinition, InductiveRecursor]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [ThePrelude, InstancesAndCoercions]
 ---
@@ -17,7 +17,7 @@ RelatedTutorials: [ThePrelude, InstancesAndCoercions]
 ## Details & Options
 
 - [Decidable]() is an inductive type of the prelude, with the constructors `"decidableFalse"`, which takes a proof of <code>!*p*</code>, and `"decidableTrue"`, which takes a proof of *p*, in that order.
-- A decision is data, in `Type`, not a proposition, so it computes, and its recursor eliminates into any universe: [Decide]() turns it into a Boolean, and `"decideSoundness"` turns a decision that computes to `"true"` into a proof of *p*.
+- A decision is data, in `Type`, not a proposition, so it computes, and its recursor eliminates into any universe: [DecideProposition]() turns it into a Boolean, and `"decideSoundness"` turns a decision that computes to `"true"` into a proof of *p*.
 - [Decidable]() is a class: its instances are definitions declared with `"Instance" -> True`, and elaboration finds the decision of a proposition among them.
 - The prelude's instances decide equations and inequalities of natural numbers with `"naturalNumberEqualityDecidable"` and `"lessEqualDecidable"`, which compare literals in one step of the kernel, combine decisions with `"notDecidable"`, `"andDecidable"`, `"orDecidable"`, `"impliesDecidable"` and, for a conditional proposition `If[c, p, q]` from the decisions of *c*, *p* and *q*, `"ifDecidable"`, decide equality of lists from the equality of their entries with `"listEqualityDecidable"`, and decide [True](), [False]() and equations of Booleans with `"trueDecidable"`, `"falseDecidable"` and `"booleanEqualityDecidable"`.
 - A Boolean where a proposition is expected is the proposition that it is true, by the coercion `"booleanProposition"`, which `"booleanPropositionDecidable"` decides: the condition of [If]() is a Boolean as [SameQ]() or [MatchQ]() gives it, `If[Head[e] === Integer, a, b]`, or a proposition, `If[n == 0, a, b]`.
@@ -108,7 +108,7 @@ TypeTheoryType["andDecidable"]
 An implication is decided from the decisions of its premise and its conclusion, so one whose premise is false holds:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[3 <= 2 \[Implies] 0 == 1]]]
+WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[3 <= 2 \[Implies] 0 == 1]]]
 ```
 
 <!-- => true -->
@@ -133,10 +133,10 @@ SetTypeTheoryEnvironment[{
 
 <!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
-[Decide]() finds it:
+[DecideProposition]() finds it:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[Nonempty[Naturals]]]]
+WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Nonempty[Naturals]]]]
 ```
 
 <!-- => true -->
@@ -217,10 +217,10 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ## Properties and Relations
 
-[Decide]() finds the decision of a proposition among the instances:
+[DecideProposition]() finds the decision of a proposition among the instances:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[1 <= 2 && !(2 == 3)]]]
+WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[1 <= 2 && !(2 == 3)]]]
 ```
 
 <!-- => true -->
@@ -237,7 +237,7 @@ TypeTheoryProof[1 <= 2 && !(2 == 3), {"Decide"}]
 
 ---
 
-A decision is data, so its recursor eliminates into any universe, `Sort u`, and computes with it, as [Decide]() does into the Booleans:
+A decision is data, so its recursor eliminates into any universe, `Sort u`, and computes with it, as [DecideProposition]() does into the Booleans:
 
 ```wl
 TypeTheoryType[InductiveRecursor[Decidable]]

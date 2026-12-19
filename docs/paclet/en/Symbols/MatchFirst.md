@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/MatchFirst
 Keywords: [Wolfram Language, expressions, pattern matching, Match, first result, Option, rules, Replace, DownValues, Longest, prelude]
-SeeAlso: [Match, MatchValue, MatchSum, MatchBind, Option, TypeTheoryFormalize, Replace]
+SeeAlso: [MatchResults, MatchValue, MatchSum, MatchBind, OptionType, TypeTheoryFormalize, Replace]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 ---
@@ -16,7 +16,7 @@ RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 
 ## Details & Options
 
-- For *m* of the type <code>[Match]()[*A*]</code>, <code>[MatchFirst]()[*m*]</code> has the type <code>[Option]()[*A*]</code>. It is a definition of the prelude, by the recursor of lists.
+- For *m* of the type <code>[MatchResults]()[*A*]</code>, <code>[MatchFirst]()[*m*]</code> has the type <code>[OptionType]()[*A*]</code>. It is a definition of the prelude, by the recursor of lists.
 - The first result is the rule that the Wolfram Language applies, and none is an expression that no rule matches, which stays as it is. [Replace]() is the first result of its rules, or the expression where they have none, so it gives an expression, not an option.
 - [MatchSum]() keeps its alternatives in order, so [MatchFirst]() of it takes the left one first.
 - The rules of a symbol, from <code>[TypeTheoryFormalize]()[*f*, "Meaning" -> "Rules"]</code>, are [MatchFirst]() of the [MatchSum]() of the matches of each rule.
@@ -29,22 +29,22 @@ The first result of a match is an option:
 TypeTheoryType[MatchFirst]
 ```
 
-<!-- => ∀_{A ∶ Type u} Match[A] → Option[A] -->
+<!-- => ∀_{A ∶ Type u} MatchResults[A] → OptionType[A] -->
 
 ---
 
 The first result of the matches of rules is an option of an expression:
 
 ```wl
-TypeTheoryType[MatchFirst[Typed[{f[x_, y_] :> {y, x}, f[x__] :> {x}}, Expressions -> Match[Expressions]][f[1, 2]]]]
+TypeTheoryType[MatchFirst[Typed[{f[x_, y_] :> {y, x}, f[x__] :> {x}}, Expressions -> MatchResults[Expressions]][f[1, 2]]]]
 ```
 
-<!-- => Option[Expressions] -->
+<!-- => OptionType[Expressions] -->
 
 Both rules match `f[1, 2]`, and the first result is the first rule's:
 
 ```wl
-NormalForm[TypeTheoryTerm[MatchFirst[Typed[{f[x_, y_] :> {y, x}, f[x__] :> {x}}, Expressions -> Match[Expressions]][f[1, 2]]]]]
+NormalForm[TypeTheoryTerm[MatchFirst[Typed[{f[x_, y_] :> {y, x}, f[x__] :> {x}}, Expressions -> MatchResults[Expressions]][f[1, 2]]]]]
 ```
 
 <!-- => some[{2, 1}] -->
@@ -54,10 +54,10 @@ NormalForm[TypeTheoryTerm[MatchFirst[Typed[{f[x_, y_] :> {y, x}, f[x__] :> {x}},
 A match of natural numbers has a natural number first:
 
 ```wl
-TypeTheoryType[MatchFirst[Typed[{1, 2}, Match[Naturals]]]]
+TypeTheoryType[MatchFirst[Typed[{1, 2}, MatchResults[Naturals]]]]
 ```
 
-<!-- => Option[ℕ] -->
+<!-- => OptionType[ℕ] -->
 
 ---
 
@@ -67,7 +67,7 @@ TypeTheoryType[MatchFirst[Typed[{1, 2}, Match[Naturals]]]]
 TypeTheoryType[Replace]
 ```
 
-<!-- => Expressions → (Expressions → Match[Expressions]) → Expressions -->
+<!-- => Expressions → (Expressions → MatchResults[Expressions]) → Expressions -->
 
 ---
 
@@ -97,7 +97,7 @@ They are the first result of the sum of the rules, an option of an expression:
 $TypeTheoryEnvironment["DownValues[swapped]"]
 ```
 
-<!-- => definition DownValues[swapped] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchSum[...]] -->
+<!-- => definition DownValues[swapped] : Expressions → OptionType[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchSum[...]] -->
 
 An expression with one argument matches neither rule, so it stays as it is:
 
@@ -105,7 +105,7 @@ An expression with one argument matches neither rule, so it stays as it is:
 NormalForm[TypeTheoryTerm["DownValues[swapped]"[swapped[1]]]]
 ```
 
-<!-- => none ∶ Option[Expressions] -->
+<!-- => none ∶ OptionType[Expressions] -->
 
 Make the prelude the default again:
 
@@ -123,24 +123,24 @@ The definition of [MatchFirst]():
 TypeTheoryEnvironment["Prelude"][MatchFirst]
 ```
 
-<!-- => definition MatchFirst : ∀_{A ∶ Type u} Match[A] → Option[A] := {A ∶ Type u} (m ∶ Match[A]) ↦ List_rec[(t ∶ {A}) ↦ Option[A], none, (x ∶ A) (rest ∶ {A}) (r ∶ Option[A]) ↦ some[x], m] -->
+<!-- => definition MatchFirst : ∀_{A ∶ Type u} MatchResults[A] → OptionType[A] := {A ∶ Type u} (m ∶ MatchResults[A]) ↦ List_rec[(t ∶ {A}) ↦ OptionType[A], none, (x ∶ A) (rest ∶ {A}) (r ∶ OptionType[A]) ↦ some[x], m] -->
 
 ---
 
-[Replace]() takes the first result of its rules, or the expression where there is none, by the recursor of [Option]():
+[Replace]() takes the first result of its rules, or the expression where there is none, by the recursor of [OptionType]():
 
 ```wl
 TypeTheoryEnvironment["Prelude"][Replace]
 ```
 
-<!-- => definition Replace : Expressions → (Expressions → Match[Expressions]) → Expressions := (e ∶ Expressions) (rules ∶ Expressions → Match[Expressions]) ↦ (Option_rec)[(o ∶ Option[Expressions]) ↦ Expressions, e, (r ∶ Expressions) ↦ r, MatchFirst[rules[e]]] -->
+<!-- => definition Replace : Expressions → (Expressions → MatchResults[Expressions]) → Expressions := (e ∶ Expressions) (rules ∶ Expressions → MatchResults[Expressions]) ↦ (Option_rec)[(o ∶ OptionType[Expressions]) ↦ Expressions, e, (r ∶ Expressions) ↦ r, MatchFirst[rules[e]]] -->
 
 ---
 
 Whatever the right alternative, the first result of a sum is the left one's where it has one:
 
 ```wl
-TypeTheoryProof[ForAll[{a, Typed[m, Match[Naturals]]}, MatchFirst[MatchSum[MatchValue[a], m]] == "some"[a]], {"Introduce"[a, m], "Reflexivity"}]
+TypeTheoryProof[ForAll[{a, Typed[m, MatchResults[Naturals]]}, MatchFirst[MatchSum[MatchValue[a], m]] == "some"[a]], {"Introduce"[a, m], "Reflexivity"}]
 ```
 
 <!-- => Proof complete -->

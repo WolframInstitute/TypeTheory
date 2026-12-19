@@ -103,7 +103,7 @@ TypeTheoryProof[Typed[1/2 + 1/3, Rationals] == 5/6, {"Decide"}]
 A false equation is decided false:
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Decide[Typed[1/2, Rationals] == 1/3]]]
+WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Typed[1/2, Rationals] == 1/3]]]
 ```
 
 <!-- => false -->

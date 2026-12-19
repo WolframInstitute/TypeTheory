@@ -183,10 +183,10 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
-[Option]() of the prelude at the level 1, the options of types:
+[OptionType]() of the prelude at the level 1, the options of types:
 
 ```wl
-TypeTheoryType[Subscript[Option, 1]]
+TypeTheoryType[Subscript[OptionType, 1]]
 ```
 
 <!-- => Type 1 → Type 1 -->

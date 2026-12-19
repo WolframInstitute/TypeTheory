@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/DependentSum
 Keywords: [dependent sum, sigma type, dependent pair, pair, fiber, pointed type, family of types, cubical type theory, structure]
-SeeAlso: [TypeTheoryCubical, Fiber, IsContractible, Equivalence, Subtype, CartesianProductType]
+SeeAlso: [TypeTheoryCubical, Fiber, IsContractible, TypeEquivalence, Subtype, CartesianProductType]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [CubicalTypeTheory]
 ---
@@ -19,7 +19,7 @@ RelatedTutorials: [CubicalTypeTheory]
 - *B* is a family of types over *A*, a function from *A* to a universe, so the type of the second field depends on the first. A type that does not depend on the first field is written as a [Function]() whose body does not mention its variable.
 - It is a structure: <code>*p*["first"]</code> and <code>*p*["second"]</code> are the parts of a pair *p*, also <code>*p*[[1]]</code> and <code>*p*[[2]]</code> by their indices, and they compute on a pair.
 - For *A* in `Type u` and *B* into `Type v`, <code>[DependentSum]()[*A*, *B*]</code> is in `Type (max u v)`.
-- It is a constant of <code>[TypeTheoryEnvironment]()["Cubical"]</code>, which has no Prop: a property there is a type of paths, so a pair of an element and a path, as an element of a [Fiber](), is an element with a proof of its property. [TypeTheoryCubical]() names it, and the kernel writes the equivalences of Glue types with it, as the cubical library writes [Fiber](), [IsContractible]() and [Equivalence]().
+- It is a constant of <code>[TypeTheoryEnvironment]()["Cubical"]</code>, which has no Prop: a property there is a type of paths, so a pair of an element and a path, as an element of a `"fiber"`, is an element with a proof of its property. [TypeTheoryCubical]() names it, and the kernel writes the equivalences of Glue types with it, as the cubical library writes `"fiber"`, `"isContractible"` and [TypeEquivalence]().
 - In the prelude, [Subtype]() pairs an element with a proof of a proposition about it, and [CartesianProductType]() is the sum of a family that does not depend.
 - <code>[DependentSum]()[*A*, [Function]()[{[Typed]()[*x*, *A*]}, *B*]]</code> displays as `Σ_x∶A B`, with the binder under Σ as ∀ has it, and a pair as `〈a, b〉`.
 
@@ -48,10 +48,10 @@ TypeTheoryType[Typed["dependentPair"[Booleans, "true"], DependentSum[TypeUnivers
 A Boolean whose negation is `"false"`, with the path that shows it, an element of the fiber of `"not"` over `"false"`:
 
 ```wl
-TypeTheoryType[Typed["dependentPair"["true", Function[{i}, "false"]], Fiber["not", "false"]], "Cubical"]
+TypeTheoryType[Typed["dependentPair"["true", Function[{i}, "false"]], "fiber"["not", "false"]], "Cubical"]
 ```
 
-<!-- => Fiber[not, false] -->
+<!-- => fiber[not, false] -->
 
 ## Scope
 
@@ -138,20 +138,20 @@ TypeTheoryType[DependentSum[TypeUniverse[1], A |-> A], "Cubical"]
 A fiber of $f$ over $y$ is the dependent sum of the elements $x$ with a path from $f(x)$ to $y$:
 
 ```wl
-TypeTheoryEnvironment["Cubical"][Fiber]
+TypeTheoryEnvironment["Cubical"]["fiber"]
 ```
 
-<!-- => definition Fiber : ∀_{A ∶ Type u} ∀_{B ∶ Type u} (A → B) → B → Type u := {A ∶ Type u} {B ∶ Type u} (f ∶ A → B) (y ∶ B) ↦ Σ_x∶A f[x] ≡ y -->
+<!-- => definition fiber : ∀_{A ∶ Type u} ∀_{B ∶ Type u} (A → B) → B → Type u := {A ∶ Type u} {B ∶ Type u} (f ∶ A → B) (y ∶ B) ↦ Σ_x∶A f[x] ≡ y -->
 
 ---
 
 An equivalence is the dependent sum of a function and the proof that it is an equivalence:
 
 ```wl
-TypeTheoryEnvironment["Cubical"][Equivalence]
+TypeTheoryEnvironment["Cubical"][TypeEquivalence]
 ```
 
-<!-- => definition Equivalence : Type u → Type u → Type u := (A ∶ Type u) (B ∶ Type u) ↦ Σ_f∶A → B IsEquivalence[f] -->
+<!-- => definition TypeEquivalence : Type u → Type u → Type u := (A ∶ Type u) (B ∶ Type u) ↦ Σ_f∶A → B IsTypeEquivalence[f] -->
 
 The first field of the equivalence of negation is negation, which computes:
 
@@ -226,7 +226,7 @@ TypeTheoryType[Typed["dependentPair"["true", "true"], DependentSum[Booleans, b |
 The negation of `"false"` is `"true"`, so the constant path at `"false"` does not put it in the fiber over `"false"`:
 
 ```wl
-TypeTheoryType[Typed["dependentPair"["false", Function[{i}, "false"]], Fiber["not", "false"]], "Cubical"]
+TypeTheoryType[Typed["dependentPair"["false", Function[{i}, "false"]], "fiber"["not", "false"]], "Cubical"]
 ```
 
 <!-- => Failure["TypeMismatch", ...] -->

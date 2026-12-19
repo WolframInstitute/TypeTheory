@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/MatchValue
 Keywords: [Wolfram Language, pattern matching, Match, one result, value, unit, monad, monad laws, Sequence, right side of a rule, prelude]
-SeeAlso: [Match, MatchSum, MatchBind, MatchFirst, Sequence]
+SeeAlso: [MatchResults, MatchSum, MatchBind, MatchFirst, Sequence]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 ---
@@ -16,8 +16,8 @@ RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 
 ## Details & Options
 
-- <code>[MatchValue]()[*a*]</code> has the type <code>[Match]()[*A*]</code> when *a* has the type *A*. It is a definition of the prelude, the list `{a}`.
-- A match holds a single value. A sequence of values is one value, written <code>[MatchValue]()[[Sequence]()[*a*, *b*, ...]]</code>, of the type <code>[Match]()[[Sequence]()[*A*, *B*, ...]]</code>, and a list is one value too. Several results are a [MatchSum]() of matches.
+- <code>[MatchValue]()[*a*]</code> has the type <code>[MatchResults]()[*A*]</code> when *a* has the type *A*. It is a definition of the prelude, the list `{a}`.
+- A match holds a single value. A sequence of values is one value, written <code>[MatchValue]()[[Sequence]()[*a*, *b*, ...]]</code>, of the type <code>[MatchResults]()[[Sequence]()[*A*, *B*, ...]]</code>, and a list is one value too. Several results are a [MatchSum]() of matches.
 - [MatchValue]() is the unit of the monad of matches: <code>[MatchBind]()[[MatchValue]()[*a*], *f*]</code> gives the results of <code>*f*[*a*]</code>, and <code>[MatchBind]()[*m*, [MatchValue]()]</code> those of *m*.
 - As a function, [MatchValue]() is the match that keeps a part as it is, as in <code>[MatchPart]()[*e*, *k*, [MatchValue]()]</code>.
 - The rules of a symbol give the right side of the rule that matches as <code>[MatchValue]()[*rhs*]</code>, the expression it rewrites to, quoted.
@@ -30,7 +30,7 @@ RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 TypeTheoryType[MatchValue]
 ```
 
-<!-- => ∀_{A ∶ Type u} A → Match[A] -->
+<!-- => ∀_{A ∶ Type u} A → MatchResults[A] -->
 
 ---
 
@@ -40,7 +40,7 @@ One natural number as a match:
 TypeTheoryType[MatchValue[3]]
 ```
 
-<!-- => Match[ℕ] -->
+<!-- => MatchResults[ℕ] -->
 
 ---
 
@@ -51,7 +51,7 @@ square[x_] := x^2;
 Last[TypeTheoryFormalize[square, "Meaning" -> "Rules"]]
 ```
 
-<!-- => definition DownValues[square] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (x ∶ Expressions) ↦ MatchValue[x^2]] /; ¬AtomQ[expression] ∧ Decide[Length[{Arguments[expression]}] == 1]] -->
+<!-- => definition DownValues[square] : Expressions → OptionType[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchPart[expression, 1, (x ∶ Expressions) ↦ MatchValue[x^2]] /; ¬AtomQ[expression] ∧ DecideProposition[Length[{ExpressionArguments[expression]}] == 1]] -->
 
 ---
 
@@ -59,7 +59,7 @@ A rule that matches once gives [MatchValue]() of the expression it rewrites to:
 
 ```wl
 DefinitionallyEqualQ[
-    TypeTheoryTerm[Typed[f[x_] :> {x, x}, Expressions -> Match[Expressions]][f[1]]],
+    TypeTheoryTerm[Typed[f[x_] :> {x, x}, Expressions -> MatchResults[Expressions]][f[1]]],
     TypeTheoryTerm[MatchValue[Unevaluated[{1, 1}]]]
 ]
 ```
@@ -71,10 +71,10 @@ DefinitionallyEqualQ[
 As a function of expressions, [MatchValue]() is the match that keeps an expression as it is, the continuation [MatchPart]() takes:
 
 ```wl
-TypeTheoryType[Typed[MatchValue, Expressions -> Match[Expressions]]]
+TypeTheoryType[Typed[MatchValue, Expressions -> MatchResults[Expressions]]]
 ```
 
-<!-- => Expressions → Match[Expressions] -->
+<!-- => Expressions → MatchResults[Expressions] -->
 
 ---
 
@@ -84,7 +84,7 @@ Two parts that a pattern binds are one result, a sequence of two expressions:
 TypeTheoryType[{Typed[x, Expressions], Typed[y, Expressions]} |-> MatchValue[Sequence[x, y]]]
 ```
 
-<!-- => Expressions → Expressions → Match[[Expressions, Expressions]] -->
+<!-- => Expressions → Expressions → MatchResults[[Expressions, Expressions]] -->
 
 ---
 
@@ -94,7 +94,7 @@ The values of a sequence can have different types:
 TypeTheoryType[MatchValue[Sequence[1, "true"]]]
 ```
 
-<!-- => Match[[ℕ, 𝔹]] -->
+<!-- => MatchResults[[ℕ, 𝔹]] -->
 
 ---
 
@@ -104,7 +104,7 @@ A sequence held with [Unevaluated](), of any length, is one value too:
 TypeTheoryType[TypeTheoryTerm[MatchValue[Unevaluated[1, 2]]]]
 ```
 
-<!-- => Match[ℕ...] -->
+<!-- => MatchResults[ℕ...] -->
 
 ## Properties and Relations
 
@@ -114,7 +114,7 @@ TypeTheoryType[TypeTheoryTerm[MatchValue[Unevaluated[1, 2]]]]
 TypeTheoryEnvironment["Prelude"][MatchValue]
 ```
 
-<!-- => definition MatchValue : ∀_{A ∶ Type u} A → Match[A] := {A ∶ Type u} (a ∶ A) ↦ {a} -->
+<!-- => definition MatchValue : ∀_{A ∶ Type u} A → MatchResults[A] := {A ∶ Type u} (a ∶ A) ↦ {a} -->
 
 ---
 
@@ -131,7 +131,7 @@ NormalForm[TypeTheoryTerm[MatchBind[MatchValue[2], x |-> {x, x + 1}]]]
 [MatchValue]() is a unit on the right of [MatchBind]() for every match, by induction on the list of its results:
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[m, Match[Naturals]]}, MatchBind[m, MatchValue] == m], {
+TypeTheoryProof[ForAll[{Typed[m, MatchResults[Naturals]]}, MatchBind[m, MatchValue] == m], {
     "Introduce"[m],
     "Induction"[m],
     "Reflexivity",
@@ -168,7 +168,7 @@ Two values are one sequence:
 TypeTheoryType[MatchValue[Sequence[1, 2]]]
 ```
 
-<!-- => Match[[ℕ, ℕ]] -->
+<!-- => MatchResults[[ℕ, ℕ]] -->
 
 ---
 
@@ -178,12 +178,12 @@ A list is one value, so [MatchValue]() of it is one result, a list, not a match 
 TypeTheoryType[MatchValue[{1, 2}]]
 ```
 
-<!-- => Match[{ℕ}] -->
+<!-- => MatchResults[{ℕ}] -->
 
 The list is itself the match of its two elements:
 
 ```wl
-TypeTheoryType[Typed[{1, 2}, Match[Naturals]]]
+TypeTheoryType[Typed[{1, 2}, MatchResults[Naturals]]]
 ```
 
-<!-- => Match[ℕ] -->
+<!-- => MatchResults[ℕ] -->

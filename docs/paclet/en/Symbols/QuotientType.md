@@ -202,7 +202,7 @@ Information[TypeTheoryEnvironment["Prelude"], "Rules"]["Quotients"]
 The relation gives propositions. A Boolean test is coerced to one, the proposition that it is `true`, by the prelude's coercion `"booleanProposition"`, as an argument would be:
 
 ```wl
-TypeTheoryType[QuotientType[{Typed[m, Naturals], Typed[n, Naturals]} |-> Decide[m == n]]]
+TypeTheoryType[QuotientType[{Typed[m, Naturals], Typed[n, Naturals]} |-> DecideProposition[m == n]]]
 ```
 
 <!-- => Type -->

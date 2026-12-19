@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/TypeTheoryTactic
 Keywords: [tactic, proof, introduce, exact, apply, reflexivity, induction, cases, generalize, constructor, assumption, rewrite, change, simplify, decide, classical, truth table, ring, FindInstance, PolynomialReduce, LinearArithmetic, linear arithmetic, linarith, NonlinearArithmetic, nonlinear arithmetic, nlinarith, FindEquationalProof, equational reasoning, FindProof, first-order prover, premise selection, hammer, SumOfSquares, sum of squares, SemidefiniteOptimization, witness, counterexample, refutation, Automatic, portfolio, automatic proof, hole, sorry, oracle]
-SeeAlso: [TypeTheoryProof, TypeTheoryTheorem, TypeTheoryHole, TypeTheoryTerm, Decidable, Decide, List]
+SeeAlso: [TypeTheoryProof, TypeTheoryTheorem, TypeTheoryHole, TypeTheoryTerm, Decidable, DecideProposition, List]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 ---
@@ -551,10 +551,10 @@ A term that is no hypothesis is split where it stands in the goal. The Boolean n
 
 ```wl
 proof = TypeTheoryProof[
-    ForAll[{n, m}, "not"["not"[Decide[n <= m]]] == Decide[n <= m]],
+    ForAll[{n, m}, "not"["not"[DecideProposition[n <= m]]] == DecideProposition[n <= m]],
     {
         "Introduce"[n, m],
-        "Cases"[Decide[n <= m]]
+        "Cases"[DecideProposition[n <= m]]
     }
 ]
 ```
@@ -572,7 +572,7 @@ TypeTheoryTactic["Reflexivity"][TypeTheoryTactic["Reflexivity"][proof]]
 The hypotheses keep the term as it is written. The goal has to mention the term:
 
 ```wl
-TypeTheoryTactic["Cases", Decide[m <= n]][TypeTheoryProof[ForAll[{n, m}, n + m == n + m], {"Introduce"[n, m]}]]
+TypeTheoryTactic["Cases", DecideProposition[m <= n]][TypeTheoryProof[ForAll[{n, m}, n + m == n + m], {"Introduce"[n, m]}]]
 ```
 
 <!-- => Failure["NoInstance", ...] -->

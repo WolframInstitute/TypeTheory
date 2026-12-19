@@ -10,7 +10,7 @@ RelatedGuides: [TypeTheory]
 RelatedTutorials: [TheWolframLanguage, WolframLanguageTheorems, Elaboration, TypeTheoryIntroduction]
 ---
 
-In the prelude, a pattern is a function from an expression to its matches, the [Match]() of every way it matches, in the order the Wolfram Language tries them. Rules are such functions, and [Replace](), [ReplaceList](), [ReplaceAll]() and [ReplaceRepeated]() are definitions over them. An atom is data, a symbol by its name, so heads, literals and [SameQ]() compute, and the kernel rewrites as the Wolfram Language does. Every pattern translates but [KeyValuePattern](), and a condition or a pattern test is the one part that only the Wolfram Language evaluates.
+In the prelude, a pattern is a function from an expression to its matches, the [MatchResults]() of every way it matches, in the order the Wolfram Language tries them. Rules are such functions, and [Replace](), [ReplaceList](), [ReplaceAll]() and [ReplaceRepeated]() are definitions over them. An atom is data, a symbol by its name, so heads, literals and [SameQ]() compute, and the kernel rewrites as the Wolfram Language does. Every pattern translates but [KeyValuePattern](), and a condition or a pattern test is the one part that only the Wolfram Language evaluates.
 
 ## Rules and Replace
 
@@ -20,7 +20,7 @@ The type of [Replace]() shows that it takes an expression and a function that fi
 TypeTheoryType[Replace]
 ```
 
-<!-- => Expressions → (Expressions → Match[Expressions]) → Expressions -->
+<!-- => Expressions → (Expressions → MatchResults[Expressions]) → Expressions -->
 
 [ReplaceList]() gives the list of every result instead:
 
@@ -28,7 +28,7 @@ TypeTheoryType[Replace]
 TypeTheoryType[ReplaceList]
 ```
 
-<!-- => Expressions → (Expressions → Match[Expressions]) → {Expressions} -->
+<!-- => Expressions → (Expressions → MatchResults[Expressions]) → {Expressions} -->
 
 A rewrite is a term like any other, of the type of its result:
 
@@ -57,10 +57,10 @@ NormalForm[TypeTheoryTerm[Replace[g[1, 2], f[x_, y_] :> {y, x}]]]
 The rules are a function from an expression to its matches:
 
 ```wl
-TypeTheoryType[Typed[{f[x_, y_] :> {y, x}, f[x_] :> x}, Expressions -> Match[Expressions]]]
+TypeTheoryType[Typed[{f[x_, y_] :> {y, x}, f[x_] :> x}, Expressions -> MatchResults[Expressions]]]
 ```
 
-<!-- => Expressions → Match[Expressions] -->
+<!-- => Expressions → MatchResults[Expressions] -->
 
 [ReplaceList]() gives every result, in order: here every split of the arguments into two sequences, the shortest first:
 
@@ -243,7 +243,7 @@ The definition, as the environment holds it:
 $TypeTheoryEnvironment["DownValues[swapped]"]
 ```
 
-<!-- => definition DownValues[swapped] : Expressions → Option[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchSum[...]] -->
+<!-- => definition DownValues[swapped] : Expressions → OptionType[Expressions] := (expression ∶ Expressions) ↦ MatchFirst[MatchSum[...]] -->
 
 The kernel checks the head as well as the arguments. The last expression has the right number of arguments for the first rule but a different head.
 
@@ -256,7 +256,7 @@ The kernel checks the head as well as the arguments. The last expression has the
 }
 ```
 
-<!-- => {some[{2, 1}], some[{{2, 3}, 1}], none ∶ Option[Expressions], none ∶ Option[Expressions]} -->
+<!-- => {some[{2, 1}], some[{{2, 3}, 1}], none ∶ OptionType[Expressions], none ∶ OptionType[Expressions]} -->
 
 [SetTypeTheoryEnvironment]() makes the prelude the default again:
 
@@ -329,7 +329,7 @@ Both the tag and the outer head must match.
 }
 ```
 
-<!-- => {some[quantity[7]], none ∶ Option[Expressions]} -->
+<!-- => {some[quantity[7]], none ∶ OptionType[Expressions]} -->
 
 A symbol with a value of its own can supply [OwnValues]() instead. For each symbol the reading uses the first nonempty table in the order [DownValues](), [SubValues](), [OwnValues](), [UpValues]().
 

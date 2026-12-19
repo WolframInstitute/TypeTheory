@@ -82,23 +82,34 @@ TypeTheoryType[InductiveRecursor[Equal]]
 
 <!-- => ∀_{A ∶ Type u} ∀_{x ∶ A} ∀_m∶∀_y∶A x == y → Type v m[x, equalityReflexivity[x]] → ∀_{y ∶ A} ∀_t∶x == y m[y, t] -->
 
-The inverse, concatenation and congruence of paths, `"equalitySymmetry"`, `"equalityTransitivity"` and `"equalityCongruence"`, are definitions by path induction, and so are [Transport]() and `"dependentCongruence"`. They compute on reflexivity: carrying an element along reflexivity leaves it as it is.
+The inverse, concatenation and congruence of paths, `"equalitySymmetry"`, `"equalityTransitivity"` and `"equalityCongruence"`, are definitions by path induction, and so are [HomotopyTransport]() and `"dependentCongruence"`. They compute on reflexivity: carrying an element along reflexivity leaves it as it is.
 
 ```wl
-WeakHeadNormalForm[TypeTheoryTerm[Transport[Typed[b, Booleans] |-> Booleans, "equalityReflexivity"[True], False]]]
+WeakHeadNormalForm[TypeTheoryTerm[HomotopyTransport[Typed[b, Booleans] |-> Booleans, "equalityReflexivity"[True], False]]]
 ```
 
 <!-- => false -->
 
 ## Equivalences and Univalence
 
-An equivalence is a function with a left inverse and a right inverse, each with its path: [IsEquivalence]() and [Equivalence](). Negation is one, from the Booleans to themselves:
+An equivalence is a function with a left inverse and a right inverse, each with its path: [IsTypeEquivalence]() and [TypeEquivalence](). Negation is one, from the Booleans to themselves:
 
 ```wl
 TypeTheoryType["negationEquivalence"]
 ```
 
-<!-- => Equivalence[𝔹, 𝔹] -->
+<!-- => TypeEquivalence[𝔹, 𝔹] -->
+
+The constructor `"equivalenceProof"` takes both inverses and the two paths. For the identity on the Booleans both paths are reflexivity.
+
+```wl
+TypeTheoryType["equivalenceProof"[
+    Typed[b, Booleans] |-> b, b |-> "equalityReflexivity"[b],
+    b |-> b, b |-> "equalityReflexivity"[b]
+]]
+```
+
+<!-- => IsTypeEquivalence[(b ∶ 𝔹) ↦ b] -->
 
 A path between types gives an equivalence, `"equalityToEquivalence"`, with the identity for reflexivity. `"univalence"` is the axiom that this map is itself an equivalence:
 
@@ -106,7 +117,7 @@ A path between types gives an equivalence, `"equalityToEquivalence"`, with the i
 $TypeTheoryEnvironment["univalence"]
 ```
 
-<!-- => axiom univalence : ∀_A∶Type u ∀_B∶Type u IsEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
+<!-- => axiom univalence : ∀_A∶Type u ∀_B∶Type u IsTypeEquivalence[(p∶A == B) ↦ equalityToEquivalence[p]] -->
 
 Its right inverse, `"equivalenceToEquality"`, gives a path for each equivalence, and `"univalenceComputation"` says that carrying along that path is the equivalence:
 
@@ -114,17 +125,25 @@ Its right inverse, `"equivalenceToEquality"`, gives a path for each equivalence,
 $TypeTheoryEnvironment["univalenceComputation"]
 ```
 
-<!-- => theorem univalenceComputation : ∀_{A ∶ Type u} ∀_{B ∶ Type u} ∀_e∶Equivalence[A, B] equalityToEquivalence[equivalenceToEquality[e]] == e -->
+<!-- => theorem univalenceComputation : ∀_{A ∶ Type u} ∀_{B ∶ Type u} ∀_e∶TypeEquivalence[A, B] equalityToEquivalence[equivalenceToEquality[e]] == e -->
 
 ## The Universe Is Not a Set
 
-A type is a set when any two paths between the same elements are equal, [IsSet](). Under the prelude's rules every type is one. Here the universe is not:
+Unfold `"isSet"` for the Booleans. It asks for a path between any two paths with the same endpoints.
+
+```wl
+WeakHeadNormalForm[TypeTheoryTerm["isSet"[Booleans]]]
+```
+
+<!-- => ∀_x∶𝔹 ∀_y∶𝔹 ∀_p∶x == y ∀_q∶x == y p == q -->
+
+A type is a set when any two paths between the same elements are equal, `"isSet"`. Under the prelude's rules every type is one. Here the universe is not:
 
 ```wl
 $TypeTheoryEnvironment["universeNotSet"]
 ```
 
-<!-- => theorem universeNotSet : ¬IsSet[Type] -->
+<!-- => theorem universeNotSet : ¬isSet[Type] -->
 
 The proof is the HoTT book's. If any two paths between types were equal, the path that negation gives through univalence would be reflexivity, so carrying `true` along it would give `true`. By `"univalenceComputation"` it gives what negation does, `false`, and a path from `false` to `true` carries the element of [True]() to an element of [False]().
 
@@ -136,7 +155,7 @@ The circle is a higher inductive type: a point `"circleBase"`, a path `"circleLo
 $TypeTheoryEnvironment["circleInductionBase"]
 ```
 
-<!-- => rewrite circleInductionBase : ∀_P∶𝕊¹ → Type u ∀_b∶P[circleBase] ∀_l∶Transport[P, circleLoop, b] == b circleInduction[P, b, l, circleBase] ⟶ b -->
+<!-- => rewrite circleInductionBase : ∀_P∶𝕊¹ → Type u ∀_b∶P[circleBase] ∀_l∶HomotopyTransport[P, circleLoop, b] == b circleInduction[P, b, l, circleBase] ⟶ b -->
 
 So induction on the base point computes. The motive `Booleans &` is constant, so the path the loop goes to is `"transportConstant"` of the loop:
 
@@ -152,7 +171,7 @@ On the loop, induction gives its path only up to a path, by the axiom `"circleIn
 $TypeTheoryEnvironment["circleInductionLoop"]
 ```
 
-<!-- => axiom circleInductionLoop : ∀_P∶𝕊¹ → Type u ∀_b∶P[circleBase] ∀_l∶Transport[P, circleLoop, b] == b (dependentCongruence[(x∶𝕊¹) ↦ circleInduction[P, b, l, x], circleLoop] ∶ Transport[P, circleLoop, ((x∶𝕊¹) ↦ circleInduction[P, b, l, x])[circleBase]] == ((x∶𝕊¹) ↦ circleInduction[P, b, l, x])[circleBase]) == l -->
+<!-- => axiom circleInductionLoop : ∀_P∶𝕊¹ → Type u ∀_b∶P[circleBase] ∀_l∶HomotopyTransport[P, circleLoop, b] == b (dependentCongruence[(x∶𝕊¹) ↦ circleInduction[P, b, l, x], circleLoop] ∶ HomotopyTransport[P, circleLoop, ((x∶𝕊¹) ↦ circleInduction[P, b, l, x])[circleBase]] == ((x∶𝕊¹) ↦ circleInduction[P, b, l, x])[circleBase]) == l -->
 
 ## Rules of Your Own
 
@@ -178,7 +197,7 @@ The theorems and the axioms of the HoTT environment are constants named by strin
 Information[$TypeTheoryEnvironment, "Theorems"]
 ```
 
-<!-- => <|"univalenceComputation" -> ..., "universeNotSet" -> ¬IsSet[Type]|> -->
+<!-- => <|"univalenceComputation" -> ..., "universeNotSet" -> ¬isSet[Type]|> -->
 
 [SetTypeTheoryEnvironment]() makes the prelude the default again:
 

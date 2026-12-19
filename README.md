@@ -246,7 +246,7 @@ coerced = TypeTheoryEnvironment[{
         InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Naturals], 0, 1, b]], "Coercion" -> True]
 }];
 WeakHeadNormalForm[TypeTheoryTerm["successor"["true"], coerced]]   (* NaturalOfBoolean["true"] + 1 *)
-WeakHeadNormalForm[TypeTheoryTerm[Decide[2 < 3 && 4 != 5]]]                    (* "true", by the instances of Decidable *)
+WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[2 < 3 && 4 != 5]]]                    (* "true", by the instances of Decidable *)
 ```
 
 ## The prelude
@@ -288,7 +288,7 @@ written in terms are symbols; its constructors, theorems and axioms are constant
 - **Booleans:** `Booleans`, with the constants `"false"` and `"true"`, and `"not"`, `"and"` and `"or"`,
   named by strings, by cases on the first argument. `True`, `False`, `Not`, `And` and
   `Or` stand for them where a Boolean is expected, and they show as `true`, `false`, `!`, `&&` and `||`.
-- **Decisions:** `Decidable` (`"decidableFalse"`, `"decidableTrue"`), a class, with `Decide[p]`
+- **Decisions:** `Decidable` (`"decidableFalse"`, `"decidableTrue"`), a class, with `DecideProposition[p]`
   giving the Boolean of the decision of `p`, found among the instances, and `"decideSoundness"` the proof
   from one that computes to `"true"`. The instances
   `"naturalNumberEqualityDecidable"` and `"lessEqualDecidable"` decide `==` and `<=` of natural numbers
@@ -296,7 +296,7 @@ written in terms are symbols; its constructors, theorems and axioms are constant
   `"notDecidable"`, `"andDecidable"` and `"orDecidable"` combine decisions, and `"trueDecidable"`,
   `"falseDecidable"` and `"booleanEqualityDecidable"` decide `True`, `False` and equations of Booleans.
 - **Pairs, sums, options and lists:** `CartesianProductType` (`"pair"`), `DisjointUnionType` (`"left"`,
-  `"right"`), `Option` (`"none"`, `"some"`) and lists, `{A}` (`{}`, `Prepend[x][l]`);
+  `"right"`), `OptionType` (`"none"`, `"some"`) and lists, `{A}` (`{}`, `Prepend[x][l]`);
   `Join`, `Length`, `Map`, `Append` and `Reverse` on lists,
   and their laws `"joinEmptyRight"`, `"joinAssociativity"`, `"lengthJoin"`, `"lengthMap"`, `"mapJoin"`,
   `"mapComposition"`, `"reverseJoin"`, `"reverseReverse"` and `"lengthReverse"`.
@@ -325,7 +325,7 @@ which give an axiom computation rules that weak head normalization and definitio
 
 `TypeTheoryEnvironment["HomotopyTypeTheory"]` is homotopy type theory as in the HoTT book, on Martin-Löf
 rules with rewrite rules: `True`, `False` and `Not` as types; `Equal` as the type of paths, with path
-induction as its recursor; `Transport` and the operations on paths, which compute on reflexivity;
+induction as its recursor; `HomotopyTransport` and the operations on paths, which compute on reflexivity;
 bi-invertible equivalences and the axiom `"univalence"`, with `"universeNotSet"` proved from it; and the
 circle, by axioms, with the rewrite rule `"circleInductionBase"` making induction compute on its base
 point. On the prelude's rules the same declarations with an equality in Prop prove False, which is why

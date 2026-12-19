@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/EquivalenceProof
 Keywords: [equivalence, proof, inverse, left inverse, right inverse, retraction, section, bi-invertible, HoTT, homotopy type theory]
-SeeAlso: [IsEquivalence, Equivalence, Transport]
+SeeAlso: [IsTypeEquivalence, TypeEquivalence, HomotopyTransport]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [HomotopyTypeTheory]
 ---
@@ -16,29 +16,30 @@ RelatedTutorials: [HomotopyTypeTheory]
 
 ## Details & Options
 
-- [EquivalenceProof]() is the constructor of [IsEquivalence]() in <code>[TypeTheoryEnvironment]()["HomotopyTypeTheory"]</code>; terms that use it name that environment.
+- In new terms use the string key `"equivalenceProof"`. [EquivalenceProof]() remains available as the stored key.
+- `"equivalenceProof"` is the constructor of [IsTypeEquivalence]() in <code>[TypeTheoryEnvironment]()["HomotopyTypeTheory"]</code>; terms that use it name that environment.
 - *f* and its types are implicit, found from the types of the paths, or from the type [Typed]() gives.
 - *g* is a left inverse and *h* a right inverse, each with its path for every element; they need not be the same function. <code>*e*["leftInverse"]</code>, <code>*e*["retraction"]</code>, <code>*e*["rightInverse"]</code> and <code>*e*["section"]</code> are the four parts of a proof *e*, also <code>*e*[[1]]</code> to <code>*e*[[4]]</code>.
 - The paths are functions that give a path for every element. Where the composite does not compute to the element, as `"not"["not"[b]]` for a variable `b`, a proof by cases gives each path.
-- With `"equivalenceIntroduction"` it makes an [Equivalence]().
-- The cubical environment has no [EquivalenceProof](): there an equivalence has contractible fibers, and `"isomorphismEquivalence"` builds one from the same data, an inverse with a path on each side.
+- With `"equivalenceIntroduction"` it makes an [TypeEquivalence]().
+- The cubical environment has no `"equivalenceProof"`: there an equivalence has contractible fibers, and `"isomorphismEquivalence"` builds one from the same data, an inverse with a path on each side.
 
 ## Basic Examples
 
-The statement of [EquivalenceProof](), in the HoTT environment:
+The statement of `"equivalenceProof"`, in the HoTT environment:
 
 ```wl
-TypeTheoryType[EquivalenceProof, "HomotopyTypeTheory"]
+TypeTheoryType["equivalenceProof", "HomotopyTypeTheory"]
 ```
 
-<!-- => ∀_{A ∶ Type u} ∀_{B ∶ Type v} ∀_{f ∶ A → B} ∀_leftInverse∶B → A (∀_x∶A leftInverse[f[x]] == x) → ∀_rightInverse∶B → A (∀_y∶B f[rightInverse[y]] == y) → IsEquivalence[f] -->
+<!-- => ∀_{A ∶ Type u} ∀_{B ∶ Type v} ∀_{f ∶ A → B} ∀_leftInverse∶B → A (∀_x∶A leftInverse[f[x]] == x) → ∀_rightInverse∶B → A (∀_y∶B f[rightInverse[y]] == y) → IsTypeEquivalence[f] -->
 
 ---
 
 Negation is its own inverse on both sides. The path from `"not"["not"[b]]` to `b` is by cases on `b`, reflexivity for each Boolean:
 
 ```wl
-TypeTheoryType[EquivalenceProof[
+TypeTheoryType["equivalenceProof"[
     "not",
     b |-> InductiveRecursor[Booleans][t |-> "not"["not"[t]] == t, "equalityReflexivity"["false"], "equalityReflexivity"["true"], b],
     "not",
@@ -46,7 +47,7 @@ TypeTheoryType[EquivalenceProof[
 ], "HomotopyTypeTheory"]
 ```
 
-<!-- => IsEquivalence[not] -->
+<!-- => IsTypeEquivalence[not] -->
 
 ---
 
@@ -54,12 +55,12 @@ The identity of the Booleans is its own inverse, and the paths are reflexivity; 
 
 ```wl
 TypeTheoryType[
-    EquivalenceProof[Typed[x, Booleans] |-> x, x |-> "equalityReflexivity"[x], x |-> x, x |-> "equalityReflexivity"[x]],
+    "equivalenceProof"[Typed[x, Booleans] |-> x, x |-> "equalityReflexivity"[x], x |-> x, x |-> "equalityReflexivity"[x]],
     "HomotopyTypeTheory"
 ]
 ```
 
-<!-- => IsEquivalence[(x ∶ 𝔹) ↦ x] -->
+<!-- => IsTypeEquivalence[(x ∶ 𝔹) ↦ x] -->
 
 ## Scope
 
@@ -69,7 +70,7 @@ The equivalence of negation is made from such a proof:
 TypeTheoryEnvironment["HomotopyTypeTheory"]["negationEquivalence"]
 ```
 
-<!-- => definition negationEquivalence : Equivalence[𝔹, 𝔹] := equivalenceIntroduction[not, EquivalenceProof[not, (b ∶ 𝔹) ↦ 𝔹_rec[(t ∶ 𝔹) ↦ !!t == t, equalityReflexivity[false], equalityReflexivity[true], b], not, (b ∶ 𝔹) ↦ 𝔹_rec[(t ∶ 𝔹) ↦ !!t == t, equalityReflexivity[false], equalityReflexivity[true], b]]] -->
+<!-- => definition negationEquivalence : TypeEquivalence[𝔹, 𝔹] := equivalenceIntroduction[not, equivalenceProof[not, (b ∶ 𝔹) ↦ 𝔹_rec[(t ∶ 𝔹) ↦ !!t == t, equalityReflexivity[false], equalityReflexivity[true], b], not, (b ∶ 𝔹) ↦ 𝔹_rec[(t ∶ 𝔹) ↦ !!t == t, equalityReflexivity[false], equalityReflexivity[true], b]]] -->
 
 ---
 
@@ -96,10 +97,10 @@ WeakHeadNormalForm[TypeTheoryTerm["negationEquivalence"[[2]][[2]]["true"], "Homo
 The fourth field of any proof is the path that makes the third a right inverse:
 
 ```wl
-TypeTheoryType[{Typed[f, TypeSpecifier[{Booleans} -> Booleans]], Typed[e, IsEquivalence[f]]} |-> e[[4]], "HomotopyTypeTheory"]
+TypeTheoryType[{Typed[f, TypeSpecifier[{Booleans} -> Booleans]], Typed[e, IsTypeEquivalence[f]]} |-> e[[4]], "HomotopyTypeTheory"]
 ```
 
-<!-- => ∀_f∶𝔹 → 𝔹 ∀_e∶IsEquivalence[f] ∀_y∶𝔹 f[e〚"rightInverse"〛[y]] == y -->
+<!-- => ∀_f∶𝔹 → 𝔹 ∀_e∶IsTypeEquivalence[f] ∀_y∶𝔹 f[e〚"rightInverse"〛[y]] == y -->
 
 ## Applications
 
@@ -108,11 +109,11 @@ With `"equivalenceIntroduction"`, it makes an equivalence. The identity of the B
 ```wl
 TypeTheoryType["equivalenceIntroduction"[
     Function[{Typed[x, Booleans]}, x],
-    EquivalenceProof[x |-> x, x |-> "equalityReflexivity"[x], x |-> x, x |-> "equalityReflexivity"[x]]
+    "equivalenceProof"[x |-> x, x |-> "equalityReflexivity"[x], x |-> x, x |-> "equalityReflexivity"[x]]
 ], "HomotopyTypeTheory"]
 ```
 
-<!-- => Equivalence[𝔹, 𝔹] -->
+<!-- => TypeEquivalence[𝔹, 𝔹] -->
 
 ---
 
@@ -120,17 +121,17 @@ The paths from `"true"` to `"false"` are equivalent to the empty type. A path ca
 
 ```wl
 TypeTheoryType[Typed["equivalenceIntroduction"[
-    p |-> Transport[b |-> InductiveRecursor[Booleans][TypeUniverse[1] &, False, True, b], p, "trueIntroduction"],
-    EquivalenceProof[
+    p |-> HomotopyTransport[b |-> InductiveRecursor[Booleans][TypeUniverse[1] &, False, True, b], p, "trueIntroduction"],
+    "equivalenceProof"[
         y |-> "falseElimination"[y],
-        p |-> "falseElimination"[Transport[b |-> InductiveRecursor[Booleans][TypeUniverse[1] &, False, True, b], p, "trueIntroduction"]],
+        p |-> "falseElimination"[HomotopyTransport[b |-> InductiveRecursor[Booleans][TypeUniverse[1] &, False, True, b], p, "trueIntroduction"]],
         y |-> "falseElimination"[y],
         y |-> "falseElimination"[y]
     ]
-], Equivalence["true" == "false", False]], "HomotopyTypeTheory"]
+], TypeEquivalence["true" == "false", False]], "HomotopyTypeTheory"]
 ```
 
-<!-- => Equivalence[true == false, False] -->
+<!-- => TypeEquivalence[true == false, False] -->
 
 ## Properties and Relations
 
@@ -140,24 +141,24 @@ In the cubical environment, `"isomorphismEquivalence"` takes the same data, an i
 TypeTheoryType["isomorphismEquivalence", "Cubical"]
 ```
 
-<!-- => ∀_{A ∶ Type u} ∀_{B ∶ Type u} ∀_f∶A → B ∀_g∶B → A (∀_b∶B f[g[b]] ≡ b) → (∀_a∶A g[f[a]] ≡ a) → Equivalence[A, B] -->
+<!-- => ∀_{A ∶ Type u} ∀_{B ∶ Type u} ∀_f∶A → B ∀_g∶B → A (∀_b∶B f[g[b]] ≡ b) → (∀_a∶A g[f[a]] ≡ a) → TypeEquivalence[A, B] -->
 
 ## Possible Issues
 
 The paths must hold for every element. For a variable `b`, `"not"["not"[b]]` does not compute to `b`, so reflexivity is refused; a proof by cases gives the path:
 
 ```wl
-TypeTheoryType[Typed[EquivalenceProof["not", b |-> "equalityReflexivity"[b], "not", b |-> "equalityReflexivity"[b]], IsEquivalence["not"]], "HomotopyTypeTheory"]
+TypeTheoryType[Typed["equivalenceProof"["not", b |-> "equalityReflexivity"[b], "not", b |-> "equalityReflexivity"[b]], IsTypeEquivalence["not"]], "HomotopyTypeTheory"]
 ```
 
 <!-- => Failure["TypeMismatch", ...] -->
 
 ---
 
-The cubical environment has an [IsEquivalence]() of its own, contractible fibers, and no [EquivalenceProof]():
+The cubical environment has an [IsTypeEquivalence]() of its own, contractible fibers, and no `"equivalenceProof"`:
 
 ```wl
-TypeTheoryType[EquivalenceProof, "Cubical"]
+TypeTheoryType["equivalenceProof", "Cubical"]
 ```
 
 <!-- => Failure["ElaborationFailed", ...] -->

@@ -168,7 +168,7 @@ NormalForm[TypeTheoryTerm[{ThueMorse[11], IntegerReverse[6, 2], BitShiftLeft[5, 
 [RamanujanTau]() and [RudinShapiro]() take integer values. [RamanujanTau]() is computed from its expression in divisor sums, and $\tau(2) = -24$; the binary digits of $11$ hold one pair $11$, so [RudinShapiro]() is $-1$ there:
 
 ```wl
-NormalForm[TypeTheoryTerm[{Decide[RamanujanTau[2] == -24], Decide[RudinShapiro[11] == -1]}]]
+NormalForm[TypeTheoryTerm[{DecideProposition[RamanujanTau[2] == -24], DecideProposition[RudinShapiro[11] == -1]}]]
 ```
 
 <!-- => {true, true} -->
@@ -200,7 +200,7 @@ NormalForm[TypeTheoryTerm[{IntegerPartitions[5, 2], PowersRepresentations[25, 2,
 The Euler numbers take integer values, $E_6 = -61$, and so does [DivisorSum]() of a function with integer values: the sum of [MoebiusMu]() over the divisors of $12$ is $0$:
 
 ```wl
-NormalForm[TypeTheoryTerm[{Decide[EulerE[6] == -61], Decide[DivisorSum[12, MoebiusMu] == 0]}]]
+NormalForm[TypeTheoryTerm[{DecideProposition[EulerE[6] == -61], DecideProposition[DivisorSum[12, MoebiusMu] == 0]}]]
 ```
 
 <!-- => {true, true} -->
@@ -208,7 +208,7 @@ NormalForm[TypeTheoryTerm[{Decide[EulerE[6] == -61], Decide[DivisorSum[12, Moebi
 A perfect number is the sum of its divisors below it: $28 = 1 + 2 + 4 + 7 + 14$ is, and $12$ is not, which [PerfectNumberQ]() decides:
 
 ```wl
-NormalForm[TypeTheoryTerm[{Decide[PerfectNumberQ[28]], Decide[PerfectNumberQ[12]]}]]
+NormalForm[TypeTheoryTerm[{DecideProposition[PerfectNumberQ[28]], DecideProposition[PerfectNumberQ[12]]}]]
 ```
 
 <!-- => {true, false} -->
