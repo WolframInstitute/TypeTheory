@@ -5,7 +5,7 @@ Title: 13. Foundations
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/Foundations
-Keywords: [foundations, rules, computation, axiom, rewrite rule, definitional equality, propositional equality, Prop, proof irrelevance, impredicative, predicative, uniqueness of identity proofs, axiom K, function extensionality, propositional extensionality, univalence, equivalence, cubical, De Morgan, Cartesian, Glue type, quotient, choice, excluded middle, Martin-Löf, calculus of inductive constructions]
+Keywords: [foundations, extensional type theory, equality reflection, transport, rules, computation, axiom, rewrite rule, definitional equality, propositional equality, Prop, proof irrelevance, impredicative, predicative, uniqueness of identity proofs, axiom K, function extensionality, propositional extensionality, univalence, equivalence, cubical, De Morgan, Cartesian, Glue type, quotient, choice, excluded middle, Martin-Löf, calculus of inductive constructions]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, HomotopyTypeTheory, CubicalTypeTheory, Paradoxes, Quantities, CompilerCorrectness, LogicsInsideTypeTheory]
 ---
@@ -19,6 +19,7 @@ The rules and environments, in brief:
 | `"CalculusOfInductiveConstructions"` | Prop, impredicative, proof-irrelevant | any two proofs equal | contradicts the rules | <code>[TypeTheoryEnvironment]()["Prelude"]</code>, `"Constructive"` and those built on them |
 | `"MartinLofTypeTheory"` | none: every universe predicative | two paths may differ | an axiom | <code>[TypeTheoryEnvironment]()["HomotopyTypeTheory"]</code>, with rewrite rules |
 | `"CubicalTypeTheory"`, `"Cubical" -> "DeMorgan"` | none | paths are functions of an interval | a theorem that computes | <code>[TypeTheoryEnvironment]()["Cubical"]</code> |
+| extensional type theory (worked translation) | Prop in the target prelude | equality reflection in the source, explicit transport in the target | incompatible with reflection for the same equality | the example uses the prelude |
 
 ## Rules and Declarations
 
@@ -279,7 +280,52 @@ TypeTheoryAxiomClosure[TypeTheoryTerm["excludedMiddle"]]
 
 Under univalence, excluded middle for every type, $\forall A.\, A + \neg A$, a sum that picks one side, is refuted: a choice of an element of every inhabited type would have to be respected by every path between types, and negation gives the Booleans a path to themselves that moves both of their elements. Excluded middle for propositions alone is consistent with univalence.
 
-Rules with equality reflection, the extensional type theory, make every proved equation definitional, and with it function extensionality; [TypeTheoryRules]() have no such rule, as the section *What the Rules Leave Out* says.
+Function extensionality gives a proof of equality. What would change if the kernel could use that proof directly when comparing types?
+
+## Extensional Type Theory
+
+In extensional type theory, *equality reflection* lets a proof $p$ of $a = b$ establish the definitional equality $a \equiv b$ in the same context $\Gamma$.
+$$\frac{\Gamma \vdash p : a = b}{\Gamma \vdash a \equiv b}.$$
+The proof $p$ disappears from the conclusion. A type checker given only the term and its proposed type may have to discover which equations to prove. In general that problem is undecidable. A system can still check a derivation that supplies the missing evidence.
+
+Following work by Hofmann and Oury, Winterhalter, Sozeau and Tabareau showed how to translate derivations of the extensional theory they studied into intensional type theory with function extensionality and uniqueness of identity proofs ([Eliminating Reflection from Type Theory](https://popl19.sigplan.org/details/CPP-2019/5/Eliminating-Reflection-from-Type-Theory), 2019).
+
+The prelude has both principles. It derives function extensionality from quotient soundness, and proofs of equality in Prop are proof-irrelevant. The paclet has no equality reflection setting or automatic translator for extensional derivations. We can write the translation of a single conversion by hand using *transport*, which carries a value from one type in a family to another along a proof that their indices are equal.
+
+Define a family of types whose value at zero is the Booleans and whose value at every successor is the natural numbers.
+
+```wl
+reflection = TypeTheoryEnvironment[{TypeTheoryDefinition[
+    ZeroOrSuccessor,
+    Typed[k, Naturals] |-> InductiveRecursor[Naturals][TypeUniverse[1] &, Booleans, {j, r} |-> Naturals, k]
+]}]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
+
+Addition computes on its second argument. With $n$ a variable, $0 + n$ does not reduce to $n$, even though `"additionZeroLeft"` proves $0 + n = n$. Reflection would let us return `y` unchanged because the two indices would be definitionally equal. The prelude rejects that term.
+
+```wl
+TypeTheoryCheck[
+    TypeTheoryTerm[{Typed[n, Naturals], Typed[y, ZeroOrSuccessor[n]]} |-> y, reflection],
+    TypeTheoryTerm[ForAll[{Typed[n, Naturals]}, ZeroOrSuccessor[n] -> ZeroOrSuccessor[0 + n]], reflection]
+]
+```
+
+<!-- => Failure["TypeMismatch", ...] -->
+
+To carry `y` from `ZeroOrSuccessor[n]` to `ZeroOrSuccessor[0 + n]`, we need $n = 0 + n$. Reverse the proof with `"equalitySymmetry"` and use the recursor of [Equal]() with `ZeroOrSuccessor` as the family.
+
+```wl
+TypeTheoryCheck[
+    TypeTheoryTerm[{Typed[n, Naturals], Typed[y, ZeroOrSuccessor[n]]} |-> InductiveRecursor[Equal][{x, t} |-> ZeroOrSuccessor[x], y, "equalitySymmetry"["additionZeroLeft"[n]]], reflection],
+    TypeTheoryTerm[ForAll[{Typed[n, Naturals]}, ZeroOrSuccessor[n] -> ZeroOrSuccessor[0 + n]], reflection]
+]
+```
+
+<!-- => Success["TypeChecked", ...] -->
+
+The distinction matters for paths. In a univalent universe the identity and negation equivalences of the Booleans give distinct paths from the Booleans to themselves. Transport along those paths can give different results. The translation that assumes uniqueness of identity proofs cannot be applied to that path equality.
 
 ## Univalence in Three Forms
 
@@ -598,7 +644,11 @@ The table below lists features that [TypeTheoryRules]() does not provide nativel
 | Coinductive types | Greatest fixed points and guarded corecursion ([Infinite Objects](tutorial/InfiniteObjects)) | Streams and infinite trees must be encoded as functions of naturals or coalgebras; bisimilarity requires an explicit proof instead of coinductive computation |
 | Induction-recursion and induction-induction | Simultaneous declaration of a type and a decoding function, or of a type together with a family indexed by it (such as contexts and the types valid in them) | Only standard mutual and nested inductive types are native; codes and their interpretations must be staged in separate declarations or encoded with indices |
 | Cumulative universes | Automatic lifting of a type from $\mathrm{Type}\,u$ into $\mathrm{Type}\,(u + 1)$ (see [TypeUniverse]()) | A type in one universe does not inhabit a higher universe by subsumption; the reader must insert explicit lifting wrappers or universe-polymorphic definitions |
-| Equality reflection | Turning any proved equation $a = b$ into a definitional equality | The theorems of extensional type theory carry over through function extensionality and proof irrelevance, but its definitional equalities do not, so terms must transport along equality proofs explicitly |
+| Equality reflection | Using a proof of $a = b$ to make $a$ and $b$ definitionally equal | The example in *Extensional Type Theory* supplies the proof and transports the value explicitly |
+| Observational equality | Computing equality by the structure of a type, for example by comparing functions pointwise | In the prelude, function extensionality relies on quotient soundness and propositional extensionality is an axiom. Neither supplies such a computation rule |
+| Two-level type theory | Strict outer equality and an inner path equality that can satisfy univalence in the same theory | Separate prelude and HoTT environments provide no rules for relating the two levels |
+| Strict propositions without impredicativity | A predicative universe of definitionally proof-irrelevant propositions | The prelude couples proof irrelevance with impredicativity. Under Martin-Löf rules a proposition is a type whose elements are pairwise equal by a path |
+| Weaker systems of the lambda cube | Restricting the kernel to a subsystem such as System F, System $F_\omega$ or the pure calculus of constructions | One can encode syntax and derivations as inductive types to enforce the restrictions inside the larger theory |
 | Higher inductive types | Constructors of paths, such as the loop of the circle, as primitives with their computation rules | Point constructors and their recursor are axioms with rewrite rules, and computation on a path constructor holds only up to a path, as on the circle's loop |
 | The Cartesian cubical interval | An interval with diagonals and no connections, transport and composition between any two points, and V types | Cubical rules have the De Morgan interval alone; a development written for the Cartesian one must be restated with connections and Glue types |
 | Modal and directed type theories | Native modal type formers $\Box A$ or asymmetric directed hom-types ([Logics Inside Type Theory](tutorial/LogicsInsideTypeTheory)) | Modalities can be studied as an object logic of formulas, models and derivations, but $\Box A$ is data rather than a type former whose terms compute |
@@ -617,3 +667,4 @@ The table below lists features that [TypeTheoryRules]() does not provide nativel
 | function extensionality | a theorem from the soundness of quotients | the same | follows from univalence | a term that computes |
 | propositional extensionality | an axiom | an axiom | the case of univalence for propositions | the case of univalence for propositions |
 | univalence | contradicts the rules | contradicts the rules | an axiom | a theorem that computes |
+| equality reflection | explicit transport instead | explicit transport instead | incompatible with univalence for paths | incompatible with univalence for paths |
