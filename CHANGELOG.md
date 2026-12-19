@@ -7,7 +7,7 @@ commits and releases that build one feature are one line.
 
 ## 2026-W51 (December 14 to 20), in progress
 
-Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0, 0.95.1, 0.95.2 and 0.96.0.
+Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0, 0.95.1, 0.95.2, 0.96.0 and 0.97.0.
 
 ### Added
 
@@ -24,6 +24,7 @@ Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0, 0.95.1, 0.95.2 and 0.96.0.
 
 ### Changed
 
+- **Library names are declaration keys (0.97.0, breaking change).** `HomotopyTransport` replaces `Transport`, `TypeEquivalence` replaces `Equivalence`, `IsTypeEquivalence` replaces `IsEquivalence`, `ExpressionArguments` replaces `Arguments`, `MatchResults` replaces `Match`, `OptionType` replaces `Option`, `DecideProposition` replaces `Decide`, `FromStringLiteral` replaces `FromString`, `"equivalenceProof"` replaces `EquivalenceProof`, `"isSet"` replaces `IsSet`, `"isContractible"` replaces `IsContractible`, `"fiber"` replaces `Fiber`. The tactic `"Decide"` is unchanged. Rebuild saved environments that refer to the removed keys from updated declarations.
 - **The rules' `"Cubical"` setting names a cubical type theory (0.95.0).** Its value is `False` or `"DeMorgan"`, the interval with meet, join and reversal that `TypeTheoryCubical` declares, so that a second cubical type theory can take a name of its own. `True`, in rules written before, reads as `"DeMorgan"`, saved environments included, and `"CubicalTypeTheory"` gives `"DeMorgan"`.
 - **`TypeTheoryFormalize` reads the compiler from the paclet Wolfram/Kernel (0.95.0).** The WolframKernel project renamed its compiler paclet from Wolfram/KernelCompiler to Wolfram/Kernel, with the context `` Wolfram`Kernel` ``. TypeTheory loads the new name where it is installed, and the earlier name where that one alone is: the two are never mixed, and the version of the Core forms is checked for either. A machine with only Wolfram/Kernel used to get the failure `"KernelCompilerMissing"`. The failure keeps its tag, names Wolfram/Kernel and ends in how to install the compiler. The tests that need the compiler run under either name. The two paclets share the version 0.1.8, and the compiler of Wolfram/Kernel is the later one, so a reading can differ by the paclet it is made with. Two differences are known. A symbol with a definition on an alternative such as `x_Integer | x_Rational` and another definition with a second number of arguments fails with both numbers under `"FixedArities"`, where the earlier compiler led to an axiom of the one number it saw. `Total` of a vector of machine reals is refused with the tag `"UnmodeledOperation"` in place of `"NoTypedEntry"`. Counts of readings quoted up to 0.95.0 were measured with Wolfram/KernelCompiler.
 
