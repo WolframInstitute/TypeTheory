@@ -7,10 +7,11 @@ commits and releases that build one feature are one line.
 
 ## 2026-W51 (December 14 to 20), in progress
 
-Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0, 0.95.1 and 0.95.2.
+Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0, 0.95.1, 0.95.2 and 0.96.0.
 
 ### Added
 
+- **Library names and held declaration lookup (0.96.0).** Use `HomotopyTransport`, `TypeEquivalence`, `IsTypeEquivalence`, `ExpressionArguments`, `OptionType`, `MatchResults`, `FromStringLiteral` and `DecideProposition`. The library helpers also accept `"equivalenceProof"`, `"isSet"`, `"isContractible"` and `"fiber"`. The symbol `HomotopyTransport` gives the term itself, while `env[HomotopyTransport]` gives its declaration. Original spellings, stored keys and signatures are preserved.
 - **`TypeTheoryFormalize` reads more functions on integers and lists (0.95.0).** A specified type can restrict a pattern to integer or rational vectors. Direct calls to a helper can select its rules by the number of arguments they pass. If the reader needs an explicit choice, the failure lists the options under `"FixedArities"`. The reader follows guarded calls, preserves the domain of a fixed table and reads sums with repetition, triangular transforms, digit iterations, prime products and periods of rational expansions.
 - **Rules on symbols and their arguments (0.95.0).** With `"Meaning" -> "Rules"`, `TypeTheoryFormalize` can read `OwnValues` and `UpValues` as well as ordinary calls and property calls. Sign tests, integer comparisons and certain named pattern tests compute on the quoted arguments. A long rule can share repeated quotations of a symbol.
 - **Proofs and counterexamples on more domains (0.95.0).** `TypeTheoryDetermine` and `TypeTheoryProofReport` try small lists, exact fractions and quoted expressions. They can prove claims about a range with a step, follow a chain of divisibility hypotheses and report the theorem used for an instance. The kernel checks the proof in either direction.
