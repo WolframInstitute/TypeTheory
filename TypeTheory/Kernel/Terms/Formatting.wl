@@ -728,19 +728,9 @@ displaySyntax[syntaxSymbol[name : HoldComplete[symbol_Symbol]]] /; KeyExistsQ[$b
 	Lookup[$boundTypes, name, None]
 ]
 displaySyntax[syntaxSymbol[HoldComplete[symbol_Symbol]]] /; privateNameQ[symbol] := syntaxString[SymbolName[Unevaluated[symbol]]]
-displaySyntax[name : syntaxSymbol[held : HoldComplete[_Symbol]]] /; symbolConstantQ[name] := With[
-	{environment = displayEnvironment[]},
-	With[{key = libraryKey[environment, held]},
-		With[{preferred = preferredLibraryName[environment, key]},
-			typeTooltip[If[ KeyExistsQ[$boundSymbols, preferred],
-				bold[name],
-				Replace[preferred, {HoldComplete[text_String] :> syntaxString[text], _ :> bold[syntaxSymbol[preferred]]}]
-			], constantTypeSyntax[key]]
-		]
-	]
-]
+displaySyntax[name : syntaxSymbol[held : HoldComplete[_Symbol]]] /; symbolConstantQ[name] := typeTooltip[bold[name], constantTypeSyntax[held]]
 (* a constant named by a string shows as the string does, with its type on mouseover *)
-displaySyntax[name : syntaxString[text_String]] /; TrueQ[$tooltipsShown] && displayedConstantQ[HoldComplete[text]] := typeTooltip[name, constantTypeSyntax[libraryKey[displayEnvironment[], HoldComplete[text]]]]
+displaySyntax[name : syntaxString[text_String]] /; TrueQ[$tooltipsShown] && displayedConstantQ[HoldComplete[text]] := typeTooltip[name, constantTypeSyntax[HoldComplete[text]]]
 displaySyntax[syntax_] := syntax
 
 displayApplication[syntaxSymbol[HoldComplete[Typed]], {term_, type_}] := syntaxHead[Colon, {term, type}]
@@ -1445,7 +1435,7 @@ symbolConstantQ[syntaxSymbol[held : HoldComplete[symbol_Symbol]]] := And[
 	If[AssociationQ[$symbolConstants], Lookup[$symbolConstants, Key[held], $symbolConstants[held] = displayedConstantQ[held]], displayedConstantQ[held]]
 ]
 
-displayedConstantQ[held_HoldComplete] := AssociationQ[Quiet[catchKernelFailure[constantRecord[displayEnvironment[], libraryKey[displayEnvironment[], held]]]]]
+displayedConstantQ[held_HoldComplete] := AssociationQ[Quiet[catchKernelFailure[constantRecord[displayEnvironment[], held]]]]
 
 tupleDisplay[left_String, elements_List, right_String] := delimited[left, syntaxHead[Row, {syntaxHead[List, elements], syntaxString[", "]}], right]
 

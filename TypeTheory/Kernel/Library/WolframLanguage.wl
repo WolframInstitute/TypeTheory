@@ -16,8 +16,8 @@ environment of their own.
 	                                "sequenceOfJoin" and "sequenceOfList", Unevaluated @@ l, splice sequences in
 	Expressions                     an expression: "atom"[a], or Construct[h, a, ...], h applied to the sequence of
 	                                its arguments, of the type Expressions...
-	Head, Arguments, AtomQ          the head of an expression, the sequence of its arguments, [] for an atom, so that
-	                                Construct[Head[e], Arguments[e]] is e where e is no atom, and whether it is an atom
+	Head, ExpressionArguments, AtomQ the head of an expression, the sequence of its arguments, [] for an atom, so that
+	                                Construct[Head[e], ExpressionArguments[e]] is e where e is no atom, and whether it is an atom
 	Sequence[A, B, ...]             where a type is expected, the type of the sequences Sequence[a, b, ...] of an element
 	                                of A, then of B, ...: a list of elements of different types, its length and their
 	                                types given by its type, indexed by the list {A, B, ...};
@@ -26,7 +26,7 @@ environment of their own.
 	                                names and values, normal expressions part by part
 	ExpressionEvaluate                 the value the Wolfram Language evaluates an expression to, opaque
 	Drop                            a list without its first n elements
-	Match[A]                        the results of a match, {A}: none, one, or several in the order they are tried
+	MatchResults[A]                        the results of a match, {A}: none, one, or several in the order they are tried
 	MatchValue, {}                  one result, a single value, and none
 	MatchSum                        the results of one match, then those of another: a pattern's alternatives in order,
 	                                where every match with several results comes from
@@ -34,14 +34,14 @@ environment of their own.
 	Condition                       the results of a match where a Boolean holds: a condition
 	MatchPart                       a match at the part of an expression at a position, 0 its head, none out of range
 	MatchQ                          whether a match has a result
-	MatchFirst                      the first result, an Option: the rule the Wolfram Language applies, none where no
+	MatchFirst                      the first result, an OptionType: the rule the Wolfram Language applies, none where no
 	                                rule matches and the expression stays as it is
 	Replace, ReplaceList, ReplaceAll, ReplaceRepeated   rewriting by rules, lhs -> rhs and lhs :> rhs written as a term
 	                                where a function from an expression to its matches is expected
 	If                              If[condition, a, b] by the decision of the condition, an instance of Decidable
 	Failure                         a failure, Failure[tag, details]: a computation that may fail has a value of
 	                                A | Failure, which "confirmBind" continues, and Enclose and Confirm are written with
-	FromString, "IsString"[A]       the value of a type written by a string, FromString[s], for atoms, expressions and strings
+	FromStringLiteral, "IsString"[A] the value of a type written by a string, FromStringLiteral[s], for atoms, expressions and strings
 	Missing                         a value that is not there, Missing[reason, details...], as a lookup of a key gives
 	"Quotable"[K]                   the class of types whose values are expressions, by "quote": ℕ, Strings, Expressions
 	Dimensions, "Dimensional"[T]    the class of types whose values have dimensions, with the heads of their levels:
@@ -49,10 +49,10 @@ environment of their own.
 	                                subexpression at it has the head of the whole and the same length
 	Association[K, V]               associations, <|k -> v, ...|>, each key once, in the order put in; Lookup gives
 	                                V | Missing, and Keys, Values, KeyExistsQ and Length are their meanings for them
-Match, MatchValue, MatchSum and MatchPart follow the match objects of the prototype paclet Wolfram/Patterns and the
+MatchResults, MatchValue, MatchSum and MatchPart follow the match objects of the prototype paclet Wolfram/Patterns and the
 Match IR the WolframKernel project's compiler built from them: Values is MatchValue, one result of one value, Sum is
 MatchSum, which holds every multiplicity, Product is MatchBind, the parts in turn, and a Guard is Condition.
-Match is the monad of lists, the monad of nondeterminism, with its alternatives in order, so a pattern that matches in
+MatchResults is the monad of lists, the monad of nondeterminism, with its alternatives in order, so a pattern that matches in
 several ways, as an Orderless or a sequence pattern does, has several results, and the first is the one the Wolfram
 Language takes. A natural number and a string are expressions where one is expected, by coercions, and so is a symbol
 that names nothing, which stands for itself as a Wolfram Language symbol without a value does: Replace[f[1, 2], ...]
@@ -73,11 +73,11 @@ takes any number of them, as Construct[h, a, b] does.
 
 PackageExported[Atoms]
 PackageExported[Expressions]
-PackageExported[Arguments]
+PackageExported[ExpressionArguments]
 PackageExported[ExpressionEvaluate]
 PackageExported[Strings]
-PackageExported[FromString]
-PackageExported[Match]
+PackageExported[FromStringLiteral]
+PackageExported[MatchResults]
 PackageExported[MatchValue]
 PackageExported[MatchSum]
 PackageExported[MatchPart]
@@ -100,17 +100,17 @@ PackageScoped[$ifDeclaration]
 
 Atoms::usage = "Atoms is the type of the expressions of the Wolfram Language with no parts, as data: a symbol by its full name, an integer, a string, or another atom by its head and InputForm. It is a constant of TypeTheoryEnvironment[\"WolframLanguage\"]."
 Expressions::usage = "Expressions is the type of the expressions of the Wolfram Language, each \"atom\"[a] or Construct[h, a, ...], h applied to the sequence of its arguments, of the type Expressions.... It is a constant of TypeTheoryEnvironment[\"WolframLanguage\"]."
-Arguments::usage = "Arguments[e] is the sequence of the arguments of the expression e, of the type Expressions..., the empty one for an atom: Construct[Head[e], Arguments[e]] is e where e is no atom, and {Arguments[e]} is the list of the arguments."
+ExpressionArguments::usage = "ExpressionArguments[e] is the sequence of the arguments of the expression e, of the type Expressions..., the empty one for an atom: Construct[Head[e], ExpressionArguments[e]] is e where e is no atom, and {ExpressionArguments[e]} is the list of the arguments."
 Strings::usage = "Strings is the type of the strings of the Wolfram Language, each the list of its character codes: a string literal \"abc\" is one where a string is expected, and an expression where one is expected."
 ExpressionEvaluate::usage = "ExpressionEvaluate[e] is the expression the Wolfram Language evaluates the expression e to: an axiom, which the kernel never computes."
-Match::usage = "Match[A] is the type of the matches with results in A: the list of their results, none, one, or several in the order they are tried. It is a constant of TypeTheoryEnvironment[\"WolframLanguage\"]."
+MatchResults::usage = "MatchResults[A] is the type of the matches with results in A: the list of their results, none, one, or several in the order they are tried. It is a constant of TypeTheoryEnvironment[\"WolframLanguage\"]."
 MatchValue::usage = "MatchValue[a] is the match with one result, the value a."
 MatchSum::usage = "MatchSum[m1, m2] is the match whose results are those of m1, then those of m2: the alternatives of a pattern, in order."
 MatchPart::usage = "MatchPart[e, k, f] is the match f of the part of the expression e at the position k, 0 its head and k its k-th argument, with no result where e has no such part."
 MatchBind::usage = "MatchBind[m, f] is the match whose results are those of f applied to each result of m, in order."
 MatchFirst::usage = "MatchFirst[m] is the first result of the match m, \"some\" of it, or \"none\" where m has none: the rule the Wolfram Language applies."
 wolframLanguageEnvironment::usage = "wolframLanguageEnvironment[] gives the prelude, which declares the expressions of the Wolfram Language and the monad of pattern matching."
-FromString::usage = "FromString[s] is the value of the type expected whose string is s, by the instance of the class \"IsString\" of that type: an atom, an expression or a string; where nothing decides the type, the string s."
+FromStringLiteral::usage = "FromStringLiteral[s] is the value of the type expected whose string is s, by the instance of the class \"IsString\" of that type: an atom, an expression or a string; where nothing decides the type, the string s."
 $ifDeclaration::usage = "$ifDeclaration is the declaration of If[condition, a, b] by the decision of the condition, an instance of Decidable that elaboration finds."
 $wolframLanguageDeclarations::usage = "$wolframLanguageDeclarations is the list of the prelude's declarations of the Wolfram Language's strings, atoms, expressions, sequences and matches."
 
@@ -160,15 +160,15 @@ $dimensionDeclarations = With[
 		]],
 		(* the levels all the shapes of a list share, none for no shape *)
 		TypeTheoryDefinition["levelsOfAll", Typed[
-			Function[{Typed[ls, {{level}}]}, InductiveRecursor[Option][
-				Function[{Typed[o, Option[{level}]]}, {level}],
+			Function[{Typed[ls, {{level}}]}, InductiveRecursor[OptionType][
+				Function[{Typed[o, OptionType[{level}]]}, {level}],
 				Typed[{}, {level}],
 				Function[{Typed[y, {level}]}, y],
 				InductiveRecursor[List][
-					Function[{Typed[t, {{level}}]}, Option[{level}]],
-					Typed["none", Option[{level}]],
-					Function[{Typed[x, {level}], Typed[rest, {{level}}], Typed[r, Option[{level}]]},
-						InductiveRecursor[Option][Function[{Typed[o, Option[{level}]]}, Option[{level}]], "some"[x], Function[{Typed[y, {level}]}, "some"["levelsCommon"[x, y]]], r]],
+					Function[{Typed[t, {{level}}]}, OptionType[{level}]],
+					Typed["none", OptionType[{level}]],
+					Function[{Typed[x, {level}], Typed[rest, {{level}}], Typed[r, OptionType[{level}]]},
+						InductiveRecursor[OptionType][Function[{Typed[o, OptionType[{level}]]}, OptionType[{level}]], "some"[x], Function[{Typed[y, {level}]}, "some"["levelsCommon"[x, y]]], r]],
 					ls
 				]
 			]],
@@ -342,7 +342,7 @@ $wolframLanguageDeclarations = Join[{
 	]],
 	TypeTheoryDefinition["NaturalExpressionCoercion", Typed[n, NonNegativeIntegers] |-> "atom"["naturalAtom"[n]], "Coercion" -> True],
 	TypeTheoryDefinition["StringExpressionCoercion", Typed[s, Strings] |-> "atom"["stringAtom"[s]], "Coercion" -> True],
-	(* the values written by a string, Haskell's class IsString: FromString[s] is the value of
+	(* the values written by a string, Haskell's class IsString: FromStringLiteral[s] is the value of
 	   the type expected by the instance of "IsString" of that type, an atom, an expression or, where nothing decides, the
 	   string, declared last so that it is found first *)
 	TypeTheoryInductiveType[
@@ -350,7 +350,7 @@ $wolframLanguageDeclarations = Join[{
 		ForAll[{Typed[A, TypeUniverse[u + 1]]}, TypeUniverse[u + 1]],
 		{"isString" -> ForAll[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[fromString, Strings -> A]}, "IsString"[A]]}
 	],
-	TypeTheoryDefinition[FromString, Typed[
+	TypeTheoryDefinition[FromStringLiteral, Typed[
 		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Annotation[Typed[c, "IsString"[A]], "InstanceImplicit"], Typed[s, Strings]},
 			InductiveRecursor["IsString"][Typed[t, "IsString"[A]] |-> A, Typed[f, Strings -> A] |-> f[s], c]
 		],
@@ -370,7 +370,7 @@ $wolframLanguageDeclarations = Join[{
 					Function[{Typed[m, {NonNegativeIntegers}]}, InductiveRecursor[List][
 						Typed[t, {NonNegativeIntegers}] |-> Booleans,
 						"false",
-						{Typed[y, NonNegativeIntegers], Typed[ys, {NonNegativeIntegers}], Typed[r, Booleans]} |-> And[Decide[x == y], same[ys]],
+						{Typed[y, NonNegativeIntegers], Typed[ys, {NonNegativeIntegers}], Typed[r, Booleans]} |-> And[DecideProposition[x == y], same[ys]],
 						m
 					]]
 				],
@@ -396,10 +396,10 @@ $wolframLanguageDeclarations = Join[{
 					Typed[t, Strings] |-> "stringSameQ"[s, t], Typed[m, NonNegativeIntegers] |-> "false", Typed[m, NonNegativeIntegers] |-> "false",
 					Typed[t, Strings] |-> "false", {Typed[h, Strings], Typed[t, Strings]} |-> "false", b],
 				Typed[n, NonNegativeIntegers] |-> InductiveRecursor[Atoms][Typed[y, Atoms] |-> Booleans,
-					Typed[t, Strings] |-> "false", Typed[m, NonNegativeIntegers] |-> Decide[n == m], Typed[m, NonNegativeIntegers] |-> "false",
+					Typed[t, Strings] |-> "false", Typed[m, NonNegativeIntegers] |-> DecideProposition[n == m], Typed[m, NonNegativeIntegers] |-> "false",
 					Typed[t, Strings] |-> "false", {Typed[h, Strings], Typed[t, Strings]} |-> "false", b],
 				Typed[n, NonNegativeIntegers] |-> InductiveRecursor[Atoms][Typed[y, Atoms] |-> Booleans,
-					Typed[t, Strings] |-> "false", Typed[m, NonNegativeIntegers] |-> "false", Typed[m, NonNegativeIntegers] |-> Decide[n == m],
+					Typed[t, Strings] |-> "false", Typed[m, NonNegativeIntegers] |-> "false", Typed[m, NonNegativeIntegers] |-> DecideProposition[n == m],
 					Typed[t, Strings] |-> "false", {Typed[h, Strings], Typed[t, Strings]} |-> "false", b],
 				Typed[s, Strings] |-> InductiveRecursor[Atoms][Typed[y, Atoms] |-> Booleans,
 					Typed[t, Strings] |-> "false", Typed[m, NonNegativeIntegers] |-> "false", Typed[m, NonNegativeIntegers] |-> "false",
@@ -444,7 +444,7 @@ $wolframLanguageDeclarations = Join[{
 		],
 		Expressions -> Expressions
 	]],
-	TypeTheoryDefinition[Arguments, Typed[
+	TypeTheoryDefinition[ExpressionArguments, Typed[
 		Function[{Typed[e, Expressions]},
 			InductiveRecursor[Expressions][
 				Function[{Typed[x, Expressions]}, Expressions...],
@@ -531,17 +531,17 @@ $wolframLanguageDeclarations = Join[{
 	]],
 
 	(* the monad of matches: the lists of results, in the order they are tried *)
-	TypeTheoryDefinition[Match, Typed[Typed[A, TypeUniverse[u + 1]] |-> {A}, TypeUniverse[u + 1] -> TypeUniverse[u + 1]]],
+	TypeTheoryDefinition[MatchResults, Typed[Typed[A, TypeUniverse[u + 1]] |-> {A}, TypeUniverse[u + 1] -> TypeUniverse[u + 1]]],
 	TypeTheoryDefinition[MatchValue, Typed[
 		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[a, A]}, Prepend[a][{}]],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, A -> Match[A]]
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, A -> MatchResults[A]]
 	]],
 	TypeTheoryDefinition[MatchSum, Typed[
-		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[m, Match[A]], Typed[n, Match[A]]}, Join[m, n]],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, Match[A] -> Match[A] -> Match[A]]
+		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[m, MatchResults[A]], Typed[n, MatchResults[A]]}, Join[m, n]],
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, MatchResults[A] -> MatchResults[A] -> MatchResults[A]]
 	]],
 	TypeTheoryDefinition[MatchBind, Typed[
-		Function[{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[v + 1]], Typed[m, Match[A]], Typed[f, A -> Match[B]]},
+		Function[{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[v + 1]], Typed[m, MatchResults[A]], Typed[f, A -> MatchResults[B]]},
 			InductiveRecursor[List][
 				Function[{Typed[t, {A}]}, {B}],
 				Typed[{}, {B}],
@@ -549,25 +549,25 @@ $wolframLanguageDeclarations = Join[{
 				m
 			]
 		],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[v + 1]]}, Match[A] -> (A -> Match[B]) -> Match[B]]
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[v + 1]]}, MatchResults[A] -> (A -> MatchResults[B]) -> MatchResults[B]]
 	]],
 	TypeTheoryDefinition[Condition, Typed[
-		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[m, Match[A]], Typed[c, Booleans]},
+		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[m, MatchResults[A]], Typed[c, Booleans]},
 			InductiveRecursor[Booleans][Typed[b, Booleans] |-> {A}, Typed[{}, {A}], m, c]
 		],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, Match[A] -> Booleans -> Match[A]]
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, MatchResults[A] -> Booleans -> MatchResults[A]]
 	]],
 	TypeTheoryDefinition[MatchQ, Typed[
-		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[m, Match[A]]},
+		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[m, MatchResults[A]]},
 			InductiveRecursor[List][Typed[t, {A}] |-> Booleans, "false", {Typed[x, A], Typed[rest, {A}], Typed[r, Booleans]} |-> "true", m]
 		],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, Match[A] -> Booleans]
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, MatchResults[A] -> Booleans]
 	]],
 	TypeTheoryDefinition[MatchFirst, Typed[
-		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[m, Match[A]]},
-			InductiveRecursor[List][Typed[t, {A}] |-> Option[A], Typed["none", Option[A]], {Typed[x, A], Typed[rest, {A}], Typed[r, Option[A]]} |-> "some"[x], m]
+		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[m, MatchResults[A]]},
+			InductiveRecursor[List][Typed[t, {A}] |-> OptionType[A], Typed["none", OptionType[A]], {Typed[x, A], Typed[rest, {A}], Typed[r, OptionType[A]]} |-> "some"[x], m]
 		],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, Match[A] -> Option[A]]
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, MatchResults[A] -> OptionType[A]]
 	]],
 
 	(* the splits of a list into a prefix and the rest, as pairs: the shortest prefix first, as a sequence pattern tries
@@ -575,9 +575,9 @@ $wolframLanguageDeclarations = Join[{
 	TypeTheoryDefinition["splits", Typed[
 		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[l, {A}]},
 			InductiveRecursor[List][
-				Function[{Typed[t, {A}]}, Match[CartesianProductType[{A}, {A}]]],
+				Function[{Typed[t, {A}]}, MatchResults[CartesianProductType[{A}, {A}]]],
 				MatchValue["pair"[Typed[{}, {A}], Typed[{}, {A}]]],
-				Function[{Typed[x, A], Typed[rest, {A}], Typed[r, Match[CartesianProductType[{A}, {A}]]]},
+				Function[{Typed[x, A], Typed[rest, {A}], Typed[r, MatchResults[CartesianProductType[{A}, {A}]]]},
 					MatchSum[
 						MatchValue["pair"[Typed[{}, {A}], Prepend[x][rest]]],
 						MatchBind[r, Function[{Typed[p, CartesianProductType[{A}, {A}]]}, MatchValue["pair"[Prepend[x][p[[1]]], p[[2]]]]]]
@@ -586,14 +586,14 @@ $wolframLanguageDeclarations = Join[{
 				l
 			]
 		],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, {A} -> Match[CartesianProductType[{A}, {A}]]]
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, {A} -> MatchResults[CartesianProductType[{A}, {A}]]]
 	]],
 	TypeTheoryDefinition["longestSplits", Typed[
 		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[l, {A}]},
 			InductiveRecursor[List][
-				Function[{Typed[t, {A}]}, Match[CartesianProductType[{A}, {A}]]],
+				Function[{Typed[t, {A}]}, MatchResults[CartesianProductType[{A}, {A}]]],
 				MatchValue["pair"[Typed[{}, {A}], Typed[{}, {A}]]],
-				Function[{Typed[x, A], Typed[rest, {A}], Typed[r, Match[CartesianProductType[{A}, {A}]]]},
+				Function[{Typed[x, A], Typed[rest, {A}], Typed[r, MatchResults[CartesianProductType[{A}, {A}]]]},
 					MatchSum[
 						MatchBind[r, Function[{Typed[p, CartesianProductType[{A}, {A}]]}, MatchValue["pair"[Prepend[x][p[[1]]], p[[2]]]]]],
 						MatchValue["pair"[Typed[{}, {A}], Prepend[x][rest]]]
@@ -602,15 +602,15 @@ $wolframLanguageDeclarations = Join[{
 				l
 			]
 		],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, {A} -> Match[CartesianProductType[{A}, {A}]]]
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, {A} -> MatchResults[CartesianProductType[{A}, {A}]]]
 	]],
 	(* each element of a list with the others, in order; the permutations of a list, in the order of Permutations *)
 	TypeTheoryDefinition["picks", Typed[
 		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[l, {A}]},
 			InductiveRecursor[List][
-				Function[{Typed[t, {A}]}, Match[CartesianProductType[A, {A}]]],
-				Typed[{}, Match[CartesianProductType[A, {A}]]],
-				Function[{Typed[x, A], Typed[rest, {A}], Typed[r, Match[CartesianProductType[A, {A}]]]},
+				Function[{Typed[t, {A}]}, MatchResults[CartesianProductType[A, {A}]]],
+				Typed[{}, MatchResults[CartesianProductType[A, {A}]]],
+				Function[{Typed[x, A], Typed[rest, {A}], Typed[r, MatchResults[CartesianProductType[A, {A}]]]},
 					MatchSum[
 						MatchValue["pair"[x, rest]],
 						MatchBind[r, Function[{Typed[p, CartesianProductType[A, {A}]]}, MatchValue["pair"[p[[1]], Prepend[x][p[[2]]]]]]]
@@ -619,14 +619,14 @@ $wolframLanguageDeclarations = Join[{
 				l
 			]
 		],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, {A} -> Match[CartesianProductType[A, {A}]]]
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, {A} -> MatchResults[CartesianProductType[A, {A}]]]
 	]],
 	TypeTheoryDefinition["permutations", Typed[
 		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[l, {A}]},
 			InductiveRecursor[NonNegativeIntegers][
-				Function[{Typed[k, NonNegativeIntegers]}, {A} -> Match[{A}]],
+				Function[{Typed[k, NonNegativeIntegers]}, {A} -> MatchResults[{A}]],
 				Function[{Typed[m, {A}]}, MatchValue[m]],
-				Function[{Typed[k, NonNegativeIntegers], Typed[r, {A} -> Match[{A}]]},
+				Function[{Typed[k, NonNegativeIntegers], Typed[r, {A} -> MatchResults[{A}]]},
 					Function[{Typed[m, {A}]}, MatchBind["picks"[m], Function[{Typed[p, CartesianProductType[A, {A}]]},
 						MatchBind[r[p[[2]]], Function[{Typed[q, {A}]}, MatchValue[Prepend[p[[1]]][q]]]]
 					]]]
@@ -634,7 +634,7 @@ $wolframLanguageDeclarations = Join[{
 				Length[l]
 			][l]
 		],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, {A} -> Match[{A}]]
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, {A} -> MatchResults[{A}]]
 	]],
 
 	(* rules as Replace takes them are a function from an expression to its matches: ReplaceList gives every result,
@@ -642,32 +642,32 @@ $wolframLanguageDeclarations = Join[{
 	   the whole expression down, and ReplaceRepeated ReplaceAll again until the expression no longer changes, at most
 	   MaxIterations times, 65536 *)
 	TypeTheoryDefinition[ReplaceList, Typed[
-		Function[{Typed[e, Expressions], Typed[rules, Expressions -> Match[Expressions]]}, rules[e]],
-		Expressions -> (Expressions -> Match[Expressions]) -> {Expressions}
+		Function[{Typed[e, Expressions], Typed[rules, Expressions -> MatchResults[Expressions]]}, rules[e]],
+		Expressions -> (Expressions -> MatchResults[Expressions]) -> {Expressions}
 	]],
 	TypeTheoryDefinition[Replace, Typed[
-		Function[{Typed[e, Expressions], Typed[rules, Expressions -> Match[Expressions]]},
-			InductiveRecursor[Option][Typed[o, Option[Expressions]] |-> Expressions, e, Typed[r, Expressions] |-> r, MatchFirst[rules[e]]]
+		Function[{Typed[e, Expressions], Typed[rules, Expressions -> MatchResults[Expressions]]},
+			InductiveRecursor[OptionType][Typed[o, OptionType[Expressions]] |-> Expressions, e, Typed[r, Expressions] |-> r, MatchFirst[rules[e]]]
 		],
-		Expressions -> (Expressions -> Match[Expressions]) -> Expressions
+		Expressions -> (Expressions -> MatchResults[Expressions]) -> Expressions
 	]],
 	TypeTheoryDefinition[ReplaceAll, Typed[
-		Function[{Typed[e, Expressions], Typed[rules, Expressions -> Match[Expressions]]},
+		Function[{Typed[e, Expressions], Typed[rules, Expressions -> MatchResults[Expressions]]},
 			InductiveRecursor[Expressions][
 				Typed[x, Expressions] |-> Expressions,
 				Typed[xs, Expressions...] |-> Expressions...,
-				Typed[a, Atoms] |-> InductiveRecursor[Option][Typed[o, Option[Expressions]] |-> Expressions, "atom"[a], Typed[r, Expressions] |-> r, MatchFirst[rules["atom"[a]]]],
+				Typed[a, Atoms] |-> InductiveRecursor[OptionType][Typed[o, OptionType[Expressions]] |-> Expressions, "atom"[a], Typed[r, Expressions] |-> r, MatchFirst[rules["atom"[a]]]],
 				{Typed[h, Expressions], Typed[arguments, Expressions...], Typed[hr, Expressions], Typed[ar, Expressions...]} |->
-					InductiveRecursor[Option][Typed[o, Option[Expressions]] |-> Expressions, Construct[hr, ar], Typed[r, Expressions] |-> r, MatchFirst[rules[Construct[h, arguments]]]],
+					InductiveRecursor[OptionType][Typed[o, OptionType[Expressions]] |-> Expressions, Construct[hr, ar], Typed[r, Expressions] |-> r, MatchFirst[rules[Construct[h, arguments]]]],
 				Typed[Unevaluated[], Expressions...],
 				{Typed[x, Expressions], Typed[rest, Expressions...], Typed[xr, Expressions], Typed[rr, Expressions...]} |-> Unevaluated[xr, rr],
 				e
 			]
 		],
-		Expressions -> (Expressions -> Match[Expressions]) -> Expressions
+		Expressions -> (Expressions -> MatchResults[Expressions]) -> Expressions
 	]],
 	TypeTheoryDefinition["replaceRepeatedSteps", Typed[
-		Function[{Typed[n, NonNegativeIntegers], Typed[rules, Expressions -> Match[Expressions]]},
+		Function[{Typed[n, NonNegativeIntegers], Typed[rules, Expressions -> MatchResults[Expressions]]},
 			InductiveRecursor[NonNegativeIntegers][
 				Typed[k, NonNegativeIntegers] |-> (Expressions -> Expressions),
 				Typed[e, Expressions] |-> e,
@@ -677,11 +677,11 @@ $wolframLanguageDeclarations = Join[{
 				n
 			]
 		],
-		NonNegativeIntegers -> (Expressions -> Match[Expressions]) -> Expressions -> Expressions
+		NonNegativeIntegers -> (Expressions -> MatchResults[Expressions]) -> Expressions -> Expressions
 	]],
 	TypeTheoryDefinition[ReplaceRepeated, Typed[
-		Function[{Typed[e, Expressions], Typed[rules, Expressions -> Match[Expressions]]}, "replaceRepeatedSteps"[65536, rules][e]],
-		Expressions -> (Expressions -> Match[Expressions]) -> Expressions
+		Function[{Typed[e, Expressions], Typed[rules, Expressions -> MatchResults[Expressions]]}, "replaceRepeatedSteps"[65536, rules][e]],
+		Expressions -> (Expressions -> MatchResults[Expressions]) -> Expressions
 	]],
 
 	(* the element of a list at an index from 0, no result out of range; a match at the part of an expression at a position,
@@ -689,34 +689,34 @@ $wolframLanguageDeclarations = Join[{
 	TypeTheoryDefinition["matchElement", Typed[
 		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[l, {A}]},
 			InductiveRecursor[List][
-				Function[{Typed[t, {A}]}, NonNegativeIntegers -> Match[A]],
+				Function[{Typed[t, {A}]}, NonNegativeIntegers -> MatchResults[A]],
 				Function[{Typed[k, NonNegativeIntegers]}, Typed[{}, {A}]],
-				Function[{Typed[x, A], Typed[rest, {A}], Typed[r, NonNegativeIntegers -> Match[A]]},
+				Function[{Typed[x, A], Typed[rest, {A}], Typed[r, NonNegativeIntegers -> MatchResults[A]]},
 					Function[{Typed[k, NonNegativeIntegers]},
-						InductiveRecursor[NonNegativeIntegers][Typed[j, NonNegativeIntegers] |-> Match[A], MatchValue[x], {Typed[j, NonNegativeIntegers], Typed[s, Match[A]]} |-> r[j], k]
+						InductiveRecursor[NonNegativeIntegers][Typed[j, NonNegativeIntegers] |-> MatchResults[A], MatchValue[x], {Typed[j, NonNegativeIntegers], Typed[s, MatchResults[A]]} |-> r[j], k]
 					]
 				],
 				l
 			]
 		],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, {A} -> NonNegativeIntegers -> Match[A]]
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, {A} -> NonNegativeIntegers -> MatchResults[A]]
 	]],
 	TypeTheoryDefinition[MatchPart, Typed[
-		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[e, Expressions], Typed[k, NonNegativeIntegers], Typed[f, Expressions -> Match[A]]},
+		Function[{TypedImplicit[A, TypeUniverse[u + 1]], Typed[e, Expressions], Typed[k, NonNegativeIntegers], Typed[f, Expressions -> MatchResults[A]]},
 			MatchBind[
 				Typed[
 					InductiveRecursor[NonNegativeIntegers][
-						Function[{Typed[j, NonNegativeIntegers]}, Match[Expressions]],
+						Function[{Typed[j, NonNegativeIntegers]}, MatchResults[Expressions]],
 						MatchValue[Head[e]],
-						Function[{Typed[j, NonNegativeIntegers], Typed[s, Match[Expressions]]}, "matchElement"[{Arguments[e]}, j]],
+						Function[{Typed[j, NonNegativeIntegers], Typed[s, MatchResults[Expressions]]}, "matchElement"[{ExpressionArguments[e]}, j]],
 						k
 					],
-					Match[Expressions]
+					MatchResults[Expressions]
 				],
 				f
 			]
 		],
-		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, Expressions -> NonNegativeIntegers -> (Expressions -> Match[A]) -> Match[A]]
+		ForAll[{TypedImplicit[A, TypeUniverse[u + 1]]}, Expressions -> NonNegativeIntegers -> (Expressions -> MatchResults[A]) -> MatchResults[A]]
 	]],
 
 	(* a value that is not there, as the Wolfram Language writes one, Missing[reason, details...]: a lookup of a key an

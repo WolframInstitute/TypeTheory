@@ -12,8 +12,8 @@ induction. The operations on paths are definitions, so they compute on reflexivi
 
 	"equalitySymmetry"[p], "equalityTransitivity"[p, q]    the inverse and the concatenation of paths
 	"equalityCongruence"[f, p]                            the path f[x] == f[y] from p : x == y
-	Transport[P, p, b]                                  b : P[x] carried along p : x == y to P[y]
-	"dependentCongruence"[f, p]                           Transport[P, p, f[x]] == f[y], for f : (x : A) -> P[x]
+	HomotopyTransport[P, p, b]                          b : P[x] carried along p : x == y to P[y]
+	"dependentCongruence"[f, p]                           HomotopyTransport[P, p, f[x]] == f[y], for f : (x : A) -> P[x]
 
 An equivalence is bi-invertible: a function with a left inverse and a right inverse. "univalence" is the
 axiom that "equalityToEquivalence", which takes a path between types to an equivalence, is itself an
@@ -32,11 +32,9 @@ statement only type-checks because the rewrite rule computes.
 (*PackageExported*)
 
 
-PackageExported[Transport]
-PackageExported[IsEquivalence]
-PackageExported[EquivalenceProof]
-PackageExported[Equivalence]
-PackageExported[IsSet]
+PackageExported[HomotopyTransport]
+PackageExported[IsTypeEquivalence]
+PackageExported[TypeEquivalence]
 
 
 (* ::Section:: *)
@@ -53,15 +51,12 @@ PackageScoped[$circleDeclarations]
 (*Usage Messages*)
 
 
-Transport::usage = "Transport[P, p, b] carries b, an element of P[x], along the path p : x == y to an element of P[y]; it is b when p is reflexivity. \
-It is a definition of the HoTT environment."
-IsEquivalence::usage = "IsEquivalence[f] is the type of proofs that f is an equivalence. In the HoTT environment it is an inductive type, a left inverse and a \
-right inverse, each with its path, with the one constructor EquivalenceProof; in the cubical environment it is a definition, the contractibility of every fiber of f."
-EquivalenceProof::usage = "EquivalenceProof[g, retraction, h, section] proves IsEquivalence[f] from a function g with g[f[x]] == x for every x and a function h \
-with f[h[y]] == y for every y."
-Equivalence::usage = "Equivalence[A, B] is the type of equivalences from A to B: a function with a proof that it is an equivalence, and e[[1]] is the function \
-of an equivalence e. In the HoTT environment its one constructor is \"equivalenceIntroduction\"; in the cubical environment it is a dependent sum, DependentSum[A -> B, IsEquivalence]."
-IsSet::usage = "IsSet[A] is the type of proofs that any two paths between the same elements of A are equal."
+HomotopyTransport::usage = "HomotopyTransport[P, p, b] carries b, an element of P[x], along the path p : x == y to an element of P[y]; it is b when p is reflexivity. \
+On its own HomotopyTransport gives the transport term in the homotopy type theory environment."
+IsTypeEquivalence::usage = "IsTypeEquivalence[f] is the type of proofs that f is an equivalence. In the HoTT environment it is an inductive type, a left inverse and a \
+right inverse, each with its path, with the one constructor \"equivalenceProof\"; in the cubical environment it is a definition, the contractibility of every fiber of f."
+TypeEquivalence::usage = "TypeEquivalence[A, B] is the type of equivalences from A to B: a function with a proof that it is an equivalence, and e[[1]] is the function \
+of an equivalence e. In the HoTT environment its one constructor is \"equivalenceIntroduction\"; in the cubical environment it is a dependent sum, DependentSum[A -> B, IsTypeEquivalence]."
 
 homotopyTypeTheoryEnvironment::usage = "homotopyTypeTheoryEnvironment[] gives the HoTT environment, built and checked the first time."
 $homotopyTypeTheoryRules::usage = "$homotopyTypeTheoryRules is the rules of the HoTT environment: Martin-Löf type theory with rewrite rules."
@@ -124,7 +119,7 @@ $univalentDeclarations = {
 		]
 	],
 	TypeTheoryDefinition[
-		Transport,
+		HomotopyTransport,
 		Function[
 			{
 				TypedImplicit[A, TypeUniverse[u + 1]], Typed[P, TypeSpecifier[{A} -> TypeUniverse[v + 1]]],
@@ -140,7 +135,7 @@ $univalentDeclarations = {
 				TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[P, TypeSpecifier[{A} -> TypeUniverse[v + 1]]],
 				Typed[f, ForAll[{Typed[z, A]}, P[z]]], TypedImplicit[x, A], TypedImplicit[y, A], Typed[p, x == y]
 			},
-			InductiveRecursor[Equal][Function[{Typed[z, A], Typed[q, x == z]}, Transport[P, q, f[x]] == f[z]], "equalityReflexivity"[f[x]], p]
+			InductiveRecursor[Equal][Function[{Typed[z, A], Typed[q, x == z]}, HomotopyTransport[P, q, f[x]] == f[z]], "equalityReflexivity"[f[x]], p]
 		]
 	],
 	TypeTheoryDefinition[
@@ -150,7 +145,7 @@ $univalentDeclarations = {
 				TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[v + 1]],
 				TypedImplicit[x, A], TypedImplicit[y, A], Typed[p, x == y], Typed[b, B]
 			},
-			InductiveRecursor[Equal][Function[{Typed[z, A], Typed[q, x == z]}, Transport[Function[{Typed[w, A]}, B], q, b] == b], "equalityReflexivity"[b], p]
+			InductiveRecursor[Equal][Function[{Typed[z, A], Typed[q, x == z]}, HomotopyTransport[Function[{Typed[w, A]}, B], q, b] == b], "equalityReflexivity"[b], p]
 		]
 	],
 
@@ -160,33 +155,33 @@ $univalentDeclarations = {
 
 	(* equivalences, bi-invertible *)
 	TypeTheoryInductiveType[
-		IsEquivalence,
+		IsTypeEquivalence,
 		ForAll[
 			{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[v + 1]], Typed[f, TypeSpecifier[{A} -> B]]},
 			TypeUniverse[Max[u, v] + 1]
 		],
 		{
-			EquivalenceProof -> ForAll[
+			"equivalenceProof" -> ForAll[
 				{
 					TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[v + 1]],
 					TypedImplicit[f, TypeSpecifier[{A} -> B]],
 					Typed[leftInverse, TypeSpecifier[{B} -> A]], Typed[retraction, ForAll[{Typed[x, A]}, leftInverse[f[x]] == x]],
 					Typed[rightInverse, TypeSpecifier[{B} -> A]], Typed[section, ForAll[{Typed[y, B]}, f[rightInverse[y]] == y]]
 				},
-				IsEquivalence[f]
+				IsTypeEquivalence[f]
 			]
 		}
 	],
 	TypeTheoryInductiveType[
-		Equivalence,
+		TypeEquivalence,
 		ForAll[{Typed[A, TypeUniverse[u + 1]], Typed[B, TypeUniverse[v + 1]]}, TypeUniverse[Max[u, v] + 1]],
 		{
 			"equivalenceIntroduction" -> ForAll[
 				{
 					TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[v + 1]],
-					Typed[function, TypeSpecifier[{A} -> B]], Typed[proof, IsEquivalence[function]]
+					Typed[function, TypeSpecifier[{A} -> B]], Typed[proof, IsTypeEquivalence[function]]
 				},
-				Equivalence[A, B]
+				TypeEquivalence[A, B]
 			]
 		}
 	],
@@ -195,7 +190,7 @@ $univalentDeclarations = {
 		Function[{Typed[A, TypeUniverse[u + 1]]},
 			"equivalenceIntroduction"[
 				Function[{Typed[x, A]}, x],
-				EquivalenceProof[Function[{Typed[x, A]}, x], Function[{Typed[x, A]}, "equalityReflexivity"[x]], Function[{Typed[x, A]}, x], Function[{Typed[x, A]}, "equalityReflexivity"[x]]]
+				"equivalenceProof"[Function[{Typed[x, A]}, x], Function[{Typed[x, A]}, "equalityReflexivity"[x]], Function[{Typed[x, A]}, x], Function[{Typed[x, A]}, "equalityReflexivity"[x]]]
 			]
 		]
 	],
@@ -203,37 +198,37 @@ $univalentDeclarations = {
 		"equalityToEquivalence",
 		Function[
 			{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[u + 1]], Typed[p, A == B]},
-			InductiveRecursor[Equal][Function[{Typed[C, TypeUniverse[u + 1]], Typed[q, A == C]}, Equivalence[A, C]], "identityEquivalence"[A], p]
+			InductiveRecursor[Equal][Function[{Typed[C, TypeUniverse[u + 1]], Typed[q, A == C]}, TypeEquivalence[A, C]], "identityEquivalence"[A], p]
 		]
 	],
 
 	(* univalence *)
 	TypeTheoryAxiom[
 		"univalence",
-		ForAll[{Typed[A, TypeUniverse[u + 1]], Typed[B, TypeUniverse[u + 1]]}, IsEquivalence[Function[{Typed[p, A == B]}, "equalityToEquivalence"[p]]]]
+		ForAll[{Typed[A, TypeUniverse[u + 1]], Typed[B, TypeUniverse[u + 1]]}, IsTypeEquivalence[Function[{Typed[p, A == B]}, "equalityToEquivalence"[p]]]]
 	],
 	TypeTheoryDefinition[
 		"equivalenceToEquality",
 		Function[
-			{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[u + 1]], Typed[e, Equivalence[A, B]]},
+			{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[u + 1]], Typed[e, TypeEquivalence[A, B]]},
 			"univalence"[A, B][[3]][e]
 		]
 	],
 	TypeTheoryTheorem[
 		"univalenceComputation",
 		ForAll[
-			{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[u + 1]], Typed[e, Equivalence[A, B]]},
+			{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[u + 1]], Typed[e, TypeEquivalence[A, B]]},
 			"equalityToEquivalence"["equivalenceToEquality"[e]] == e
 		],
 		Function[
-			{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[u + 1]], Typed[e, Equivalence[A, B]]},
+			{TypedImplicit[A, TypeUniverse[u + 1]], TypedImplicit[B, TypeUniverse[u + 1]], Typed[e, TypeEquivalence[A, B]]},
 			"univalence"[A, B][[4]][e]
 		]
 	],
 
 	(* the universe is not a set: negation is a second path from the Booleans to themselves *)
 	TypeTheoryDefinition[
-		IsSet,
+		"isSet",
 		Function[{Typed[A, TypeUniverse[u + 1]]}, ForAll[{Typed[x, A], Typed[y, A], Typed[p, x == y], Typed[q, x == y]}, p == q]]
 	],
 	TypeTheoryDefinition[
@@ -245,19 +240,19 @@ $univalentDeclarations = {
 						InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, "not"["not"[t]] == t], "equalityReflexivity"["false"], "equalityReflexivity"["true"], b]
 					]
 				},
-				"equivalenceIntroduction"["not", EquivalenceProof["not", involution, "not", involution]]
+				"equivalenceIntroduction"["not", "equivalenceProof"["not", involution, "not", involution]]
 			],
-			Equivalence[Booleans, Booleans]
+			TypeEquivalence[Booleans, Booleans]
 		]
 	],
 	TypeTheoryTheorem[
 		"universeNotSet",
-		Not[IsSet[TypeUniverse[1]]],
-		Function[{Typed[s, IsSet[TypeUniverse[1]]]},
+		Not["isSet"[TypeUniverse[1]]],
+		Function[{Typed[s, "isSet"[TypeUniverse[1]]]},
 			With[
 				{
 					negationPath = "equivalenceToEquality"["negationEquivalence"],
-					onTrue = Function[{Typed[e, Equivalence[Booleans, Booleans]]}, e[[1]]["true"]]
+					onTrue = Function[{Typed[e, TypeEquivalence[Booleans, Booleans]]}, e[[1]]["true"]]
 				},
 				With[
 					{
@@ -269,7 +264,7 @@ $univalentDeclarations = {
 						(* by univalence it gives what negation does, false *)
 						viaUnivalence = "equalityCongruence"[onTrue, "univalenceComputation"["negationEquivalence"]]
 					},
-					Transport[
+					HomotopyTransport[
 						Function[{Typed[b, Booleans]}, InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, TypeUniverse[1]], True, False, b]],
 						"equalityTransitivity"["equalitySymmetry"[viaUnivalence], viaSet],
 						"trueIntroduction"
@@ -288,7 +283,7 @@ $circleDeclarations = {
 		"circleInduction",
 		ForAll[
 			{
-				Typed[P, TypeSpecifier[{Circle} -> TypeUniverse[u + 1]]], Typed[b, P["circleBase"]], Typed[l, Transport[P, "circleLoop", b] == b],
+				Typed[P, TypeSpecifier[{Circle} -> TypeUniverse[u + 1]]], Typed[b, P["circleBase"]], Typed[l, HomotopyTransport[P, "circleLoop", b] == b],
 				Typed[x, Circle]
 			},
 			P[x]
@@ -297,14 +292,14 @@ $circleDeclarations = {
 	TypeTheoryRewriteRule[
 		"circleInductionBase",
 		ForAll[
-			{Typed[P, TypeSpecifier[{Circle} -> TypeUniverse[u + 1]]], Typed[b, P["circleBase"]], Typed[l, Transport[P, "circleLoop", b] == b]},
+			{Typed[P, TypeSpecifier[{Circle} -> TypeUniverse[u + 1]]], Typed[b, P["circleBase"]], Typed[l, HomotopyTransport[P, "circleLoop", b] == b]},
 			"circleInduction"[P, b, l, "circleBase"] -> b
 		]
 	],
 	TypeTheoryAxiom[
 		"circleInductionLoop",
 		ForAll[
-			{Typed[P, TypeSpecifier[{Circle} -> TypeUniverse[u + 1]]], Typed[b, P["circleBase"]], Typed[l, Transport[P, "circleLoop", b] == b]},
+			{Typed[P, TypeSpecifier[{Circle} -> TypeUniverse[u + 1]]], Typed[b, P["circleBase"]], Typed[l, HomotopyTransport[P, "circleLoop", b] == b]},
 			"dependentCongruence"[Function[{Typed[x, Circle]}, "circleInduction"[P, b, l, x]], "circleLoop"] == l
 		]
 	]

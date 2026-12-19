@@ -94,10 +94,10 @@ VerificationTest[
 					] &&
 					With[{environment = TypeTheoryEnvironment[numbers, Catenate[readings]]},
 						{
-							First[NormalForm[TypeTheoryTerm[Decide[twoSquaresQ[5]], environment]]],
-							First[NormalForm[TypeTheoryTerm[Decide[twoSquaresQ[3]], environment]]],
-							First[NormalForm[TypeTheoryTerm[Decide[primitiveOrderQ[2, 5]], environment]]],
-							First[NormalForm[TypeTheoryTerm[Decide[primitiveOrderQ[2, 6]], environment]]],
+							First[NormalForm[TypeTheoryTerm[DecideProposition[twoSquaresQ[5]], environment]]],
+							First[NormalForm[TypeTheoryTerm[DecideProposition[twoSquaresQ[3]], environment]]],
+							First[NormalForm[TypeTheoryTerm[DecideProposition[primitiveOrderQ[2, 5]], environment]]],
+							First[NormalForm[TypeTheoryTerm[DecideProposition[primitiveOrderQ[2, 6]], environment]]],
 							First[NormalForm[TypeTheoryTerm[inverseOrZero[-2, 5], environment]]],
 							First[NormalForm[TypeTheoryTerm[inverseOrZero[2, 6], environment]]]
 						} === {"true", "false", "true", "false", 2, 0}
@@ -131,7 +131,7 @@ VerificationTest[
 			coefficientFromPair[x_Integer, y_Integer] := With[{coefficients = ExtendedGCD[x, y][[2]]}, coefficients[[1]]];
 			With[{readings = Function[symbol, TypeTheoryFormalize[symbol, numbers]] /@ {firstCoefficient, secondCoefficient, coefficientFromPair}},
 				AllTrue[readings, MatchQ[{_TypeTheoryDefinition}]] && With[{environment = TypeTheoryEnvironment[numbers, Catenate[readings]]},
-					First[NormalForm[TypeTheoryTerm[Decide[
+					First[NormalForm[TypeTheoryTerm[DecideProposition[
 						firstCoefficient[3, 5] == Typed[2, Integers] && secondCoefficient[3, 5] == Typed[-1, Integers] &&
 							coefficientFromPair[3, 5] == firstCoefficient[3, 5]
 					], environment]]] === "true"
@@ -184,7 +184,7 @@ VerificationTest[
 								HoldComplete[remainderOfLiterals[-3]]
 							},
 							Function[call, Replace[call, HoldComplete[expression_] :> With[{value = ReleaseHold[call]},
-								First[NormalForm[TypeTheoryTerm[Decide[expression == value], environment]]] === "true"
+								First[NormalForm[TypeTheoryTerm[DecideProposition[expression == value], environment]]] === "true"
 							]]]
 						]
 					]
@@ -299,7 +299,7 @@ VerificationTest[
 						Map[Function[read, MatchQ[read, {___, _TypeTheoryDefinition}]], reads],
 						With[{environment = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
 							AllTrue[Tuples[{symbols, {-9, -4, -1, 0, 1, 2, 3, 4, 5, 9, 13}}], Apply[Function[{function, argument},
-								First[NormalForm[TypeTheoryTerm[Decide[function[argument]], environment]]] === If[function[argument], "true", "false"]
+								First[NormalForm[TypeTheoryTerm[DecideProposition[function[argument]], environment]]] === If[function[argument], "true", "false"]
 							]]]
 						],
 						Map[
@@ -333,7 +333,7 @@ VerificationTest[
 						Map[Function[read, MatchQ[read, {___, _TypeTheoryDefinition}] && FreeQ[read, MemberQ]], reads],
 						With[{environment = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
 							AllTrue[Tuples[{symbols, {-9, -7, -1, 0, 1, 2, 3, 5, 8, 9, 12, 13}}], Apply[Function[{function, argument},
-								First[NormalForm[TypeTheoryTerm[Decide[function[argument]], environment]]] === If[function[argument], "true", "false"]
+								First[NormalForm[TypeTheoryTerm[DecideProposition[function[argument]], environment]]] === If[function[argument], "true", "false"]
 							]]]
 						],
 						! FreeQ[TypeTheoryFormalize[anyListed, numbers], MemberQ]
@@ -368,7 +368,7 @@ VerificationTest[
 						Map[Function[read, MatchQ[read, {___, _TypeTheoryDefinition}]], reads],
 						With[{environment = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
 							AllTrue[Tuples[{symbols, Range[0, 7]}], Apply[Function[{function, argument}, With[{value = function[argument]},
-								First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], environment]]] === "true"
+								First[NormalForm[TypeTheoryTerm[DecideProposition[function[argument] == value], environment]]] === "true"
 							]]]]
 						],
 						Map[Function[symbol, MatchQ[Last[TypeTheoryFormalize[symbol, numbers]], _TypeTheoryAxiom]], {pastTheBound, shadowedIterator}]
@@ -633,7 +633,7 @@ VerificationTest[
 				With[{read = TypeTheoryFormalize[fibonacciProduct, numbers]},
 					MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 						AllTrue[{0, 1, 7, 20}, Function[argument, With[{value = fibonacciProduct[argument]},
-							First[NormalForm[TypeTheoryTerm[Decide[fibonacciProduct[argument] == value], environment]]] === "true"
+							First[NormalForm[TypeTheoryTerm[DecideProposition[fibonacciProduct[argument] == value], environment]]] === "true"
 						]]]
 					]
 				]
@@ -661,14 +661,14 @@ VerificationTest[
 					With[{read = TypeTheoryFormalize[pellNumber, numbers]},
 						MatchQ[Last[read], _TypeTheoryDefinition] && ! FreeQ[read, "fibonacciPolynomial"] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 							AllTrue[{0, 1, 2, 7, 20}, Function[argument, With[{value = pellNumber[argument]},
-								First[NormalForm[TypeTheoryTerm[Decide[pellNumber[argument] == value], environment]]] === "true"
+								First[NormalForm[TypeTheoryTerm[DecideProposition[pellNumber[argument] == value], environment]]] === "true"
 							]]]
 						]
 					],
 					With[{read = TypeTheoryFormalize[lucasPolynomialValue, numbers]},
 						MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 							AllTrue[{{0, 3}, {4, 0}, {5, 3}}, Apply[Function[{n, x}, With[{value = lucasPolynomialValue[n, x]},
-								First[NormalForm[TypeTheoryTerm[Decide[lucasPolynomialValue[n, x] == value], environment]]] === "true"
+								First[NormalForm[TypeTheoryTerm[DecideProposition[lucasPolynomialValue[n, x] == value], environment]]] === "true"
 							]]]]
 						]
 					]
@@ -706,7 +706,7 @@ VerificationTest[
 							AllTrue[Take[reads, 2], Function[read, ! FreeQ[Last[read], CatalanNumber]]] &&
 							With[{environment = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
 								AllTrue[Tuples[{symbols, {1, 6, 12, 30}}], Apply[Function[{function, argument}, With[{value = function[argument]},
-									First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], environment]]] === "true"
+									First[NormalForm[TypeTheoryTerm[DecideProposition[function[argument] == value], environment]]] === "true"
 								]]]]
 							] &&
 							MatchQ[Last[TypeTheoryFormalize[distinctPrimesOfNatural, numbers]], _TypeTheoryAxiom]
@@ -737,7 +737,7 @@ VerificationTest[
 						AllTrue[reads, Function[read, MatchQ[Last[read], _TypeTheoryDefinition]]] &&
 							With[{environment = TypeTheoryEnvironment[numbers, DeleteDuplicates[Catenate[reads]]]},
 								AllTrue[Tuples[{symbols, {1, 4, 9}}], Apply[Function[{function, argument}, With[{value = function[argument]},
-									First[NormalForm[TypeTheoryTerm[Decide[function[argument] == value], environment]]] === "true"
+									First[NormalForm[TypeTheoryTerm[DecideProposition[function[argument] == value], environment]]] === "true"
 								]]]]
 							] &&
 							MatchQ[Last[TypeTheoryFormalize[nthPrimeOfNatural, numbers]], _TypeTheoryAxiom]
@@ -762,7 +762,7 @@ VerificationTest[
 				With[{read = TypeTheoryFormalize[partitionsOf, numbers]},
 					MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 						AllTrue[{0, 4, 9}, Function[argument, With[{value = partitionsOf[argument]},
-							First[NormalForm[TypeTheoryTerm[Decide[partitionsOf[argument] == value], environment]]] === "true"
+							First[NormalForm[TypeTheoryTerm[DecideProposition[partitionsOf[argument] == value], environment]]] === "true"
 						]]]
 					]
 				]
@@ -807,8 +807,8 @@ VerificationTest[
 						MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 							AllTrue[Last[entry], Function[arguments, Replace[arguments, {parts___} :> With[{value = function[parts]},
 								If[ BooleanQ[value],
-									First[NormalForm[TypeTheoryTerm[Decide[function[parts]], environment]]] === If[value, "true", "false"],
-									First[NormalForm[TypeTheoryTerm[Decide[function[parts] == value], environment]]] === "true"
+									First[NormalForm[TypeTheoryTerm[DecideProposition[function[parts]], environment]]] === If[value, "true", "false"],
+									First[NormalForm[TypeTheoryTerm[DecideProposition[function[parts] == value], environment]]] === "true"
 								]
 							]]]]
 						]
@@ -859,7 +859,7 @@ VerificationTest[
 					Function[entry, With[{function = First[entry]}, With[{read = TypeTheoryFormalize[function, numbers]},
 						MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 							AllTrue[Last[entry], Function[arguments, Replace[arguments, {parts___} :> With[{value = function[parts]},
-								First[NormalForm[TypeTheoryTerm[Decide[function[parts] == value], environment]]] === "true"
+								First[NormalForm[TypeTheoryTerm[DecideProposition[function[parts] == value], environment]]] === "true"
 							]]]]
 						]
 					]]],
@@ -909,8 +909,8 @@ VerificationTest[
 							MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 								AllTrue[Last[entry], Function[arguments, Replace[arguments, {parts___} :> With[{value = function[parts]},
 									If[ BooleanQ[value],
-										First[NormalForm[TypeTheoryTerm[Decide[function[parts]], environment]]] === If[value, "true", "false"],
-										First[NormalForm[TypeTheoryTerm[Decide[function[parts] == value], environment]]] === "true"
+										First[NormalForm[TypeTheoryTerm[DecideProposition[function[parts]], environment]]] === If[value, "true", "false"],
+										First[NormalForm[TypeTheoryTerm[DecideProposition[function[parts] == value], environment]]] === "true"
 									]
 								]]]]
 							]
@@ -949,7 +949,7 @@ VerificationTest[
 				With[{read = TypeTheoryFormalize[mangoldtExponential, numbers]},
 					MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 						AllTrue[{1, 4, 6, 9}, Function[argument, With[{value = mangoldtExponential[argument]},
-							First[NormalForm[TypeTheoryTerm[Decide[mangoldtExponential[argument] == value], environment]]] === "true"
+							First[NormalForm[TypeTheoryTerm[DecideProposition[mangoldtExponential[argument] == value], environment]]] === "true"
 						]]]
 					]
 				]
@@ -978,7 +978,7 @@ VerificationTest[
 						Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
 							MatchQ[Last[read], _TypeTheoryDefinition] && ! FreeQ[read, IntegerExponent] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 								AllTrue[{1, 8, 12, 96, 500}, Function[argument, With[{value = symbol[argument]},
-									First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+									First[NormalForm[TypeTheoryTerm[DecideProposition[symbol[argument] == value], environment]]] === "true"
 								]]]
 							]
 						]],
@@ -1015,8 +1015,8 @@ VerificationTest[
 							MatchQ[Last[read], _TypeTheoryDefinition] && ! FreeQ[read, IntegerLength] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 								AllTrue[{1, 9, 10, 153, 370, 371, 1634}, Function[argument, With[{value = symbol[argument]},
 									If[ BooleanQ[value],
-										First[NormalForm[TypeTheoryTerm[Decide[symbol[argument]], environment]]] === If[value, "true", "false"],
-										First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+										First[NormalForm[TypeTheoryTerm[DecideProposition[symbol[argument]], environment]]] === If[value, "true", "false"],
+										First[NormalForm[TypeTheoryTerm[DecideProposition[symbol[argument] == value], environment]]] === "true"
 									]
 								]]]
 							]
@@ -1025,7 +1025,7 @@ VerificationTest[
 					],
 					With[{read = TypeTheoryFormalize[integerLength, numbers]},
 						MatchQ[Last[read], _TypeTheoryDefinition] &&
-							First[NormalForm[TypeTheoryTerm[Decide[integerLength[-123] == 3], TypeTheoryEnvironment[numbers, read]]]] === "true"
+							First[NormalForm[TypeTheoryTerm[DecideProposition[integerLength[-123] == 3], TypeTheoryEnvironment[numbers, read]]]] === "true"
 					]
 				}
 			]
@@ -1056,7 +1056,7 @@ VerificationTest[
 					Function[symbol, With[{read = TypeTheoryFormalize[symbol, numbers]},
 						MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 							AllTrue[{1, 4, 6}, Function[argument, With[{value = symbol[argument]},
-								First[NormalForm[TypeTheoryTerm[Decide[symbol[argument] == value], environment]]] === "true"
+								First[NormalForm[TypeTheoryTerm[DecideProposition[symbol[argument] == value], environment]]] === "true"
 							]]]
 						]
 					]],
@@ -1084,8 +1084,8 @@ formalizedValuesAgreeQ[symbol_Symbol, inputs_List] := With[{read = TypeTheoryFor
 	MatchQ[Last[read], _TypeTheoryDefinition] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 		AllTrue[inputs, Function[arguments, With[{value = symbol @@ arguments},
 			Replace[arguments, {parts___} :> If[ BooleanQ[value],
-				First[NormalForm[TypeTheoryTerm[Decide[symbol[parts]], environment]]] === If[value, "true", "false"],
-				First[NormalForm[TypeTheoryTerm[Decide[symbol[parts] == value], environment]]] === "true"
+				First[NormalForm[TypeTheoryTerm[DecideProposition[symbol[parts]], environment]]] === If[value, "true", "false"],
+				First[NormalForm[TypeTheoryTerm[DecideProposition[symbol[parts] == value], environment]]] === "true"
 			]]
 		]]]
 	]
@@ -1251,7 +1251,7 @@ VerificationTest[
 		Map[
 			Function[bound, First[NormalForm[TypeTheoryTerm[
 				Construct[
-					Decide,
+					DecideProposition,
 					ForAll[{Typed[k, NonNegativeIntegers]}, Implies[k < bound, k k < 40]],
 					"boundedForAllDecidable"[Function[{Typed[k, NonNegativeIntegers]}, k k < 40], Function[{Typed[k, NonNegativeIntegers]}, "lessEqualDecidable"[k k + 1, 40]], bound]
 				],
@@ -1280,7 +1280,7 @@ VerificationTest[
 			With[{n = n}, decidedValue[Exists[{Typed[a, NonNegativeIntegers]}, 0 <= a && a <= n && Exists[{Typed[b, NonNegativeIntegers]}, a <= b && b <= n && a^2 + b^2 == n]]]],
 			{n, 0, 10}
 		],
-		First @ TypeTheoryType[TypeTheoryTerm[Decide[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[0 <= k && k <= 3, Exists[{Typed[j, NonNegativeIntegers]}, j k == 7]]]], numbers]]
+		First @ TypeTheoryType[TypeTheoryTerm[DecideProposition[ForAll[{Typed[k, NonNegativeIntegers]}, Implies[0 <= k && k <= 3, Exists[{Typed[j, NonNegativeIntegers]}, j k == 7]]]], numbers]]
 	},
 	{True, False, True, False, True, False, {True, True, True, False, True, True, False, False, True, True, True}, "NoInstance"},
 	TestID -> "Statements-over-a-range-are-decided-where-their-property-is"

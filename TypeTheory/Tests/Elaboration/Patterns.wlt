@@ -20,8 +20,8 @@ interpreted[definition_] := Replace[definition, TypeTheoryDefinition[_, Typed[va
 
 $renamed = {
 	WolframInstitute`TypeTheory`MatchValue -> mValue, WolframInstitute`TypeTheory`MatchSum -> mSum, WolframInstitute`TypeTheory`MatchBind -> mBind,
-	WolframInstitute`TypeTheory`MatchFirst -> mFirst, WolframInstitute`TypeTheory`MatchPart -> mPart, WolframInstitute`TypeTheory`Arguments -> mArguments,
-	WolframInstitute`TypeTheory`ExpressionEvaluate -> mValueOf, WolframInstitute`TypeTheory`Decide -> mDecide, Head -> mHead, AtomQ -> mAtomQ,
+	WolframInstitute`TypeTheory`MatchFirst -> mFirst, WolframInstitute`TypeTheory`MatchPart -> mPart, WolframInstitute`TypeTheory`ExpressionArguments -> mArguments,
+	WolframInstitute`TypeTheory`ExpressionEvaluate -> mValueOf, WolframInstitute`TypeTheory`DecideProposition -> mDecide, Head -> mHead, AtomQ -> mAtomQ,
 	Condition -> mCondition, MatchQ -> mMatchQ, SameQ -> mSameQ, InductiveRecursor[List] -> mListRecursion,
 	"splits" -> mSplits, "longestSplits" -> mLongestSplits, "permutations" -> mPermutations, "matchElement" -> mElement, "pair" -> List, Construct -> mNormal
 }

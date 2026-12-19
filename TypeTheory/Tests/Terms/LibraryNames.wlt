@@ -1,6 +1,6 @@
 (* ::Package:: *)
 
-(* A preferred spelling and its stored key have one declaration, type and signature. *)
+(* Library names are declaration keys. A term-valued symbol is held during lookup. *)
 
 PacletDirectoryLoad[Directory[]]
 Needs["WolframInstitute`TypeTheory`"]
@@ -9,56 +9,37 @@ homotopy = TypeTheoryEnvironment["HomotopyTypeTheory"]
 cubical = TypeTheoryEnvironment["Cubical"]
 prelude = TypeTheoryEnvironment["Prelude"]
 
-sameDeclarationQ::usage = "sameDeclarationQ[environment, spelling, key] compares the declaration, type, dependencies and signature under both names."
-SetAttributes[sameDeclarationQ, HoldRest]
-sameDeclarationQ[environment_, spelling_, key_] := And[
-	KeyExistsQ[environment, spelling],
-	environment[spelling] === environment[key],
-	MatchQ[TypeTheoryType[spelling, environment], _TypeTheoryTerm],
-	TypeTheoryType[spelling, environment] === TypeTheoryType[key, environment],
-	TypeTheoryAxiomClosure[TypeTheoryTerm[spelling, environment]] === TypeTheoryAxiomClosure[TypeTheoryTerm[key, environment]],
-	TypeTheorySignature[environment, spelling] === TypeTheorySignature[environment, key]
+VerificationTest[
+	Intersection[
+		Last[StringSplit[#, "`"]] & /@ Names["WolframInstitute`TypeTheory`*"],
+		{"Transport", "Equivalence", "IsEquivalence", "Arguments", "Match", "Option", "Decide",
+			"FromString", "EquivalenceProof", "IsSet", "IsContractible", "Fiber"}
+	],
+	{},
+	TestID -> "The-package-exports-no-superseded-library-names"
 ]
 
 VerificationTest[
 	{
-		sameDeclarationQ[homotopy, HomotopyTransport, Transport],
-		sameDeclarationQ[homotopy, TypeEquivalence, Equivalence],
-		sameDeclarationQ[homotopy, IsTypeEquivalence, IsEquivalence],
-		sameDeclarationQ[homotopy, "isSet", IsSet],
-		sameDeclarationQ[homotopy, "equivalenceProof", EquivalenceProof],
-		sameDeclarationQ[cubical, TypeEquivalence, Equivalence],
-		sameDeclarationQ[cubical, IsTypeEquivalence, IsEquivalence],
-		sameDeclarationQ[cubical, "fiber", Fiber],
-		sameDeclarationQ[cubical, "isContractible", IsContractible],
-		Head[homotopy[TypeEquivalence]], Head[cubical[TypeEquivalence]]
-	},
-	Join[ConstantArray[True, 9], {TypeTheoryInductiveType, TypeTheoryDefinition}],
-	TestID -> "Homotopy-and-cubical-spellings-resolve-in-their-own-libraries"
-]
-
-VerificationTest[
-	{
-		sameDeclarationQ[prelude, DecideProposition, Decide],
-		sameDeclarationQ[prelude, OptionType, Option],
-		sameDeclarationQ[prelude, InductiveRecursor[OptionType], InductiveRecursor[Option]],
-		sameDeclarationQ[prelude, ExpressionArguments, Arguments],
-		sameDeclarationQ[prelude, MatchResults, Match],
-		sameDeclarationQ[prelude, FromStringLiteral, FromString],
-		sameDeclarationQ[TypeTheoryEnvironment["Constructive"], OptionType, Option],
+		Head[homotopy[TypeEquivalence]], Head[cubical[TypeEquivalence]],
+		Head[homotopy[IsTypeEquivalence]], Head[cubical[IsTypeEquivalence]],
+		KeyExistsQ[homotopy, "equivalenceProof"], KeyExistsQ[homotopy, "isSet"],
+		KeyExistsQ[cubical, "fiber"], KeyExistsQ[cubical, "isContractible"],
 		Keys[homotopy] === ReleaseHold /@ Keys[TypeTheorySignature[homotopy]["Records"]],
-		MemberQ[Keys[homotopy], Transport] && ! MemberQ[Keys[homotopy], "isSet"]
+		KeyExistsQ[TypeTheorySignature[homotopy]["Records"], HoldComplete[HomotopyTransport]],
+		And @@ (KeyExistsQ[prelude, #] & /@ {DecideProposition, OptionType, InductiveRecursor[OptionType],
+			ExpressionArguments, MatchResults, FromStringLiteral})
 	},
-	ConstantArray[True, 9],
-	TestID -> "Library-spellings-include-recursor-names-without-adding-any-records"
+	Join[{TypeTheoryInductiveType, TypeTheoryDefinition, TypeTheoryInductiveType, TypeTheoryDefinition}, ConstantArray[True, 7]],
+	TestID -> "Library-keys-identify-the-declarations-in-each-environment-and-its-signature"
 ]
 
 VerificationTest[
 	Module[{key = HomotopyTransport, calls = 0},
 		{
-			key === TypeTheoryTerm[Transport, "HomotopyTypeTheory"],
-			TypeTheoryType[HomotopyTransport] === TypeTheoryType[Transport, homotopy],
-			homotopy[key] === homotopy[Transport],
+			key === TypeTheoryTerm[HomotopyTransport, "HomotopyTypeTheory"] && KeyExistsQ[homotopy, key],
+			TypeTheoryType[HomotopyTransport] === TypeTheoryType[TypeTheoryTerm[HomotopyTransport, homotopy]],
+			homotopy[key] === homotopy[HomotopyTransport],
 			homotopy[(calls++; "univalence")] === homotopy["univalence"], calls,
 			WeakHeadNormalForm[TypeTheoryTerm[HomotopyTransport[X |-> X, "equalityReflexivity"[Booleans], "true"], homotopy]]
 		}
@@ -68,29 +49,26 @@ VerificationTest[
 ]
 
 VerificationTest[
-	With[{unrelated = TypeTheoryEnvironment[TypeTheoryEnvironment[], {TypeTheoryAxiom[Transport, TypeUniverse[1]], TypeTheoryAxiom[Option, TypeUniverse[1]]}]},
+	With[{unrelated = TypeTheoryEnvironment[TypeTheoryEnvironment[], TypeTheoryAxiom["transport", TypeUniverse[1]]]},
 		{
-			KeyExistsQ[unrelated, Transport], KeyExistsQ[unrelated, HomotopyTransport], KeyExistsQ[unrelated, OptionType],
+			KeyExistsQ[unrelated, "transport"], KeyExistsQ[unrelated, HomotopyTransport],
 			MissingQ[unrelated[HomotopyTransport]], FailureQ[TypeTheoryType[HomotopyTransport, unrelated]],
 			FailureQ[TypeTheoryType[HomotopyTransport, cubical]],
 			FailureQ[TypeTheoryEnvironment[homotopy, TypeTheoryTheorem["forged", False, HomotopyTransport]]]
 		}
 	],
-	{True, False, False, True, True, True, True},
+	{True, False, True, True, True, True},
 	TestID -> "An-unrelated-constant-cannot-supply-transport-or-certify-a-forged-theorem"
 ]
 
 VerificationTest[
-	With[{extension = TypeTheoryEnvironment[cubical, TypeTheoryAxiom["fiber", Booleans]]},
-		{
-			Head[extension["fiber"]], Head[extension[Fiber]], TypeTheoryType["fiber", extension] === TypeTheoryTerm[Booleans, extension],
-			sameDeclarationQ[extension, "isContractible", IsContractible],
-			WeakHeadNormalForm[TypeTheoryTerm[(Typed["fiber", Booleans] |-> "fiber")["true"], cubical]],
-			WeakHeadNormalForm[TypeTheoryTerm[(Typed[OptionType, Booleans] |-> OptionType)["false"], prelude]]
-		}
-	],
-	{TypeTheoryAxiom, TypeTheoryDefinition, True, True, TypeTheoryTerm["true", cubical], TypeTheoryTerm["false", prelude]},
-	TestID -> "An-exact-key-or-a-binder-shadows-a-library-spelling"
+	{
+		FailureQ[TypeTheoryEnvironment[cubical, TypeTheoryAxiom["fiber", Booleans]]],
+		WeakHeadNormalForm[TypeTheoryTerm[(Typed["fiber", Booleans] |-> "fiber")["true"], cubical]],
+		WeakHeadNormalForm[TypeTheoryTerm[(Typed[OptionType, Booleans] |-> OptionType)["false"], prelude]]
+	},
+	{True, TypeTheoryTerm["true", cubical], TypeTheoryTerm["false", prelude]},
+	TestID -> "A-binder-can-shadow-a-declaration-but-an-extension-cannot-redeclare-it"
 ]
 
 VerificationTest[
@@ -100,7 +78,7 @@ VerificationTest[
 		TypeTheoryExpression[TypeTheoryTerm[FromStringLiteral["true"]], HoldComplete],
 		DefinitionallyEqualQ[TypeTheoryTerm[FromStringLiteral["true"]], TypeTheoryTerm["string"[{116, 114, 117, 101}]]],
 		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[2 == 2], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm["fiber"["not", "true"], cubical]] === WeakHeadNormalForm[TypeTheoryTerm[Fiber["not", "true"], cubical]]
+		MatchQ[TypeTheoryType["fiber"["not", "true"], cubical], _TypeTheoryTerm]
 	},
 	{HoldComplete[2 <= 3], HoldComplete[{Sequence @@ readingHead[1, 2, 3]}], HoldComplete["true"], True, TypeTheoryTerm["true", prelude], True},
 	TestID -> "The-Wolfram-reading-and-the-checked-computation-use-the-same-library-operations"
@@ -111,12 +89,12 @@ VerificationTest[
 		{
 			! FreeQ[First[boxes], "HomotopyTransport"],
 			! FreeQ[First[declaration], "HomotopyTransport"],
-			MatchQ[boxes, InterpretationBox[_, TypeTheoryTerm[Transport, "HomotopyTypeTheory"]]],
-			MatchQ[declaration, InterpretationBox[_, TypeTheoryDefinition[Transport, ___]]]
+			MatchQ[boxes, InterpretationBox[_, TypeTheoryTerm[HomotopyTransport, "HomotopyTypeTheory"]]],
+			MatchQ[declaration, InterpretationBox[_, TypeTheoryDefinition[HomotopyTransport, ___]]]
 		}
 	],
 	{True, True, True, True},
-	TestID -> "Boxes-show-the-preferred-name-and-keep-the-original-expression-for-copying"
+	TestID -> "Boxes-display-and-copy-the-same-transport-name"
 ]
 
 VerificationTest[
@@ -128,8 +106,8 @@ VerificationTest[
 			{
 				Keys[loaded] === Keys[homotopy],
 				TypeTheorySignature[loaded] === TypeTheorySignature[homotopy],
-				loaded[HomotopyTransport] === homotopy[Transport],
-				loaded["isSet"] === homotopy[IsSet]
+				loaded[HomotopyTransport] === homotopy[HomotopyTransport],
+				loaded["isSet"] === homotopy["isSet"]
 			},
 			{suffix, {"wxf", "tte"}}
 		];
@@ -137,5 +115,5 @@ VerificationTest[
 		results
 	],
 	ConstantArray[True, {2, 4}],
-	TestID -> "Standalone-library-files-keep-their-ordered-keys-and-preferred-spellings"
+	TestID -> "Standalone-library-files-keep-their-ordered-keys-and-signatures"
 ]

@@ -17,7 +17,7 @@ VerificationTest[
 		Information[cubical, "Axioms"],
 		Function[name, MatchQ[cubical[name], TypeTheoryDefinition[__]]] /@ {
 			"pathSymmetry", "pathTransitivity", "pathCongruence", "pathFunctionExtensionality", "pathInduction",
-			Fiber, IsContractible, IsEquivalence, Equivalence, "identityEquivalence", "isomorphismEquivalence", "negationEquivalence", "equivalenceToPath"
+			"fiber", "isContractible", IsTypeEquivalence, TypeEquivalence, "identityEquivalence", "isomorphismEquivalence", "negationEquivalence", "equivalenceToPath"
 		}
 	},
 	{True, "CubicalTypeTheory", {}, ConstantArray[True, 13]},
@@ -28,7 +28,7 @@ VerificationTest[
 	{
 		MatchQ[
 			TypeTheoryType[TypeTheoryTerm["equivalenceToPath", cubical]],
-			TypeTheoryTerm[ForAll[{TypedImplicit[a_, _], TypedImplicit[b_, _]}, Equivalence[a_, b_] -> Path[_, a_, b_]], _]
+			TypeTheoryTerm[ForAll[{TypedImplicit[a_, _], TypedImplicit[b_, _]}, TypeEquivalence[a_, b_] -> Path[_, a_, b_]], _]
 		],
 		WeakHeadNormalForm[TypeTheoryTerm[CubicalTransport["equivalenceToPath"["negationEquivalence"], 0, "true"], cubical]],
 		WeakHeadNormalForm[TypeTheoryTerm[CubicalTransport["pathSymmetry"["equivalenceToPath"["negationEquivalence"]], 0, "false"], cubical]]

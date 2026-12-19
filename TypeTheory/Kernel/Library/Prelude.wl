@@ -28,12 +28,12 @@ The connectives are built-in symbols, so terms read as ordinary mathematics:
 	Booleans                   with the constants "false" and "true", "not", "and" and "or", named by strings;
 	                           True, False, Not, And and Or stand for these where a Boolean is expected
 	"equal", "lessEqual"       the Boolean comparisons of natural numbers, which the kernel computes on literals
-	Decidable[p]               decisions, with Decide, "decideSoundness", and the instances deciding == and <= of
+	Decidable[p]               decisions, with DecideProposition, "decideSoundness", and the instances deciding == and <= of
 	                           natural numbers, True, False, the connectives and == of Booleans, the last three
 	                           named "trueDecidable", "falseDecidable" and "booleanEqualityDecidable"
 	"booleanProposition"       a Boolean where a proposition is expected, b == "true", a coercion: If[c, x, y] takes a
 	                           Boolean c, as SameQ or MatchQ gives, decided by "booleanPropositionDecidable"
-	CartesianProductType, DisjointUnionType, Option, List
+	CartesianProductType, DisjointUnionType, OptionType, List
 	                           pairs, sums, optional values and lists, with Join, Length, Map, Append and Reverse:
 	                           {a}, List[a], is the type of lists of a where a type is expected, and a list elsewhere
 	                           "listEqualityDecidable" decides equality of lists given decisions of equality of their entries
@@ -65,10 +65,10 @@ PackageExported[Nonempty]
 PackageExported[Subtype]
 PackageExported[ChosenWitness]
 PackageExported[Decidable]
-PackageExported[Decide]
+PackageExported[DecideProposition]
 PackageExported[CartesianProductType]
 PackageExported[DisjointUnionType]
-PackageExported[Option]
+PackageExported[OptionType]
 
 
 (* ::Section:: *)
@@ -94,11 +94,11 @@ Nonempty::usage = "Nonempty[a] is the proposition that the type a has an element
 Subtype::usage = "Subtype[P] is the type of the elements x of a type with a proof of P[x]; s[\"element\"] and s[\"proof\"] are the parts of one, s."
 ChosenWitness::usage = "ChosenWitness[h] is an element x with P[x], chosen from a proof h of Exists[P]."
 Decidable::usage = "Decidable[p] is the type of decisions of the proposition p: \"decidableFalse\" with a proof of Not[p], or \"decidableTrue\" with a proof of p."
-Decide::usage = "Decide[p] is the Boolean that the decision of the proposition p computes, False for \"decidableFalse\" and True for \"decidableTrue\", \
+DecideProposition::usage = "DecideProposition[p] is the Boolean that the decision of the proposition p computes, False for \"decidableFalse\" and True for \"decidableTrue\", \
 the decision being the instance of Decidable[p] that elaboration finds."
 CartesianProductType::usage = "CartesianProductType[a, b] is the type of the pairs of an element of the type a and one of the type b; p[\"first\"] and p[\"second\"] are the parts of a pair p, also p[[1]] and p[[2]]."
 DisjointUnionType::usage = "DisjointUnionType[a, b] is the type of the elements of the type a or of the type b, each tagged with its side."
-Option::usage = "Option[a] is the type of optional elements of the type a: \"none\", or \"some\"[x] with x of type a."
+OptionType::usage = "OptionType[a] is the type of optional elements of the type a: \"none\", or \"some\"[x] with x of type a."
 
 preludeEnvironment::usage = "preludeEnvironment[] gives the environment of the prelude, built and checked when the paclet loads."
 $constructiveDeclarations::usage = "$constructiveDeclarations is the list of the declarations of the constructive environment, in order."
@@ -745,8 +745,8 @@ $constructiveDeclarations = {
 	TypeTheoryDefinition["and", Function[{Typed[a, Booleans], Typed[b, Booleans]}, InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "false", b, a]]],
 	TypeTheoryDefinition["or", Function[{Typed[a, Booleans], Typed[b, Booleans]}, InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], b, "true", a]]],
 
-	(* decidable propositions: a proof of Not[p] or of p, in that order, which Decide
-	   turns into the Boolean it computes; Decide[p] finds the decision of p among the instances *)
+	(* decidable propositions: a proof of Not[p] or of p, in that order, which DecideProposition
+	   turns into the Boolean it computes; DecideProposition[p] finds the decision of p among the instances *)
 	TypeTheoryInductiveType[
 		Decidable,
 		ForAll[{Typed[p, TypeUniverse[0]]}, TypeUniverse[1]],
@@ -756,19 +756,19 @@ $constructiveDeclarations = {
 		}
 	],
 	TypeTheoryDefinition[
-		Decide,
+		DecideProposition,
 		Function[{Typed[p, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]},
 			InductiveRecursor[Decidable][Function[{Typed[t, Decidable[p]]}, Booleans], Function[{Typed[h, Not[p]]}, "false"], Function[{Typed[h, p]}, "true"], d]
 		]
 	],
 
-	(* Decide[p] == True proves p; True, False, the connectives, and the
+	(* DecideProposition[p] == True proves p; True, False, the connectives, and the
 	   equality and order of the natural numbers, are decidable, by instances *)
 	TypeTheoryTheorem[
 		"decideSoundness",
-		ForAll[{TypedImplicit[p, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]}, Implies[Decide[p] == "true", p]],
+		ForAll[{TypedImplicit[p, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]}, Implies[DecideProposition[p] == "true", p]],
 		Function[{TypedImplicit[p, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]}, InductiveRecursor[Decidable][
-			Function[{Typed[t, Decidable[p]]}, Implies[Construct[Decide, p, t] == "true", p]],
+			Function[{Typed[t, Decidable[p]]}, Implies[Construct[DecideProposition, p, t] == "true", p]],
 			Function[{Typed[h, Not[p]], Typed[e, "false" == "true"]}, "falseElimination"[
 				InductiveRecursor[Equal][
 					Function[{Typed[y, Booleans], Typed[k, "false" == y]}, InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, TypeUniverse[0]], True, False, y]],
@@ -1059,11 +1059,11 @@ $constructiveDeclarations = {
 		}
 	],
 	TypeTheoryInductiveType[
-		Option,
+		OptionType,
 		ForAll[{Typed[\[Alpha], TypeUniverse[u + 1]]}, TypeUniverse[u + 1]],
 		{
-			"none" -> ForAll[{TypedImplicit[\[Alpha], TypeUniverse[u + 1]]}, Option[\[Alpha]]],
-			"some" -> ForAll[{TypedImplicit[\[Alpha], TypeUniverse[u + 1]], Typed[x, \[Alpha]]}, Option[\[Alpha]]]
+			"none" -> ForAll[{TypedImplicit[\[Alpha], TypeUniverse[u + 1]]}, OptionType[\[Alpha]]],
+			"some" -> ForAll[{TypedImplicit[\[Alpha], TypeUniverse[u + 1]], Typed[x, \[Alpha]]}, OptionType[\[Alpha]]]
 		}
 	],
 	TypeTheoryInductiveType[

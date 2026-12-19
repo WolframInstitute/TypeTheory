@@ -270,7 +270,7 @@ VerificationTest[
 
 VerificationTest[
 	TypeTheoryType[TypeTheoryTerm[
-		Function[{Typed[x, NonNegativeIntegers]}, "none"] == Function[{Typed[y, NonNegativeIntegers]}, Typed["none", Option[Decidable[y == y]]]],
+		Function[{Typed[x, NonNegativeIntegers]}, "none"] == Function[{Typed[y, NonNegativeIntegers]}, Typed["none", OptionType[Decidable[y == y]]]],
 		prelude
 	]],
 	TypeTheoryTerm[TypeUniverse[0], prelude],
@@ -280,9 +280,9 @@ VerificationTest[
 VerificationTest[
 	{
 		First @ TypeTheoryType[TypeTheoryTerm[Map[Function[{Typed[n, NonNegativeIntegers]}, "equalityReflexivity"[n]], {}], prelude]],
-		TypeTheoryType[TypeTheoryTerm[Typed[Map[Function[{Typed[n, NonNegativeIntegers]}, "none"], {}], {Option[NonNegativeIntegers]}], prelude]]
+		TypeTheoryType[TypeTheoryTerm[Typed[Map[Function[{Typed[n, NonNegativeIntegers]}, "none"], {}], {OptionType[NonNegativeIntegers]}], prelude]]
 	},
-	{"TypeMismatch", TypeTheoryTerm[{Option[NonNegativeIntegers]}, prelude]},
+	{"TypeMismatch", TypeTheoryTerm[{OptionType[NonNegativeIntegers]}, prelude]},
 	TestID -> "A-solution-names-only-variables-in-the-scope-of-its-metavariable"
 ]
 
@@ -306,10 +306,10 @@ VerificationTest[
    recursor proves the injectivity of "some" *)
 VerificationTest[
 	{
-		DefinitionallyEqualQ[TypeTheoryType[TypeTheoryTerm["equalityCongruence"[Function[{Typed[o, Option[NonNegativeIntegers]]}, Typed[0, Function[{Typed[t, Option[NonNegativeIntegers]]}, NonNegativeIntegers][o]]], "equalityReflexivity"["some"[3]]]]], TypeTheoryTerm[0 == 0]],
+		DefinitionallyEqualQ[TypeTheoryType[TypeTheoryTerm["equalityCongruence"[Function[{Typed[o, OptionType[NonNegativeIntegers]]}, Typed[0, Function[{Typed[t, OptionType[NonNegativeIntegers]]}, NonNegativeIntegers][o]]], "equalityReflexivity"["some"[3]]]]], TypeTheoryTerm[0 == 0]],
 		TypeTheoryProof[ForAll[{Typed[m, NonNegativeIntegers], Typed[n, NonNegativeIntegers]}, Implies["some"[m] == "some"[n], m == n]], {
 			TypeTheoryTactic["Introduce", m, n, e],
-			TypeTheoryTactic["Exact", "equalityCongruence"[Function[{Typed[o, Option[NonNegativeIntegers]]}, InductiveRecursor[Option][Function[{Typed[t, Option[NonNegativeIntegers]]}, NonNegativeIntegers], 0, Function[{Typed[k, NonNegativeIntegers]}, k], o]], e]]
+			TypeTheoryTactic["Exact", "equalityCongruence"[Function[{Typed[o, OptionType[NonNegativeIntegers]]}, InductiveRecursor[OptionType][Function[{Typed[t, OptionType[NonNegativeIntegers]]}, NonNegativeIntegers], 0, Function[{Typed[k, NonNegativeIntegers]}, k], o]], e]]
 		}]["Goals"]
 	},
 	{True, {}},
@@ -514,7 +514,7 @@ VerificationTest[
 			DefinitionallyEqualQ[TypeTheoryType[ForAll[{a, b}, Implies[b, Or[a, b]]]], TypeTheoryTerm[TypeUniverse[0]]],
 			MatchQ[TypeTheoryType[Function[{TypedImplicit[A], Typed[x, A]}, x]], _TypeTheoryTerm],
 			StringContainsQ[TypeTheoryEnvironment[{TypeTheoryDefinition[Composite, {g, f, x} |-> g[f[x]]]}]["Message"], "is needed"],
-			DefinitionallyEqualQ[TypeTheoryType[Typed[y, Option[NonNegativeIntegers]] |-> InductiveRecursor[Option][TypeUniverse[0] &, True, False &, y]], TypeTheoryTerm[Option[NonNegativeIntegers] -> TypeUniverse[0]]],
+			DefinitionallyEqualQ[TypeTheoryType[Typed[y, OptionType[NonNegativeIntegers]] |-> InductiveRecursor[OptionType][TypeUniverse[0] &, True, False &, y]], TypeTheoryTerm[OptionType[NonNegativeIntegers] -> TypeUniverse[0]]],
 			MatchQ[trees[NodeCount], HoldPattern[TypeTheoryDefinition[NodeCount, Typed[Function[_, InductiveRecursor[BinaryTree][Function[NonNegativeIntegers], 1, Function[_], tree]], _]]]]
 		}
 	],
@@ -738,7 +738,7 @@ VerificationTest[
 
 (* What is given is checked as any argument is: a length that the vector does not have is a mismatch, by name or in
    order; a name the function does not have is a failure that lists its names. A rule that is an argument of its own
-   stays one: Option[a -> b], whose binder is named as the variable is, is the options of functions, and a :> b names
+   stays one: OptionType[a -> b], whose binder is named as the variable is, is the options of functions, and a :> b names
    the argument. *)
 VerificationTest[
 	With[

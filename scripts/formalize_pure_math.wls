@@ -400,7 +400,7 @@ rewriteArgument[held : HoldComplete[value_], variables_List] := If[MemberQ[varia
 
 rewriteResult::usage = "rewriteResult[expected, variables] gives the matching function's expected result for a one-step example."
 
-rewriteResult[HoldComplete[{}], _] := HoldComplete[Typed["none", Option[Expressions]]]
+rewriteResult[HoldComplete[{}], _] := HoldComplete[Typed["none", OptionType[Expressions]]]
 rewriteResult[HoldComplete[{value_}], variables_] := Replace[rewriteArgument[HoldComplete[value], variables],
 	HoldComplete[result_] :> HoldComplete["some"[result]]]
 

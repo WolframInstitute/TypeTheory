@@ -47,7 +47,7 @@ VerificationTest[
 		],
 		DefinitionallyEqualQ[
 			TypeTheoryTerm["lookaheadStep"["system0", "lookaheadConfiguration"[{}, "color1", {"color0"}, "stateA"]], wolfram23],
-			TypeTheoryTerm[Typed["none", Option["LookaheadConfiguration"]], wolfram23]
+			TypeTheoryTerm[Typed["none", OptionType["LookaheadConfiguration"]], wolfram23]
 		]
 	},
 	{True, True},
@@ -59,7 +59,7 @@ VerificationTest[
 	{
 		DefinitionallyEqualQ[
 			TypeTheoryTerm["lookaheadStep"["system0", "lookaheadConfiguration"[{"color2"}, "color0", {}, "stateA"]], wolfram23],
-			TypeTheoryTerm[Typed["none", Option["LookaheadConfiguration"]], wolfram23]
+			TypeTheoryTerm[Typed["none", OptionType["LookaheadConfiguration"]], wolfram23]
 		],
 		DefinitionallyEqualQ[
 			TypeTheoryTerm["turingMachineStep"["system0", "lookaheadConfiguration"[{"color2"}, "color0", {}, "stateA"]], wolfram23],
@@ -222,7 +222,7 @@ VerificationTest[
 			],
 			DefinitionallyEqualQ[
 				TypeTheoryTerm["steps"["system5Step", 11, start], wolfram23],
-				TypeTheoryTerm[Typed["none", Option["System5Configuration"]], wolfram23]
+				TypeTheoryTerm[Typed["none", OptionType["System5Configuration"]], wolfram23]
 			]
 		}
 	],
@@ -233,10 +233,10 @@ VerificationTest[
 (* decodeBag checks strict increase above 0, even length, and gaps 1 or 2; invalid bags decode to none *)
 VerificationTest[
 	{
-		DefinitionallyEqualQ[TypeTheoryTerm["decodeBag"[{0, 1}], wolfram23], TypeTheoryTerm[Typed["none", Option[{Booleans}]], wolfram23]],
-		DefinitionallyEqualQ[TypeTheoryTerm["decodeBag"[{3, 4, 1, 2}], wolfram23], TypeTheoryTerm[Typed["none", Option[{Booleans}]], wolfram23]],
-		DefinitionallyEqualQ[TypeTheoryTerm["decodeBag"[{1, 2, 5}], wolfram23], TypeTheoryTerm[Typed["none", Option[{Booleans}]], wolfram23]],
-		DefinitionallyEqualQ[TypeTheoryTerm["decodeBag"[{1, 4}], wolfram23], TypeTheoryTerm[Typed["none", Option[{Booleans}]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["decodeBag"[{0, 1}], wolfram23], TypeTheoryTerm[Typed["none", OptionType[{Booleans}]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["decodeBag"[{3, 4, 1, 2}], wolfram23], TypeTheoryTerm[Typed["none", OptionType[{Booleans}]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["decodeBag"[{1, 2, 5}], wolfram23], TypeTheoryTerm[Typed["none", OptionType[{Booleans}]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["decodeBag"[{1, 4}], wolfram23], TypeTheoryTerm[Typed["none", OptionType[{Booleans}]], wolfram23]],
 		TypeTheoryAxiomClosure[TypeTheoryTerm["system5Simulation", wolfram23]],
 		TypeTheoryAxiomClosure[TypeTheoryTerm["bound5Step", wolfram23]],
 		TypeTheoryAxiomClosure[TypeTheoryTerm["representsDecode", wolfram23]],
@@ -288,11 +288,11 @@ VerificationTest[
 	{
 		DefinitionallyEqualQ[
 			TypeTheoryTerm["decodeS4"["system4Configuration"[Typed[{}, {"System4Element"}], {"set4"[{1}], "star4"}, "state4B"], 4], wolfram23],
-			TypeTheoryTerm[Typed["none", Option[{NonNegativeIntegers}]], wolfram23]
+			TypeTheoryTerm[Typed["none", OptionType[{NonNegativeIntegers}]], wolfram23]
 		],
 		DefinitionallyEqualQ[
 			TypeTheoryTerm["decodeS4"["system4Configuration"[Typed[{}, {"System4Element"}], {"set4"[{0, 3}], "star4"}, "state4B"], 4], wolfram23],
-			TypeTheoryTerm[Typed["none", Option[{NonNegativeIntegers}]], wolfram23]
+			TypeTheoryTerm[Typed["none", OptionType[{NonNegativeIntegers}]], wolfram23]
 		],
 		TypeTheoryAxiomClosure[TypeTheoryTerm["system4Simulation", wolfram23]],
 		TypeTheoryAxiomClosure[TypeTheoryTerm["system5ToSystem4Represents", wolfram23]],
@@ -339,19 +339,19 @@ VerificationTest[
 	{
 		DefinitionallyEqualQ[
 			TypeTheoryTerm["decodeW23"[4, 4, "lookaheadConfiguration"[Typed[{}, {"Color"}], "color0", {"color1", "color1", "color1", "color1"}, "stateB"]], wolfram23],
-			TypeTheoryTerm[Typed["none", Option[{Booleans}]], wolfram23]
+			TypeTheoryTerm[Typed["none", OptionType[{Booleans}]], wolfram23]
 		],
 		DefinitionallyEqualQ[
 			TypeTheoryTerm["decodeBlocks"[4, 4, {"color1", "color2", "color1"}], wolfram23],
-			TypeTheoryTerm[Typed["none", Option[{NonNegativeIntegers}]], wolfram23]
+			TypeTheoryTerm[Typed["none", OptionType[{NonNegativeIntegers}]], wolfram23]
 		],
 		DefinitionallyEqualQ[
 			TypeTheoryTerm["decodeBlocks"[4, 4, Typed[{}, {"Color"}]], wolfram23],
-			TypeTheoryTerm[Typed["none", Option[{NonNegativeIntegers}]], wolfram23]
+			TypeTheoryTerm[Typed["none", OptionType[{NonNegativeIntegers}]], wolfram23]
 		],
 		DefinitionallyEqualQ[
 			TypeTheoryTerm["decodeBlocks"[8, 4, "ofBits"["rowBits"[8, 1]]], wolfram23],
-			TypeTheoryTerm[Typed["none", Option[{NonNegativeIntegers}]], wolfram23]
+			TypeTheoryTerm[Typed["none", OptionType[{NonNegativeIntegers}]], wolfram23]
 		],
 		TypeTheoryAxiomClosure[TypeTheoryTerm["parAtRowBits", wolfram23]],
 		TypeTheoryAxiomClosure[TypeTheoryTerm["system3Simulation", wolfram23]],
@@ -404,15 +404,15 @@ VerificationTest[
 (* rung 7 decoders reject malformed inputs with none, and Conjecture 0 + wolfram23Universal use zero axioms *)
 VerificationTest[
 	{
-		DefinitionallyEqualQ[TypeTheoryTerm["undbl"[{"true"}], wolfram23], TypeTheoryTerm[Typed["none", Option[{Booleans}]], wolfram23]],
-		DefinitionallyEqualQ[TypeTheoryTerm["undbl"[{"true", "false"}], wolfram23], TypeTheoryTerm[Typed["none", Option[{Booleans}]], wolfram23]],
-		DefinitionallyEqualQ[TypeTheoryTerm["decodeOneHot"[{"false", "false", "false"}], wolfram23], TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]], wolfram23]],
-		DefinitionallyEqualQ[TypeTheoryTerm["decodeOneHot"[{"true", "true", "false"}], wolfram23], TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]], wolfram23]],
-		DefinitionallyEqualQ[TypeTheoryTerm["decodeTagWord"[3, {"true", "false"}], wolfram23], TypeTheoryTerm[Typed["none", Option[{NonNegativeIntegers}]], wolfram23]],
-		DefinitionallyEqualQ[TypeTheoryTerm["decodeTagWord"[3, {"false", "false", "false"}], wolfram23], TypeTheoryTerm[Typed["none", Option[{NonNegativeIntegers}]], wolfram23]],
-		DefinitionallyEqualQ[TypeTheoryTerm["parseWord"[{"symbolA"[1], "symbolB"[1]}], wolfram23], TypeTheoryTerm[Typed["none", Option["MinskyParsed"]], wolfram23]],
-		DefinitionallyEqualQ[TypeTheoryTerm["parseWord"[{"symbolA"[1], "pad", "symbolB"[2], "pad"}], wolfram23], TypeTheoryTerm[Typed["none", Option["MinskyParsed"]], wolfram23]],
-		DefinitionallyEqualQ[TypeTheoryTerm["parseWord"[{"symbolA"[1], "pad", "symbolB"[1], "pad", "pad"}], wolfram23], TypeTheoryTerm[Typed["none", Option["MinskyParsed"]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["undbl"[{"true"}], wolfram23], TypeTheoryTerm[Typed["none", OptionType[{Booleans}]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["undbl"[{"true", "false"}], wolfram23], TypeTheoryTerm[Typed["none", OptionType[{Booleans}]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["decodeOneHot"[{"false", "false", "false"}], wolfram23], TypeTheoryTerm[Typed["none", OptionType[NonNegativeIntegers]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["decodeOneHot"[{"true", "true", "false"}], wolfram23], TypeTheoryTerm[Typed["none", OptionType[NonNegativeIntegers]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["decodeTagWord"[3, {"true", "false"}], wolfram23], TypeTheoryTerm[Typed["none", OptionType[{NonNegativeIntegers}]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["decodeTagWord"[3, {"false", "false", "false"}], wolfram23], TypeTheoryTerm[Typed["none", OptionType[{NonNegativeIntegers}]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["parseWord"[{"symbolA"[1], "symbolB"[1]}], wolfram23], TypeTheoryTerm[Typed["none", OptionType["MinskyParsed"]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["parseWord"[{"symbolA"[1], "pad", "symbolB"[2], "pad"}], wolfram23], TypeTheoryTerm[Typed["none", OptionType["MinskyParsed"]], wolfram23]],
+		DefinitionallyEqualQ[TypeTheoryTerm["parseWord"[{"symbolA"[1], "pad", "symbolB"[1], "pad", "pad"}], wolfram23], TypeTheoryTerm[Typed["none", OptionType["MinskyParsed"]], wolfram23]],
 		TypeTheoryAxiomClosure[TypeTheoryTerm["forwardSimulationSchedule", wolfram23]],
 		TypeTheoryAxiomClosure[TypeTheoryTerm["turingMachineConfinement", wolfram23]],
 		TypeTheoryAxiomClosure[TypeTheoryTerm["conjecture0Finite", wolfram23]],

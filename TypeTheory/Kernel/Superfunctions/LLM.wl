@@ -43,7 +43,7 @@ $standardPromptConstants = {
 	HoldComplete[LessEqual], HoldComplete[Less], HoldComplete[GreaterEqual], HoldComplete[Greater],
 	HoldComplete[And], HoldComplete[Or], HoldComplete[Not], HoldComplete[Implies], HoldComplete[Equivalent],
 	HoldComplete[True], HoldComplete[False], HoldComplete[Exists], HoldComplete[NonNegativeIntegers], HoldComplete[Integers],
-	HoldComplete[Rationals], HoldComplete[Booleans], HoldComplete[List], HoldComplete[Option], HoldComplete[Expressions],
+	HoldComplete[Rationals], HoldComplete[Booleans], HoldComplete[List], HoldComplete[OptionType], HoldComplete[Expressions],
 	HoldComplete["zero"], HoldComplete["successor"], HoldComplete["{}"], HoldComplete["Prepend"],
 	HoldComplete["true"], HoldComplete["false"], HoldComplete["none"], HoldComplete["some"],
 	HoldComplete[Join], HoldComplete[Length], HoldComplete[Map], HoldComplete[Reverse], HoldComplete[Append]

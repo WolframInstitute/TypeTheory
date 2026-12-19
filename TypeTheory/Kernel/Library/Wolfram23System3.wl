@@ -8,7 +8,7 @@ The design is in docs/notes/Wolfram23Universality.md.
 	"iterateFn", "xorBits",          GF(2) bit-vector algebra, prefix-XOR transducer "scanB", Rule-60 step
 	"zerosBits", "onesBits",         "stepR", Frobenius identity "stepRIteratePow2" (stepR^(2^w) = shiftR^(2^w)
 	"scanB", "stepR", "rowBits",     xor id), and orthogonality "parAtRowBits" (parAt[rowBits[2^w, i], k] ==
-	"parAt", "parAtRowBits"          Decide[k == i])
+	"parAt", "parAtRowBits"          DecideProposition[k == i])
 	"toCell", "ofBits",              System 3 lookahead run macros: left walk, turn in state A, star-B step,
 	"sys3WalkLeft", "sys3TurnA",     and full block scans in states B and C
 	"sys3StarB", "sys3ScanBlock"
@@ -860,7 +860,7 @@ $system3Declarations = {
 	],
 	machineTheorem["parityRowBits",
 		ForAll[{Typed[n, NonNegativeIntegers], Typed[i, NonNegativeIntegers]},
-			Implies[1 <= n, Implies[i + 1 <= n, "parityBits"["rowBits"[n, i]] == Decide[i == 0]]]],
+			Implies[1 <= n, Implies[i + 1 <= n, "parityBits"["rowBits"[n, i]] == DecideProposition[i == 0]]]],
 		{
 			"Introduce"[n, i, hn], "Cases"[i],
 			"Introduce"[h0],
@@ -936,13 +936,13 @@ $system3Declarations = {
 	],
 	machineTheorem["parAtRowBits",
 		ForAll[{Typed[w, NonNegativeIntegers], Typed[i, NonNegativeIntegers], Typed[k, NonNegativeIntegers]},
-			Implies[i + 1 <= "pow2"[w], Implies[k + 1 <= "pow2"[w], "parAt"["rowBits"["pow2"[w], i], k] == Decide[k == i]]]],
+			Implies[i + 1 <= "pow2"[w], Implies[k + 1 <= "pow2"[w], "parAt"["rowBits"["pow2"[w], i], k] == DecideProposition[k == i]]]],
 		{
 			"Introduce"[w, i, k, hi, hk],
 			"Cases"["lessEqualTotality"[k, i]],
 			(* k <= i *)
 			"Introduce"[kLeI],
-			"Change"["parityBits"["iterateFn"["scanB", k, "rowBits"["pow2"[w], i]]] == Decide[k == i]],
+			"Change"["parityBits"["iterateFn"["scanB", k, "rowBits"["pow2"[w], i]]] == DecideProposition[k == i]],
 			"Rewrite"["scanBIterateRow"["pow2"[w], k, i, "pow2Pos"[w], kLeI]],
 			"Cases"["lessEqualExists"[k, i, kLeI]], "Introduce"[d, eqI],
 			"Have"[subEq, Subtract[i, k] == d], "Rewrite"[eqI], "Exact"["additionSubtractionCancellation"[d, k]],
@@ -1636,13 +1636,13 @@ $system3Declarations = {
 	}],
 	TypeTheoryDefinition["fueledSystem4Step", Typed[
 		Function[{Typed[fs, "FueledSystem4"]},
-			InductiveRecursor["FueledSystem4"][Function[{Typed[q, "FueledSystem4"]}, Option["FueledSystem4"]],
+			InductiveRecursor["FueledSystem4"][Function[{Typed[q, "FueledSystem4"]}, OptionType["FueledSystem4"]],
 				Function[{Typed[c, "System4Configuration"], Typed[h, NonNegativeIntegers]},
-					InductiveRecursor[NonNegativeIntegers][Function[{Typed[q, NonNegativeIntegers]}, Option["FueledSystem4"]],
-						Typed["none", Option["FueledSystem4"]],
-						Function[{Typed[h1, NonNegativeIntegers], Typed[u, Option["FueledSystem4"]]},
+					InductiveRecursor[NonNegativeIntegers][Function[{Typed[q, NonNegativeIntegers]}, OptionType["FueledSystem4"]],
+						Typed["none", OptionType["FueledSystem4"]],
+						Function[{Typed[h1, NonNegativeIntegers], Typed[u, OptionType["FueledSystem4"]]},
 							"optionMap"[Function[{Typed[c2, "System4Configuration"]}, "fueledSystem4"[c2, h1]], "system4Step"[c]]], h]], fs]],
-		"FueledSystem4" -> Option["FueledSystem4"]
+		"FueledSystem4" -> OptionType["FueledSystem4"]
 	]],
 	TypeTheoryDefinition["system3Represents", Typed[
 		Function[{Typed[w, NonNegativeIntegers], Typed[rc, "Closing"], Typed[fs, "FueledSystem4"], Typed[c3, "LookaheadConfiguration"]},
@@ -1735,7 +1735,7 @@ $system3Declarations = {
 	machineTheorem["parAtToggleFirst",
 		ForAll[{Typed[w, NonNegativeIntegers], Typed[a, Booleans], Typed[x, {Booleans}], Typed[j, NonNegativeIntegers]},
 			Implies[Length[Prepend[a][x]] == "pow2"[w], Implies[j + 1 <= "pow2"[w],
-				"parAt"[Prepend["xorBool"["true", a]][x], j] == "xorBool"["parAt"[Prepend[a][x], j], Decide[j == 0]]]]],
+				"parAt"[Prepend["xorBool"["true", a]][x], j] == "xorBool"["parAt"[Prepend[a][x], j], DecideProposition[j == 0]]]]],
 		{
 			"Introduce"[w, a, x, j, hx, hj],
 			"Have"[subLen, Length[x] == Subtract["pow2"[w], 1]],
@@ -1753,7 +1753,7 @@ $system3Declarations = {
 			"Have"[hl, Length[Prepend[a][x]] == Length["unitBits"["pow2"[w]]]],
 			"Rewrite"[hx], "Exact"["equalitySymmetry"["lengthUnitBits"["pow2"[w], "pow2Pos"[w]]]],
 			"Rewrite"["parAtXor"[Prepend[a][x], "unitBits"["pow2"[w]], j, hl]],
-			"Have"[hUnit, "parAt"["unitBits"["pow2"[w]], j] == Decide[j == 0]],
+			"Have"[hUnit, "parAt"["unitBits"["pow2"[w]], j] == DecideProposition[j == 0]],
 			"Exact"["parAtRowBits"[w, 0, j, "pow2Pos"[w], hj]],
 			"Rewrite"[hUnit]
 		}
@@ -1795,9 +1795,9 @@ $system3Declarations = {
 			"Have"[hj1W, (j + 1) + 1 <= "pow2"[w]], "LinearArithmetic",
 			"Change"["parAt"[Prepend["xorBool"["true", "false"]]["scanFrom"["false", x]], j] == "memNat"[j, "decr4"[s]]],
 			"Rewrite"["parAtToggleFirst"[w, "false", "scanFrom"["false", x], j, hl, hjW]],
-			"Change"["xorBool"["parAt"["scanB"[Prepend["false"][x]], j], Decide[j == 0]] == "memNat"[j, "decr4"[s]]],
+			"Change"["xorBool"["parAt"["scanB"[Prepend["false"][x]], j], DecideProposition[j == 0]] == "memNat"[j, "decr4"[s]]],
 			"Rewrite"["parAtScanB"[Prepend["false"][x], j]],
-			"Change"["xorBool"["parAt"[Prepend["xorBool"["true", "true"]][x], j + 1], Decide[j == 0]] == "memNat"[j, "decr4"[s]]],
+			"Change"["xorBool"["parAt"[Prepend["xorBool"["true", "true"]][x], j + 1], DecideProposition[j == 0]] == "memNat"[j, "decr4"[s]]],
 			"Rewrite"["parAtToggleFirst"[w, "true", x, j + 1, hx, hj1W]],
 			"Have"[neq0, Not[j + 1 == 0]], "Introduce"[e], "Exact"["successorNotZero"[j, e]],
 			"Rewrite"["decideEqualFalse"[j + 1, 0, neq0]],
@@ -1814,7 +1814,7 @@ $system3Declarations = {
 			"Introduce"[j1, hj, hjW, hj1W, neq0, hjK],
 			"Have"[n1, Not[(j1 + 1) + 1 == 1]], "Introduce"[e], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"[f],
 			"Have"[n0, Not[j1 + 1 == 0]], "Introduce"[e], "Exact"["successorNotZero"[j1, e]],
-			"Change"["xorBool"["xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "false", "true", Decide[(j1 + 1) + 1 == 1]], "memNat"[(j1 + 1) + 1, s]], Decide[j1 + 1 == 0]] == "memNat"[(j1 + 1) + 1, s]],
+			"Change"["xorBool"["xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "false", "true", DecideProposition[(j1 + 1) + 1 == 1]], "memNat"[(j1 + 1) + 1, s]], DecideProposition[j1 + 1 == 0]] == "memNat"[(j1 + 1) + 1, s]],
 			"Rewrite"["decideEqualFalse"[(j1 + 1) + 1, 1, n1]],
 			"Rewrite"["decideEqualFalse"[j1 + 1, 0, n0]],
 			"Change"["xorBool"["memNat"[(j1 + 1) + 1, s], "false"] == "memNat"[(j1 + 1) + 1, s]],
@@ -2107,7 +2107,7 @@ $system3Declarations = {
 		{"Introduce"[S, x, y, eq], "Exact"["someInjective"[S, x, y, eq]]}
 	],
 	machineTheorem["noneNotSomeI",
-		ForAll[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[x, S]}, Implies[Typed["none", Option[S]] == "some"[x], False]],
+		ForAll[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[x, S]}, Implies[Typed["none", OptionType[S]] == "some"[x], False]],
 		{"Introduce"[S, x, eq], "Exact"["noneNotSome"[S, x, eq]]}
 	],
 	TypeTheoryDefinition["matchesStep", Typed[
@@ -2939,7 +2939,7 @@ $system3Declarations = {
 			"Exact"["caseStarC"[w, h, ls, rs, le, rc, c4p, hN, hls, hrs, hL, hR, hLeftLast, hFirst, hle, hs]],
 			(* focusOff: rs == {} => system4Step == none, contradiction! *)
 			"Introduce"[hs, hle, hfoc],
-			"Have"[hsNone, Typed["none", Option["System4Configuration"]] == "some"[c4p]],
+			"Have"[hsNone, Typed["none", OptionType["System4Configuration"]] == "some"[c4p]],
 			"Change"["system4Step"["system4Configuration"[Map["itemToElem", ls], Map["itemToElem", Typed[{}, {"TapeItem"}]], st]] == "some"[c4p]],
 			"Rewrite"["equalitySymmetry"[hfoc]], "Exact"[hs],
 			"Exact"["falseElimination"["noneNotSomeI"[hsNone]]]
@@ -2958,7 +2958,7 @@ $system3Declarations = {
 			"Introduce"[hStep, hOk, eqC4], "Exact"["falseElimination"["noneNotSomeI"[hStep]]],
 			"Introduce"[h1, hStep, hOk, eqC4],
 			"Have"[stepEx, Exists[{Typed[c4p, "System4Configuration"]}, And["system4Step"[c4] == "some"[c4p], fs2 == "fueledSystem4"[c4p, h1]]]],
-			"Have"[gen, ForAll[{Typed[o, Option["System4Configuration"]]},
+			"Have"[gen, ForAll[{Typed[o, OptionType["System4Configuration"]]},
 				Implies["optionMap"[Function[{Typed[c2, "System4Configuration"]}, "fueledSystem4"[c2, h1]], o] == "some"[fs2],
 					Exists[{Typed[c4p, "System4Configuration"]}, And[o == "some"[c4p], fs2 == "fueledSystem4"[c4p, h1]]]]]],
 			"Introduce"[o], "Cases"[o],
@@ -3067,12 +3067,12 @@ $system3Declarations = {
 			"Rewrite"[ih[i, hRestInc, hRestBd, hi]],
 			"Have"[dec, Decidable[i == e]], "Exact"["naturalNumberEqualityDecidable"[i, e]], "Cases"[dec],
 			"Introduce"[neq],
-			"Change"["xorBool"[Decide[i == e], "memNat"[i, rest]] ==
-				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[i, rest], "true", Decide[i == e]]],
+			"Change"["xorBool"[DecideProposition[i == e], "memNat"[i, rest]] ==
+				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[i, rest], "true", DecideProposition[i == e]]],
 			"Rewrite"["decideEqualFalse"[i, e, neq]], "Reflexivity",
 			"Introduce"[eq],
-			"Change"["xorBool"[Decide[i == e], "memNat"[i, rest]] ==
-				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[i, rest], "true", Decide[i == e]]],
+			"Change"["xorBool"[DecideProposition[i == e], "memNat"[i, rest]] ==
+				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[i, rest], "true", DecideProposition[i == e]]],
 			"Rewrite"["decideEqualTrue"[i, e, eq]],
 			"Have"[notIn, "memNat"[i, rest] == "false"],
 			"Rewrite"[eq], "Exact"["memNatStrictlyAboveFalse"[e, e, rest, "lessEqualReflexivity", hInc]],
@@ -3474,62 +3474,62 @@ $system3Declarations = {
 	]],
 	TypeTheoryDefinition["xorChunkLoop", Typed[
 		Function[{Typed[fuel, NonNegativeIntegers], Typed[n, NonNegativeIntegers], Typed[cells, {"Color"}]},
-			InductiveRecursor[NonNegativeIntegers][Function[{Typed[q, NonNegativeIntegers]}, {"Color"} -> Option[{Booleans}]],
+			InductiveRecursor[NonNegativeIntegers][Function[{Typed[q, NonNegativeIntegers]}, {"Color"} -> OptionType[{Booleans}]],
 				Function[{Typed[l, {"Color"}]},
-					InductiveRecursor[List][Function[{Typed[q, {"Color"}]}, Option[{Booleans}]],
+					InductiveRecursor[List][Function[{Typed[q, {"Color"}]}, OptionType[{Booleans}]],
 						"some"["zerosBits"[n]],
-						Function[{Typed[c, "Color"], Typed[r, {"Color"}], Typed[u, Option[{Booleans}]]}, Typed["none", Option[{Booleans}]]], l]],
-				Function[{Typed[k, NonNegativeIntegers], Typed[prev, {"Color"} -> Option[{Booleans}]]},
+						Function[{Typed[c, "Color"], Typed[r, {"Color"}], Typed[u, OptionType[{Booleans}]]}, Typed["none", OptionType[{Booleans}]]], l]],
+				Function[{Typed[k, NonNegativeIntegers], Typed[prev, {"Color"} -> OptionType[{Booleans}]]},
 					Function[{Typed[l, {"Color"}]},
-						InductiveRecursor[List][Function[{Typed[q, {"Color"}]}, Option[{Booleans}]],
+						InductiveRecursor[List][Function[{Typed[q, {"Color"}]}, OptionType[{Booleans}]],
 							"some"["zerosBits"[n]],
-							Function[{Typed[c, "Color"], Typed[r, {"Color"}], Typed[u, Option[{Booleans}]]},
-								InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Option[{Booleans}]],
-									Typed["none", Option[{Booleans}]],
+							Function[{Typed[c, "Color"], Typed[r, {"Color"}], Typed[u, OptionType[{Booleans}]]},
+								InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, OptionType[{Booleans}]],
+									Typed["none", OptionType[{Booleans}]],
 									"optionMap"[Function[{Typed[acc, {Booleans}]}, "xorBits"[Map["colorToBit", "takeColor"[n, Prepend[c][r]]], acc]],
 										prev["dropColor"[n, Prepend[c][r]]]],
-									Decide[n <= Length[Prepend[c][r]]]]], l]]], fuel][cells]],
-		NonNegativeIntegers -> NonNegativeIntegers -> {"Color"} -> Option[{Booleans}]
+									DecideProposition[n <= Length[Prepend[c][r]]]]], l]]], fuel][cells]],
+		NonNegativeIntegers -> NonNegativeIntegers -> {"Color"} -> OptionType[{Booleans}]
 	]],
 	TypeTheoryDefinition["decodeParityLoop", Typed[
 		Function[{Typed[x, {Booleans}], Typed[count, NonNegativeIntegers], Typed[idx, NonNegativeIntegers], Typed[isEven, Booleans], Typed[q, NonNegativeIntegers]},
-			InductiveRecursor[NonNegativeIntegers][Function[{Typed[u, NonNegativeIntegers]}, NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> Option[{NonNegativeIntegers}]],
+			InductiveRecursor[NonNegativeIntegers][Function[{Typed[u, NonNegativeIntegers]}, NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> OptionType[{NonNegativeIntegers}]],
 				Function[{Typed[i, NonNegativeIntegers], Typed[ev, Booleans], Typed[qv, NonNegativeIntegers]}, "some"[Typed[{}, {NonNegativeIntegers}]]],
-				Function[{Typed[k, NonNegativeIntegers], Typed[prev, NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> Option[{NonNegativeIntegers}]]},
+				Function[{Typed[k, NonNegativeIntegers], Typed[prev, NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> OptionType[{NonNegativeIntegers}]]},
 					Function[{Typed[i, NonNegativeIntegers], Typed[ev, Booleans], Typed[qv, NonNegativeIntegers]},
-						InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
+						InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
 							(* odd: reject if parAt[x, i] == true *)
-							InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
+							InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
 								prev[i + 1, "true", qv + 1],
-								Typed["none", Option[{NonNegativeIntegers}]],
+								Typed["none", OptionType[{NonNegativeIntegers}]],
 								"parAt"[x, i]],
 							(* even: i = 2*qv, if parAt[x, i] == true, prepend qv + 1 *)
-							InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
+							InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
 								prev[i + 1, "false", qv],
 								"optionMap"[Function[{Typed[rest, {NonNegativeIntegers}]}, Prepend[qv + 1][rest]], prev[i + 1, "false", qv]],
 								"parAt"[x, i]],
 							ev]]], count][idx, isEven, q]],
-		{Booleans} -> NonNegativeIntegers -> NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> Option[{NonNegativeIntegers}]
+		{Booleans} -> NonNegativeIntegers -> NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> OptionType[{NonNegativeIntegers}]
 	]],
 	TypeTheoryDefinition["decodeBlocks", Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[cells, {"Color"}]},
-			InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Option[{NonNegativeIntegers}]],
-				Typed["none", Option[{NonNegativeIntegers}]],
-				InductiveRecursor[List][Function[{Typed[q, {"Color"}]}, Option[{NonNegativeIntegers}]],
-					Typed["none", Option[{NonNegativeIntegers}]],
-					Function[{Typed[c, "Color"], Typed[r, {"Color"}], Typed[u, Option[{NonNegativeIntegers}]]},
-						InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Option[{NonNegativeIntegers}]],
-							Typed["none", Option[{NonNegativeIntegers}]],
+			InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, OptionType[{NonNegativeIntegers}]],
+				Typed["none", OptionType[{NonNegativeIntegers}]],
+				InductiveRecursor[List][Function[{Typed[q, {"Color"}]}, OptionType[{NonNegativeIntegers}]],
+					Typed["none", OptionType[{NonNegativeIntegers}]],
+					Function[{Typed[c, "Color"], Typed[r, {"Color"}], Typed[u, OptionType[{NonNegativeIntegers}]]},
+						InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, OptionType[{NonNegativeIntegers}]],
+							Typed["none", OptionType[{NonNegativeIntegers}]],
 							"optionBind"["xorChunkLoop"[Length[Prepend[c][r]], n, Prepend[c][r]],
 								Function[{Typed[x, {Booleans}]}, "decodeParityLoop"[x, b, 0, "true", 0]]],
 							"allNonZeroColorsBool"[Prepend[c][r]]]], cells],
-				Decide[1 <= n]]],
-		NonNegativeIntegers -> NonNegativeIntegers -> {"Color"} -> Option[{NonNegativeIntegers}]
+				DecideProposition[1 <= n]]],
+		NonNegativeIntegers -> NonNegativeIntegers -> {"Color"} -> OptionType[{NonNegativeIntegers}]
 	]],
 	TypeTheoryDefinition["decodeW23", Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[cfg, "LookaheadConfiguration"]},
 			"optionBind"["decodeBlocks"[n, b, Prepend[cfg[["head"]]]["takeWhileNonZeroColor"[cfg[["right"]]]]], "decodeBag"]],
-		NonNegativeIntegers -> NonNegativeIntegers -> "LookaheadConfiguration" -> Option[{Booleans}]
+		NonNegativeIntegers -> NonNegativeIntegers -> "LookaheadConfiguration" -> OptionType[{Booleans}]
 	]],
 	TypeTheoryDefinition["colorOccurs", Typed[
 		Function[{Typed[c, "Color"], Typed[xs, {"Color"}]},
@@ -3726,11 +3726,11 @@ $system3Declarations = {
 			"Rewrite"["equalitySymmetry"[hFullEq]], "Rewrite"["equalitySymmetry"[hLenOf]],
 			"Exact"["dropColorJoin"["ofBits"[p[["bits"]]], "flatMapOfBits"[rest]]],
 			"Rewrite"[hFullEq],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Option[{Booleans}]],
-				Typed["none", Option[{Booleans}]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, OptionType[{Booleans}]],
+				Typed["none", OptionType[{Booleans}]],
 				"optionMap"[Function[{Typed[acc, {Booleans}]}, "xorBits"[Map["colorToBit", "takeColor"[n, Prepend[c0][Join[cRest, "flatMapOfBits"[rest]]]]], acc]],
 					"xorChunkLoop"[f1, n, "dropColor"[n, Prepend[c0][Join[cRest, "flatMapOfBits"[rest]]]]]],
-				Decide[n <= Length[Prepend[c0][Join[cRest, "flatMapOfBits"[rest]]]]]] == "some"["xorBits"[p[["bits"]], "foldrXorBlocks"[n, rest]]]],
+				DecideProposition[n <= Length[Prepend[c0][Join[cRest, "flatMapOfBits"[rest]]]]]] == "some"["xorBits"[p[["bits"]], "foldrXorBlocks"[n, rest]]]],
 			"Rewrite"["decideLessEqualTrue"[n, Length[Prepend[c0][Join[cRest, "flatMapOfBits"[rest]]]], hLenFull]],
 			"Rewrite"[hTake], "Rewrite"[hDrop],
 			"Rewrite"["mapColorToBitOfBits"[p[["bits"]]]],
@@ -3757,17 +3757,17 @@ $system3Declarations = {
 			"Exact"[hEq[y, ya, yb]],
 			"Cases"[isEven],
 			(* isEven = false *)
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
-				"decodeParityLoop"[x, k, idx + 1, "true", q + 1], Typed["none", Option[{NonNegativeIntegers}]], "parAt"[x, idx]] ==
-				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
-				"decodeS4Loop"[K, k, idx + 1, "true", q + 1], Typed["none", Option[{NonNegativeIntegers}]], "parMem"[idx, K]]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
+				"decodeParityLoop"[x, k, idx + 1, "true", q + 1], Typed["none", OptionType[{NonNegativeIntegers}]], "parAt"[x, idx]] ==
+				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
+				"decodeS4Loop"[K, k, idx + 1, "true", q + 1], Typed["none", OptionType[{NonNegativeIntegers}]], "parMem"[idx, K]]],
 			"Rewrite"[hHere], "Rewrite"[ih[x, K, idx + 1, "true", q + 1, hRest]],
 			(* isEven = true *)
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
 				"decodeParityLoop"[x, k, idx + 1, "false", q],
 				"optionMap"[Function[{Typed[rest, {NonNegativeIntegers}]}, Prepend[q + 1][rest]], "decodeParityLoop"[x, k, idx + 1, "false", q]],
 				"parAt"[x, idx]] ==
-				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
+				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
 				"decodeS4Loop"[K, k, idx + 1, "false", q],
 				"optionMap"[Function[{Typed[rest, {NonNegativeIntegers}]}, Prepend[q + 1][rest]], "decodeS4Loop"[K, k, idx + 1, "false", q]],
 				"parMem"[idx, K]]],
@@ -3988,15 +3988,15 @@ $system3Declarations = {
 			"Rewrite"[eqS], "Rewrite"[eqK],
 			"Have"[hDecEq, "decodeBlocks"["pow2"[w], b, Prepend["toCell"[x0]][Join["ofBits"[xRest], "flatMapOfBits"[ps]]]] ==
 				"decodeS4"["system4Configuration"[Lp, Join["sets4"[Prepend[K0][Krest]], Prepend["star4"][R]], "state4B"], b]],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Option[{NonNegativeIntegers}]],
-				Typed["none", Option[{NonNegativeIntegers}]],
-				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Option[{NonNegativeIntegers}]],
-					Typed["none", Option[{NonNegativeIntegers}]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, OptionType[{NonNegativeIntegers}]],
+				Typed["none", OptionType[{NonNegativeIntegers}]],
+				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, OptionType[{NonNegativeIntegers}]],
+					Typed["none", OptionType[{NonNegativeIntegers}]],
 					"optionBind"["xorChunkLoop"[Length[Prepend["toCell"[x0]][Join["ofBits"[xRest], "flatMapOfBits"[ps]]]], "pow2"[w],
 						Prepend["toCell"[x0]][Join["ofBits"[xRest], "flatMapOfBits"[ps]]]],
 						Function[{Typed[x, {Booleans}]}, "decodeParityLoop"[x, b, 0, "true", 0]]],
 					"allNonZeroColorsBool"[Prepend["toCell"[x0]][Join["ofBits"[xRest], "flatMapOfBits"[ps]]]]],
-				Decide[1 <= "pow2"[w]]] ==
+				DecideProposition[1 <= "pow2"[w]]] ==
 				"decodeS4Loop"["leadSets4"[Join["sets4"[Prepend[K0][Krest]], Prepend["star4"][R]]], b, 0, "true", 0]],
 			"Rewrite"["decideLessEqualTrue"[1, "pow2"[w], hPosN]],
 			"Rewrite"[hAllNzFull],

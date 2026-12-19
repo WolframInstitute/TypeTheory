@@ -1,6 +1,6 @@
 (* ::Package:: *)
 
-(* Tests for Elaboration/WolframRules.wl: the rules of a symbol as a definition of type Expressions -> Option[Expressions]
+(* Tests for Elaboration/WolframRules.wl: the rules of a symbol as a definition of type Expressions -> OptionType[Expressions]
    in the prelude, translated from their patterns. *)
 
 PacletDirectoryLoad[Directory[]]
@@ -19,11 +19,11 @@ VerificationTest[
 			{
 				TypeTheoryType["DownValues[listed]", environment],
 				DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[Unevaluated[listed[a, b]]], environment], TypeTheoryTerm["some"[Unevaluated[{a, b}]], environment]],
-				DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[Unevaluated[listed[a]]], environment], TypeTheoryTerm[Typed["none", Option[Expressions]], environment]]
+				DefinitionallyEqualQ[TypeTheoryTerm["DownValues[listed]"[Unevaluated[listed[a]]], environment], TypeTheoryTerm[Typed["none", OptionType[Expressions]], environment]]
 			}
 		]
 	],
-	{TypeTheoryTerm[Expressions -> Option[Expressions], _], True, True},
+	{TypeTheoryTerm[Expressions -> OptionType[Expressions], _], True, True},
 	SameTest -> MatchQ,
 	TestID -> "The-rules-of-a-symbol-rewrite-an-expression-and-leave-one-no-rule-matches"
 ]
@@ -35,8 +35,8 @@ VerificationTest[
 		first[x_, ___] := other;
 		With[{environment = rulesEnvironment[TypeTheoryFormalize[first, "Meaning" -> "Rules"]]},
 			{
-				DefinitionallyEqualQ[TypeTheoryTerm["DownValues[first]"[Unevaluated[first[a, b]]], environment], TypeTheoryTerm[Typed["some"[a], Option[Expressions]], environment]],
-				DefinitionallyEqualQ[TypeTheoryTerm["DownValues[first]"[Unevaluated[first[a, b, a]]], environment], TypeTheoryTerm[Typed["some"[other], Option[Expressions]], environment]]
+				DefinitionallyEqualQ[TypeTheoryTerm["DownValues[first]"[Unevaluated[first[a, b]]], environment], TypeTheoryTerm[Typed["some"[a], OptionType[Expressions]], environment]],
+				DefinitionallyEqualQ[TypeTheoryTerm["DownValues[first]"[Unevaluated[first[a, b, a]]], environment], TypeTheoryTerm[Typed["some"[other], OptionType[Expressions]], environment]]
 			}
 		]
 	],
@@ -84,8 +84,8 @@ VerificationTest[
 			TypeTheoryFormalize[unitTag, "Meaning" -> "Rules"],
 			TypeTheoryFormalize[containerHead, "Meaning" -> "Rules"]
 		]]},
-			With[{none = TypeTheoryTerm[Typed["none", Option[Expressions]], environment]},
-				DefinitionallyEqualQ[TypeTheoryTerm["DownValues[pairItem]"[Unevaluated[pairItem[a, b]]], environment], TypeTheoryTerm[Typed["some"[a], Option[Expressions]], environment]] &&
+			With[{none = TypeTheoryTerm[Typed["none", OptionType[Expressions]], environment]},
+				DefinitionallyEqualQ[TypeTheoryTerm["DownValues[pairItem]"[Unevaluated[pairItem[a, b]]], environment], TypeTheoryTerm[Typed["some"[a], OptionType[Expressions]], environment]] &&
 					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[pairItem]"[Unevaluated[other[a, b]]], environment], none] &&
 					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[unitTag]"[Unevaluated[other[]]], environment], none] &&
 					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[containerHead]"[Unevaluated[containerHead[a]]], environment],
@@ -109,7 +109,7 @@ VerificationTest[
 			TypeTheoryFormalize[polygon, "Meaning" -> "Rules"],
 			TypeTheoryFormalize[mixed, "Meaning" -> "Rules"]
 		]]},
-			With[{none = TypeTheoryTerm[Typed["none", Option[Expressions]], environment]},
+			With[{none = TypeTheoryTerm[Typed["none", OptionType[Expressions]], environment]},
 				And[
 					DefinitionallyEqualQ[TypeTheoryTerm["SubValues[polygon]"[Unevaluated[polygon[{a, b}]["Vertices"]]], environment],
 						TypeTheoryTerm["some"[Unevaluated[{a, b}]], environment]],
@@ -159,7 +159,7 @@ VerificationTest[
 		read = rulesEnvironment[Join[tested, TypeTheoryFormalize[allowEmpty, "Meaning" -> "Rules"]]];
 		MatchQ[tested, {___, _TypeTheoryDefinition}] && tested === repeated && ! FreeQ[tested, ExpressionEvaluate] &&
 			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[numericEntries]"[Unevaluated[numericEntries[{}]]], read],
-				TypeTheoryTerm[Typed["none", Option[Expressions]], read]] &&
+				TypeTheoryTerm[Typed["none", OptionType[Expressions]], read]] &&
 			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[allowEmpty]"[Unevaluated[allowEmpty[]]], read],
 				TypeTheoryTerm["some"[Unevaluated[{}]], read]]
 	],
@@ -277,11 +277,11 @@ VerificationTest[
 					environment, {"Reflexivity"}
 				]["Goals"] === {} &&
 				TypeTheoryProof[
-					"UpValues[tagged]"[Unevaluated[other[tagged, 2]]] == Typed["none", Option[Expressions]],
+					"UpValues[tagged]"[Unevaluated[other[tagged, 2]]] == Typed["none", OptionType[Expressions]],
 					environment, {"Reflexivity"}
 				]["Goals"] === {} &&
 				TypeTheoryProof[
-					"DownValues[mixed]"[Unevaluated[combine[mixed, 2]]] == Typed["none", Option[Expressions]],
+					"DownValues[mixed]"[Unevaluated[combine[mixed, 2]]] == Typed["none", OptionType[Expressions]],
 					environment, {"Reflexivity"}
 				]["Goals"] === {} && hits === 0
 			]
@@ -310,7 +310,7 @@ VerificationTest[
 			! FreeQ[TypeTheoryFormalize[unrestricted, "Meaning" -> "Rules"], ExpressionEvaluate] &&
 			! FreeQ[TypeTheoryFormalize[guarded, "Meaning" -> "Rules"], ExpressionEvaluate] &&
 			Block[{$TypeTheoryEnvironment = rulesEnvironment[declarations]},
-				With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+				With[{miss = TypeTheoryTerm[Typed["none", OptionType[Expressions]]]},
 					And[
 						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[aboveZero]"[Unevaluated[aboveZero[1]]]], TypeTheoryTerm["some"[Unevaluated[1]]]],
 						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[aboveZero]"[Unevaluated[aboveZero[0]]]], miss],
@@ -343,7 +343,7 @@ VerificationTest[
 			FreeQ[declarations, ExpressionEvaluate] &&
 			! FreeQ[TypeTheoryFormalize[arbitrary, "Meaning" -> "Rules"], ExpressionEvaluate] &&
 			Block[{$TypeTheoryEnvironment = rulesEnvironment[declarations]},
-				With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+				With[{miss = TypeTheoryTerm[Typed["none", OptionType[Expressions]]]},
 					And[
 						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[positiveRun]"[Unevaluated[positiveRun[1, 2]]]], TypeTheoryTerm["some"[Unevaluated[mark[1, 2]]]]],
 						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[positiveRun]"[Unevaluated[positiveRun[1, 0]]]], miss],
@@ -386,7 +386,7 @@ VerificationTest[
 			! FreeQ[TypeTheoryFormalize[primeSequence, "Prelude", "Meaning" -> "Rules"], ExpressionEvaluate] &&
 			! FreeQ[TypeTheoryFormalize[untypedPrime, "Meaning" -> "Rules"], ExpressionEvaluate] &&
 			With[{read = SetTypeTheoryEnvironment[declarations]},
-				Head[read] === TypeTheoryEnvironment && With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+				Head[read] === TypeTheoryEnvironment && With[{miss = TypeTheoryTerm[Typed["none", OptionType[Expressions]]]},
 					And[
 						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[primeEntry]"[Unevaluated[primeEntry[-3]]]], TypeTheoryTerm["some"[Unevaluated[-3]]]],
 						DefinitionallyEqualQ[TypeTheoryTerm["DownValues[primeEntry]"[Unevaluated[primeEntry[4]]]], miss],
@@ -432,7 +432,7 @@ VerificationTest[
 		]},
 			MatchQ[declarations, {__TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
 			Head[SetTypeTheoryEnvironment[declarations]] === TypeTheoryEnvironment &&
-			With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+			With[{miss = TypeTheoryTerm[Typed["none", OptionType[Expressions]]]},
 				And[
 					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[threshold]"[Unevaluated[threshold[2]]]], TypeTheoryTerm["some"[Unevaluated[2]]]],
 					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[threshold]"[Unevaluated[threshold[1]]]], TypeTheoryTerm["some"[Unevaluated[other[1]]]]],
@@ -496,7 +496,7 @@ VerificationTest[
 			MatchQ[declarations, {__TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
 			! FreeQ[TypeTheoryFormalize[mixed, "Meaning" -> "Rules"], ExpressionEvaluate] && calls === 0 &&
 			Head[SetTypeTheoryEnvironment[declarations]] === TypeTheoryEnvironment &&
-			With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+			With[{miss = TypeTheoryTerm[Typed["none", OptionType[Expressions]]]},
 				And[
 					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[permitted]"[Unevaluated[permitted[1, 0]]]], TypeTheoryTerm["some"[Unevaluated[{1, 0}]]]],
 					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[permitted]"[Unevaluated[permitted[3, 2]]]], TypeTheoryTerm["some"[Unevaluated[{3, 2}]]]],
@@ -530,7 +530,7 @@ VerificationTest[
 		]},
 			MatchQ[declarations, {__TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
 			Head[SetTypeTheoryEnvironment[declarations]] === TypeTheoryEnvironment &&
-			With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]]},
+			With[{miss = TypeTheoryTerm[Typed["none", OptionType[Expressions]]]},
 				And[
 					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[inOrder]"[Unevaluated[inOrder[-2, -1]]]], TypeTheoryTerm["some"[Unevaluated[{-2, -1}]]]],
 					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[inOrder]"[Unevaluated[inOrder[-1, -2]]]], miss],
@@ -584,7 +584,7 @@ VerificationTest[
 			{outside, different, same, equal, ordered}]]},
 			MatchQ[declarations, {__TypeTheoryDefinition}] && FreeQ[declarations, ExpressionEvaluate] &&
 			Head[SetTypeTheoryEnvironment[declarations]] === TypeTheoryEnvironment &&
-			With[{miss = TypeTheoryTerm[Typed["none", Option[Expressions]]], hit = TypeTheoryTerm["some"[Unevaluated[True]]]},
+			With[{miss = TypeTheoryTerm[Typed["none", OptionType[Expressions]]], hit = TypeTheoryTerm["some"[Unevaluated[True]]]},
 				And[
 					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[outside]"[Unevaluated[outside[0, Integer[1]]]]], miss],
 					DefinitionallyEqualQ[TypeTheoryTerm["DownValues[outside]"[Unevaluated[outside[1, Integer[1]]]]], hit],
@@ -620,7 +620,7 @@ VerificationTest[
 			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[collectShapes]"[Unevaluated[collectShapes[{}]]]],
 				TypeTheoryTerm["some"[Unevaluated[{{}}]]]] &&
 			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[collectShapes]"[Unevaluated[collectShapes[shapeData[x, y]]]]],
-				TypeTheoryTerm[Typed["none", Option[Expressions]]]]
+				TypeTheoryTerm[Typed["none", OptionType[Expressions]]]]
 		]
 	],
 	True,
@@ -681,7 +681,7 @@ VerificationTest[
 					repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7], repeatedLetter[repeatedLetter[7], 7]
 				]]]]] &&
 			DefinitionallyEqualQ[TypeTheoryTerm["DownValues[manyCopies]"[Unevaluated[manyCopies["seven"]]]],
-				TypeTheoryTerm[Typed["none", Option[Expressions]]]] &&
+				TypeTheoryTerm[Typed["none", OptionType[Expressions]]]] &&
 			seen === 0
 		]
 	],

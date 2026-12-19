@@ -587,8 +587,8 @@ VerificationTest[
 	With[{spaces = TypeTheoryEnvironment[prelude, {TypeTheoryAxiom[ModularSpace, NonNegativeIntegers -> TypeUniverse[1]]}]},
 		{
 			First[shownBoxes[TypeTheoryTerm[ModularSpace[12], spaces]]],
-			MatchQ[TypeTheoryType[TypeTheoryTerm[PacletSymbol["WolframInstitute/TypeTheory", "Decide"][True], prelude]], TypeTheoryTerm[Booleans, _]],
-			TypeTheoryTerm[PacletSymbol["WolframInstitute/TypeTheory", "Decide"][True], prelude] === TypeTheoryTerm[Decide[True], prelude],
+			MatchQ[TypeTheoryType[TypeTheoryTerm[PacletSymbol["WolframInstitute/TypeTheory", "DecideProposition"][True], prelude]], TypeTheoryTerm[Booleans, _]],
+			TypeTheoryTerm[PacletSymbol["WolframInstitute/TypeTheory", "DecideProposition"][True], prelude] === TypeTheoryTerm[DecideProposition[True], prelude],
 			Hold @@ {TypeTheoryTerm[PacletSymbol["Nowhere/Nothing", "x"]]}
 		}
 	],
@@ -860,8 +860,8 @@ VerificationTest[
 		{
 			failed,
 			! FreeQ[successorTerm, HoldPattern[_Rule]] && FreeQ[successorTerm, Construct],
-			! FreeQ[decideTerm, HoldPattern[Decide[_, _Rule]]] && FreeQ[decideTerm, Construct],
-			FreeQ[WeakHeadNormalForm[TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, Decide[n == 0]]]], HoldPattern[Decide[_, _Rule]]],
+			! FreeQ[decideTerm, HoldPattern[DecideProposition[_, _Rule]]] && FreeQ[decideTerm, Construct],
+			FreeQ[WeakHeadNormalForm[TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, DecideProposition[n == 0]]]], HoldPattern[DecideProposition[_, _Rule]]],
 			Head[TypeTheoryProofTree[successorTerm]],
 			Head[TypeTheoryProofTree[excludedTerm]]
 		}

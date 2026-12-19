@@ -174,11 +174,9 @@ TypeTheoryExpression[term_TypeTheoryTerm] := Replace[termReading[term], HoldComp
 TypeTheoryExpression[term_TypeTheoryTerm, wrapper_] := Replace[termReading[term], HoldComplete[expression_] :> wrapper[expression]]
 
 (* the reading is of the term as it is written, which TypeTheoryType checks, and of a normal form as it is read back *)
-termReading[term_TypeTheoryTerm] := catchKernelFailure @ With[{environment = termEnvironment[term]},
-	Replace[wolframReading[heldExpression[term], Join[quotientReadings[environment], domainReadings[environment], libraryReadings[environment]]], {
-		None :> kernelFailure["NoExpression", "`1` has no reading as an expression of the Wolfram Language.", {term}]
-	}]
-]
+termReading[term_TypeTheoryTerm] := catchKernelFailure[Replace[wolframReading[heldExpression[term], Join[quotientReadings[termEnvironment[term]], domainReadings[termEnvironment[term]]]], {
+	None :> kernelFailure["NoExpression", "`1` has no reading as an expression of the Wolfram Language.", {term}]
+}]]
 
 SetAttributes[heldExpression, HoldAllComplete]
 heldExpression[TypeTheoryTerm[expression_, ___]] := HoldComplete[expression]
@@ -204,15 +202,15 @@ $wholeTermReadings = {
 $wolframReadings = {
 	HoldPattern[Typed[text_String, Strings]] :> RuleCondition[stringValue[ToCharacterCode[text]]],
 	(* the value of a type written by a string: the string itself, or what it parses to *)
-	HoldPattern[Typed[FromString[text_String], Strings]] :> RuleCondition[stringValue[ToCharacterCode[text]]],
-	HoldPattern[Typed[FromString[text_String], _]] :> RuleCondition[parsedString[ToExpression[text, InputForm, HoldComplete]]],
-	HoldPattern[FromString[text_String]] :> RuleCondition[stringValue[ToCharacterCode[text]]],
+	HoldPattern[Typed[FromStringLiteral[text_String], Strings]] :> RuleCondition[stringValue[ToCharacterCode[text]]],
+	HoldPattern[Typed[FromStringLiteral[text_String], _]] :> RuleCondition[parsedString[ToExpression[text, InputForm, HoldComplete]]],
+	HoldPattern[FromStringLiteral[text_String]] :> RuleCondition[stringValue[ToCharacterCode[text]]],
 	HoldPattern[(Typed | TypeHint)[expression_, _]] :> expression,
 	(* a function takes its explicit arguments: its implicit binders are left out, and the types of the others *)
 	HoldPattern[Function[{before___, _TypedImplicit, after___}, body_]] :> Function[{before, after}, body],
 	HoldPattern[Function[{}, body_]] :> body,
-	HoldPattern[Decide[proposition_]] :> proposition,
-	HoldPattern[Arguments[expression_]] :> Sequence @@ expression,
+	HoldPattern[DecideProposition[proposition_]] :> proposition,
+	HoldPattern[ExpressionArguments[expression_]] :> Sequence @@ expression,
 	HoldPattern[Naturals] :> NonNegativeIntegers,
 	HoldPattern["successor"[x_]] :> x + 1,
 	"zero" -> 0,
@@ -589,7 +587,7 @@ registeredSuccessorQ[environment_, successor_] := Replace[naturalNumberSettings[
 (* environment[name] and the parts of a declaration are in Terms/Properties.wl; what the kernel reads stays here *)
 TypeTheoryEnvironment /: Keys[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := ReleaseHold /@ environmentNames[environment]
 TypeTheoryEnvironment /: Length[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := environmentCount[environment]
-TypeTheoryEnvironment /: KeyExistsQ[environment : TypeTheoryEnvironment[_Symbol]?environmentQ, name_] := constantDeclaredQ[environment, evaluatedKey[environment, name]]
+TypeTheoryEnvironment /: KeyExistsQ[environment : TypeTheoryEnvironment[_Symbol]?environmentQ, name_] := constantDeclaredQ[environment, evaluatedKey[name]]
 
 (* the declarations, in order; constructors and recursors come with their inductive type *)
 TypeTheoryEnvironment /: Normal[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := catchKernelFailure @ With[

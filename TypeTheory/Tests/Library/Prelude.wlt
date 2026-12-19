@@ -191,12 +191,12 @@ VerificationTest[
    Both orders of the empty and nonempty lists occur when the lengths differ. *)
 VerificationTest[
 	{
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[{1, 2} == {1, 2}], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[{1, 2} == {1, 3}], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[{1} == {1, 1}], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[{1, 1} == {1}], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[Typed[{}, {Naturals}] == {}], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[{"true", "false"} == {"false", "false"}], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[{1, 2} == {1, 2}], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[{1, 2} == {1, 3}], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[{1} == {1, 1}], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[{1, 1} == {1}], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Typed[{}, {Naturals}] == {}], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[{"true", "false"} == {"false", "false"}], prelude]],
 		TypeTheoryProof[{{1, 2}, {3}, {}} == {{1, 2}, {3}, {}}, prelude, {"Decide"}]["Goals"],
 		TypeTheoryProof[! ({{1, 2}, {3}, {}} == {{1, 2}, {3}, {4}}), prelude, {"Decide"}]["Goals"],
 		First @ TypeTheoryProof[Typed[{}, {Naturals -> Naturals}] == {}, prelude, {"Decide"}]
@@ -211,11 +211,11 @@ VerificationTest[
 
 VerificationTest[
 	{
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[3 + 4 == 7], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[5 <= 2], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[Not[1 == 2] && (3 <= 1 || 1 <= 3)], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[2 < 3 && 4 != 5 && True && Not[False]], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm[Construct[Decide, 5 <= 2, "lessEqualDecidable"[5, 2]], prelude]]
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[3 + 4 == 7], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[5 <= 2], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Not[1 == 2] && (3 <= 1 || 1 <= 3)], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[2 < 3 && 4 != 5 && True && Not[False]], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[Construct[DecideProposition, 5 <= 2, "lessEqualDecidable"[5, 2]], prelude]]
 	},
 	{TypeTheoryTerm["true", prelude], TypeTheoryTerm["false", prelude], TypeTheoryTerm["true", prelude], TypeTheoryTerm["true", prelude], TypeTheoryTerm["false", prelude]},
 	TestID -> "Decisions-are-found-among-the-instances-and-compute-to-Booleans"
@@ -231,9 +231,9 @@ VerificationTest[
    by a decision *)
 VerificationTest[
 	{
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[Implies[1 <= 2, 2 <= 3]], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[Implies[1 <= 2, 3 <= 2]], prelude]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[Implies[3 <= 2, 0 == 1]], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Implies[1 <= 2, 2 <= 3]], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Implies[1 <= 2, 3 <= 2]], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Implies[3 <= 2, 0 == 1]], prelude]],
 		MatchQ[TypeTheoryCheck[TypeTheoryTerm["decideSoundness"["equalityReflexivity"[True]], prelude], TypeTheoryTerm[Implies[3 <= 2, 0 == 1], prelude]], _Success]
 	},
 	{TypeTheoryTerm["true", prelude], TypeTheoryTerm["false", prelude], TypeTheoryTerm["true", prelude], True},
@@ -268,7 +268,7 @@ VerificationTest[
 	{
 		TypeTheoryTerm[Booleans, prelude],
 		TypeTheoryTerm[DisjointUnionType[NonNegativeIntegers, Booleans], prelude],
-		TypeTheoryTerm[Option[NonNegativeIntegers], prelude],
+		TypeTheoryTerm[OptionType[NonNegativeIntegers], prelude],
 		TypeTheoryTerm[{NonNegativeIntegers}, prelude]
 	},
 	TestID -> "Pairs-sums-optional-values-and-lists-have-their-types"

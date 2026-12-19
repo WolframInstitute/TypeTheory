@@ -101,8 +101,8 @@ VerificationTest[
 (* equations of integers are decidable, by the Boolean comparison of the pairs *)
 VerificationTest[
 	{
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[Typed[2 - 5, Integers] == -3], integers]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[Typed[2 - 5, Integers] == 3], integers]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Typed[2 - 5, Integers] == -3], integers]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Typed[2 - 5, Integers] == 3], integers]],
 		TypeTheoryProof[Typed[7 * (-3) + 21, Integers] == 0, integers, {TypeTheoryTactic["Decide"]}]["Goals"],
 		MatchQ[integers["integerEqualityDecidable"], TypeTheoryDefinition[__]]
 	},
@@ -185,7 +185,7 @@ VerificationTest[
 	{
 		TypeTheoryType[TypeTheoryTerm[Function[{Typed[x, Integers]}, x^2 + 3 x^3], integers]],
 		TypeTheoryType[TypeTheoryTerm[2^3, integers]],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[Typed[(-2)^3, Integers] == -8], integers]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Typed[(-2)^3, Integers] == -8], integers]],
 		MatchQ[TypeTheoryTerm[Function[{Typed[x, Integers]}, x^2 + 3 x^3], integers], TypeTheoryTerm[Function[{Typed[y_, Integers]}, y_^2 + 3 y_^3], _]]
 	},
 	{
@@ -319,7 +319,7 @@ VerificationTest[
 			Map[Function[{Typed[k, Naturals]}, -2 + k^2], {0, 1, 2, 3, 4}] == {-2, -1, 2, 7, 14},
 			integers, {"Decide"}
 		]["Goals"],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[{-2, -2 + 4} == {-2, 3}], integers]]
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[{-2, -2 + 4} == {-2, 3}], integers]]
 	},
 	{{}, TypeTheoryTerm["false", integers]},
 	TestID -> "List-equality-uses-the-decisions-for-integers-even-for-different-representatives"

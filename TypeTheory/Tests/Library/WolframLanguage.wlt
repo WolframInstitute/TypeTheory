@@ -23,7 +23,7 @@ VerificationTest[
 	{
 		equalQ[MatchPart[Construct[7, 1, 2], 2, MatchValue], MatchValue[Typed[2, Expressions]]],
 		equalQ[MatchPart[Construct[7, 1], 0, MatchValue], MatchValue[Typed[7, Expressions]]],
-		equalQ[MatchPart[Construct[7, 1], 5, MatchValue], Typed[{}, Match[Expressions]]]
+		equalQ[MatchPart[Construct[7, 1], 5, MatchValue], Typed[{}, MatchResults[Expressions]]]
 	},
 	{True, True, True},
 	TestID -> "The-parts-of-an-expression-are-matches"
@@ -33,28 +33,28 @@ VerificationTest[
 VerificationTest[
 	{
 		equalQ[MatchFirst[MatchSum[MatchValue[1], MatchValue[2]]], "some"[1]],
-		equalQ[MatchFirst[MatchSum[Typed[{}, Match[NonNegativeIntegers]], MatchValue[3]]], "some"[3]],
-		equalQ[MatchFirst[Typed[{}, Match[NonNegativeIntegers]]], Typed["none", Option[NonNegativeIntegers]]],
+		equalQ[MatchFirst[MatchSum[Typed[{}, MatchResults[NonNegativeIntegers]], MatchValue[3]]], "some"[3]],
+		equalQ[MatchFirst[Typed[{}, MatchResults[NonNegativeIntegers]]], Typed["none", OptionType[NonNegativeIntegers]]],
 		equalQ[MatchBind[{1, 2}, Function[{Typed[x, NonNegativeIntegers]}, {x, x}]], {1, 1, 2, 2}],
-		equalQ[Condition[MatchValue[1], "false"], Typed[{}, Match[NonNegativeIntegers]]],
+		equalQ[Condition[MatchValue[1], "false"], Typed[{}, MatchResults[NonNegativeIntegers]]],
 		equalQ[Condition[MatchValue[1], "true"], MatchValue[1]]
 	},
 	{True, True, True, True, True, True},
 	TestID -> "The-match-monad-tries-alternatives-in-order"
 ]
 
-(* the arguments of an expression are a sequence, {Arguments[e]} their list, and Construct[Head[e], Arguments[e]] the
+(* the arguments of an expression are a sequence, {ExpressionArguments[e]} their list, and Construct[Head[e], ExpressionArguments[e]] the
    expression; a query that names a constant only the Wolfram Language environment has is in it; a value is one result,
    a sequence of values is one result written MatchValue[Sequence[...]], and several results are a sum *)
 VerificationTest[
 	{
-		equalQ[Arguments[Construct[7, 1, 2]], Typed[Unevaluated[1, 2], Expressions...]],
-		equalQ[{Arguments[Construct[7, 1, 2]]}, Typed[{1, 2}, {Expressions}]],
-		equalQ[Construct[Head[f[1, g[2]]], Arguments[f[1, g[2]]]], Typed[f[1, g[2]], Expressions]],
-		equalQ[Typed[{0, Arguments[f[1, 2]], 3}, {Expressions}], Typed[{0, 1, 2, 3}, {Expressions}]],
-		TypeTheoryType[Arguments] === TypeTheoryTerm[Expressions -> Expressions..., wolfram],
+		equalQ[ExpressionArguments[Construct[7, 1, 2]], Typed[Unevaluated[1, 2], Expressions...]],
+		equalQ[{ExpressionArguments[Construct[7, 1, 2]]}, Typed[{1, 2}, {Expressions}]],
+		equalQ[Construct[Head[f[1, g[2]]], ExpressionArguments[f[1, g[2]]]], Typed[f[1, g[2]], Expressions]],
+		equalQ[Typed[{0, ExpressionArguments[f[1, 2]], 3}, {Expressions}], Typed[{0, 1, 2, 3}, {Expressions}]],
+		TypeTheoryType[ExpressionArguments] === TypeTheoryTerm[Expressions -> Expressions..., wolfram],
 		TypeTheoryType[Head] === TypeTheoryTerm[Expressions -> Expressions, wolfram],
-		TypeTheoryType[MatchValue[Sequence[1, "true"]], wolfram] === TypeTheoryTerm[Match[Sequence[NonNegativeIntegers, Booleans]], wolfram],
+		TypeTheoryType[MatchValue[Sequence[1, "true"]], wolfram] === TypeTheoryTerm[MatchResults[Sequence[NonNegativeIntegers, Booleans]], wolfram],
 		equalQ[MatchFirst[MatchValue[Sequence[1, "true"]]], "some"[Sequence[1, "true"]]],
 		equalQ[MatchSum[MatchValue[1], MatchValue[2]], {1, 2}]
 	},
@@ -212,7 +212,7 @@ VerificationTest[
 	TestID -> "Missing-is-a-value-that-is-not-there-and-an-expression-where-one-is-expected"
 ]
 
-(* a string on its own names a constant, and one that names none is refused, as a misspelled name; FromString[s] is the
+(* a string on its own names a constant, and one that names none is refused, as a misspelled name; FromStringLiteral[s] is the
    value of the type expected whose string is s, by the instance of "IsString" of that type, and the string where
    nothing decides, inside a function too, its literal the string even where it names a constant, as "true"; TypeHint[e, type] is e ascribed the type, or e alone where the type is the compiler's *)
 VerificationTest[
@@ -220,17 +220,17 @@ VerificationTest[
 		increment[x_] := TypeHint[x + 1, "MachineInteger"];
 		{
 			First[TypeTheoryType["sucessor"]],
-			DefinitionallyEqualQ[TypeTheoryType[FromString["Hi"]], TypeTheoryTerm[Strings]],
-			DefinitionallyEqualQ[TypeTheoryTerm[Typed[FromString["Hi"], Expressions]], TypeTheoryTerm[Typed["Hi", Expressions]]],
-			DefinitionallyEqualQ[TypeTheoryTerm[Typed[FromString["Hi"], Atoms]], TypeTheoryTerm["stringAtom"[Typed["Hi", Strings]]]],
-			First[TypeTheoryType[Typed[FromString["12"], NonNegativeIntegers]]],
+			DefinitionallyEqualQ[TypeTheoryType[FromStringLiteral["Hi"]], TypeTheoryTerm[Strings]],
+			DefinitionallyEqualQ[TypeTheoryTerm[Typed[FromStringLiteral["Hi"], Expressions]], TypeTheoryTerm[Typed["Hi", Expressions]]],
+			DefinitionallyEqualQ[TypeTheoryTerm[Typed[FromStringLiteral["Hi"], Atoms]], TypeTheoryTerm["stringAtom"[Typed["Hi", Strings]]]],
+			First[TypeTheoryType[Typed[FromStringLiteral["12"], NonNegativeIntegers]]],
 			DefinitionallyEqualQ[TypeTheoryType[TypeHint[3, NonNegativeIntegers | Strings]], TypeTheoryTerm[NonNegativeIntegers | Strings]],
 			DefinitionallyEqualQ[TypeTheoryType[Typed[x, NonNegativeIntegers] |-> TypeHint[x + 1, "MachineInteger"]], TypeTheoryTerm[NonNegativeIntegers -> NonNegativeIntegers]],
 			First[TypeTheoryType[TypeHint[3, Strings]]],
 			MatchQ[TypeTheoryFormalize[increment], {HoldPattern[TypeTheoryDefinition[_, Function[{x_}, x_ + 1]]]}],
-			DefinitionallyEqualQ[TypeTheoryTerm[FromString["true"]], TypeTheoryTerm["string"[{116, 114, 117, 101}]]],
-			DefinitionallyEqualQ[TypeTheoryType[Typed[n, NonNegativeIntegers] |-> If[n == 0, FromString["none"], FromString["some"]]], TypeTheoryTerm[NonNegativeIntegers -> Strings]],
-			DefinitionallyEqualQ[TypeTheoryType[Typed[Typed[n, NonNegativeIntegers] |-> FromString["a"], NonNegativeIntegers -> Expressions]], TypeTheoryTerm[NonNegativeIntegers -> Expressions]]
+			DefinitionallyEqualQ[TypeTheoryTerm[FromStringLiteral["true"]], TypeTheoryTerm["string"[{116, 114, 117, 101}]]],
+			DefinitionallyEqualQ[TypeTheoryType[Typed[n, NonNegativeIntegers] |-> If[n == 0, FromStringLiteral["none"], FromStringLiteral["some"]]], TypeTheoryTerm[NonNegativeIntegers -> Strings]],
+			DefinitionallyEqualQ[TypeTheoryType[Typed[Typed[n, NonNegativeIntegers] |-> FromStringLiteral["a"], NonNegativeIntegers -> Expressions]], TypeTheoryTerm[NonNegativeIntegers -> Expressions]]
 		}
 	],
 	{"ElaborationFailed", True, True, True, "NoInstance", True, True, "TypeMismatch", True, True, True, True},
@@ -241,7 +241,7 @@ VerificationTest[
    is the expression 1 + 2; HoldForm is a head as any other, so HoldForm[1, 2, 3] has three arguments *)
 VerificationTest[
 	{
-		DefinitionallyEqualQ[TypeTheoryTerm[{Arguments[HoldForm[1, 2, 3]]}], TypeTheoryTerm[Typed[{1, 2, 3}, {Expressions}]]],
+		DefinitionallyEqualQ[TypeTheoryTerm[{ExpressionArguments[HoldForm[1, 2, 3]]}], TypeTheoryTerm[Typed[{1, 2, 3}, {Expressions}]]],
 		DefinitionallyEqualQ[TypeTheoryTerm[Head[HoldForm[1, 2, 3]]], TypeTheoryTerm[Typed[HoldForm, Expressions]]],
 		DefinitionallyEqualQ[TypeTheoryTerm[Typed[Unevaluated[1 + 2], Expressions]], TypeTheoryTerm[Construct[Head[a + b], 1, 2]]],
 		DefinitionallyEqualQ[TypeTheoryTerm[Typed[1 + 2, Expressions]], TypeTheoryTerm[Typed[3, Expressions]]],
@@ -345,7 +345,7 @@ VerificationTest[
 VerificationTest[
 	With[{environment = TypeTheoryEnvironment[wolfram, {
 		TypeTheoryDefinition["checkBranch", Function[{Typed[n, Naturals], Typed[m, Naturals]},
-			Decide[If[n == 0, m == 2, m == 3]]
+			DecideProposition[If[n == 0, m == 2, m == 3]]
 		]]
 	}]},
 		{
@@ -354,10 +354,10 @@ VerificationTest[
 			WeakHeadNormalForm[TypeTheoryTerm["checkBranch"[1, 3], environment]],
 			WeakHeadNormalForm[TypeTheoryTerm["checkBranch"[1, 2], environment]],
 			MatchQ[TypeTheoryType[TypeTheoryTerm[
-				Function[{Typed[n, Naturals]}, Decide[If[n == 0, Nonempty[Naturals], n == 1]]], environment
+				Function[{Typed[n, Naturals]}, DecideProposition[If[n == 0, Nonempty[Naturals], n == 1]]], environment
 			]], Failure["NoInstance", _Association]],
 			MatchQ[TypeTheoryType[TypeTheoryTerm[
-				Function[{Typed[n, Naturals]}, Decide[If[n == 0, n == 1, Nonempty[Naturals]]]], environment
+				Function[{Typed[n, Naturals]}, DecideProposition[If[n == 0, n == 1, Nonempty[Naturals]]]], environment
 			]], Failure["NoInstance", _Association]]
 		} === {
 			TypeTheoryTerm["true", environment], TypeTheoryTerm["false", environment],

@@ -326,7 +326,7 @@ expressionObserver::usage = "expressionObserver[environment, type, right] gives 
 expressionObserver[_, type : constantReference[HoldComplete[Expressions], {}], right_] :=
 	Construct[lambdaAbstraction, HoldComplete["candidate"], type,
 		makeApplication[coreConstant[HoldComplete[SameQ]], {boundVariable[0], right}], "Explicit"]
-expressionObserver[environment_, type : application[constantReference[HoldComplete[Option], {0}], expressions : constantReference[HoldComplete[Expressions], {}]], right_] :=
+expressionObserver[environment_, type : application[constantReference[HoldComplete[OptionType], {0}], expressions : constantReference[HoldComplete[Expressions], {}]], right_] :=
 	Replace[applicationSpine[weakHeadNormalForm[environment, <||>, right]], {
 		{constantReference[HoldComplete["none"], {0}], {_}} :>
 			rewriteObserver[type, expressions, coreConstant[HoldComplete["true"]], coreConstant[HoldComplete["false"]]],
@@ -340,7 +340,7 @@ expressionObserver[_, _, _] := None
 rewriteObserver::usage = "rewriteObserver[type, expressions, absent, present] tests the result of a one-step rewrite by cases, the present case binding its expression."
 
 rewriteObserver[type_, expressions_, absent_, present_] := Construct[lambdaAbstraction, HoldComplete["candidate"], type,
-	makeApplication[coreConstant[recursorName[HoldComplete[Option]], {1, 0}], {
+	makeApplication[coreConstant[recursorName[HoldComplete[OptionType]], {1, 0}], {
 		expressions,
 		Construct[lambdaAbstraction, HoldComplete["result"], type, coreBooleans[], "Explicit"],
 		absent, Construct[lambdaAbstraction, HoldComplete["expression"], expressions, present, "Explicit"],

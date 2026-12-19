@@ -494,8 +494,8 @@ symbolComparisonProof[environment_] := First[elaborateClosedTerm[environment, Ho
 						Typed[e, "false" == "true"] |-> "falseElimination"["falseNotTrue"[e]],
 						Function[{Typed[y, Naturals], Typed[ys, {Naturals}],
 							Typed[ignored, Implies["naturalListSameQ"[Prepend[x][xs], ys] == "true", Prepend[x][xs] == ys]],
-							Typed[e, "and"[Decide[x == y], "naturalListSameQ"[xs, ys]] == "true"]},
-							With[{both = bothTests[Decide[x == y], "naturalListSameQ"[xs, ys], e]},
+							Typed[e, "and"[DecideProposition[x == y], "naturalListSameQ"[xs, ys]] == "true"]},
+							With[{both = bothTests[DecideProposition[x == y], "naturalListSameQ"[xs, ys], e]},
 								"equalityTransitivity"[
 									"equalityCongruence"[Typed[z, Naturals] |-> Prepend[z][xs], "decideSoundness"["andEliminationLeft"[both]]],
 									"equalityCongruence"[Typed[zs, {Naturals}] |-> Prepend[y][zs], previous[ys, "andEliminationRight"[both]]]

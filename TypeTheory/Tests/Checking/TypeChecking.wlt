@@ -266,7 +266,7 @@ VerificationTest[
 						Function[{Typed[n, Naturals]}, Naturals],
 						0,
 						Function[{Typed[n, Naturals], Typed[remainder, Naturals]},
-							InductiveRecursor[Booleans][Function[{Typed[reached, Booleans]}, Naturals], remainder + 1, 0, Decide[remainder + 1 == divisor]]
+							InductiveRecursor[Booleans][Function[{Typed[reached, Booleans]}, Naturals], remainder + 1, 0, DecideProposition[remainder + 1 == divisor]]
 						],
 						dividend
 					]

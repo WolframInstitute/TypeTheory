@@ -7,7 +7,7 @@ docs/notes/Wolfram23Universality.md; this file holds rungs 6, 2 and 1, Wolfram23
 Wolfram23System4.wl holds rung 4, Wolfram23System3.wl holds rung 5, and Wolfram23Universality.wl holds
 rung 7 (Conjecture 0, the computable configuration decoder, and the universality theorem).
 
-	"steps"[step, n, s]                n steps of a step function step : S -> Option[S], the last step taken at the end
+	"steps"[step, n, s]                n steps of a step function step : S -> OptionType[S], the last step taken at the end
 	"optionBind", "optionMap",         the option's monad, and the first of two options where it has a value
 	"orElse"
 	"forwardSimulation"[f, g, R]       g follows f along R: from R[s, t] a step of f is at least one step of g, keeping R
@@ -207,13 +207,13 @@ $cookDeclarations = With[{bits = {Booleans}, appendantList = {{Booleans}}}, {
 	(* a step of a 2-tag system: the first symbol's production appended, the first two symbols deleted *)
 	TypeTheoryDefinition["tagStep", Typed[
 		Function[{TypedImplicit[S, TypeUniverse[1]], Typed[productions, S -> {S}], Typed[w, {S}]},
-			InductiveRecursor[List][Function[{Typed[q, {S}]}, Option[{S}]], Typed["none", Option[{S}]],
-				Function[{Typed[a, S], Typed[rest, {S}], Typed[previous, Option[{S}]]},
-					InductiveRecursor[List][Function[{Typed[q, {S}]}, Option[{S}]], Typed["none", Option[{S}]],
-						Function[{Typed[b, S], Typed[rest2, {S}], Typed[previous2, Option[{S}]]}, "some"[Join[rest2, productions[a]]]],
+			InductiveRecursor[List][Function[{Typed[q, {S}]}, OptionType[{S}]], Typed["none", OptionType[{S}]],
+				Function[{Typed[a, S], Typed[rest, {S}], Typed[previous, OptionType[{S}]]},
+					InductiveRecursor[List][Function[{Typed[q, {S}]}, OptionType[{S}]], Typed["none", OptionType[{S}]],
+						Function[{Typed[b, S], Typed[rest2, {S}], Typed[previous2, OptionType[{S}]]}, "some"[Join[rest2, productions[a]]]],
 						rest]],
 				w]],
-		ForAll[{TypedImplicit[S, TypeUniverse[1]]}, (S -> {S}) -> {S} -> Option[{S}]]
+		ForAll[{TypedImplicit[S, TypeUniverse[1]]}, (S -> {S}) -> {S} -> OptionType[{S}]]
 	]],
 	(* Cook's cyclic tag system: the k symbols' productions encoded, then k empty appendants *)
 	TypeTheoryDefinition["cookAppendants", Typed[
@@ -317,16 +317,16 @@ $cookDeclarations = With[{bits = {Booleans}, appendantList = {{Booleans}}}, {
 		ForAll[{Typed[S, TypeUniverse[1]], Typed[x, S], Typed[y, S]}, Implies["some"[x] == "some"[y], x == y]],
 		{
 			"Introduce"[S, x, y, same],
-			"equalityCongruence"[Function[{Typed[o, Option[S]]}, InductiveRecursor[Option][Function[{Typed[q, Option[S]]}, S], x, Function[{Typed[z, S]}, z], o]], same]
+			"equalityCongruence"[Function[{Typed[o, OptionType[S]]}, InductiveRecursor[OptionType][Function[{Typed[q, OptionType[S]]}, S], x, Function[{Typed[z, S]}, z], o]], same]
 		}
 	],
 	machineTheorem["noneNotSome",
-		ForAll[{Typed[S, TypeUniverse[1]], Typed[x, S]}, Implies[Typed["none", Option[S]] == "some"[x], False]],
+		ForAll[{Typed[S, TypeUniverse[1]], Typed[x, S]}, Implies[Typed["none", OptionType[S]] == "some"[x], False]],
 		{
 			"Introduce"[S, x, same],
-			Construct["equalitySubstitution", Option[S],
-				Function[{Typed[o, Option[S]]}, InductiveRecursor[Option][Function[{Typed[q, Option[S]]}, TypeUniverse[0]], True, Function[{Typed[z, S]}, False], o]],
-				Typed["none", Option[S]], "some"[x], same, "trueIntroduction"]
+			Construct["equalitySubstitution", OptionType[S],
+				Function[{Typed[o, OptionType[S]]}, InductiveRecursor[OptionType][Function[{Typed[q, OptionType[S]]}, TypeUniverse[0]], True, Function[{Typed[z, S]}, False], o]],
+				Typed["none", OptionType[S]], "some"[x], same, "trueIntroduction"]
 		}
 	],
 	(* every symbol of a word is below k *)
@@ -1081,14 +1081,14 @@ $minskyDeclarations = {
 	]],
 	(* in state q reading the head, the machine writes, moves and changes state; state 0 halts *)
 	TypeTheoryDefinition["binaryStep", Typed[
-		Function[{Typed[tm, (NonNegativeIntegers -> Booleans -> "MachineTransition")], Typed[c, "BinaryConfiguration"]}, InductiveRecursor["BinaryConfiguration"][Function[{Typed[x, "BinaryConfiguration"]}, Option["BinaryConfiguration"]],
+		Function[{Typed[tm, (NonNegativeIntegers -> Booleans -> "MachineTransition")], Typed[c, "BinaryConfiguration"]}, InductiveRecursor["BinaryConfiguration"][Function[{Typed[x, "BinaryConfiguration"]}, OptionType["BinaryConfiguration"]],
 			Function[{Typed[q, NonNegativeIntegers], Typed[left, {Booleans}], Typed[head, Booleans], Typed[right, {Booleans}]},
-				InductiveRecursor[NonNegativeIntegers][Function[{Typed[x, NonNegativeIntegers]}, Option["BinaryConfiguration"]], Typed["none", Option["BinaryConfiguration"]],
-					Function[{Typed[j, NonNegativeIntegers], Typed[previous, Option["BinaryConfiguration"]]},
+				InductiveRecursor[NonNegativeIntegers][Function[{Typed[x, NonNegativeIntegers]}, OptionType["BinaryConfiguration"]], Typed["none", OptionType["BinaryConfiguration"]],
+					Function[{Typed[j, NonNegativeIntegers], Typed[previous, OptionType["BinaryConfiguration"]]},
 						"some"[Function[{Typed[t, "MachineTransition"]}, "byDirection"[t[["direction"]], "binaryConfiguration"[t[["next"]], "tapeRest"[left], "tapeFirst"[left], Prepend[t[["write"]]][right]], "binaryConfiguration"[t[["next"]], Prepend[t[["write"]]][left], "tapeFirst"[right], "tapeRest"[right]]]][tm[q][head]]]],
 					q]],
 			c]],
-		(NonNegativeIntegers -> Booleans -> "MachineTransition") -> "BinaryConfiguration" -> Option["BinaryConfiguration"]
+		(NonNegativeIntegers -> Booleans -> "MachineTransition") -> "BinaryConfiguration" -> OptionType["BinaryConfiguration"]
 	]],
 	TypeTheoryDefinition["binaryWord", Typed[
 		Function[{Typed[c, "BinaryConfiguration"]}, InductiveRecursor["BinaryConfiguration"][Function[{Typed[x, "BinaryConfiguration"]}, {"MinskySymbol"}],
@@ -1111,7 +1111,7 @@ $minskyDeclarations = {
 	],
 	(* a run of a steps, then a run of b steps, is a run of a + b steps *)
 	machineTheorem["stepsThen",
-		ForAll[{Typed[S, TypeUniverse[1]], Typed[step, S -> Option[S]], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[x, S], Typed[y, S], Typed[z, S]},
+		ForAll[{Typed[S, TypeUniverse[1]], Typed[step, S -> OptionType[S]], Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[x, S], Typed[y, S], Typed[z, S]},
 			Implies["steps"[step, a, x] == "some"[y], Implies["steps"[step, b, y] == "some"[z], "steps"[step, a + b, x] == "some"[z]]]],
 		{
 			"Introduce"[S, step, a, b, x, y, z, first, second],
@@ -1205,7 +1205,7 @@ $glueDeclarations = {
 	TypeTheoryDefinition["carryDigit", Typed[
 		Function[{Typed[d, NonNegativeIntegers], Typed[x, "QuotientRemainder"]}, InductiveRecursor["QuotientRemainder"][Function[{Typed[t, "QuotientRemainder"]}, "QuotientRemainder"],
 			Function[{Typed[q, NonNegativeIntegers], Typed[r, NonNegativeIntegers]},
-				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, "QuotientRemainder"], "quotientRemainder"[q, r + 1], "quotientRemainder"[q + 1, 0], Decide[r + 1 == d]]],
+				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, "QuotientRemainder"], "quotientRemainder"[q, r + 1], "quotientRemainder"[q + 1, 0], DecideProposition[r + 1 == d]]],
 			x]],
 		NonNegativeIntegers -> "QuotientRemainder" -> "QuotientRemainder"
 	]],
@@ -1355,7 +1355,7 @@ $glueDeclarations = {
 				"carryDigit"[84, "quotientRemainder"[q, r]][["remainder"]] + 1 <= 84]]]],
 		{
 			"Introduce"[q, r, m, sum, below],
-			"Change"[And[84 * InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, "QuotientRemainder"], "quotientRemainder"[q, r + 1], "quotientRemainder"[q + 1, 0], Decide[r + 1 == 84]][["quotient"]] + InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, "QuotientRemainder"], "quotientRemainder"[q, r + 1], "quotientRemainder"[q + 1, 0], Decide[r + 1 == 84]][["remainder"]] == m + 1, InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, "QuotientRemainder"], "quotientRemainder"[q, r + 1], "quotientRemainder"[q + 1, 0], Decide[r + 1 == 84]][["remainder"]] + 1 <= 84]],
+			"Change"[And[84 * InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, "QuotientRemainder"], "quotientRemainder"[q, r + 1], "quotientRemainder"[q + 1, 0], DecideProposition[r + 1 == 84]][["quotient"]] + InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, "QuotientRemainder"], "quotientRemainder"[q, r + 1], "quotientRemainder"[q + 1, 0], DecideProposition[r + 1 == 84]][["remainder"]] == m + 1, InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, "QuotientRemainder"], "quotientRemainder"[q, r + 1], "quotientRemainder"[q + 1, 0], DecideProposition[r + 1 == 84]][["remainder"]] + 1 <= 84]],
 			"Cases"["naturalNumberEqualityDecidable"[r + 1, 84]],
 			"Introduce"[different],
 			"Change"[And[84 * q + (r + 1) == m + 1, r + 1 + 1 <= 84]],
@@ -1566,35 +1566,35 @@ $glueDeclarations = {
 
 $wolfram23Declarations = Join[With[
 	{
-		configuration = "LookaheadConfiguration", optional = Option["LookaheadConfiguration"], machine = "LookaheadState" -> "Color" -> "Color" -> "LookaheadRule",
+		configuration = "LookaheadConfiguration", optional = OptionType["LookaheadConfiguration"], machine = "LookaheadState" -> "Color" -> "Color" -> "LookaheadRule",
 		table0 = ruleTable[$system0Table], table1 = ruleTable[$system1Table], table2 = ruleTable[$system2Table], table3 = ruleTable[$system3Table],
 		configurationScript = $configurationScript, threeStepsScript = $threeStepsScript, positiveScript = $positiveScript
 	},
 	{
 		(* systems: a step function and its iteration *)
 		TypeTheoryDefinition["optionBind", Typed[
-			Function[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]], Typed[o, Option[S]], Typed[f, S -> Option[T]]},
-				InductiveRecursor[Option][Function[{Typed[q, Option[S]]}, Option[T]], Typed["none", Option[T]], f, o]],
-			ForAll[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]]}, Option[S] -> (S -> Option[T]) -> Option[T]]
+			Function[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]], Typed[o, OptionType[S]], Typed[f, S -> OptionType[T]]},
+				InductiveRecursor[OptionType][Function[{Typed[q, OptionType[S]]}, OptionType[T]], Typed["none", OptionType[T]], f, o]],
+			ForAll[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]]}, OptionType[S] -> (S -> OptionType[T]) -> OptionType[T]]
 		]],
 		TypeTheoryDefinition["optionMap", Typed[
-			Function[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]], Typed[f, S -> T], Typed[o, Option[S]]},
-				InductiveRecursor[Option][Function[{Typed[q, Option[S]]}, Option[T]], Typed["none", Option[T]], Function[{Typed[y, S]}, "some"[f[y]]], o]],
-			ForAll[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]]}, (S -> T) -> Option[S] -> Option[T]]
+			Function[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]], Typed[f, S -> T], Typed[o, OptionType[S]]},
+				InductiveRecursor[OptionType][Function[{Typed[q, OptionType[S]]}, OptionType[T]], Typed["none", OptionType[T]], Function[{Typed[y, S]}, "some"[f[y]]], o]],
+			ForAll[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]]}, (S -> T) -> OptionType[S] -> OptionType[T]]
 		]],
 		TypeTheoryDefinition["orElse", Typed[
-			Function[{TypedImplicit[S, TypeUniverse[1]], Typed[first, Option[S]], Typed[second, Option[S]]},
-				InductiveRecursor[Option][Function[{Typed[q, Option[S]]}, Option[S]], second, Function[{Typed[y, S]}, "some"[y]], first]],
-			ForAll[{TypedImplicit[S, TypeUniverse[1]]}, Option[S] -> Option[S] -> Option[S]]
+			Function[{TypedImplicit[S, TypeUniverse[1]], Typed[first, OptionType[S]], Typed[second, OptionType[S]]},
+				InductiveRecursor[OptionType][Function[{Typed[q, OptionType[S]]}, OptionType[S]], second, Function[{Typed[y, S]}, "some"[y]], first]],
+			ForAll[{TypedImplicit[S, TypeUniverse[1]]}, OptionType[S] -> OptionType[S] -> OptionType[S]]
 		]],
 		TypeTheoryDefinition["steps", Typed[
-			Function[{TypedImplicit[S, TypeUniverse[1]], Typed[step, S -> Option[S]], Typed[n, NonNegativeIntegers], Typed[s, S]},
-				InductiveRecursor[NonNegativeIntegers][Function[{Typed[k, NonNegativeIntegers]}, Option[S]], "some"[s],
-					Function[{Typed[k, NonNegativeIntegers], Typed[previous, Option[S]]}, "optionBind"[previous, step]], n]],
-			ForAll[{TypedImplicit[S, TypeUniverse[1]]}, (S -> Option[S]) -> NonNegativeIntegers -> S -> Option[S]]
+			Function[{TypedImplicit[S, TypeUniverse[1]], Typed[step, S -> OptionType[S]], Typed[n, NonNegativeIntegers], Typed[s, S]},
+				InductiveRecursor[NonNegativeIntegers][Function[{Typed[k, NonNegativeIntegers]}, OptionType[S]], "some"[s],
+					Function[{Typed[k, NonNegativeIntegers], Typed[previous, OptionType[S]]}, "optionBind"[previous, step]], n]],
+			ForAll[{TypedImplicit[S, TypeUniverse[1]]}, (S -> OptionType[S]) -> NonNegativeIntegers -> S -> OptionType[S]]
 		]],
 		machineTheorem["stepsAdd",
-			ForAll[{Typed[S, TypeUniverse[1]], Typed[step, S -> Option[S]], Typed[m, NonNegativeIntegers], Typed[n, NonNegativeIntegers], Typed[s, S]},
+			ForAll[{Typed[S, TypeUniverse[1]], Typed[step, S -> OptionType[S]], Typed[m, NonNegativeIntegers], Typed[n, NonNegativeIntegers], Typed[s, S]},
 				"steps"[step, m + n, s] == "optionBind"["steps"[step, m, s], Function[{Typed[y, S]}, "steps"[step, n, y]]]],
 			{
 				"Introduce"[S, step, m, n, s],
@@ -1609,29 +1609,29 @@ $wolfram23Declarations = Join[With[
 		],
 		(* an option is none or some value, with its equation, which "Cases" on a term does not keep *)
 		machineTheorem["optionCases",
-			ForAll[{Typed[S, TypeUniverse[1]], Typed[o, Option[S]]}, Or[o == Typed["none", Option[S]], Exists[{Typed[y, S]}, o == "some"[y]]]],
+			ForAll[{Typed[S, TypeUniverse[1]], Typed[o, OptionType[S]]}, Or[o == Typed["none", OptionType[S]], Exists[{Typed[y, S]}, o == "some"[y]]]],
 			{
 				"Introduce"[S, o], "Cases"[o],
-				"Exact"["orIntroductionLeft"["equalityReflexivity"[Typed["none", Option[S]]]]],
+				"Exact"["orIntroductionLeft"["equalityReflexivity"[Typed["none", OptionType[S]]]]],
 				"Introduce"[y], "Exact"["orIntroductionRight"["existsIntroduction"[y, "equalityReflexivity"["some"[y]]]]]
 			}
 		],
 		TypeTheoryDefinition["forwardSimulation", Typed[
-			Function[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]], Typed[f, S -> Option[S]], Typed[g, T -> Option[T]], Typed[R, S -> T -> TypeUniverse[0]]},
+			Function[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]], Typed[f, S -> OptionType[S]], Typed[g, T -> OptionType[T]], Typed[R, S -> T -> TypeUniverse[0]]},
 				ForAll[{Typed[s, S], Typed[t, T], Typed[s2, S]}, Implies[R[s, t], Implies[f[s] == "some"[s2],
 					Exists[{Typed[k, NonNegativeIntegers]}, And[1 <= k, Exists[{Typed[t2, T]}, And["steps"[g, k, t] == "some"[t2], R[s2, t2]]]]]]]]],
-			ForAll[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]]}, (S -> Option[S]) -> (T -> Option[T]) -> (S -> T -> TypeUniverse[0]) -> TypeUniverse[0]]
+			ForAll[{TypedImplicit[S, TypeUniverse[1]], TypedImplicit[T, TypeUniverse[1]]}, (S -> OptionType[S]) -> (T -> OptionType[T]) -> (S -> T -> TypeUniverse[0]) -> TypeUniverse[0]]
 		]],
 		(* n steps of the source are j >= n steps of the target: the first n - 1 by induction, the last by the simulation *)
 		With[
 			{
-				notSome = Function[{Typed[o, Option[S]]}, InductiveRecursor[Option][Function[{Typed[q, Option[S]]}, TypeUniverse[0]], True, Function[{Typed[x, S]}, False], o]],
-				valueOr = Function[{Typed[o, Option[S]]}, InductiveRecursor[Option][Function[{Typed[q, Option[S]]}, S], s, Function[{Typed[x, S]}, x], o]],
-				bindSource = Function[{Typed[o, Option[S]]}, "optionBind"[o, f]],
-				bindTarget = Function[{Typed[o, Option[T]]}, "optionBind"[o, Function[{Typed[x, T]}, "steps"[g, k2, x]]]]
+				notSome = Function[{Typed[o, OptionType[S]]}, InductiveRecursor[OptionType][Function[{Typed[q, OptionType[S]]}, TypeUniverse[0]], True, Function[{Typed[x, S]}, False], o]],
+				valueOr = Function[{Typed[o, OptionType[S]]}, InductiveRecursor[OptionType][Function[{Typed[q, OptionType[S]]}, S], s, Function[{Typed[x, S]}, x], o]],
+				bindSource = Function[{Typed[o, OptionType[S]]}, "optionBind"[o, f]],
+				bindTarget = Function[{Typed[o, OptionType[T]]}, "optionBind"[o, Function[{Typed[x, T]}, "steps"[g, k2, x]]]]
 			},
 			machineTheorem["forwardSimulationSteps",
-				ForAll[{Typed[S, TypeUniverse[1]], Typed[T, TypeUniverse[1]], Typed[f, S -> Option[S]], Typed[g, T -> Option[T]], Typed[R, S -> T -> TypeUniverse[0]],
+				ForAll[{Typed[S, TypeUniverse[1]], Typed[T, TypeUniverse[1]], Typed[f, S -> OptionType[S]], Typed[g, T -> OptionType[T]], Typed[R, S -> T -> TypeUniverse[0]],
 					Typed[simulation, "forwardSimulation"[f, g, R]], Typed[n, NonNegativeIntegers]},
 					ForAll[{Typed[s, S], Typed[t, T], Typed[s2, S]}, Implies[R[s, t], Implies["steps"[f, n, s] == "some"[s2],
 						Exists[{Typed[j, NonNegativeIntegers]}, And[n <= j, Exists[{Typed[t2, T]}, And["steps"[g, j, t] == "some"[t2], R[s2, t2]]]]]]]]],
@@ -1642,11 +1642,11 @@ $wolfram23Declarations = Join[With[
 					"Exact"["existsIntroduction"[0, "andIntroduction"["lessEqualReflexivity", "existsIntroduction"[t, "andIntroduction"["equalityReflexivity"["some"[t]],
 						Construct["equalitySubstitution", S, Function[{Typed[x, S]}, R[x, t]], s, s2, "equalityCongruence"[valueOr, reached], related]]]]]],
 					"Introduce"[k, induction, s, t, s2, related, reached],
-					"Have"[split, Or["steps"[f, k, s] == Typed["none", Option[S]], Exists[{Typed[y, S]}, "steps"[f, k, s] == "some"[y]]]],
+					"Have"[split, Or["steps"[f, k, s] == Typed["none", OptionType[S]], Exists[{Typed[y, S]}, "steps"[f, k, s] == "some"[y]]]],
 					"Exact"["optionCases"[S, "steps"[f, k, s]]],
 					"Cases"[split],
 					"Introduce"[stuck],
-					"Exact"["falseElimination"[Construct["equalitySubstitution", Option[S], notSome, Typed["none", Option[S]], "some"[s2],
+					"Exact"["falseElimination"[Construct["equalitySubstitution", OptionType[S], notSome, Typed["none", OptionType[S]], "some"[s2],
 						"equalityTransitivity"["equalitySymmetry"["equalityCongruence"[bindSource, stuck]], reached], "trueIntroduction"]]],
 					"Introduce"[some], "Cases"[some], "Introduce"[y, before],
 					"Have"[last, f[y] == "some"[s2]],
@@ -1767,7 +1767,7 @@ $wolfram23Declarations = Join[With[
 		machineTheorem["system0StepsPositive", ForAll[{Typed[c, "LookaheadConfiguration"]}, 1 <= "system0Steps"[c]], positiveScript],
 		(* simulations compose: a step of f is k >= 1 steps of g, and those are j >= k steps of h *)
 		machineTheorem["forwardSimulationCompose",
-			ForAll[{Typed[S, TypeUniverse[1]], Typed[T, TypeUniverse[1]], Typed[U, TypeUniverse[1]], Typed[f, S -> Option[S]], Typed[g, T -> Option[T]], Typed[h, U -> Option[U]],
+			ForAll[{Typed[S, TypeUniverse[1]], Typed[T, TypeUniverse[1]], Typed[U, TypeUniverse[1]], Typed[f, S -> OptionType[S]], Typed[g, T -> OptionType[T]], Typed[h, U -> OptionType[U]],
 				Typed[R, S -> T -> TypeUniverse[0]], Typed[R2, T -> U -> TypeUniverse[0]], Typed[first, "forwardSimulation"[f, g, R]], Typed[second, "forwardSimulation"[g, h, R2]]},
 				"forwardSimulation"[f, h, Function[{Typed[s, S], Typed[u, U]}, Exists[{Typed[t, T]}, And[R[s, t], R2[t, u]]]]]],
 			{
@@ -1788,14 +1788,14 @@ $wolfram23Declarations = Join[With[
 		],
 		(* a map that turns each step of f into one step of g makes g follow f along it *)
 		machineTheorem["relabelingSimulation",
-			ForAll[{Typed[S, TypeUniverse[1]], Typed[T, TypeUniverse[1]], Typed[f, S -> Option[S]], Typed[g, T -> Option[T]], Typed[phi, S -> T],
+			ForAll[{Typed[S, TypeUniverse[1]], Typed[T, TypeUniverse[1]], Typed[f, S -> OptionType[S]], Typed[g, T -> OptionType[T]], Typed[phi, S -> T],
 				Typed[commutes, ForAll[{Typed[c, S]}, g[phi[c]] == "optionMap"[phi, f[c]]]]},
 				"forwardSimulation"[f, g, Function[{Typed[c, S], Typed[d, T]}, d == phi[c]]]],
 			{
 				"Introduce"[S, T, f, g, phi, commutes, s, t, s2, related, stepped],
 				"Exact"["existsIntroduction"[1, "andIntroduction"["lessEqualReflexivity", "existsIntroduction"[phi[s2], "andIntroduction"[
 					"equalityTransitivity"["equalityTransitivity"["equalityCongruence"[g, related], commutes[s]],
-						"equalityCongruence"[Function[{Typed[o, Option[S]]}, "optionMap"[phi, o]], stepped]],
+						"equalityCongruence"[Function[{Typed[o, OptionType[S]]}, "optionMap"[phi, o]], stepped]],
 					"equalityReflexivity"[phi[s2]]]]]]]
 			}
 		],
@@ -1839,13 +1839,13 @@ $wolfram23Declarations = Join[With[
 		],
 		(* a step function that agrees with f wherever f is defined follows f step for step *)
 		machineTheorem["agreementSimulation",
-			ForAll[{Typed[S, TypeUniverse[1]], Typed[f, S -> Option[S]], Typed[g, S -> Option[S]], Typed[agrees, ForAll[{Typed[c, S]}, g[c] == "orElse"[f[c], g[c]]]]},
+			ForAll[{Typed[S, TypeUniverse[1]], Typed[f, S -> OptionType[S]], Typed[g, S -> OptionType[S]], Typed[agrees, ForAll[{Typed[c, S]}, g[c] == "orElse"[f[c], g[c]]]]},
 				"forwardSimulation"[f, g, Function[{Typed[c, S], Typed[d, S]}, d == c]]],
 			{
 				"Introduce"[S, f, g, agrees, s, t, s2, related, stepped],
 				"Exact"["existsIntroduction"[1, "andIntroduction"["lessEqualReflexivity", "existsIntroduction"[s2, "andIntroduction"[
 					"equalityTransitivity"["equalityTransitivity"["equalityCongruence"[g, related], agrees[s]],
-						"equalityCongruence"[Function[{Typed[o, Option[S]]}, "orElse"[o, g[s]]], stepped]],
+						"equalityCongruence"[Function[{Typed[o, OptionType[S]]}, "orElse"[o, g[s]]], stepped]],
 					"equalityReflexivity"[s2]]]]]]
 			}
 		],
@@ -1892,17 +1892,17 @@ $wolfram23Declarations = Join[With[
 		]],
 		(* one step: the first bit off the data, the first appendant appended where the bit is true, and the appendants rotated *)
 		TypeTheoryDefinition["cyclicTagStep", Typed[
-			Function[{Typed[c, "CyclicTagConfiguration"]}, InductiveRecursor["CyclicTagConfiguration"][Function[{Typed[q, "CyclicTagConfiguration"]}, Option["CyclicTagConfiguration"]],
+			Function[{Typed[c, "CyclicTagConfiguration"]}, InductiveRecursor["CyclicTagConfiguration"][Function[{Typed[q, "CyclicTagConfiguration"]}, OptionType["CyclicTagConfiguration"]],
 				Function[{Typed[data, {Booleans}], Typed[appendants, {{Booleans}}]},
-					InductiveRecursor[List][Function[{Typed[q, {Booleans}]}, Option["CyclicTagConfiguration"]], Typed["none", Option["CyclicTagConfiguration"]],
-						Function[{Typed[b, Booleans], Typed[rest, {Booleans}], Typed[previous, Option["CyclicTagConfiguration"]]},
-							InductiveRecursor[List][Function[{Typed[q, {{Booleans}}]}, Option["CyclicTagConfiguration"]], Typed["none", Option["CyclicTagConfiguration"]],
-								Function[{Typed[a, {Booleans}], Typed[others, {{Booleans}}], Typed[previous2, Option["CyclicTagConfiguration"]]},
+					InductiveRecursor[List][Function[{Typed[q, {Booleans}]}, OptionType["CyclicTagConfiguration"]], Typed["none", OptionType["CyclicTagConfiguration"]],
+						Function[{Typed[b, Booleans], Typed[rest, {Booleans}], Typed[previous, OptionType["CyclicTagConfiguration"]]},
+							InductiveRecursor[List][Function[{Typed[q, {{Booleans}}]}, OptionType["CyclicTagConfiguration"]], Typed["none", OptionType["CyclicTagConfiguration"]],
+								Function[{Typed[a, {Booleans}], Typed[others, {{Booleans}}], Typed[previous2, OptionType["CyclicTagConfiguration"]]},
 									"some"["cyclicTagConfiguration"[Join[rest, "appendantIf"[b, a]], Join[others, {a}]]]],
 								appendants]],
 						data]],
 				c]],
-			"CyclicTagConfiguration" -> Option["CyclicTagConfiguration"]
+			"CyclicTagConfiguration" -> OptionType["CyclicTagConfiguration"]
 		]],
 		(* the appendants a block of bits selects, in order *)
 		TypeTheoryDefinition["selected", Typed[

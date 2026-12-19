@@ -50,7 +50,7 @@ VerificationTest[
 		TypeTheoryProof[Typed[1/2 + 1/3, Rationals] == 5/6, rationals, {TypeTheoryTactic["Decide"]}]["Goals"],
 		TypeTheoryProof[Typed[(2/3)^-1, Rationals] == 3/2, rationals, {TypeTheoryTactic["Decide"]}]["Goals"],
 		TypeTheoryProof[Typed[-3/4 * 4, Rationals] == -3, rationals, {TypeTheoryTactic["Decide"]}]["Goals"],
-		WeakHeadNormalForm[TypeTheoryTerm[Decide[Typed[1/2, Rationals] == 1/3], rationals]]
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[Typed[1/2, Rationals] == 1/3], rationals]]
 	},
 	{{}, {}, {}, TypeTheoryTerm["false", rationals]},
 	TestID -> "Equations-of-rationals-are-decided-by-computation"

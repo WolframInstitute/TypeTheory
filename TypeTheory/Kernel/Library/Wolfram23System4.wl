@@ -132,7 +132,7 @@ $system4Declarations = {
 		Function[{Typed[x, NonNegativeIntegers], Typed[xs, {NonNegativeIntegers}]},
 			InductiveRecursor[List][Function[{Typed[q, {NonNegativeIntegers}]}, Booleans], "false",
 				Function[{Typed[y, NonNegativeIntegers], Typed[rest, {NonNegativeIntegers}], Typed[prev, Booleans]},
-					InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], prev, "true", Decide[x == y]]], xs]],
+					InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], prev, "true", DecideProposition[x == y]]], xs]],
 		NonNegativeIntegers -> {NonNegativeIntegers} -> Booleans
 	]],
 	TypeTheoryDefinition["parMem", Typed[
@@ -151,7 +151,7 @@ $system4Declarations = {
 			"Introduce"[y, rest, ih, le, h], "Cases"[h], "Introduce"[hy, hrest],
 			"Have"[neq, Not[x == y]], "Introduce"[e], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"[f],
 			"Have"[loLeY, lo <= y], "LinearArithmetic",
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x, rest], "true", Decide[x == y]] == "false"],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x, rest], "true", DecideProposition[x == y]] == "false"],
 			"Rewrite"["decideEqualFalse"[x, y, neq]],
 			"Exact"[ih[le, "strictlyAboveWeaken"[y, lo, rest, loLeY, hrest]]]
 		}
@@ -200,9 +200,9 @@ $system4Declarations = {
 				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, {NonNegativeIntegers}],
 					Prepend[y]["xorMerge"[Prepend[x][xsRest], ysRest]],
 					Prepend[x]["xorMerge"[xsRest, Prepend[y][ysRest]]],
-					Decide[x + 1 <= y]],
+					DecideProposition[x + 1 <= y]],
 				"xorMerge"[xsRest, ysRest],
-				Decide[x == y]]]],
+				DecideProposition[x == y]]]],
 			"Cases"["naturalNumberEqualityDecidable"[x, y]],
 			"Introduce"[neq],
 			"Cases"["lessEqualDecidable"[x + 1, y]],
@@ -230,9 +230,9 @@ $system4Declarations = {
 				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, {NonNegativeIntegers}],
 					Prepend[y]["xorMerge"[Prepend[x][xsRest], ysRest]],
 					Prepend[x]["xorMerge"[xsRest, Prepend[y][ysRest]]],
-					Decide[x + 1 <= y]],
+					DecideProposition[x + 1 <= y]],
 				"xorMerge"[xsRest, ysRest],
-				Decide[x == y]]]],
+				DecideProposition[x == y]]]],
 			"Cases"["naturalNumberEqualityDecidable"[x, y]],
 			"Introduce"[neq],
 			"Cases"["lessEqualDecidable"[x + 1, y]],
@@ -260,20 +260,20 @@ $system4Declarations = {
 				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, {NonNegativeIntegers}],
 					Prepend[y]["xorMerge"[Prepend[x][xsRest], ysRest]],
 					Prepend[x]["xorMerge"[xsRest, Prepend[y][ysRest]]],
-					Decide[x + 1 <= y]],
+					DecideProposition[x + 1 <= y]],
 				"xorMerge"[xsRest, ysRest],
-				Decide[x == y]]] ==
-				"xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, xsRest], "true", Decide[z == x]],
-					InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, ysRest], "true", Decide[z == y]]]],
+				DecideProposition[x == y]]] ==
+				"xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, xsRest], "true", DecideProposition[z == x]],
+					InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, ysRest], "true", DecideProposition[z == y]]]],
 			"Cases"["naturalNumberEqualityDecidable"[x, y]],
 			"Introduce"[neq],
 			"Cases"["lessEqualDecidable"[x + 1, y]],
 			(* y < x *)
 			"Introduce"[nlt],
 			"Have"[yx, y + 1 <= x], "Exact"["notEqNotLtGivesGt"[x, y, neq, nlt]],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, "xorMerge"[Prepend[x][xsRest], ysRest]], "true", Decide[z == y]] ==
-				"xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, xsRest], "true", Decide[z == x]],
-					InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, ysRest], "true", Decide[z == y]]]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, "xorMerge"[Prepend[x][xsRest], ysRest]], "true", DecideProposition[z == y]] ==
+				"xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, xsRest], "true", DecideProposition[z == x]],
+					InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, ysRest], "true", DecideProposition[z == y]]]],
 			"Cases"["naturalNumberEqualityDecidable"[z, y]],
 			"Introduce"[nzy],
 			"Exact"[ihY[hx, "strictlyAboveImpliesIncreasing"[y, ysRest, hy]]],
@@ -284,9 +284,9 @@ $system4Declarations = {
 			"Rewrite"["memNatStrictlyAboveFalse"[z, x, xsRest, zLeX, hx]], "Reflexivity",
 			(* x < y *)
 			"Introduce"[lt],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, "xorMerge"[xsRest, Prepend[y][ysRest]]], "true", Decide[z == x]] ==
-				"xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, xsRest], "true", Decide[z == x]],
-					InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, ysRest], "true", Decide[z == y]]]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, "xorMerge"[xsRest, Prepend[y][ysRest]]], "true", DecideProposition[z == x]] ==
+				"xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, xsRest], "true", DecideProposition[z == x]],
+					InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, ysRest], "true", DecideProposition[z == y]]]],
 			"Cases"["naturalNumberEqualityDecidable"[z, x]],
 			"Introduce"[nzx],
 			"Exact"[ihX[Prepend[y][ysRest], "strictlyAboveImpliesIncreasing"[x, xsRest, hx], hy]],
@@ -298,8 +298,8 @@ $system4Declarations = {
 			(* x == y *)
 			"Introduce"[eq],
 			"Change"["memNat"[z, "xorMerge"[xsRest, ysRest]] ==
-				"xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, xsRest], "true", Decide[z == x]],
-					InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, ysRest], "true", Decide[z == y]]]],
+				"xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, xsRest], "true", DecideProposition[z == x]],
+					InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[z, ysRest], "true", DecideProposition[z == y]]]],
 			"Rewrite"[ihX[ysRest, "strictlyAboveImpliesIncreasing"[x, xsRest, hx], "strictlyAboveImpliesIncreasing"[y, ysRest, hy]]],
 			"Cases"["naturalNumberEqualityDecidable"[z, x]],
 			"Introduce"[nzx],
@@ -348,7 +348,7 @@ $system4Declarations = {
 			"Introduce"[h], "Reflexivity",
 			"Introduce"[k, h],
 			"Have"[neq, Not[0 == k + 1]], "Introduce"[e], "Exact"["successorNotZero"[k, "equalitySymmetry"[e]]],
-			"Change"["false" == InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[0, rest], "true", Decide[0 == k + 1]]],
+			"Change"["false" == InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[0, rest], "true", DecideProposition[0 == k + 1]]],
 			"Rewrite"["decideEqualFalse"[0, k + 1, neq]],
 			"Exact"["equalitySymmetry"["memNatStrictlyAboveFalse"[0, k + 1, rest, "lessEqualZero"[k + 1], h]]]
 		}
@@ -389,8 +389,8 @@ $system4Declarations = {
 			"Cases"[y], "Introduce"[hy, hrest], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
 			"Introduce"[k, hy, hrest],
 			"Have"[hrest0, "strictlyAbove"[0, rest]], "Exact"["strictlyAboveWeaken"[k + 1, 0, rest, "lessEqualZero"[k + 1], hrest]],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x, "shiftDown"[1, rest]], "true", Decide[x == k]] ==
-				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x + 1, rest], "true", Decide[x + 1 == k + 1]]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x, "shiftDown"[1, rest]], "true", DecideProposition[x == k]] ==
+				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x + 1, rest], "true", DecideProposition[x + 1 == k + 1]]],
 			"Cases"["naturalNumberEqualityDecidable"[x, k]],
 			"Introduce"[neq],
 			"Have"[neq1, Not[x + 1 == k + 1]], "Introduce"[e], "Have"[e0, x == k], "LinearArithmetic", "Exact"[neq[e0]],
@@ -411,13 +411,13 @@ $system4Declarations = {
 			"Introduce"[h],
 			"Have"[neq, Not[x + 1 == 0]], "Introduce"[e], "Exact"["successorNotZero"[x, e]],
 			"Change"["memNat"[x, "shiftDown"[1, rest]] ==
-				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x + 1, rest], "true", Decide[x + 1 == 0]]],
+				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x + 1, rest], "true", DecideProposition[x + 1 == 0]]],
 			"Rewrite"["decideEqualFalse"[x + 1, 0, neq]],
 			"Exact"["memNatShiftDown1"[x, rest, h]],
 			"Introduce"[k, h],
 			"Have"[hrest0, "strictlyAbove"[0, rest]], "Exact"["strictlyAboveWeaken"[k + 1, 0, rest, "lessEqualZero"[k + 1], h]],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x, "shiftDown"[1, rest]], "true", Decide[x == k]] ==
-				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x + 1, rest], "true", Decide[x + 1 == k + 1]]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x, "shiftDown"[1, rest]], "true", DecideProposition[x == k]] ==
+				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x + 1, rest], "true", DecideProposition[x + 1 == k + 1]]],
 			"Cases"["naturalNumberEqualityDecidable"[x, k]],
 			"Introduce"[neq],
 			"Have"[neq1, Not[x + 1 == k + 1]], "Introduce"[e], "Have"[e0, x == k], "LinearArithmetic", "Exact"[neq[e0]],
@@ -628,38 +628,38 @@ $system4Declarations = {
 	],
 	TypeTheoryDefinition["system4Step", Typed[
 		Function[{Typed[c, "System4Configuration"]},
-			InductiveRecursor["System4Configuration"][Function[{Typed[q, "System4Configuration"]}, Option["System4Configuration"]],
+			InductiveRecursor["System4Configuration"][Function[{Typed[q, "System4Configuration"]}, OptionType["System4Configuration"]],
 				Function[{Typed[left, {"System4Element"}], Typed[right, {"System4Element"}], Typed[st, "System4State"]},
-					InductiveRecursor[List][Function[{Typed[q, {"System4Element"}]}, Option["System4Configuration"]],
-						Typed["none", Option["System4Configuration"]],
-						Function[{Typed[e, "System4Element"], Typed[R, {"System4Element"}], Typed[u1, Option["System4Configuration"]]},
-							InductiveRecursor["System4Element"][Function[{Typed[q, "System4Element"]}, Option["System4Configuration"]],
+					InductiveRecursor[List][Function[{Typed[q, {"System4Element"}]}, OptionType["System4Configuration"]],
+						Typed["none", OptionType["System4Configuration"]],
+						Function[{Typed[e, "System4Element"], Typed[R, {"System4Element"}], Typed[u1, OptionType["System4Configuration"]]},
+							InductiveRecursor["System4Element"][Function[{Typed[q, "System4Element"]}, OptionType["System4Configuration"]],
 								(* star4 *)
-								InductiveRecursor["System4State"][Function[{Typed[q, "System4State"]}, Option["System4Configuration"]],
+								InductiveRecursor["System4State"][Function[{Typed[q, "System4State"]}, OptionType["System4Configuration"]],
 									(* Rule 2: star4 in A *)
 									"some"["system4Configuration"[left, R, "state4B"]],
 									(* Rule 4: star4 in B *)
-									InductiveRecursor[List][Function[{Typed[q, {"System4Element"}]}, Option["System4Configuration"]],
-										Typed["none", Option["System4Configuration"]],
-										Function[{Typed[x, "System4Element"], Typed[L, {"System4Element"}], Typed[u2, Option["System4Configuration"]]},
+									InductiveRecursor[List][Function[{Typed[q, {"System4Element"}]}, OptionType["System4Configuration"]],
+										Typed["none", OptionType["System4Configuration"]],
+										Function[{Typed[x, "System4Element"], Typed[L, {"System4Element"}], Typed[u2, OptionType["System4Configuration"]]},
 											"some"["system4Configuration"[L, Prepend[x][R], "state4A"]]], left],
 									(* Rule 5: star4 in C *)
-									InductiveRecursor[List][Function[{Typed[q, {"System4Element"}]}, Option["System4Configuration"]],
-										Typed["none", Option["System4Configuration"]],
-										Function[{Typed[e2, "System4Element"], Typed[R2, {"System4Element"}], Typed[u2, Option["System4Configuration"]]},
-											InductiveRecursor["System4Element"][Function[{Typed[q, "System4Element"]}, Option["System4Configuration"]],
-												Typed["none", Option["System4Configuration"]],
+									InductiveRecursor[List][Function[{Typed[q, {"System4Element"}]}, OptionType["System4Configuration"]],
+										Typed["none", OptionType["System4Configuration"]],
+										Function[{Typed[e2, "System4Element"], Typed[R2, {"System4Element"}], Typed[u2, OptionType["System4Configuration"]]},
+											InductiveRecursor["System4Element"][Function[{Typed[q, "System4Element"]}, OptionType["System4Configuration"]],
+												Typed["none", OptionType["System4Configuration"]],
 												Function[{Typed[s, {NonNegativeIntegers}]},
 													"some"["system4Configuration"[Prepend["star4"][left], Prepend["set4"["xorMerge"[{1}, s]]][R2], "state4C"]]],
 												e2]], R],
 									st],
 								(* set4[s] *)
 								Function[{Typed[s, {NonNegativeIntegers}]},
-									InductiveRecursor["System4State"][Function[{Typed[q, "System4State"]}, Option["System4Configuration"]],
+									InductiveRecursor["System4State"][Function[{Typed[q, "System4State"]}, OptionType["System4Configuration"]],
 										(* Rule 1: set4 in A *)
-										InductiveRecursor[List][Function[{Typed[q, {"System4Element"}]}, Option["System4Configuration"]],
+										InductiveRecursor[List][Function[{Typed[q, {"System4Element"}]}, OptionType["System4Configuration"]],
 											"some"["system4Configuration"[Typed[{}, {"System4Element"}], Prepend["set4"[s]][R], "state4B"]],
-											Function[{Typed[x, "System4Element"], Typed[L, {"System4Element"}], Typed[u2, Option["System4Configuration"]]},
+											Function[{Typed[x, "System4Element"], Typed[L, {"System4Element"}], Typed[u2, OptionType["System4Configuration"]]},
 												"some"["system4Configuration"[L, Prepend[x][Prepend["set4"[s]][R]], "state4A"]]], left],
 										(* Rule 3: set4 in B *)
 										"some"["system4Configuration"[Prepend["set4"["decr4"[s]]][left], R, "flipState4"["hasZero4"[s], "state4B"]]],
@@ -667,7 +667,7 @@ $system4Declarations = {
 										"some"["system4Configuration"[Prepend["set4"["decr4"[s]]][left], R, "flipState4"["hasZero4"[s], "state4C"]]],
 										st]],
 								e]], right]], c]],
-		"System4Configuration" -> Option["System4Configuration"]
+		"System4Configuration" -> OptionType["System4Configuration"]
 	]],
 	(* Tape helpers *)
 	TypeTheoryDefinition["sets4", Typed[
@@ -1043,7 +1043,7 @@ $system4Declarations = {
 			"Rewrite"["parMemMapDecr4"[x, "loopK"[i, R], "allSetsStrictlyIncreasingLoopK"[i, R, hR]]],
 			"Rewrite"["parMemLoopK"[x + 1, i, R]],
 			"Have"[neq, Not[x + 1 == 0]], "Introduce"[e], "Exact"["successorNotZero"[x, e]],
-			"Change"["xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "false", "true", Decide[x + 1 == 0]], "memNat"[x + 1, R]] == "memNat"[x, "decr4"[R]]],
+			"Change"["xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "false", "true", DecideProposition[x + 1 == 0]], "memNat"[x + 1, R]] == "memNat"[x, "decr4"[R]]],
 			"Rewrite"["decideEqualFalse"[x + 1, 0, neq]],
 			"Exact"["equalitySymmetry"["memNatDecr4"[x, R, hR]]]
 		}
@@ -1650,8 +1650,8 @@ $system4Declarations = {
 			"Cases"[e], "Introduce"[he, hrest], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
 			"Introduce"[k, he, hrest],
 			"Have"[hrest0, "strictlyAbove"[0, rest]], "Exact"["strictlyAboveWeaken"[k + 1, 0, rest, "lessEqualZero"[k + 1], hrest]],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[q + q, "encodeBag4"[rest]], "true", Decide[q + q == k + k]] ==
-				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[q + 1, rest], "true", Decide[q + 1 == k + 1]]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[q + q, "encodeBag4"[rest]], "true", DecideProposition[q + q == k + k]] ==
+				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[q + 1, rest], "true", DecideProposition[q + 1 == k + 1]]],
 			"Have"[dec, Decidable[q == k]], "Exact"["naturalNumberEqualityDecidable"[q, k]], "Cases"[dec],
 			"Introduce"[neq],
 			"Have"[neq2, Not[q + q == k + k]], "Introduce"[e2], "Have"[e0, q == k], "LinearArithmetic", "Exact"[neq[e0]],
@@ -1684,7 +1684,7 @@ $system4Declarations = {
 			"Cases"[d], "Introduce"[eqK], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"[f],
 			"Introduce"[d1, eqK], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"[f],
 			"Introduce"[gt], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"[f],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[(q + q) + 1, "encodeBag4"[rest]], "true", Decide[(q + q) + 1 == k + k]] == "false"],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[(q + q) + 1, "encodeBag4"[rest]], "true", DecideProposition[(q + q) + 1 == k + k]] == "false"],
 			"Rewrite"["decideEqualFalse"[(q + q) + 1, k + k, neq]],
 			"Exact"[ih[hrest0]]
 		}
@@ -1780,7 +1780,7 @@ $system4Declarations = {
 			"Introduce"[count], "Induction"[count],
 			"Introduce"[start, x, h1, h2], "Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"["falseElimination"[f]],
 			"Introduce"[k, ih, start, x, h1, h2],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[x, "allIntsFrom"[start + 1, k]], "true", Decide[x == start]] == "true"],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[x, "allIntsFrom"[start + 1, k]], "true", DecideProposition[x == start]] == "true"],
 			"Cases"["naturalNumberEqualityDecidable"[x, start]],
 			"Introduce"[neq],
 			"Have"[ge1, start + 1 <= x],
@@ -1898,7 +1898,7 @@ $system4Declarations = {
 			"Have"[e1, ((k + k) + (d + t)) + 3 == (((k + k) + d) + 3) + t], "LinearArithmetic",
 			"Rewrite"[e1], "Exact"["additionSubtractionCancellation"[((k + k) + d) + 3, t]],
 			"Have"[f0, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"[f0],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x, "encRulePositions"[rest, f, t]], "true", Decide[x == "rulePos"[f, t, k]]] == "false"],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x, "encRulePositions"[rest, f, t]], "true", DecideProposition[x == "rulePos"[f, t, k]]] == "false"],
 			"Rewrite"["decideEqualFalse"[x, "rulePos"[f, t, k], neq]],
 			"Exact"[ih[f, t, x, htf, hx]]
 		}
@@ -1917,8 +1917,8 @@ $system4Declarations = {
 			"Rewrite"[eqF],
 			"Have"[e1, ((k + k) + (d + t)) + 3 == (((k + k) + d) + 3) + t], "LinearArithmetic",
 			"Rewrite"[e1], "Exact"["additionSubtractionCancellation"[((k + k) + d) + 3, t]],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[(x + Subtract[f, t]) + 3, "encRulePositions"[rest, f, t]], "true", Decide[(x + Subtract[f, t]) + 3 == "rulePos"[f, t, k]]] ==
-				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x, "doubleList"[rest]], "true", Decide[x == k + k]]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[(x + Subtract[f, t]) + 3, "encRulePositions"[rest, f, t]], "true", DecideProposition[(x + Subtract[f, t]) + 3 == "rulePos"[f, t, k]]] ==
+				InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x, "doubleList"[rest]], "true", DecideProposition[x == k + k]]],
 			"Cases"["naturalNumberEqualityDecidable"[x, k + k]],
 			"Introduce"[neq],
 			"Have"[neq2, Not[(x + Subtract[f, t]) + 3 == "rulePos"[f, t, k]]],
@@ -2274,14 +2274,14 @@ $system4Declarations = {
 	}],
 	TypeTheoryDefinition["fueledSystem5Step", Typed[
 		Function[{Typed[fs, "FueledSystem5"]},
-			InductiveRecursor["FueledSystem5"][Function[{Typed[q, "FueledSystem5"]}, Option["FueledSystem5"]],
+			InductiveRecursor["FueledSystem5"][Function[{Typed[q, "FueledSystem5"]}, OptionType["FueledSystem5"]],
 				Function[{Typed[s, "System5Configuration"], Typed[j, NonNegativeIntegers], Typed[h, NonNegativeIntegers]},
-					InductiveRecursor[NonNegativeIntegers][Function[{Typed[q, NonNegativeIntegers]}, Option["FueledSystem5"]],
-						Typed["none", Option["FueledSystem5"]],
-						Function[{Typed[h1, NonNegativeIntegers], Typed[u, Option["FueledSystem5"]]},
+					InductiveRecursor[NonNegativeIntegers][Function[{Typed[q, NonNegativeIntegers]}, OptionType["FueledSystem5"]],
+						Typed["none", OptionType["FueledSystem5"]],
+						Function[{Typed[h1, NonNegativeIntegers], Typed[u, OptionType["FueledSystem5"]]},
 							"optionMap"[Function[{Typed[s2, "System5Configuration"]}, "fueledSystem5"[s2, j + 1, h1]], "system5Step"[s]]],
 						h]], fs]],
-		"FueledSystem5" -> Option["FueledSystem5"]
+		"FueledSystem5" -> OptionType["FueledSystem5"]
 	]],
 	(* Simulation relation RepS4 parameterized by f *)
 	TypeTheoryDefinition["system4Represents", Typed[
@@ -2404,7 +2404,7 @@ $system4Declarations = {
 			"Have"[neq1b, Not[1 == b]],
 			"Introduce"[eq1b],
 			"Have"[bad, "memNat"[1, Prepend[b][bRest]] == "true"],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[1, bRest], "true", Decide[1 == b]] == "true"],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[1, bRest], "true", DecideProposition[1 == b]] == "true"],
 			"Rewrite"["decideEqualTrue"[1, b, eq1b]], "Reflexivity",
 			"Have"[ft, "true" == "false"], "Exact"["equalityTransitivity"["equalitySymmetry"[bad], hNo1]],
 			"Exact"[Construct["equalitySubstitution", Booleans,
@@ -2563,28 +2563,28 @@ $system4Declarations = {
 	],
 	TypeTheoryDefinition["decodeS4Loop", Typed[
 		Function[{Typed[K, {{NonNegativeIntegers}}], Typed[count, NonNegativeIntegers]},
-			InductiveRecursor[NonNegativeIntegers][Function[{Typed[q, NonNegativeIntegers]}, NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> Option[{NonNegativeIntegers}]],
+			InductiveRecursor[NonNegativeIntegers][Function[{Typed[q, NonNegativeIntegers]}, NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> OptionType[{NonNegativeIntegers}]],
 				Function[{Typed[x, NonNegativeIntegers], Typed[isEven, Booleans], Typed[q, NonNegativeIntegers]}, "some"[Typed[{}, {NonNegativeIntegers}]]],
-				Function[{Typed[k, NonNegativeIntegers], Typed[prev, NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> Option[{NonNegativeIntegers}]]},
+				Function[{Typed[k, NonNegativeIntegers], Typed[prev, NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> OptionType[{NonNegativeIntegers}]]},
 					Function[{Typed[x, NonNegativeIntegers], Typed[isEven, Booleans], Typed[q, NonNegativeIntegers]},
-						InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
+						InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
 							(* odd: x = 2q + 1 — vacuity guard: reject if parMem[x, K] == true! *)
-							InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
+							InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
 								prev[x + 1, "true", q + 1],
-								Typed["none", Option[{NonNegativeIntegers}]],
+								Typed["none", OptionType[{NonNegativeIntegers}]],
 								"parMem"[x, K]],
 							(* even: x = 2q — if parMem[x, K] == true, prepend q + 1 *)
-							InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
+							InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
 								prev[x + 1, "false", q],
 								"optionMap"[Function[{Typed[rest, {NonNegativeIntegers}]}, Prepend[q + 1][rest]], prev[x + 1, "false", q]],
 								"parMem"[x, K]],
 							isEven]]], count]],
-		{{NonNegativeIntegers}} -> NonNegativeIntegers -> NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> Option[{NonNegativeIntegers}]
+		{{NonNegativeIntegers}} -> NonNegativeIntegers -> NonNegativeIntegers -> Booleans -> NonNegativeIntegers -> OptionType[{NonNegativeIntegers}]
 	]],
 	TypeTheoryDefinition["decodeS4", Typed[
 		Function[{Typed[c, "System4Configuration"], Typed[bound, NonNegativeIntegers]},
 			"decodeS4Loop"["leadSets4"[c[["right"]]], bound, 0, "true", 0]],
-		"System4Configuration" -> NonNegativeIntegers -> Option[{NonNegativeIntegers}]
+		"System4Configuration" -> NonNegativeIntegers -> OptionType[{NonNegativeIntegers}]
 	]],
 	(* Helper: decodeS4Loop recovers bag from any starting position x = 2q (isEven=true) or x = 2q+1 (isEven=false) *)
 	machineTheorem["decodeS4LoopBag",
@@ -2602,7 +2602,7 @@ $system4Declarations = {
 			"Cases"[bag], "Introduce"[hPar, hAbove, hAllBd, hMemBd], "Reflexivity",
 			"Introduce"[e, rest, hPar, hAbove, hAllBd, hMemBd],
 			"Have"[me, "memNat"[e, Prepend[e][rest]] == "true"],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[e, rest], "true", Decide[e == e]] == "true"],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[e, rest], "true", DecideProposition[e == e]] == "true"],
 			"Rewrite"["decideEqualTrue"[e, e, "equalityReflexivity"[e]]], "Reflexivity",
 			"Have"[eLt, (Subtract[e, 1] + Subtract[e, 1]) + 1 <= x + 0], "Exact"[hMemBd[e, me]],
 			"Cases"[isEven],
@@ -2640,8 +2640,8 @@ $system4Declarations = {
 			"Have"[hBag0, "strictlyAbove"[0, bag]], "Exact"["strictlyAboveWeaken"[q + 1, 0, bag, "lessEqualZero"[q + 1], hAbove2]],
 			"Have"[hParOdd, "parMem"[x, K] == "false"],
 			"Rewrite"[hParX], "Rewrite"[hX2], "Exact"["memNatEncodeBag4Odd"[q, bag, hBag0]],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
-				"decodeS4Loop"[K, k, x + 1, "true", q + 1], Typed["none", Option[{NonNegativeIntegers}]], "parMem"[x, K]] == "some"[bag]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
+				"decodeS4Loop"[K, k, x + 1, "true", q + 1], Typed["none", OptionType[{NonNegativeIntegers}]], "parMem"[x, K]] == "some"[bag]],
 			"Rewrite"[hParOdd],
 			"Have"[hXNext, x + 1 == (q + 1) + (q + 1)], "LinearArithmetic",
 			"Have"[hAllNext, "allBelowEqual"[(x + 1) + k, "encodeBag4"[bag]]], "Rewrite"["equalitySymmetry"[eqSum]], "Exact"[hAllBd],
@@ -2655,7 +2655,7 @@ $system4Declarations = {
 			"Have"[hBag0, "strictlyAbove"[0, bag]], "Exact"["strictlyAboveWeaken"[q, 0, bag, "lessEqualZero"[q], hAbove2]],
 			"Have"[hParEven, "parMem"[x, K] == "memNat"[q + 1, bag]],
 			"Rewrite"[hParX], "Rewrite"[hX2], "Exact"["memNatEncodeBag4Even"[q, bag, hBag0]],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
 				"decodeS4Loop"[K, k, x + 1, "false", q],
 				"optionMap"[Function[{Typed[rest, {NonNegativeIntegers}]}, Prepend[q + 1][rest]], "decodeS4Loop"[K, k, x + 1, "false", q]],
 				"parMem"[x, K]] == "some"[bag]],
@@ -2681,10 +2681,10 @@ $system4Declarations = {
 			"Have"[notInRest, "memNat"[q + 1, bRest] == "false"],
 			"Have"[leE, q + 1 <= e], "LinearArithmetic",
 			"Exact"["memNatStrictlyAboveFalse"[q + 1, e, bRest, leE, hRestAbove]],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
 				"decodeS4Loop"[K, k, x + 1, "false", q],
 				"optionMap"[Function[{Typed[rest, {NonNegativeIntegers}]}, Prepend[q + 1][rest]], "decodeS4Loop"[K, k, x + 1, "false", q]],
-				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[q + 1, bRest], "true", Decide[q + 1 == e]]] == "some"[Prepend[e][bRest]]],
+				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[q + 1, bRest], "true", DecideProposition[q + 1 == e]]] == "some"[Prepend[e][bRest]]],
 			"Rewrite"["decideEqualFalse"[q + 1, e, neq]], "Rewrite"[notInRest],
 			"Have"[hAllNext, "allBelowEqual"[(x + 1) + k, "encodeBag4"[Prepend[e][bRest]]]], "Rewrite"["equalitySymmetry"[eqSum]], "Exact"[hAllBd],
 			"Have"[hMemNext, ForAll[{Typed[u, NonNegativeIntegers]}, Implies["memNat"[u, Prepend[e][bRest]] == "true", (Subtract[u, 1] + Subtract[u, 1]) + 1 <= (x + 1) + k]]],
@@ -2692,10 +2692,10 @@ $system4Declarations = {
 			"Exact"[ih[K, Prepend[e][bRest], x + 1, "false", q, hXNext, hParNext, "andIntroduction"[eGe2, hRestAbove], hAllNext, hMemNext]],
 			(* q + 1 == e: pop e off bag, recurse on bRest! *)
 			"Introduce"[eq],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Option[{NonNegativeIntegers}]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, OptionType[{NonNegativeIntegers}]],
 				"decodeS4Loop"[K, k, x + 1, "false", q],
 				"optionMap"[Function[{Typed[rest, {NonNegativeIntegers}]}, Prepend[q + 1][rest]], "decodeS4Loop"[K, k, x + 1, "false", q]],
-				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[q + 1, bRest], "true", Decide[q + 1 == e]]] == "some"[Prepend[e][bRest]]],
+				InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[q + 1, bRest], "true", DecideProposition[q + 1 == e]]] == "some"[Prepend[e][bRest]]],
 			"Rewrite"["decideEqualTrue"[q + 1, e, eq]],
 			"Have"[hParRest, ForAll[{Typed[y, NonNegativeIntegers]}, Implies[x + 1 <= y, Implies[y + 1 <= (x + 1) + k, "parMem"[y, K] == "memNat"[y, "encodeBag4"[bRest]]]]]],
 			"Introduce"[y, hy1, hy2],
@@ -2705,7 +2705,7 @@ $system4Declarations = {
 			"Have"[eSub, Subtract[e, 1] == q], "Rewrite"["equalitySymmetry"[eq]], "Reflexivity",
 			"Have"[yEq, y == q + q], "Rewrite"[eqY], "Rewrite"[eSub],
 			"Have"[f, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"[f],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[y, "encodeBag4"[bRest]], "true", Decide[y == Subtract[e, 1] + Subtract[e, 1]]] == "memNat"[y, "encodeBag4"[bRest]]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[y, "encodeBag4"[bRest]], "true", DecideProposition[y == Subtract[e, 1] + Subtract[e, 1]]] == "memNat"[y, "encodeBag4"[bRest]]],
 			"Rewrite"["decideEqualFalse"[y, Subtract[e, 1] + Subtract[e, 1], neqY]], "Reflexivity",
 			"Have"[hRestAbove2, "strictlyAbove"[q + 1, bRest]], "Rewrite"[eq], "Exact"[hRestAbove],
 			"Cases"[hAllBd], "Introduce"[heBd, hRestAllBd],
@@ -2713,7 +2713,7 @@ $system4Declarations = {
 			"Have"[hMemNext, ForAll[{Typed[u, NonNegativeIntegers]}, Implies["memNat"[u, bRest] == "true", (Subtract[u, 1] + Subtract[u, 1]) + 1 <= (x + 1) + k]]],
 			"Introduce"[u, mu],
 			"Have"[muBig, "memNat"[u, Prepend[e][bRest]] == "true"],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[u, bRest], "true", Decide[u == e]] == "true"],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[u, bRest], "true", DecideProposition[u == e]] == "true"],
 			"Have"[dec, Decidable[u == e]], "Exact"["naturalNumberEqualityDecidable"[u, e]], "Cases"[dec],
 			"Introduce"[nu], "Rewrite"["decideEqualFalse"[u, e, nu]], "Exact"[mu],
 			"Introduce"[eu], "Rewrite"["decideEqualTrue"[u, e, eu]], "Reflexivity",
@@ -2760,14 +2760,14 @@ $system4Declarations = {
 			"Introduce"[l], "Induction"[l], "Introduce"[hl], "Exact"["trueIntroduction"],
 			"Introduce"[e, rest, ih, hl],
 			"Have"[me, "memNat"[e, Prepend[e][rest]] == "true"],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[e, rest], "true", Decide[e == e]] == "true"],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[e, rest], "true", DecideProposition[e == e]] == "true"],
 			"Rewrite"["decideEqualTrue"[e, e, "equalityReflexivity"[e]]], "Reflexivity",
 			"Have"[heLt, (Subtract[e, 1] + Subtract[e, 1]) + 1 <= b], "Exact"[hl[e, me]],
 			"Have"[heLe, Subtract[e, 1] + Subtract[e, 1] <= 0 + b], "LinearArithmetic",
 			"Have"[hRestL, ForAll[{Typed[u, NonNegativeIntegers]}, Implies["memNat"[u, rest] == "true", (Subtract[u, 1] + Subtract[u, 1]) + 1 <= b]]],
 			"Introduce"[u, mu],
 			"Have"[muBig, "memNat"[u, Prepend[e][rest]] == "true"],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[u, rest], "true", Decide[u == e]] == "true"],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[u, rest], "true", DecideProposition[u == e]] == "true"],
 			"Have"[dec, Decidable[u == e]], "Exact"["naturalNumberEqualityDecidable"[u, e]], "Cases"[dec],
 			"Introduce"[nu], "Rewrite"["decideEqualFalse"[u, e, nu]], "Exact"[mu],
 			"Introduce"[eu], "Rewrite"["decideEqualTrue"[u, e, eu]], "Reflexivity",
@@ -2823,7 +2823,7 @@ $system4Declarations = {
 			"Have"[dec, Decidable[x == a]], "Exact"["naturalNumberEqualityDecidable"[x, a]], "Cases"[dec],
 			"Introduce"[neq],
 			"Have"[mStepEq, "memNat"[x, Prepend[a][rest]] == "memNat"[x, rest]],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[x, rest], "true", Decide[x == a]] == "memNat"[x, rest]],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[x, rest], "true", DecideProposition[x == a]] == "memNat"[x, rest]],
 			"Rewrite"["decideEqualFalse"[x, a, neq]], "Reflexivity",
 			"Exact"[ih[hrest, "equalityTransitivity"["equalitySymmetry"[mStepEq], hMem]]],
 			"Introduce"[eq], "Rewrite"[eq], "Exact"[ha]
@@ -2848,7 +2848,7 @@ $system4Declarations = {
 								"steps"["system4Step", k, c] == "some"[c2],
 								And[c2[["state"]] == "state4C",
 									And[c2[["right"]] == Typed[{}, {"System4Element"}],
-										"system4Step"[c2] == Typed["none", Option["System4Configuration"]]]]]]]]]]]],
+										"system4Step"[c2] == Typed["none", OptionType["System4Configuration"]]]]]]]]]]]],
 		{
 			"Introduce"[f, s, j, h, c, hRep, hRulesEmpty, hHas1],
 			"Cases"[hRep], "Introduce"[S0, hRep1], "Cases"[hRep1], "Introduce"[Krest, hRep2],
@@ -2903,7 +2903,7 @@ $system4Declarations = {
 							Typed[{}, {"System4Element"}], "state4C"],
 						"andIntroduction"[stepsRun, "andIntroduction"["equalityReflexivity"["state4C"],
 							"andIntroduction"["equalityReflexivity"[Typed[{}, {"System4Element"}]],
-								"equalityReflexivity"[Typed["none", Option["System4Configuration"]]]]]]]]]]
+								"equalityReflexivity"[Typed["none", OptionType["System4Configuration"]]]]]]]]]]
 		}
 	],
 	(* Terminal phase (Turing's hook #1: budgeted M decrements then exit in state C with 1 <= k!) *)
@@ -2917,7 +2917,7 @@ $system4Declarations = {
 								"steps"["system4Step", k, c] == "some"[c2],
 								And[c2[["state"]] == "state4C",
 									And[c2[["right"]] == Typed[{}, {"System4Element"}],
-										"system4Step"[c2] == Typed["none", Option["System4Configuration"]]]]]]]]]]]],
+										"system4Step"[c2] == Typed["none", OptionType["System4Configuration"]]]]]]]]]]]],
 		{
 			"Introduce"[M], "Induction"[M],
 			(* M = 0: e <= 1 and strictlyAbove[0, bag] => e == 1 => memNat[1, bag] == true *)
@@ -3004,7 +3004,7 @@ $system4Declarations = {
 		{
 			"Introduce"[z, s, neq, hs],
 			"Rewrite"["memNatXorMerge"[z, {1}, s, "trueIntroduction", hs]],
-			"Change"["xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "false", "true", Decide[z == 1]], "memNat"[z, s]] == "memNat"[z, s]],
+			"Change"["xorBool"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "false", "true", DecideProposition[z == 1]], "memNat"[z, s]] == "memNat"[z, s]],
 			"Rewrite"["decideEqualFalse"[z, 1, neq]], "Reflexivity"
 		}
 	],
@@ -3313,7 +3313,7 @@ $system4Declarations = {
 			"Rewrite"["encodeBag4ShiftUp1"[r]],
 			"Have"[bagEq, "memNat"[x + 2, "encodeBag4"[Prepend[1][restBag]]] == "memNat"[x, "encodeBag4"["shiftDown"[1, restBag]]]],
 			"Have"[neqX2, Not[x + 2 == 0]], "Introduce"[e], "Have"[f0, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"[f0],
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x + 2, "encodeBag4"[restBag]], "true", Decide[x + 2 == 0]] ==
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[q, Booleans]}, Booleans], "memNat"[x + 2, "encodeBag4"[restBag]], "true", DecideProposition[x + 2 == 0]] ==
 				"memNat"[x, "encodeBag4"["shiftDown"[1, restBag]]]],
 			"Rewrite"["decideEqualFalse"[x + 2, 0, neqX2]],
 			"Exact"["equalitySymmetry"["memNatEncodeBag4ShiftDown1"[x, restBag, hRestBag1]]],
@@ -3428,7 +3428,7 @@ $system4Declarations = {
 			"Have"[no1, "memNat"[1, Prepend[(bk + 1) + 1][restBag]] == "false"],
 			"Have"[neq1, Not[1 == (bk + 1) + 1]], "Introduce"[e], "Have"[f0, Typed[False, TypeUniverse[0]]], "LinearArithmetic", "Exact"[f0],
 			"Have"[le1, 1 <= (bk + 1) + 1], "LinearArithmetic",
-			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[1, restBag], "true", Decide[1 == (bk + 1) + 1]] == "false"],
+			"Change"[InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, Booleans], "memNat"[1, restBag], "true", DecideProposition[1 == (bk + 1) + 1]] == "false"],
 			"Rewrite"["decideEqualFalse"[1, (bk + 1) + 1, neq1]],
 			"Exact"["memNatStrictlyAboveFalse"[1, (bk + 1) + 1, restBag, le1, hRestAbove]],
 			"Exact"["repS4DStep"[f, "system5Configuration"[Prepend[(bk + 1) + 1][restBag], Prepend[r][restRules]], j, h1, c, hRep, no1]]

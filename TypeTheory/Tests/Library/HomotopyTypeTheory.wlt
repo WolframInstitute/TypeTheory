@@ -26,7 +26,7 @@ VerificationTest[
 
 VerificationTest[
 	{
-		WeakHeadNormalForm[TypeTheoryTerm[Transport[Function[{Typed[b, Booleans]}, Booleans], "equalityReflexivity"["true"], "false"], hott]],
+		WeakHeadNormalForm[TypeTheoryTerm[HomotopyTransport[Function[{Typed[b, Booleans]}, Booleans], "equalityReflexivity"["true"], "false"], hott]],
 		WeakHeadNormalForm[TypeTheoryTerm["circleInduction"[Function[{Typed[x, Circle]}, Booleans], "true", "transportConstant"["circleLoop", "true"], "circleBase"], hott]]
 	},
 	{TypeTheoryTerm["false", hott], TypeTheoryTerm["true", hott]},
@@ -35,7 +35,7 @@ VerificationTest[
 
 VerificationTest[
 	{
-		MatchQ[TypeTheoryCheck[TypeTheoryTerm["universeNotSet", hott], TypeTheoryTerm[Not[IsSet[TypeUniverse[1]]], hott]], _Success],
+		MatchQ[TypeTheoryCheck[TypeTheoryTerm["universeNotSet", hott], TypeTheoryTerm[Not["isSet"[TypeUniverse[1]]], hott]], _Success],
 		TypeTheoryType[TypeTheoryTerm[Typed[True, Booleans], hott]],
 		TypeTheoryType[TypeTheoryTerm["trueIntroduction", hott]]
 	},
@@ -67,7 +67,7 @@ VerificationTest[
 							cast = Function[{Typed[C, TypeUniverse[1]], Typed[e, StrictEqual[Booleans, C]], Typed[b, Booleans]},
 								InductiveRecursor[StrictEqual][Function[{Typed[D, TypeUniverse[1]], Typed[k, StrictEqual[Booleans, D]]}, D], b, e]
 							],
-							onTrue = Function[{Typed[e, Equivalence[Booleans, Booleans]]}, e[[1]]["true"]]
+							onTrue = Function[{Typed[e, TypeEquivalence[Booleans, Booleans]]}, e[[1]]["true"]]
 						},
 						With[
 							{
@@ -78,7 +78,7 @@ VerificationTest[
 								],
 								viaUnivalence = "equalityCongruence"[onTrue, "univalence"[Booleans, Booleans][[4]]["negationEquivalence"]]
 							},
-							Transport[
+							HomotopyTransport[
 								Function[{Typed[b, Booleans]}, InductiveRecursor[Booleans][Function[{Typed[t, Booleans]}, TypeUniverse[1]], True, False, b]],
 								"equalityTransitivity"["equalitySymmetry"[viaUnivalence], agree["true"]],
 								"trueIntroduction"

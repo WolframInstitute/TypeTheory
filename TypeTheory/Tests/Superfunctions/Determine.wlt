@@ -793,7 +793,7 @@ VerificationTest[
 				HoldComplete[ForAll[{Typed[x, Expressions], Typed[y, Expressions]},
 					"DownValues[firstArgument]"[Construct[Unevaluated[firstArgument], x, y]] == "some"[y]]],
 				HoldComplete[ForAll[{Typed[x, Expressions], Typed[y, Expressions]},
-					"DownValues[firstArgument]"[Construct[Unevaluated[firstArgument], x, y]] == Typed["none", Option[Expressions]]]],
+					"DownValues[firstArgument]"[Construct[Unevaluated[firstArgument], x, y]] == Typed["none", OptionType[Expressions]]]],
 				HoldComplete[ForAll[{Typed[x, Expressions]},
 					"DownValues[firstArgument]"[Construct[Unevaluated[firstArgument], x]] == "some"[x]]],
 				HoldComplete[Unevaluated[g[0]] == Unevaluated[g[1]]]

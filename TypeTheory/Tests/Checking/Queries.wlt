@@ -411,7 +411,7 @@ VerificationTest[
 VerificationTest[
 	{
 		WeakHeadNormalForm[TypeTheoryTerm[MatchFirst[MatchValue[3]]]] === TypeTheoryTerm["some"[3], TypeTheoryEnvironment["Prelude"]],
-		TypeTheoryType[Arguments] === TypeTheoryTerm[Expressions -> Expressions..., TypeTheoryEnvironment["Prelude"]],
+		TypeTheoryType[ExpressionArguments] === TypeTheoryTerm[Expressions -> Expressions..., TypeTheoryEnvironment["Prelude"]],
 		TypeTheoryProof[2 + 2 == 4, "Integers", {"Reflexivity"}]["Goals"],
 		Head[TypeTheoryEnvironment["Integers", {TypeTheoryAxiom[namedEnvironmentAxiom, Integers]}]],
 		FailureQ[TypeTheoryTerm[1, "NoSuchEnvironment"]],
@@ -456,11 +456,11 @@ VerificationTest[
 	{
 		TypeTheoryExpression[TypeTheoryTerm[Map[n |-> n^2, {1, 2, 3}]], HoldComplete],
 		TypeTheoryExpression[TypeTheoryTerm[Typed[-3, Integers] + 1, "Integers"], HoldComplete],
-		TypeTheoryExpression[TypeTheoryTerm[Decide[2 <= 3]], HoldComplete],
-		TypeTheoryExpression[TypeTheoryTerm[{Arguments[readingHead[1, 2, 3]]}], HoldComplete],
-		TypeTheoryExpression[TypeTheoryTerm[Typed["none", Option[NonNegativeIntegers]]], HoldComplete],
+		TypeTheoryExpression[TypeTheoryTerm[DecideProposition[2 <= 3]], HoldComplete],
+		TypeTheoryExpression[TypeTheoryTerm[{ExpressionArguments[readingHead[1, 2, 3]]}], HoldComplete],
+		TypeTheoryExpression[TypeTheoryTerm[Typed["none", OptionType[NonNegativeIntegers]]], HoldComplete],
 		TypeTheoryExpression[TypeTheoryTerm[Typed["none", Strings]], HoldComplete],
-		TypeTheoryExpression[TypeTheoryTerm[FromString["Hi"]], HoldComplete],
+		TypeTheoryExpression[TypeTheoryTerm[FromStringLiteral["Hi"]], HoldComplete],
 		TypeTheoryExpression[TypeTheoryTerm[Unevaluated[1 + 2]], HoldComplete],
 		TypeTheoryExpression[TypeTheoryTerm[Construct[readingHead, 1 + 2, Unevaluated[1 + 2]]], HoldComplete],
 		TypeTheoryExpression[TypeTheoryTerm[{TypedImplicit[A, TypeUniverse[1]], Typed[x, A]} |-> x], HoldComplete],
@@ -492,7 +492,7 @@ VerificationTest[
 			agreeQ[TypeTheoryTerm[1/2 + 1/3, "Rationals"]],
 			agreeQ[TypeTheoryTerm[Lookup[<|"a" -> 1, "b" -> 2|>, "c"]]],
 			agreeQ[TypeTheoryTerm[ReplaceRepeated[log[a b c], log[x_ y_] :> log[x] + log[y]]]],
-			agreeQ[TypeTheoryTerm[{Arguments[readingHead[1, 2, 3]]}]],
+			agreeQ[TypeTheoryTerm[{ExpressionArguments[readingHead[1, 2, 3]]}]],
 			agreeQ[TypeTheoryTerm[Typed["text", NonNegativeIntegers | Strings]]],
 			agreeQ[TypeTheoryTerm[If[2 == 3, 1, 5]]],
 			agreeQ[TypeTheoryTerm[Construct[readingHead, 1 + 2, Unevaluated[1 + 2]]]],
@@ -559,11 +559,11 @@ VerificationTest[
 			! FreeQ[normal, _Typed]
 		}]],
 		{
-			TypeTheoryTerm[FromString["Hi"]],
+			TypeTheoryTerm[FromStringLiteral["Hi"]],
 			TypeTheoryTerm[Typed[{}, {NonNegativeIntegers}]],
 			TypeTheoryTerm[Typed["right"[Typed["text", Strings]], NonNegativeIntegers | Strings]],
 			TypeTheoryTerm["pair"[Typed[{}, {NonNegativeIntegers}], 1]],
-			TypeTheoryTerm[Typed["some"[3], Option[NonNegativeIntegers]]],
+			TypeTheoryTerm[Typed["some"[3], OptionType[NonNegativeIntegers]]],
 			TypeTheoryTerm[2 + 3]
 		}
 	],

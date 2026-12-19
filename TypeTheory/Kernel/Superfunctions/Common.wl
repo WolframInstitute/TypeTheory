@@ -661,7 +661,7 @@ $standardAxiomNames = HoldComplete /@ {"choice", "propositionalExtensionality", 
 expressionBinders[dependentFunctionType[_, constantReference[HoldComplete[Expressions], {}], body_, _], count_Integer] /; count < 8 :=
 	expressionBinders[body, count + 1]
 expressionBinders[application[application[application[constantReference[HoldComplete[Equal], _],
-	constantReference[HoldComplete[Expressions], {}] | application[constantReference[HoldComplete[Option], _], constantReference[HoldComplete[Expressions], {}]]], _], _], count_Integer] := count
+	constantReference[HoldComplete[Expressions], {}] | application[constantReference[HoldComplete[OptionType], _], constantReference[HoldComplete[Expressions], {}]]], _], _], count_Integer] := count
 expressionBinders[_, _] := None
 
 (* Peel leading non-propositional universal binders (e.g. ForAll[{Typed[a, N], Typed[b, N]}, body]) *)

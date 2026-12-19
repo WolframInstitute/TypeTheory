@@ -1012,7 +1012,7 @@ $numberTheoryDeclarations = {
 	   gives 0. *)
 	TypeTheoryDefinition[MultiplicativeOrder, Typed[
 		Function[{Typed[a, Integers], Typed[m, NonNegativeIntegers]}, With[{modulus = "integerOfNatural"[m]},
-			"firstNaturalFrom"[Function[{Typed[k, NonNegativeIntegers]}, Decide["integerPowerMod"[a, k, modulus] == "integerMod"["integerOfNatural"[1], modulus]]], m, 1]
+			"firstNaturalFrom"[Function[{Typed[k, NonNegativeIntegers]}, DecideProposition["integerPowerMod"[a, k, modulus] == "integerMod"["integerOfNatural"[1], modulus]]], m, 1]
 		]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
@@ -1020,7 +1020,7 @@ $numberTheoryDeclarations = {
 	   none, where Wolfram's ModularInverse fails, the search gives 0. *)
 	TypeTheoryDefinition[ModularInverse, Typed[
 		Function[{Typed[a, Integers], Typed[m, NonNegativeIntegers]}, With[{modulus = "integerOfNatural"[m]},
-			"firstNaturalFrom"[Function[{Typed[k, NonNegativeIntegers]}, Decide["integerMod"[a "integerOfNatural"[k], modulus] == "integerMod"["integerOfNatural"[1], modulus]]], m, 0]
+			"firstNaturalFrom"[Function[{Typed[k, NonNegativeIntegers]}, DecideProposition["integerMod"[a "integerOfNatural"[k], modulus] == "integerMod"["integerOfNatural"[1], modulus]]], m, 0]
 		]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
@@ -1040,7 +1040,7 @@ $numberTheoryDeclarations = {
 				"none"
 			]]
 		],
-		NonNegativeIntegers -> NonNegativeIntegers -> Integers -> NonNegativeIntegers -> Option[CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]]
+		NonNegativeIntegers -> NonNegativeIntegers -> Integers -> NonNegativeIntegers -> OptionType[CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]]
 	]],
 	(* The least residue and the modulus of the solutions of the congruences x == r mod m, the residues and the moduli
 	   paired by position: "none" where the lists differ in length, a modulus is 0 or two congruences conflict. Each
@@ -1048,20 +1048,20 @@ $numberTheoryDeclarations = {
 	TypeTheoryDefinition["congruenceSolution", Typed[
 		With[{residueType = CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]},
 			Function[{Typed[residues, {Integers}]}, InductiveRecursor[List][
-				Function[{Typed[rest, {Integers}]}, {NonNegativeIntegers} -> Option[residueType]],
+				Function[{Typed[rest, {Integers}]}, {NonNegativeIntegers} -> OptionType[residueType]],
 				Function[{Typed[moduli, {NonNegativeIntegers}]}, InductiveRecursor[List][
-					Function[{Typed[others, {NonNegativeIntegers}]}, Option[residueType]],
+					Function[{Typed[others, {NonNegativeIntegers}]}, OptionType[residueType]],
 					"some"["pair"[0, 1]],
-					Function[{Typed[m, NonNegativeIntegers], Typed[others, {NonNegativeIntegers}], Typed[previous, Option[residueType]]}, "none"],
+					Function[{Typed[m, NonNegativeIntegers], Typed[others, {NonNegativeIntegers}], Typed[previous, OptionType[residueType]]}, "none"],
 					moduli
 				]],
-				Function[{Typed[r, Integers], Typed[rest, {Integers}], Typed[solution, {NonNegativeIntegers} -> Option[residueType]]},
+				Function[{Typed[r, Integers], Typed[rest, {Integers}], Typed[solution, {NonNegativeIntegers} -> OptionType[residueType]]},
 					Function[{Typed[moduli, {NonNegativeIntegers}]}, InductiveRecursor[List][
-						Function[{Typed[others, {NonNegativeIntegers}]}, Option[residueType]],
+						Function[{Typed[others, {NonNegativeIntegers}]}, OptionType[residueType]],
 						"none",
-						Function[{Typed[m, NonNegativeIntegers], Typed[others, {NonNegativeIntegers}], Typed[previous, Option[residueType]]},
-							InductiveRecursor[Option][
-								Function[{Typed[candidate, Option[residueType]]}, Option[residueType]],
+						Function[{Typed[m, NonNegativeIntegers], Typed[others, {NonNegativeIntegers}], Typed[previous, OptionType[residueType]]},
+							InductiveRecursor[OptionType][
+								Function[{Typed[candidate, OptionType[residueType]]}, OptionType[residueType]],
 								"none",
 								Function[{Typed[residue, residueType]}, "mergeCongruenceResidue"[residue[[1]], residue[[2]], r, m]],
 								solution[others]
@@ -1073,15 +1073,15 @@ $numberTheoryDeclarations = {
 				residues
 			]]
 		],
-		{Integers} -> {NonNegativeIntegers} -> Option[CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]]
+		{Integers} -> {NonNegativeIntegers} -> OptionType[CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]]
 	]],
 	(* ChineseRemainder[{r1, ..., rk}, {m1, ..., mk}], the least natural number x with x == ri mod mi for each i, Wolfram's
 	   wherever Wolfram's has a value, and 0 where Wolfram leaves it unevaluated or refuses it: at empty lists, lists of
 	   different lengths, a modulus 0 or conflicting congruences *)
 	TypeTheoryDefinition[ChineseRemainder, Typed[
 		With[{residueType = CartesianProductType[NonNegativeIntegers, NonNegativeIntegers]},
-			Function[{Typed[residues, {Integers}], Typed[moduli, {NonNegativeIntegers}]}, If[Length[residues] == 0, 0, InductiveRecursor[Option][
-				Function[{Typed[candidate, Option[residueType]]}, NonNegativeIntegers],
+			Function[{Typed[residues, {Integers}], Typed[moduli, {NonNegativeIntegers}]}, If[Length[residues] == 0, 0, InductiveRecursor[OptionType][
+				Function[{Typed[candidate, OptionType[residueType]]}, NonNegativeIntegers],
 				0,
 				Function[{Typed[residue, residueType]}, residue[[1]]],
 				"congruenceSolution"[residues, moduli]
@@ -1211,7 +1211,7 @@ $numberTheoryDeclarations = {
 			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
 			0,
 			Function[{Typed[d, NonNegativeIntegers], Typed[s, NonNegativeIntegers]},
-				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], s, s + 1, Decide[PrimeQ[d + 1]]]
+				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], s, s + 1, DecideProposition[PrimeQ[d + 1]]]
 			],
 			n
 		]],
@@ -1320,7 +1320,7 @@ $numberTheoryDeclarations = {
 			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
 			0,
 			Function[{Typed[k, NonNegativeIntegers], Typed[s, NonNegativeIntegers]},
-				InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], s, s + 1, Decide[Divisible[n, b^(k + 1)]]]
+				InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], s, s + 1, DecideProposition[Divisible[n, b^(k + 1)]]]
 			],
 			n
 		]],
@@ -1334,8 +1334,8 @@ $numberTheoryDeclarations = {
 				InductiveRecursor[Booleans][
 					Function[{Typed[b, Booleans]}, NonNegativeIntegers],
 					s,
-					InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], s, s + 1, Decide[PrimeQ[d + 1]]],
-					Decide[Divisible[n, d + 1]]
+					InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], s, s + 1, DecideProposition[PrimeQ[d + 1]]],
+					DecideProposition[Divisible[n, d + 1]]
 				]
 			],
 			n
@@ -1350,8 +1350,8 @@ $numberTheoryDeclarations = {
 				InductiveRecursor[Booleans][
 					Function[{Typed[b, Booleans]}, NonNegativeIntegers],
 					s,
-					InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], s, s + "exponentOf"[n, d + 1], Decide[PrimeQ[d + 1]]],
-					Decide[Divisible[n, d + 1]]
+					InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], s, s + "exponentOf"[n, d + 1], DecideProposition[PrimeQ[d + 1]]],
+					DecideProposition[Divisible[n, d + 1]]
 				]
 			],
 			n
@@ -1479,7 +1479,7 @@ $numberTheoryDeclarations = {
 			Function[{Typed[b, Booleans]}, Integers],
 			"integerOfNatural"[0],
 			"integerPower"["integerNegation"["integerOfNatural"[1]], PrimeNu[n]],
-			Decide[SquareFreeQ[n]]
+			DecideProposition[SquareFreeQ[n]]
 		]],
 		NonNegativeIntegers -> Integers
 	]],
@@ -1599,7 +1599,7 @@ $numberTheoryDeclarations = {
 			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
 			Function[{Typed[k, NonNegativeIntegers]}, k],
 			Function[{Typed[j, NonNegativeIntegers], Typed[search, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[k, NonNegativeIntegers]},
-				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], search[k + 1], k, Decide[PrimeQ[k]]]
+				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], search[k + 1], k, DecideProposition[PrimeQ[k]]]
 			]],
 			f
 		]],
@@ -1814,7 +1814,7 @@ $numberTheoryDeclarations = {
 		Function[{Typed[p, NonNegativeIntegers], Typed[e, NonNegativeIntegers]}, InductiveRecursor[Booleans][
 			Function[{Typed[b, Booleans]}, NonNegativeIntegers],
 			p^Subtract[e, 1] Subtract[p, 1],
-			InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], p^Subtract[e, 1] Subtract[p, 1], 2^Subtract[e, 2], Decide[3 <= e]],
+			InductiveRecursor[Booleans][Function[{Typed[c, Booleans]}, NonNegativeIntegers], p^Subtract[e, 1] Subtract[p, 1], 2^Subtract[e, 2], DecideProposition[3 <= e]],
 			"equal"[p, 2]
 		]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
@@ -1833,9 +1833,9 @@ $numberTheoryDeclarations = {
 							Function[{Typed[c, Booleans]}, NonNegativeIntegers],
 							s,
 							LCM[s, "unitExponentOfPrimePower"[d + 1, IntegerExponent[n, d + 1]]],
-							Decide[PrimeQ[d + 1]]
+							DecideProposition[PrimeQ[d + 1]]
 						],
-						Decide[Divisible[n, d + 1]]
+						DecideProposition[Divisible[n, d + 1]]
 					]
 				],
 				n
@@ -2348,7 +2348,7 @@ $numberTheoryDeclarations = {
 	   the n that have no primitive root, where Wolfram's stays unevaluated *)
 	TypeTheoryDefinition["primitiveRootFrom", Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]},
-			"firstNaturalFrom"[Function[{Typed[g, NonNegativeIntegers]}, Decide[MultiplicativeOrder["integerOfNatural"[g], n] == EulerPhi[n]]], Subtract[n, k], k]
+			"firstNaturalFrom"[Function[{Typed[g, NonNegativeIntegers]}, DecideProposition[MultiplicativeOrder["integerOfNatural"[g], n] == EulerPhi[n]]], Subtract[n, k], k]
 		],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
@@ -2361,7 +2361,7 @@ $numberTheoryDeclarations = {
 	TypeTheoryDefinition[PrimitiveRoot, Typed[
 		Function[{Typed[n, NonNegativeIntegers]}, With[{m = If[Mod[n, 2] == 0, Quotient[n, 2], n]},
 			If[n == 2, 1, If[n == 4, 3, If[Mod[n, 4] == 0, 0, If[3 <= m && PrimePowerQ[m],
-				With[{p = "firstNaturalFrom"[Function[{Typed[d, NonNegativeIntegers]}, Decide[Divisible[m, d]]], m, 2]},
+				With[{p = "firstNaturalFrom"[Function[{Typed[d, NonNegativeIntegers]}, DecideProposition[Divisible[m, d]]], m, 2]},
 					With[{g = "oddPrimePowerRoot"[p, IntegerExponent[m, p]]}, If[m == n, g, If[Mod[g, 2] == 1, g, g + m]]]
 				],
 				0
@@ -3682,7 +3682,7 @@ $numberTheoryDeclarations = {
 			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers],
 			Function[{Typed[k, NonNegativeIntegers]}, k],
 			Function[{Typed[j, NonNegativeIntegers], Typed[search, NonNegativeIntegers -> NonNegativeIntegers]}, Function[{Typed[k, NonNegativeIntegers]},
-				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], search[Subtract[k, 1]], k, Decide[PrimeQ[k]]]
+				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], search[Subtract[k, 1]], k, DecideProposition[PrimeQ[k]]]
 			]],
 			f
 		]],

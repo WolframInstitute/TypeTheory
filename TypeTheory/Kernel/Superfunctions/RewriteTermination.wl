@@ -54,7 +54,7 @@ terminationPointwiseRules[heldExpr_HoldComplete, heldRules_HoldComplete, environ
 			Failure["UntranslatableRules", <|"MessageTemplate" -> "The rewrite rules could not be formalized.", "MessageParameters" -> {}|>],
 
 			withStoreCleanup[
-				With[{rulesDef = Replace[matchFnHeld, HoldComplete[fn_] :> TypeTheoryDefinition["targetRules", Typed[fn, Expressions -> Match[Expressions]]]]},
+				With[{rulesDef = Replace[matchFnHeld, HoldComplete[fn_] :> TypeTheoryDefinition["targetRules", Typed[fn, Expressions -> MatchResults[Expressions]]]]},
 					rulesEnv = Quiet @ TypeTheoryEnvironment[environment, {rulesDef}];
 					If[ FailureQ[rulesEnv],
 						rulesEnv,
@@ -218,19 +218,19 @@ terminationPointwiseSymbol[heldExpr_HoldComplete, heldHead : HoldComplete[head_S
 						TypeTheoryDefinition["iterateDownValues", Typed[
 							Function[{Typed[n, NonNegativeIntegers], Typed[e, Expressions]},
 								InductiveRecursor[NonNegativeIntegers][
-									Typed[k, NonNegativeIntegers] |-> Option[Expressions],
+									Typed[k, NonNegativeIntegers] |-> OptionType[Expressions],
 									"some"[e],
-									{Typed[k, NonNegativeIntegers], Typed[acc, Option[Expressions]]} |->
-										InductiveRecursor[Option][
-											Typed[o, Option[Expressions]] |-> Option[Expressions],
-											Typed["none", Option[Expressions]],
+									{Typed[k, NonNegativeIntegers], Typed[acc, OptionType[Expressions]]} |->
+										InductiveRecursor[OptionType][
+											Typed[o, OptionType[Expressions]] |-> OptionType[Expressions],
+											Typed["none", OptionType[Expressions]],
 											Typed[x, Expressions] |-> dv[x],
 											acc
 										],
 									n
 								]
 							],
-							NonNegativeIntegers -> Expressions -> Option[Expressions]
+							NonNegativeIntegers -> Expressions -> OptionType[Expressions]
 						]]
 					}]
 				];
@@ -310,7 +310,7 @@ reduceDownValuesStep[env_, dvName_String, exprCore_] := Module[{stepTerm, nf, nf
 	nf = Quiet @ catchKernelFailure[NormalForm[coreToTypeTheoryTerm[env, <||>, stepTerm]]];
 	If[ FailureQ[nf],
 		$Failed,
-		nfCore = First[elaborateClosedTerm[env, heldTerm[nf], Construct[application, coreConstant[HoldComplete[Option], {0}], coreConstant[HoldComplete[Expressions]]], {}]];
+		nfCore = First[elaborateClosedTerm[env, heldTerm[nf], Construct[application, coreConstant[HoldComplete[OptionType], {0}], coreConstant[HoldComplete[Expressions]]], {}]];
 		Replace[applicationSpine[nfCore], {
 			{constantReference[HoldComplete["none"], _], _} :> "None",
 			{constantReference[HoldComplete["some"], _], {_, inner_}} :> inner,
@@ -323,7 +323,7 @@ buildDownValuesTerminationResult[iterEnv_, heldExpr_, exprCore_, nfCore_, steps_
 	{nId, ctx, optExpr, noneTerm, iterN, eqTerm, pred, exStmt, witProof},
 	nId = freshFreeVariable[];
 	ctx = extendContext[<||>, nId, HoldComplete["n"], coreNaturals[], "Explicit"];
-	optExpr = Construct[application, coreConstant[HoldComplete[Option], {0}], coreConstant[HoldComplete[Expressions]]];
+	optExpr = Construct[application, coreConstant[HoldComplete[OptionType], {0}], coreConstant[HoldComplete[Expressions]]];
 	noneTerm = Construct[application, coreConstant[HoldComplete["none"], {0}], coreConstant[HoldComplete[Expressions]]];
 	iterN = makeApplication[coreConstant[HoldComplete["iterateDownValues"]], {freeVariable[nId], exprCore}];
 	eqTerm = coreEquality[optExpr, iterN, noneTerm, {1}];
@@ -354,7 +354,7 @@ buildLassoNonTerminationProof[env_, exprCore_, states_List, mode : "DownValues" 
 	nId = freshFreeVariable[];
 	ctx = extendContext[<||>, nId, HoldComplete["n"], coreNaturals[], "Explicit"];
 	If[ mode === "DownValues",
-		optExpr = Construct[application, coreConstant[HoldComplete[Option], {0}], coreConstant[HoldComplete[Expressions]]];
+		optExpr = Construct[application, coreConstant[HoldComplete[OptionType], {0}], coreConstant[HoldComplete[Expressions]]];
 		noneTerm = Construct[application, coreConstant[HoldComplete["none"], {0}], coreConstant[HoldComplete[Expressions]]];
 		iterN = makeApplication[coreConstant[HoldComplete["iterateDownValues"]], {freeVariable[nId], exprCore}];
 		invBody = Fold[
@@ -508,13 +508,13 @@ unfoldIterStepInGoal[proof_TypeTheoryProof] := Module[{d = First[proof], g, cur,
 			term : application[application[constantReference[HoldComplete["iterateDownValues"], _], application[constantReference[HoldComplete["successor"], _], k_]], e_] /; dvConst =!= None :>
 				With[
 					{
-						optExpr = Construct[application, coreConstant[HoldComplete[Option], {0}], coreConstant[HoldComplete[Expressions]]],
+						optExpr = Construct[application, coreConstant[HoldComplete[OptionType], {0}], coreConstant[HoldComplete[Expressions]]],
 						noneTerm = Construct[application, coreConstant[HoldComplete["none"], {0}], coreConstant[HoldComplete[Expressions]]],
 						prevCall = makeApplication[coreConstant[HoldComplete["iterateDownValues"]], {k, e}]
 					},
 					{
 						stepped = makeApplication[
-							coreConstant[recursorName[HoldComplete[Option]], {1, 0}],
+							coreConstant[recursorName[HoldComplete[OptionType]], {1, 0}],
 							{
 								coreConstant[HoldComplete[Expressions]],
 								Construct[lambdaAbstraction, HoldComplete["o"], optExpr, optExpr, "Explicit"],
@@ -614,7 +614,7 @@ closeSomeEqualsNoneBranch[proof_TypeTheoryProof, optExpr_] := Module[
 		Failure["MissingOptionEquations", <||>],
 
 		(* Rewrite t -> none in someHypId, or transport True along equalitySymmetry[someHyp] ++ noneHyp.
-		   Even cleaner: build isSome : Option[Expressions] -> Prop := Option_rec[False, _ |-> True],
+		   Even cleaner: build isSome : OptionType[Expressions] -> Prop := Option_rec[False, _ |-> True],
 		   prove isSome[some[s]] = True by "trueIntroduction", transport along sym[someHyp] and noneHyp to get isSome[none] = False. *)
 		With[
 			{
@@ -629,7 +629,7 @@ closeSomeEqualsNoneBranch[proof_TypeTheoryProof, optExpr_] := Module[
 					extendContext[ctx, oId, HoldComplete["o"], optExpr, "Explicit"],
 					{oId},
 					makeApplication[
-						coreConstant[recursorName[HoldComplete[Option]], {1, 0}],
+						coreConstant[recursorName[HoldComplete[OptionType]], {1, 0}],
 						{
 							coreConstant[HoldComplete[Expressions]],
 							Construct[lambdaAbstraction, HoldComplete["m"], optExpr, universeSort[0], "Explicit"],
@@ -1127,19 +1127,19 @@ certifySelfEmbeddingDivergence[env_, HoldComplete[symbol_Symbol], dvs_List] := M
 					TypeTheoryDefinition["iterateDownValues", Typed[
 						Function[{Typed[n, NonNegativeIntegers], Typed[e, Expressions]},
 							InductiveRecursor[NonNegativeIntegers][
-								Typed[k, NonNegativeIntegers] |-> Option[Expressions],
+								Typed[k, NonNegativeIntegers] |-> OptionType[Expressions],
 								"some"[e],
-								{Typed[k, NonNegativeIntegers], Typed[acc, Option[Expressions]]} |->
-									InductiveRecursor[Option][
-										Typed[o, Option[Expressions]] |-> Option[Expressions],
-										Typed["none", Option[Expressions]],
+								{Typed[k, NonNegativeIntegers], Typed[acc, OptionType[Expressions]]} |->
+									InductiveRecursor[OptionType][
+										Typed[o, OptionType[Expressions]] |-> OptionType[Expressions],
+										Typed["none", OptionType[Expressions]],
 										Typed[x, Expressions] |-> dv[x],
 										acc
 									],
 								n
 							]
 						],
-						NonNegativeIntegers -> Expressions -> Option[Expressions]
+						NonNegativeIntegers -> Expressions -> OptionType[Expressions]
 					]]
 				]]
 			];
@@ -1151,7 +1151,7 @@ certifySelfEmbeddingDivergence[env_, HoldComplete[symbol_Symbol], dvs_List] := M
 					{
 						fAtom = Construct[application, coreConstant[HoldComplete["atom"]], Construct[application, coreConstant[HoldComplete["symbolAtom"]], stringLiteralCore[fullName[symbol]]]],
 						zeroAtom = Construct[application, coreConstant[HoldComplete["atom"]], Construct[application, coreConstant[HoldComplete["naturalAtom"]], naturalLiteral[0]]],
-						optExpr = Construct[application, coreConstant[HoldComplete[Option], {0}], coreConstant[HoldComplete[Expressions]]],
+						optExpr = Construct[application, coreConstant[HoldComplete[OptionType], {0}], coreConstant[HoldComplete[Expressions]]],
 						noneTerm = Construct[application, coreConstant[HoldComplete["none"], {0}], coreConstant[HoldComplete[Expressions]]]
 					},
 					{

@@ -1463,7 +1463,7 @@ decide[data_, goal_] := With[{current = currentGoal[data, goal], environment = d
 			tacticFailure["NotDecidable", "No instance of Decidable decides the goal `1`.", data, goal]
 		];
 		(* the computation of a closed decision remembers its steps, as a kernel check does *)
-		Replace[withKernelCaches[weakHeadNormalForm[environment, current["Context"], makeApplication[preludeConstant[Decide], {current["Type"], decision}]]], {
+		Replace[withKernelCaches[weakHeadNormalForm[environment, current["Context"], makeApplication[preludeConstant[DecideProposition], {current["Type"], decision}]]], {
 			constantReference[HoldComplete["true"], _] :> solveGoal[data, goal, makeApplication[preludeConstant["decideSoundness"], {
 				current["Type"],
 				decision,
@@ -1475,7 +1475,7 @@ decide[data_, goal_] := With[{current = currentGoal[data, goal], environment = d
 	]
 ]
 
-$decisionConstants = HoldComplete /@ Unevaluated[{Decidable, Decide, "decideSoundness", Booleans, "true", "equalityReflexivity"}]
+$decisionConstants = HoldComplete /@ Unevaluated[{Decidable, DecideProposition, "decideSoundness", Booleans, "true", "equalityReflexivity"}]
 
 SetAttributes[preludeConstant, HoldAll]
 preludeConstant[name_] := constantReference[HoldComplete[name], {}]

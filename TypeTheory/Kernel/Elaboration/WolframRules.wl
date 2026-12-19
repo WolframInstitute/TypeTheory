@@ -5,12 +5,12 @@ WolframRules: the rules of a Wolfram Language symbol as a term of TypeTheoryEnvi
 TypeTheoryFormalize[f, "Meaning" -> "Rules"] declares.
 
 The rules of f are the first nonempty table from DownValues, SubValues, OwnValues and UpValues.
-The definition has type Expressions -> Option[Expressions]. It gives the right side of the first matching rule,
+The definition has type Expressions -> OptionType[Expressions]. It gives the right side of the first matching rule,
 or "none" where the expression stays as it is. It is
 
 	Function[{Typed[expression, Expressions]}, MatchFirst[MatchSum[rule1, MatchSum[rule2, ...]]]]
 
-each rule a Match of the expressions its right side gives, quoted, its pattern variables the parts they match. The
+each rule a MatchResults of the expressions its right side gives, quoted, its pattern variables the parts they match. The
 left side of each rule is translated from the pattern itself, construct by construct:
 
 	_, _h, x_                          the part itself, a Condition on SameQ of its Head and h, the part bound to x
@@ -51,7 +51,7 @@ PackageScoped[predicateMatchFunction]
 
 predicateMatchFunction::usage = "predicateMatchFunction[name, statements] gives the matching function of a predicate defined by patterns with a final False, or None."
 
-rulesMatchFunction::usage = "rulesMatchFunction[{HoldComplete[rule], ...}] gives HoldComplete of the term of type Expressions -> Match[Expressions] whose results are those of the rules at an expression, in order, or {\"Untranslatable\", rule} for the first rule that does not translate."
+rulesMatchFunction::usage = "rulesMatchFunction[{HoldComplete[rule], ...}] gives HoldComplete of the term of type Expressions -> MatchResults[Expressions] whose results are those of the rules at an expression, in order, or {\"Untranslatable\", rule} for the first rule that does not translate."
 rulesDeclarations::usage = "rulesDeclarations[environment, HoldComplete[symbol]] gives declarations for the rules of symbol, named by the table that supplies them."
 
 
@@ -147,12 +147,12 @@ ruleTable[HoldComplete[symbol_Symbol]] := With[{statements = definitionStatement
    keep their full names, as two symbols of one name in two contexts are different expressions *)
 rulesName[source_String, HoldComplete[symbol_Symbol]] := source <> "[" <> SymbolName[Unevaluated[symbol]] <> "]"
 
-rulesDefinition[source_String, held_, HoldComplete[value_]] := With[{name = rulesName[source, held]}, TypeTheoryDefinition[name, Typed[value, Expressions -> Option[Expressions]]]]
+rulesDefinition[source_String, held_, HoldComplete[value_]] := With[{name = rulesName[source, held]}, TypeTheoryDefinition[name, Typed[value, Expressions -> OptionType[Expressions]]]]
 
 (* the value of the rules, or {"Untranslatable", rule} for the first rule that does not translate *)
 translatedRules[statements_List] := Catch[
 	Replace[ruleMatch /@ statements, {
-		{} :> HoldComplete[Function[{Typed[expression, Expressions]}, Typed["none", Option[Expressions]]]],
+		{} :> HoldComplete[Function[{Typed[expression, Expressions]}, Typed["none", OptionType[Expressions]]]],
 		matches_List :> firstMatch[sumOf[matches]]
 	}],
 	untranslatableRule
@@ -165,7 +165,7 @@ matchFunction[HoldComplete[sum_]] := HoldComplete[Function[{Typed[expression, Ex
    results of every rule that matches it, in order, the left side of each matched as a whole, head included *)
 rulesMatchFunction[rules_List] := Catch[
 	Replace[ruleMatch /@ rules, {
-		{} :> HoldComplete[Function[{Typed[expression, Expressions]}, Typed[{}, Match[Expressions]]]],
+		{} :> HoldComplete[Function[{Typed[expression, Expressions]}, Typed[{}, MatchResults[Expressions]]]],
 		matches_List :> matchFunction[sumOf[matches]]
 	}],
 	untranslatableRule
@@ -323,8 +323,8 @@ argumentsMatch[v_, head_, patterns0_List, environment_, k_, headTest_] := With[{
 ]
 
 notAtom[HoldComplete[e_]] := HoldComplete[Not[AtomQ[e]]]
-argumentsOf[HoldComplete[e_]] := HoldComplete[{Arguments[e]}]
-permutationsOf[HoldComplete[e_]] := HoldComplete["permutations"[{Arguments[e]}]]
+argumentsOf[HoldComplete[e_]] := HoldComplete[{ExpressionArguments[e]}]
+permutationsOf[HoldComplete[e_]] := HoldComplete["permutations"[{ExpressionArguments[e]}]]
 andTests[test_, None] := test
 andTests[HoldComplete[a_], HoldComplete[b_]] := HoldComplete[And[a, b]]
 
@@ -389,9 +389,9 @@ fixedArguments[v_, patterns_List, environment_, k_, headTest_] := With[
 (* the sequence among fixed arguments, whose least length the length of the arguments checks already *)
 lengthChecked[held_HoldComplete] := Replace[held, {Verbatim[BlankSequence][h___] :> BlankNullSequence[h], Verbatim[Repeated][q_] :> RepeatedNull[q]}, {1, 2}]
 
-lengthEquals[n_Integer] := Function[e, HoldComplete[Decide[Length[{Arguments[e]}] == n]], HoldAllComplete]
+lengthEquals[n_Integer] := Function[e, HoldComplete[DecideProposition[Length[{ExpressionArguments[e]}] == n]], HoldAllComplete]
 lengthAtLeast[0] := Function[e, HoldComplete[True], HoldAllComplete]
-lengthAtLeast[n_Integer] := Function[e, HoldComplete[Decide[n <= Length[{Arguments[e]}]]], HoldAllComplete]
+lengthAtLeast[n_Integer] := Function[e, HoldComplete[DecideProposition[n <= Length[{ExpressionArguments[e]}]]], HoldAllComplete]
 
 minimumLength[HoldComplete[(Verbatim[Pattern] | Verbatim[HoldPattern] | Verbatim[Longest] | Verbatim[Shortest])[___, p_]]] := minimumLength[HoldComplete[p]]
 minimumLength[HoldComplete[Verbatim[PatternTest][p_, _]]] := minimumLength[HoldComplete[p]]
@@ -411,7 +411,7 @@ partVariable[_, _, base_String] := freshVariable[base]
 
 partTerm[HoldComplete[v_], k_Integer, HoldComplete[variable_], HoldComplete[body_]] /; k >= 0 := HoldComplete[MatchPart[v, k, Function[{Typed[variable, Expressions]}, body]]]
 partTerm[HoldComplete[v_], k_Integer, HoldComplete[variable_], HoldComplete[body_]] := With[{index = -k - 1},
-	HoldComplete[MatchBind["matchElement"[Reverse[{Arguments[v]}], index], Function[{Typed[variable, Expressions]}, body]]]
+	HoldComplete[MatchBind["matchElement"[Reverse[{ExpressionArguments[v]}], index], Function[{Typed[variable, Expressions]}, body]]]
 ]
 
 bindTerm[HoldComplete[m_], HoldComplete[variable_], HoldComplete[type_], HoldComplete[body_]] := HoldComplete[MatchBind[m, Function[{Typed[variable, type]}, body]]]
@@ -422,7 +422,7 @@ bindTerm[HoldComplete[m_], HoldComplete[variable_], HoldComplete[type_], HoldCom
 
 
 (* the patterns against a list of expressions, each taking its arguments in turn, the list used up at the end *)
-listMatch[{}, HoldComplete[l_], environment_, k_, _] := conditioned[k[environment], HoldComplete[Decide[Length[l] == 0]]]
+listMatch[{}, HoldComplete[l_], environment_, k_, _] := conditioned[k[environment], HoldComplete[DecideProposition[Length[l] == 0]]]
 listMatch[{HoldComplete[Verbatim[PatternSequence][elements___]], rest___}, l_, environment_, k_, flat_] := listMatch[Join[heldList[elements], {rest}], l, environment, k, flat]
 listMatch[{HoldComplete[Verbatim[HoldPattern][p_]], rest___}, l_, environment_, k_, flat_] := listMatch[{HoldComplete[p], rest}, l, environment, k, flat]
 listMatch[{pattern_HoldComplete, rest___}, l_, environment_, k_, flat_] :=
@@ -463,7 +463,7 @@ flatRun[pattern_, HoldComplete[p_], environment_, k_, HoldComplete[head_]] := Wi
 	conditioned[
 		bindTerm[HoldComplete[MatchValue[Construct[Unevaluated[head], Sequence @@ p[[1]]]]], run, HoldComplete[Expressions],
 			patternMatch[pattern, run, withLocal[environment, run, "Expression"], Function[inner, k[inner, HoldComplete[p[[2]]]]]]],
-		HoldComplete[Decide[2 <= Length[p[[1]]]]]
+		HoldComplete[DecideProposition[2 <= Length[p[[1]]]]]
 	]
 ]
 
@@ -525,12 +525,12 @@ sequenceMatch[pattern_HoldComplete, s_, environment_, k_] := listMatch[{pattern}
 (* the expressions of a list as one sequence, as a sequence pattern binds them *)
 sequenceValue[HoldComplete[l_]] := HoldComplete[MatchValue[Unevaluated @@ l]]
 
-lengthOfAtLeast[HoldComplete[s_], n_Integer] := HoldComplete[Decide[n <= Length[s]]]
+lengthOfAtLeast[HoldComplete[s_], n_Integer] := HoldComplete[DecideProposition[n <= Length[s]]]
 repetitionsTest[s_, {}, minimum_] := If[minimum == 0, None, lengthOfAtLeast[s, minimum]]
-repetitionsTest[HoldComplete[s_], {max_Integer}, minimum_] := HoldComplete[Decide[minimum <= Length[s] && Length[s] <= max]]
-repetitionsTest[HoldComplete[s_], {{n_Integer}}, _] := HoldComplete[Decide[Length[s] == n]]
-repetitionsTest[HoldComplete[s_], {{min_Integer, max_Integer}}, _] := HoldComplete[Decide[min <= Length[s] && Length[s] <= max]]
-repetitionsTest[HoldComplete[s_], {{min_Integer, Infinity}}, _] := HoldComplete[Decide[min <= Length[s]]]
+repetitionsTest[HoldComplete[s_], {max_Integer}, minimum_] := HoldComplete[DecideProposition[minimum <= Length[s] && Length[s] <= max]]
+repetitionsTest[HoldComplete[s_], {{n_Integer}}, _] := HoldComplete[DecideProposition[Length[s] == n]]
+repetitionsTest[HoldComplete[s_], {{min_Integer, max_Integer}}, _] := HoldComplete[DecideProposition[min <= Length[s] && Length[s] <= max]]
+repetitionsTest[HoldComplete[s_], {{min_Integer, Infinity}}, _] := HoldComplete[DecideProposition[min <= Length[s]]]
 repetitionsTest[_, _, _] := Throw[None, untranslatable]
 
 andTests[None, test_] := test
@@ -602,8 +602,8 @@ integerComparison::usage = "integerComparison[value, comparison, bound] compares
 
 integerComparison[value_, comparison_, bound_Integer] := With[
 	{positive = Max[0, bound], negative = Max[0, -bound]},
-	integerBranches[value, HoldComplete[Decide[comparison[n + negative, positive]]],
-		HoldComplete[Decide[comparison[negative, positive + (n + 1)]]]]
+	integerBranches[value, HoldComplete[DecideProposition[comparison[n + negative, positive]]],
+		HoldComplete[DecideProposition[comparison[negative, positive + (n + 1)]]]]
 ]
 
 integerRelation::usage = "integerRelation[condition, variable] gives a comparison of the variable to an integer, or None."
@@ -642,7 +642,7 @@ argumentTest[
 	HoldComplete[Verbatim[Blank][Integer] | Verbatim[Pattern][_, Verbatim[Blank][Integer]]],
 	HoldComplete[test : PrimeQ | PrimePowerQ | EvenQ | OddQ], value_, environment_
 ] /; KeyExistsQ[environment, "Theory"] && constantDeclaredQ[environment["Theory"], integerDecision[test]] :=
-	integerBranches[value, HoldComplete[Decide[test[n]]], HoldComplete[Decide[test[n + 1]]]]
+	integerBranches[value, HoldComplete[DecideProposition[test[n]]], HoldComplete[DecideProposition[test[n + 1]]]]
 
 argumentTest[
 	HoldComplete[Verbatim[Blank][Integer] | Verbatim[Pattern][_, Verbatim[Blank][Integer]]],
@@ -690,7 +690,7 @@ integerOperand[HoldComplete[k_Integer], _] /; IntegerQ[Unevaluated[k]] := With[{
 ]
 integerOperand[HoldComplete[x_Symbol], environment_] := constrainedBinding[environment, fullName[x], Integer]
 integerOperand[HoldComplete[Length[x_Symbol]], environment_] := Replace[constrainedBinding[environment, fullName[x], List],
-	HoldComplete[items_] :> {HoldComplete[Length[{Arguments[items]}]], HoldComplete[0]}
+	HoldComplete[items_] :> {HoldComplete[Length[{ExpressionArguments[items]}]], HoldComplete[0]}
 ]
 integerOperand[_, _] := None
 
@@ -705,7 +705,7 @@ compareOperands[relation_, left_List, right_HoldComplete] := integerBranches[rig
 	compareOperands[relation, left, {HoldComplete[0], HoldComplete[m + 1]}]
 ]
 compareOperands[relation_, {HoldComplete[a_], HoldComplete[b_]}, {HoldComplete[c_], HoldComplete[d_]}] :=
-	HoldComplete[Decide[relation[a + d, c + b]]]
+	HoldComplete[DecideProposition[relation[a + d, c + b]]]
 
 (* A compound with head Integer matches an integer blank too. SameQ
    compares such expressions as they stand. Equal accepts two
@@ -792,9 +792,9 @@ normalOfLength[v_, HoldComplete[True]] := notAtom[v]
 normalOfLength[v_, test_] := andTests[notAtom[v], test]
 
 (* the arguments of a part from the from-th to the after-th from the end, exclusive *)
-sequenceTerm[HoldComplete[e_], 1, 0] := HoldComplete[{Arguments[e]}]
-sequenceTerm[HoldComplete[e_], from_Integer, 0] := With[{dropped = from - 1}, HoldComplete[Drop[{Arguments[e]}, dropped]]]
-sequenceTerm[HoldComplete[e_], from_Integer, after_Integer] := With[{dropped = from - 1}, HoldComplete[Reverse[Drop[Reverse[Drop[{Arguments[e]}, dropped]], after]]]]
+sequenceTerm[HoldComplete[e_], 1, 0] := HoldComplete[{ExpressionArguments[e]}]
+sequenceTerm[HoldComplete[e_], from_Integer, 0] := With[{dropped = from - 1}, HoldComplete[Drop[{ExpressionArguments[e]}, dropped]]]
+sequenceTerm[HoldComplete[e_], from_Integer, after_Integer] := With[{dropped = from - 1}, HoldComplete[Reverse[Drop[Reverse[Drop[{ExpressionArguments[e]}, dropped]], after]]]]
 
 (* whether every expression of a sequence has the head, or none has *)
 everyHead[HoldComplete[s_], HoldComplete[head_], True] := HoldComplete[InductiveRecursor[List][

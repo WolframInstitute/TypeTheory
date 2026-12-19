@@ -65,7 +65,7 @@ VerificationTest[
 ]
 
 VerificationTest[
-	First @ TypeTheoryType[TypeTheoryTerm[Typed[Default, Option[NonNegativeIntegers]], environment]],
+	First @ TypeTheoryType[TypeTheoryTerm[Typed[Default, OptionType[NonNegativeIntegers]], environment]],
 	"NoInstance",
 	TestID -> "No-instance-is-a-failure"
 ]
@@ -74,10 +74,10 @@ VerificationTest[
    is reported as missing, and not as an implicit argument left unsolved *)
 VerificationTest[
 	{
-		First @ TypeTheoryType[TypeTheoryTerm[Function[{Typed[p, TypeUniverse[0]]}, Decide[p]], prelude]],
-		First @ TypeTheoryType[TypeTheoryTerm[ForAll[{Typed[p, TypeUniverse[0]]}, Decide[p] == True], prelude]],
-		TypeTheoryType[TypeTheoryTerm[ForAll[{TypedImplicit[p, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]}, Decide[p] == True], prelude]],
-		TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, Decide[n <= 3 \[Implies] n < 5]], prelude]]
+		First @ TypeTheoryType[TypeTheoryTerm[Function[{Typed[p, TypeUniverse[0]]}, DecideProposition[p]], prelude]],
+		First @ TypeTheoryType[TypeTheoryTerm[ForAll[{Typed[p, TypeUniverse[0]]}, DecideProposition[p] == True], prelude]],
+		TypeTheoryType[TypeTheoryTerm[ForAll[{TypedImplicit[p, TypeUniverse[0]], Annotation[Typed[d, Decidable[p]], "InstanceImplicit"]}, DecideProposition[p] == True], prelude]],
+		TypeTheoryType[TypeTheoryTerm[Function[{Typed[n, NonNegativeIntegers]}, DecideProposition[n <= 3 \[Implies] n < 5]], prelude]]
 	},
 	{"NoInstance", "NoInstance", TypeTheoryTerm[TypeUniverse[0], prelude], TypeTheoryTerm[NonNegativeIntegers -> Booleans, prelude]},
 	TestID -> "An-instance-missing-under-a-binder-is-reported-missing"
@@ -96,7 +96,7 @@ VerificationTest[
 					Annotation[Typed[decision, ForAll[{Typed[k, NonNegativeIntegers]}, Decidable[property[k]]]], "InstanceImplicit"],
 					Typed[n, NonNegativeIntegers]
 				},
-				Construct[Decide, property[n], decision[n]]
+				Construct[DecideProposition, property[n], decision[n]]
 			]]
 		}]},
 		With[{decided = TypeTheoryEnvironment[decisions, {TypeTheoryDefinition[DecidedAtTwo, DecideAt[Function[{Typed[k, NonNegativeIntegers]}, k <= 3], 2]]}]},
@@ -185,8 +185,8 @@ VerificationTest[
 
 VerificationTest[
 	{
-		WeakHeadNormalForm[TypeTheoryTerm[Typed[3, Option[NonNegativeIntegers]], environment]],
-		WeakHeadNormalForm[TypeTheoryTerm[Typed["true", Option[NonNegativeIntegers]], environment]],
+		WeakHeadNormalForm[TypeTheoryTerm[Typed[3, OptionType[NonNegativeIntegers]], environment]],
+		WeakHeadNormalForm[TypeTheoryTerm[Typed["true", OptionType[NonNegativeIntegers]], environment]],
 		First @ TypeTheoryType[TypeTheoryTerm[Typed[{}, NonNegativeIntegers], environment]]
 	},
 	{TypeTheoryTerm["some"[3], environment], TypeTheoryTerm["some"[NaturalOfBoolean["true"]], environment], "TypeMismatch"},
@@ -195,7 +195,7 @@ VerificationTest[
 
 VerificationTest[
 	{
-		WeakHeadNormalForm[TypeTheoryTerm[Decide["not"["true"] == "false" && 2 < 3], prelude]],
+		WeakHeadNormalForm[TypeTheoryTerm[DecideProposition["not"["true"] == "false" && 2 < 3], prelude]],
 		TypeTheoryProof[Not["true" == "false"] && 2 + 2 == 4 && Not[5 <= 3], prelude, {TypeTheoryTactic["Decide"]}]["Goals"],
 		First @ TypeTheoryProof[Nonempty[NonNegativeIntegers], prelude, {TypeTheoryTactic["Decide"]}],
 		TypeTheoryProof[Nonempty[NonNegativeIntegers], TypeTheoryEnvironment[prelude, {
@@ -215,7 +215,7 @@ VerificationTest[
 		TimeConstrained[
 			{
 				FailureQ[TypeTheoryAxiomClosure[decided["Term"]]],
-				WeakHeadNormalForm[TypeTheoryTerm[Decide[If[1 == 1, 2 < 3, 3 < 2] && ! If[1 == 2, 2 < 3, 3 < 2]], prelude]]
+				WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[If[1 == 1, 2 < 3, 3 < 2] && ! If[1 == 2, 2 < 3, 3 < 2]], prelude]]
 			},
 			120,
 			"TimedOut"

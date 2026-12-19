@@ -1448,10 +1448,10 @@ VerificationTest[
 	Module[{statement, split, finished, sum},
 		split = TypeTheoryProof[
 			ForAll[{Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers]},
-				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], n, n + 1, Decide[m == 0]] <= n + 1
+				InductiveRecursor[Booleans][Function[{Typed[b, Booleans]}, NonNegativeIntegers], n, n + 1, DecideProposition[m == 0]] <= n + 1
 			],
 			prelude,
-			{"Introduce"[n, m], "Cases"[Decide[m == 0]]}
+			{"Introduce"[n, m], "Cases"[DecideProposition[m == 0]]}
 		];
 		finished = TypeTheoryTactic["LinearArithmetic"][TypeTheoryTactic["LinearArithmetic"][split]];
 		sum = TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, 0 + (n + m) == n + m], prelude,
@@ -1463,7 +1463,7 @@ VerificationTest[
 			Head[TypeTheoryEnvironment[prelude, TypeTheoryTheorem["splitOnADecision", finished]]],
 			sum["Goals"],
 			Head[TypeTheoryEnvironment[prelude, TypeTheoryTheorem["inductionOnASum", sum]]],
-			TypeTheoryTactic["Cases", Decide[m == 1]][
+			TypeTheoryTactic["Cases", DecideProposition[m == 1]][
 				TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, n + m == n + m], prelude, {"Introduce"[n, m]}]
 			],
 			Length[TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, n == n], prelude, {"Introduce"[n], "Cases"[n]}]["Goals"]]

@@ -30,5 +30,5 @@ If[TrueQ[$Notebooks],
 	]
 ]
 
-(* Transport has one home. The other library spellings take their meaning from the surrounding term. *)
-HomotopyTransport = TypeTheoryTerm[Transport, "HomotopyTypeTheory"]
+(* The held term carries its home even when the default environment is the prelude. *)
+HomotopyTransport = TypeTheoryTerm[HomotopyTransport, "HomotopyTypeTheory"]
