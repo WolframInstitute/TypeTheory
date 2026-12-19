@@ -16,7 +16,6 @@ RelatedTutorials: [TheWolframLanguage, Elaboration, InstancesAndCoercions]
 
 ## Details & Options
 
-- The original spelling [FromString]() remains the stored key. Both spellings refer to the same declaration.
 - [FromStringLiteral]() is a definition of the prelude, of the type `∀ {A} [IsString[A]] Strings → A`. Its instance argument, of the class `"IsString"`, is found by the type *A* expected: Haskell's class `IsString` with its `fromString`.
 - The prelude has instances for [Strings](), the string itself, [Expressions](), the string as an expression, and [Atoms](), its atom `"stringAtom"[s]`. Another type gets its own by an instance of `"IsString"` declared with `"Instance" -> True`.
 - Where nothing decides the type, <code>[FromStringLiteral]()[*s*]</code> is the string *s*: the instance for [Strings]() is declared last, and the latest instance that fits is the one found. Inside a function, it is found before the function's variables go out of scope.

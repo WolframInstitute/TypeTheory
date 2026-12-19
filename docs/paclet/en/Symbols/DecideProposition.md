@@ -19,7 +19,6 @@ RelatedTutorials: [ThePrelude, InstancesAndCoercions]
 ## Details & Options
 
 - The proof tactic is still written `"Decide"`. It uses [DecideProposition]() to compute the decision.
-- The original spelling [Decide]() remains the stored key. Both spellings refer to the same declaration.
 - [DecideProposition]() is a definition of the prelude, by recursion on the decision.
 - The decision is an instance-implicit argument: elaboration finds it among the instances of <code>[Decidable]()[*p*]</code>.
 - The prelude has instances deciding [Equal]() and [LessEqual]() of natural numbers, [Equal]() of Booleans, [True](), [False](), [Not](), [And]() and [Or](); a definition such as [Less]() or [Unequal](), or one of an environment's own, unfolds to a proposition that has one. A proposition with none, such as one with a quantifier over all the natural numbers, gives a [Failure]() tagged `"NoInstance"`.

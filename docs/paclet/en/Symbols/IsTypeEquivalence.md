@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/IsTypeEquivalence
 Keywords: [equivalence, bi-invertible, inverse, HoTT, homotopy type theory, univalence, cubical type theory, contractible fibers]
-SeeAlso: [EquivalenceProof, TypeEquivalence, Fiber, IsContractible, InductiveRecursor]
+SeeAlso: [TypeEquivalence, DependentSum, InductiveRecursor]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [HomotopyTypeTheory, CubicalTypeTheory]
 ---
@@ -16,7 +16,6 @@ RelatedTutorials: [HomotopyTypeTheory, CubicalTypeTheory]
 
 ## Details & Options
 
-- The original spelling [IsEquivalence]() remains the stored key. Both spellings refer to the same declaration.
 - In <code>[TypeTheoryEnvironment]()["HomotopyTypeTheory"]</code>, [IsTypeEquivalence]() is an inductive type with the one constructor `"equivalenceProof"`; <code>*e*["leftInverse"]</code>, <code>*e*["retraction"]</code>, <code>*e*["rightInverse"]</code> and <code>*e*["section"]</code> are the left inverse, its path, the right inverse and its path, also <code>*e*[[1]]</code> to <code>*e*[[4]]</code> by their indices.
 - This bi-invertible definition is the one under which being an equivalence is a proposition, as univalence requires.
 - The types of *f* are implicit: for *f* from `Type u` to `Type v`, <code>[IsTypeEquivalence]()[*f*]</code> is in `Type (max u v)`.

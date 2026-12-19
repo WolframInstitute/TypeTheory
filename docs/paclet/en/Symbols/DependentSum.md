@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/DependentSum
 Keywords: [dependent sum, sigma type, dependent pair, pair, fiber, pointed type, family of types, cubical type theory, structure]
-SeeAlso: [TypeTheoryCubical, Fiber, IsContractible, TypeEquivalence, Subtype, CartesianProductType]
+SeeAlso: [TypeTheoryCubical, TypeEquivalence, Subtype, CartesianProductType]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [CubicalTypeTheory]
 ---

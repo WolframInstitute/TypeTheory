@@ -16,7 +16,6 @@ RelatedTutorials: [ThePrelude]
 
 ## Details & Options
 
-- The original spelling [Option]() remains the stored key. Both spellings refer to the same declaration.
 - [OptionType]() is an inductive type of the prelude, with the constructors `"none"` and `"some"`.
 - Both constructors take *α* implicitly. `"some"[x]` finds it from `x`; `"none"` has nothing to find it from, so it needs the type it is expected to have, as <code>[Typed]()["none", [OptionType]()[[Naturals]()]]</code> gives.
 - An [OptionType]()-valued function is a partial function: it gives `"none"` where it has no answer, as a lookup that finds no key, or a subtraction that would go below 0.

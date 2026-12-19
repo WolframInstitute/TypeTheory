@@ -16,7 +16,6 @@ RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 
 ## Details & Options
 
-- The original spelling [Match]() remains the stored key. Both spellings refer to the same declaration.
 - [MatchResults]() is a definition of the prelude, of the type `Type u -> Type u`: <code>[MatchResults]()[*A*]</code> is `{A}`, the type of the lists of elements of *A*, so a match is a list and computes as one.
 - A match has no result where the pattern does not match, one where it matches once, and several where it matches in several ways, as a pattern with an [Orderless]() head or a sequence pattern does.
 - [MatchValue]() makes one result and `{}` none; [MatchSum]() puts alternatives in order, where every match with several results comes from; [MatchBind]() matches parts in turn; [MatchPart]() matches at a part of an expression; [MatchFirst]() takes the first result, the one the Wolfram Language applies.

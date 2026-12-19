@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/TypeEquivalence
 Keywords: [equivalence, equivalence of types, types, HoTT, homotopy type theory, univalence, cubical type theory, negation, identity]
-SeeAlso: [IsTypeEquivalence, EquivalenceProof, HomotopyTransport, Fiber, IsContractible, CubicalTransport, GlueType]
+SeeAlso: [IsTypeEquivalence, HomotopyTransport, CubicalTransport, GlueType]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [HomotopyTypeTheory, CubicalTypeTheory]
 ---
@@ -16,7 +16,6 @@ RelatedTutorials: [HomotopyTypeTheory, CubicalTypeTheory]
 
 ## Details & Options
 
-- The original spelling [Equivalence]() remains the stored key. Both spellings refer to the same declaration.
 - In <code>[TypeTheoryEnvironment]()["HomotopyTypeTheory"]</code>, [TypeEquivalence]() is a structure with the one constructor `"equivalenceIntroduction"`, which takes the function *f* and a proof of <code>[IsTypeEquivalence]()[*f*]</code>; `e["function"]`, or `e[[1]]`, is the function of an equivalence *e* and `e["proof"]`, or `e[[2]]`, the proof, whose parts are the inverses.
 - `"identityEquivalence"[A]` is the identity of *A*, and `"negationEquivalence"` is negation, from the Booleans to themselves.
 - Univalence identifies the equivalences from *A* to *B* with the paths <code>*A* == *B*</code>. `"equalityToEquivalence"` takes a path to an equivalence, the identity for reflexivity; the axiom `"univalence"` says that this map is an equivalence, `"equivalenceToEquality"`, its right inverse, gives the path of an equivalence, and `"univalenceComputation"` says that the path gives the equivalence back. Since univalence is an axiom there, carrying an element along its path does not compute.

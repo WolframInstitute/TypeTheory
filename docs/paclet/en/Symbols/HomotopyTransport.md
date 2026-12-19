@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/HomotopyTransport
 Keywords: [transport, path, path induction, substitution, HoTT, homotopy type theory, univalence, circle, family of types]
-SeeAlso: [CubicalTransport, TypeEquivalence, IsSet, InductiveRecursor, Equal]
+SeeAlso: [CubicalTransport, TypeEquivalence, InductiveRecursor, Equal]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [HomotopyTypeTheory, CubicalTypeTheory]
 ---
@@ -18,9 +18,8 @@ RelatedTutorials: [HomotopyTypeTheory, CubicalTypeTheory]
 
 ## Details & Options
 
-- The original spelling [Transport]() remains the stored key. Both spellings refer to the same declaration.
 - [HomotopyTransport]() is a definition by path induction, the recursor of [Equal](), so it computes when *p* is reflexivity, and not along a path in a variable, an axiom such as `"circleLoop"`, or a path that univalence gives.
-- Used on its own, [HomotopyTransport]() gives <code>[TypeTheoryTerm]()[[Transport](), "HomotopyTypeTheory"]</code>. Write applications inside a held term or proof in that environment.
+- Used on its own, [HomotopyTransport]() gives <code>[TypeTheoryTerm]()[[HomotopyTransport](), "HomotopyTypeTheory"]</code>. Write applications inside a held term or proof in that environment.
 - The family *P*, a function into a universe, is explicit; *x*, *y* and their type are implicit.
 - For a family of statements it is substitution: it carries a proof of $P(x)$ to one of $P(y)$, as `"equalitySubstitution"` does for propositions in the prelude.
 - For the identity of the universe, it takes a path of types $A = B$ to a function from $A$ to $B$. Along the path an equivalence gives by univalence, that function is the equivalence's, up to a path, by `"univalenceComputation"`.

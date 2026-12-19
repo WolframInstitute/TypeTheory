@@ -86,8 +86,8 @@ section gave a value.
 - **Choose a spelling by its use.** A documented operation or type has a specific UpperCamelCase
   symbol, such as [HomotopyTransport]() or [OptionType](). A local constructor, lemma or helper
   usually has a lowerCamelCase string key, such as `"equivalenceProof"` or `"isSet"`. A key's
-  spelling does not determine its declaration kind. Keep imported names intact. Check [Keys]()
-  for the stored key before claiming that two names denote the same declaration.
+  spelling does not determine its declaration kind. Keep imported names intact. Use the declaration key
+  itself in examples and preserve its case.
 - **Show a declaration by its key.** When a page identifies an axiom, theorem, definition or rewrite rule,
   use a lookup such as <code>*env*["univalence"]</code> or <code>[$TypeTheoryEnvironment]()["excludedMiddle"]</code>.
   The output gives the declaration kind, as in `axiom univalence : ...`. Use [TypeTheoryType]() when the example
@@ -138,7 +138,7 @@ $a^p \equiv a \pmod p$, never a code span such as `a^p`. Backticks are for code 
 - **Symbol page**: `## Usage`, `## Details & Options`, then `## Basic Examples`, `## Scope`,
   `## Properties and Relations`, `## Possible Issues` as warranted. Model a function on
   [Symbols/TypeTheoryEnvironment.md](Symbols/TypeTheoryEnvironment.md) and a type on
-  [Symbols/Option.md](Symbols/Option.md). Constructors, theorems and axioms are constants named by
+  [Symbols/OptionType.md](Symbols/OptionType.md). Constructors, theorems and axioms are constants named by
   strings, with no page of their own; the tutorials list them.
 - **Guide**: an `## Abstract`, then `## Functions` as `[Symbol]() description` items under
   subheadings. See [Guides/TypeTheory.md](Guides/TypeTheory.md).

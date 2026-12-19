@@ -16,7 +16,6 @@ RelatedTutorials: [TheWolframLanguage, PatternsAndRewriting]
 
 ## Details & Options
 
-- The original spelling [Arguments]() remains the stored key. Both spellings refer to the same declaration.
 - [ExpressionArguments]() is a definition of the prelude, by the recursor of [Expressions](), which the kernel computes. Its type is `Expressions -> Expressions...`.
 - A sequence is spliced where it stands among the arguments of a function or the elements of a list, so <code>[Construct]()[[Head]()[*e*], [ExpressionArguments]()[*e*]]</code> is *e* for an expression that is not an atom, and <code>{[ExpressionArguments]()[*e*]}</code> is the list of the arguments, as `List @@ e` is in the Wolfram Language. <code>[Length]()[{[ExpressionArguments]()[*e*]}]</code> is the number of the arguments, and `Sequence @@ l` makes a list `l` a sequence again.
 - [Head](), of the type `Expressions -> Expressions`, gives the head of an expression: the head it was built with, or for an atom [Symbol](), [Integer](), [String]() or the head of another atom.
