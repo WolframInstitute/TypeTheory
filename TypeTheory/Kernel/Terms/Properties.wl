@@ -16,10 +16,15 @@ signature, which Checking/Queries.wl computes, as a function of its own.
 
 PackageExported[TypeTheorySignature]
 
+PackageScoped[evaluatedKey]
+
 
 (* ::Section:: *)
 (*Usage Messages*)
 
+
+lookupKey::usage = "lookupKey[environment, held] looks up a held declaration key before evaluating a computed key once."
+evaluatedKey::usage = "evaluatedKey[environment, key] recognizes a transport term obtained by evaluating a variable."
 
 TypeTheorySignature::usage = "TypeTheorySignature[env] gives the signature of the environment env, as Information[env, \"Signature\"] does: \
 <|\"Rules\" -> rules, \"NaturalNumbers\" -> numbers, \"Records\" -> <|HoldComplete[name] -> hash, ...|>|>, the structural hash of each constant in \
@@ -50,10 +55,23 @@ TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Expression"] := Ty
 (*An environment's constants*)
 
 
+(* A term-valued symbol is still a name here. Keep the familiar environment[keyVariable] and
+   environment[First[keys]] when the unevaluated expression names no declaration. *)
+SetAttributes[TypeTheoryEnvironment, SubValuesHoldAll]
+
+evaluatedKey[environment_, TypeTheoryTerm[Transport, "HomotopyTypeTheory"]] := libraryKey[environment, HoldComplete[HomotopyTransport]]
+evaluatedKey[environment_, key_] := libraryKey[environment, HoldComplete[key]]
+
+lookupKey[environment_, held : HoldComplete[key_]] := If[
+	librarySpellingQ[held] || constantDeclaredQ[environment, held],
+	libraryKey[environment, held],
+	evaluatedKey[environment, key]
+]
+
 (* the declaration of a constant, which remembers the environment it was read from: it shows its constants there, and
    its type and term are terms of it *)
 (environment : TypeTheoryEnvironment[_Symbol])[name_] /; environmentQ[environment] :=
-	rememberDisplayEnvironment[declarationOf[environment, HoldComplete[name], "Display"], environment]
+	rememberDisplayEnvironment[declarationOf[environment, lookupKey[environment, HoldComplete[name]], "Display"], environment]
 
 
 (* ::Subsection:: *)
@@ -72,7 +90,7 @@ TypeTheorySignature[environment : TypeTheoryEnvironment[_Symbol], name_] := catc
 	{signature = Information[environment, "Signature"]},
 	If[ FailureQ[signature],
 		signature,
-		With[{hash = Lookup[signature["Records"], Key[HoldComplete[name]], Missing["UnknownConstant"]]},
+		With[{hash = Lookup[signature["Records"], Key[libraryKey[environment, HoldComplete[name]]], Missing["UnknownConstant"]]},
 			If[MissingQ[hash], kernelFailure["UnknownConstant", "`1` is not declared.", {HoldForm[name]}], hash]
 		]
 	]

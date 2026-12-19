@@ -428,7 +428,8 @@ elaborateSyntaxCases[syntax_, expected_] := Replace[syntax, {
 	syntaxApplication[syntaxSymbol[HoldComplete[Typed]], {term_, type_}] :> elaborateAscription[term, type],
 	(* FromString["text"] is the value written by the string "text" even where "text" names a constant, as "true" or
 	   "none": the literal it is applied to is the string *)
-	syntaxApplication[head : syntaxSymbol[HoldComplete[FromString]], {syntaxString[text_String]}] /;
+	syntaxApplication[head : syntaxSymbol[key : HoldComplete[FromString | FromStringLiteral]], {syntaxString[text_String]}] /;
+		! KeyExistsQ[$elaborationScope, key] && libraryKey[$elaborationEnvironment, key] === HoldComplete[FromString] &&
 		constantDeclaredQ[$elaborationEnvironment, HoldComplete[FromString]] && ! KeyExistsQ[$elaborationScope, HoldComplete[text]] :>
 		applyArguments[elaborateHead[head], {stringLiteralSyntax[text]}, head, expected],
 	(* TypeHint[e, type], which the compiler reads as e of that type and which evaluates to e, is e ascribed the type where
@@ -600,6 +601,7 @@ elaborateSyntaxCases[syntax_, expected_] := Replace[syntax, {
 	syntaxInteger[n_Integer?Negative] /; expressionOrNothingExpectedQ[expected] :> elaborateSyntax[quotationSyntax[syntax], expected],
 	(* and a real, a complex number or any other atom of the Wolfram Language is its atom *)
 	syntaxOther[HoldComplete[atom_]] /; AtomQ[Unevaluated[atom]] && expressionOrNothingExpectedQ[expected] :> elaborateSyntax[quotationSyntax[syntax], expected],
+	syntaxSymbol[HoldComplete[HomotopyTransport]] :> elaborationFailure["`1` requires the homotopy type theory environment.", syntax],
 	syntaxSymbol[HoldComplete[symbol_Symbol]] /; storedValueQ[symbol] :> elaborateStoredValue[symbol, expected],
 	_ :> elaborationFailure["`1` is not a term of the type theory: it is neither a variable in scope nor a declared constant.", syntax]
 }]
@@ -711,6 +713,7 @@ declaredConstantSyntaxQ[_] := False
 constantNameOfSyntax[syntax_] := aliasResolvedName[$elaborationEnvironment, heldFromSyntax[syntax]]
 
 (* the constant a held name names: a symbol whose value is a declared constant names that constant *)
+aliasResolvedName[environment_, held_HoldComplete] /; librarySpellingQ[held] := libraryKey[environment, held]
 aliasResolvedName[environment_, held_HoldComplete] := Replace[held, {
 	HoldComplete[symbol_Symbol] :> Replace[aliasedConstant[environment, symbol], None :> HoldComplete[symbol]],
 	HoldComplete[InductiveRecursor[symbol_Symbol]] :> Replace[aliasedConstant[environment, symbol], {
@@ -788,7 +791,7 @@ insertImplicitArguments[{term_, type_}] := Replace[
 
 elaborateHead[syntax : syntaxSymbol[held_]] /; ! KeyExistsQ[$elaborationScope, held] && declaredConstantSyntaxQ[syntax] := constantWithFreshLevels[constantNameOfSyntax[syntax]]
 elaborateHead[syntax : syntaxString[name_]] /; ! KeyExistsQ[$elaborationScope, HoldComplete[name]] && declaredConstantSyntaxQ[syntax] :=
-	constantWithFreshLevels[HoldComplete[name]]
+	constantWithFreshLevels[constantNameOfSyntax[syntax]]
 elaborateHead[syntax_syntaxApplication] /; declaredConstantSyntaxQ[syntax] := constantWithFreshLevels[constantNameOfSyntax[syntax]]
 elaborateHead[syntaxApplication[syntaxSymbol[HoldComplete[Subscript]], {constant_, levels__}]] := constantWithLevels[constant, {levels}]
 (* a string that names nothing applied to arguments is no string, which is no function, but a constant misspelled *)
@@ -1119,13 +1122,13 @@ matchFunctionExpectedQ[expected_] := expected =!= None && constantDeclaredQ[$ela
 	dependentFunctionType[_, constantReference[HoldComplete[Expressions], _], codomain_, _] /; typeListOfExpressionsQ[codomain]
 ]
 
-unnamedStringQ[text_String] := ! constantDeclaredQ[$elaborationEnvironment, HoldComplete[text]] && ! KeyExistsQ[$elaborationScope, HoldComplete[text]]
-namedStringQ[text_String] := constantDeclaredQ[$elaborationEnvironment, HoldComplete[text]] && ! KeyExistsQ[$elaborationScope, HoldComplete[text]]
+unnamedStringQ[text_String] := ! constantDeclaredQ[$elaborationEnvironment, libraryKey[$elaborationEnvironment, HoldComplete[text]]] && ! KeyExistsQ[$elaborationScope, HoldComplete[text]]
+namedStringQ[text_String] := constantDeclaredQ[$elaborationEnvironment, libraryKey[$elaborationEnvironment, HoldComplete[text]]] && ! KeyExistsQ[$elaborationScope, HoldComplete[text]]
 (* the type is Strings itself, where strings are lists of codes, and not a type still undecided *)
 stringsTypeQ[expected_] := expected =!= None && constantDeclaredQ[$elaborationEnvironment, HoldComplete["string"]] &&
 	MatchQ[weakHeadNormalForm[$elaborationEnvironment, $elaborationContext, instantiateMetavariables[expected]], constantReference[HoldComplete[Strings], _]]
 unnamedSymbolQ[held : HoldComplete[symbol_Symbol]] := And[
-	! KeyExistsQ[$elaborationScope, held], ! constantDeclaredQ[$elaborationEnvironment, held], ! overloadedNameQ[$elaborationEnvironment, held], ! storedValueQ[symbol]
+	! KeyExistsQ[$elaborationScope, held], ! constantDeclaredQ[$elaborationEnvironment, libraryKey[$elaborationEnvironment, held]], ! overloadedNameQ[$elaborationEnvironment, held], ! storedValueQ[symbol]
 ]
 expressionExpectedQ[expected_] := expected =!= None && constantDeclaredQ[$elaborationEnvironment, HoldComplete["symbolAtom"]] &&
 	MatchQ[weakHeadNormalForm[$elaborationEnvironment, $elaborationContext, instantiateMetavariables[expected]], constantReference[HoldComplete[Expressions], _]]

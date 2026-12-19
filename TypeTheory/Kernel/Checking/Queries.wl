@@ -174,9 +174,11 @@ TypeTheoryExpression[term_TypeTheoryTerm] := Replace[termReading[term], HoldComp
 TypeTheoryExpression[term_TypeTheoryTerm, wrapper_] := Replace[termReading[term], HoldComplete[expression_] :> wrapper[expression]]
 
 (* the reading is of the term as it is written, which TypeTheoryType checks, and of a normal form as it is read back *)
-termReading[term_TypeTheoryTerm] := catchKernelFailure[Replace[wolframReading[heldExpression[term], Join[quotientReadings[termEnvironment[term]], domainReadings[termEnvironment[term]]]], {
-	None :> kernelFailure["NoExpression", "`1` has no reading as an expression of the Wolfram Language.", {term}]
-}]]
+termReading[term_TypeTheoryTerm] := catchKernelFailure @ With[{environment = termEnvironment[term]},
+	Replace[wolframReading[heldExpression[term], Join[quotientReadings[environment], domainReadings[environment], libraryReadings[environment]]], {
+		None :> kernelFailure["NoExpression", "`1` has no reading as an expression of the Wolfram Language.", {term}]
+	}]
+]
 
 SetAttributes[heldExpression, HoldAllComplete]
 heldExpression[TypeTheoryTerm[expression_, ___]] := HoldComplete[expression]
@@ -587,7 +589,7 @@ registeredSuccessorQ[environment_, successor_] := Replace[naturalNumberSettings[
 (* environment[name] and the parts of a declaration are in Terms/Properties.wl; what the kernel reads stays here *)
 TypeTheoryEnvironment /: Keys[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := ReleaseHold /@ environmentNames[environment]
 TypeTheoryEnvironment /: Length[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := environmentCount[environment]
-TypeTheoryEnvironment /: KeyExistsQ[environment : TypeTheoryEnvironment[_Symbol]?environmentQ, name_] := constantDeclaredQ[environment, HoldComplete[name]]
+TypeTheoryEnvironment /: KeyExistsQ[environment : TypeTheoryEnvironment[_Symbol]?environmentQ, name_] := constantDeclaredQ[environment, evaluatedKey[environment, name]]
 
 (* the declarations, in order; constructors and recursors come with their inductive type *)
 TypeTheoryEnvironment /: Normal[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := catchKernelFailure @ With[

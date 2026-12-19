@@ -666,7 +666,7 @@ VerificationTest[
 		{
 			SubsetQ[natural, {{"+", "\[DoubleStruckCapitalN]\[RightArrow]\[DoubleStruckCapitalN]\[RightArrow]\[DoubleStruckCapitalN]"}, {"-", "\[DoubleStruckCapitalN]\[RightArrow]\[DoubleStruckCapitalN]\[RightArrow]\[DoubleStruckCapitalN]"}, {"0", "\[DoubleStruckCapitalN]"}, {"1", "\[DoubleStruckCapitalN]"}, {"\[DoubleStruckCapitalN]", "Type"}}],
 			StringEndsQ[Last[SelectFirst[natural, First[#] === "\[Equal]" &]], "Prop"],
-			SubsetQ[power, {{"Replace", "Expressions\[RightArrow](Expressions\[RightArrow]Match[Expressions])\[RightArrow]Expressions"}, {"d", "Expressions"}, {"x", "Expressions"}, {"-", "Expressions"}, {"1", "Expressions"}}],
+			SubsetQ[power, {{"Replace", "Expressions\[RightArrow](Expressions\[RightArrow]MatchResults[Expressions])\[RightArrow]Expressions"}, {"d", "Expressions"}, {"x", "Expressions"}, {"-", "Expressions"}, {"1", "Expressions"}}],
 			SubsetQ[atom, {{"AtomQ", "Expressions\[RightArrow]\[DoubleStruckCapitalB]"}, {"[", "Expressions\[RightArrow]\[DoubleStruckCapitalB]"}, {"\[RightTeeArrow]", "Expressions\[RightArrow]\[DoubleStruckCapitalB]"}}],
 			Select[successor, First[#] === "+" &],
 			Union[Last /@ quoted]
