@@ -38,7 +38,8 @@ PacletObject[<|
 				{"Cubical", "Cubical.wxf"},
 				{"Wolfram23", "Wolfram23.wxf"},
 				{"ZFC", "ZFC.wxf"},
-				{"NumberTheory", "NumberTheory.wxf"}
+				{"NumberTheory", "NumberTheory.wxf"},
+				{"HigherOrderLogic", "HigherOrderLogic.wxf"}
 			}
 		},
 		{"LibraryLink", "Root" -> "LibraryResources"}

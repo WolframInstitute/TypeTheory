@@ -17,6 +17,9 @@ $preludeEnvironment = withoutStoreTracking[libraryEnvironment["Prelude", $constr
 (* the default environment, until SetTypeTheoryEnvironment sets another *)
 $TypeTheoryEnvironment = $preludeEnvironment
 
+(* This library extends the prelude without changing the kernel's declarations or default environment. *)
+$environmentNames = Append[$environmentNames, "HigherOrderLogic"]
+
 (* in a notebook, the front end completes the names of the library environments and of the rules, as it completes the
    arguments of a built-in *)
 If[TrueQ[$Notebooks],

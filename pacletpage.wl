@@ -26,7 +26,7 @@ $pacletPageResource = "https://www.wolframcloud.com/obj/wolframinstitute/Deploye
    files name this checkout's kernel and the archive carries them. TypeTheoryEnvironment is named in full: this
    file is read before TypeTheory is loaded. *)
 
-$libraryEnvironmentNames = {"Constructive", "Prelude", "Integers", "Rationals", "Machine", "MachineReals", "HomotopyTypeTheory", "Cubical", "Wolfram23", "ZFC", "NumberTheory"}
+$libraryEnvironmentNames = {"Constructive", "Prelude", "Integers", "Rationals", "Machine", "MachineReals", "HomotopyTypeTheory", "Cubical", "Wolfram23", "ZFC", "NumberTheory", "HigherOrderLogic"}
 
 saveLibraryEnvironments[] := Module[{directory = FileNameJoin[{$pacletDirectory, "Environments"}]},
 	(* the files saved before go first, before the paclet loads: a library environment is read from its saved file

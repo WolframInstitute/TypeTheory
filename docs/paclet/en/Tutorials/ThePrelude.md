@@ -5,7 +5,7 @@ Title: 2. The TypeTheory Prelude
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/ThePrelude
-Keywords: [prelude, logic, equality, natural numbers, arithmetic, order, theorems, induction, Equivalent, LessEqual, Booleans, decidability, Decidable, quotients, pairs, sums, options, lists, classical logic, axioms, choice, excluded middle, constructive]
+Keywords: [prelude, logic, equality, natural numbers, arithmetic, order, theorems, induction, Equivalent, LessEqual, Booleans, decidability, Decidable, quotients, pairs, sums, options, lists, classical logic, axioms, choice, excluded middle, constructive, higher-order logic, Hilbert epsilon, Church]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [InstancesAndCoercions, TypeTheoryIntroduction, HomotopyTypeTheory]
 ---
@@ -419,6 +419,86 @@ TypeTheoryType[Typed[p, TypeUniverse[0]] |-> InductiveRecursor[Or][
 <!-- => ∀_p∶Prop (p == True ∨ p == False) -->
 
 `"doubleNegationElimination"` is proved from the excluded middle too.
+
+## Church’s Higher-Order Logic
+
+Can one choose a function $f$ with $f(0)=1$? In Church’s higher-order logic a variable can range over functions, and Hilbert’s $\varepsilon$ selects an element of any inhabited simple type. The following extension of the prelude defines the operator and proves its selection rule.
+
+```wl
+SetTypeTheoryEnvironment["HigherOrderLogic"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 284 constants -->
+
+Each simple type denotes an inhabited type in <code>[TypeUniverse]()[1]</code>.
+
+| Simple type | Interpretation | An inhabitant |
+| --- | --- | --- |
+| Truth values $o$ | <code>[TypeUniverse]()[0]</code>, the type of propositions | [True]() |
+| Individuals $\iota$ | [Naturals]() in this example | $0$ |
+| Functions $A \to B$ | `A -> B` | A constant function returning an inhabitant of $B$ |
+
+A predicate on individuals has type $\iota \to o$. Quantifiers over predicates and functions are ordinary [ForAll]() and [Exists]() binders. Lambda abstraction, application and equality also use the prelude’s rules. This is an embedding into a larger theory. The kernel still accepts dependent types outside the simple fragment.
+
+The brackets around the [Nonempty]() argument tell the elaborator to find a proof that the type is inhabited. The extension supplies such proofs for the three rows above.
+
+```wl
+$TypeTheoryEnvironment["epsilon"]
+```
+
+<!-- => definition epsilon : ∀_{A∶Type} ∀_[inhabited∶Nonempty[A]] (A → Prop) → A := {A∶Type} [inhabited∶Nonempty[A]] (P∶A → Prop) ↦ choice[epsilonCandidates[inhabited, P]]〚element〛 -->
+
+Even when no number satisfies the predicate, the operator selects a number. The operator makes no promise about which one.
+
+```wl
+TypeTheoryType["epsilon"[Typed[n, Naturals] |-> False]]
+```
+
+<!-- => ℕ -->
+
+An empty type is different. The subtype of numbers satisfying [False]() has no inhabitant to supply.
+
+```wl
+TypeTheoryType["epsilon"[Typed[x, Subtype[Typed[n, Naturals] |-> False]] |-> True]]
+```
+
+<!-- => Failure["NoInstance", ...]: No instance of Nonempty[{n ∶ ℕ /; False}] is found. -->
+
+To define $\varepsilon P$, form the subtype of elements $x$ satisfying $(\exists y.\,P(y)) \Rightarrow P(x)$. By excluded middle, either [ChosenWitness]() supplies a witness of $P$ or any inhabitant qualifies. Applying `"choice"` to this nonempty subtype gives both a selected element and the proof of its property.
+
+```wl
+$TypeTheoryEnvironment["epsilonProperty"]
+```
+
+<!-- => theorem epsilonProperty : ∀_{A∶Type} ∀_[inhabited∶Nonempty[A]] ∀_P∶A → Prop Exists[P] ⇒ P[epsilon[P]] -->
+
+For $P(f) \equiv f(0)=1$, the constant function $n \mapsto 1$ is a witness by reflexivity. Apply the selection rule to this existence proof. It follows that the selected function sends $0$ to $1$, even though we cannot compute the chosen function.
+
+```wl
+TypeTheoryCheck[
+	TypeTheoryTerm["epsilonProperty"[Typed[f, Naturals -> Naturals] |-> f[0] == 1,
+		"existsIntroduction"[Typed[n, Naturals] |-> 1, "equalityReflexivity"[1]]]],
+	TypeTheoryTerm["epsilon"[Typed[f, Naturals -> Naturals] |-> f[0] == 1][0] == 1]
+]
+```
+
+<!-- => Success["TypeChecked", ...] -->
+
+The selection rule uses exactly the prelude’s three logical axioms.
+
+```wl
+TypeTheoryAxiomClosure[TypeTheoryTerm["epsilonProperty"]]
+```
+
+<!-- => <|"choice" -> "Signature", "quotientSoundness" -> "Proposition", "propositionalExtensionality" -> "Proposition"|> -->
+
+Restore the prelude.
+
+```wl
+SetTypeTheoryEnvironment["Prelude"]
+```
+
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ## The Constructive Environment
 

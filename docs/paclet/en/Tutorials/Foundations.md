@@ -19,6 +19,7 @@ The rules and environments, in brief:
 | `"CalculusOfInductiveConstructions"` | Prop, impredicative, proof-irrelevant | any two proofs equal | contradicts the rules | <code>[TypeTheoryEnvironment]()["Prelude"]</code>, `"Constructive"` and those built on them |
 | `"MartinLofTypeTheory"` | none: every universe predicative | two paths may differ | an axiom | <code>[TypeTheoryEnvironment]()["HomotopyTypeTheory"]</code>, with rewrite rules |
 | `"CubicalTypeTheory"`, `"Cubical" -> "DeMorgan"` | none | paths are functions of an interval | a theorem that computes | <code>[TypeTheoryEnvironment]()["Cubical"]</code> |
+| Church’s higher-order logic ([library embedding](tutorial/ThePrelude)) | Prop as the truth type | Extensional equality of functions and propositions | Outside the simple fragment | <code>[TypeTheoryEnvironment]()["HigherOrderLogic"]</code> defines Hilbert’s $\varepsilon$ on inhabited simple types |
 | extensional type theory (worked translation) | Prop in the target prelude | equality reflection in the source, explicit transport in the target | incompatible with reflection for the same equality | the example uses the prelude |
 | ZF ([library model](tutorial/ZermeloFraenkelSetTheory)) | Prop for formulas | Sets with the same members are equal | Outside the set language | The ZF axioms hold in the model built by <code>[TypeTheoryEnvironment]()["ZFC"]</code> |
 | ZFC ([library model](tutorial/ZermeloFraenkelSetTheory)) | Prop for formulas | The same extensional equality | Outside the set language | The model also validates the axiom of choice |
