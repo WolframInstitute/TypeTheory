@@ -63,9 +63,9 @@ numericOperationHeadQ::usage = "numericOperationHeadQ[name] gives True if name i
 $saturationLocalLemmas::usage = "$saturationLocalLemmas is True where the hypotheses that are implications or universal statements are used as theorems; False in the provers' early saturation."
 $saturationPremises::usage = "$saturationPremises is All, where the saturation takes the environment's theorems its subterms find, or the list of the names of the theorems and propositional axioms it takes alone, each HoldComplete[name] or a string, the closed ones among them as hypotheses."
 $triggerEnvironment::usage = "$triggerEnvironment is the environment the saturation works in, whose definitions named by strings are heads that find lemmas, or None."
-triggerHeadQ::usage = "triggerHeadQ[head] gives True if the core constant head finds lemmas: not one of $arithmeticHeads, and where named by a string, a definition of $triggerEnvironment."
+triggerHeadQ::usage = "triggerHeadQ[head] gives True if the core constant head finds lemmas: not one of $arithmeticHeads, and for string keys and arithmetic overloads, a definition of $triggerEnvironment or a designated operation."
 unnamedBinders::usage = "unnamedBinders[type] gives the core type with the names of its binders dropped, so that two statements that differ only in them are the same."
-userSymbolQ::usage = "userSymbolQ[name] gives True if name is HoldComplete of a symbol outside System`, a function the user wrote."
+userSymbolQ::usage = "userSymbolQ[name] gives True if name is HoldComplete of a symbol outside System` other than a library arithmetic overload."
 
 
 (* ::Section:: *)
@@ -153,7 +153,7 @@ coreMatch[application[f_, a_], application[g_, b_], variables_, binding_] := cor
 coreMatch[pattern_, term_, _, binding_] := If[pattern === term, binding, None]
 
 (* The heads that find a lemma: constants other than the arithmetic, the comparisons, the connectives and equality. A
-   constant named by a string is one where it is a definition of the environment the saturation works in
+   string key or scoped arithmetic overload qualifies if it names a definition of the environment
    ($triggerEnvironment) that is no coercion and none of the integers' or rationals' arithmetic, as a definition the
    user declares; the integers' remainder, quotient, divisibility and modular power are always. *)
 $arithmeticHeads = HoldComplete /@ Unevaluated[{Plus, Times, Power, Subtract, Minus, Equal, Unequal, LessEqual, Less, GreaterEqual, Greater, And, Or, Not, Implies}]
@@ -172,10 +172,14 @@ $triggerEnvironment = None
    modulo the ring takes it, 0 <= (y - x) z of the nonnegative product at 0 <= y z - x z *)
 integerOrderHeadQ[relation_] := MatchQ[relation, constantReference[HoldComplete["integerLessEqual" | "integerLess"], _]]
 
-triggerHeadQ[constantReference[name_HoldComplete, _]] := ! MemberQ[$arithmeticHeads, name] && (! StringQ[First[name]] || stringTriggerQ[name])
+triggerHeadQ[constantReference[name_HoldComplete, _]] := ! MemberQ[$arithmeticHeads, name] && (
+	! MatchQ[name, HoldComplete[_String]] && ! KeyExistsQ[$arithmeticOperations, name] || definitionTriggerQ[name]
+)
 triggerHeadQ[_] := False
 
-stringTriggerQ[name_HoldComplete] := MemberQ[{HoldComplete["integerMod"], HoldComplete["integerQuotient"], HoldComplete["integerDivisible"], HoldComplete["integerPowerMod"]}, name] ||
+definitionTriggerQ::usage = "definitionTriggerQ[name] gives True for library operations and definitions that trigger lemma search."
+
+definitionTriggerQ[name_HoldComplete] := MemberQ[{HoldComplete["integerMod"], HoldComplete["integerQuotient"], HoldComplete[integerDivisible], HoldComplete[integerPowerMod]}, name] ||
 	! MemberQ[$numericStringHeads, name] && environmentDefinitionQ[$triggerEnvironment, name]
 
 (* whether the name is a definition of the environment that is no coercion, remembered for each environment and name *)
@@ -331,11 +335,9 @@ theoremSpecialization[environment_, statement_, names_, seconds_] /; TrueQ[secon
 ]
 theoremSpecialization[_, _, _, _] := None
 
-(* whether a constant is named by a symbol outside System`, as a Wolfram Language function TypeTheoryFormalize read is,
-   whose equations the prover has whatever theorems are about it: a theorem about a sum, as Pascal's rule for it, is no
-   rule of its recursion. A System symbol's meaning, as Binomial's, or a string's, has them only where no theorem is about
-   it, since a library's laws already give its instances. *)
-userSymbolQ[HoldComplete[symbol_Symbol]] := Context[Unevaluated[symbol]] =!= "System`"
+(* User functions always supply their recursion equations. Library arithmetic overloads follow
+   the same rule as the corresponding System symbols, even though their keys are scoped. *)
+userSymbolQ[name : HoldComplete[symbol_Symbol]] := Context[Unevaluated[symbol]] =!= "System`" && ! KeyExistsQ[$arithmeticOperations, name]
 userSymbolQ[_] := False
 
 (* the statements of the environment's theorems about the constant, their binders unnamed, which an equation that says

@@ -1276,12 +1276,12 @@ idiomRewritten[HoldComplete[BitShiftRight[number_, shift_]], _] /; naturalExpres
 idiomRewritten[HoldComplete[BitShiftLeft[number_, shift_]], _] /; naturalExpressionQ[HoldComplete[number], $naturalNames] && naturalExpressionQ[HoldComplete[shift], $naturalNames] :=
 	HoldComplete[number 2^shift]
 (* the Fibonacci and the Lucas polynomials, Fibonacci[n, x] and LucasL[n, x], as Fibonacci[n, 2] gives the Pell numbers:
-   calls of the environment's "fibonacciPolynomial" and "lucasPolynomial", given the compiler inactive by their names,
+   calls of the environment's fibonacciPolynomial and lucasPolynomial, given the compiler inactive by their names,
    where it declares them, each call typed as any call of the environment's constants *)
-idiomRewritten[HoldComplete[Fibonacci[n_, x_]], _] /; MemberQ[$countingConstants, HoldComplete["fibonacciPolynomial"]] :=
-	HoldComplete[Inactive["fibonacciPolynomial"][n, x]]
-idiomRewritten[HoldComplete[LucasL[n_, x_]], _] /; MemberQ[$countingConstants, HoldComplete["lucasPolynomial"]] :=
-	HoldComplete[Inactive["lucasPolynomial"][n, x]]
+idiomRewritten[HoldComplete[Fibonacci[n_, x_]], _] /; MemberQ[$countingConstants, HoldComplete[fibonacciPolynomial]] :=
+	HoldComplete[Inactive[fibonacciPolynomial][n, x]]
+idiomRewritten[HoldComplete[LucasL[n_, x_]], _] /; MemberQ[$countingConstants, HoldComplete[lucasPolynomial]] :=
+	HoldComplete[Inactive[lucasPolynomial][n, x]]
 (* the factorization of a positive e, FactorInteger[e], which lists the primes that divide e, in order, with their
    exponents, and {{1, 1}} for e = 1: the number of the primes, Length of it or of its primes or exponents, as
    If[e == 1, 1, ...] of the count of the k <= e that divide e and are prime, which the next round reads as PrimeNu[e];
@@ -3154,7 +3154,7 @@ formalize[environment_, held : HoldComplete[symbol_Symbol], type_, arity_ : Auto
 		$formalizing = Append[$formalizing, held], $squareRootConstant = constantDeclaredQ[environment, HoldComplete["integerSquareRoot"]],
 		$countingConstants = Select[HoldComplete /@ Unevaluated[{
 			PrimePi, EulerPhi, DivisorSigma, CatalanNumber, PrimeNu, IntegerExponent, IntegerLength,
-			"fibonacciPolynomial", "lucasPolynomial", LiouvilleLambda, "integerRoot", DigitCount, PrimitiveRoot, NextPrime, IntegerReverse,
+			fibonacciPolynomial, lucasPolynomial, LiouvilleLambda, "integerRoot", DigitCount, PrimitiveRoot, NextPrime, IntegerReverse,
 			NumberDigit, IntegerDigits, DigitSum, Divisors, DivisorSum, QuotientRemainder, FrobeniusSolve, PowersRepresentations, FromContinuedFraction,
 			FareySequence, NumberDecompose, BitOr
 		}], Function[name, constantDeclaredQ[environment, name]]]
@@ -7986,10 +7986,11 @@ translatedCore[coreForm["CallDynamic"][head_, {name_, arguments__}], locals_] /;
 			_ :> Throw[notRead["Form", "Its body has a loop whose reading is not at hand."], untranslatable]
 		}
 	]
-(* a constant of the library that the reading calls by its name, given the compiler inactive, as "integerSquareRoot"
-   for Floor[Sqrt[e]]: the call of the constant, which the environment must declare *)
-translatedCore[coreForm["CallDynamic"][head_, arguments_List], locals_] /; MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[_String]], ___]] :=
-	Replace[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[name_String]], ___] :> (
+(* Library calls sent to the compiler inactive include string keys such as "integerSquareRoot"
+   and the two polynomial overloads. Other inactive symbols have their own translation rules. *)
+translatedCore[coreForm["CallDynamic"][head_, arguments_List], locals_] /;
+	MatchQ[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[_String | fibonacciPolynomial | lucasPolynomial]], ___]] :=
+	Replace[levelStripped[head], coreForm["Interpret"][HoldComplete[Inactive[name : _String | fibonacciPolynomial | lucasPolynomial]], ___] :> (
 		Sow[HoldComplete[name], untranslatedCall];
 		Replace[Join @@ Prepend[Map[Function[argument, translatedCore[argument, locals]], arguments], HoldComplete[]],
 			HoldComplete[parts___] :> HoldComplete[name[parts]]
@@ -8083,10 +8084,10 @@ termOfBody[held_HoldComplete, localHeads_List : {}] := (
 			Function[call, Sow[call, untranslatedCall]],
 			Join[
 				DeleteCases[calledHeads[ReplaceAll[quantified, readPart[_] -> True]], Alternatives @@ localHeads],
-				DeleteDuplicates[Cases[held, Inactive[name_String] :> HoldComplete[name], {0, Infinity}]]
+				DeleteDuplicates[Cases[held, Inactive[name : _String | fibonacciPolynomial | lucasPolynomial] :> HoldComplete[name], {0, Infinity}, Heads -> True]]
 			]
 		];
-		commonMaximumTests[ReplaceAll[quantified, {readPart[part_] :> part, Inactive[name_String] :> name}]]
+		commonMaximumTests[ReplaceAll[quantified, {readPart[part_] :> part, Inactive[name : _String | fibonacciPolynomial | lucasPolynomial] :> name}]]
 	]
 )
 

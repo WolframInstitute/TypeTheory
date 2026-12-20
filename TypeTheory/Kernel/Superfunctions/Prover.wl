@@ -338,7 +338,7 @@ predicatesUnfolded[environment_, term_] := Replace[term, {
 	atom_application /; MatchQ[First[applicationSpine[atom]], constantReference[name_, _] /; ! MemberQ[$arithmeticHeads, name]] :> With[
 		{once = Quiet[catchKernelFailure[unfoldedOnce[environment, atom]]]},
 		If[ otherPredicateQ[environment, once, First[applicationSpine[atom]]],
-			(* a predicate defined by another, as EvenQ[x] by "integerDivisible"[x, 2], is that one, whose theorems are
+			(* a predicate defined by another, as EvenQ[x] by integerDivisible[x, 2], is that one, whose theorems are
 			   about it *)
 			once,
 			Replace[
@@ -410,9 +410,8 @@ constantTypeOf[environment_, name_HoldComplete] := Replace[Quiet[catchKernelFail
 	_ -> None
 }]
 
-(* The vocabulary: the definitions the environment's theorems are about, named by a System symbol or a string, no
-   arithmetic, as Divisible, GCD and Factorial in "NumberTheory"; remembered for each environment, and of all its
-   theorems, also where a saturation is given its premises *)
+(* The library vocabulary includes System symbols, scoped arithmetic overloads and string keys, excluding
+   primitive arithmetic. It uses all the environment's theorems even when saturation has a list of premises. *)
 $libraryVocabularies = <||>
 
 libraryVocabulary[environment_] := Lookup[$libraryVocabularies, Key[environment], With[

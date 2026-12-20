@@ -900,16 +900,13 @@ predicateGuardCandidate[environment_, varContext_, varIds_, bodyCore_, guard_] :
 	]
 ]
 
-(* Predicates of the domain, in declaration order. For an integer variable include the integer
-   meanings of built-ins such as PrimeQ. A natural variable already has the original predicate,
-   so the integer version would give the same guard a second time. *)
+(* For integer variables include the scoped overloads that instance search can test by name.
+   For natural variables the original predicate already supplies the same guard. *)
 environmentPredicates[environment_, domain : NonNegativeIntegers | Integers, aliases_ : False] := If[ ! smallEnvironmentQ[environment],
 	{},
 	Select[
-		If[ aliases,
-			Select[environmentNames[environment], Function[name, MatchQ[instanceFunction[name], HoldComplete[_Symbol]]]],
-			Cases[environmentNames[environment], HoldComplete[_Symbol]]
-		],
+		Cases[environmentNames[environment], name : HoldComplete[_Symbol] /;
+			! KeyExistsQ[$arithmeticOperations, name] || aliases && instanceFunction[name] =!= name],
 		Function[name, MatchQ[
 			Quiet[catchKernelFailure[constantStatementRecord[environment, name]["Type"]]],
 			dependentFunctionType[_, constantReference[HoldComplete[domain], {}], universeSort[0], _]

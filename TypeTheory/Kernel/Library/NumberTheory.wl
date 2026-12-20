@@ -11,16 +11,16 @@ them is then read by TypeTheoryFormalize with nothing written by hand, as PureMa
 are. The fast algorithm stays the Wolfram Language's: a constant here is what the built-in computes, not how.
 
 	Divisible       Divisible[n, m] of natural numbers, that m divides n: Mod[n, m] == 0, so that 0 divides 0 only;
-	                "integerDivisible" of integers, Divisible being overloaded as Mod is; each decidable, so that
+	                integerDivisible of integers, Divisible being overloaded as Mod is; each decidable, so that
 	                "Decide" settles a closed instance
 	EvenQ, OddQ     of integers, by the remainder by 2
 	PrimeQ          of natural numbers: at least 2, with no divisor but 1 and itself; decided, "primeDecidable", by the
 	                divisors below "squareRootBound"[p], one more than the square root by Newton's iteration, checked
 	                by computation, with "boundedForAllDecidable", the decision of ForAll[k, k < m \[Implies] property[k]]
 	                for any decidable property; "integerSquareRoot"[n], one less than the bound, is Floor[Sqrt[n]];
-	                "integerPrime" of an integer tests its absolute value
+	                integerPrime of an integer tests its absolute value
 	PowerMod      PowerMod[a, n, m] of natural numbers, Mod[a^n, m], its exponent a natural number;
-	                "integerPowerMod" of an integer base and modulus
+	                integerPowerMod of an integer base and modulus
 	Units           MultiplicativeOrder[a, m] and ModularInverse[a, m] of an integer a and a natural modulus m, by a
 	                bounded search for the first exponent or residue that gives the identity modulo m; Wolfram's for an a
 	                coprime to a positive m, and 0 where there is none, where Wolfram's stays unevaluated or fails
@@ -40,7 +40,7 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                k = b + 1, as TypeTheoryFormalize reads the algorithm; "gcdFuelAgree", any two fuels above b give the
 	                same value, and the algorithm's equations "gcdZero", GCD[a, 0] == a, and "gcdStep",
 	                1 <= b \[Implies] GCD[a, b] == GCD[b, Mod[a, b]]; "gcdDividesFirst" and "gcdDividesSecond", it
-	                divides a and b, and "gcdGreatest", every common divisor of a and b divides it; "integerGCD" takes
+	                divides a and b, and "gcdGreatest", every common divisor of a and b divides it; integerGCD takes
 	                the greatest common divisor of the absolute values
 	ExtendedGCD     of two integers, the greatest common divisor and the pair of its Bézout coefficients by Euclid's algorithm
 	LCM             LCM[a, b] of natural numbers, Quotient[a b, GCD[a, b]]: Wolfram's value at every pair, 0 where a or b
@@ -52,8 +52,8 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                the term n of the sequence that steps (a, b) to (b, a + b), by recursion on n, in n steps; Wolfram's
 	                values at every natural number, with "fibonacciRecurrence" and "lucasRecurrence", F(n + 2) ==
 	                F(n + 1) + F(n), by "fibonacciFromAddition", the sequence of a sum of starts is the sum of theirs;
-	                Fibonacci[n, x] and LucasL[n, x], Wolfram's at a natural x, are "fibonacciPolynomial" and
-	                "lucasPolynomial", second meanings of Fibonacci and LucasL that elaboration chooses by the number of
+	                Fibonacci[n, x] and LucasL[n, x], Wolfram's at a natural x, are fibonacciPolynomial and
+	                lucasPolynomial, second meanings of Fibonacci and LucasL that elaboration chooses by the number of
 	                arguments and that show as Fibonacci and LucasL: the sequence that steps (a, b) to (b, x b + a),
 	                "fibonacciPolynomialOne", at x = 1 the Fibonacci numbers
 	PrimeNu         PrimeNu[n] and PrimeOmega[n] of a natural number, the number of the primes that divide n, distinct
@@ -137,7 +137,7 @@ are. The fast algorithm stays the Wolfram Language's: a constant here is what th
 	                and the functions of one value CoprimeQ, MersennePrimeExponentQ, PrimitiveRoot, NumberDigit,
 	                IntegerReverse, PolygonalNumber, RamanujanTau, the bitwise BitNot, BitShiftLeft, BitShiftRight,
 	                BitGet, BitSet, BitClear and BitFlip, ThueMorse and RudinShapiro; each Wolfram's wherever Wolfram's has a
-	                value, a form of another number of arguments or of integers a string constant shown as the function
+	                value. Each overload has its own scoped symbol and displays as the same function
 
 The theorems the provers use, by tactic scripts:
 
@@ -210,7 +210,7 @@ $numberTheoryDeclarations = {
 		Function[{Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Mod[n, m] == 0],
 		NonNegativeIntegers -> NonNegativeIntegers -> TypeUniverse[0]
 	]],
-	TypeTheoryDefinition["integerDivisible", Typed[
+	TypeTheoryDefinition[integerDivisible, Typed[
 		Function[{Typed[x, Integers], Typed[y, Integers]}, "integerMod"[x, y] == "integerOfNatural"[0]],
 		Integers -> Integers -> TypeUniverse[0]
 	]],
@@ -221,12 +221,12 @@ $numberTheoryDeclarations = {
 	], "Instance" -> True],
 	TypeTheoryDefinition["integerDivisibleDecidable", Typed[
 		Function[{Typed[x, Integers], Typed[y, Integers]}, "integerEqualityDecidable"["integerMod"[x, y], "integerOfNatural"[0]]],
-		ForAll[{Typed[x, Integers], Typed[y, Integers]}, Decidable["integerDivisible"[x, y]]]
+		ForAll[{Typed[x, Integers], Typed[y, Integers]}, Decidable[integerDivisible[x, y]]]
 	], "Instance" -> True],
 
 	(* the parity of integers *)
 	TypeTheoryDefinition[EvenQ, Typed[
-		Function[{Typed[x, Integers]}, "integerDivisible"[x, "integerOfNatural"[2]]],
+		Function[{Typed[x, Integers]}, integerDivisible[x, "integerOfNatural"[2]]],
 		Integers -> TypeUniverse[0]
 	]],
 	TypeTheoryDefinition[OddQ, Typed[
@@ -253,7 +253,7 @@ $numberTheoryDeclarations = {
 		Function[{Typed[a, NonNegativeIntegers], Typed[n, NonNegativeIntegers], Typed[m, NonNegativeIntegers]}, Mod[a^n, m]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerPowerMod", Typed[
+	TypeTheoryDefinition[integerPowerMod, Typed[
 		Function[{Typed[x, Integers], Typed[n, NonNegativeIntegers], Typed[y, Integers]}, "integerMod"["integerPower"[x, n], y]],
 		Integers -> NonNegativeIntegers -> Integers -> Integers
 	]],
@@ -956,7 +956,7 @@ $numberTheoryDeclarations = {
 		Function[{Typed[x, Integers]}, With[{parts = "integerNormalPair"[x]}, parts[[1]] + parts[[2]]]],
 		Integers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerGCD", Typed[
+	TypeTheoryDefinition[integerGCD, Typed[
 		Function[{Typed[a, Integers], Typed[b, Integers]}, GCD["integerAbsoluteNatural"[a], "integerAbsoluteNatural"[b]]],
 		Integers -> Integers -> NonNegativeIntegers
 	]],
@@ -987,13 +987,13 @@ $numberTheoryDeclarations = {
 		]],
 		Integers -> Integers -> CartesianProductType[NonNegativeIntegers, CartesianProductType[Integers, Integers]]
 	]],
-	TypeTheoryDefinition["integerPrime", Typed[
+	TypeTheoryDefinition[integerPrime, Typed[
 		Function[{Typed[x, Integers]}, PrimeQ["integerAbsoluteNatural"[x]]],
 		Integers -> TypeUniverse[0]
 	]],
 	TypeTheoryDefinition["integerPrimeDecidable", Typed[
 		Function[{Typed[x, Integers]}, "primeDecidable"["integerAbsoluteNatural"[x]]],
-		ForAll[{Typed[x, Integers]}, Decidable["integerPrime"[x]]]
+		ForAll[{Typed[x, Integers]}, Decidable[integerPrime[x]]]
 	], "Instance" -> True],
 	(* A bounded search tests candidates in order and yields zero when none satisfies the predicate. *)
 	TypeTheoryDefinition["firstNaturalFrom", Typed[
@@ -1012,7 +1012,7 @@ $numberTheoryDeclarations = {
 	   gives 0. *)
 	TypeTheoryDefinition[MultiplicativeOrder, Typed[
 		Function[{Typed[a, Integers], Typed[m, NonNegativeIntegers]}, With[{modulus = "integerOfNatural"[m]},
-			"firstNaturalFrom"[Function[{Typed[k, NonNegativeIntegers]}, DecideProposition["integerPowerMod"[a, k, modulus] == "integerMod"["integerOfNatural"[1], modulus]]], m, 1]
+			"firstNaturalFrom"[Function[{Typed[k, NonNegativeIntegers]}, DecideProposition[integerPowerMod[a, k, modulus] == "integerMod"["integerOfNatural"[1], modulus]]], m, 1]
 		]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
@@ -1029,7 +1029,7 @@ $numberTheoryDeclarations = {
 	TypeTheoryDefinition["mergeCongruenceResidue", Typed[
 		Function[{Typed[a, NonNegativeIntegers], Typed[m, NonNegativeIntegers], Typed[b, Integers], Typed[n, NonNegativeIntegers]},
 			With[{g = GCD[m, n], difference = b - "integerOfNatural"[a]}, If[
-				m > 0 && n > 0 && "integerDivisible"[difference, "integerOfNatural"[g]],
+				m > 0 && n > 0 && integerDivisible[difference, "integerOfNatural"[g]],
 				With[{period = Quotient[n, g], reduced = "integerQuotient"[difference, "integerOfNatural"[g]]},
 					With[{inverse = ModularInverse["integerOfNatural"[Quotient[m, g]], period]},
 						With[{step = "integerMod"[reduced "integerOfNatural"[inverse], "integerOfNatural"[period]]},
@@ -1280,11 +1280,11 @@ $numberTheoryDeclarations = {
 		]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["fibonacciPolynomial", Typed[
+	TypeTheoryDefinition[fibonacciPolynomial, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[x, NonNegativeIntegers]}, "fibonacciPolynomialFrom"[n, x, 0, 1]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["lucasPolynomial", Typed[
+	TypeTheoryDefinition[lucasPolynomial, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[x, NonNegativeIntegers]}, "fibonacciPolynomialFrom"[n, x, 2, x]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
@@ -1303,7 +1303,7 @@ $numberTheoryDeclarations = {
 		}
 	],
 	numberTheoryTheorem["fibonacciPolynomialOne",
-		ForAll[{Typed[n, NonNegativeIntegers]}, "fibonacciPolynomial"[n, 1] == Fibonacci[n]],
+		ForAll[{Typed[n, NonNegativeIntegers]}, fibonacciPolynomial[n, 1] == Fibonacci[n]],
 		{
 			"Introduce"[n],
 			"Change"["fibonacciPolynomialFrom"[n, 1, 0, 1] == "fibonacciFrom"[n, 0, 1]],
@@ -2311,7 +2311,7 @@ $numberTheoryDeclarations = {
 		}
 	],
 
-	(* Coprimality: CoprimeQ[a, b] of natural numbers, GCD[a, b] == 1, and "integerCoprime" of integers, of their absolute
+	(* Coprimality: CoprimeQ[a, b] of natural numbers, GCD[a, b] == 1, and integerCoprime of integers, of their absolute
 	   values as Wolfram's; each decided as the equation it is *)
 	TypeTheoryDefinition[CoprimeQ, Typed[
 		Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, GCD[a, b] == 1],
@@ -2321,13 +2321,13 @@ $numberTheoryDeclarations = {
 		Function[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "naturalNumberEqualityDecidable"[GCD[a, b], 1]],
 		ForAll[{Typed[a, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Decidable[CoprimeQ[a, b]]]
 	], "Instance" -> True],
-	TypeTheoryDefinition["integerCoprime", Typed[
+	TypeTheoryDefinition[integerCoprime, Typed[
 		Function[{Typed[x, Integers], Typed[y, Integers]}, CoprimeQ["integerAbsoluteNatural"[x], "integerAbsoluteNatural"[y]]],
 		Integers -> Integers -> TypeUniverse[0]
 	]],
 	TypeTheoryDefinition["integerCoprimeDecidable", Typed[
 		Function[{Typed[x, Integers], Typed[y, Integers]}, "coprimeDecidable"["integerAbsoluteNatural"[x], "integerAbsoluteNatural"[y]]],
-		ForAll[{Typed[x, Integers], Typed[y, Integers]}, Decidable["integerCoprime"[x, y]]]
+		ForAll[{Typed[x, Integers], Typed[y, Integers]}, Decidable[integerCoprime[x, y]]]
 	], "Instance" -> True],
 
 	(* The exponents of the Mersenne primes, the n with 2^n - 1 prime, decided by "primeDecidable" *)
@@ -2340,20 +2340,20 @@ $numberTheoryDeclarations = {
 		ForAll[{Typed[n, NonNegativeIntegers]}, Decidable[MersennePrimeExponentQ[n]]]
 	], "Instance" -> True],
 
-	(* The primitive roots modulo n, the units whose order is EulerPhi[n]. "primitiveRootFrom"[n, k], the least from k below
+	(* The primitive roots modulo n, the units whose order is EulerPhi[n]. primitiveRootFrom[n, k], the least from k below
 	   n, a search among n - k candidates and 0 where none is, is PrimitiveRoot[n, k], Wolfram's at every k >= 1 where a
 	   root is. "oddPrimePowerRoot"[p, e] is the least root g modulo the odd prime p, or g + p where e >= 2 and g^(p - 1)
 	   is 1 modulo p^2, a root modulo every power of p. PrimitiveRoot[n] is Wolfram's choice: 1 at 2, 3 at 4, that root at
 	   an odd prime power, and at twice one that root or that root plus the odd prime power, whichever is odd; it is 0 at
 	   the n that have no primitive root, where Wolfram's stays unevaluated *)
-	TypeTheoryDefinition["primitiveRootFrom", Typed[
+	TypeTheoryDefinition[primitiveRootFrom, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]},
 			"firstNaturalFrom"[Function[{Typed[g, NonNegativeIntegers]}, DecideProposition[MultiplicativeOrder["integerOfNatural"[g], n] == EulerPhi[n]]], Subtract[n, k], k]
 		],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
 	TypeTheoryDefinition["oddPrimePowerRoot", Typed[
-		Function[{Typed[p, NonNegativeIntegers], Typed[e, NonNegativeIntegers]}, With[{g = "primitiveRootFrom"[p, 1]},
+		Function[{Typed[p, NonNegativeIntegers], Typed[e, NonNegativeIntegers]}, With[{g = primitiveRootFrom[p, 1]},
 			If[2 <= e && PowerMod[g, Subtract[p, 1], p^2] == 1, g + p, g]
 		]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
@@ -2370,21 +2370,21 @@ $numberTheoryDeclarations = {
 		NonNegativeIntegers -> NonNegativeIntegers
 	]],
 
-	(* The digit of n at the place b^k, NumberDigit[n, k] in base 10 and "numberDigitInBase"[n, k, b] in the base b: the
+	(* The digit of n at the place b^k, NumberDigit[n, k] in base 10 and numberDigitInBase[n, k, b] in the base b: the
 	   remainder of Quotient[n, b^k] by b, 0 above the leading digit, as Wolfram's *)
 	TypeTheoryDefinition[NumberDigit, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Mod[Quotient[n, 10^k], 10]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["numberDigitInBase", Typed[
+	TypeTheoryDefinition[numberDigitInBase, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, Mod[Quotient[n, b^k], b]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
 
 	(* The digits of n read backwards. "digitsReversedFrom"[t, b, m, r] takes t steps from (m, r) to (Quotient[m, b],
 	   r b + Mod[m, b]) and gives r, so that from (n, 0) over IntegerLength[n, b] steps it reverses the digits of n in the
-	   base b, IntegerReverse[n] in base 10 and "integerReverseInBase"[n, b], and over a given length the last digits of
-	   n padded with zeros to that length, "integerReversePadded"[n, b, length]; each Wolfram's at every base of at least 2 *)
+	   base b, IntegerReverse[n] in base 10 and integerReverseInBase[n, b], and over a given length the last digits of
+	   n padded with zeros to that length, integerReversePadded[n, b, length]; each Wolfram's at every base of at least 2 *)
 	TypeTheoryDefinition["digitsReversedFrom", Typed[
 		Function[{Typed[t, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[s, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers],
@@ -2400,22 +2400,22 @@ $numberTheoryDeclarations = {
 		Function[{Typed[n, NonNegativeIntegers]}, "digitsReversedFrom"[IntegerLength[n, 10], 10, n, 0]],
 		NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerReverseInBase", Typed[
+	TypeTheoryDefinition[integerReverseInBase, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "digitsReversedFrom"[IntegerLength[n, b], b, n, 0]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerReversePadded", Typed[
+	TypeTheoryDefinition[integerReversePadded, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]}, "digitsReversedFrom"[length, b, n, 0]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
 
 	(* The polygonal numbers of integers: PolygonalNumber[n], the triangular number n (n + 1)/2, and
-	   "polygonalNumberOfSides"[r, n], ((r - 2) n^2 - (r - 4) n)/2, each an exact quotient, Wolfram's at every integer *)
+	   polygonalNumberOfSides[r, n], ((r - 2) n^2 - (r - 4) n)/2, each an exact quotient, Wolfram's at every integer *)
 	TypeTheoryDefinition[PolygonalNumber, Typed[
 		Function[{Typed[n, Integers]}, Quotient[n (n + 1), 2]],
 		Integers -> Integers
 	]],
-	TypeTheoryDefinition["polygonalNumberOfSides", Typed[
+	TypeTheoryDefinition[polygonalNumberOfSides, Typed[
 		Function[{Typed[r, Integers], Typed[n, Integers]}, Quotient[(r - 2) n^2 - (r - 4) n, 2]],
 		Integers -> Integers -> Integers
 	]],
@@ -2438,19 +2438,19 @@ $numberTheoryDeclarations = {
 
 	(* The other bitwise operations: BitNot[n] of an integer, -1 - n, whose binary digits in two's complement are those
 	   of n flipped; of natural numbers, BitShiftLeft[n, k], n 2^k, and BitShiftRight[n, k], Quotient[n, 2^k], and at
-	   k = 1 "bitShiftLeftOnce" and "bitShiftRightOnce"; BitGet[n, k], the binary digit of n at 2^k, and BitSet[n, k]
+	   k = 1 bitShiftLeftOnce and bitShiftRightOnce; BitGet[n, k], the binary digit of n at 2^k, and BitSet[n, k]
 	   and BitClear[n, k], n with that digit 1 and 0; each Wolfram's *)
 	TypeTheoryDefinition[BitNot, Typed[Function[{Typed[n, Integers]}, -1 - n], Integers -> Integers]],
 	TypeTheoryDefinition[BitShiftLeft, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, n 2^k],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["bitShiftLeftOnce", Typed[Function[{Typed[n, NonNegativeIntegers]}, 2 n], NonNegativeIntegers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[bitShiftLeftOnce, Typed[Function[{Typed[n, NonNegativeIntegers]}, 2 n], NonNegativeIntegers -> NonNegativeIntegers]],
 	TypeTheoryDefinition[BitShiftRight, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Quotient[n, 2^k]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["bitShiftRightOnce", Typed[Function[{Typed[n, NonNegativeIntegers]}, Quotient[n, 2]], NonNegativeIntegers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[bitShiftRightOnce, Typed[Function[{Typed[n, NonNegativeIntegers]}, Quotient[n, 2]], NonNegativeIntegers -> NonNegativeIntegers]],
 	TypeTheoryDefinition[BitGet, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, Mod[Quotient[n, 2^k], 2]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
@@ -2479,9 +2479,9 @@ $numberTheoryDeclarations = {
 		NonNegativeIntegers -> Integers
 	]],
 
-	(* The k-th prime above n, "nextPrimeByCount"[n, k], "nextPrime" k times from n: Wolfram's NextPrime[n, k] at every
+	(* The k-th prime above n, nextPrimeByCount[n, k], "nextPrime" k times from n: Wolfram's NextPrime[n, k] at every
 	   k >= 1, and n at k = 0, where Wolfram's stays unevaluated *)
-	TypeTheoryDefinition["nextPrimeByCount", Typed[
+	TypeTheoryDefinition[nextPrimeByCount, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
 			n,
@@ -2493,7 +2493,7 @@ $numberTheoryDeclarations = {
 
 	(* The Bell polynomials of natural numbers, BellB[n, x] being the sum of StirlingS2[n, k] x^k over k <= n, the second
 	   meaning of BellB chosen by its two arguments as Fibonacci[n, x] is *)
-	TypeTheoryDefinition["bellPolynomial", Typed[
+	TypeTheoryDefinition[bellPolynomial, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[x, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[t, NonNegativeIntegers]}, NonNegativeIntegers],
 			StirlingS2[n, 0],
@@ -2505,7 +2505,7 @@ $numberTheoryDeclarations = {
 	(* The digits of n in the base b, most significant first: "digitsFrom"[t, b, m, digits] takes t steps from (m, digits)
 	   to (Quotient[m, b], digits with Mod[m, b] in front) and gives the digits, so that from (n, {}) over
 	   IntegerLength[n, b] steps it gives the digits of a positive n; IntegerDigits[n] in base 10 and
-	   "integerDigitsInBase"[n, b] are {0} at 0, as Wolfram's, and over a given length "integerDigitsPadded"[n, b, length]
+	   integerDigitsInBase[n, b] are {0} at 0, as Wolfram's, and over a given length integerDigitsPadded[n, b, length]
 	   gives the last digits padded with zeros to that length; each Wolfram's at every base of at least 2 *)
 	TypeTheoryDefinition["digitsFrom", Typed[
 		Function[{Typed[t, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
@@ -2518,22 +2518,22 @@ $numberTheoryDeclarations = {
 		]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers} -> {NonNegativeIntegers}
 	]],
-	TypeTheoryDefinition["integerDigitsInBase", Typed[
+	TypeTheoryDefinition[integerDigitsInBase, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, If[n == 0, {0}, "digitsFrom"[IntegerLength[n, b], b, n, Typed[{}, {NonNegativeIntegers}]]]],
 		NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
 	]],
-	TypeTheoryDefinition[IntegerDigits, Typed[Function[{Typed[n, NonNegativeIntegers]}, "integerDigitsInBase"[n, 10]], NonNegativeIntegers -> {NonNegativeIntegers}]],
-	TypeTheoryDefinition["integerDigitsPadded", Typed[
+	TypeTheoryDefinition[IntegerDigits, Typed[Function[{Typed[n, NonNegativeIntegers]}, integerDigitsInBase[n, 10]], NonNegativeIntegers -> {NonNegativeIntegers}]],
+	TypeTheoryDefinition[integerDigitsPadded, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]},
 			"digitsFrom"[length, b, n, Typed[{}, {NonNegativeIntegers}]]
 		],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
 	]],
 
-	(* The number whose digits in the base b are given, most significant first, "fromDigitsInBase"[digits, b], the sum of
+	(* The number whose digits in the base b are given, most significant first, fromDigitsInBase[digits, b], the sum of
 	   each digit times b to the number of the digits after it, by a fold from the first digit, and FromDigits[digits] in
 	   base 10; Wolfram's at every base, a digit at least the base included *)
-	TypeTheoryDefinition["fromDigitsInBase", Typed[
+	TypeTheoryDefinition[fromDigitsInBase, Typed[
 		Function[{Typed[digits, {NonNegativeIntegers}], Typed[b, NonNegativeIntegers]}, InductiveRecursor[List][
 			Function[{Typed[l, {NonNegativeIntegers}]}, NonNegativeIntegers -> NonNegativeIntegers],
 			Function[{Typed[value, NonNegativeIntegers]}, value],
@@ -2544,11 +2544,11 @@ $numberTheoryDeclarations = {
 		][0]],
 		{NonNegativeIntegers} -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition[FromDigits, Typed[Function[{Typed[digits, {NonNegativeIntegers}]}, "fromDigitsInBase"[digits, 10]], {NonNegativeIntegers} -> NonNegativeIntegers]],
+	TypeTheoryDefinition[FromDigits, Typed[Function[{Typed[digits, {NonNegativeIntegers}]}, fromDigitsInBase[digits, 10]], {NonNegativeIntegers} -> NonNegativeIntegers]],
 
-	(* The numbers of each digit of n in the base b, "digitCountsInBase"[n, b], those of 1 through b - 1 and then of 0, as
-	   Wolfram's DigitCount[n, b] lists them, and "digitCounts"[n] in base 10 *)
-	TypeTheoryDefinition["digitCountsInBase", Typed[
+	(* The numbers of each digit of n in the base b, digitCountsInBase[n, b], those of 1 through b - 1 and then of 0, as
+	   Wolfram's DigitCount[n, b] lists them, and digitCounts[n] in base 10 *)
+	TypeTheoryDefinition[digitCountsInBase, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[t, NonNegativeIntegers]}, {NonNegativeIntegers}],
 			{DigitCount[n, b, 0]},
@@ -2557,11 +2557,11 @@ $numberTheoryDeclarations = {
 		]],
 		NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
 	]],
-	TypeTheoryDefinition["digitCounts", Typed[Function[{Typed[n, NonNegativeIntegers]}, "digitCountsInBase"[n, 10]], NonNegativeIntegers -> {NonNegativeIntegers}]],
+	TypeTheoryDefinition[digitCounts, Typed[Function[{Typed[n, NonNegativeIntegers]}, digitCountsInBase[n, 10]], NonNegativeIntegers -> {NonNegativeIntegers}]],
 
 	(* The divisors of n in increasing order, Divisors[n], each candidate from 1 to n that divides n, {} at 0, where
 	   Wolfram's stays unevaluated; DivisorSum[n, f], the sum of f over them, of an f with natural values, and
-	   "integerDivisorSum" of one with integer values, as MoebiusMu *)
+	   integerDivisorSum of one with integer values, as MoebiusMu *)
 	TypeTheoryDefinition[Divisors, Typed[
 		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[t, NonNegativeIntegers]}, {NonNegativeIntegers}],
@@ -2580,7 +2580,7 @@ $numberTheoryDeclarations = {
 		]],
 		NonNegativeIntegers -> (NonNegativeIntegers -> NonNegativeIntegers) -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerDivisorSum", Typed[
+	TypeTheoryDefinition[integerDivisorSum, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[f, NonNegativeIntegers -> Integers]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[t, NonNegativeIntegers]}, Integers],
 			"integerOfNatural"[0],
@@ -2604,13 +2604,13 @@ $numberTheoryDeclarations = {
 		NonNegativeIntegers -> {{NonNegativeIntegers}}
 	]],
 
-	(* The quotient and the remainder together, QuotientRemainder[m, n] of natural numbers and "integerQuotientRemainder"
+	(* The quotient and the remainder together, QuotientRemainder[m, n] of natural numbers and integerQuotientRemainder
 	   of integers, Wolfram's at every n but 0, where Wolfram's stays unevaluated *)
 	TypeTheoryDefinition[QuotientRemainder, Typed[
 		Function[{Typed[m, NonNegativeIntegers], Typed[n, NonNegativeIntegers]}, {Quotient[m, n], Mod[m, n]}],
 		NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
 	]],
-	TypeTheoryDefinition["integerQuotientRemainder", Typed[
+	TypeTheoryDefinition[integerQuotientRemainder, Typed[
 		Function[{Typed[x, Integers], Typed[y, Integers]}, {Quotient[x, y], Mod[x, y]}],
 		Integers -> Integers -> {Integers}
 	]],
@@ -2633,7 +2633,7 @@ $numberTheoryDeclarations = {
 	   into parts at most k, by recursion on t of the function of m and k, {{}} at m = 0, and else for each largest part p
 	   from Min[m, k] down to 1 the partitions of m - p into parts at most p with p in front; each step takes at least 1
 	   from m, so t = n steps are enough from m = n. IntegerPartitions[n] is "partitionsWithin"[n, n, n], and
-	   "integerPartitionsAtMost"[n, k] keeps those of at most k parts, as Wolfram's IntegerPartitions[n, k] *)
+	   integerPartitionsAtMost[n, k] keeps those of at most k parts, as Wolfram's IntegerPartitions[n, k] *)
 	TypeTheoryDefinition["partitionsWithin", Typed[
 		Function[{Typed[t, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[s, NonNegativeIntegers]}, NonNegativeIntegers -> NonNegativeIntegers -> {{NonNegativeIntegers}}],
@@ -2655,7 +2655,7 @@ $numberTheoryDeclarations = {
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {{NonNegativeIntegers}}
 	]],
 	TypeTheoryDefinition[IntegerPartitions, Typed[Function[{Typed[n, NonNegativeIntegers]}, "partitionsWithin"[n, n, n]], NonNegativeIntegers -> {{NonNegativeIntegers}}]],
-	TypeTheoryDefinition["integerPartitionsAtMost", Typed[
+	TypeTheoryDefinition[integerPartitionsAtMost, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[List][
 			Function[{Typed[l, {{NonNegativeIntegers}}]}, {{NonNegativeIntegers}}],
 			Typed[{}, {{NonNegativeIntegers}}],
@@ -2768,14 +2768,14 @@ $numberTheoryDeclarations = {
 		Function[{Typed[n, NonNegativeIntegers]}, "naturalListTotal"[IntegerDigits[n]]],
 		NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["digitSumInBase", Typed[
-		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "naturalListTotal"["integerDigitsInBase"[n, b]]],
+	TypeTheoryDefinition[digitSumInBase, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "naturalListTotal"[integerDigitsInBase[n, b]]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["digitSumOfDigits", Typed[
+	TypeTheoryDefinition[digitSumOfDigits, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[k, Integers]}, If[0 <= k,
-			"digitSumInBase"[Quotient[n, b^Subtract[IntegerLength[n, b], "integerAbsoluteNatural"[k]]], b],
-			"digitSumInBase"[Mod[n, b^"integerAbsoluteNatural"[k]], b]
+			digitSumInBase[Quotient[n, b^Subtract[IntegerLength[n, b], "integerAbsoluteNatural"[k]]], b],
+			digitSumInBase[Mod[n, b^"integerAbsoluteNatural"[k]], b]
 		]],
 		NonNegativeIntegers -> NonNegativeIntegers -> Integers -> NonNegativeIntegers
 	]],
@@ -2798,18 +2798,18 @@ $numberTheoryDeclarations = {
 		]],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
 	]],
-	TypeTheoryDefinition["numberExpandPadded", Typed[
+	TypeTheoryDefinition[numberExpandPadded, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]},
 			"numberExpandFrom"[Subtract[length, 1], b, n, If[n == 0, 1, IntegerLength[n, b]]]
 		],
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
 	]],
-	TypeTheoryDefinition["numberExpandInBase", Typed[
-		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "numberExpandPadded"[n, b, If[n == 0, 1, IntegerLength[n, b]]]],
+	TypeTheoryDefinition[numberExpandInBase, Typed[
+		Function[{Typed[n, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, numberExpandPadded[n, b, If[n == 0, 1, IntegerLength[n, b]]]],
 		NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
 	]],
 	TypeTheoryDefinition[NumberExpand, Typed[
-		Function[{Typed[n, NonNegativeIntegers]}, "numberExpandInBase"[n, 10]],
+		Function[{Typed[n, NonNegativeIntegers]}, numberExpandInBase[n, 10]],
 		NonNegativeIntegers -> {NonNegativeIntegers}
 	]],
 
@@ -2913,7 +2913,7 @@ $numberTheoryDeclarations = {
 		NonNegativeIntegers -> NonNegativeIntegers
 	]],
 
-	(* The harmonic numbers, HarmonicNumber[n], the sum of 1/k for k from 1 to n, and of order r, "harmonicNumberOfOrder"[n,
+	(* The harmonic numbers, HarmonicNumber[n], the sum of 1/k for k from 1 to n, and of order r, harmonicNumberOfOrder[n,
 	   r], of 1/k^r, rationals; Wolfram's at every natural n and r, 0 at n = 0 *)
 	TypeTheoryDefinition[HarmonicNumber, Typed[
 		Function[{Typed[n, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
@@ -2924,7 +2924,7 @@ $numberTheoryDeclarations = {
 		]],
 		NonNegativeIntegers -> Rationals
 	]],
-	TypeTheoryDefinition["harmonicNumberOfOrder", Typed[
+	TypeTheoryDefinition[harmonicNumberOfOrder, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[r, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[t, NonNegativeIntegers]}, Rationals],
 			Typed[0, Rationals],
@@ -2936,7 +2936,7 @@ $numberTheoryDeclarations = {
 
 	(* The Bernoulli numbers with Wolfram's B_1 = -1/2, by the closed form with no B_k in it, so that no value is computed
 	   twice: "bernoulliInner"[n, k], the integer sum of (-1)^j Binomial[k, j] j^n over j <= k, 0^0 being 1; BernoulliB[n],
-	   the sum of "bernoulliInner"[n, k]/(k + 1) over k <= n; and the Bernoulli polynomials, "bernoulliPolynomial"[n, x],
+	   the sum of "bernoulliInner"[n, k]/(k + 1) over k <= n; and the Bernoulli polynomials, bernoulliPolynomial[n, x],
 	   the sum of Binomial[n, k] B_k x^(n - k) over k <= n; Wolfram's at every natural n and rational x *)
 	TypeTheoryDefinition["bernoulliInner", Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
@@ -2958,7 +2958,7 @@ $numberTheoryDeclarations = {
 		]],
 		NonNegativeIntegers -> Rationals
 	]],
-	TypeTheoryDefinition["bernoulliPolynomial", Typed[
+	TypeTheoryDefinition[bernoulliPolynomial, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[x, Rationals]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[t, NonNegativeIntegers]}, Rationals],
 			x^n,
@@ -2991,7 +2991,7 @@ $numberTheoryDeclarations = {
 	(* The Farey sequence of order n, FareySequence[n], the fractions a/b in [0, 1] with b <= n in lowest terms in
 	   increasing order: "fareyFrom"[t, a, b, c, d], from a/b with c/d after it, a/b in front of the rest, and the rest {}
 	   at 1, a = b, and else from c/d with (k c - a)/(k d - b) after it, k = Quotient[n + b, d], as Haros found; a step
-	   per fraction, so t = n^2 + 1 steps from 0/1 and 1/n are enough; and its k-th, "fareyElement"[n, k], from 1, by
+	   per fraction, so t = n^2 + 1 steps from 0/1 and 1/n are enough; and its k-th, fareyElement[n, k], from 1, by
 	   recursion on the list; Wolfram's at every positive n and every k from 1 to its length *)
 	TypeTheoryDefinition["fareyFrom", Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[t, NonNegativeIntegers]}, InductiveRecursor[NonNegativeIntegers][
@@ -3010,7 +3010,7 @@ $numberTheoryDeclarations = {
 		Function[{Typed[n, NonNegativeIntegers]}, "fareyFrom"[n, n^2 + 1, 0, 1, 1, n]],
 		NonNegativeIntegers -> {Rationals}
 	]],
-	TypeTheoryDefinition["fareyElement", Typed[
+	TypeTheoryDefinition[fareyElement, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[k, NonNegativeIntegers]}, InductiveRecursor[List][
 			Function[{Typed[l, {Rationals}]}, NonNegativeIntegers -> Rationals],
 			Function[{Typed[place, NonNegativeIntegers]}, Typed[0, Rationals]],
@@ -3024,7 +3024,7 @@ $numberTheoryDeclarations = {
 
 	(* The greedy decomposition of n by units u1 > ... > uk, NumberDecompose[n, {u1, ..., uk}]: the quotient by each unit
 	   of what the units before leave, and by the last the rational of the rest, as Wolfram's, of a natural n, and
-	   "integerNumberDecompose" of an integer, the decomposition of its absolute value with each coefficient negated
+	   integerNumberDecompose of an integer, the decomposition of its absolute value with each coefficient negated
 	   where it is negative; Wolfram's at every list of decreasing positive units *)
 	TypeTheoryDefinition[NumberDecompose, Typed[
 		Function[{Typed[n, NonNegativeIntegers], Typed[units, {NonNegativeIntegers}]}, InductiveRecursor[List][
@@ -3040,7 +3040,7 @@ $numberTheoryDeclarations = {
 		][n]],
 		NonNegativeIntegers -> {NonNegativeIntegers} -> {Rationals}
 	]],
-	TypeTheoryDefinition["integerNumberDecompose", Typed[
+	TypeTheoryDefinition[integerNumberDecompose, Typed[
 		Function[{Typed[x, Integers], Typed[units, {NonNegativeIntegers}]}, If[0 <= x,
 			NumberDecompose["integerAbsoluteNatural"[x], units],
 			Map[Function[{Typed[coefficient, Rationals]}, -coefficient], NumberDecompose["integerAbsoluteNatural"[x], units]]
@@ -3146,16 +3146,16 @@ $numberTheoryDeclarations = {
 	   Abs[-3] - 5 is -2; Sign is 0 at 0, 1 above it and -1 below it, an integer for a rational, as Wolfram's
 	   Sign[-1/2] is -1 *)
 	TypeTheoryDefinition[Abs, Typed[Function[{Typed[n, NonNegativeIntegers]}, n], NonNegativeIntegers -> NonNegativeIntegers]],
-	TypeTheoryDefinition["integerAbs", Typed[Function[{Typed[x, Integers]}, If[x < "integerOfNatural"[0], -x, x]], Integers -> Integers]],
-	TypeTheoryDefinition["rationalAbs", Typed[Function[{Typed[x, Rationals]}, If[x < Typed[0, Rationals], -x, x]], Rationals -> Rationals]],
+	TypeTheoryDefinition[integerAbs, Typed[Function[{Typed[x, Integers]}, If[x < "integerOfNatural"[0], -x, x]], Integers -> Integers]],
+	TypeTheoryDefinition[rationalAbs, Typed[Function[{Typed[x, Rationals]}, If[x < Typed[0, Rationals], -x, x]], Rationals -> Rationals]],
 	TypeTheoryDefinition[Sign, Typed[Function[{Typed[n, NonNegativeIntegers]}, If[n == 0, 0, 1]], NonNegativeIntegers -> NonNegativeIntegers]],
-	TypeTheoryDefinition["integerSign", Typed[
+	TypeTheoryDefinition[integerSign, Typed[
 		Function[{Typed[x, Integers]},
 			If[x < "integerOfNatural"[0], -"integerOfNatural"[1], If[x == "integerOfNatural"[0], "integerOfNatural"[0], "integerOfNatural"[1]]]
 		],
 		Integers -> Integers
 	]],
-	TypeTheoryDefinition["rationalSign", Typed[
+	TypeTheoryDefinition[rationalSign, Typed[
 		Function[{Typed[x, Rationals]},
 			If[x < Typed[0, Rationals], -"integerOfNatural"[1], If[x == Typed[0, Rationals], "integerOfNatural"[0], "integerOfNatural"[1]]]
 		],
@@ -3380,7 +3380,7 @@ $numberTheoryDeclarations = {
 		]],
 		NonNegativeIntegers -> Rationals -> {Integers}
 	]],
-	TypeTheoryDefinition["continuedFractionUpTo", Typed[
+	TypeTheoryDefinition[continuedFractionUpTo, Typed[
 		Function[{Typed[x, Rationals], Typed[count, NonNegativeIntegers]}, If[x < Typed[0, Rationals],
 			Map[Function[{Typed[term, Integers]}, -term], "continuedFractionTerms"[count, -x]],
 			"continuedFractionTerms"[count, x]
@@ -3388,7 +3388,7 @@ $numberTheoryDeclarations = {
 		Rationals -> NonNegativeIntegers -> {Integers}
 	]],
 	TypeTheoryDefinition[ContinuedFraction, Typed[
-		Function[{Typed[x, Rationals]}, "continuedFractionUpTo"[x, Denominator[x] + 1]],
+		Function[{Typed[x, Rationals]}, continuedFractionUpTo[x, Denominator[x] + 1]],
 		Rationals -> {Integers}
 	]],
 
@@ -3411,20 +3411,20 @@ $numberTheoryDeclarations = {
 		]],
 		{Rationals} -> Rationals -> Rationals -> Rationals -> Rationals -> {Rationals}
 	]],
-	TypeTheoryDefinition["convergentsOfTerms", Typed[
+	TypeTheoryDefinition[convergentsOfTerms, Typed[
 		Function[{Typed[terms, {Rationals}]}, "convergentsFrom"[terms, Typed[1, Rationals], Typed[0, Rationals], Typed[0, Rationals], Typed[1, Rationals]]],
 		{Rationals} -> {Rationals}
 	]],
-	TypeTheoryDefinition["convergentsOfIntegerTerms", Typed[
-		Function[{Typed[terms, {Integers}]}, "convergentsOfTerms"[Map[Function[{Typed[term, Integers]}, Typed[term, Rationals]], terms]]],
+	TypeTheoryDefinition[convergentsOfIntegerTerms, Typed[
+		Function[{Typed[terms, {Integers}]}, convergentsOfTerms[Map[Function[{Typed[term, Integers]}, Typed[term, Rationals]], terms]]],
 		{Integers} -> {Rationals}
 	]],
 	TypeTheoryDefinition[Convergents, Typed[
-		Function[{Typed[x, Rationals]}, "convergentsOfIntegerTerms"[ContinuedFraction[x]]],
+		Function[{Typed[x, Rationals]}, convergentsOfIntegerTerms[ContinuedFraction[x]]],
 		Rationals -> {Rationals}
 	]],
-	TypeTheoryDefinition["convergentsUpTo", Typed[
-		Function[{Typed[x, Rationals], Typed[count, NonNegativeIntegers]}, "convergentsOfIntegerTerms"["continuedFractionUpTo"[x, count]]],
+	TypeTheoryDefinition[convergentsUpTo, Typed[
+		Function[{Typed[x, Rationals], Typed[count, NonNegativeIntegers]}, convergentsOfIntegerTerms[continuedFractionUpTo[x, count]]],
 		Rationals -> NonNegativeIntegers -> {Rationals}
 	]],
 
@@ -3442,15 +3442,15 @@ $numberTheoryDeclarations = {
 		]],
 		Rationals -> NonNegativeIntegers -> Rationals -> Rationals -> Rationals
 	]],
-	TypeTheoryDefinition["rationalFactorialPowerStep", Typed[
+	TypeTheoryDefinition[rationalFactorialPowerStep, Typed[
 		Function[{Typed[x, Rationals], Typed[k, Integers], Typed[h, Rationals]}, If[0 <= k,
 			"rationalRisingProduct"[x, "integerAbsoluteNatural"[k], h, -Typed[1, Rationals]],
 			Typed[1, Rationals] / "rationalRisingProduct"[x + h, "integerAbsoluteNatural"[k], h, Typed[1, Rationals]]
 		]],
 		Rationals -> Integers -> Rationals -> Rationals
 	]],
-	TypeTheoryDefinition["rationalFactorialPower", Typed[
-		Function[{Typed[x, Rationals], Typed[k, Integers]}, "rationalFactorialPowerStep"[x, k, Typed[1, Rationals]]],
+	TypeTheoryDefinition[rationalFactorialPower, Typed[
+		Function[{Typed[x, Rationals], Typed[k, Integers]}, rationalFactorialPowerStep[x, k, Typed[1, Rationals]]],
 		Rationals -> Integers -> Rationals
 	]],
 
@@ -3475,7 +3475,7 @@ $numberTheoryDeclarations = {
 		Function[{Typed[x, Rationals], Typed[b, NonNegativeIntegers]}, With[{n = "integerAbsoluteNatural"[Floor[x]]}, If[n == 0, 1, IntegerLength[n, b]]]],
 		Rationals -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["rationalNumberExpandPadded", Typed[
+	TypeTheoryDefinition[rationalNumberExpandPadded, Typed[
 		Function[{Typed[x, Rationals], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]},
 			With[{magnitude = If[x < Typed[0, Rationals], -x, x]}, With[
 				{terms = "rationalExpandFrom"[Subtract[length, 1], b, magnitude, Typed["integerOfNatural"[b^Subtract["rationalIntegerDigits"[magnitude, b], 1]], Rationals]]},
@@ -3484,18 +3484,18 @@ $numberTheoryDeclarations = {
 		],
 		Rationals -> NonNegativeIntegers -> NonNegativeIntegers -> {Rationals}
 	]],
-	TypeTheoryDefinition["rationalNumberExpandInBase", Typed[
+	TypeTheoryDefinition[rationalNumberExpandInBase, Typed[
 		Function[{Typed[x, Rationals], Typed[b, NonNegativeIntegers]},
-			"rationalNumberExpandPadded"[x, b, "rationalIntegerDigits"[If[x < Typed[0, Rationals], -x, x], b]]
+			rationalNumberExpandPadded[x, b, "rationalIntegerDigits"[If[x < Typed[0, Rationals], -x, x], b]]
 		],
 		Rationals -> NonNegativeIntegers -> {Rationals}
 	]],
-	TypeTheoryDefinition["rationalNumberExpand", Typed[
-		Function[{Typed[x, Rationals]}, "rationalNumberExpandInBase"[x, 10]],
+	TypeTheoryDefinition[rationalNumberExpand, Typed[
+		Function[{Typed[x, Rationals]}, rationalNumberExpandInBase[x, 10]],
 		Rationals -> {Rationals}
 	]],
 
-	(* The greedy decomposition of a rational by rational units, "rationalNumberDecompose"[x, {u1, ..., uk}]: Floor of
+	(* The greedy decomposition of a rational by rational units, rationalNumberDecompose[x, {u1, ..., uk}]: Floor of
 	   what the units before leave over each unit, and over the last the rest, as Wolfram's NumberDecompose of a
 	   rational, NumberDecompose[22/7, {1, 1/10, 1/100}] being {3, 1, 30/7}; a negative rational has the decomposition of
 	   its absolute value negated *)
@@ -3513,7 +3513,7 @@ $numberTheoryDeclarations = {
 		][x]],
 		Rationals -> {Rationals} -> {Rationals}
 	]],
-	TypeTheoryDefinition["rationalNumberDecompose", Typed[
+	TypeTheoryDefinition[rationalNumberDecompose, Typed[
 		Function[{Typed[x, Rationals], Typed[units, {Rationals}]}, If[x < Typed[0, Rationals],
 			Map[Function[{Typed[coefficient, Rationals]}, -coefficient], "rationalNumberDecomposeOfNonNegative"[-x, units]],
 			"rationalNumberDecomposeOfNonNegative"[x, units]
@@ -3531,141 +3531,141 @@ $numberTheoryDeclarations = {
 	   bitwise operations read a negative integer -a - 1 in two's complement, the digits of a flipped; and BitShiftLeft
 	   and BitShiftRight shift the absolute value and keep the sign. Each is a meaning of the name for integers, Wolfram's
 	   at every integer where Wolfram's has a value *)
-	TypeTheoryDefinition["integerLCM", Typed[
+	TypeTheoryDefinition[integerLCM, Typed[
 		Function[{Typed[x, Integers], Typed[y, Integers]}, LCM["integerAbsoluteNatural"[x], "integerAbsoluteNatural"[y]]],
 		Integers -> Integers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerEulerPhi", Typed[Function[{Typed[x, Integers]}, EulerPhi["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
-	TypeTheoryDefinition["integerCarmichaelLambda", Typed[Function[{Typed[x, Integers]}, CarmichaelLambda["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
-	TypeTheoryDefinition["integerPrimeNu", Typed[Function[{Typed[x, Integers]}, PrimeNu["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
-	TypeTheoryDefinition["integerPrimeOmega", Typed[Function[{Typed[x, Integers]}, PrimeOmega["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
-	TypeTheoryDefinition["integerMoebiusMu", Typed[Function[{Typed[x, Integers]}, MoebiusMu["integerAbsoluteNatural"[x]]], Integers -> Integers]],
-	TypeTheoryDefinition["integerLiouvilleLambda", Typed[Function[{Typed[x, Integers]}, LiouvilleLambda["integerAbsoluteNatural"[x]]], Integers -> Integers]],
-	TypeTheoryDefinition["integerThueMorse", Typed[Function[{Typed[x, Integers]}, ThueMorse["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
-	TypeTheoryDefinition["integerDivisorSigma", Typed[
+	TypeTheoryDefinition[integerEulerPhi, Typed[Function[{Typed[x, Integers]}, EulerPhi["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[integerCarmichaelLambda, Typed[Function[{Typed[x, Integers]}, CarmichaelLambda["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[integerPrimeNu, Typed[Function[{Typed[x, Integers]}, PrimeNu["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[integerPrimeOmega, Typed[Function[{Typed[x, Integers]}, PrimeOmega["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[integerMoebiusMu, Typed[Function[{Typed[x, Integers]}, MoebiusMu["integerAbsoluteNatural"[x]]], Integers -> Integers]],
+	TypeTheoryDefinition[integerLiouvilleLambda, Typed[Function[{Typed[x, Integers]}, LiouvilleLambda["integerAbsoluteNatural"[x]]], Integers -> Integers]],
+	TypeTheoryDefinition[integerThueMorse, Typed[Function[{Typed[x, Integers]}, ThueMorse["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[integerDivisorSigma, Typed[
 		Function[{Typed[k, NonNegativeIntegers], Typed[x, Integers]}, DivisorSigma[k, "integerAbsoluteNatural"[x]]],
 		NonNegativeIntegers -> Integers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerExponentOfInteger", Typed[
+	TypeTheoryDefinition[integerExponentOfInteger, Typed[
 		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, IntegerExponent["integerAbsoluteNatural"[x], b]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerLengthOfInteger", Typed[
+	TypeTheoryDefinition[integerLengthOfInteger, Typed[
 		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, IntegerLength["integerAbsoluteNatural"[x], b]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerDigitCount", Typed[
+	TypeTheoryDefinition[integerDigitCount, Typed[
 		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers], Typed[d, NonNegativeIntegers]}, DigitCount["integerAbsoluteNatural"[x], b, d]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerDigitCounts", Typed[Function[{Typed[x, Integers]}, "digitCounts"["integerAbsoluteNatural"[x]]], Integers -> {NonNegativeIntegers}]],
-	TypeTheoryDefinition["integerDigitCountsInBase", Typed[
-		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, "digitCountsInBase"["integerAbsoluteNatural"[x], b]],
+	TypeTheoryDefinition[integerDigitCounts, Typed[Function[{Typed[x, Integers]}, digitCounts["integerAbsoluteNatural"[x]]], Integers -> {NonNegativeIntegers}]],
+	TypeTheoryDefinition[integerDigitCountsInBase, Typed[
+		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, digitCountsInBase["integerAbsoluteNatural"[x], b]],
 		Integers -> NonNegativeIntegers -> {NonNegativeIntegers}
 	]],
-	TypeTheoryDefinition["integerNumberDigit", Typed[
+	TypeTheoryDefinition[integerNumberDigit, Typed[
 		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers]}, NumberDigit["integerAbsoluteNatural"[x], k]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerNumberDigitInBase", Typed[
-		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, "numberDigitInBase"["integerAbsoluteNatural"[x], k, b]],
+	TypeTheoryDefinition[integerNumberDigitInBase, Typed[
+		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers], Typed[b, NonNegativeIntegers]}, numberDigitInBase["integerAbsoluteNatural"[x], k, b]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerReverseOfInteger", Typed[Function[{Typed[x, Integers]}, IntegerReverse["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
-	TypeTheoryDefinition["integerReverseInBaseOfInteger", Typed[
-		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, "integerReverseInBase"["integerAbsoluteNatural"[x], b]],
+	TypeTheoryDefinition[integerReverseOfInteger, Typed[Function[{Typed[x, Integers]}, IntegerReverse["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[integerReverseInBaseOfInteger, Typed[
+		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, integerReverseInBase["integerAbsoluteNatural"[x], b]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerReversePaddedOfInteger", Typed[
-		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]}, "integerReversePadded"["integerAbsoluteNatural"[x], b, length]],
+	TypeTheoryDefinition[integerReversePaddedOfInteger, Typed[
+		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]}, integerReversePadded["integerAbsoluteNatural"[x], b, length]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerDigitsOfInteger", Typed[Function[{Typed[x, Integers]}, IntegerDigits["integerAbsoluteNatural"[x]]], Integers -> {NonNegativeIntegers}]],
-	TypeTheoryDefinition["integerDigitsInBaseOfInteger", Typed[
-		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, "integerDigitsInBase"["integerAbsoluteNatural"[x], b]],
+	TypeTheoryDefinition[integerDigitsOfInteger, Typed[Function[{Typed[x, Integers]}, IntegerDigits["integerAbsoluteNatural"[x]]], Integers -> {NonNegativeIntegers}]],
+	TypeTheoryDefinition[integerDigitsInBaseOfInteger, Typed[
+		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, integerDigitsInBase["integerAbsoluteNatural"[x], b]],
 		Integers -> NonNegativeIntegers -> {NonNegativeIntegers}
 	]],
-	TypeTheoryDefinition["integerDigitsPaddedOfInteger", Typed[
-		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]}, "integerDigitsPadded"["integerAbsoluteNatural"[x], b, length]],
+	TypeTheoryDefinition[integerDigitsPaddedOfInteger, Typed[
+		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]}, integerDigitsPadded["integerAbsoluteNatural"[x], b, length]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers -> {NonNegativeIntegers}
 	]],
-	TypeTheoryDefinition["integerDivisors", Typed[Function[{Typed[x, Integers]}, Divisors["integerAbsoluteNatural"[x]]], Integers -> {NonNegativeIntegers}]],
-	TypeTheoryDefinition["integerPrimitiveRootList", Typed[Function[{Typed[x, Integers]}, PrimitiveRootList["integerAbsoluteNatural"[x]]], Integers -> {NonNegativeIntegers}]],
-	TypeTheoryDefinition["integerSquareFree", Typed[Function[{Typed[x, Integers]}, SquareFreeQ["integerAbsoluteNatural"[x]]], Integers -> TypeUniverse[0]]],
+	TypeTheoryDefinition[integerDivisors, Typed[Function[{Typed[x, Integers]}, Divisors["integerAbsoluteNatural"[x]]], Integers -> {NonNegativeIntegers}]],
+	TypeTheoryDefinition[integerPrimitiveRootList, Typed[Function[{Typed[x, Integers]}, PrimitiveRootList["integerAbsoluteNatural"[x]]], Integers -> {NonNegativeIntegers}]],
+	TypeTheoryDefinition[integerSquareFree, Typed[Function[{Typed[x, Integers]}, SquareFreeQ["integerAbsoluteNatural"[x]]], Integers -> TypeUniverse[0]]],
 	TypeTheoryDefinition["integerSquareFreeDecidable", Typed[
 		Function[{Typed[x, Integers]}, "squareFreeDecidable"["integerAbsoluteNatural"[x]]],
-		ForAll[{Typed[x, Integers]}, Decidable["integerSquareFree"[x]]]
+		ForAll[{Typed[x, Integers]}, Decidable[integerSquareFree[x]]]
 	], "Instance" -> True],
-	TypeTheoryDefinition["integerPrimePower", Typed[Function[{Typed[x, Integers]}, PrimePowerQ["integerAbsoluteNatural"[x]]], Integers -> TypeUniverse[0]]],
+	TypeTheoryDefinition[integerPrimePower, Typed[Function[{Typed[x, Integers]}, PrimePowerQ["integerAbsoluteNatural"[x]]], Integers -> TypeUniverse[0]]],
 	TypeTheoryDefinition["integerPrimePowerDecidable", Typed[
 		Function[{Typed[x, Integers]}, "primePowerDecidable"["integerAbsoluteNatural"[x]]],
-		ForAll[{Typed[x, Integers]}, Decidable["integerPrimePower"[x]]]
+		ForAll[{Typed[x, Integers]}, Decidable[integerPrimePower[x]]]
 	], "Instance" -> True],
-	TypeTheoryDefinition["integerComposite", Typed[Function[{Typed[x, Integers]}, CompositeQ["integerAbsoluteNatural"[x]]], Integers -> TypeUniverse[0]]],
+	TypeTheoryDefinition[integerComposite, Typed[Function[{Typed[x, Integers]}, CompositeQ["integerAbsoluteNatural"[x]]], Integers -> TypeUniverse[0]]],
 	TypeTheoryDefinition["integerCompositeDecidable", Typed[
 		Function[{Typed[x, Integers]}, "compositeDecidable"["integerAbsoluteNatural"[x]]],
-		ForAll[{Typed[x, Integers]}, Decidable["integerComposite"[x]]]
+		ForAll[{Typed[x, Integers]}, Decidable[integerComposite[x]]]
 	], "Instance" -> True],
 	(* below 0 the exponent of 0, whose Mersenne number 0 is no prime *)
-	TypeTheoryDefinition["integerMersennePrimeExponent", Typed[
+	TypeTheoryDefinition[integerMersennePrimeExponent, Typed[
 		Function[{Typed[x, Integers]}, MersennePrimeExponentQ[If[x < 0, 0, "integerAbsoluteNatural"[x]]]],
 		Integers -> TypeUniverse[0]
 	]],
 	TypeTheoryDefinition["integerMersennePrimeExponentDecidable", Typed[
 		Function[{Typed[x, Integers]}, "mersennePrimeExponentDecidable"[If[x < 0, 0, "integerAbsoluteNatural"[x]]]],
-		ForAll[{Typed[x, Integers]}, Decidable["integerMersennePrimeExponent"[x]]]
+		ForAll[{Typed[x, Integers]}, Decidable[integerMersennePrimeExponent[x]]]
 	], "Instance" -> True],
-	TypeTheoryDefinition["integerPrimePi", Typed[
+	TypeTheoryDefinition[integerPrimePi, Typed[
 		Function[{Typed[x, Integers]}, If[x < 0, 0, PrimePi["integerAbsoluteNatural"[x]]]],
 		Integers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerPartitionsP", Typed[
+	TypeTheoryDefinition[integerPartitionsP, Typed[
 		Function[{Typed[x, Integers]}, If[x < 0, 0, PartitionsP["integerAbsoluteNatural"[x]]]],
 		Integers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerPartitionsQ", Typed[
+	TypeTheoryDefinition[integerPartitionsQ, Typed[
 		Function[{Typed[x, Integers]}, If[x < 0, 0, PartitionsQ["integerAbsoluteNatural"[x]]]],
 		Integers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerSquaresR", Typed[
+	TypeTheoryDefinition[integerSquaresR, Typed[
 		Function[{Typed[d, NonNegativeIntegers], Typed[x, Integers]}, If[x < 0, 0, SquaresR[d, "integerAbsoluteNatural"[x]]]],
 		NonNegativeIntegers -> Integers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerRamanujanTau", Typed[
+	TypeTheoryDefinition[integerRamanujanTau, Typed[
 		Function[{Typed[x, Integers]}, If[x < 0, 0, RamanujanTau["integerAbsoluteNatural"[x]]]],
 		Integers -> Integers
 	]],
-	TypeTheoryDefinition["integerPartitionsOfInteger", Typed[
+	TypeTheoryDefinition[integerPartitionsOfInteger, Typed[
 		Function[{Typed[x, Integers]}, If[x < 0, Typed[{}, {{NonNegativeIntegers}}], IntegerPartitions["integerAbsoluteNatural"[x]]]],
 		Integers -> {{NonNegativeIntegers}}
 	]],
-	TypeTheoryDefinition["integerPartitionsAtMostOfInteger", Typed[
-		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers]}, If[x < 0, Typed[{}, {{NonNegativeIntegers}}], "integerPartitionsAtMost"["integerAbsoluteNatural"[x], k]]],
+	TypeTheoryDefinition[integerPartitionsAtMostOfInteger, Typed[
+		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers]}, If[x < 0, Typed[{}, {{NonNegativeIntegers}}], integerPartitionsAtMost["integerAbsoluteNatural"[x], k]]],
 		Integers -> NonNegativeIntegers -> {{NonNegativeIntegers}}
 	]],
-	TypeTheoryDefinition["integerPowersRepresentations", Typed[
+	TypeTheoryDefinition[integerPowersRepresentations, Typed[
 		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers], Typed[p, NonNegativeIntegers]},
 			If[x < 0, Typed[{}, {{NonNegativeIntegers}}], PowersRepresentations["integerAbsoluteNatural"[x], k, p]]
 		],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers -> {{NonNegativeIntegers}}
 	]],
-	TypeTheoryDefinition["integerFibonacci", Typed[
+	TypeTheoryDefinition[integerFibonacci, Typed[
 		Function[{Typed[x, Integers]}, With[{m = "integerAbsoluteNatural"[x]}, With[{value = "integerOfNatural"[Fibonacci[m]]},
 			If[x < 0, If[Mod[m, 2] == 0, -value, value], value]
 		]]],
 		Integers -> Integers
 	]],
-	TypeTheoryDefinition["integerLucasL", Typed[
+	TypeTheoryDefinition[integerLucasL, Typed[
 		Function[{Typed[x, Integers]}, With[{m = "integerAbsoluteNatural"[x]}, With[{value = "integerOfNatural"[LucasL[m]]},
 			If[x < 0, If[Mod[m, 2] == 1, -value, value], value]
 		]]],
 		Integers -> Integers
 	]],
-	TypeTheoryDefinition["integerCatalanNumber", Typed[
+	TypeTheoryDefinition[integerCatalanNumber, Typed[
 		Function[{Typed[x, Integers]}, If[x < 0, If[x == -1, -1, 0], "integerOfNatural"[CatalanNumber["integerAbsoluteNatural"[x]]]]],
 		Integers -> Integers
 	]],
-	TypeTheoryDefinition["integerBinomial", Typed[
+	TypeTheoryDefinition[integerBinomial, Typed[
 		Function[{Typed[n, Integers], Typed[k, Integers]}, With[{m = "integerAbsoluteNatural"[n], j = "integerAbsoluteNatural"[k]}, If[0 <= n,
 			If[k < 0, 0, "integerOfNatural"[Binomial[m, j]]],
 			If[0 <= k,
@@ -3689,7 +3689,7 @@ $numberTheoryDeclarations = {
 		NonNegativeIntegers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
 	TypeTheoryDefinition["previousPrime", Typed[Function[{Typed[m, NonNegativeIntegers]}, "primeSearchDown"[m, Subtract[m, 1]]], NonNegativeIntegers -> NonNegativeIntegers]],
-	TypeTheoryDefinition["integerNextPrime", Typed[
+	TypeTheoryDefinition[integerNextPrime, Typed[
 		Function[{Typed[x, Integers]}, With[{m = "integerAbsoluteNatural"[x]}, If[0 <= x,
 			"integerOfNatural"[NextPrime[m]],
 			If[m <= 2, 2, -"integerOfNatural"["previousPrime"[m]]]
@@ -3697,23 +3697,23 @@ $numberTheoryDeclarations = {
 		Integers -> Integers
 	]],
 	(* k steps forward, or back to -NextPrime[-x] at each step where k is negative *)
-	TypeTheoryDefinition["integerNextPrimeByCount", Typed[
+	TypeTheoryDefinition[integerNextPrimeByCount, Typed[
 		Function[{Typed[x, Integers], Typed[k, Integers]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[t, NonNegativeIntegers]}, Integers],
 			x,
-			Function[{Typed[j, NonNegativeIntegers], Typed[q, Integers]}, If[0 <= k, "integerNextPrime"[q], -"integerNextPrime"[-q]]],
+			Function[{Typed[j, NonNegativeIntegers], Typed[q, Integers]}, If[0 <= k, integerNextPrime[q], -integerNextPrime[-q]]],
 			"integerAbsoluteNatural"[k]
 		]],
 		Integers -> Integers -> Integers
 	]],
-	TypeTheoryDefinition["integerFactorization", Typed[
+	TypeTheoryDefinition[integerFactorization, Typed[
 		Function[{Typed[x, Integers]}, With[{factors = Map[
 			Function[{Typed[pair, {NonNegativeIntegers}]}, Map[Function[{Typed[e, NonNegativeIntegers]}, "integerOfNatural"[e]], pair]],
 			FactorInteger["integerAbsoluteNatural"[x]]
 		]}, If[x < 0, If[x == -1, {{-1, 1}}, Prepend[{-1, 1}][factors]], factors]]],
 		Integers -> {{Integers}}
 	]],
-	TypeTheoryDefinition["integerFromDigitsInBase", Typed[
+	TypeTheoryDefinition[integerFromDigitsInBase, Typed[
 		Function[{Typed[digits, {Integers}], Typed[b, NonNegativeIntegers]}, InductiveRecursor[List][
 			Function[{Typed[l, {Integers}]}, Integers -> Integers],
 			Function[{Typed[value, Integers]}, value],
@@ -3724,68 +3724,68 @@ $numberTheoryDeclarations = {
 		][0]],
 		{Integers} -> NonNegativeIntegers -> Integers
 	]],
-	TypeTheoryDefinition["integerFromDigits", Typed[Function[{Typed[digits, {Integers}]}, "integerFromDigitsInBase"[digits, 10]], {Integers} -> Integers]],
+	TypeTheoryDefinition[integerFromDigits, Typed[Function[{Typed[digits, {Integers}]}, integerFromDigitsInBase[digits, 10]], {Integers} -> Integers]],
 	(* a negative x is the complement of a = |x| - 1, of a's binary digits flipped, -a - 1: BitLength[x] is BitLength[a];
 	   n && !a is n - BitAnd[n, a], !a && !b is !(a || b), n || !a is !(a - BitAnd[a, n]), !a || !b is !(a && b), n xor !a
 	   is !(n xor a), and !a xor !b is a xor b; BitGet of !a is 1 - BitGet of a, and BitSet and BitClear of !a are the
 	   complements of BitClear and BitSet of a *)
-	TypeTheoryDefinition["integerBitLength", Typed[
+	TypeTheoryDefinition[integerBitLength, Typed[
 		Function[{Typed[x, Integers]}, If[x < 0, BitLength[Subtract["integerAbsoluteNatural"[x], 1]], BitLength["integerAbsoluteNatural"[x]]]],
 		Integers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerBitAnd", Typed[
+	TypeTheoryDefinition[integerBitAnd, Typed[
 		Function[{Typed[x, Integers], Typed[y, Integers]}, With[{a = "integerAbsoluteNatural"[x], b = "integerAbsoluteNatural"[y]}, If[0 <= x,
 			If[0 <= y, "integerOfNatural"[BitAnd[a, b]], "integerOfNatural"[Subtract[a, BitAnd[a, Subtract[b, 1]]]]],
 			If[0 <= y, "integerOfNatural"[Subtract[b, BitAnd[b, Subtract[a, 1]]]], -"integerOfNatural"[BitOr[Subtract[a, 1], Subtract[b, 1]] + 1]]
 		]]],
 		Integers -> Integers -> Integers
 	]],
-	TypeTheoryDefinition["integerBitOr", Typed[
+	TypeTheoryDefinition[integerBitOr, Typed[
 		Function[{Typed[x, Integers], Typed[y, Integers]}, With[{a = "integerAbsoluteNatural"[x], b = "integerAbsoluteNatural"[y]}, If[0 <= x,
 			If[0 <= y, "integerOfNatural"[BitOr[a, b]], -"integerOfNatural"[Subtract[Subtract[b, 1], BitAnd[Subtract[b, 1], a]] + 1]],
 			If[0 <= y, -"integerOfNatural"[Subtract[Subtract[a, 1], BitAnd[Subtract[a, 1], b]] + 1], -"integerOfNatural"[BitAnd[Subtract[a, 1], Subtract[b, 1]] + 1]]
 		]]],
 		Integers -> Integers -> Integers
 	]],
-	TypeTheoryDefinition["integerBitXor", Typed[
+	TypeTheoryDefinition[integerBitXor, Typed[
 		Function[{Typed[x, Integers], Typed[y, Integers]}, With[{a = "integerAbsoluteNatural"[x], b = "integerAbsoluteNatural"[y]}, If[0 <= x,
 			If[0 <= y, "integerOfNatural"[BitXor[a, b]], -"integerOfNatural"[BitXor[a, Subtract[b, 1]] + 1]],
 			If[0 <= y, -"integerOfNatural"[BitXor[Subtract[a, 1], b] + 1], "integerOfNatural"[BitXor[Subtract[a, 1], Subtract[b, 1]]]]
 		]]],
 		Integers -> Integers -> Integers
 	]],
-	TypeTheoryDefinition["integerBitGet", Typed[
+	TypeTheoryDefinition[integerBitGet, Typed[
 		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers]}, If[x < 0,
 			Subtract[1, BitGet[Subtract["integerAbsoluteNatural"[x], 1], k]],
 			BitGet["integerAbsoluteNatural"[x], k]
 		]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerBitSet", Typed[
+	TypeTheoryDefinition[integerBitSet, Typed[
 		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers]}, If[x < 0,
 			-"integerOfNatural"[BitClear[Subtract["integerAbsoluteNatural"[x], 1], k] + 1],
 			"integerOfNatural"[BitSet["integerAbsoluteNatural"[x], k]]
 		]],
 		Integers -> NonNegativeIntegers -> Integers
 	]],
-	TypeTheoryDefinition["integerBitClear", Typed[
+	TypeTheoryDefinition[integerBitClear, Typed[
 		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers]}, If[x < 0,
 			-"integerOfNatural"[BitSet[Subtract["integerAbsoluteNatural"[x], 1], k] + 1],
 			"integerOfNatural"[BitClear["integerAbsoluteNatural"[x], k]]
 		]],
 		Integers -> NonNegativeIntegers -> Integers
 	]],
-	TypeTheoryDefinition["integerBitShiftLeft", Typed[
+	TypeTheoryDefinition[integerBitShiftLeft, Typed[
 		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers]}, With[{shifted = "integerOfNatural"[BitShiftLeft["integerAbsoluteNatural"[x], k]]}, If[x < 0, -shifted, shifted]]],
 		Integers -> NonNegativeIntegers -> Integers
 	]],
-	TypeTheoryDefinition["integerBitShiftLeftOnce", Typed[Function[{Typed[x, Integers]}, "integerBitShiftLeft"[x, 1]], Integers -> Integers]],
-	TypeTheoryDefinition["integerBitShiftRight", Typed[
+	TypeTheoryDefinition[integerBitShiftLeftOnce, Typed[Function[{Typed[x, Integers]}, integerBitShiftLeft[x, 1]], Integers -> Integers]],
+	TypeTheoryDefinition[integerBitShiftRight, Typed[
 		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers]}, With[{shifted = "integerOfNatural"[BitShiftRight["integerAbsoluteNatural"[x], k]]}, If[x < 0, -shifted, shifted]]],
 		Integers -> NonNegativeIntegers -> Integers
 	]],
-	TypeTheoryDefinition["integerBitShiftRightOnce", Typed[Function[{Typed[x, Integers]}, "integerBitShiftRight"[x, 1]], Integers -> Integers]],
-	TypeTheoryDefinition["integerBitFlip", Typed[
+	TypeTheoryDefinition[integerBitShiftRightOnce, Typed[Function[{Typed[x, Integers]}, integerBitShiftRight[x, 1]], Integers -> Integers]],
+	TypeTheoryDefinition[integerBitFlip, Typed[
 		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers]}, If[x < 0,
 			-"integerOfNatural"[BitFlip[Subtract["integerAbsoluteNatural"[x], 1], k] + 1],
 			"integerOfNatural"[BitFlip["integerAbsoluteNatural"[x], k]]
@@ -3796,13 +3796,13 @@ $numberTheoryDeclarations = {
 	(* DigitSum of an integer, the sum of the digits of its absolute value, as Wolfram's discards the sign; NumberExpand,
 	   the terms of the absolute value with the sign of the integer, as Wolfram's NumberExpand[-5, 2] is {-4, 0, -1};
 	   NumberCompose of integer coefficients and units, by the same recursion as that of natural numbers *)
-	TypeTheoryDefinition["integerDigitSum", Typed[Function[{Typed[x, Integers]}, DigitSum["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
-	TypeTheoryDefinition["integerDigitSumInBase", Typed[
-		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, "digitSumInBase"["integerAbsoluteNatural"[x], b]],
+	TypeTheoryDefinition[integerDigitSum, Typed[Function[{Typed[x, Integers]}, DigitSum["integerAbsoluteNatural"[x]]], Integers -> NonNegativeIntegers]],
+	TypeTheoryDefinition[integerDigitSumInBase, Typed[
+		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, digitSumInBase["integerAbsoluteNatural"[x], b]],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers
 	]],
-	TypeTheoryDefinition["integerDigitSumOfDigits", Typed[
-		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers], Typed[k, Integers]}, "digitSumOfDigits"["integerAbsoluteNatural"[x], b, k]],
+	TypeTheoryDefinition[integerDigitSumOfDigits, Typed[
+		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers], Typed[k, Integers]}, digitSumOfDigits["integerAbsoluteNatural"[x], b, k]],
 		Integers -> NonNegativeIntegers -> Integers -> NonNegativeIntegers
 	]],
 	TypeTheoryDefinition["signedTerms", Typed[
@@ -3811,17 +3811,17 @@ $numberTheoryDeclarations = {
 		],
 		Integers -> {NonNegativeIntegers} -> {Integers}
 	]],
-	TypeTheoryDefinition["integerNumberExpand", Typed[
+	TypeTheoryDefinition[integerNumberExpand, Typed[
 		Function[{Typed[x, Integers]}, "signedTerms"[x, NumberExpand["integerAbsoluteNatural"[x]]]],
 		Integers -> {Integers}
 	]],
-	TypeTheoryDefinition["integerNumberExpandInBase", Typed[
-		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, "signedTerms"[x, "numberExpandInBase"["integerAbsoluteNatural"[x], b]]],
+	TypeTheoryDefinition[integerNumberExpandInBase, Typed[
+		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers]}, "signedTerms"[x, numberExpandInBase["integerAbsoluteNatural"[x], b]]],
 		Integers -> NonNegativeIntegers -> {Integers}
 	]],
-	TypeTheoryDefinition["integerNumberExpandPadded", Typed[
+	TypeTheoryDefinition[integerNumberExpandPadded, Typed[
 		Function[{Typed[x, Integers], Typed[b, NonNegativeIntegers], Typed[length, NonNegativeIntegers]},
-			"signedTerms"[x, "numberExpandPadded"["integerAbsoluteNatural"[x], b, length]]
+			"signedTerms"[x, numberExpandPadded["integerAbsoluteNatural"[x], b, length]]
 		],
 		Integers -> NonNegativeIntegers -> NonNegativeIntegers -> {Integers}
 	]],
@@ -3841,7 +3841,7 @@ $numberTheoryDeclarations = {
 		]],
 		{Integers} -> {Integers} -> Integers
 	]],
-	TypeTheoryDefinition["integerNumberCompose", Typed[
+	TypeTheoryDefinition[integerNumberCompose, Typed[
 		Function[{Typed[coefficients, {Integers}], Typed[units, {Integers}]}, "integerNumberComposeReversed"[Reverse[coefficients], Reverse[units]]],
 		{Integers} -> {Integers} -> Integers
 	]],
@@ -3850,7 +3850,7 @@ $numberTheoryDeclarations = {
 	   FactorialPower[x, k] at h = 1, as Wolfram's FactorialPower[-3, 2] is 12; the hyperfactorial of a negative integer
 	   -n, (-1)^Floor[n/2] Hyperfactorial[n - 1], as Wolfram's is 1, -1, -4 and 108 at -1, -2, -3 and -4; no negative
 	   integer is perfect *)
-	TypeTheoryDefinition["integerFactorialPowerStep", Typed[
+	TypeTheoryDefinition[integerFactorialPowerStep, Typed[
 		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers], Typed[h, Integers]}, InductiveRecursor[NonNegativeIntegers][
 			Function[{Typed[t, NonNegativeIntegers]}, Integers],
 			"integerOfNatural"[1],
@@ -3859,24 +3859,24 @@ $numberTheoryDeclarations = {
 		]],
 		Integers -> NonNegativeIntegers -> Integers -> Integers
 	]],
-	TypeTheoryDefinition["integerFactorialPower", Typed[
-		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers]}, "integerFactorialPowerStep"[x, k, "integerOfNatural"[1]]],
+	TypeTheoryDefinition[integerFactorialPower, Typed[
+		Function[{Typed[x, Integers], Typed[k, NonNegativeIntegers]}, integerFactorialPowerStep[x, k, "integerOfNatural"[1]]],
 		Integers -> NonNegativeIntegers -> Integers
 	]],
-	TypeTheoryDefinition["integerHyperfactorial", Typed[
+	TypeTheoryDefinition[integerHyperfactorial, Typed[
 		Function[{Typed[x, Integers]}, With[{n = "integerAbsoluteNatural"[x]}, If[x < 0,
 			If[Mod[Quotient[n, 2], 2] == 0, "integerOfNatural"[Hyperfactorial[Subtract[n, 1]]], -"integerOfNatural"[Hyperfactorial[Subtract[n, 1]]]],
 			"integerOfNatural"[Hyperfactorial[n]]
 		]]],
 		Integers -> Integers
 	]],
-	TypeTheoryDefinition["integerPerfectNumber", Typed[
+	TypeTheoryDefinition[integerPerfectNumber, Typed[
 		Function[{Typed[x, Integers]}, PerfectNumberQ[If[x < 0, 0, "integerAbsoluteNatural"[x]]]],
 		Integers -> TypeUniverse[0]
 	]],
 	TypeTheoryDefinition["integerPerfectNumberDecidable", Typed[
 		Function[{Typed[x, Integers]}, "perfectNumberDecidable"[If[x < 0, 0, "integerAbsoluteNatural"[x]]]],
-		ForAll[{Typed[x, Integers]}, Decidable["integerPerfectNumber"[x]]]
+		ForAll[{Typed[x, Integers]}, Decidable[integerPerfectNumber[x]]]
 	], "Instance" -> True],
 
 	(* Multinomial of a sequence of integers, the same product of binomials by the binomials of integers, which is
@@ -3892,13 +3892,13 @@ $numberTheoryDeclarations = {
 					Function[{Typed[m, Integers], Typed[others, {Integers}], Typed[sum, Integers]}, m + sum],
 					rest
 				]},
-				"integerBinomial"[n + total, n] product
+				integerBinomial[n + total, n] product
 			]],
 			counts
 		]],
 		{Integers} -> Integers
 	]],
-	TypeTheoryDefinition["integerMultinomial", Typed[
+	TypeTheoryDefinition[integerMultinomial, Typed[
 		Function[{Typed[counts, Integers...]}, "integerMultinomialOfList"["listOfSequence"[counts]]],
 		Integers... -> Integers
 	]]

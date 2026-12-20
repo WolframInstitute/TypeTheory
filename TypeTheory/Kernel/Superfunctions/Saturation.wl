@@ -1007,7 +1007,7 @@ positiveCasesInState[proof_TypeTheoryProof] := If[ $positiveCasesDepth > 0,
    other than the remainder, quotient and divisibility, as n of Binomial[n, k] *)
 positiveCaseSiteQ[term_, id_Integer] := exponentVariableQ[term, id] || ! FreeQ[
 	term,
-	site_application /; triggerHeadQ[First[applicationSpine[site]]] && ! MatchQ[First[applicationSpine[site]], constantReference[HoldComplete[Mod | Quotient | Divisible | PowerMod | "integerMod" | "integerQuotient" | "integerDivisible" | "integerPowerMod"], _]] &&
+	site_application /; triggerHeadQ[First[applicationSpine[site]]] && ! MatchQ[First[applicationSpine[site]], constantReference[HoldComplete[Mod | Quotient | Divisible | PowerMod | "integerMod" | "integerQuotient" | integerDivisible | integerPowerMod], _]] &&
 		MemberQ[Last[applicationSpine[site]], freeVariable[id]]
 ]
 

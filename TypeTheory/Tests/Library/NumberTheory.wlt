@@ -10,6 +10,72 @@ Needs["WolframInstitute`TypeTheory`"]
 
 numbers = TypeTheoryEnvironment["NumberTheory"]
 
+(* A bare operation lists definitions in declaration order. The exact keys select one definition each,
+   including the first one, whose internal name is the operation itself. *)
+VerificationTest[
+	With[{keys = Cases[Keys[numbers], Typed[_Symbol, _]]},
+		{
+			Length[keys],
+			DuplicateFreeQ[keys],
+			AllTrue[keys, Function[key, KeyExistsQ[numbers, key] && numbers[key]["Name"] === key]],
+			AllTrue[GatherBy[keys, First], Function[group,
+				With[{operation = First[First[group]]}, (#["Name"] & /@ numbers[operation]) === group]
+			]]
+		}
+	],
+	{185, True, True, True},
+	TestID -> "All-number-theory-overloads-have-distinct-retrievable-typed-keys-in-declaration-order"
+]
+
+VerificationTest[
+	{
+		Length[numbers[Abs]],
+		numbers[Typed[Abs, Integers -> Integers]]["Name"],
+		! KeyExistsQ[numbers, Typed[Abs, Integers -> Rationals]],
+		MissingQ[numbers[Typed[Abs, Integers -> Rationals]]],
+		! KeyExistsQ[numbers, "integerAbs"],
+		TypeTheorySignature[numbers, Typed[Abs, Integers -> Integers]] ===
+			TypeTheorySignature[numbers, WolframInstitute`TypeTheory`PackageScope`integerAbs],
+		FailureQ[TypeTheoryEnvironment[numbers, {
+			TypeTheoryDefinition["wrongAbsoluteValue", Typed[WolframInstitute`TypeTheory`PackageScope`integerAbs, Rationals -> Rationals]]
+		}]]
+	},
+	{3, Typed[Abs, Integers -> Integers], True, True, True, True, True},
+	TestID -> "An-exact-arithmetic-key-cannot-coerce-its-domain-or-forge-a-definition"
+]
+
+VerificationTest[
+	With[{extended = TypeTheoryEnvironment[numbers, {TypeTheoryDefinition["integerAbs", 7]}]},
+		{
+			extended["integerAbs"]["Name"],
+			Length[extended[Abs]],
+			TypeTheoryExpression[TypeTheoryTerm[Typed["integerAbs", Strings], extended], HoldComplete],
+			TypeTheoryExpression[TypeTheoryTerm[WolframInstitute`TypeTheory`PackageScope`integerAbs[-3], extended], HoldComplete],
+			MemberQ[TypeTheoryTerm[Abs[-3], extended]["Constants"], Typed[Abs, Integers -> Integers]],
+			MemberQ[TypeTheoryTerm[Typed[BellB, Naturals -> Naturals -> Naturals][3], extended]["Constants"], Typed[BellB, Naturals -> Naturals -> Naturals]]
+		}
+	],
+	{"integerAbs", 3, HoldComplete["integerAbs"], HoldComplete[Abs[-3]], True, True},
+	TestID -> "Arithmetic-overloads-keep-their-types-and-leave-user-strings-alone"
+]
+
+VerificationTest[
+	With[{shift = numbers[BitShiftLeft], abs = TypeTheoryTerm[WolframInstitute`TypeTheory`PackageScope`integerAbs, numbers],
+		partial = TypeTheoryTerm[WolframInstitute`TypeTheory`PackageScope`fibonacciPolynomial[3], numbers]},
+		With[{shown = ToBoxes[{abs, partial, shift}, StandardForm] //. InterpretationBox[visible_, ___] :> visible},
+			{
+				Length[shift],
+				! FreeQ[shown, "Abs"],
+				! FreeQ[shown, "Fibonacci"],
+				! FreeQ[shown, "BitShiftLeft"],
+				FreeQ[shown, "integerAbs" | "fibonacciPolynomial" | "integerBitShiftLeft"]
+			}
+		]
+	],
+	{4, True, True, True, True},
+	TestID -> "Arithmetic-declarations-bare-operations-and-partial-applications-display-public-heads"
+]
+
 (* True or False as "Decide" proves the statement or its negation, None where it proves neither *)
 SetAttributes[decidedValue, HoldFirst]
 decidedValue[statement_] := Which[
@@ -659,7 +725,7 @@ VerificationTest[
 				True,
 				{
 					With[{read = TypeTheoryFormalize[pellNumber, numbers]},
-						MatchQ[Last[read], _TypeTheoryDefinition] && ! FreeQ[read, "fibonacciPolynomial"] && With[{environment = TypeTheoryEnvironment[numbers, read]},
+						MatchQ[Last[read], _TypeTheoryDefinition] && ! FreeQ[read, WolframInstitute`TypeTheory`PackageScope`fibonacciPolynomial] && With[{environment = TypeTheoryEnvironment[numbers, read]},
 							AllTrue[{0, 1, 2, 7, 20}, Function[argument, With[{value = pellNumber[argument]},
 								First[NormalForm[TypeTheoryTerm[DecideProposition[pellNumber[argument] == value], environment]]] === "true"
 							]]]

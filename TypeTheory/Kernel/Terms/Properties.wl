@@ -17,12 +17,20 @@ signature, which Checking/Queries.wl computes, as a function of its own.
 PackageExported[TypeTheorySignature]
 
 PackageScoped[evaluatedKey]
+PackageScoped[declarationKeys]
+PackageScoped[resolveDeclarationKey]
 
 
 (* ::Section:: *)
 (*Usage Messages*)
 
 
+declarationKeys::usage = "declarationKeys[environment] gives the keys in declaration order, qualifying overloaded arithmetic operations by type."
+resolveDeclarationKey::usage = "resolveDeclarationKey[environment, held] resolves a typed operation to its exact held identity, leaving any other key alone."
+arithmeticMeanings::usage = "arithmeticMeanings[environment, head] gives the declared meanings of a held arithmetic head in dispatch order."
+arithmeticKey::usage = "arithmeticKey[environment, name, head] gives a held key with the checked type of the declaration."
+publicKey::usage = "publicKey[environment, name] gives a typed key where a single head names several declarations."
+lookupDeclaration::usage = "lookupDeclaration[environment, name] gives one declaration or the declared family of an arithmetic head."
 lookupKey::usage = "lookupKey[environment, held] looks up a held declaration key before evaluating a computed key once."
 evaluatedKey::usage = "evaluatedKey[key] recognizes a transport term obtained by evaluating a variable."
 
@@ -40,7 +48,10 @@ TypeTheorySignature[env, name] gives the structural hash of the constant name, a
 (*Terms*)
 
 
-TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Constants"] := catchKernelFailure[ReleaseHold /@ typeAndValueConstants[termEnvironment[term], term]]
+TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Constants"] := catchKernelFailure @ With[
+	{environment = termEnvironment[term]},
+	Function[name, publicKey[environment, name]] /@ typeAndValueConstants[environment, term]
+]
 TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Annotation"] := catchKernelFailure[termAnnotation[termEnvironment[term], term]]
 TypeTheoryTerm /: Information[term : TypeTheoryTerm[_, ___], "Implementation"] := catchKernelFailure[termImplementation[termEnvironment[term], term]]
 (* the properties of a term, which Information[term, property] and term[property] give alike *)
@@ -62,14 +73,64 @@ SetAttributes[TypeTheoryEnvironment, SubValuesHoldAll]
 evaluatedKey[TypeTheoryTerm[HomotopyTransport, "HomotopyTypeTheory"]] := HoldComplete[HomotopyTransport]
 evaluatedKey[key_] := HoldComplete[key]
 
-lookupKey[environment_, held : HoldComplete[key_]] := If[
-	constantDeclaredQ[environment, held], held, evaluatedKey[key]
+arithmeticMeanings[environment_, head_] := Select[
+	Lookup[$arithmeticFamilies, Key[head], {}],
+	Function[name, constantDeclaredQ[environment, name]]
 ]
 
-(* the declaration of a constant, which remembers the environment it was read from: it shows its constants there, and
-   its type and term are terms of it *)
+(* No coercions, default meaning or choice by arity. An unmatched or ambiguous ascription stays a compound key,
+   which cannot name a stored declaration. *)
+resolveDeclarationKey[environment_, held : HoldComplete[Typed[operation_Symbol, type_]]] /; KeyExistsQ[$arithmeticFamilies, HoldComplete[operation]] :=
+	With[{matches = catchKernelFailure @ With[
+		{expected = elaborateClosedType[environment, HoldComplete[type], {}]},
+		withKernelCaches @ Select[arithmeticMeanings[environment, HoldComplete[operation]],
+			Function[name, definitionallyEqualQ[environment, <||>, constantStatementRecord[environment, name]["Type"], expected]]
+		]
+	]}, Replace[matches, {{name_HoldComplete} :> name, _ -> held}]]
+resolveDeclarationKey[_, held_] := held
+
+arithmeticKey[environment_, name_, head_] := heldFromSyntax @ syntaxHead[Typed, {
+	syntaxSymbol[head], delaborate[environment, <||>, constantStatementRecord[environment, name]["Type"]]
+}]
+
+(* Build the replacement index once per Keys call. Environments without these overloads, including large imported
+   environments, keep the direct path. *)
+declarationKeys[environment_] := With[
+	{names = environmentNames[environment], additional = Select[Keys[$arithmeticOperations], Function[name, constantDeclaredQ[environment, name]]]},
+	If[ additional === {},
+		ReleaseHold /@ names,
+		With[{heads = DeleteDuplicates[Lookup[$arithmeticOperations, additional]]},
+			With[{keys = Association @ Catenate @ Map[
+				Function[head, Function[name, name -> arithmeticKey[environment, name, head]] /@ arithmeticMeanings[environment, head]],
+				heads
+			]},
+				Function[name, ReleaseHold[Lookup[keys, Key[name], name]]] /@ names
+			]
+		]
+	]
+]
+
+publicKey[environment_, name_] := With[{head = Lookup[$arithmeticOperations, Key[name], name]},
+	If[ environment =!= None && KeyExistsQ[$arithmeticFamilies, head] && Length[arithmeticMeanings[environment, head]] > 1,
+		ReleaseHold[arithmeticKey[environment, name, head]],
+		ReleaseHold[name]
+	]
+]
+
+lookupKey[environment_, held : HoldComplete[key_]] := If[
+	constantDeclaredQ[environment, held] || MatchQ[held, HoldComplete[_Typed]], held, evaluatedKey[key]
+]
+
+(* The order in which definitions were declared can differ from the order elaboration tries. *)
+lookupDeclaration[environment_, head_] := With[{meanings = arithmeticMeanings[environment, head]},
+	If[ Length[meanings] > 1,
+		Function[name, declarationOf[environment, name, "Display"]] /@ Select[environmentNames[environment], Function[name, MemberQ[meanings, name]]],
+		declarationOf[environment, resolveDeclarationKey[environment, head], "Display"]
+	]
+]
+
 (environment : TypeTheoryEnvironment[_Symbol])[name_] /; environmentQ[environment] :=
-	rememberDisplayEnvironment[declarationOf[environment, lookupKey[environment, HoldComplete[name]], "Display"], environment]
+	rememberDisplayEnvironment[lookupDeclaration[environment, lookupKey[environment, HoldComplete[name]]], environment]
 
 
 (* ::Subsection:: *)
@@ -88,7 +149,7 @@ TypeTheorySignature[environment : TypeTheoryEnvironment[_Symbol], name_] := catc
 	{signature = Information[environment, "Signature"]},
 	If[ FailureQ[signature],
 		signature,
-		With[{hash = Lookup[signature["Records"], Key[HoldComplete[name]], Missing["UnknownConstant"]]},
+		With[{hash = Lookup[signature["Records"], Key[resolveDeclarationKey[environment, HoldComplete[name]]], Missing["UnknownConstant"]]},
 			If[MissingQ[hash], kernelFailure["UnknownConstant", "`1` is not declared.", {HoldForm[name]}], hash]
 		]
 	]
@@ -102,7 +163,7 @@ TypeTheorySignature[environment : TypeTheoryEnvironment[_Symbol], name_] := catc
 (* a declaration's name as written, and its type and its term as terms of the environment it was read from, or else of
    the default environment; an axiom and an inductive type have no term. declaration[property] and
    Information[declaration, property] give each alike *)
-TypeTheoryDefinition[name_, ___]["Name"] := name
+(declaration : TypeTheoryDefinition[name_, ___])["Name"] := publicKey[declarationEnvironment[declaration], HoldComplete[name]]
 TypeTheoryTheorem[name_, ___]["Name"] := name
 TypeTheoryAxiom[name_, ___]["Name"] := name
 TypeTheoryInductiveType[name_, ___]["Name"] := name

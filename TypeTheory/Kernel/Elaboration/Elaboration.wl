@@ -54,6 +54,8 @@ it close, or when the term is finished, is ambiguous, and Typed must say which i
 (*PackageScoped*)
 
 
+PackageScoped[$arithmeticFamilies]
+PackageScoped[$arithmeticOperations]
 PackageScoped[$queryTermNext]
 PackageScoped[elaborationTrace]
 PackageScoped[withElaborationState]
@@ -93,6 +95,9 @@ PackageScoped[unfoldedApplication]
 
 (* ::Section:: *)
 (*Usage Messages*)
+
+$arithmeticFamilies::usage = "$arithmeticFamilies gives the held meanings of each overloaded number theory operation in elaboration order."
+$arithmeticOperations::usage = "$arithmeticOperations gives the public head of each additional arithmetic meaning, both held."
 
 
 elaborationTrace::usage = "elaborationTrace[environment, syntax] gives <|piece -> {term, type}, ...|>: what each piece of syntax, as written, \
@@ -1797,9 +1802,108 @@ elaborateWith[{other_, ___}, _, _] := elaborationFailure["`1` is not a binding: 
 (*Overloaded names*)
 
 
+(* Private symbols distinguish checked definitions of the same public operation. The first meaning keeps the
+   public symbol. This table sets the order for elaboration. A lookup by head uses declaration order instead. *)
+$arithmeticFamilies = <|
+	(* the functions of elementary number theory, where TypeTheoryEnvironment["NumberTheory"] declares them *)
+	HoldComplete[Divisible] -> {HoldComplete[Divisible], HoldComplete[integerDivisible]},
+	HoldComplete[GCD] -> {HoldComplete[GCD], HoldComplete[integerGCD]},
+	HoldComplete[PrimeQ] -> {HoldComplete[PrimeQ], HoldComplete[integerPrime]},
+	HoldComplete[PowerMod] -> {HoldComplete[PowerMod], HoldComplete[integerPowerMod]},
+	(* the sequences and, with a second argument, the polynomials, Fibonacci[n, x] and LucasL[n, x] *)
+	HoldComplete[Fibonacci] -> {HoldComplete[Fibonacci], HoldComplete[fibonacciPolynomial], HoldComplete[integerFibonacci]},
+	HoldComplete[LucasL] -> {HoldComplete[LucasL], HoldComplete[lucasPolynomial], HoldComplete[integerLucasL]},
+	(* the forms of other arities, or of integers, of more functions of number theory *)
+	HoldComplete[BellB] -> {HoldComplete[BellB], HoldComplete[bellPolynomial]},
+	HoldComplete[CoprimeQ] -> {HoldComplete[CoprimeQ], HoldComplete[integerCoprime]},
+	HoldComplete[PrimitiveRoot] -> {HoldComplete[PrimitiveRoot], HoldComplete[primitiveRootFrom]},
+	HoldComplete[NextPrime] -> {HoldComplete[NextPrime], HoldComplete[nextPrimeByCount], HoldComplete[integerNextPrime], HoldComplete[integerNextPrimeByCount]},
+	HoldComplete[NumberDigit] -> {HoldComplete[NumberDigit], HoldComplete[numberDigitInBase], HoldComplete[integerNumberDigit], HoldComplete[integerNumberDigitInBase]},
+	HoldComplete[IntegerReverse] -> {HoldComplete[IntegerReverse], HoldComplete[integerReverseInBase], HoldComplete[integerReversePadded], HoldComplete[integerReverseOfInteger], HoldComplete[integerReverseInBaseOfInteger], HoldComplete[integerReversePaddedOfInteger]},
+	HoldComplete[PolygonalNumber] -> {HoldComplete[PolygonalNumber], HoldComplete[polygonalNumberOfSides]},
+	HoldComplete[BitShiftLeft] -> {HoldComplete[BitShiftLeft], HoldComplete[bitShiftLeftOnce], HoldComplete[integerBitShiftLeft], HoldComplete[integerBitShiftLeftOnce]},
+	HoldComplete[BitShiftRight] -> {HoldComplete[BitShiftRight], HoldComplete[bitShiftRightOnce], HoldComplete[integerBitShiftRight], HoldComplete[integerBitShiftRightOnce]},
+	(* the forms of other arities, or of integers, of the functions of number theory whose values are lists, DigitCount
+	   of one or two arguments the counts of every digit where of three it counts one *)
+	HoldComplete[IntegerDigits] -> {HoldComplete[IntegerDigits], HoldComplete[integerDigitsInBase], HoldComplete[integerDigitsPadded], HoldComplete[integerDigitsOfInteger], HoldComplete[integerDigitsInBaseOfInteger], HoldComplete[integerDigitsPaddedOfInteger]},
+	HoldComplete[FromDigits] -> {HoldComplete[FromDigits], HoldComplete[fromDigitsInBase], HoldComplete[integerFromDigits], HoldComplete[integerFromDigitsInBase]},
+	HoldComplete[DigitCount] -> {HoldComplete[DigitCount], HoldComplete[digitCounts], HoldComplete[digitCountsInBase], HoldComplete[integerDigitCount], HoldComplete[integerDigitCounts], HoldComplete[integerDigitCountsInBase]},
+	HoldComplete[DivisorSum] -> {HoldComplete[DivisorSum], HoldComplete[integerDivisorSum]},
+	HoldComplete[QuotientRemainder] -> {HoldComplete[QuotientRemainder], HoldComplete[integerQuotientRemainder]},
+	HoldComplete[IntegerPartitions] -> {HoldComplete[IntegerPartitions], HoldComplete[integerPartitionsAtMost], HoldComplete[integerPartitionsOfInteger], HoldComplete[integerPartitionsAtMostOfInteger]},
+	(* and of those whose values are rationals, the harmonic numbers of an order, the Bernoulli polynomials, the k-th
+	   fraction of a Farey sequence, and the decomposition of an integer *)
+	HoldComplete[HarmonicNumber] -> {HoldComplete[HarmonicNumber], HoldComplete[harmonicNumberOfOrder]},
+	HoldComplete[BernoulliB] -> {HoldComplete[BernoulliB], HoldComplete[bernoulliPolynomial]},
+	HoldComplete[FareySequence] -> {HoldComplete[FareySequence], HoldComplete[fareyElement]},
+	HoldComplete[NumberDecompose] -> {HoldComplete[NumberDecompose], HoldComplete[integerNumberDecompose], HoldComplete[rationalNumberDecompose]},
+	(* and the first terms of a continued fraction *)
+	HoldComplete[ContinuedFraction] -> {HoldComplete[ContinuedFraction], HoldComplete[continuedFractionUpTo]},
+	(* the meanings for integers of the functions of number theory that are not overloaded otherwise *)
+	HoldComplete[LCM] -> {HoldComplete[LCM], HoldComplete[integerLCM]},
+	HoldComplete[EulerPhi] -> {HoldComplete[EulerPhi], HoldComplete[integerEulerPhi]},
+	HoldComplete[CarmichaelLambda] -> {HoldComplete[CarmichaelLambda], HoldComplete[integerCarmichaelLambda]},
+	HoldComplete[PrimeNu] -> {HoldComplete[PrimeNu], HoldComplete[integerPrimeNu]},
+	HoldComplete[PrimeOmega] -> {HoldComplete[PrimeOmega], HoldComplete[integerPrimeOmega]},
+	HoldComplete[MoebiusMu] -> {HoldComplete[MoebiusMu], HoldComplete[integerMoebiusMu]},
+	HoldComplete[LiouvilleLambda] -> {HoldComplete[LiouvilleLambda], HoldComplete[integerLiouvilleLambda]},
+	HoldComplete[ThueMorse] -> {HoldComplete[ThueMorse], HoldComplete[integerThueMorse]},
+	HoldComplete[DivisorSigma] -> {HoldComplete[DivisorSigma], HoldComplete[integerDivisorSigma]},
+	HoldComplete[IntegerExponent] -> {HoldComplete[IntegerExponent], HoldComplete[integerExponentOfInteger]},
+	HoldComplete[IntegerLength] -> {HoldComplete[IntegerLength], HoldComplete[integerLengthOfInteger]},
+	HoldComplete[Divisors] -> {HoldComplete[Divisors], HoldComplete[integerDivisors]},
+	HoldComplete[PrimitiveRootList] -> {HoldComplete[PrimitiveRootList], HoldComplete[integerPrimitiveRootList]},
+	HoldComplete[SquareFreeQ] -> {HoldComplete[SquareFreeQ], HoldComplete[integerSquareFree]},
+	HoldComplete[PrimePowerQ] -> {HoldComplete[PrimePowerQ], HoldComplete[integerPrimePower]},
+	HoldComplete[CompositeQ] -> {HoldComplete[CompositeQ], HoldComplete[integerComposite]},
+	HoldComplete[MersennePrimeExponentQ] -> {HoldComplete[MersennePrimeExponentQ], HoldComplete[integerMersennePrimeExponent]},
+	HoldComplete[PrimePi] -> {HoldComplete[PrimePi], HoldComplete[integerPrimePi]},
+	HoldComplete[PartitionsP] -> {HoldComplete[PartitionsP], HoldComplete[integerPartitionsP]},
+	HoldComplete[PartitionsQ] -> {HoldComplete[PartitionsQ], HoldComplete[integerPartitionsQ]},
+	HoldComplete[SquaresR] -> {HoldComplete[SquaresR], HoldComplete[integerSquaresR]},
+	HoldComplete[RamanujanTau] -> {HoldComplete[RamanujanTau], HoldComplete[integerRamanujanTau]},
+	HoldComplete[PowersRepresentations] -> {HoldComplete[PowersRepresentations], HoldComplete[integerPowersRepresentations]},
+	HoldComplete[CatalanNumber] -> {HoldComplete[CatalanNumber], HoldComplete[integerCatalanNumber]},
+	HoldComplete[Binomial] -> {HoldComplete[Binomial], HoldComplete[integerBinomial]},
+	HoldComplete[FactorInteger] -> {HoldComplete[FactorInteger], HoldComplete[integerFactorization]},
+	HoldComplete[BitLength] -> {HoldComplete[BitLength], HoldComplete[integerBitLength]},
+	HoldComplete[BitAnd] -> {HoldComplete[BitAnd], HoldComplete[integerBitAnd]},
+	HoldComplete[BitOr] -> {HoldComplete[BitOr], HoldComplete[integerBitOr]},
+	HoldComplete[BitXor] -> {HoldComplete[BitXor], HoldComplete[integerBitXor]},
+	HoldComplete[BitGet] -> {HoldComplete[BitGet], HoldComplete[integerBitGet]},
+	HoldComplete[BitSet] -> {HoldComplete[BitSet], HoldComplete[integerBitSet]},
+	HoldComplete[BitClear] -> {HoldComplete[BitClear], HoldComplete[integerBitClear]},
+	HoldComplete[BitFlip] -> {HoldComplete[BitFlip], HoldComplete[integerBitFlip]},
+	HoldComplete[DigitSum] -> {
+		HoldComplete[DigitSum], HoldComplete[digitSumInBase], HoldComplete[digitSumOfDigits],
+		HoldComplete[integerDigitSum], HoldComplete[integerDigitSumInBase], HoldComplete[integerDigitSumOfDigits]
+	},
+	HoldComplete[NumberExpand] -> {
+		HoldComplete[NumberExpand], HoldComplete[numberExpandInBase], HoldComplete[numberExpandPadded],
+		HoldComplete[integerNumberExpand], HoldComplete[integerNumberExpandInBase], HoldComplete[integerNumberExpandPadded],
+		HoldComplete[rationalNumberExpand], HoldComplete[rationalNumberExpandInBase], HoldComplete[rationalNumberExpandPadded]
+	},
+	HoldComplete[Multinomial] -> {HoldComplete[Multinomial], HoldComplete[integerMultinomial]},
+	HoldComplete[Abs] -> {HoldComplete[Abs], HoldComplete[integerAbs], HoldComplete[rationalAbs]},
+	HoldComplete[Sign] -> {HoldComplete[Sign], HoldComplete[integerSign], HoldComplete[rationalSign]},
+	HoldComplete[NumberCompose] -> {HoldComplete[NumberCompose], HoldComplete[integerNumberCompose]},
+	HoldComplete[FactorialPower] -> {
+		HoldComplete[FactorialPower], HoldComplete[integerFactorialPower], HoldComplete[integerFactorialPowerStep],
+		HoldComplete[rationalFactorialPower], HoldComplete[rationalFactorialPowerStep]
+	},
+	HoldComplete[Hyperfactorial] -> {HoldComplete[Hyperfactorial], HoldComplete[integerHyperfactorial]},
+	HoldComplete[PerfectNumberQ] -> {HoldComplete[PerfectNumberQ], HoldComplete[integerPerfectNumber]},
+	HoldComplete[Convergents] -> {HoldComplete[Convergents], HoldComplete[convergentsOfIntegerTerms], HoldComplete[convergentsOfTerms], HoldComplete[convergentsUpTo]}
+|>
+
+$arithmeticOperations = Association @ Catenate @ KeyValueMap[
+	Function[{operation, meanings}, Function[meaning, meaning -> operation] /@ Rest[meanings]],
+	$arithmeticFamilies
+]
+
 (* each overloaded name, with the proposition it stands for first and the Boolean second, or the
    operation of the natural numbers, then the integers', then the rationals' *)
-$overloadedNames = <|
+$overloadedNames = Join[$arithmeticFamilies, <|
 	HoldComplete[True] -> {HoldComplete[True], HoldComplete["true"]},
 	HoldComplete[False] -> {HoldComplete[False], HoldComplete["false"]},
 	HoldComplete[Not] -> {HoldComplete[Not], HoldComplete["not"]},
@@ -1818,95 +1922,6 @@ $overloadedNames = <|
 	HoldComplete[Power] -> {HoldComplete[Power], HoldComplete["integerPower"], HoldComplete["rationalPower"]},
 	HoldComplete[Quotient] -> {HoldComplete[Quotient], HoldComplete["integerQuotient"]},
 	HoldComplete[Mod] -> {HoldComplete[Mod], HoldComplete["integerMod"]},
-	(* the functions of elementary number theory, where TypeTheoryEnvironment["NumberTheory"] declares them *)
-	HoldComplete[Divisible] -> {HoldComplete[Divisible], HoldComplete["integerDivisible"]},
-	HoldComplete[GCD] -> {HoldComplete[GCD], HoldComplete["integerGCD"]},
-	HoldComplete[PrimeQ] -> {HoldComplete[PrimeQ], HoldComplete["integerPrime"]},
-	HoldComplete[PowerMod] -> {HoldComplete[PowerMod], HoldComplete["integerPowerMod"]},
-	(* the sequences and, with a second argument, the polynomials, Fibonacci[n, x] and LucasL[n, x] *)
-	HoldComplete[Fibonacci] -> {HoldComplete[Fibonacci], HoldComplete["fibonacciPolynomial"], HoldComplete["integerFibonacci"]},
-	HoldComplete[LucasL] -> {HoldComplete[LucasL], HoldComplete["lucasPolynomial"], HoldComplete["integerLucasL"]},
-	(* the forms of other arities, or of integers, of more functions of number theory *)
-	HoldComplete[BellB] -> {HoldComplete[BellB], HoldComplete["bellPolynomial"]},
-	HoldComplete[CoprimeQ] -> {HoldComplete[CoprimeQ], HoldComplete["integerCoprime"]},
-	HoldComplete[PrimitiveRoot] -> {HoldComplete[PrimitiveRoot], HoldComplete["primitiveRootFrom"]},
-	HoldComplete[NextPrime] -> {HoldComplete[NextPrime], HoldComplete["nextPrimeByCount"], HoldComplete["integerNextPrime"], HoldComplete["integerNextPrimeByCount"]},
-	HoldComplete[NumberDigit] -> {HoldComplete[NumberDigit], HoldComplete["numberDigitInBase"], HoldComplete["integerNumberDigit"], HoldComplete["integerNumberDigitInBase"]},
-	HoldComplete[IntegerReverse] -> {HoldComplete[IntegerReverse], HoldComplete["integerReverseInBase"], HoldComplete["integerReversePadded"], HoldComplete["integerReverseOfInteger"], HoldComplete["integerReverseInBaseOfInteger"], HoldComplete["integerReversePaddedOfInteger"]},
-	HoldComplete[PolygonalNumber] -> {HoldComplete[PolygonalNumber], HoldComplete["polygonalNumberOfSides"]},
-	HoldComplete[BitShiftLeft] -> {HoldComplete[BitShiftLeft], HoldComplete["bitShiftLeftOnce"], HoldComplete["integerBitShiftLeft"], HoldComplete["integerBitShiftLeftOnce"]},
-	HoldComplete[BitShiftRight] -> {HoldComplete[BitShiftRight], HoldComplete["bitShiftRightOnce"], HoldComplete["integerBitShiftRight"], HoldComplete["integerBitShiftRightOnce"]},
-	(* the forms of other arities, or of integers, of the functions of number theory whose values are lists, DigitCount
-	   of one or two arguments the counts of every digit where of three it counts one *)
-	HoldComplete[IntegerDigits] -> {HoldComplete[IntegerDigits], HoldComplete["integerDigitsInBase"], HoldComplete["integerDigitsPadded"], HoldComplete["integerDigitsOfInteger"], HoldComplete["integerDigitsInBaseOfInteger"], HoldComplete["integerDigitsPaddedOfInteger"]},
-	HoldComplete[FromDigits] -> {HoldComplete[FromDigits], HoldComplete["fromDigitsInBase"], HoldComplete["integerFromDigits"], HoldComplete["integerFromDigitsInBase"]},
-	HoldComplete[DigitCount] -> {HoldComplete[DigitCount], HoldComplete["digitCounts"], HoldComplete["digitCountsInBase"], HoldComplete["integerDigitCount"], HoldComplete["integerDigitCounts"], HoldComplete["integerDigitCountsInBase"]},
-	HoldComplete[DivisorSum] -> {HoldComplete[DivisorSum], HoldComplete["integerDivisorSum"]},
-	HoldComplete[QuotientRemainder] -> {HoldComplete[QuotientRemainder], HoldComplete["integerQuotientRemainder"]},
-	HoldComplete[IntegerPartitions] -> {HoldComplete[IntegerPartitions], HoldComplete["integerPartitionsAtMost"], HoldComplete["integerPartitionsOfInteger"], HoldComplete["integerPartitionsAtMostOfInteger"]},
-	(* and of those whose values are rationals, the harmonic numbers of an order, the Bernoulli polynomials, the k-th
-	   fraction of a Farey sequence, and the decomposition of an integer *)
-	HoldComplete[HarmonicNumber] -> {HoldComplete[HarmonicNumber], HoldComplete["harmonicNumberOfOrder"]},
-	HoldComplete[BernoulliB] -> {HoldComplete[BernoulliB], HoldComplete["bernoulliPolynomial"]},
-	HoldComplete[FareySequence] -> {HoldComplete[FareySequence], HoldComplete["fareyElement"]},
-	HoldComplete[NumberDecompose] -> {HoldComplete[NumberDecompose], HoldComplete["integerNumberDecompose"], HoldComplete["rationalNumberDecompose"]},
-	(* and the first terms of a continued fraction *)
-	HoldComplete[ContinuedFraction] -> {HoldComplete[ContinuedFraction], HoldComplete["continuedFractionUpTo"]},
-	(* the meanings for integers of the functions of number theory that are not overloaded otherwise *)
-	HoldComplete[LCM] -> {HoldComplete[LCM], HoldComplete["integerLCM"]},
-	HoldComplete[EulerPhi] -> {HoldComplete[EulerPhi], HoldComplete["integerEulerPhi"]},
-	HoldComplete[CarmichaelLambda] -> {HoldComplete[CarmichaelLambda], HoldComplete["integerCarmichaelLambda"]},
-	HoldComplete[PrimeNu] -> {HoldComplete[PrimeNu], HoldComplete["integerPrimeNu"]},
-	HoldComplete[PrimeOmega] -> {HoldComplete[PrimeOmega], HoldComplete["integerPrimeOmega"]},
-	HoldComplete[MoebiusMu] -> {HoldComplete[MoebiusMu], HoldComplete["integerMoebiusMu"]},
-	HoldComplete[LiouvilleLambda] -> {HoldComplete[LiouvilleLambda], HoldComplete["integerLiouvilleLambda"]},
-	HoldComplete[ThueMorse] -> {HoldComplete[ThueMorse], HoldComplete["integerThueMorse"]},
-	HoldComplete[DivisorSigma] -> {HoldComplete[DivisorSigma], HoldComplete["integerDivisorSigma"]},
-	HoldComplete[IntegerExponent] -> {HoldComplete[IntegerExponent], HoldComplete["integerExponentOfInteger"]},
-	HoldComplete[IntegerLength] -> {HoldComplete[IntegerLength], HoldComplete["integerLengthOfInteger"]},
-	HoldComplete[Divisors] -> {HoldComplete[Divisors], HoldComplete["integerDivisors"]},
-	HoldComplete[PrimitiveRootList] -> {HoldComplete[PrimitiveRootList], HoldComplete["integerPrimitiveRootList"]},
-	HoldComplete[SquareFreeQ] -> {HoldComplete[SquareFreeQ], HoldComplete["integerSquareFree"]},
-	HoldComplete[PrimePowerQ] -> {HoldComplete[PrimePowerQ], HoldComplete["integerPrimePower"]},
-	HoldComplete[CompositeQ] -> {HoldComplete[CompositeQ], HoldComplete["integerComposite"]},
-	HoldComplete[MersennePrimeExponentQ] -> {HoldComplete[MersennePrimeExponentQ], HoldComplete["integerMersennePrimeExponent"]},
-	HoldComplete[PrimePi] -> {HoldComplete[PrimePi], HoldComplete["integerPrimePi"]},
-	HoldComplete[PartitionsP] -> {HoldComplete[PartitionsP], HoldComplete["integerPartitionsP"]},
-	HoldComplete[PartitionsQ] -> {HoldComplete[PartitionsQ], HoldComplete["integerPartitionsQ"]},
-	HoldComplete[SquaresR] -> {HoldComplete[SquaresR], HoldComplete["integerSquaresR"]},
-	HoldComplete[RamanujanTau] -> {HoldComplete[RamanujanTau], HoldComplete["integerRamanujanTau"]},
-	HoldComplete[PowersRepresentations] -> {HoldComplete[PowersRepresentations], HoldComplete["integerPowersRepresentations"]},
-	HoldComplete[CatalanNumber] -> {HoldComplete[CatalanNumber], HoldComplete["integerCatalanNumber"]},
-	HoldComplete[Binomial] -> {HoldComplete[Binomial], HoldComplete["integerBinomial"]},
-	HoldComplete[FactorInteger] -> {HoldComplete[FactorInteger], HoldComplete["integerFactorization"]},
-	HoldComplete[BitLength] -> {HoldComplete[BitLength], HoldComplete["integerBitLength"]},
-	HoldComplete[BitAnd] -> {HoldComplete[BitAnd], HoldComplete["integerBitAnd"]},
-	HoldComplete[BitOr] -> {HoldComplete[BitOr], HoldComplete["integerBitOr"]},
-	HoldComplete[BitXor] -> {HoldComplete[BitXor], HoldComplete["integerBitXor"]},
-	HoldComplete[BitGet] -> {HoldComplete[BitGet], HoldComplete["integerBitGet"]},
-	HoldComplete[BitSet] -> {HoldComplete[BitSet], HoldComplete["integerBitSet"]},
-	HoldComplete[BitClear] -> {HoldComplete[BitClear], HoldComplete["integerBitClear"]},
-	HoldComplete[BitFlip] -> {HoldComplete[BitFlip], HoldComplete["integerBitFlip"]},
-	HoldComplete[DigitSum] -> {
-		HoldComplete[DigitSum], HoldComplete["digitSumInBase"], HoldComplete["digitSumOfDigits"],
-		HoldComplete["integerDigitSum"], HoldComplete["integerDigitSumInBase"], HoldComplete["integerDigitSumOfDigits"]
-	},
-	HoldComplete[NumberExpand] -> {
-		HoldComplete[NumberExpand], HoldComplete["numberExpandInBase"], HoldComplete["numberExpandPadded"],
-		HoldComplete["integerNumberExpand"], HoldComplete["integerNumberExpandInBase"], HoldComplete["integerNumberExpandPadded"],
-		HoldComplete["rationalNumberExpand"], HoldComplete["rationalNumberExpandInBase"], HoldComplete["rationalNumberExpandPadded"]
-	},
-	HoldComplete[Multinomial] -> {HoldComplete[Multinomial], HoldComplete["integerMultinomial"]},
-	HoldComplete[Abs] -> {HoldComplete[Abs], HoldComplete["integerAbs"], HoldComplete["rationalAbs"]},
-	HoldComplete[Sign] -> {HoldComplete[Sign], HoldComplete["integerSign"], HoldComplete["rationalSign"]},
-	HoldComplete[NumberCompose] -> {HoldComplete[NumberCompose], HoldComplete["integerNumberCompose"]},
-	HoldComplete[FactorialPower] -> {
-		HoldComplete[FactorialPower], HoldComplete["integerFactorialPower"], HoldComplete["integerFactorialPowerStep"],
-		HoldComplete["rationalFactorialPower"], HoldComplete["rationalFactorialPowerStep"]
-	},
-	HoldComplete[Hyperfactorial] -> {HoldComplete[Hyperfactorial], HoldComplete["integerHyperfactorial"]},
-	HoldComplete[PerfectNumberQ] -> {HoldComplete[PerfectNumberQ], HoldComplete["integerPerfectNumber"]},
-	HoldComplete[Convergents] -> {HoldComplete[Convergents], HoldComplete["convergentsOfIntegerTerms"], HoldComplete["convergentsOfTerms"], HoldComplete["convergentsUpTo"]},
 	HoldComplete[LessEqual] -> {HoldComplete[LessEqual], HoldComplete["integerLessEqual"], HoldComplete["rationalLessEqual"]},
 	HoldComplete[Less] -> {HoldComplete[Less], HoldComplete["integerLess"], HoldComplete["rationalLess"]},
 	HoldComplete[GreaterEqual] -> {HoldComplete[GreaterEqual], HoldComplete["integerGreaterEqual"], HoldComplete["rationalGreaterEqual"]},
@@ -1920,7 +1935,7 @@ $overloadedNames = <|
 	HoldComplete[ConstantArray] -> {HoldComplete["arrayConstant"]},
 	HoldComplete[Transpose] -> {HoldComplete["arrayTranspose"]},
 	HoldComplete[Minus] -> {HoldComplete["integerNegation"], HoldComplete["rationalNegation"]}
-|>
+|>]
 
 $builtInMeanings = DeleteDuplicates[Catenate[Values[$overloadedNames]]]
 

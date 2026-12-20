@@ -727,6 +727,10 @@ displaySyntax[syntaxSymbol[name : HoldComplete[symbol_Symbol]]] /; KeyExistsQ[$b
 	styled[If[offPathQ[symbol] || privateNameQ[symbol], syntaxString[SymbolName[Unevaluated[symbol]]], syntaxSymbol[name]], "BoundVariable"],
 	Lookup[$boundTypes, name, None]
 ]
+displaySyntax[syntaxSymbol[name : HoldComplete[_Symbol]]] /; KeyExistsQ[$arithmeticOperations, name] :=
+	arithmeticDisplay[syntaxSymbol[$arithmeticOperations[name]], constantTypeSyntax[name], {}]
+displaySyntax[syntaxApplication[syntaxSymbol[HoldComplete[Typed]], {syntaxSymbol[name : HoldComplete[_Symbol]], type_}]] /; KeyExistsQ[$arithmeticOperations, name] :=
+	arithmeticDisplay[syntaxSymbol[$arithmeticOperations[name]], type, {}]
 displaySyntax[syntaxSymbol[HoldComplete[symbol_Symbol]]] /; privateNameQ[symbol] := syntaxString[SymbolName[Unevaluated[symbol]]]
 displaySyntax[name : syntaxSymbol[held : HoldComplete[_Symbol]]] /; symbolConstantQ[name] := typeTooltip[bold[name], constantTypeSyntax[held]]
 (* a constant named by a string shows as the string does, with its type on mouseover *)
@@ -799,97 +803,30 @@ displayApplication[syntaxString["integerLessEqual"], arguments_List] := syntaxHe
 displayApplication[syntaxString["integerLess"], arguments_List] := syntaxHead[Less, arguments]
 displayApplication[syntaxString["integerGreaterEqual"], arguments_List] := syntaxHead[GreaterEqual, arguments]
 displayApplication[syntaxString["integerGreater"], arguments_List] := syntaxHead[Greater, arguments]
-(* the second meanings of the functions of number theory, which TypeTheoryEnvironment["NumberTheory"] declares, show
-   as the functions they are: the integers' Divisible, GCD, PrimeQ, PowerMod, CoprimeQ, DivisorSum, QuotientRemainder
-   and NumberDecompose, the polynomials Fibonacci[n, x], LucasL[n, x], BellB[n, x] and BernoulliB[n, x], the forms of
-   other arities of PrimitiveRoot, NextPrime, NumberDigit, IntegerReverse, PolygonalNumber, BitShiftLeft,
-   BitShiftRight, IntegerDigits, FromDigits, DigitCount, IntegerPartitions, HarmonicNumber, FareySequence and
-   ContinuedFraction, and the integer roots of natural numbers as Floor[Sqrt[n]] and Floor[Surd[n, k]] *)
-displayApplication[syntaxString["integerDivisible"], arguments_List] := syntaxHead[Divisible, arguments]
-displayApplication[syntaxString["integerGCD"], arguments_List] := syntaxHead[GCD, arguments]
-displayApplication[syntaxString["integerPrime"], arguments_List] := syntaxHead[PrimeQ, arguments]
-displayApplication[syntaxString["integerPowerMod"], arguments_List] := syntaxHead[PowerMod, arguments]
-displayApplication[syntaxString["fibonacciPolynomial"], arguments_List] := syntaxHead[Fibonacci, arguments]
-displayApplication[syntaxString["lucasPolynomial"], arguments_List] := syntaxHead[LucasL, arguments]
-displayApplication[syntaxString["bellPolynomial"], arguments_List] := syntaxHead[BellB, arguments]
-displayApplication[syntaxString["integerCoprime"], arguments_List] := syntaxHead[CoprimeQ, arguments]
-displayApplication[syntaxString["primitiveRootFrom"], arguments_List] := syntaxHead[PrimitiveRoot, arguments]
-displayApplication[syntaxString["nextPrimeByCount"], arguments_List] := syntaxHead[NextPrime, arguments]
-displayApplication[syntaxString["numberDigitInBase"], arguments_List] := syntaxHead[NumberDigit, arguments]
-displayApplication[syntaxString["integerReverseInBase" | "integerReversePadded"], arguments_List] := syntaxHead[IntegerReverse, arguments]
-displayApplication[syntaxString["polygonalNumberOfSides"], arguments_List] := syntaxHead[PolygonalNumber, arguments]
-displayApplication[syntaxString["bitShiftLeftOnce"], arguments_List] := syntaxHead[BitShiftLeft, arguments]
-displayApplication[syntaxString["bitShiftRightOnce"], arguments_List] := syntaxHead[BitShiftRight, arguments]
-displayApplication[syntaxString["integerDigitsInBase" | "integerDigitsPadded"], arguments_List] := syntaxHead[IntegerDigits, arguments]
-displayApplication[syntaxString["fromDigitsInBase"], arguments_List] := syntaxHead[FromDigits, arguments]
-displayApplication[syntaxString["digitCounts" | "digitCountsInBase"], arguments_List] := syntaxHead[DigitCount, arguments]
-displayApplication[syntaxString["integerDivisorSum"], arguments_List] := syntaxHead[DivisorSum, arguments]
-displayApplication[syntaxString["integerQuotientRemainder"], arguments_List] := syntaxHead[QuotientRemainder, arguments]
-displayApplication[syntaxString["integerPartitionsAtMost"], arguments_List] := syntaxHead[IntegerPartitions, arguments]
-displayApplication[syntaxString["harmonicNumberOfOrder"], arguments_List] := syntaxHead[HarmonicNumber, arguments]
-displayApplication[syntaxString["bernoulliPolynomial"], arguments_List] := syntaxHead[BernoulliB, arguments]
-displayApplication[syntaxString["fareyElement"], arguments_List] := syntaxHead[FareySequence, arguments]
-displayApplication[syntaxString["integerNumberDecompose" | "rationalNumberDecompose"], arguments_List] := syntaxHead[NumberDecompose, arguments]
-displayApplication[syntaxString["continuedFractionUpTo"], arguments_List] := syntaxHead[ContinuedFraction, arguments]
-displayApplication[syntaxString["digitSumInBase" | "digitSumOfDigits"], arguments_List] := syntaxHead[DigitSum, arguments]
-displayApplication[syntaxString["numberExpandInBase" | "numberExpandPadded" | "rationalNumberExpand" | "rationalNumberExpandInBase" | "rationalNumberExpandPadded"], arguments_List] := syntaxHead[NumberExpand, arguments]
-displayApplication[syntaxString["convergentsOfIntegerTerms" | "convergentsOfTerms" | "convergentsUpTo"], arguments_List] := syntaxHead[Convergents, arguments]
-displayApplication[syntaxString["rationalFactorialPower" | "rationalFactorialPowerStep"], arguments_List] := syntaxHead[FactorialPower, arguments]
-(* the meanings for integers of the functions of number theory show as the functions *)
-displayApplication[syntaxString["integerFibonacci"], arguments_List] := syntaxHead[Fibonacci, arguments]
-displayApplication[syntaxString["integerLucasL"], arguments_List] := syntaxHead[LucasL, arguments]
-displayApplication[syntaxString["integerNextPrime" | "integerNextPrimeByCount"], arguments_List] := syntaxHead[NextPrime, arguments]
-displayApplication[syntaxString["integerNumberDigit" | "integerNumberDigitInBase"], arguments_List] := syntaxHead[NumberDigit, arguments]
-displayApplication[syntaxString["integerReverseOfInteger" | "integerReverseInBaseOfInteger" | "integerReversePaddedOfInteger"], arguments_List] := syntaxHead[IntegerReverse, arguments]
-displayApplication[syntaxString["integerBitShiftLeft" | "integerBitShiftLeftOnce"], arguments_List] := syntaxHead[BitShiftLeft, arguments]
-displayApplication[syntaxString["integerBitShiftRight" | "integerBitShiftRightOnce"], arguments_List] := syntaxHead[BitShiftRight, arguments]
-displayApplication[syntaxString["integerDigitsOfInteger" | "integerDigitsInBaseOfInteger" | "integerDigitsPaddedOfInteger"], arguments_List] := syntaxHead[IntegerDigits, arguments]
-displayApplication[syntaxString["integerFromDigits" | "integerFromDigitsInBase"], arguments_List] := syntaxHead[FromDigits, arguments]
-displayApplication[syntaxString["integerDigitCount" | "integerDigitCounts" | "integerDigitCountsInBase"], arguments_List] := syntaxHead[DigitCount, arguments]
-displayApplication[syntaxString["integerPartitionsOfInteger" | "integerPartitionsAtMostOfInteger"], arguments_List] := syntaxHead[IntegerPartitions, arguments]
-displayApplication[syntaxString["integerLCM"], arguments_List] := syntaxHead[LCM, arguments]
-displayApplication[syntaxString["integerEulerPhi"], arguments_List] := syntaxHead[EulerPhi, arguments]
-displayApplication[syntaxString["integerCarmichaelLambda"], arguments_List] := syntaxHead[CarmichaelLambda, arguments]
-displayApplication[syntaxString["integerPrimeNu"], arguments_List] := syntaxHead[PrimeNu, arguments]
-displayApplication[syntaxString["integerPrimeOmega"], arguments_List] := syntaxHead[PrimeOmega, arguments]
-displayApplication[syntaxString["integerMoebiusMu"], arguments_List] := syntaxHead[MoebiusMu, arguments]
-displayApplication[syntaxString["integerLiouvilleLambda"], arguments_List] := syntaxHead[LiouvilleLambda, arguments]
-displayApplication[syntaxString["integerThueMorse"], arguments_List] := syntaxHead[ThueMorse, arguments]
-displayApplication[syntaxString["integerDivisorSigma"], arguments_List] := syntaxHead[DivisorSigma, arguments]
-displayApplication[syntaxString["integerExponentOfInteger"], arguments_List] := syntaxHead[IntegerExponent, arguments]
-displayApplication[syntaxString["integerLengthOfInteger"], arguments_List] := syntaxHead[IntegerLength, arguments]
-displayApplication[syntaxString["integerDivisors"], arguments_List] := syntaxHead[Divisors, arguments]
-displayApplication[syntaxString["integerPrimitiveRootList"], arguments_List] := syntaxHead[PrimitiveRootList, arguments]
-displayApplication[syntaxString["integerSquareFree"], arguments_List] := syntaxHead[SquareFreeQ, arguments]
-displayApplication[syntaxString["integerPrimePower"], arguments_List] := syntaxHead[PrimePowerQ, arguments]
-displayApplication[syntaxString["integerComposite"], arguments_List] := syntaxHead[CompositeQ, arguments]
-displayApplication[syntaxString["integerMersennePrimeExponent"], arguments_List] := syntaxHead[MersennePrimeExponentQ, arguments]
-displayApplication[syntaxString["integerPrimePi"], arguments_List] := syntaxHead[PrimePi, arguments]
-displayApplication[syntaxString["integerPartitionsP"], arguments_List] := syntaxHead[PartitionsP, arguments]
-displayApplication[syntaxString["integerPartitionsQ"], arguments_List] := syntaxHead[PartitionsQ, arguments]
-displayApplication[syntaxString["integerSquaresR"], arguments_List] := syntaxHead[SquaresR, arguments]
-displayApplication[syntaxString["integerRamanujanTau"], arguments_List] := syntaxHead[RamanujanTau, arguments]
-displayApplication[syntaxString["integerPowersRepresentations"], arguments_List] := syntaxHead[PowersRepresentations, arguments]
-displayApplication[syntaxString["integerCatalanNumber"], arguments_List] := syntaxHead[CatalanNumber, arguments]
-displayApplication[syntaxString["integerBinomial"], arguments_List] := syntaxHead[Binomial, arguments]
-displayApplication[syntaxString["integerFactorization"], arguments_List] := syntaxHead[FactorInteger, arguments]
-displayApplication[syntaxString["integerBitLength"], arguments_List] := syntaxHead[BitLength, arguments]
-displayApplication[syntaxString["integerBitAnd"], arguments_List] := syntaxHead[BitAnd, arguments]
-displayApplication[syntaxString["integerBitOr"], arguments_List] := syntaxHead[BitOr, arguments]
-displayApplication[syntaxString["integerBitXor"], arguments_List] := syntaxHead[BitXor, arguments]
-displayApplication[syntaxString["integerBitGet"], arguments_List] := syntaxHead[BitGet, arguments]
-displayApplication[syntaxString["integerBitSet"], arguments_List] := syntaxHead[BitSet, arguments]
-displayApplication[syntaxString["integerBitClear"], arguments_List] := syntaxHead[BitClear, arguments]
-displayApplication[syntaxString["integerBitFlip"], arguments_List] := syntaxHead[BitFlip, arguments]
-displayApplication[syntaxString["integerDigitSum" | "integerDigitSumInBase" | "integerDigitSumOfDigits"], arguments_List] := syntaxHead[DigitSum, arguments]
-displayApplication[syntaxString["integerNumberExpand" | "integerNumberExpandInBase" | "integerNumberExpandPadded"], arguments_List] := syntaxHead[NumberExpand, arguments]
-displayApplication[syntaxString["integerNumberCompose"], arguments_List] := syntaxHead[NumberCompose, arguments]
-displayApplication[syntaxString["integerFactorialPower" | "integerFactorialPowerStep"], arguments_List] := syntaxHead[FactorialPower, arguments]
-displayApplication[syntaxString["integerHyperfactorial"], arguments_List] := syntaxHead[Hyperfactorial, arguments]
-displayApplication[syntaxString["integerPerfectNumber"], arguments_List] := syntaxHead[PerfectNumberQ, arguments]
-displayApplication[syntaxString["integerMultinomial"], arguments_List] := syntaxHead[Multinomial, arguments]
-displayApplication[syntaxString["integerAbs" | "rationalAbs"], arguments_List] := syntaxHead[Abs, arguments]
-displayApplication[syntaxString["integerSign" | "rationalSign"], arguments_List] := syntaxHead[Sign, arguments]
+
+(* A full application shows the public operation. A partial application keeps the type of its head,
+   since the first argument of the Fibonacci polynomial alone would otherwise look like a Fibonacci number. *)
+arithmeticDisplay::usage = "arithmeticDisplay[operation, type, arguments] shows a number theory operation with its type when its arguments leave it partially applied."
+arithmeticDisplay[operation_, None, {}] := operation
+arithmeticDisplay[operation_, type_, {}] := syntaxHead[Colon, {operation, displaySyntax[type]}]
+arithmeticDisplay[operation_, type_, arguments_List] := If[Length[arguments] < arithmeticArity[type],
+	syntaxHead[appliedDisplay, Prepend[arguments, delimited["(", arithmeticDisplay[operation, type, {}], ")"]]],
+	displayApplication[operation, arguments]
+]
+
+(* Follow only the result of each arrow. DivisorSum, for example, takes a function as its second argument. *)
+arithmeticArity::usage = "arithmeticArity[type] counts the arguments of a number theory operation from the arrows of its type."
+arithmeticArity[syntaxApplication[syntaxSymbol[HoldComplete[Rule]], {_, result_}]] := 1 + arithmeticArity[result]
+arithmeticArity[syntaxApplication[syntaxSymbol[HoldComplete[TypeSpecifier]], {syntaxApplication[syntaxSymbol[HoldComplete[Rule]], {domains_, result_}]}]] :=
+	Length[listElements[domains]] + arithmeticArity[result]
+arithmeticArity[_] := 0
+
+displayApplication[syntaxSymbol[name : HoldComplete[_Symbol]], arguments_List] /; KeyExistsQ[$arithmeticOperations, name] :=
+	arithmeticDisplay[syntaxSymbol[$arithmeticOperations[name]], constantTypeSyntax[name], arguments]
+displayApplication[syntaxApplication[syntaxSymbol[HoldComplete[Typed]], {head : syntaxSymbol[operation_HoldComplete], type_}], arguments_List] /;
+	KeyExistsQ[$arithmeticFamilies, operation] := arithmeticDisplay[head, type, arguments]
+
+(* the integer roots of natural numbers *)
 displayApplication[syntaxString["integerSquareRoot"], {argument_}] := syntaxHead[Floor, {syntaxHead[Sqrt, {argument}]}]
 displayApplication[syntaxString["integerRoot"], arguments : {_, _}] := syntaxHead[Floor, {syntaxHead[Surd, arguments]}]
 displayApplication[syntaxString["integerOfNatural"], {literal : syntaxInteger[_Integer]}] := literal
@@ -1669,6 +1606,10 @@ declarationRow[{name_, type_}, form_] := {nameBoxes[name, form], ":", typeTheory
 declarationRow[{name_, None, value_}, form_] := {nameBoxes[name, form], ":=", typeTheoryBoxes[value, form]}
 declarationRow[{name_, type_, value_}, form_] := {nameBoxes[name, form], ":", RowBox[{typeTheoryBoxes[type, form], " := ", typeTheoryBoxes[value, form]}]}
 
+(* The declaration already shows its type beside the operation. Only the heading changes, leaving the
+   declaration in the InterpretationBox with its original identity. *)
+nameBoxes[syntaxSymbol[name : HoldComplete[_Symbol]], form_] /; KeyExistsQ[$arithmeticOperations, name] :=
+	nameBoxes[syntaxSymbol[$arithmeticOperations[name]], form]
 (* a declared name shows as itself: the constructor "zero" is not shown as 0 where it is declared *)
 nameBoxes[name_, form_] := Block[{$displayedNaturalNumbers = <||>}, typeTheoryBoxes[name, form]]
 

@@ -70,6 +70,7 @@ PackageScoped[theoremAsAxiomRecord]
 (*Usage Messages*)
 
 
+arithmeticReadings::usage = "arithmeticReadings[] gives the rules reading checked arithmetic identities as Wolfram Language heads."
 TypeTheoryAxiomClosure::usage = "TypeTheoryAxiomClosure[term] gives the axioms the TypeTheoryTerm term rests on, through the types and values of the constants \
 it mentions and of the constants those mention, as <|axiom -> kind, ...|>: \"Proposition\" for an axiom that is a proposition, \"Signature\" for one whose \
 type is a type, a parameter as a variable is, \"RewriteRule\" for a rewrite rule of a constant reached, which the kernel computes with, and \"Registration\" \
@@ -174,9 +175,15 @@ TypeTheoryExpression[term_TypeTheoryTerm] := Replace[termReading[term], HoldComp
 TypeTheoryExpression[term_TypeTheoryTerm, wrapper_] := Replace[termReading[term], HoldComplete[expression_] :> wrapper[expression]]
 
 (* the reading is of the term as it is written, which TypeTheoryType checks, and of a normal form as it is read back *)
-termReading[term_TypeTheoryTerm] := catchKernelFailure[Replace[wolframReading[heldExpression[term], Join[quotientReadings[termEnvironment[term]], domainReadings[termEnvironment[term]]]], {
+termReading[term_TypeTheoryTerm] := catchKernelFailure[Replace[wolframReading[heldExpression[term] /. arithmeticReadings[], Join[quotientReadings[termEnvironment[term]], domainReadings[termEnvironment[term]]]], {
 	None :> kernelFailure["NoExpression", "`1` has no reading as an expression of the Wolfram Language.", {term}]
 }]]
+
+(* Build once, after the elaborator has registered the arithmetic meanings. Only the exact private symbols
+   have a reading here. An unrelated constant or string literal with the same spelling stays unchanged. *)
+arithmeticReadings[] := arithmeticReadings[] = Dispatch @ KeyValueMap[
+	Function[{name, head}, ReleaseHold[name] -> ReleaseHold[head]], $arithmeticOperations
+]
 
 SetAttributes[heldExpression, HoldAllComplete]
 heldExpression[TypeTheoryTerm[expression_, ___]] := HoldComplete[expression]
@@ -585,9 +592,10 @@ registeredSuccessorQ[environment_, successor_] := Replace[naturalNumberSettings[
 
 
 (* environment[name] and the parts of a declaration are in Terms/Properties.wl; what the kernel reads stays here *)
-TypeTheoryEnvironment /: Keys[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := ReleaseHold /@ environmentNames[environment]
+TypeTheoryEnvironment /: Keys[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := declarationKeys[environment]
 TypeTheoryEnvironment /: Length[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := environmentCount[environment]
-TypeTheoryEnvironment /: KeyExistsQ[environment : TypeTheoryEnvironment[_Symbol]?environmentQ, name_] := constantDeclaredQ[environment, evaluatedKey[name]]
+TypeTheoryEnvironment /: KeyExistsQ[environment : TypeTheoryEnvironment[_Symbol]?environmentQ, name_] :=
+	constantDeclaredQ[environment, resolveDeclarationKey[environment, evaluatedKey[name]]]
 
 (* the declarations, in order; constructors and recursors come with their inductive type *)
 TypeTheoryEnvironment /: Normal[environment : TypeTheoryEnvironment[_Symbol]?environmentQ] := catchKernelFailure @ With[

@@ -188,7 +188,7 @@ coreExprToWolfram[environment_, context_, varMap_Association, term_] := Replace[
 				Replace[op, {Mod | "integerMod" :> remainderOf[wlL, wlR], Quotient | "integerQuotient" :> quotientOf[wlL, wlR]}]
 			]
 		],
-	application[application[application[constantReference[HoldComplete[PowerMod | "integerPowerMod"], _], a_], n_], m_] :>
+	application[application[application[constantReference[HoldComplete[PowerMod | integerPowerMod], _], a_], n_], m_] :>
 		With[{wlA = coreExprToWolfram[environment, context, varMap, a], wlN = coreExprToWolfram[environment, context, varMap, n], wlM = coreExprToWolfram[environment, context, varMap, m]},
 			If[MemberQ[{wlA, wlN, wlM}, $Failed], $Failed, powerModOf[wlA, wlN, wlM]]
 		],
@@ -231,43 +231,22 @@ $evaluatedByName = HoldComplete /@ Unevaluated[{
 }]
 
 evaluatedByNameQ[HoldComplete[symbol_Symbol]] := MemberQ[$evaluatedByName, HoldComplete[symbol]] ||
-	(Context[Unevaluated[symbol]] =!= "System`" && DownValues[Unevaluated[symbol]] =!= {})
+	(userSymbolQ[HoldComplete[symbol]] && DownValues[Unevaluated[symbol]] =!= {})
 
 evaluatedByNameQ[_] := False
 
-(* The integer meanings have string names in the library. Use only the known correspondences with
-   the Wolfram Language on all integer inputs. A user-supplied string is never parsed as code. *)
+(* Limit calls by name to the overloads known to agree with the Wolfram Language on the inputs
+   tested by instance search. Their public heads come from the same table as elaboration. *)
 instanceFunction::usage = "instanceFunction[name] gives the held function for testing a library constant on concrete inputs."
-instanceFunction[HoldComplete["integerDigitsOfInteger" | "integerDigitsInBase" | "integerDigitsInBaseOfInteger" |
-	"integerDigitsPadded" | "integerDigitsPaddedOfInteger"]] := HoldComplete[IntegerDigits]
-instanceFunction[HoldComplete["integerLengthOfInteger"]] := HoldComplete[IntegerLength]
-instanceFunction[HoldComplete["digitSumInBase" | "digitSumOfDigits" | "integerDigitSum" | "integerDigitSumInBase" | "integerDigitSumOfDigits"]] := HoldComplete[DigitSum]
-instanceFunction[HoldComplete["integerBitFlip"]] := HoldComplete[BitFlip]
-instanceFunction[HoldComplete["integerPerfectNumber"]] := HoldComplete[PerfectNumberQ]
-instanceFunction[HoldComplete["integerAbs" | "rationalAbs"]] := HoldComplete[Abs]
-instanceFunction[HoldComplete["integerSign" | "rationalSign"]] := HoldComplete[Sign]
-instanceFunction[HoldComplete["integerPrime"]] := HoldComplete[PrimeQ]
-instanceFunction[HoldComplete["integerPrimePi"]] := HoldComplete[PrimePi]
-instanceFunction[HoldComplete["integerPrimePower"]] := HoldComplete[PrimePowerQ]
-instanceFunction[HoldComplete["integerSquareFree"]] := HoldComplete[SquareFreeQ]
-instanceFunction[HoldComplete["integerComposite"]] := HoldComplete[CompositeQ]
-instanceFunction[HoldComplete["integerEulerPhi"]] := HoldComplete[EulerPhi]
-instanceFunction[HoldComplete["integerMoebiusMu"]] := HoldComplete[MoebiusMu]
-instanceFunction[HoldComplete["integerCoprime"]] := HoldComplete[CoprimeQ]
-instanceFunction[HoldComplete["integerGCD"]] := HoldComplete[GCD]
-instanceFunction[HoldComplete["integerLCM"]] := HoldComplete[LCM]
-instanceFunction[HoldComplete["integerFibonacci"]] := HoldComplete[Fibonacci]
-instanceFunction[HoldComplete["integerLucasL"]] := HoldComplete[LucasL]
-instanceFunction[HoldComplete["integerBinomial"]] := HoldComplete[Binomial]
-instanceFunction[HoldComplete["integerDivisors"]] := HoldComplete[Divisors]
-instanceFunction[HoldComplete["integerDivisorSigma"]] := HoldComplete[DivisorSigma]
-instanceFunction[HoldComplete["integerExponentOfInteger"]] := HoldComplete[IntegerExponent]
-instanceFunction[HoldComplete["integerQuotientRemainder"]] := HoldComplete[QuotientRemainder]
-instanceFunction[HoldComplete["integerPrimeNu"]] := HoldComplete[PrimeNu]
-instanceFunction[HoldComplete["integerPrimeOmega"]] := HoldComplete[PrimeOmega]
-instanceFunction[HoldComplete["integerCarmichaelLambda"]] := HoldComplete[CarmichaelLambda]
-instanceFunction[HoldComplete["integerLiouvilleLambda"]] := HoldComplete[LiouvilleLambda]
-
+instanceFunction[name : HoldComplete[
+	integerDigitsOfInteger | integerDigitsInBase | integerDigitsInBaseOfInteger | integerDigitsPadded |
+	integerDigitsPaddedOfInteger | integerLengthOfInteger | digitSumInBase | digitSumOfDigits | integerDigitSum |
+	integerDigitSumInBase | integerDigitSumOfDigits | integerBitFlip | integerPerfectNumber | integerAbs | rationalAbs |
+	integerSign | rationalSign | integerPrime | integerPrimePi | integerPrimePower | integerSquareFree | integerComposite |
+	integerEulerPhi | integerMoebiusMu | integerCoprime | integerGCD | integerLCM | integerFibonacci | integerLucasL |
+	integerBinomial | integerDivisors | integerDivisorSigma | integerExponentOfInteger | integerQuotientRemainder |
+	integerPrimeNu | integerPrimeOmega | integerCarmichaelLambda | integerLiouvilleLambda
+]] := $arithmeticOperations[name]
 instanceFunction[name_] := name
 
 namedCallQ[term_] := MatchQ[applicationSpine[term], {constantReference[name_HoldComplete, _], {__}} /; evaluatedByNameQ[instanceFunction[name]]]

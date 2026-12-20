@@ -186,7 +186,7 @@ VerificationTest[
 		congruences, "IncludeOpen" -> True, TimeConstraint -> 30, ProgressReporting -> False
 	]},
 		With[{guards = Select[found, Function[item, item["Method"] === "PredicateGuard"]]},
-			Length[guards] === 1 && (assumptionReadsQ[guards, "integerPrime"[p]] || assumptionReadsQ[guards, PrimeQ[p]]) &&
+			Length[guards] === 1 && (assumptionReadsQ[guards, WolframInstitute`TypeTheory`PackageScope`integerPrime[p]] || assumptionReadsQ[guards, PrimeQ[p]]) &&
 				With[{evidence = First[guards]["Evidence"]},
 					First[guards]["Verified"] === False && evidence["Checked"] > 0 &&
 						evidence["Checked"] === PrimePi[evidence["Bound"]] - 2

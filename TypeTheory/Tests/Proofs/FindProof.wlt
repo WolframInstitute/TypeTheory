@@ -465,7 +465,7 @@ findProofEvenText = ReadString[FileNameJoin[{"TypeTheory", "Tests", "Proofs", "F
 
 findProofEven[text_String] := findProofReplay[
 	ForAll[{Typed[a, Integers], Typed[b, Integers]}, Implies[EvenQ[a], Implies[EvenQ[b], EvenQ[a + b]]]],
-	{EvenQ, "integerDivisible", "integerDivisibleAddition"},
+	{EvenQ, WolframInstitute`TypeTheory`PackageScope`integerDivisible, "integerDivisibleAddition"},
 	{"definition_evenQ", "definition_integerDivisible", "integerDivisibleAddition"},
 	text
 ]
