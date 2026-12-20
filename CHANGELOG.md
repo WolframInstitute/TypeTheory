@@ -41,6 +41,7 @@ Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0, 0.95.1, 0.95.2, 0.96.0 and 0.97.0.
 
 ### Documentation
 
+- **27. Mathematics Across Foundations.** Eighty examples compare what different foundations prove, from exact zeros of continuous functions to determinacy and univalence. Worked cells distinguish a missing declaration from a proof of a negation.
 - **Examples show declarations by key (0.95.2).** Looking up a constant in its environment shows whether it is an axiom, a theorem, a definition or a rewrite rule. *The Prelude* distinguishes its three logical axioms from the axiom for `ExpressionEvaluate`.
 - **13. Foundations covers extensional type theory (0.95.1).** A worked example shows why the prelude rejects a term that relies on equality reflection and how explicit transport makes it check. The tutorial also describes the limits of support for observational equality, two-level type theory, strict predicative propositions and subsystems of the lambda cube.
 - **13. Foundations replaces Rules and Computation (0.95.0).** The tutorial adds the two kinds of equality, predicative and impredicative universes, function and propositional extensionality, and univalence as an axiom and as a theorem that computes through Glue types, with how each environment has each one and how the Cartesian cubical type theory differs.

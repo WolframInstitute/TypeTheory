@@ -37,7 +37,7 @@ Loading takes about three and a half seconds, most of them building the prelude 
 The [documentation site](https://www.wolframcloud.com/obj/wolframinstitute/TypeTheory) has a reference
 page for every symbol, a guide, and the tutorials *Getting Started with TypeTheory*, *The Prelude*,
 *Instances and Coercions*, *The Integers*, *The Rationals*, *Foundations*, *Erased and Affine Variables*, *Homotopy Type Theory*,
-*Cubical Type Theory* and *Mathlib in TypeTheory*. The pages are
+*Cubical Type Theory*, *Mathlib in TypeTheory* and [*Mathematics Across Foundations*](docs/paclet/en/Tutorials/MathematicsAcrossFoundations.md). The pages are
 literate Markdown in [docs/paclet/en](docs/paclet/en), written to
 [docs/paclet/en/DOC_GUIDE.md](docs/paclet/en/DOC_GUIDE.md), and
 [PacletPage](https://www.wolframcloud.com/obj/wolframinstitute/PacletPage) builds and publishes them:

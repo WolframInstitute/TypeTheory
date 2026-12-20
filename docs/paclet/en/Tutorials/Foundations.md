@@ -7,12 +7,12 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/Foundations
 Keywords: [foundations, higher-order logic, Hilbert epsilon, ZF, ZFC, Grothendieck universe, extensional type theory, equality reflection, transport, rules, computation, axiom, rewrite rule, definitional equality, propositional equality, Prop, proof irrelevance, impredicative, predicative, uniqueness of identity proofs, axiom K, function extensionality, propositional extensionality, univalence, equivalence, cubical, De Morgan, Cartesian, Glue type, quotient, choice, excluded middle, Martin-Löf, calculus of inductive constructions]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, ZermeloFraenkelSetTheory, HomotopyTypeTheory, CubicalTypeTheory, Paradoxes, Quantities, CompilerCorrectness, LogicsInsideTypeTheory]
+RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, ZermeloFraenkelSetTheory, HomotopyTypeTheory, CubicalTypeTheory, Paradoxes, Quantities, CompilerCorrectness, LogicsInsideTypeTheory, MathematicsAcrossFoundations]
 ---
 
 A type theory has two parts. Its rules say what the kernel allows and what it computes; its declarations say what an environment assumes. [TypeTheoryRules]() holds the rules as a value, and every [TypeTheoryEnvironment]() carries the rules it was started with. This tutorial is a short course in the foundations these choices make: how each kind of constant computes, the two kinds of equality, predicative and impredicative universes, and extensionality and univalence, each in the forms the different rules give it, with the way this paclet has each one: in the rules, as a theorem, or as an axiom.
 
-The table lists the native rules, the library models built on them and a translation between theories.
+The table lists the native rules, the library models built on them and a translation between theories. For examples of how these choices affect theorems, see [Mathematics Across Foundations](paclet:WolframInstitute/TypeTheory/tutorial/MathematicsAcrossFoundations).
 
 | Foundation | Universe of propositions | Equality | Univalence | Environments |
 | --- | --- | --- | --- | --- |
