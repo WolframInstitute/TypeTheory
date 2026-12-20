@@ -7,11 +7,11 @@ commits and releases that build one feature are one line.
 
 ## 2026-W51 (December 14 to 20), in progress
 
-Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0, 0.95.1, 0.95.2, 0.96.0 and 0.97.0.
+Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0, 0.95.1, 0.95.2, 0.96.0, 0.97.0 and 0.98.0.
 
 ### Added
 
-- **Higher-order logic and set theory.** `TypeTheoryEnvironment["HigherOrderLogic"]` defines Hilbert’s `"epsilon"` on inhabited simple types and proves `"epsilonProperty"` from the prelude’s logical axioms. The `"ZFC"` library embeds its sets into a larger model and proves that their image is a Grothendieck universe. The tutorials show how to select a function and how to trace the uses of choice in proofs of the ZF axioms.
+- **Higher-order logic and set theory (0.98.0).** `TypeTheoryEnvironment["HigherOrderLogic"]` defines Hilbert’s `"epsilon"` on inhabited simple types and proves `"epsilonProperty"` from the prelude’s logical axioms. The `"ZFC"` library embeds its sets into a larger model and proves that their image is a Grothendieck universe. The tutorials show how to select a function and how to trace the uses of choice in proofs of the ZF axioms.
 - **Library names and held declaration lookup (0.96.0).** Use `HomotopyTransport`, `TypeEquivalence`, `IsTypeEquivalence`, `ExpressionArguments`, `OptionType`, `MatchResults`, `FromStringLiteral` and `DecideProposition`. The library helpers also accept `"equivalenceProof"`, `"isSet"`, `"isContractible"` and `"fiber"`. The symbol `HomotopyTransport` gives the term itself, while `env[HomotopyTransport]` gives its declaration. Original spellings, stored keys and signatures are preserved.
 - **`TypeTheoryFormalize` reads more functions on integers and lists (0.95.0).** A specified type can restrict a pattern to integer or rational vectors. Direct calls to a helper can select its rules by the number of arguments they pass. If the reader needs an explicit choice, the failure lists the options under `"FixedArities"`. The reader follows guarded calls, preserves the domain of a fixed table and reads sums with repetition, triangular transforms, digit iterations, prime products and periods of rational expansions.
 - **Rules on symbols and their arguments (0.95.0).** With `"Meaning" -> "Rules"`, `TypeTheoryFormalize` can read `OwnValues` and `UpValues` as well as ordinary calls and property calls. Sign tests, integer comparisons and certain named pattern tests compute on the quoted arguments. A long rule can share repeated quotations of a symbol.
@@ -41,7 +41,7 @@ Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0, 0.95.1, 0.95.2, 0.96.0 and 0.97.0.
 
 ### Documentation
 
-- **27. Mathematics Across Foundations.** Eighty examples compare what different foundations prove, from exact zeros of continuous functions to determinacy and univalence. Worked cells distinguish a missing declaration from a proof of a negation.
+- **27. Mathematics Across Foundations (0.98.0).** Eighty examples compare what different foundations prove, from exact zeros of continuous functions to determinacy and univalence. Worked cells distinguish a missing declaration from a proof of a negation.
 - **Examples show declarations by key (0.95.2).** Looking up a constant in its environment shows whether it is an axiom, a theorem, a definition or a rewrite rule. *The Prelude* distinguishes its three logical axioms from the axiom for `ExpressionEvaluate`.
 - **13. Foundations covers extensional type theory (0.95.1).** A worked example shows why the prelude rejects a term that relies on equality reflection and how explicit transport makes it check. The tutorial also describes the limits of support for observational equality, two-level type theory, strict predicative propositions and subsystems of the lambda cube.
 - **13. Foundations replaces Rules and Computation (0.95.0).** The tutorial adds the two kinds of equality, predicative and impredicative universes, function and propositional extensionality, and univalence as an axiom and as a theorem that computes through Glue types, with how each environment has each one and how the Cartesian cubical type theory differs.
