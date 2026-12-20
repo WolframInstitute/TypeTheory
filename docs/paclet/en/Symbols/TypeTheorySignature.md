@@ -23,6 +23,7 @@ RelatedTutorials: [RiemannHypothesis]
 - Two environments whose signatures agree, name by name and in order, state the same constants with the same rules. A development too large to check at once can be checked in environments cut from it in its order, each compared with it by its signature: a proof that checks in a cut is a proof of the development's statement.
 - A statement-only file, written with <code>[Export]()[*file*, *env*, "IncludeProofs" -> [False]()]</code>, has the signature of *env*.
 - The hashes are structural: they are computed from the constants' records, so they show that an environment cut by TypeTheory is the development's, not that one made elsewhere is.
+- For an overloaded arithmetic function in `"NumberTheory"`, use the key from [Keys](), such as `Typed[Abs, Integers -> Integers]`. The bare symbol [Abs]() selects the original natural-number definition. The records retain distinct internal names for exact comparisons.
 - *name* is held, as a declaration's name is, and may be a string or a symbol. A name *env* does not declare gives a [Failure]() tagged `"UnknownConstant"`.
 
 ## Basic Examples

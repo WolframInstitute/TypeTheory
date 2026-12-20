@@ -75,10 +75,10 @@ TypeTheoryExpression[NormalForm[TypeTheoryTerm[{NumberExpand[14379], NumberExpan
 
 <!-- => {{10000, 4000, 300, 70, 9}, {10000, 4000, 379}} -->
 
-Look at a few definitions and types directly in the environment. Divisibility on natural numbers is zero remainder:
+In a term, [Divisible]() takes its meaning from its arguments. <code>[$TypeTheoryEnvironment]()[[Divisible]()]</code> gives both definitions in declaration order. To see the definition for natural numbers, use [Typed]() with the full function type. The result type <code>[TypeUniverse]()[0]</code> is the universe of propositions. Divisibility means the remainder is zero.
 
 ```wl
-$TypeTheoryEnvironment[Divisible]
+$TypeTheoryEnvironment[Typed[Divisible, Naturals -> Naturals -> TypeUniverse[0]]]
 ```
 
 <!-- => definition Divisible : ℕ → ℕ → Prop := (n ∶ ℕ) (m ∶ ℕ) ↦ Mod[n, m] == 0 -->
@@ -86,7 +86,7 @@ $TypeTheoryEnvironment[Divisible]
 A prime natural number is at least $2$ and has only $1$ and itself as divisors:
 
 ```wl
-$TypeTheoryEnvironment[PrimeQ]
+$TypeTheoryEnvironment[Typed[PrimeQ, Naturals -> TypeUniverse[0]]]
 ```
 
 <!-- => definition PrimeQ : ℕ → Prop := (p ∶ ℕ) ↦ 2 ≤ p ∧ ∀_d∶ℕ Divisible[p, d] ⇒ d == 1 ∨ d == p -->

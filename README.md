@@ -144,8 +144,10 @@ them to `env`, `Append[env, declaration]` adds one, `TypeTheoryEnvironment[]` is
 the prelude without its axioms, `TypeTheoryEnvironment["HomotopyTypeTheory"]` is homotopy type theory,
 `TypeTheoryEnvironment["Cubical"]` is cubical type theory, and
 `TypeTheoryEnvironment[rules]` is the empty environment of the given `TypeTheoryRules`. An environment behaves like an association of
-its constants: `env[name]` gives the declaration that introduced `name`, and `Keys`, `Length`,
-`KeyExistsQ`, `Normal` and `Information` work as expected. `Normal[env]` gives the declarations, the
+its constants. `Keys[env]` lists their keys in declaration order and `env[key]` gives one declaration.
+In `numbers = TypeTheoryEnvironment["NumberTheory"]`, `numbers[Abs]` gives all three definitions of
+absolute value in declaration order. Each has a typed key, so `numbers[Typed[Abs, Integers -> Integers]]`
+gives just the integer definition. `Normal[env]` gives the declarations, the
 prelude's included, written out exactly, so `TypeTheoryEnvironment[TypeTheoryEnvironment[], Normal[env]]`
 rebuilds it.
 

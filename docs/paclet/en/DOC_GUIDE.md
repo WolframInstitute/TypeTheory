@@ -72,8 +72,8 @@ section gave a value.
   documentation does not mention PureMath.
 - **Write [Naturals]().** The natural numbers are written [Naturals](), the exported name, not [NonNegativeIntegers](),
   except where a page explains that the two are one.
-- **Write operators infix.** Write <code>*a* \[Implies] *b*</code>, <code>*a* && *b*</code>, <code>*a* || *b*</code> and
-  <code>!*a*</code>, not [Implies](), [And](), [Or]() and [Not]() applied, wherever the infix form parses to the same
+- **Write operators infix.** Write <code>*a* \[Equivalent] *b*</code>, <code>*a* \[Implies] *b*</code>, <code>*a* && *b*</code>, <code>*a* || *b*</code> and
+  <code>!*a*</code>, not [Equivalent](), [Implies](), [And](), [Or]() and [Not]() applied, wherever the infix form parses to the same
   expression (`!` binds looser than `==`, so <code>[Not]()[*a*] == *b*</code> stays as it is).
 - **Explain what is not obvious.** An option, a tactic's argument or a construction a reader would not guess is
   explained in the sentence before the cell: what <code>[TimeConstraint]() -> 30</code> bounds, what `"IncludeOpen"`
@@ -91,11 +91,12 @@ section gave a value.
 - **Show a declaration by its key.** When a page identifies an axiom, theorem, definition or rewrite rule,
   use a lookup such as <code>*env*["univalence"]</code> or <code>[$TypeTheoryEnvironment]()["excludedMiddle"]</code>.
   The output gives the declaration kind, as in `axiom univalence : ...`. Use [TypeTheoryType]() when the example
-  asks for the type itself.
-- **Name constants with fresh symbols.** A declaration holds its name, but [Keys]() and
-  <code>*env*[*name*]</code> evaluate it, and System symbols with values (`Red`, `Tree`, `Next`) do
-  not stay names. Use descriptive names that are not System symbols, such as `BinaryTree` or
-  `TwoPlusTwo`.
+  asks for the type itself. In `"NumberTheory"`, use a typed key such as
+  `numbers[Typed[Abs, Integers -> Integers]]` to show one definition of an overloaded arithmetic
+  function. Use `numbers[Abs]` to show them all in declaration order.
+- **Name constants with fresh symbols.** Declarations and literal lookups hold names. [Keys]() can
+  evaluate System symbols with values (`Red`, `Tree`, `Next`). Use descriptive names that are not
+  System symbols, such as `BinaryTree` or `TwoPlusTwo`.
 - **A symbol stands for a term only if its value is a [TypeTheoryTerm]() or a finished
   [TypeTheoryProof]().** A variable holding a bare [Function]() is not expanded inside a term.
 

@@ -181,15 +181,15 @@ The prelude represents biconditionals with [Equivalent](), introduced by `"equiv
 With[{prop = TypeUniverse[0]},
 	SetTypeTheoryEnvironment[{
 		TypeTheoryTheorem[BiconditionalIntroduction, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop]}, (p \[Implies] q) \[Implies] (q \[Implies] p) \[Implies] Equivalent[p, q]],
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p \[Implies] q) \[Implies] (q \[Implies] p) \[Implies] (p \[Equivalent] q)],
 			{"Introduce"[p, q, forward, backward], "Exact"["equivalentIntroduction"[forward, backward]]}
 		]],
 		TypeTheoryTheorem[BiconditionalModusPonens, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p, q] \[Implies] p \[Implies] q],
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p \[Equivalent] q) \[Implies] p \[Implies] q],
 			{"Introduce"[p, q, equivalence, assumption], "Exact"["equivalentForward"[equivalence, assumption]]}
 		]],
 		TypeTheoryTheorem[BiconditionalModusTollens, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p, q] \[Implies] !q \[Implies] !p],
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p \[Equivalent] q) \[Implies] !q \[Implies] !p],
 			{"Introduce"[p, q, equivalence, negatedConclusion, assumption], "Exact"[negatedConclusion["equivalentForward"[equivalence, assumption]]]}
 		]]
 	}]
@@ -214,59 +214,59 @@ Each rule of replacement is an [Equivalent]() theorem; applying `"equivalentIntr
 With[{prop = TypeUniverse[0]},
 	SetTypeTheoryEnvironment[{
 		TypeTheoryTheorem[ConjunctionCommutativity, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p && q, q && p]],
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p && q) \[Equivalent] (q && p)],
 			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
 		]],
 		TypeTheoryTheorem[DisjunctionCommutativity, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p || q, q || p]],
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p || q) \[Equivalent] (q || p)],
 			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
 		]],
 		TypeTheoryTheorem[ConjunctionAssociativity, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, Equivalent[(p && q) && r, p && (q && r)]],
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, ((p && q) && r) \[Equivalent] (p && (q && r))],
 			{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
 		]],
 		TypeTheoryTheorem[DisjunctionAssociativity, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, Equivalent[(p || q) || r, p || (q || r)]],
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, ((p || q) || r) \[Equivalent] (p || (q || r))],
 			{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
 		]],
 		TypeTheoryTheorem[ConjunctionDistributivity, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, Equivalent[p && (q || r), (p && q) || (p && r)]],
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, (p && (q || r)) \[Equivalent] ((p && q) || (p && r))],
 			{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
 		]],
 		TypeTheoryTheorem[DisjunctionDistributivity, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, Equivalent[p || (q && r), (p || q) && (p || r)]],
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, (p || (q && r)) \[Equivalent] ((p || q) && (p || r))],
 			{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
 		]],
 		TypeTheoryTheorem[DeMorganDisjunction, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[!(p || q), !p && !q]],
+			ForAll[{Typed[p, prop], Typed[q, prop]}, !(p || q) \[Equivalent] (!p && !q)],
 			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
 		]],
 		TypeTheoryTheorem[DeMorganConjunction, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[!(p && q), !p || !q]],
+			ForAll[{Typed[p, prop], Typed[q, prop]}, !(p && q) \[Equivalent] (!p || !q)],
 			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Classical", "Intuitionistic"}
 		]],
 		TypeTheoryTheorem[TranspositionLaw, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p \[Implies] q, !q \[Implies] !p]],
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p \[Implies] q) \[Equivalent] (!q \[Implies] !p)],
 			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Classical"}
 		]],
 		TypeTheoryTheorem[MaterialImplication, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p \[Implies] q, !p || q]],
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p \[Implies] q) \[Equivalent] (!p || q)],
 			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Classical", "Intuitionistic"}
 		]],
 		TypeTheoryTheorem[ExportationLaw, TypeTheoryProof[
-			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, Equivalent[(p && q) \[Implies] r, p \[Implies] q \[Implies] r]],
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, ((p && q) \[Implies] r) \[Equivalent] (p \[Implies] q \[Implies] r)],
 			{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
 		]],
 		TypeTheoryTheorem[DoubleNegationEquivalence, TypeTheoryProof[
-			ForAll[{Typed[p, prop]}, Equivalent[p, !(!p)]],
+			ForAll[{Typed[p, prop]}, p \[Equivalent] !(!p)],
 			{"Introduce"[p], "Apply"["equivalentIntroduction"], "Intuitionistic", "Classical"}
 		]],
 		TypeTheoryTheorem[ConjunctionIdempotence, TypeTheoryProof[
-			ForAll[{Typed[p, prop]}, Equivalent[p, p && p]],
+			ForAll[{Typed[p, prop]}, p \[Equivalent] (p && p)],
 			{"Introduce"[p], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
 		]],
 		TypeTheoryTheorem[DisjunctionIdempotence, TypeTheoryProof[
-			ForAll[{Typed[p, prop]}, Equivalent[p, p || p]],
+			ForAll[{Typed[p, prop]}, p \[Equivalent] (p || p)],
 			{"Introduce"[p], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
 		]]
 	}]
@@ -511,9 +511,9 @@ TautologyQ /@ {
 	(!(p && q) && p) \[Implies] !q,
 	((p \[Implies] r) && (q \[Implies] s) && (p || q)) \[Implies] (r || s),
 	((p || q) && (!p || r)) \[Implies] (q || r),
-	Equivalent[!(p || q), !p && !q],
-	Equivalent[!(p && q), !p || !q],
-	Equivalent[p \[Implies] q, !p || q],
+	!(p || q) \[Equivalent] (!p && !q),
+	!(p && q) \[Equivalent] (!p || !q),
+	(p \[Implies] q) \[Equivalent] (!p || q),
 	(((p && !e) \[Implies] q) && p && !e) \[Implies] q
 }
 ```
