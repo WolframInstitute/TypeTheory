@@ -5,16 +5,16 @@ Title: 13. Foundations
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/Foundations
-Keywords: [foundations, extensional type theory, equality reflection, transport, rules, computation, axiom, rewrite rule, definitional equality, propositional equality, Prop, proof irrelevance, impredicative, predicative, uniqueness of identity proofs, axiom K, function extensionality, propositional extensionality, univalence, equivalence, cubical, De Morgan, Cartesian, Glue type, quotient, choice, excluded middle, Martin-Löf, calculus of inductive constructions]
+Keywords: [foundations, higher-order logic, Hilbert epsilon, ZF, ZFC, Grothendieck universe, extensional type theory, equality reflection, transport, rules, computation, axiom, rewrite rule, definitional equality, propositional equality, Prop, proof irrelevance, impredicative, predicative, uniqueness of identity proofs, axiom K, function extensionality, propositional extensionality, univalence, equivalence, cubical, De Morgan, Cartesian, Glue type, quotient, choice, excluded middle, Martin-Löf, calculus of inductive constructions]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, HomotopyTypeTheory, CubicalTypeTheory, Paradoxes, Quantities, CompilerCorrectness, LogicsInsideTypeTheory]
+RelatedTutorials: [TypeTheoryIntroduction, ThePrelude, ZermeloFraenkelSetTheory, HomotopyTypeTheory, CubicalTypeTheory, Paradoxes, Quantities, CompilerCorrectness, LogicsInsideTypeTheory]
 ---
 
 A type theory has two parts. Its rules say what the kernel allows and what it computes; its declarations say what an environment assumes. [TypeTheoryRules]() holds the rules as a value, and every [TypeTheoryEnvironment]() carries the rules it was started with. This tutorial is a short course in the foundations these choices make: how each kind of constant computes, the two kinds of equality, predicative and impredicative universes, and extensionality and univalence, each in the forms the different rules give it, with the way this paclet has each one: in the rules, as a theorem, or as an axiom.
 
-The rules and environments, in brief:
+The table lists the native rules, the library models built on them and a translation between theories.
 
-| Rules | Universe of propositions | Equality | Univalence | Environments |
+| Foundation | Universe of propositions | Equality | Univalence | Environments |
 | --- | --- | --- | --- | --- |
 | `"CalculusOfInductiveConstructions"` | Prop, impredicative, proof-irrelevant | any two proofs equal | contradicts the rules | <code>[TypeTheoryEnvironment]()["Prelude"]</code>, `"Constructive"` and those built on them |
 | `"MartinLofTypeTheory"` | none: every universe predicative | two paths may differ | an axiom | <code>[TypeTheoryEnvironment]()["HomotopyTypeTheory"]</code>, with rewrite rules |
@@ -23,7 +23,7 @@ The rules and environments, in brief:
 | extensional type theory (worked translation) | Prop in the target prelude | equality reflection in the source, explicit transport in the target | incompatible with reflection for the same equality | the example uses the prelude |
 | ZF ([library model](tutorial/ZermeloFraenkelSetTheory)) | Prop for formulas | Sets with the same members are equal | Outside the set language | The ZF axioms hold in the model built by <code>[TypeTheoryEnvironment]()["ZFC"]</code> |
 | ZFC ([library model](tutorial/ZermeloFraenkelSetTheory)) | Prop for formulas | The same extensional equality | Outside the set language | The model also validates the axiom of choice |
-| Tarski–Grothendieck ([one universe](tutorial/ZermeloFraenkelSetTheory)) | Prop for formulas | The lift preserves and reflects equality | Outside the set language | The ZFC library constructs one Grothendieck universe across two levels. A universe for every ambient set remains open here |
+| Tarski–Grothendieck ([one universe](tutorial/ZermeloFraenkelSetTheory)) | Prop for formulas | The lift preserves and reflects equality | Outside the set language | The ZFC library constructs one Grothendieck universe across two levels. The full Tarski axiom asks that every ambient set belong to some Grothendieck universe |
 
 ## Rules and Declarations
 

@@ -7,7 +7,7 @@ Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/ZermeloFraenkelSetTheory
 Keywords: [set theory, ZF, ZFC, Zermelo-Fraenkel, Grothendieck universe, Tarski-Grothendieck, axiom of choice, Aczel, model, W-type, quotient, extensionality, regularity, replacement, classes, membership, Metamath, set.mm]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ThePrelude, TheIntegers, Paradoxes]
+RelatedTutorials: [Foundations, ThePrelude, TheIntegers, Paradoxes]
 ---
 
 Type theory and set theory are two foundations of mathematics, and each can model the other. <code>[TypeTheoryEnvironment]()["ZFC"]</code> builds the sets of Zermelo-Fraenkel set theory with choice inside the type theory, the way Peter Aczel did: a set is a well-founded tree whose branches are sets, and two trees are the same set when they have the same members. Every axiom of ZFC is then a theorem, proved from the prelude's three logical axioms of propositional extensionality, quotient soundness and choice and the environment declares no axiom of its own.
