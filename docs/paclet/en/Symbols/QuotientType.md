@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/QuotientType
 Keywords: [quotient, quotient type, equivalence class, classes, prelude, integers, rationals, parity, quotientSoundness, function extensionality]
 SeeAlso: [QuotientIntroduction, QuotientLift, QuotientInduction, TypeTheoryQuotients, Integers, Rationals]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ThePrelude, Foundations, TheIntegers]
+RelatedTutorials: [IntroductionToQuotients, ThePrelude, Foundations, TheIntegers]
 ---
 
 ## Usage

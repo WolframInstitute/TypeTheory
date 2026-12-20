@@ -41,6 +41,8 @@ Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0, 0.95.1, 0.95.2, 0.96.0, 0.97.0 and 0.98
 
 ### Documentation
 
+- **28. Introduction to Quotients (0.98.0).** Pairs of natural numbers with the same total illustrate equality of classes, lifting a function and proving by quotient induction that every class has a canonical representative.
+- **Rules of Inference (0.98.0).** The classification table has three columns. The examples share the notation for propositions within each group of theorems and show the two expected failures by name.
 - **27. Mathematics Across Foundations (0.98.0).** Eighty examples compare what different foundations prove, from exact zeros of continuous functions to determinacy and univalence. Worked cells distinguish a missing declaration from a proof of a negation.
 - **Examples show declarations by key (0.95.2).** Looking up a constant in its environment shows whether it is an axiom, a theorem, a definition or a rewrite rule. *The Prelude* distinguishes its three logical axioms from the axiom for `ExpressionEvaluate`.
 - **13. Foundations covers extensional type theory (0.95.1).** A worked example shows why the prelude rejects a term that relies on equality reflection and how explicit transport makes it check. The tutorial also describes the limits of support for observational equality, two-level type theory, strict predicative propositions and subsystems of the lambda cube.

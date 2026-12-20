@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/QuotientLift
 Keywords: [quotient, lift, function on classes, well defined, respects the relation, computation, prelude, integers, integer negation, integer addition]
 SeeAlso: [QuotientType, QuotientIntroduction, QuotientInduction, TypeTheoryQuotients, WeakHeadNormalForm, DefinitionallyEqualQ]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ThePrelude, Foundations, TheIntegers]
+RelatedTutorials: [IntroductionToQuotients, ThePrelude, Foundations, TheIntegers]
 ---
 
 ## Usage

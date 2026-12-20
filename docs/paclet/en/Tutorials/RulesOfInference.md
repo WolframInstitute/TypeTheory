@@ -26,43 +26,47 @@ Every other rule of inference is stated as a theorem in the prelude and proved b
 
 ## Conditionals and Negation
 
+In the declarations below, [With]() substitutes `TypeUniverse[0]` for `prop` before the kernel reads each statement. For example, `Typed[p, prop]` declares that `p` is a proposition.
+
 The conditional and negation rules divide cleanly between intuitionistic rules (modus tollens, hypothetical syllogism, negation introduction, ex contradictione quodlibet, double negation introduction) and classical rules that require the excluded middle (double negation elimination, classical reductio, Peirce's law). [SetTypeTheoryEnvironment]() adds all eight theorems to the default environment:
 
 ```wl
-SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem[ModusTollens, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, (p \[Implies] q) \[Implies] !q \[Implies] !p],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[HypotheticalSyllogism, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]], Typed[r, TypeUniverse[0]]}, (p \[Implies] q) \[Implies] (q \[Implies] r) \[Implies] (p \[Implies] r)],
-		{"Introduce"[p, q, r], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[NegationIntroduction, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, (p \[Implies] q) \[Implies] (p \[Implies] !q) \[Implies] !p],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[ExContradictioneQuodlibet, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, p \[Implies] !p \[Implies] q],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DoubleNegationIntroduction, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]]}, p \[Implies] !(!p)],
-		{"Introduce"[p], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DoubleNegationElimination, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]]}, !(!p) \[Implies] p],
-		{"Introduce"[p], "Classical"}
-	]],
-	TypeTheoryTheorem[ClassicalReductio, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, (!p \[Implies] q) \[Implies] (!p \[Implies] !q) \[Implies] p],
-		{"Introduce"[p, q], "Classical"}
-	]],
-	TypeTheoryTheorem[PeirceLaw, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, ((p \[Implies] q) \[Implies] p) \[Implies] p],
-		{"Introduce"[p, q], "Classical"}
-	]]
-}]
+With[{prop = TypeUniverse[0]},
+	SetTypeTheoryEnvironment[{
+		TypeTheoryTheorem[ModusTollens, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p \[Implies] q) \[Implies] !q \[Implies] !p],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[HypotheticalSyllogism, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, (p \[Implies] q) \[Implies] (q \[Implies] r) \[Implies] (p \[Implies] r)],
+			{"Introduce"[p, q, r], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[NegationIntroduction, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p \[Implies] q) \[Implies] (p \[Implies] !q) \[Implies] !p],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[ExContradictioneQuodlibet, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, p \[Implies] !p \[Implies] q],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DoubleNegationIntroduction, TypeTheoryProof[
+			ForAll[{Typed[p, prop]}, p \[Implies] !(!p)],
+			{"Introduce"[p], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DoubleNegationElimination, TypeTheoryProof[
+			ForAll[{Typed[p, prop]}, !(!p) \[Implies] p],
+			{"Introduce"[p], "Classical"}
+		]],
+		TypeTheoryTheorem[ClassicalReductio, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (!p \[Implies] q) \[Implies] (!p \[Implies] !q) \[Implies] p],
+			{"Introduce"[p, q], "Classical"}
+		]],
+		TypeTheoryTheorem[PeirceLaw, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, ((p \[Implies] q) \[Implies] p) \[Implies] p],
+			{"Introduce"[p, q], "Classical"}
+		]]
+	}]
+]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 286 constants -->
@@ -91,66 +95,68 @@ TypeTheoryType[ModusTollens[2 == 3, 4 == 5]]
 The fourteen rules for conjunction and disjunction all hold intuitionistically. Here `DisjunctionElimination` is case analysis ($P \to R,\; Q \to R,\; P \lor Q \vdash R$; some textbooks use the name for disjunctive syllogism, declared separately here as `DisjunctiveSyllogism`, also called modus tollendo ponens). Because the prelude has no built-in exclusive-or symbol, `StrongModusPonendoTollens` writes exclusive disjunction out explicitly as $(P \lor Q) \land \neg(P \land Q)$:
 
 ```wl
-SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem[Adjunction, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, p \[Implies] q \[Implies] (p && q)],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[SimplificationLeft, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, (p && q) \[Implies] p],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[SimplificationRight, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, (p && q) \[Implies] q],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[AdditionLeft, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, p \[Implies] (p || q)],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[AdditionRight, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, q \[Implies] (p || q)],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DisjunctionElimination, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]], Typed[r, TypeUniverse[0]]}, (p \[Implies] r) \[Implies] (q \[Implies] r) \[Implies] (p || q) \[Implies] r],
-		{"Introduce"[p, q, r], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DisjunctiveSyllogism, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, (p || q) \[Implies] !p \[Implies] q],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[ModusPonendoTollens, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, !(p && q) \[Implies] p \[Implies] !q],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[StrongModusPonendoTollens, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, ((p || q) && !(p && q)) \[Implies] p \[Implies] !q],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[ConstructiveDilemma, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]], Typed[r, TypeUniverse[0]], Typed[s, TypeUniverse[0]]},
-			(p \[Implies] r) \[Implies] (q \[Implies] s) \[Implies] (p || q) \[Implies] (r || s)],
-		{"Introduce"[p, q, r, s], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DestructiveDilemma, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]], Typed[r, TypeUniverse[0]], Typed[s, TypeUniverse[0]]},
-			(p \[Implies] q) \[Implies] (r \[Implies] s) \[Implies] (!q || !s) \[Implies] (!p || !r)],
-		{"Introduce"[p, q, r, s], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[ResolutionRule, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]], Typed[r, TypeUniverse[0]]}, (p || q) \[Implies] (!p || r) \[Implies] (q || r)],
-		{"Introduce"[p, q, r], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[AbsorptionRule, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, (p \[Implies] q) \[Implies] (p \[Implies] (p && q))],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DisjunctiveSimplification, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]]}, (p || p) \[Implies] p],
-		{"Introduce"[p], "Intuitionistic"}
-	]]
-}]
+With[{prop = TypeUniverse[0]},
+	SetTypeTheoryEnvironment[{
+		TypeTheoryTheorem[Adjunction, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, p \[Implies] q \[Implies] (p && q)],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[SimplificationLeft, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p && q) \[Implies] p],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[SimplificationRight, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p && q) \[Implies] q],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[AdditionLeft, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, p \[Implies] (p || q)],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[AdditionRight, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, q \[Implies] (p || q)],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DisjunctionElimination, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, (p \[Implies] r) \[Implies] (q \[Implies] r) \[Implies] (p || q) \[Implies] r],
+			{"Introduce"[p, q, r], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DisjunctiveSyllogism, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p || q) \[Implies] !p \[Implies] q],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[ModusPonendoTollens, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, !(p && q) \[Implies] p \[Implies] !q],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[StrongModusPonendoTollens, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, ((p || q) && !(p && q)) \[Implies] p \[Implies] !q],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[ConstructiveDilemma, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop], Typed[s, prop]},
+				(p \[Implies] r) \[Implies] (q \[Implies] s) \[Implies] (p || q) \[Implies] (r || s)],
+			{"Introduce"[p, q, r, s], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DestructiveDilemma, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop], Typed[s, prop]},
+				(p \[Implies] q) \[Implies] (r \[Implies] s) \[Implies] (!q || !s) \[Implies] (!p || !r)],
+			{"Introduce"[p, q, r, s], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[ResolutionRule, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, (p || q) \[Implies] (!p || r) \[Implies] (q || r)],
+			{"Introduce"[p, q, r], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[AbsorptionRule, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p \[Implies] q) \[Implies] (p \[Implies] (p && q))],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DisjunctiveSimplification, TypeTheoryProof[
+			ForAll[{Typed[p, prop]}, (p || p) \[Implies] p],
+			{"Introduce"[p], "Intuitionistic"}
+		]]
+	}]
+]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 300 constants -->
@@ -172,20 +178,22 @@ Map[$TypeTheoryEnvironment, {
 The prelude represents biconditionals with [Equivalent](), introduced by `"equivalentIntroduction"` and eliminated by `"equivalentForward"` and `"equivalentBackward"`. Because `"Intuitionistic"` treats [Equivalent]() as an opaque atom rather than taking it apart, the three intuitionistic biconditional rules apply those prelude constants directly with `"Exact"`:
 
 ```wl
-SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem[BiconditionalIntroduction, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, (p \[Implies] q) \[Implies] (q \[Implies] p) \[Implies] Equivalent[p, q]],
-		{"Introduce"[p, q, forward, backward], "Exact"["equivalentIntroduction"[forward, backward]]}
-	]],
-	TypeTheoryTheorem[BiconditionalModusPonens, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Equivalent[p, q] \[Implies] p \[Implies] q],
-		{"Introduce"[p, q, equivalence, assumption], "Exact"["equivalentForward"[equivalence, assumption]]}
-	]],
-	TypeTheoryTheorem[BiconditionalModusTollens, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Equivalent[p, q] \[Implies] !q \[Implies] !p],
-		{"Introduce"[p, q, equivalence, negatedConclusion, assumption], "Exact"[negatedConclusion["equivalentForward"[equivalence, assumption]]]}
-	]]
-}]
+With[{prop = TypeUniverse[0]},
+	SetTypeTheoryEnvironment[{
+		TypeTheoryTheorem[BiconditionalIntroduction, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p \[Implies] q) \[Implies] (q \[Implies] p) \[Implies] Equivalent[p, q]],
+			{"Introduce"[p, q, forward, backward], "Exact"["equivalentIntroduction"[forward, backward]]}
+		]],
+		TypeTheoryTheorem[BiconditionalModusPonens, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p, q] \[Implies] p \[Implies] q],
+			{"Introduce"[p, q, equivalence, assumption], "Exact"["equivalentForward"[equivalence, assumption]]}
+		]],
+		TypeTheoryTheorem[BiconditionalModusTollens, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p, q] \[Implies] !q \[Implies] !p],
+			{"Introduce"[p, q, equivalence, negatedConclusion, assumption], "Exact"[negatedConclusion["equivalentForward"[equivalence, assumption]]]}
+		]]
+	}]
+]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 303 constants -->
@@ -203,64 +211,66 @@ Map[$TypeTheoryEnvironment, {BiconditionalIntroduction, BiconditionalModusPonens
 Each rule of replacement is an [Equivalent]() theorem; applying `"equivalentIntroduction"` splits it into its two implications. Commutativity, associativity, distributivity, exportation, tautology (idempotence of conjunction and disjunction) and both directions of De Morgan's law for disjunction ($\neg(P \lor Q) \leftrightarrow \neg P \land \neg Q$) hold intuitionistically in both directions. Four equivalences need `"Classical"` in one direction: the forward direction of De Morgan's law for conjunction ($\neg(P \land Q) \Rightarrow \neg P \lor \neg Q$), the backward direction of transposition ($(\neg Q \to \neg P) \Rightarrow (P \to Q)$), the forward direction of material implication ($(P \to Q) \Rightarrow \neg P \lor Q$), and the backward direction of double negation ($\neg\neg P \Rightarrow P$):
 
 ```wl
-SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem[ConjunctionCommutativity, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Equivalent[p && q, q && p]],
-		{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DisjunctionCommutativity, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Equivalent[p || q, q || p]],
-		{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[ConjunctionAssociativity, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]], Typed[r, TypeUniverse[0]]}, Equivalent[(p && q) && r, p && (q && r)]],
-		{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DisjunctionAssociativity, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]], Typed[r, TypeUniverse[0]]}, Equivalent[(p || q) || r, p || (q || r)]],
-		{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[ConjunctionDistributivity, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]], Typed[r, TypeUniverse[0]]}, Equivalent[p && (q || r), (p && q) || (p && r)]],
-		{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DisjunctionDistributivity, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]], Typed[r, TypeUniverse[0]]}, Equivalent[p || (q && r), (p || q) && (p || r)]],
-		{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DeMorganDisjunction, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Equivalent[!(p || q), !p && !q]],
-		{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DeMorganConjunction, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Equivalent[!(p && q), !p || !q]],
-		{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Classical", "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[TranspositionLaw, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Equivalent[p \[Implies] q, !q \[Implies] !p]],
-		{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Classical"}
-	]],
-	TypeTheoryTheorem[MaterialImplication, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, Equivalent[p \[Implies] q, !p || q]],
-		{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Classical", "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[ExportationLaw, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]], Typed[r, TypeUniverse[0]]}, Equivalent[(p && q) \[Implies] r, p \[Implies] q \[Implies] r]],
-		{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DoubleNegationEquivalence, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]]}, Equivalent[p, !(!p)]],
-		{"Introduce"[p], "Apply"["equivalentIntroduction"], "Intuitionistic", "Classical"}
-	]],
-	TypeTheoryTheorem[ConjunctionIdempotence, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]]}, Equivalent[p, p && p]],
-		{"Introduce"[p], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[DisjunctionIdempotence, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]]}, Equivalent[p, p || p]],
-		{"Introduce"[p], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
-	]]
-}]
+With[{prop = TypeUniverse[0]},
+	SetTypeTheoryEnvironment[{
+		TypeTheoryTheorem[ConjunctionCommutativity, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p && q, q && p]],
+			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DisjunctionCommutativity, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p || q, q || p]],
+			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[ConjunctionAssociativity, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, Equivalent[(p && q) && r, p && (q && r)]],
+			{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DisjunctionAssociativity, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, Equivalent[(p || q) || r, p || (q || r)]],
+			{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[ConjunctionDistributivity, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, Equivalent[p && (q || r), (p && q) || (p && r)]],
+			{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DisjunctionDistributivity, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, Equivalent[p || (q && r), (p || q) && (p || r)]],
+			{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DeMorganDisjunction, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[!(p || q), !p && !q]],
+			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DeMorganConjunction, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[!(p && q), !p || !q]],
+			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Classical", "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[TranspositionLaw, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p \[Implies] q, !q \[Implies] !p]],
+			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Intuitionistic", "Classical"}
+		]],
+		TypeTheoryTheorem[MaterialImplication, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, Equivalent[p \[Implies] q, !p || q]],
+			{"Introduce"[p, q], "Apply"["equivalentIntroduction"], "Classical", "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[ExportationLaw, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop], Typed[r, prop]}, Equivalent[(p && q) \[Implies] r, p \[Implies] q \[Implies] r]],
+			{"Introduce"[p, q, r], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DoubleNegationEquivalence, TypeTheoryProof[
+			ForAll[{Typed[p, prop]}, Equivalent[p, !(!p)]],
+			{"Introduce"[p], "Apply"["equivalentIntroduction"], "Intuitionistic", "Classical"}
+		]],
+		TypeTheoryTheorem[ConjunctionIdempotence, TypeTheoryProof[
+			ForAll[{Typed[p, prop]}, Equivalent[p, p && p]],
+			{"Introduce"[p], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[DisjunctionIdempotence, TypeTheoryProof[
+			ForAll[{Typed[p, prop]}, Equivalent[p, p || p]],
+			{"Introduce"[p], "Apply"["equivalentIntroduction"], "Intuitionistic", "Intuitionistic"}
+		]]
+	}]
+]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 317 constants -->
@@ -283,42 +293,44 @@ Map[$TypeTheoryEnvironment, {
 Over [Naturals](), universal generalization is `"Introduce"`, universal instantiation is function application (`universalProof[m]`), existential generalization is `"Witness"` with the instance's term as the witness, and existential instantiation eliminates an [Exists]() hypothesis with `"Cases"`. For negation duality, $\exists x\, \neg P(x) \Rightarrow \neg \forall x\, P(x)$ is intuitionistic, whereas the converse $\neg \forall x\, P(x) \Rightarrow \exists x\, \neg P(x)$ applies `DoubleNegationElimination` twice:
 
 ```wl
-SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem[UniversalInstantiation, TypeTheoryProof[
-		ForAll[{Typed[property, Naturals -> TypeUniverse[0]], Typed[m, Naturals]}, ForAll[{Typed[n, Naturals]}, property[n]] \[Implies] property[m]],
-		{"Introduce"[property, m, universalProof], "Exact"[universalProof[m]]}
-	]],
-	TypeTheoryTheorem[ExistentialGeneralization, TypeTheoryProof[
-		ForAll[{Typed[property, Naturals -> TypeUniverse[0]], Typed[m, Naturals]}, property[m] \[Implies] Exists[{Typed[n, Naturals]}, property[n]]],
-		{"Introduce"[property, m, instanceProof], "Witness"[m], "Exact"[instanceProof]}
-	]],
-	TypeTheoryTheorem[ExistentialInstantiation, TypeTheoryProof[
-		ForAll[{Typed[property, Naturals -> TypeUniverse[0]], Typed[target, TypeUniverse[0]]},
-			Exists[{Typed[n, Naturals]}, property[n]] \[Implies] ForAll[{Typed[n, Naturals]}, property[n] \[Implies] target] \[Implies] target],
-		{"Introduce"[property, target, existentialProof, step], "Cases"[existentialProof], "Introduce"[n, witnessProof], "Exact"[step[n, witnessProof]]}
-	]],
-	TypeTheoryTheorem[ExistentialNegationToNotUniversal, TypeTheoryProof[
-		ForAll[{Typed[property, Naturals -> TypeUniverse[0]]},
-			Exists[{Typed[n, Naturals]}, !property[n]] \[Implies] !ForAll[{Typed[n, Naturals]}, property[n]]],
-		{"Introduce"[property, existentialNegation, universalProof], "Cases"[existentialNegation], "Introduce"[n, negatedInstance], "Exact"[negatedInstance[universalProof[n]]]}
-	]],
-	TypeTheoryTheorem[NotUniversalToExistentialNegation, TypeTheoryProof[
-		ForAll[{Typed[property, Naturals -> TypeUniverse[0]]},
-			!ForAll[{Typed[n, Naturals]}, property[n]] \[Implies] Exists[{Typed[n, Naturals]}, !property[n]]],
-		{
-			"Introduce"[property, negatedUniversal],
-			"Apply"[DoubleNegationElimination],
-			"Introduce"[noCounterexample],
-			"Apply"[negatedUniversal],
-			"Introduce"[n],
-			"Apply"[DoubleNegationElimination],
-			"Introduce"[negatedInstance],
-			"Apply"[noCounterexample],
-			"Witness"[n],
-			"Exact"[negatedInstance]
-		}
-	]]
-}]
+With[{prop = TypeUniverse[0]},
+	SetTypeTheoryEnvironment[{
+		TypeTheoryTheorem[UniversalInstantiation, TypeTheoryProof[
+			ForAll[{Typed[property, Naturals -> prop], Typed[m, Naturals]}, ForAll[{Typed[n, Naturals]}, property[n]] \[Implies] property[m]],
+			{"Introduce"[property, m, universalProof], "Exact"[universalProof[m]]}
+		]],
+		TypeTheoryTheorem[ExistentialGeneralization, TypeTheoryProof[
+			ForAll[{Typed[property, Naturals -> prop], Typed[m, Naturals]}, property[m] \[Implies] Exists[{Typed[n, Naturals]}, property[n]]],
+			{"Introduce"[property, m, instanceProof], "Witness"[m], "Exact"[instanceProof]}
+		]],
+		TypeTheoryTheorem[ExistentialInstantiation, TypeTheoryProof[
+			ForAll[{Typed[property, Naturals -> prop], Typed[target, prop]},
+				Exists[{Typed[n, Naturals]}, property[n]] \[Implies] ForAll[{Typed[n, Naturals]}, property[n] \[Implies] target] \[Implies] target],
+			{"Introduce"[property, target, existentialProof, step], "Cases"[existentialProof], "Introduce"[n, witnessProof], "Exact"[step[n, witnessProof]]}
+		]],
+		TypeTheoryTheorem[ExistentialNegationToNotUniversal, TypeTheoryProof[
+			ForAll[{Typed[property, Naturals -> prop]},
+				Exists[{Typed[n, Naturals]}, !property[n]] \[Implies] !ForAll[{Typed[n, Naturals]}, property[n]]],
+			{"Introduce"[property, existentialNegation, universalProof], "Cases"[existentialNegation], "Introduce"[n, negatedInstance], "Exact"[negatedInstance[universalProof[n]]]}
+		]],
+		TypeTheoryTheorem[NotUniversalToExistentialNegation, TypeTheoryProof[
+			ForAll[{Typed[property, Naturals -> prop]},
+				!ForAll[{Typed[n, Naturals]}, property[n]] \[Implies] Exists[{Typed[n, Naturals]}, !property[n]]],
+			{
+				"Introduce"[property, negatedUniversal],
+				"Apply"[DoubleNegationElimination],
+				"Introduce"[noCounterexample],
+				"Apply"[negatedUniversal],
+				"Introduce"[n],
+				"Apply"[DoubleNegationElimination],
+				"Introduce"[negatedInstance],
+				"Apply"[noCounterexample],
+				"Witness"[n],
+				"Exact"[negatedInstance]
+			}
+		]]
+	}]
+]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 322 constants -->
@@ -347,13 +359,15 @@ TypeTheoryProof[Exists[{Typed[n, Naturals]}, n + n == 6], {"Witness"[3]}]
 In defeasible reasoning, Bart Verheij (2000) formulated *modus non excipiens*: a defeasible rule "as a rule, if $P$ then $Q$", the premise $P$, and the third premise that no exception applies together justify $Q$. Modeling the exception by a proposition $E$ writes the defeasible rule as $(P \land \neg E) \to Q$, from which $P$ and $\neg E$ detach $Q$ intuitionistically:
 
 ```wl
-SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem[ModusNonExcipiens, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[e, TypeUniverse[0]], Typed[q, TypeUniverse[0]]},
-			((p && !e) \[Implies] q) \[Implies] p \[Implies] !e \[Implies] q],
-		{"Introduce"[p, e, q], "Intuitionistic"}
-	]]
-}]
+With[{prop = TypeUniverse[0]},
+	SetTypeTheoryEnvironment[{
+		TypeTheoryTheorem[ModusNonExcipiens, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[e, prop], Typed[q, prop]},
+				((p && !e) \[Implies] q) \[Implies] p \[Implies] !e \[Implies] q],
+			{"Introduce"[p, e, q], "Intuitionistic"}
+		]]
+	}]
+]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 323 constants -->
@@ -379,16 +393,18 @@ When an exception $E$ actually holds, the defeasible rule $(P \land \neg E) \to 
 Weakening (ignoring an unused hypothesis) and contraction (using a hypothesis twice) are built into how contexts work in the kernel:
 
 ```wl
-SetTypeTheoryEnvironment[{
-	TypeTheoryTheorem[WeakeningRule, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, p \[Implies] q \[Implies] p],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]],
-	TypeTheoryTheorem[ContractionRule, TypeTheoryProof[
-		ForAll[{Typed[p, TypeUniverse[0]], Typed[q, TypeUniverse[0]]}, (p \[Implies] p \[Implies] q) \[Implies] p \[Implies] q],
-		{"Introduce"[p, q], "Intuitionistic"}
-	]]
-}]
+With[{prop = TypeUniverse[0]},
+	SetTypeTheoryEnvironment[{
+		TypeTheoryTheorem[WeakeningRule, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, p \[Implies] q \[Implies] p],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]],
+		TypeTheoryTheorem[ContractionRule, TypeTheoryProof[
+			ForAll[{Typed[p, prop], Typed[q, prop]}, (p \[Implies] p \[Implies] q) \[Implies] p \[Implies] q],
+			{"Introduce"[p, q], "Intuitionistic"}
+		]]
+	}]
+]
 ```
 
 <!-- => TypeTheoryEnvironment summary box: 325 constants -->
@@ -435,7 +451,7 @@ Select[{
 
 The table classifies all forty-seven rules accordingly:
 
-| Family | Intuitionistic (`<||>`) | Classical (`"choice"`, `"quotientSoundness"`, `"propositionalExtensionality"`) |
+| Family | Intuitionistic (no axioms) | Classical (`"choice"`, `"quotientSoundness"`, `"propositionalExtensionality"`) |
 | --- | --- | --- |
 | Conditionals and negation | `ModusTollens`, `HypotheticalSyllogism`, `NegationIntroduction`, `ExContradictioneQuodlibet`, `DoubleNegationIntroduction` | `DoubleNegationElimination`, `ClassicalReductio`, `PeirceLaw` |
 | Conjunction and disjunction | `Adjunction`, `SimplificationLeft`, `SimplificationRight`, `AdditionLeft`, `AdditionRight`, `DisjunctionElimination`, `DisjunctiveSyllogism`, `ModusPonendoTollens`, `StrongModusPonendoTollens`, `ConstructiveDilemma`, `DestructiveDilemma`, `ResolutionRule`, `AbsorptionRule`, `DisjunctiveSimplification` | (none) |
@@ -444,15 +460,18 @@ The table classifies all forty-seven rules accordingly:
 | Quantifiers | `UniversalInstantiation`, `ExistentialGeneralization`, `ExistentialInstantiation`, `ExistentialNegationToNotUniversal` | `NotUniversalToExistentialNegation` |
 | Defeasible and structural | `ModusNonExcipiens`, `WeakeningRule`, `ContractionRule` | (none) |
 
-The `"Intuitionistic"` tactic refuses double negation elimination because no intuitionistic proof term exists:
+The `"Intuitionistic"` tactic cannot prove double negation elimination. In the next two proof attempts, [Replace]() extracts the failure tag so we can compare the reasons.
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[p, TypeUniverse[0]]}, !(!p) \[Implies] p], {"Introduce"[p], "Intuitionistic"}]
+Replace[
+	TypeTheoryProof[ForAll[{Typed[p, TypeUniverse[0]]}, !(!p) \[Implies] p], {"Introduce"[p], "Intuitionistic"}],
+	Failure[tag_, _] :> tag
+]
 ```
 
-<!-- => Failure["NotIntuitionistic", ...] -->
+<!-- => "NotIntuitionistic" -->
 
-Classicality comes from the prelude's axioms, not from a hidden rule of the kernel. Switching to `TypeTheoryEnvironment["Constructive"]`, which omits `"choice"`, `"quotientSoundness"` and `"propositionalExtensionality"`, causes `"Classical"` itself to fail on double negation elimination:
+Switch to `TypeTheoryEnvironment["Constructive"]`, which omits `"choice"`, `"quotientSoundness"` and `"propositionalExtensionality"`. Without those axioms the prelude cannot derive `"excludedMiddle"`, so the `"Classical"` tactic itself is unavailable.
 
 ```wl
 SetTypeTheoryEnvironment["Constructive"]
@@ -461,10 +480,13 @@ SetTypeTheoryEnvironment["Constructive"]
 <!-- => TypeTheoryEnvironment summary box: 159 constants -->
 
 ```wl
-TypeTheoryProof[ForAll[{Typed[p, TypeUniverse[0]]}, !(!p) \[Implies] p], {"Introduce"[p], "Classical"}]
+Replace[
+	TypeTheoryProof[ForAll[{Typed[p, TypeUniverse[0]]}, !(!p) \[Implies] p], {"Introduce"[p], "Classical"}],
+	Failure[tag_, _] :> tag
+]
 ```
 
-<!-- => Failure["ClassicalUnavailable", ...] -->
+<!-- => "ClassicalUnavailable" -->
 
 Restore the classical prelude:
 

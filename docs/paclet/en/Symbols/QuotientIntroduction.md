@@ -7,7 +7,7 @@ URI: WolframInstitute/TypeTheory/ref/QuotientIntroduction
 Keywords: [quotient, equivalence class, class of an element, representative, prelude, integers, quotientSoundness]
 SeeAlso: [QuotientType, QuotientLift, QuotientInduction, TypeTheoryQuotients, DefinitionallyEqualQ]
 RelatedGuides: [TypeTheory]
-RelatedTutorials: [ThePrelude, Foundations, TheIntegers]
+RelatedTutorials: [IntroductionToQuotients, ThePrelude, Foundations, TheIntegers]
 ---
 
 ## Usage
