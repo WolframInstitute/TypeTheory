@@ -405,23 +405,63 @@ sectionRangeOf[source_Symbol, section_String, blockIndex_Integer] := With[{entri
 	]
 ]
 
-readVerifiedBlock[source_Symbol, section_String, blockIndex_Integer, blankKeys_] := Module[
-	{cacheKey = {section, blockIndex}, cache = source["BlockCache"], range, digest, bytes, value},
-	If[ KeyExistsQ[cache, cacheKey],
-		Return[cache[cacheKey], Module]
-	];
+(* A block of a section: from the source's BlockCache, or read, its bytes checked against the manifest's digest,
+   deserialized and validated by the one policy of its section, and only then cached. The cache is the only way to a
+   block and holds validated blocks alone, so a fetch from it needs neither check again; a block that fails leaves no
+   entry and is refused again on every later read, and an evicted block is read and validated again. *)
+readVerifiedBlock[source_Symbol, section_String, blockIndex_Integer] :=
+	Lookup[source["BlockCache"], Key[{section, blockIndex}], loadedBlock[source, section, blockIndex]]
+
+loadedBlock[source_Symbol, section_String, blockIndex_Integer] := Module[
+	{blankKeys = blockBlankKeys[section], range, digest, bytes, value, cache},
 	range = sectionRangeOf[source, section, blockIndex];
 	digest = manifestDigestOf[source, section, If[blockIndex == 0, 1, blockIndex]];
 	$lazyBlockReadCount++;
 	If[section === "ProofNodeBlocks", $lazyProofBlockReadCount++];
 	bytes = readSourceRange[source, First[range], Last[range]];
 	value = deserializeHeldChecked[bytes, digest, blankKeys, source["Path"]];
+	If[ ! TrueQ[validBlockQ[section, source, value]],
+		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
+	];
+	cache = source["BlockCache"];
 	If[ Length[cache] >= $lazyBlockCacheLimit,
 		cache = Drop[cache, Quotient[$lazyBlockCacheLimit, 4]]
 	];
-	source["BlockCache"] = Append[cache, cacheKey -> value];
+	source["BlockCache"] = Append[cache, {section, blockIndex} -> value];
 	value
 ]
+
+(* the deserialization policy of each section's blocks: which values deserializeHeldChecked blanks before it tests the
+   rest for inert data *)
+blockBlankKeys["NameIndexCoarse" | "RecordDirBlocks" | "NodeBlocks" | "ProofNodeBlocks" | "CubicalBlocks" | "RecordHashBlocks"] := "PackedInteger"
+blockBlankKeys["NameIndexBuckets"] := {"Hashes", "RecordIDs"}
+blockBlankKeys["RecordMetaBlocks" | "LeafBlocks" | "LabelBlocks"] := {}
+blockBlankKeys["DepBlocks"] := {"StmtOffsets", "StmtTargets", "ProofOffsets", "ProofTargets"}
+blockBlankKeys[section_] := kernelFailure["SavedEnvironmentInvalid", "`1` is no section of a saved environment.", {section}]
+
+(* the validation of each section's blocks, the tests each reader made of its block on every fetch before *)
+validBlockQ["NameIndexCoarse", _, coarse_] := Developer`PackedArrayQ[coarse, Integer, 1] || VectorQ[coarse, IntegerQ]
+validBlockQ["NameIndexBuckets", _, bucket_] :=
+	AssociationQ[bucket] && SubsetQ[Keys[bucket], {"Hashes", "RecordIDs", "Names"}] &&
+	VectorQ[bucket["Hashes"], IntegerQ] && VectorQ[bucket["RecordIDs"], IntegerQ] &&
+	ListQ[bucket["Names"]] && Length[bucket["Hashes"]] === Length[bucket["RecordIDs"]] &&
+	Length[bucket["Hashes"]] === Length[bucket["Names"]] &&
+	AllTrue[bucket["Names"], nameQ]
+validBlockQ["RecordDirBlocks" | "RecordHashBlocks", _, mat_] := MatrixQ[mat, IntegerQ] && Last[Dimensions[mat]] === 4
+validBlockQ["RecordMetaBlocks", source_, block_] :=
+	AssociationQ[block] && SubsetQ[Keys[block], {"Names", "Meta"}] &&
+	ListQ[block["Names"]] && ListQ[block["Meta"]] && Length[block["Names"]] === Length[block["Meta"]] &&
+	AllTrue[block["Names"], nameQ] &&
+	AllTrue[block["Meta"], Function[m, tteRecordMetaQ[m, source["StmtNodeCount"]]]]
+validBlockQ["LeafBlocks", _, block_] := ListQ[block] && AllTrue[block, leafTermQ]
+validBlockQ["LabelBlocks", _, block_] := ListQ[block] && AllTrue[block, Function[label, nameQ[label] || binderQ[label]]]
+validBlockQ["NodeBlocks" | "ProofNodeBlocks", _, mat_] := MatrixQ[mat, IntegerQ] && Last[Dimensions[mat]] === 5
+validBlockQ["CubicalBlocks", _, mat_] := MatrixQ[mat, IntegerQ] && Last[Dimensions[mat]] === 2
+validBlockQ["DepBlocks", _, block_] :=
+	AssociationQ[block] && SubsetQ[Keys[block], {"StmtOffsets", "StmtTargets", "ProofOffsets", "ProofTargets"}] &&
+	VectorQ[block["StmtOffsets"], IntegerQ] && VectorQ[block["StmtTargets"], IntegerQ] &&
+	VectorQ[block["ProofOffsets"], IntegerQ] && VectorQ[block["ProofTargets"], IntegerQ]
+validBlockQ[_, _, _] := False
 
 
 (* ::Subsection:: *)
@@ -561,12 +601,7 @@ loadTTEEnvironment[file_String, check_] := Module[
 		lazyHandle["FullCache"] = <||>;
 		lazyHandle["NameCoarse"] = If[ header["ConstantCount"] == 0,
 			{},
-			With[{coarse = readVerifiedBlock[lazyHandle, "NameIndexCoarse", 0, "PackedInteger"]},
-				If[ ! Developer`PackedArrayQ[coarse, Integer, 1] && ! VectorQ[coarse, IntegerQ],
-					kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {file}]
-				];
-				coarse
-			]
+			readVerifiedBlock[lazyHandle, "NameIndexCoarse", 0]
 		];
 		source = lazyHandle
 	];
@@ -603,16 +638,7 @@ binarySearchFirstGE[array_, target_Integer] := Module[{lo = 1, hi = Length[array
 	ans
 ]
 
-readNameBucket[source_Symbol, bucketIndex_Integer] := With[{bucket = readVerifiedBlock[source, "NameIndexBuckets", bucketIndex, {"Hashes", "RecordIDs"}]},
-	If[ ! AssociationQ[bucket] || ! SubsetQ[Keys[bucket], {"Hashes", "RecordIDs", "Names"}] ||
-		! VectorQ[bucket["Hashes"], IntegerQ] || ! VectorQ[bucket["RecordIDs"], IntegerQ] ||
-		! ListQ[bucket["Names"]] || Length[bucket["Hashes"]] =!= Length[bucket["RecordIDs"]] ||
-		Length[bucket["Hashes"]] =!= Length[bucket["Names"]] ||
-		! AllTrue[bucket["Names"], nameQ],
-		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
-	];
-	bucket
-]
+readNameBucket[source_Symbol, bucketIndex_Integer] := readVerifiedBlock[source, "NameIndexBuckets", bucketIndex]
 
 lazyConstantIndex[source_Symbol, name_HoldComplete] := Module[
 	{count = source["ConstantCount"], coarse = source["NameCoarse"], hash, startBucket, bucketIndex, bucket, hashes, pos, found = 0},
@@ -643,12 +669,7 @@ lazyConstantIndex[source_Symbol, name_HoldComplete] := Module[
 lazyConstantDeclaredQ[source_Symbol, name_HoldComplete] :=
 	lazyConstantIndex[source, name] > 0 || constantDeclaredQ[source["Base"], name]
 
-readRecordDirBlock[source_Symbol, blockIndex_Integer] := With[{mat = readVerifiedBlock[source, "RecordDirBlocks", blockIndex, "PackedInteger"]},
-	If[ ! MatrixQ[mat, IntegerQ] || Last[Dimensions[mat]] =!= 4,
-		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
-	];
-	mat
-]
+readRecordDirBlock[source_Symbol, blockIndex_Integer] := readVerifiedBlock[source, "RecordDirBlocks", blockIndex]
 
 recordDirEntry[source_Symbol, localId_Integer] := With[
 	{blockSize = source["Meta"]["BlockSizes"]["RecordDir"]},
@@ -660,15 +681,7 @@ recordDirEntry[source_Symbol, localId_Integer] := With[
 	]
 ]
 
-readRecordMetaBlock[source_Symbol, blockIndex_Integer] := With[{block = readVerifiedBlock[source, "RecordMetaBlocks", blockIndex, {}]},
-	If[ ! AssociationQ[block] || ! SubsetQ[Keys[block], {"Names", "Meta"}] ||
-		! ListQ[block["Names"]] || ! ListQ[block["Meta"]] || Length[block["Names"]] =!= Length[block["Meta"]] ||
-		! AllTrue[block["Names"], nameQ] ||
-		! AllTrue[block["Meta"], Function[m, tteRecordMetaQ[m, source["StmtNodeCount"]]]],
-		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
-	];
-	block
-]
+readRecordMetaBlock[source_Symbol, blockIndex_Integer] := readVerifiedBlock[source, "RecordMetaBlocks", blockIndex]
 
 recordMetaEntry[source_Symbol, localId_Integer] := With[
 	{blockSize = source["Header"]["RecordMetaBlockSize"]},
@@ -680,33 +693,13 @@ recordMetaEntry[source_Symbol, localId_Integer] := With[
 	]
 ]
 
-readLeafBlock[source_Symbol, blockIndex_Integer] := With[{block = readVerifiedBlock[source, "LeafBlocks", blockIndex, {}]},
-	If[ ! ListQ[block] || ! AllTrue[block, leafTermQ],
-		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
-	];
-	block
-]
+readLeafBlock[source_Symbol, blockIndex_Integer] := readVerifiedBlock[source, "LeafBlocks", blockIndex]
 
-readLabelBlock[source_Symbol, blockIndex_Integer] := With[{block = readVerifiedBlock[source, "LabelBlocks", blockIndex, {}]},
-	If[ ! ListQ[block] || ! AllTrue[block, Function[label, nameQ[label] || binderQ[label]]],
-		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
-	];
-	block
-]
+readLabelBlock[source_Symbol, blockIndex_Integer] := readVerifiedBlock[source, "LabelBlocks", blockIndex]
 
-readNodeBlock[source_Symbol, section_String, blockIndex_Integer] := With[{mat = readVerifiedBlock[source, section, blockIndex, "PackedInteger"]},
-	If[ ! MatrixQ[mat, IntegerQ] || Last[Dimensions[mat]] =!= 5,
-		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
-	];
-	mat
-]
+readNodeBlock[source_Symbol, section_String, blockIndex_Integer] := readVerifiedBlock[source, section, blockIndex]
 
-readCubicalBlock[source_Symbol, blockIndex_Integer] := With[{mat = readVerifiedBlock[source, "CubicalBlocks", blockIndex, "PackedInteger"]},
-	If[ ! MatrixQ[mat, IntegerQ] || Last[Dimensions[mat]] =!= 2,
-		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
-	];
-	mat
-]
+readCubicalBlock[source_Symbol, blockIndex_Integer] := readVerifiedBlock[source, "CubicalBlocks", blockIndex]
 
 fetchLeaf[source_Symbol, leafId_Integer] := Module[{blockSize = source["Header"]["LeafBlockSize"], block, pos},
 	If[ leafId < 1 || leafId > source["LeafCount"],
@@ -961,12 +954,7 @@ lazyRecordHashes[source_Symbol] := Module[
 	If[ BitAnd[source["Header"]["Flags"], $tteFlagRecordHashes] =!= 0,
 		blockCount = Length[Lookup[source["SectionDirectory"], "RecordHashBlocks", {}]];
 		rows = Join @@ Table[
-			With[{mat = readVerifiedBlock[source, "RecordHashBlocks", b, "PackedInteger"]},
-				If[ ! MatrixQ[mat, IntegerQ] || Last[Dimensions[mat]] =!= 4,
-					kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
-				];
-				mat
-			],
+			readVerifiedBlock[source, "RecordHashBlocks", b],
 			{b, blockCount}
 		];
 		If[ Length[rows] =!= count,
@@ -993,14 +981,7 @@ lazyMaterializeRecords[store_Symbol] := Module[{source = store["LazySource"], na
 
 lazyHasDepsQ[source_Symbol] := BitAnd[source["Header"]["Flags"], $tteFlagDeps] =!= 0
 
-readDepBlock[source_Symbol, blockIndex_Integer] := With[{block = readVerifiedBlock[source, "DepBlocks", blockIndex, {"StmtOffsets", "StmtTargets", "ProofOffsets", "ProofTargets"}]},
-	If[ ! AssociationQ[block] || ! SubsetQ[Keys[block], {"StmtOffsets", "StmtTargets", "ProofOffsets", "ProofTargets"}] ||
-		! VectorQ[block["StmtOffsets"], IntegerQ] || ! VectorQ[block["StmtTargets"], IntegerQ] ||
-		! VectorQ[block["ProofOffsets"], IntegerQ] || ! VectorQ[block["ProofTargets"], IntegerQ],
-		kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {source["Path"]}]
-	];
-	block
-]
+readDepBlock[source_Symbol, blockIndex_Integer] := readVerifiedBlock[source, "DepBlocks", blockIndex]
 
 lazyConstantDeps[source_Symbol, localId_Integer, includeProof_] := Module[
 	{blockSize = source["Header"]["RecordMetaBlockSize"], block, pos, sStart, sEnd, pStart, pEnd, stmtIds, proofIds},
