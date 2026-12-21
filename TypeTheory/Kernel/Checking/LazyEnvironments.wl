@@ -405,10 +405,11 @@ sectionRangeOf[source_Symbol, section_String, blockIndex_Integer] := With[{entri
 	]
 ]
 
-(* A block of a section: from the source's BlockCache, or read, its bytes checked against the manifest's digest,
-   deserialized and validated by the one policy of its section, and only then cached. The cache is the only way to a
-   block and holds validated blocks alone, so a fetch from it needs neither check again; a block that fails leaves no
-   entry and is refused again on every later read, and an evicted block is read and validated again. *)
+readVerifiedBlock::usage = "readVerifiedBlock[source, section, index] returns a validated block from the source cache or loads it on a miss."
+loadedBlock::usage = "loadedBlock[source, section, index] checks the digest and section contents before adding a block to the source cache."
+blockBlankKeys::usage = "blockBlankKeys[section] identifies the packed data to omit from the inert expression check for a section."
+validBlockQ::usage = "validBlockQ[section, source, value] tests the contents of a deserialized block against the requirements of its section."
+
 readVerifiedBlock[source_Symbol, section_String, blockIndex_Integer] :=
 	Lookup[source["BlockCache"], Key[{section, blockIndex}], loadedBlock[source, section, blockIndex]]
 
@@ -441,26 +442,38 @@ blockBlankKeys[section_] := kernelFailure["SavedEnvironmentInvalid", "`1` is no 
 
 (* the validation of each section's blocks, the tests each reader made of its block on every fetch before *)
 validBlockQ["NameIndexCoarse", _, coarse_] := Developer`PackedArrayQ[coarse, Integer, 1] || VectorQ[coarse, IntegerQ]
-validBlockQ["NameIndexBuckets", _, bucket_] :=
-	AssociationQ[bucket] && SubsetQ[Keys[bucket], {"Hashes", "RecordIDs", "Names"}] &&
-	VectorQ[bucket["Hashes"], IntegerQ] && VectorQ[bucket["RecordIDs"], IntegerQ] &&
-	ListQ[bucket["Names"]] && Length[bucket["Hashes"]] === Length[bucket["RecordIDs"]] &&
-	Length[bucket["Hashes"]] === Length[bucket["Names"]] &&
+validBlockQ["NameIndexBuckets", _, bucket_] := And[
+	AssociationQ[bucket],
+	SubsetQ[Keys[bucket], {"Hashes", "RecordIDs", "Names"}],
+	VectorQ[bucket["Hashes"], IntegerQ],
+	VectorQ[bucket["RecordIDs"], IntegerQ],
+	ListQ[bucket["Names"]],
+	Length[bucket["Hashes"]] === Length[bucket["RecordIDs"]],
+	Length[bucket["Hashes"]] === Length[bucket["Names"]],
 	AllTrue[bucket["Names"], nameQ]
+]
 validBlockQ["RecordDirBlocks" | "RecordHashBlocks", _, mat_] := MatrixQ[mat, IntegerQ] && Last[Dimensions[mat]] === 4
-validBlockQ["RecordMetaBlocks", source_, block_] :=
-	AssociationQ[block] && SubsetQ[Keys[block], {"Names", "Meta"}] &&
-	ListQ[block["Names"]] && ListQ[block["Meta"]] && Length[block["Names"]] === Length[block["Meta"]] &&
-	AllTrue[block["Names"], nameQ] &&
+validBlockQ["RecordMetaBlocks", source_, block_] := And[
+	AssociationQ[block],
+	SubsetQ[Keys[block], {"Names", "Meta"}],
+	ListQ[block["Names"]],
+	ListQ[block["Meta"]],
+	Length[block["Names"]] === Length[block["Meta"]],
+	AllTrue[block["Names"], nameQ],
 	AllTrue[block["Meta"], Function[m, tteRecordMetaQ[m, source["StmtNodeCount"]]]]
+]
 validBlockQ["LeafBlocks", _, block_] := ListQ[block] && AllTrue[block, leafTermQ]
 validBlockQ["LabelBlocks", _, block_] := ListQ[block] && AllTrue[block, Function[label, nameQ[label] || binderQ[label]]]
 validBlockQ["NodeBlocks" | "ProofNodeBlocks", _, mat_] := MatrixQ[mat, IntegerQ] && Last[Dimensions[mat]] === 5
 validBlockQ["CubicalBlocks", _, mat_] := MatrixQ[mat, IntegerQ] && Last[Dimensions[mat]] === 2
-validBlockQ["DepBlocks", _, block_] :=
-	AssociationQ[block] && SubsetQ[Keys[block], {"StmtOffsets", "StmtTargets", "ProofOffsets", "ProofTargets"}] &&
-	VectorQ[block["StmtOffsets"], IntegerQ] && VectorQ[block["StmtTargets"], IntegerQ] &&
-	VectorQ[block["ProofOffsets"], IntegerQ] && VectorQ[block["ProofTargets"], IntegerQ]
+validBlockQ["DepBlocks", _, block_] := And[
+	AssociationQ[block],
+	SubsetQ[Keys[block], {"StmtOffsets", "StmtTargets", "ProofOffsets", "ProofTargets"}],
+	VectorQ[block["StmtOffsets"], IntegerQ],
+	VectorQ[block["StmtTargets"], IntegerQ],
+	VectorQ[block["ProofOffsets"], IntegerQ],
+	VectorQ[block["ProofTargets"], IntegerQ]
+]
 validBlockQ[_, _, _] := False
 
 
@@ -786,7 +799,7 @@ decodeLazyPart[source_Symbol, rootPart_Integer, allowProof_] := Block[
 	   edge here, including children already built on a shallower path. *)
 	decPartVal = Function[p, If[p < 0, fetchLeaf[source, -p],
 		With[{child = decBuilt[p]},
-			If[! TrueQ[decDepth + First[child] <= $kernelRecursionLimit],
+			If[ ! TrueQ[decDepth + First[child] <= $kernelRecursionLimit],
 				kernelFailure["SavedEnvironmentInvalid", "`1` exceeds maximum term depth `2`.", {decPath, $kernelRecursionLimit}]
 			];
 			decHeight = Max[decHeight, 1 + First[child]];

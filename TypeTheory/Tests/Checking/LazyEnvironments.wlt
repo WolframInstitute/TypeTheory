@@ -397,8 +397,8 @@ VerificationTest[
 	Module[{bad = tteFile["malformed_leaf_blocks"], loaded, source, attempt},
 		rewriteTTEFile[tteFile["streamed"], bad, Function[st,
 			Join[st, Association[MapIndexed[
-				Function[{entry, index}, {"Override", "LeafBlocks", First[index]} ->
-					BinarySerialize[ReplacePart[BinaryDeserialize[Apply[st["ReadRaw"], entry]], 1 -> {"no leaf"}], PerformanceGoal -> "Size"]
+				Function[{entry, index},
+					{"Override", "LeafBlocks", First[index]} -> BinarySerialize[ReplacePart[BinaryDeserialize[Apply[st["ReadRaw"], entry]], 1 -> {"no leaf"}], PerformanceGoal -> "Size"]
 				],
 				st["SectionDirectory"]["LeafBlocks"]
 			]]]
@@ -524,7 +524,7 @@ VerificationTest[
 			cachedQ, labels, binderId, nameId, warmedBinder, warmedName
 		},
 		cachedQ = Function[labelId, KeyExistsQ[source["BlockCache"], {"LabelBlocks", Quotient[labelId - 1, source["Header"]["LabelBlockSize"]] + 1}]];
-		labels = Map[Function[labelId, fetch[source, labelId, Function[label, True]]], Range[source["LabelCount"]]];
+		labels = Map[Function[labelId, fetch[source, labelId, Function[True]]], Range[source["LabelCount"]]];
 		binderId = First[FirstPosition[labels, label_ /; sym["binderQ"][Unevaluated[label]], {0}, {1}, Heads -> False]];
 		nameId = First[FirstPosition[labels, label_ /; sym["nameQ"][Unevaluated[label]], {0}, {1}, Heads -> False]];
 		warmedBinder = sym["binderQ"][fetch[source, binderId, sym["binderQ"]]] && cachedQ[binderId];
@@ -572,8 +572,9 @@ nodeSource::usage = "nodeSource[name, rows] opens a new lazy source with rows at
 nodeSource[name_String, rows_List] := Module[{file = tteFile[name]},
 	rewriteTTEFile[tteFile["streamed"], file, Function[state,
 		With[{block = BinaryDeserialize[Apply[state["ReadRaw"], First[state["SectionDirectory"]["NodeBlocks"]]]]},
-			Append[state, {"Override", "NodeBlocks", 1} ->
-				BinarySerialize[Developer`ToPackedArray[Join[rows, Drop[block, Length[rows]]]], PerformanceGoal -> "Size"]]
+			Append[state,
+				{"Override", "NodeBlocks", 1} -> BinarySerialize[Developer`ToPackedArray[Join[rows, Drop[block, Length[rows]]]], PerformanceGoal -> "Size"]
+			]
 		]
 	]];
 	First[TypeTheoryEnvironment[File[file]]]["LazySource"]
