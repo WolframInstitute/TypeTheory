@@ -35,6 +35,8 @@ the conclusion joins the two. The kernel checks the proof again, so a mistake ma
 
 
 PackageScoped[equationalProof]
+PackageScoped[proofFromEquations]
+PackageScoped[findProofFromLaws]
 PackageScoped[$equationalReport]
 PackageScoped[$wolframEquationalProver]
 PackageScoped[recordEquationalReport]
@@ -43,6 +45,9 @@ PackageScoped[recordEquationalReport]
 (* ::Section:: *)
 (*Usage Messages*)
 
+
+proofFromEquations::usage = "proofFromEquations[object] checks an equational ProofObject from its inference graph and gives the proof with its tactics."
+findProofFromLaws::usage = "findProofFromLaws[heldGoal, heldLaws, options] finds an equational certificate and reports its checked proof."
 
 equationalProof::usage = "equationalProof[environment, context, {type, left, right}, {{id, binderCount}, ...}] gives a core proof of left == right in type from the hypotheses id of \
 the context, each an equation of type for all values of its binderCount variables, by replaying a proof that Wolfram's FindEquationalProof finds; or a string that says why there is none. \
@@ -76,18 +81,25 @@ $wolframEquationalProver = <|"Name" -> "FindEquationalProof", "Function" -> Find
 
 equationalProof[environment_, context_, equation_List, hypotheses_List] := equationalProof[environment, context, equation, hypotheses, $wolframEquationalProver]
 
-equationalProof[environment_, context_, {type_, left_, right_}, hypotheses_List, prover_Association] := Block[
+withEquationContext::usage = "withEquationContext[settings, body] evaluates body with a fresh translation table and local replay settings."
+SetAttributes[withEquationContext, HoldRest]
+withEquationContext[{environment_, context_, type_, level_, prover_}, body_] := Block[
 	{
 		$replayEnvironment = environment,
 		$replayContext = context,
 		$replayType = type,
-		$replayLevel = sortLevel[environment, context, type],
+		$replayLevel = level,
 		$symbolOfHead = <||>,
 		$headOfSymbol = <||>,
 		$goalSides = {},
 		$hypothesisConstants = <||>,
 		$replayProver = prover
 	},
+	body
+]
+
+equationalProof[environment_, context_, {type_, left_, right_}, hypotheses_List, prover_Association] := withEquationContext[
+	{environment, context, type, sortLevel[environment, context, type], prover},
 	Catch[
 		$goalSides = {wolframTerm[left, <||>], wolframTerm[right, <||>]};
 		With[{axioms = DeleteCases[MapIndexed[Function[{hypothesis, index}, hypothesisAxiom[hypothesis, First[index]]], hypotheses], None]},
@@ -204,12 +216,16 @@ congruenceProof[contextBody_, left_, right_, proof_, local_Association] := With[
 (*Replay*)
 
 
-replayed[goal_, axioms_List, proof_ProofObject] := Module[{lemmas = <||>, steps = throughConclusion[Normal[proof["ProofDataset"]]], conclusion = None},
+replayed[goal_, axioms_List, proof_ProofObject] := replaySteps[goal, axioms, Normal[proof["ProofDataset"]], Function[Slot[3]]]
+
+(* Retain the intermediate proofs inline, or introduce a local lemma and use its hypothesis thereafter. *)
+replaySteps::usage = "replaySteps[goal, axioms, rows, save] reconstructs each inference up to the first conclusion, calling save on each result."
+replaySteps[goal_, axioms_List, rows_Association, save_] := Module[{lemmas = <||>, steps = throughConclusion[rows], conclusion = None},
 	KeyValueMap[
-		Function[{key, step}, lemmas[key] = Replace[
-			Catch[replayedStep[First[key], step, lemmas, axioms, goal], $replayFailure, Function[{reason, tag}, {$replayFailure, reason}]],
+		Function[{key, step}, lemmas[key] = save[key, step, Replace[
+			Catch[replayedStep[First[key], step, lemmas, axioms, goal], $replayFailure, Function[{$replayFailure, Slot[1]}]],
 			{$replayFailure, reason_} :> replayFailure[reason <> " (" <> StringRiffle[ToString /@ key, " "] <> ")"]
-		]],
+		]]],
 		steps
 	];
 	conclusion = SelectFirst[Keys[lemmas], Function[key, First[key] === "Conclusion"], None];
@@ -337,7 +353,7 @@ lemmaFromEquation[sides_List, equation_Association] := Replace[renamingMatch[sid
    standing for them, in the context extended by them *)
 lemmaOver[sides_List, body_] := With[{variables = statementVariables[sides]},
 	With[{ids = Table[freshFreeVariable[], Length[variables]]},
-		{local = Fold[Function[{context, id}, extendContext[context, id, HoldComplete[v], $replayType, "Explicit"]], $replayContext, ids]},
+		{local = Fold[Function[{context, id}, extendContext[context, id, HoldComplete["v"], $replayType, "Explicit"]], $replayContext, ids]},
 		<|"Sides" -> sides, "Variables" -> variables, "Proof" -> makeLambda[local, ids, body[AssociationThread[variables, freeVariable /@ ids], local]]|>
 	]
 ]
@@ -451,9 +467,9 @@ substitution[input_Association, inputOrientation_Integer, side_Integer, position
 
 (* {the term rewritten at the position by the rule, the substitution}; a variable only the right side of the
    rule has is a new variable of the term, z1, z2, ..., names no step's statement uses *)
-rewrittenAt[term_, position_List, rule_Rule] := With[
+rewrittenAt[term_, position_List, rule_Rule, fixed_List : {}] := With[
 	{sub = subtermAt[term, position], patterned = First[rule], names = DeleteDuplicates @ Cases[First[rule], Verbatim[Pattern][name_, _] :> name, {0, Infinity}, Heads -> True]},
-	{newNames = Complement[ruleVariables[rule], names]},
+	{newNames = Complement[ruleVariables[rule], names, fixed]},
 	If[ ! MatchQ[sub, patterned],
 		replayFailure["a rule does not apply where a step rewrites"],
 		With[{σ = Join[AssociationThread[names, Replace[sub, patterned :> names]], AssociationThread[newNames, Table[Symbol["TypeTheoryEquational`z" <> ToString[k]], {k, Length[newNames]}]]]},
@@ -500,7 +516,9 @@ goalSubstitution[kind_, sides_List, input_Association, inputOrientation_Integer,
 	proofs = If[inputOrientation === 1, input["Proofs"], Reverse[input["Proofs"]]];
 	original = If[side === 1, First[oriented], Last[oriented]];
 	rule = matchedRule[stepRule, subtermAt[original, position]];
-	{rewritten, σ} = rewrittenAt[original, position, rule];
+	(* A right side can mention a parameter of the goal by its name in the hypothesis.
+	   It is already fixed, even when it did not occur on the matched left side. *)
+	{rewritten, σ} = rewrittenAt[original, position, rule, Keys[$hypothesisConstants]];
 	result = If[side === 1, {rewritten, Last[oriented]}, {First[oriented], rewritten}];
 	stepProof = positionedProof[original, position, construct, orientation, ruleSides[rule], σ, $hypothesisConstants, $replayContext];
 	newProofs = MapAt[
@@ -508,18 +526,18 @@ goalSubstitution[kind_, sides_List, input_Association, inputOrientation_Integer,
 		proofs,
 		side
 	];
-	Which[
-		kind === "Conclusion" && First[result] === Last[result],
+	Append[Which[
+		kind === "Conclusion" && First[result] === Last[result] && result === sides,
 			conclusionProof[First[result], origins, newProofs],
 		kind === "Conclusion",
-			replayFailure["the conclusion of the proof has two sides"],
+			replayFailure["the conclusion does not state the resulting reflexive equation"],
 		result === sides,
 			<|"Sides" -> result, "Goal" -> True, "Origins" -> origins, "Proofs" -> newProofs|>,
 		Reverse[result] === sides,
 			<|"Sides" -> sides, "Goal" -> True, "Origins" -> Reverse[origins], "Proofs" -> Reverse[newProofs]|>,
 		True,
 			replayFailure["a step derives an equation other than the one it states"]
-	]
+	], "RewriteProof" -> stepProof]
 ]
 
 sideOf[pair_List, 1] := First[pair]
@@ -553,4 +571,224 @@ unifiedPair[_, _, _, _] := Throw[None, $notUnified]
 bound[variable_, value_, σ_] := If[ ! FreeQ[value, variable],
 	Throw[None, $notUnified],
 	Append[(# /. variable -> value) & /@ σ, variable -> value]
+]
+
+
+(* ::Section:: *)
+(*Equations with their laws supplied*)
+
+
+equationArguments::usage = "equationArguments[held] gives the arguments held separately."
+equationSymbol::usage = "equationSymbol[held] reads a symbol with no evaluation rules."
+equationNode::usage = "equationNode[held, variables] reads a first-order term and records the arities of its parameters."
+recordArity::usage = "recordArity[name, count] checks that every use of name has count arguments."
+readEquation::usage = "readEquation[held] gives the bound variables and sides of an equation."
+readLaws::usage = "readLaws[held] reads a law or a list of laws."
+equationFailure::usage = "equationFailure[reason, tag] reports why the equational proof could not be checked."
+equationReport::usage = "equationReport[object] gives the checked proof, the assumptions and the original certificate."
+equationBinder::usage = "equationBinder[name] holds the name of a parameter or hypothesis."
+operationType::usage = "operationType[arity] gives the type of an operation on the carrier."
+lawType::usage = "lawType[law] gives the core type of the law, abstracting its quantified variables."
+equationContext::usage = "equationContext[state] gives the local context of the first open goal."
+checkedEquations::usage = "checkedEquations[object, target, premises] builds the statement and checks the certificate in the prelude."
+saveEquationStep::usage = "saveEquationStep[key, step, lemma] records the rewrites or proves a new local lemma."
+equationSyntax::usage = "equationSyntax[term] gives a held surface argument for a tactic."
+equationExact::usage = "equationExact[state, term] supplies the proof as a surface term or as a checked core refinement."
+saveLocalEquation::usage = "saveLocalEquation[key, lemma] proves the lemma once and returns a reference to the resulting hypothesis."
+closeEquationProof::usage = "closeEquationProof[statement, term] applies the recorded rewrites or the full equality proof and checks the result."
+
+(* A first-order signature has one carrier. Each name has one arity, zero for a parameter.
+   Inspect the held language before giving it to the prover. A definition on f must not
+   evaluate f[x] away or turn it into a different equation. *)
+equationArguments[HoldComplete[arguments___]] := List @@ Map[HoldComplete, HoldComplete[arguments]]
+
+equationSymbol[HoldComplete[name_Symbol]] /; OwnValues[name] === {} && DownValues[name] === {} && UpValues[name] === {} &&
+	(Context[name] =!= "System`" || MemberQ[{CircleTimes, CirclePlus, OverBar, CenterDot}, name] ||
+		StringMatchQ[SymbolName[name], RegularExpression["[\\x{F800}-\\x{F819}]"]]) := name
+equationSymbol[_] := replayFailure["expected an uninterpreted symbol with no definitions"]
+
+equationNode[HoldComplete[head_Symbol[arguments__]], variables_List] := With[
+	{name = equationSymbol[HoldComplete[head]], argumentsHeld = equationArguments[HoldComplete[arguments]]},
+	If[MemberQ[variables, name], replayFailure["a quantified variable is used as an operation"]];
+	recordArity[name, Length[argumentsHeld]];
+	name @@ (Function[argument, equationNode[argument, variables]] /@ argumentsHeld)
+]
+equationNode[held_, variables_List] := With[{name = equationSymbol[held]},
+	If[! MemberQ[variables, name], recordArity[name, 0]];
+	name
+]
+
+recordArity[name_, count_] := If[ Lookup[$equationArities, name, count] === count,
+	$equationArities[name] = count,
+	replayFailure["an operation occurs with different arities"]
+]
+
+readEquation[HoldComplete[{equation_}]] := readEquation[HoldComplete[equation]]
+readEquation[HoldComplete[ForAll[binder_, body_]]] := With[
+	{variables = equationSymbol /@ equationArguments[HoldComplete[binder] /. HoldComplete[{names___}] :> HoldComplete[names]]},
+	If[! DuplicateFreeQ[variables], replayFailure["an equation binds the same variable twice"]];
+	readEquation[HoldComplete[body], variables]
+]
+readEquation[held_] := readEquation[held, {}]
+readEquation[HoldComplete[Equal[left_, right_]], variables_List] :=
+	<|"Variables" -> variables, "Sides" -> {equationNode[HoldComplete[left], variables], equationNode[HoldComplete[right], variables]}|>
+readEquation[_, _] := replayFailure["expected one first-order equation, optionally quantified with ForAll"]
+
+readLaws[HoldComplete[{laws__}]] := readEquation /@ equationArguments[HoldComplete[laws]]
+readLaws[law_] := {readEquation[law]}
+
+equationFailure[reason_, _] := Failure["EquationalProof", <|"MessageTemplate" -> "Cannot replay the equational proof. `1`.", "MessageParameters" -> {reason}|>]
+
+findProofFromLaws[heldGoal : HoldComplete[goal_], heldLaws : HoldComplete[laws_], options_List] := Catch[
+	Block[{$equationArities = <||>}, Module[{seconds, object},
+		If[ ! AllTrue[Flatten[options], MatchQ[(Rule | RuleDelayed)[Method | TimeConstraint, _]]] ||
+			! MemberQ[{Automatic, "FindEquationalProof"}, OptionValue[TypeTheoryFindProof, options, Method]],
+			replayFailure["explicit laws take Method -> Automatic or \"FindEquationalProof\" and TimeConstraint"]
+		];
+		seconds = OptionValue[TypeTheoryFindProof, options, TimeConstraint];
+		If[ ! (seconds === Infinity || (NumberQ[seconds] && TrueQ[seconds > 0])), replayFailure["expected a positive time constraint"]];
+		readEquation[heldGoal];
+		readLaws[heldLaws];
+		object = TimeConstrained[Quiet[FindEquationalProof[goal, laws]], seconds, $Aborted];
+		If[! MatchQ[object, _ProofObject], replayFailure["FindEquationalProof found no proof within the time allowed"]];
+		equationReport[object]
+	]],
+	$replayFailure, equationFailure
+]
+
+proofFromEquations[object_ProofObject] := Replace[equationReport[object], result_Association :> result["Proof"]]
+proofFromEquations[_] := equationFailure["no proof object was produced", None]
+
+equationReport[object : HoldPattern[ProofObject["EquationalLogic", goal_, laws_, _Association]]] := Catch[
+	catchKernelFailure @ withEquationContext[{TypeTheoryEnvironment["Prelude"], <||>, None, 1, None},
+		Block[{$equationArities = <||>, $equationState, $equationRewrites = <||>},
+			With[{target = readEquation[HoldComplete[goal]]},
+				{premises = readLaws[HoldComplete[laws]]},
+				checkedEquations[object, target, premises]
+			]
+		]
+	],
+	$replayFailure, equationFailure
+]
+equationReport[_] := equationFailure["expected an equational ProofObject", None]
+
+(* Generated labels are strings. Input symbols keep their identity, even where an input
+   has the same spelling as a generated label. *)
+equationBinder[name_] := HoldComplete[name]
+
+operationType[arity_Integer] := Nest[Function[result, coreImplication[$replayType, result]], $replayType, arity]
+
+lawType[law_Association] := With[
+	{variables = law["Variables"], sides = law["Sides"]},
+	{ids = Table[freshFreeVariable[], Length[variables]]},
+	{local = AssociationThread[ids, Function[name, <|"Name" -> equationBinder[name], "Type" -> $replayType, "Binder" -> "Explicit"|>] /@ variables],
+	 values = AssociationThread[variables, freeVariable /@ ids]},
+	makeDependentFunctionType[local, ids, coreEquality[$replayType, coreTerm[First[sides], values], coreTerm[Last[sides], values]]]
+]
+
+equationContext[TypeTheoryProof[data_Association]] := currentGoal[data, First[data["Goals"]]]["Context"]
+
+checkedEquations[object_, target_, premises_] := Module[
+	{variables, parameters, carrier, ids, context, names, axiomIds, statement, introduced, localIds, axioms, rows, term, checked, labels, used},
+	variables = target["Variables"];
+	If[ ! DisjointQ[variables, Keys[$equationArities]], replayFailure["a goal variable is also a free parameter of a law"]];
+	(* Distinguish an introduced variable from the same letter bound locally in a law.
+	   A parameter free in one law and bound in another needs two interpretations. *)
+	If[ ! DisjointQ[Flatten[Lookup[premises, "Variables"]], Flatten[Function[law,
+		Complement[Cases[law["Sides"], _Symbol, Infinity, Heads -> True], law["Variables"]]
+	] /@ premises]], replayFailure["a name is both a parameter and a bound variable of the laws"]];
+	names = Join[Keys[$equationArities], variables];
+	With[{boundNames = Union[variables, Flatten[Lookup[premises, "Variables"]]]},
+		{renaming = Function[name, name -> Unique[]] /@ Intersection[names, boundNames]},
+		parameters = names /. renaming;
+		$goalSides = target["Sides"] /. renaming
+	];
+	carrier = freshFreeVariable[];
+	$replayType = freeVariable[carrier];
+	context = extendContext[<||>, carrier, HoldComplete["U"], universeSort[1], "Explicit"];
+	ids = Table[freshFreeVariable[], Length[parameters]];
+	$headOfSymbol = AssociationThread[parameters, freeVariable /@ ids];
+	MapThread[Function[{id, name},
+		context = extendContext[context, id, equationBinder[name], operationType[Lookup[$equationArities, name, 0]], "Explicit"]
+	], {ids, names}];
+	labels = Table["law" <> ToString[index], {index, Length[premises]}];
+	MapThread[Function[{label, law},
+		context = extendContext[context, freshFreeVariable[], equationBinder[label], lawType[law], "Explicit"]
+	], {labels, premises}];
+	statement = makeDependentFunctionType[context, Keys[context], lawType[<|"Variables" -> {}, "Sides" -> $goalSides|>]];
+	sortLevel[$replayEnvironment, <||>, statement];
+	introduced = TypeTheoryTactic @@ Prepend[Join @@ Lookup[Values[context], "Name"], "Introduce"];
+	$equationState = introduced[newProofState[$replayEnvironment, statement, {}]];
+	If[FailureQ[$equationState], throwFailure[$equationState]];
+	$replayContext = equationContext[$equationState];
+	localIds = Keys[$replayContext];
+	$replayType = freeVariable[First[localIds]];
+	$headOfSymbol = AssociationThread[parameters, freeVariable /@ Take[Rest[localIds], Length[ids]]];
+	axiomIds = Take[localIds, -Length[premises]];
+	axioms = MapThread[Function[{id, law}, <|
+		"Variables" -> law["Variables"], "Head" -> freeVariable[id], "Axiom" -> (Equal @@ law["Sides"])
+	|>], {axiomIds, premises}];
+	rows = Normal[object["ProofDataset"]];
+	If[! AssociationQ[rows], replayFailure["the certificate has no proof dataset"]];
+	If[ ! AllTrue[Keys[rows], MatchQ[{_String, _Integer}]] || ! AllTrue[Values[rows], MatchQ[KeyValuePattern[{"Statement" -> _HoldForm, "Proof" -> _Association}]]],
+		replayFailure["a row of the proof dataset is malformed"]
+	];
+	term = replaySteps[$goalSides, axioms, rows, saveEquationStep];
+	checked = closeEquationProof[statement, term];
+	If[FailureQ[checked], throwFailure[checked]];
+	(* Open the introductory lambdas with the original local ids to count law references.
+	   A prover can include axioms in its dataset which no derived step used. *)
+	used = Fold[Function[{body, id}, Replace[body, lambdaAbstraction[_, _, inner_, _] :> instantiateBoundVariable[inner, freeVariable[id]]]],
+		completedProofTerm[checked], localIds];
+	<|
+		"Statement" -> checked["Statement"], "Proof" -> checked, "Prover" -> "FindEquationalProof",
+		"Premises" -> labels, "UsedPremises" -> Pick[labels, Function[id, ! FreeQ[used, freeVariable[id]]] /@ axiomIds, True], "ProofObject" -> object
+	|>
+]
+
+(* Reusable equations get local names. A goal rewrite carries the path back to the
+   hypothesis through its input. Ignore paths which never lead to the conclusion. *)
+saveEquationStep[key_, step_, lemma_Association] := Which[
+	First[key] === "Axiom", lemma,
+	First[key] === "Hypothesis",
+		$equationRewrites[key] = {};
+		lemma,
+	KeyExistsQ[lemma, "RewriteProof"],
+		$equationRewrites[key] = Append[$equationRewrites[step["Proof"]["Input"]], lemma["RewriteProof"]];
+		lemma,
+	True,
+		saveLocalEquation[key, lemma]
+]
+saveEquationStep[_, _, _] := replayFailure["a proof step could not be reconstructed"]
+
+(* The prover may orient the law in reverse and reverse it again for a rewrite.
+   Cancel the two symmetries in the suggested tactic. Elaboration checks it anew. *)
+equationSyntax[term_] := heldFromSyntax[delaborate[$replayEnvironment, $replayContext, betaNormalize[term]]] //.
+	HoldPattern["equalitySymmetry"["equalitySymmetry"[proof_]]] :> proof
+
+equationExact[state_, term_] := With[{exact = TypeTheoryTactic @@ Prepend[equationSyntax[term], "Exact"]},
+	Replace[exact[state], _Failure :> With[{core = abstractFreeVariables[term, Keys[$replayContext]]}, TypeTheoryTactic["Refine", core, {}][state]]]
+]
+
+saveLocalEquation[key_, lemma_] := Module[{name, term, type, have, next},
+	name = If[First[key] === "CriticalPairLemma", "criticalPair", "substitution"] <> ToString[Last[key]];
+	term = lemma["Proof"];
+	type = inferType[$replayEnvironment, $replayContext, term];
+	have = TypeTheoryTactic @@ Join[HoldComplete["Have"], equationBinder[name], equationSyntax[type]];
+	next = equationExact[have[$equationState], term];
+	If[FailureQ[next], throwFailure[next]];
+	$equationState = next;
+	$replayContext = equationContext[next];
+	Append[lemma, "Proof" -> freeVariable[Last[Keys[$replayContext]]]]
+]
+
+closeEquationProof[statement_, term_] := Module[{path, tactics, proof},
+	With[{data = First[$equationState]},
+		checkHasType[$replayEnvironment, $replayContext, term, currentGoal[data, First[data["Goals"]]]["Type"]]
+	];
+	path = Last[Values[$equationRewrites]];
+	tactics = Function[step, TypeTheoryTactic @@ Prepend[equationSyntax[step], "Rewrite"]] /@ path;
+	proof = runTactics[$equationState, tactics];
+	If[ ! MatchQ[proof, _TypeTheoryProof] || proof["Goals"] =!= {}, proof = equationExact[$equationState, term]];
+	verifyProofInKernel[$replayEnvironment, statement, {}, proof]
 ]

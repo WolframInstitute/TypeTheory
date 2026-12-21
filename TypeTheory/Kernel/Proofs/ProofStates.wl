@@ -160,7 +160,8 @@ PackageScoped[witnessedProof]
 (*Usage Messages*)
 
 
-TypeTheoryProof::usage = "TypeTheoryProof[statement] starts a proof of statement in the default environment, $TypeTheoryEnvironment, with statement itself as its one goal.\n\
+TypeTheoryProof::usage = "TypeTheoryProof[object] replays an equational ProofObject as tactics, quantifying its carrier and operations and taking the laws as hypotheses.\n\
+TypeTheoryProof[statement] starts a proof of statement in the default environment, $TypeTheoryEnvironment, with statement itself as its one goal.\n\
 TypeTheoryProof[statement, environment] starts the proof in the TypeTheoryEnvironment environment, or in the library environment a name such as \"Integers\" stands for.\n\
 TypeTheoryProof[TypeTheoryTerm[statement, environment]] does the same.\n\
 TypeTheoryProof[statement, {tactic1, tactic2, ...}], TypeTheoryProof[statement, environment, {tactic1, ...}] and \
@@ -279,6 +280,12 @@ TypeTheoryTactic /: Information[tactic : TypeTheoryTactic[_String | Automatic, _
    a proof either, so a statement that is an Association or contains a pattern is not one. The statement is held,
    and so is a list of tactics written out, whose tactics may be "name", "name"[arguments] and Automatic; the other arguments,
    the environment and the options, and a list of tactics kept in a symbol, evaluate. *)
+(* Read a saved certificate even though its rewrite rules contain patterns. Only evaluate a symbol
+   here if it already holds a proof object. Ordinary statements remain held. *)
+TypeTheoryProof[object_ProofObject] := proofFromEquations[object]
+TypeTheoryProof[object_Symbol] /; MatchQ[OwnValues[object], {Verbatim[RuleDelayed][_, _ProofObject]}] := proofFromEquations[object]
+TypeTheoryProof[search_FindEquationalProof] := proofFromEquations[search]
+
 TypeTheoryProof[statement_, arguments___] /; statementQ[Unevaluated[statement]] :=
 	proofFrom[HoldComplete[statement], preparedArguments[arguments]]
 

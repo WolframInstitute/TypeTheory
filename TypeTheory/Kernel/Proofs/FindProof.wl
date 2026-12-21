@@ -72,6 +72,7 @@ PackageScoped[termConstants]
 TypeTheoryFindProof::usage = "TypeTheoryFindProof[statement] gives <|\"Statement\", \"Proof\", \"Prover\", \"Premises\", \"UsedPremises\", \"ProofObject\"|>, \
 a proof of statement in the default environment that a first-order prover finds from the hypotheses of statement and from premises it selects among \
 the theorems and axioms there, the proof checked by the kernel; or a Failure.\n\
+TypeTheoryFindProof[equation, laws] proves a first-order equation from an equation or a list of equations, with ForAll for their variables.\n\
 TypeTheoryFindProof[statement, environment] proves statement in environment, a TypeTheoryEnvironment or the name of a library.\n\
 Options: Method -> Automatic (TFindProof where THVMLink 0.2.7 or later loads, else FindEquationalProof), \"TFindProof\" or \"FindEquationalProof\"; \
 TimeConstraint -> 30, the prover's seconds; \"Premises\" -> Automatic (selected by SInE), All or {name, ...}; \"MaxPremises\" -> 16, the most premises selected.\n\
@@ -122,7 +123,7 @@ Options[TypeTheoryFindProof] = {
 	"MaxPremises" -> 16
 }
 
-SetAttributes[TypeTheoryFindProof, HoldFirst]
+SetAttributes[TypeTheoryFindProof, HoldAll]
 
 
 (* ::Section:: *)
@@ -134,11 +135,21 @@ $premiseTolerance = 1.5
 
 $premiseScanLimit = 20000
 
-TypeTheoryFindProof[statement_, options : OptionsPattern[]] /; statementQ[Unevaluated[statement]] :=
-	catchKernelFailure[foundProof[HoldComplete[statement], Automatic, {options}]]
+(* Hold literal equations through the signature check. In the environment form let
+   computed options, including Sequence @@ options, evaluate before matching them. *)
+TypeTheoryFindProof[statement : (_Equal | _ForAll), laws : (_Equal | _ForAll | {(_Equal | _ForAll) ..}), options___] /; statementQ[Unevaluated[statement]] :=
+	findProofFromLaws[HoldComplete[statement], HoldComplete[laws], {options}]
 
-TypeTheoryFindProof[statement_, environment : Except[_Rule | _RuleDelayed], options : OptionsPattern[]] /; statementQ[Unevaluated[statement]] :=
-	catchKernelFailure[foundProof[HoldComplete[statement], environment, {options}]]
+TypeTheoryFindProof[statement_, arguments___] /; statementQ[Unevaluated[statement]] :=
+	findWithArguments[HoldComplete[statement], arguments]
+
+findWithArguments::usage = "findWithArguments[held, arguments] dispatches evaluated environments, lists of laws and options for a held statement."
+findWithArguments[held_, options : OptionsPattern[]] := catchKernelFailure[foundProof[held, Automatic, {options}]]
+findWithArguments[held_, laws : (_Equal | _ForAll | {(_Equal | _ForAll) ..}), options : OptionsPattern[]] :=
+	findProofFromLaws[held, HoldComplete[laws], {options}]
+findWithArguments[held_, environment : Except[_Rule | _RuleDelayed], options : OptionsPattern[]] :=
+	catchKernelFailure[foundProof[held, environment, {options}]]
+findWithArguments[__] := Failure["ProofArguments", <|"MessageTemplate" -> "Expected a statement, an optional environment or list of equations, and options."|>]
 
 (* the tactic runs in a Block that keeps its report: the premises, the prover and its ProofObject *)
 foundProof[HoldComplete[statement_], environmentSpecification_, options_List] := Replace[

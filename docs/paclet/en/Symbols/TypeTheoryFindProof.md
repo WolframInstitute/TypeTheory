@@ -15,6 +15,8 @@ RelatedGuides: [Proofs, TypeTheory]
 
 <code>[TypeTheoryFindProof]()[*statement*, *env*]</code> proves *statement* in the [TypeTheoryEnvironment]() *env*, or in the library environment named by *env*, such as `"Integers"`.
 
+<code>[TypeTheoryFindProof]()[*equation*, *laws*]</code> proves a first-order equation from a law or a list of laws and returns the checked proof and the [ProofObject]().
+
 ## Details & Options
 
 - A first-order prover, the kind of program that solves the problems of the TPTP library, searches for proofs from axioms written in first-order logic. [TypeTheoryFindProof]() is the bridge from such a prover to a proof the kernel accepts. It runs four stages:
@@ -52,13 +54,15 @@ RelatedGuides: [Proofs, TypeTheory]
 
 - A premise named by a string is the string, and one named by a symbol is the symbol in [HoldForm](); either is a premise again in `"Premises"`.
 - The tactic <code>[TypeTheoryTactic]()["FindProof"]</code> runs the same stages on a goal of a [TypeTheoryProof](): <code>[TypeTheoryTactic]()["FindProof", {*name*, ...}]</code> takes the premises named, and <code>[TypeTheoryTactic]()["FindProof", [All]()]</code> every one; [Method](), [TimeConstraint]() and `"MaxPremises"` follow as options.
-- [TypeTheoryFindProof]() has the [HoldFirst]() attribute, so [ForAll](), [Equal]() and [Plus]() in *statement* do not evaluate.
+- [TypeTheoryFindProof]() has the [HoldAll]() attribute. It reads a statement and literal laws as written and evaluates the environment and options.
+- With explicit laws the prover is [FindEquationalProof](). Use [ForAll]() to bind variables in a law. Use uninterpreted symbols with a fixed number of arguments for operations. Parameters such as `e` have the same meaning in the goal and in every law.
+- The proof quantifies over a type, the operations and the parameters. The laws become hypotheses named `"law1"`, `"law2"` and so on in the order supplied. In this form `"Premises"` lists their local names and `"UsedPremises"` lists those used by the proof. [TimeConstraint]() bounds the search. An unsupported equation or unsuccessful search gives a [Failure]() tagged `"EquationalProof"`.
 - A failure says why, tagged `"EquationExpected"` where the goal is no equation, `"NoEquationalHypotheses"` where no hypothesis and no premise can serve, `"PremiseExpected"` for a premise that is no equation of the goal's type, `"ProverUnavailable"` where `Method -> "TFindProof"` and THVMLink does not load, and `"NoEquationalProof"` where the prover finds no proof in the time or the replay fails, with the prover's reason. On the first-order route the tags are:
   - `"NotFirstOrder"` where the goal quantifies over types, propositions or functions.
   - `"NoFirstOrderProof"` where the clausal prover finds no proof, with its status.
   - `"NoReproof"` where neither the prover's steps nor the saturation from the premises it cites prove the goal again; the message names the step that is not proved.
   - After the equational route, an equation fails with the first-order route's tag, or with the equational route's where the goal quantifies over types, propositions or functions.
-- A failure keeps `"Prover"`, `"Premises"` and `"ProofObject"`.
+- When selecting premises from an environment, a failure keeps `"Prover"`, `"Premises"` and `"ProofObject"`.
 - The following options can be given:
 
 | Option | Default | Description |
@@ -69,6 +73,42 @@ RelatedGuides: [Proofs, TypeTheory]
 | `"MaxPremises"` | `16` | the most premises selected |
 
 ## Basic Examples
+
+If `e` is a right identity, applying the operation twice with `e` on the right takes `e` back to itself.
+
+```wl
+result = TypeTheoryFindProof[f[f[e, e], e] == e, ForAll[a, f[a, e] == a]]
+```
+
+<!-- => <|"Statement" -> ∀ U f e, (∀ a, f[a, e] == a) ⇒ f[f[e, e], e] == e, "Proof" -> Proof complete, "Prover" -> "FindEquationalProof", "Premises" -> {"law1"}, "UsedPremises" -> {"law1"}, "ProofObject" -> ProofObject[...]|> -->
+
+The first rewrite uses the law at `f[e, e]`, leaving `f[e, e] == e`. The second uses it at `e` and closes the goal.
+
+```wl
+result["Proof"]["Tactics"]
+```
+
+<!-- => {TypeTheoryTactic["Introduce", "U", f, e, "law1"], TypeTheoryTactic["Rewrite", "law1"[f[e, e]]], TypeTheoryTactic["Rewrite", "law1"[e]]} -->
+
+The law is a hypothesis of the statement, so the environment acquires no new axiom.
+
+```wl
+result["Proof"]["Statement"]
+```
+
+<!-- => ∀ U f e, (∀ a, f[a, e] == a) ⇒ f[f[e, e], e] == e -->
+
+---
+
+Supply several laws and see which ones the proof uses.
+
+```wl
+TypeTheoryFindProof[f[f[e, e], e] == e, {ForAll[a, f[a, e] == a], b == c}]["UsedPremises"]
+```
+
+<!-- => {"law1"} -->
+
+---
 
 In the integers, an exchange of terms that needs both the associativity and the commutativity of addition:
 
@@ -394,13 +434,19 @@ SetTypeTheoryEnvironment["Prelude"]
 
 ---
 
-[FindEquationalProof]() by itself proves equations of Wolfram Language expressions, giving a [ProofObject]() and no proof of the type theory:
+[FindEquationalProof]() gives a [ProofObject](). Pass it to [TypeTheoryProof]() to check the proof without repeating the search.
 
 ```wl
-FindEquationalProof[f[g[x], y] == f[y, g[x]], ForAll[{u, v}, f[u, v] == f[v, u]]]
+certificate = FindEquationalProof[f[g[x], y] == f[y, g[x]], ForAll[{u, v}, f[u, v] == f[v, u]]]
 ```
 
 <!-- => ProofObject[...] -->
+
+```wl
+TypeTheoryProof[certificate]
+```
+
+<!-- => Proof complete -->
 
 ---
 
