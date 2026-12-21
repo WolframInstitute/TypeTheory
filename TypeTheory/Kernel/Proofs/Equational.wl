@@ -301,7 +301,9 @@ replayedStep["CriticalPairLemma", step_, lemmas_, _, _] := With[{facts = step["P
 ]
 
 replayedStep[kind : "SubstitutionLemma" | "Conclusion", step_, lemmas_, _, _] := With[{facts = step["Proof"], sides = statementSides[step["Statement"]]},
-	With[{input = lemmas[stepKey[facts["Input"]]]},
+	With[{input = Lookup[lemmas, Key[Lookup[facts, "Input", None]], None]},
+		If[ ! AssociationQ[input], replayFailure["the input does not name an earlier proof step"]];
+		If[kind === "Conclusion" && ! TrueQ[input["Goal"]], replayFailure["the conclusion does not follow from the hypothesis"]];
 		If[ TrueQ[input["Goal"]],
 			goalSubstitution[kind, sides, input, facts["InputOrientation"], facts["Side"], facts["Position"], lemmas[stepKey[facts["Construct"]]], facts["Orientation"], facts["Rule"]],
 			lemmaFromEquation[sides, substitution[input, facts["InputOrientation"], facts["Side"], facts["Position"], lemmas[stepKey[facts["Construct"]]], facts["Orientation"], facts["Rule"]]]
@@ -661,7 +663,7 @@ proofFromEquations[_] := equationFailure["no proof object was produced", None]
 
 equationReport[object : HoldPattern[ProofObject["EquationalLogic", goal_, laws_, _Association]]] := Catch[
 	catchKernelFailure @ withEquationContext[{TypeTheoryEnvironment["Prelude"], <||>, None, 1, None},
-		Block[{$equationArities = <||>, $equationState, $equationRewrites = <||>},
+		Block[{$equationArities = <||>, $equationState, $equationRewrites = <||>, $conclusionPath = None},
 			With[{target = readEquation[HoldComplete[goal]]},
 				{premises = readLaws[HoldComplete[laws]]},
 				checkedEquations[object, target, premises]
@@ -754,8 +756,12 @@ saveEquationStep[key_, step_, lemma_Association] := Which[
 		$equationRewrites[key] = {};
 		lemma,
 	KeyExistsQ[lemma, "RewriteProof"],
-		$equationRewrites[key] = Append[$equationRewrites[step["Proof"]["Input"]], lemma["RewriteProof"]];
-		lemma,
+		With[{path = Lookup[$equationRewrites, Key[Lookup[step["Proof"], "Input", None]], None]},
+			If[ ! ListQ[path], replayFailure["a goal rewrite has no earlier path from the hypothesis"]];
+			$equationRewrites[key] = Append[path, lemma["RewriteProof"]];
+			If[First[key] === "Conclusion", $conclusionPath = $equationRewrites[key]];
+			lemma
+		],
 	True,
 		saveLocalEquation[key, lemma]
 ]
@@ -782,12 +788,12 @@ saveLocalEquation[key_, lemma_] := Module[{name, term, type, have, next},
 	Append[lemma, "Proof" -> freeVariable[Last[Keys[$replayContext]]]]
 ]
 
-closeEquationProof[statement_, term_] := Module[{path, tactics, proof},
+closeEquationProof[statement_, term_] := Module[{tactics, proof},
+	If[ ! ListQ[$conclusionPath], replayFailure["the conclusion has no rewrite path from the hypothesis"]];
 	With[{data = First[$equationState]},
 		checkHasType[$replayEnvironment, $replayContext, term, currentGoal[data, First[data["Goals"]]]["Type"]]
 	];
-	path = Last[Values[$equationRewrites]];
-	tactics = Function[step, TypeTheoryTactic @@ Prepend[equationSyntax[step], "Rewrite"]] /@ path;
+	tactics = Function[step, TypeTheoryTactic @@ Prepend[equationSyntax[step], "Rewrite"]] /@ $conclusionPath;
 	proof = runTactics[$equationState, tactics];
 	If[ ! MatchQ[proof, _TypeTheoryProof] || proof["Goals"] =!= {}, proof = equationExact[$equationState, term]];
 	verifyProofInKernel[$replayEnvironment, statement, {}, proof]

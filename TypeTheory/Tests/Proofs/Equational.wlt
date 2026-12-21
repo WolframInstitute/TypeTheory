@@ -193,3 +193,15 @@ VerificationTest[
 	{True, True},
 	TestID -> "Removing-an-axiom-or-changing-the-goal-invalidates-the-equational-certificate"
 ]
+
+VerificationTest[
+	Block[{a, b, c, object, rows, missing, dangling},
+		object = FindEquationalProof[a == c, {a == b, b == c}];
+		rows = Last[object]["Proof"];
+		missing = ReplacePart[object, 4 -> Append[Last[object], "Proof" -> DeleteCases[rows, HoldPattern[{"Hypothesis", _} -> _]]]];
+		dangling = MapAt[Function[{"Hypothesis", 99}], object, {4, Key["Proof"], -1, 2, Key["Proof"], Key["Input"]}];
+		{MatchQ[TypeTheoryProof[missing], Failure["EquationalProof", _]], MatchQ[TypeTheoryProof[dangling], Failure["EquationalProof", _]]}
+	],
+	{True, True},
+	TestID -> "A-certificate-without-a-hypothesis-or-with-a-dangling-input-fails-without-messages"
+]
