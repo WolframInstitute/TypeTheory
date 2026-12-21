@@ -773,7 +773,7 @@ validatePartRef[part_Integer, parentRow_Integer, leafCount_Integer, path_String]
 decodeLazyPart[source_Symbol, rootPart_Integer, allowProof_] := Block[
 	{
 		decPath = source["Path"], decLeafCount = source["LeafCount"],
-		decBuilt = <||>, decStack, decEntry, decRowId, decReady, decDepth, decRow, decCode, decChildren, decPairs, decPartVal
+		decBuilt = <||>, decHeight, decTerm, decStack, decEntry, decRowId, decReady, decDepth, decRow, decCode, decChildren, decPairs, decPartVal
 	},
 	Which[
 		rootPart < 0,
@@ -781,7 +781,18 @@ decodeLazyPart[source_Symbol, rootPart_Integer, allowProof_] := Block[
 		rootPart == 0,
 			kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {decPath}]
 	];
-	decPartVal = Function[p, If[p < 0, fetchLeaf[source, -p], decBuilt[p]]];
+	(* Store {height, term} for this root only. A leaf adds no node. A child starts at
+	   decDepth + 1, so its deepest node is at decDepth + its height. Check every
+	   edge here, including children already built on a shallower path. *)
+	decPartVal = Function[p, If[p < 0, fetchLeaf[source, -p],
+		With[{child = decBuilt[p]},
+			If[! TrueQ[decDepth + First[child] <= $kernelRecursionLimit],
+				kernelFailure["SavedEnvironmentInvalid", "`1` exceeds maximum term depth `2`.", {decPath, $kernelRecursionLimit}]
+			];
+			decHeight = Max[decHeight, 1 + First[child]];
+			Last[child]
+		]
+	]];
 	decStack = {{rootPart, False, 1}, None};
 	While[ decStack =!= None,
 		decEntry = First[decStack];
@@ -789,14 +800,15 @@ decodeLazyPart[source_Symbol, rootPart_Integer, allowProof_] := Block[
 		decRowId = decEntry[[1]];
 		decReady = decEntry[[2]];
 		decDepth = decEntry[[3]];
-		If[ decDepth > $kernelRecursionLimit,
+		If[ ! TrueQ[decDepth <= $kernelRecursionLimit],
 			kernelFailure["SavedEnvironmentInvalid", "`1` exceeds maximum term depth `2`.", {decPath, $kernelRecursionLimit}]
 		];
 		If[ ! KeyExistsQ[decBuilt, decRowId],
 			decRow = fetchNodeRow[source, decRowId, allowProof];
 			decCode = decRow[[1]];
 			If[ decReady,
-				decBuilt[decRowId] = Switch[decCode,
+				decHeight = 1;
+				decTerm = Switch[decCode,
 					1,
 						Construct[application, decPartVal[decRow[[2]]], decPartVal[decRow[[3]]]],
 					2,
@@ -812,7 +824,8 @@ decodeLazyPart[source_Symbol, rootPart_Integer, allowProof_] := Block[
 						Construct[cubicalSystem, Map[decPartVal, decPairs, {2}]],
 					_,
 						kernelFailure["SavedEnvironmentInvalid", "`1` is not a saved environment, or it was changed.", {decPath}]
-				],
+				];
+				decBuilt[decRowId] = {decHeight, decTerm},
 				(* Validate row structure and push unbuilt row children *)
 				decChildren = Switch[decCode,
 					1,
@@ -840,7 +853,7 @@ decodeLazyPart[source_Symbol, rootPart_Integer, allowProof_] := Block[
 			]
 		]
 	];
-	decBuilt[rootPart]
+	Last[decBuilt[rootPart]]
 ]
 
 resolveLazyMetaTerms[source_Symbol, expr_, typeRoot_Integer, valueRoot_Integer, allowProof_] := Replace[expr, {

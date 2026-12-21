@@ -563,6 +563,64 @@ VerificationTest[
 
 
 (* ::Section:: *)
+(*Depth of shared subterms*)
+
+
+(* Replace the first few rows of the small-block fixture, retaining its checked
+   leaves and recomputing the block digest. A negative reference names a leaf. *)
+nodeSource::usage = "nodeSource[name, rows] opens a new lazy source with rows at the start of its statement table."
+nodeSource[name_String, rows_List] := Module[{file = tteFile[name]},
+	rewriteTTEFile[tteFile["streamed"], file, Function[state,
+		With[{block = BinaryDeserialize[Apply[state["ReadRaw"], First[state["SectionDirectory"]["NodeBlocks"]]]]},
+			Append[state, {"Override", "NodeBlocks", 1} ->
+				BinarySerialize[Developer`ToPackedArray[Join[rows, Drop[block, Length[rows]]]], PerformanceGoal -> "Size"]]
+		]
+	]];
+	First[TypeTheoryEnvironment[File[file]]]["LazySource"]
+]
+
+(* Row 2 has height two. In row 4 it occurs first at depth two, then
+   at depth three through row 3. Only the second path exceeds three. *)
+sharedRows = {
+	{1, -1, -1, 0, 0},
+	{1, 1, -1, 0, 0},
+	{1, 2, -1, 0, 0},
+	{1, 2, 3, 0, 0}
+}
+
+(* Bind the decoder's limit inside the catch so the evaluator keeps its usual stack. *)
+decodeAtLimit::usage = "decodeAtLimit[source, row, limit] reads a statement at a given node depth limit."
+decodeAtLimit[source_, row_, limit_] := sym["catchKernelFailure"][
+	Block[{WolframInstitute`TypeTheory`PackageScope`$kernelRecursionLimit = limit},
+		WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`decodeLazyPart[source, row, False]
+	]
+]
+
+VerificationTest[
+	With[{source = nodeSource["depth_limit", sharedRows]},
+		{
+			WolframInstitute`TypeTheory`PackageScope`$kernelRecursionLimit,
+			Head[decodeAtLimit[source, 3, 3]] === sym["application"],
+			decodeAtLimit[source, 3, 2]["Tag"]
+		}
+	],
+	{8000, True, "SavedEnvironmentInvalid"},
+	TestID -> "The-lazy-decoder-uses-the-kernel-limit-and-accepts-the-exact-node-depth"
+]
+
+VerificationTest[
+	With[{source = nodeSource["shared_depth", sharedRows]},
+		{
+			decodeAtLimit[source, 4, 3]["Tag"],
+			Head[decodeAtLimit[source, 4, 4]] === sym["application"]
+		}
+	],
+	{"SavedEnvironmentInvalid", True},
+	TestID -> "A-subtree-first-built-shallow-must-fit-the-deeper-path-in-the-same-root"
+]
+
+
+(* ::Section:: *)
 (*Deep DAG & Shared Subterms*)
 
 
