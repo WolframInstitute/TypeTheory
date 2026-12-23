@@ -16,7 +16,7 @@ Version 0.100.0.
 
 ### Changed
 
-- **Tactic notation (unreleased).** `TypeTheoryTactic["Introduce"[n]]` keeps the argument on the tactic name. The reference pages and notebook displays use that notation. Earlier proof scripts and saved tactic records remain readable.
+- **Tactic notation (unreleased).** `TypeTheoryTactic["Introduce"[n]]` keeps the argument on the tactic name. The reference pages and notebook displays use that notation. The `"Tactics"` option of `TypeTheoryTheorem` takes it too. Earlier proof scripts and saved tactic records remain readable.
 
 ### Documentation
 

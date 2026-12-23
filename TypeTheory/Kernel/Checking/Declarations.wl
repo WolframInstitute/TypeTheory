@@ -423,11 +423,13 @@ declarationTactics[Hold[options___]] := Replace[
 ]
 
 (* tactics kept as TypeTheoryTactic objects, which hold their arguments, so that reading them back evaluates nothing:
-   "Name" and "Name"[arguments], as a proof takes them, become TypeTheoryTactic["Name", arguments], held; anything else
-   is no tactic. A tactic's arguments evaluate only where the tactics are run again. *)
+   "Name" and "Name"[arguments], as a proof takes them, and TypeTheoryTactic["Name"[arguments]], as a notebook shows a
+   step, become TypeTheoryTactic["Name", arguments], held; anything else is no tactic. A tactic's arguments evaluate only
+   where the tactics are run again. *)
 heldTactics[HoldComplete[tactics_List]] := Replace[
 	Replace[HoldComplete[tactics], {
 		tactic : TypeTheoryTactic[name_String, ___] /; AtomQ[Unevaluated[name]] :> tactic,
+		TypeTheoryTactic[name_String[arguments___]] /; AtomQ[Unevaluated[name]] :> TypeTheoryTactic[name, arguments],
 		tactic : TypeTheoryTactic[Automatic, ___] :> tactic,
 		name_String /; AtomQ[Unevaluated[name]] :> TypeTheoryTactic[name],
 		name_String[arguments___] /; AtomQ[Unevaluated[name]] :> TypeTheoryTactic[name, arguments],
