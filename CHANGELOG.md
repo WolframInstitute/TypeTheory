@@ -12,9 +12,19 @@ Version 0.100.0.
 ### Added
 
 - **Equational proof replay (0.100.0).** `TypeTheoryProof[object]` checks an equational `ProofObject` and records tactics that replay its derivation. `TypeTheoryFindProof[equation, laws]` accepts explicit laws as hypotheses. The kernel checks the resulting proof in the prelude.
+- **Evaluator examples (0.100.0).** The scripts in `scripts/evaluator` model argument preparation and list threading in the v2 evaluator, prove their properties and compare the results with the evaluator.
+
+### Fixed
+
+- **Depth checks in saved environments (0.100.0).** The lazy reader enforces the kernel's recursion limit on every path through a term, including paths that reach a shared subterm at different depths.
+
+### Performance
+
+- **Reading and checking environments (0.100.0).** The lazy reader validates each block when it enters the cache. Signatures use packed term rows, the checker traverses definitions and recursor types more efficiently, and large inputs get a larger universe cache.
 
 ### Documentation
 
+- **Proving Tensor Kernels Correct and Fast (0.100.0).** Tutorial 29 proves index simplifications and shows how to use cost bounds to prune a search.
 - **Version history (0.100.0).** PacletPage saves the documentation and archive together for each release, starting with this one.
 
 ## 2026-W51 (December 14 to 20)
