@@ -46,7 +46,7 @@ The result is a list of four quoted integers in order. Change the first flag to 
 - `emptyEvaluateDisappears` shows how an empty application vanishes after splicing.
 - `evaluatePairSplicesOnce` shows that under `HoldAll` with splicing enabled, two arguments give exactly the two nested results.
 
-The model reuses the prelude's `Expressions`, `Head`, `Arguments`, equality, list operations and ordered match combinators. `argumentChoice` models the two rules of the source's `Replace`. Its first alternative can succeed with an empty list. `MatchFirst` then selects that empty list and skips the singleton fallback. A map followed by concatenation models the implementation.
+The model reuses the prelude's `Expressions`, `Head`, `ExpressionArguments`, equality, list operations and ordered match combinators. `argumentChoice` models the two rules of the source's `Replace`. Its first alternative can succeed with an empty list. `MatchFirst` then selects that empty list and skips the singleton fallback. A map followed by concatenation models the implementation.
 
 The kernel checks five more theorems about splicing. `argumentChoiceCorrect` covers both guard values. Two preservation theorems cover the two hold flags independently. `spliceDirectSequence` describes a direct sequence of arbitrary length followed by any tail. `spliceSequencesCorrect` proves by induction that, for every input and suffix, appending the suffix to the output agrees with a separate list recursion starting from that suffix. The recursion copies the parts of a direct sequence without rescanning them.
 

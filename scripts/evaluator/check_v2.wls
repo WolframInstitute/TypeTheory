@@ -43,7 +43,7 @@ If[MemberQ[{"All", "0"}, group],
 						"some"[Construct["sequenceHead", a, b]]],
 					rules, {"Introduce"[a, b], "Reflexivity"}],
 				TypeTheoryProof["DownValues[pick]"["prepareSequenceCall"["false", "false", Unevaluated[pick], {Construct["sequenceHead"]}]] ==
-					Typed["none", Option[Expressions]], rules, {"Reflexivity"}]
+					Typed["none", OptionType[Expressions]], rules, {"Reflexivity"}]
 			}
 		]
 	];

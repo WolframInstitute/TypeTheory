@@ -17,10 +17,10 @@ TypeTheoryEnvironment[TypeTheoryEnvironment["Prelude"], {
 	   with an empty list. A failed guard instead selects the singleton fallback. *)
 	TypeTheoryDefinition["argumentChoice", {Typed[hit, Booleans], Typed[argument, Expressions]} |->
 		InductiveRecursor[Option][
-			Typed[choice, Option[{Expressions}]] |-> {Expressions},
+			Typed[choice, OptionType[{Expressions}]] |-> {Expressions},
 			Typed[{}, {Expressions}],
 			Typed[parts, {Expressions}] |-> parts,
-			MatchFirst[MatchSum[Condition[MatchValue[{Arguments[argument]}], hit], MatchValue[{argument}]]]
+			MatchFirst[MatchSum[Condition[MatchValue[{ExpressionArguments[argument]}], hit], MatchValue[{argument}]]]
 		]
 	],
 	TypeTheoryDefinition["argumentParts", Typed[argument, Expressions] |-> "argumentChoice"["directSequenceQ"[argument], argument]],
@@ -48,17 +48,17 @@ TypeTheoryEnvironment[TypeTheoryEnvironment["Prelude"], {
 			Typed[items, {Expressions}] |-> {Expressions},
 			suffix,
 			{Typed[item, Expressions], Typed[rest, {Expressions}], Typed[result, {Expressions}]} |->
-				Join[If["directSequenceQ"[item], {Arguments[item]}, {item}], result],
+				Join[If["directSequenceQ"[item], {ExpressionArguments[item]}, {item}], result],
 			arguments
 		]
 	],
 	TypeTheoryTheorem["argumentChoiceCorrect",
 		ForAll[{Typed[hit, Booleans], Typed[item, Expressions]},
-			"argumentChoice"[hit, item] == If[hit, {Arguments[item]}, {item}]],
+			"argumentChoice"[hit, item] == If[hit, {ExpressionArguments[item]}, {item}]],
 		{Typed[hit, Booleans], Typed[item, Expressions]} |-> InductiveRecursor[Booleans][
-			Typed[b, Booleans] |-> ("argumentChoice"[b, item] == If[b, {Arguments[item]}, {item}]),
+			Typed[b, Booleans] |-> ("argumentChoice"[b, item] == If[b, {ExpressionArguments[item]}, {item}]),
 			"equalityReflexivity"[{item}],
-			"equalityReflexivity"[{Arguments[item]}],
+			"equalityReflexivity"[{ExpressionArguments[item]}],
 			hit
 		]
 	],

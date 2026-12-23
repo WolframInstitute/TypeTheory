@@ -33,8 +33,8 @@ TypeTheoryEnvironment[base, {
 	],
 	TypeTheoryDefinition["evaluateArgument",
 		{Typed[nested, TypeSpecifier[Expressions -> Expressions]], Typed[held, Booleans], Typed[item, Expressions]} |->
-			If["hasDirectHead"[item, "evaluateHead"], "evaluateParts"[nested, {Arguments[item]}],
-				If["hasDirectHead"[item, "unevaluatedHead"], Construct["writtenMarker", Arguments[item]],
+			If["hasDirectHead"[item, "evaluateHead"], "evaluateParts"[nested, {ExpressionArguments[item]}],
+				If["hasDirectHead"[item, "unevaluatedHead"], Construct["writtenMarker", ExpressionArguments[item]],
 					If[held, item, nested[item]]]]
 	],
 	(* The first and the remaining positions are the only two classes of positive indices. *)
