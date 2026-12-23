@@ -1,6 +1,6 @@
 # Kernel design notes
 
-Decisions behind the prototype's kernel and elaborator, and the gaps they leave. The full design,
+Design decisions and limitations of the kernel and elaborator. The full design,
 including the Lean bridge and the compiled kernel, is
 [docs/research/TypeTheoryEngine.html](../research/TypeTheoryEngine.html).
 
@@ -525,8 +525,20 @@ of names.
 
 ## Proof states
 
-A goal is a metavariable of the proof state, with a context, a type and, after induction, the
-constructor it came from. "Introduce" records its solution as `pendingAbstraction[context, ids, body]`,
-which becomes a function only once `body` is complete. This is the prototype's stand-in for delayed
-assignments. Goals may mention other goals; the elaborator sees their types through
-`$goalMetavariableTypes`, and a solution it finds for one of them is kept.
+Each open goal has a metavariable, a context, a type and a case label. `"Introduce"`
+records its solution as `pendingAbstraction[context, ids, body]`. This becomes a function
+when the body is complete. Goals can mention other goals. The elaborator sees the types
+and contexts of open goals and the proof state keeps any solutions it finds.
+
+[`proof["CoreGoals"]`](../paclet/en/Symbols/TypeTheoryProof.md) exposes the open goals
+in order. Each hypothesis can refer to earlier binders, with the nearest binder at index
+zero. A local definition also carries its value. This is the data that
+[`"Refine"`](../paclet/en/Symbols/TypeTheoryTactic.md) takes alongside a partial core term.
+The kernel checks the partial term against the current goal with a type for each listed
+hole. A hole under binders becomes a function of the variables in scope.
+
+`"Focus"` changes which goal is first. `"Clear"` preserves the goal identifier and
+checks dependencies before dropping hypotheses. When no goals remain, proof completion
+can substitute the solutions of lifted holes directly. Rechecking whether each nested
+solution is complete would rebuild the same proof at every enclosing hole. The final
+kernel check still rejects an unassigned metavariable.
