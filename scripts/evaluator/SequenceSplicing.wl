@@ -16,7 +16,7 @@ TypeTheoryEnvironment[TypeTheoryEnvironment["Prelude"], {
 	(* The two ordered alternatives in Replace return lists. Even an empty sequence matches once,
 	   with an empty list. A failed guard instead selects the singleton fallback. *)
 	TypeTheoryDefinition["argumentChoice", {Typed[hit, Booleans], Typed[argument, Expressions]} |->
-		InductiveRecursor[Option][
+		InductiveRecursor[OptionType][
 			Typed[choice, OptionType[{Expressions}]] |-> {Expressions},
 			Typed[{}, {Expressions}],
 			Typed[parts, {Expressions}] |-> parts,
