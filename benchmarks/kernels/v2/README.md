@@ -16,7 +16,8 @@ adds:
 
 - the environments saved at HEAD (`wolframscript -f scripts/save_environments.wls` first);
 - the Linux library;
-- KernelCompiler 0.1.1.
+- the compiler paclet directory specified by `TT_KERNELCOMPILER`. Without an override, `lane.sh`
+  looks for the older `Wolfram__KernelCompiler-0.1.1` in the local paclet repository.
 
 Then it runs both columns.
 
@@ -26,7 +27,10 @@ Then it runs both columns.
    names a file that was stopped.
 2. **The Wolfram 15 column.** The whole suite in one licensed Wolfram 15.0 kernel on the w15 pod.
 
-Both run `with_kernelcompiler.wls`, which loads the same KernelCompiler before `scripts/run_tests.wls`.
+Both columns run `with_kernelcompiler.wls`, which registers the staged paclet before
+`scripts/run_tests.wls`. Use the same paclet directory for both. Record the provider name
+(Wolfram/Kernel or Wolfram/KernelCompiler), version and archive digest with the run.
+The two builds labeled 0.1.8 differ in pattern matching and typing of machine-real totals.
 
 3. **The analysis.** `python3 benchmarks/kernels/v2/analyze.py <test-runs> <w15 log>` groups the v2 failures of tests
    that pass on Wolfram 15 by a first cause and writes them as JSON beside the log. A test that fails on both kernels
