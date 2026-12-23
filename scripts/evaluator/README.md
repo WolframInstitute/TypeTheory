@@ -7,6 +7,7 @@ What is the arity of `pick[Sequence[a,b]]` when its downvalues see it? That depe
 | `SequenceSplicing.wl` | `evaluatorSpliceSequences` |
 | `ArgumentEvaluation.wl` | `evaluatorEvalArgs`, which runs before it |
 | `CallPreparation.wl` | `evaluatorSpliceArgs` and `evaluatorFlattenArgs`, which run after it, `evaluatorStripUnevalArg` and `evaluatorRestoreUnevalArg` |
+| `ListableThreading.wl` | `evaluatorListableThreadQ` and `evaluatorThreadListable`, which run on the prepared arguments |
 
 From the TypeTheory repository root, with Wolfram/Kernel available for reading downvalues, run
 
@@ -14,7 +15,7 @@ From the TypeTheory repository root, with Wolfram/Kernel available for reading d
 wolframscript -f scripts/evaluator/check_v2.wls /path/to/kernel/library/SystemLibrary/Core/Evaluator.wl
 ```
 
-For short jobs, append one group number to that command. Group `0` runs the rule proofs and the single-pass splice checks. Groups `1` through `4` each cover eight consecutive attribute masks, starting at zero. Group `5` compares the passes of `CallPreparation.wl` and all the passes together. Each group loads the model and checks the axiom closures.
+For short jobs, append one group number to that command. Group `0` runs the rule proofs and the single-pass splice checks. Groups `1` through `4` each cover eight consecutive attribute masks, starting at zero. Group `5` compares the passes of `CallPreparation.wl` and all the passes together. Group `6` compares the threading of `ListableThreading.wl`. Each group loads the model and checks the axiom closures.
 
 The check requires the file from kernel commit `6cfe7982e04cee2c6569aac2dc000958a2e92cc3`. It verifies the complete file digest before reading the selected definitions. The host kernel interprets the pure bodies of the two typed bit helpers with the native unchecked wrapper removed. Five distinct bits stand for the stage-0 masks. The script runs the source's held-list helpers, argument evaluation and splicing definitions. It never loads the entire evaluator.
 
@@ -76,6 +77,16 @@ The model declarations and the three proofs have empty axiom closures. In partic
 - `nestedCallIsFlattened` shows that a nested call of the head gives way to its flattened arguments, at any depth.
 - `flattenArgumentsIdempotent` shows that flattening twice is flattening once, for every argument list, with written `Unevaluated` arguments included. `preparedCallIsFlat` applies it to the result of all the passes. Both assume that the head is not the private marker. The proof is by induction on expressions and on their sequences of arguments, `InductiveRecursor[Expressions, 1]`.
 
+### Threading over lists
+
+`ListableThreading.wl` models one step of a `Listable` head on arguments that contain lists. The answer is the list of calls, or none, and `threadMismatchQ` tells whether there is none because the lengths differ. Whether an argument resists threading depends on the attributes of the heads inside it, so that test is a parameter, an arbitrary pure function.
+
+- `threadedCallCount` and `threadedCallElement` describe the threaded call for any number of arguments: it has as many calls as the first list has elements, and the call at each position has the element there of every list. An argument that is no list is repeated in every call.
+- `equalLengthsThread` and `unequalLengthsStay` show that this call is the answer exactly when all the lists have one length.
+- `oneListIsMapped` shows that threading over a single list is `Map`.
+- `keptFollowThreadedList` shows where `Plus` and `Times` put the arguments that resist: after the threaded list, in their order.
+- `holdAllCompleteStopsThreading` and `withoutListableNoThreading` cover the attributes.
+
 ## Relation to the source
 
 In the pinned source the call at line 10285 nests `evaluatorEvalArgs` inside `evaluatorSpliceSequences` before `evaluatorSpliceArgs`. The downvalue examples isolate the effect of splicing when intervening steps leave the arguments alone.
@@ -84,6 +95,8 @@ The translation is manual. The universal proofs concern the formal model. A sepa
 
 Group `5` makes 132 more comparisons: 18 of the marker, 40 of `Splice`, 50 of `Flat`, including heads with the attributes `Flat`, `Orderless` and `OneIdentity`, and 24 of all the passes together. The comparison replaces one function of the source, `evaluatorEvalHeldAtomQ`. Its `AtomQ[Unevaluated[e]]` relies on the evaluator that runs it. Wolfram 15.0.1 splices a `Splice` whose pattern matches `AtomQ` there, so the pass stops at `f[Splice[{a, b}, _], c]`. This comes from running the source on another evaluator: the v2 kernel itself (build 59b7b204a8) gives `False` for the test and `f[a, b, c]` for the call. The replacement tests the held expression without evaluating it.
 
-The model follows the source where the source differs from Wolfram 15.0.1. There, a head with both `Flat` and `HoldAllComplete` is not flattened, while the source, the v2 kernel (build 59b7b204a8) and `prepareCall` flatten it.
+Group `6` makes 192 comparisons, of the answer and of the test for unequal lengths on 24 argument lists with four settings of head and attributes. It also checks that every kind of answer occurs and that a call pairing the wrong elements is told apart.
 
-This establishes properties of argument preparation for a supplied pure function. It leaves out the implementation of recursive evaluation, effects and ordering of nested calls, depth limits, packed arrays in `Splice`, threading of `Listable` heads, the sorting of `Orderless` arguments, rule scheduling, repeated evaluation and termination.
+The model follows the source where the source differs from Wolfram 15.0.1. There, a head with both `Flat` and `HoldAllComplete` is not flattened, while the source, the v2 kernel (build 59b7b204a8) and `prepareCall` flatten it. A `Listable` head keeps `Unevaluated` on the elements of a threaded `Unevaluated[{a, b}]` there, while the source and `threadStep` drop it. It also threads past an invalid array such as `ByteArray[a]` there, while the source and `threadStep` do not.
+
+This establishes properties of argument preparation for a supplied pure function. It leaves out the implementation of recursive evaluation, effects and ordering of nested calls, depth limits, packed arrays in `Splice`, threading over associations, the sorting of `Orderless` arguments, rule scheduling, repeated evaluation and termination.
