@@ -118,7 +118,7 @@ Terms, declarations and proofs display in two dimensions. A hint writes the disp
 ## Symbols are links
 
 Every symbol, built-in or TypeTheory's, is a link written `[TypeTheoryTerm]()`. A call is code and a
-link: <code>[TypeTheoryTactic]()["Introduce", *x*]</code>. Mathematics in prose is inline LaTeX, $n + 0 = n$ or
+link: <code>[TypeTheoryTactic]()["Introduce"[*x*]]</code>. Mathematics in prose is inline LaTeX, $n + 0 = n$ or
 $a^p \equiv a \pmod p$, never a code span such as `a^p`. Backticks are for code that is not a symbol: a tactic name
 (`"Induction"`), an option value, Wolfram Language input a reader would type. Argument names are in *italics*. A page that links a TypeTheory symbol without a page of its own gets one in the same pass.
 

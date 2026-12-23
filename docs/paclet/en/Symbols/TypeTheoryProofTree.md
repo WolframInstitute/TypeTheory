@@ -157,7 +157,7 @@ A proof made with tactics:
 ```wl
 swapped = TypeTheoryProof[
     ForAll[{a, b}, a && b \[Implies] b && a],
-    {"Introduce"[a, b, h], TypeTheoryTactic["Exact", "andIntroduction"["andEliminationRight"[h], "andEliminationLeft"[h]]]}
+    {"Introduce"[a, b, h], TypeTheoryTactic["Exact"["andIntroduction"["andEliminationRight"[h], "andEliminationLeft"[h]]]]}
 ]
 ```
 

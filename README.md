@@ -84,11 +84,11 @@ A proof by induction, one tactic at a time:
 
 ```wolfram
 proof = TypeTheoryProof[ForAll[{Typed[n, Naturals]}, 0 + n == n]];
-proof = TypeTheoryTactic["Introduce", n][proof];
-proof = TypeTheoryTactic["Induction", n][proof];        (* goals 0 + 0 == 0 and 0 + n == n ⇒ 0 + (n + 1) == n + 1 *)
+proof = TypeTheoryTactic["Introduce"[n]][proof];
+proof = TypeTheoryTactic["Induction"[n]][proof];        (* goals 0 + 0 == 0 and 0 + n == n ⇒ 0 + (n + 1) == n + 1 *)
 proof = TypeTheoryTactic["Reflexivity"][proof];         (* 0 + 0 == 0 by computation *)
-proof = TypeTheoryTactic["Introduce", k, ih][proof];    (* ih : 0 + k == k *)
-proof = TypeTheoryTactic["Exact", "equalityCongruence"["successor", ih]][proof];
+proof = TypeTheoryTactic["Introduce"[k, ih]][proof];    (* ih : 0 + k == k *)
+proof = TypeTheoryTactic["Exact"["equalityCongruence"["successor", ih]]][proof];
 
 proved = TypeTheoryEnvironment[{TypeTheoryTheorem[ZeroLeftIdentity, proof]}];
 TypeTheoryCheck[TypeTheoryTerm[ZeroLeftIdentity[7], proved], TypeTheoryTerm[0 + 7 == 7]]
@@ -351,36 +351,51 @@ theory to the calculus of inductive constructions with rewrite rules. Axioms are
 
 ## Tactics
 
-`TypeTheoryTactic[name, arguments...][proof]` works on the first goal of a `TypeTheoryProof`:
+A tactic takes a single specification: `TypeTheoryTactic["Introduce"[n]][proof]` works on the first goal of a
+`TypeTheoryProof`, and `TypeTheoryTactic["Reflexivity"][proof]` needs no arguments.
+See [TypeTheoryTactic](docs/paclet/en/Symbols/TypeTheoryTactic.md) for the arguments and examples.
 
-| Tactic | Effect |
+A custom tactic is a Wolfram Language function of a proof. This one matches the first goal
+and builds a term from the left side of the equation. The checker decides whether the term
+proves the goal.
+
+```wolfram
+fromLeft[p_] := Replace[First[p["Goals"]], {
+    HoldPattern[TypeTheoryTerm[RightTee[_, Equal[left_, _]], env_]] :>
+        TypeTheoryTerm["equalityReflexivity"[left], env],
+    _ :> Failure["EquationExpected", <||>]
+}];
+
+TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n + 0 == n], {
+    "Introduce"[n], TypeTheoryTactic[fromLeft]
+}]
+(* Proof complete *)
+```
+
+[Writing tactics in the Wolfram Language](docs/paclet/en/Symbols/TypeTheoryTactic.md#writing-tactics-in-the-wolfram-language)
+shows how to build a proof from a matching hypothesis, try another tactic on failure,
+and replay a generated script without the original function.
+
+| Task | Tactics |
 | --- | --- |
-| `"Introduce", x, ...` | moves the variables or hypotheses of a universal statement, implication or `Not` into the context |
-| `"Exact", term` | solves the goal with a term |
-| `"Apply", term` | solves the goal with a term applied to new goals, as many as its conclusion needs |
-| `"Reflexivity"` | solves `a == b` when the two sides are equal by computation |
-| `"Induction", x` | one goal per constructor of the type of `x`, with induction hypotheses; the indices of an inductive family must be variables, and the hypotheses that depend on `x` are generalized; on a class of a quotient, one goal for the class of an element |
-| `"Cases", x` | one goal per constructor of the type of `x`, without induction hypotheses |
-| `"Generalize", h, ...` | moves the hypotheses `h, ...`, with those that depend on them, back into the goal |
-| `"Constructor"` | applies the first constructor of the goal's inductive type that applies |
-| `"Assumption"` | solves the goal with a hypothesis |
-| `"Rewrite", h` | rewrites the goal with the equation `h`, left to right, or right to left with `"RightToLeft"`; `"At" -> k` rewrites the hypothesis `k` instead |
-| `"Change", statement` | replaces the goal by a statement equal to it by computation |
-| `"RewriteRepeated", h, ...` | rewrites with the equations until none applies, as `ReplaceRepeated` does where `"Rewrite"` is `Replace`, unfolds each definition among them where it computes, and closes an equation whose sides are equal by computation |
-| `"Decide"` | proves a closed statement by computing its decision, the instance of `Decidable` that elaboration finds: the prelude's decide `==` and `<=` of natural numbers and the connectives |
-| `"Ring"` | proves an equation of natural numbers that holds in every commutative semiring, by normal forms with proofs from the prelude's laws |
-| `"FindInstance"` | proves an existential statement over the natural numbers with witnesses that Wolfram's `FindInstance` finds |
-| `"Witness"` | proves an existential statement over the natural numbers or the integers with values that Wolfram finds, by `FindInstance` or smallest first, or with values given, the instance decided by computation |
-| `"Counterexample"` | proves the negation of a universal statement from values at which it fails that Wolfram finds, smallest first, or values given |
-| `"PolynomialReduce"` | proves an equation from the equations among the hypotheses, by a polynomial combination whose cofactors Wolfram finds |
-| `"LinearArithmetic"` | proves an inequality, an equation or `False` from the inequalities and equations among the hypotheses, by a linear combination whose multipliers Wolfram finds |
-| `"FindEquationalProof"` | proves an equation from equations for all values among the hypotheses, by replaying the proof Wolfram's `FindEquationalProof` finds |
-| `"SumOfSquares"` | proves an inequality of integers, or of natural numbers, in `TypeTheoryEnvironment["Integers"]` by a sum of squares that Wolfram finds, a positive multiple of the larger side less the smaller |
-| `Automatic` | tries a portfolio of the tactics in turn, on the goal as stated and with its variables and hypotheses introduced, until one closes the goal |
+| Introduce variables and manage hypotheses | `"Introduce"`, `"Have"`, `"Generalize"`, `"Clear"` |
+| Build a proof or split it into cases | `"Exact"`, `"Apply"`, `"Assumption"`, `"Constructor"`, `"Cases"`, `"Induction"` |
+| Work with partial proofs | `"Refine"`, `"Focus"`, `"Hole"` |
+| Compute and rewrite | `"Reflexivity"`, `"Change"`, `"Rewrite"`, `"RewriteRepeated"`, `"Decide"` |
+| Prove propositions | `"Intuitionistic"`, `"Classical"` |
+| Prove arithmetic identities and inequalities | `"Ring"`, `"PolynomialReduce"`, `"LinearArithmetic"`, `"NonlinearArithmetic"`, `"SumOfSquares"` |
+| Supply witnesses or refute a universal claim | `"FindInstance"`, `"Witness"`, `"Counterexample"` |
+| Search for proofs | `"FindEquationalProof"`, `"FindProof"`, `Automatic` |
 
-`TypeTheoryProof[statement, env, {tactic1, tactic2, ...}]` runs a list of tactics, and
-`TypeTheoryProof[statement, env, Automatic]` tries the portfolio. Nothing a tactic does
-is trusted: the finished term is checked by the kernel when the theorem is added to an environment.
+`TypeTheoryProof[statement, env, {tactic1, tactic2, ...}]` runs tactics in order.
+`TypeTheoryProof[statement, env, Automatic]` tries a portfolio of tactics.
+
+[`proof["CoreGoals"]`](docs/paclet/en/Symbols/TypeTheoryProof.md) gives programs
+the binders, types and identifiers of the open goals. `"Refine"` checks a partial
+term and opens a goal for each listed hole. `"Focus"` brings a goal to the front by identifier
+or position. `"Clear"` drops hypotheses only when the remaining context and goal do not depend on them.
+An explicit [`TypeTheoryHole`](docs/paclet/en/Symbols/TypeTheoryHole.md) in a declared theorem
+remains an assumption. Inspect `Information[term, "Holes"]` to find outstanding obligations.
 
 `"RewriteRepeated"` unfolds a definition by recursion where it computes, and folds
 its recursive calls back, so the laws of lists go through with induction and simplification alone:

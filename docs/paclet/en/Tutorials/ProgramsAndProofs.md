@@ -164,7 +164,7 @@ proof["Term"]
 At 0, the definition computes, and both sides are 0:
 
 ```wl
-proof = TypeTheoryTactic["RewriteRepeated", triangular][proof]
+proof = TypeTheoryTactic["RewriteRepeated"[triangular]][proof]
 ```
 
 <!-- => Proof, 1 goal: case successor ⊢ ∀_n∶ℕ 2 triangular[n] == n (n + 1) ⇒ 2 triangular[n + 1] == (n + 1) ((n + 1) + 1) -->
@@ -180,7 +180,7 @@ proof["Term"]
 At $k + 1$, the definition unfolds once, $\mathrm{triangular}(k + 1)$ is $(k + 1) + \mathrm{triangular}(k)$, and the induction hypothesis `ih` gives $2\,\mathrm{triangular}(k)$:
 
 ```wl
-proof = TypeTheoryTactic["RewriteRepeated", triangular][TypeTheoryTactic["Introduce", k, ih][proof]]
+proof = TypeTheoryTactic["RewriteRepeated"[triangular]][TypeTheoryTactic["Introduce"[k, ih]][proof]]
 ```
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 2 triangular[k] == k (k + 1) ⊢ 2 ((k + 1) + triangular[k]) == (k + 1) ((k + 1) + 1) -->
@@ -257,7 +257,7 @@ $TypeTheoryEnvironment["multiplicationDistributivityLeft"]
 Applied to $2$, $k + 1$ and $\mathrm{triangular}(k)$, it is an equation with the left side of the goal on its left. `"Rewrite"` replaces the left side of an equation by its right side, wherever it is in the goal:
 
 ```wl
-byHand = TypeTheoryTactic["Rewrite", "multiplicationDistributivityLeft"[2, k + 1, triangular[k]]][byHand]
+byHand = TypeTheoryTactic["Rewrite"["multiplicationDistributivityLeft"[2, k + 1, triangular[k]]]][byHand]
 ```
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 2 triangular[k] == k (k + 1) ⊢ 2 (k + 1) + 2 triangular[k] == (k + 1) ((k + 1) + 1) -->
@@ -273,7 +273,7 @@ byHand["Term"]
 Second, the hypothesis is an equation too, with $2\,\mathrm{triangular}(k)$ on its left, and it rewrites the same way. After it `triangular` is gone, and what is left is arithmetic:
 
 ```wl
-byHand = TypeTheoryTactic["Rewrite", ih][byHand]
+byHand = TypeTheoryTactic["Rewrite"[ih]][byHand]
 ```
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 2 triangular[k] == k (k + 1) ⊢ 2 (k + 1) + k (k + 1) == (k + 1) ((k + 1) + 1) -->
@@ -281,7 +281,7 @@ byHand = TypeTheoryTactic["Rewrite", ih][byHand]
 Third, the common factor $k + 1$ comes out. Distributivity on the other side, `"multiplicationDistributivityRight"[2, k, k + 1]`, is the equation $(2 + k)(k + 1) = 2(k + 1) + k(k + 1)$. The left side of the goal is on its right, so `"equalitySymmetry"` turns the equation round first:
 
 ```wl
-byHand = TypeTheoryTactic["Rewrite", "equalitySymmetry"["multiplicationDistributivityRight"[2, k, k + 1]]][byHand]
+byHand = TypeTheoryTactic["Rewrite"["equalitySymmetry"["multiplicationDistributivityRight"[2, k, k + 1]]]][byHand]
 ```
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 2 triangular[k] == k (k + 1) ⊢ (2 + k) (k + 1) == (k + 1) ((k + 1) + 1) -->
@@ -289,7 +289,7 @@ byHand = TypeTheoryTactic["Rewrite", "equalitySymmetry"["multiplicationDistribut
 Fourth, the factors swap:
 
 ```wl
-byHand = TypeTheoryTactic["Rewrite", "multiplicationCommutativity"[2 + k, k + 1]][byHand]
+byHand = TypeTheoryTactic["Rewrite"["multiplicationCommutativity"[2 + k, k + 1]]][byHand]
 ```
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 2 triangular[k] == k (k + 1) ⊢ (k + 1) (2 + k) == (k + 1) ((k + 1) + 1) -->
@@ -297,7 +297,7 @@ byHand = TypeTheoryTactic["Rewrite", "multiplicationCommutativity"[2 + k, k + 1]
 Fifth, the terms of $2 + k$ swap:
 
 ```wl
-byHand = TypeTheoryTactic["Rewrite", "additionCommutativity"[2, k]][byHand]
+byHand = TypeTheoryTactic["Rewrite"["additionCommutativity"[2, k]]][byHand]
 ```
 
 <!-- => Proof, 1 goal: k ∶ ℕ, ih ∶ 2 triangular[k] == k (k + 1) ⊢ (k + 1) (k + 2) == (k + 1) ((k + 1) + 1) -->

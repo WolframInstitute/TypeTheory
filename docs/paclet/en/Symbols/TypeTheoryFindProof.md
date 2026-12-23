@@ -53,7 +53,7 @@ RelatedGuides: [Proofs, TypeTheory]
 | `"ProofObject"` | the prover's [ProofObject](), or [None]() for a first-order proof or a direct application |
 
 - A premise named by a string is the string, and one named by a symbol is the symbol in [HoldForm](); either is a premise again in `"Premises"`.
-- The tactic <code>[TypeTheoryTactic]()["FindProof"]</code> runs the same stages on a goal of a [TypeTheoryProof](): <code>[TypeTheoryTactic]()["FindProof", {*name*, ...}]</code> takes the premises named, and <code>[TypeTheoryTactic]()["FindProof", [All]()]</code> every one; [Method](), [TimeConstraint]() and `"MaxPremises"` follow as options.
+- The tactic <code>[TypeTheoryTactic]()["FindProof"]</code> runs the same stages on a goal of a [TypeTheoryProof](): <code>[TypeTheoryTactic]()["FindProof"[{*name*, ...}]]</code> takes the premises named, and <code>[TypeTheoryTactic]()["FindProof"[[All]()]]</code> every one; [Method](), [TimeConstraint]() and `"MaxPremises"` follow as options.
 - [TypeTheoryFindProof]() has the [HoldAll]() attribute. It reads a statement and literal laws as written and evaluates the environment and options.
 - With explicit laws the prover is [FindEquationalProof](). Use [ForAll]() to bind variables in a law. Use uninterpreted symbols with a fixed number of arguments for operations. Parameters such as `e` have the same meaning in the goal and in every law.
 - The proof quantifies over a type, the operations and the parameters. The laws become hypotheses named `"law1"`, `"law2"` and so on in the order supplied. In this form `"Premises"` lists their local names and `"UsedPremises"` lists those used by the proof. [TimeConstraint]() bounds the search. An unsupported equation or unsuccessful search gives a [Failure]() tagged `"EquationalProof"`.
@@ -88,7 +88,7 @@ The first rewrite uses the law at `f[e, e]`, leaving `f[e, e] == e`. The second 
 result["Proof"]["Tactics"]
 ```
 
-<!-- => {TypeTheoryTactic["Introduce", "U", f, e, "law1"], TypeTheoryTactic["Rewrite", "law1"[f[e, e]]], TypeTheoryTactic["Rewrite", "law1"[e]]} -->
+<!-- => {TypeTheoryTactic["Introduce"["U", f, e, "law1"]], TypeTheoryTactic["Rewrite"["law1"[f[e, e]]]], TypeTheoryTactic["Rewrite"["law1"[e]]]} -->
 
 The law is a hypothesis of the statement, so the environment acquires no new axiom.
 
@@ -164,7 +164,7 @@ SetTypeTheoryEnvironment[{
 
 <!-- => TypeTheoryEnvironment summary box: 285 constants -->
 
-The identity is also a right identity, which the prover derives from all three axioms:
+The identity is also a right identity, which the prover derives from all three axioms. Expand the [ProofObject]() to see the equation and axioms in the prover's notation. In this example `f1`, `f2` and `f3` stand for `mul`, `x` and `one`, respectively.
 
 ```wl
 TypeTheoryFindProof[ForAll[{Typed[x, G]}, mul[x, one] == x]]
@@ -213,7 +213,7 @@ With the premises named:
 
 ```wl
 TypeTheoryProof[ForAll[{Typed[a, Integers], Typed[b, Integers]}, (0 + a) + b == b + a], "Integers",
-    {TypeTheoryTactic["FindProof", {"integerAdditionZeroLeft", "integerAdditionCommutativity"}]}]
+    {TypeTheoryTactic["FindProof"[{"integerAdditionZeroLeft", "integerAdditionCommutativity"}]]}]
 ```
 
 <!-- => Proof complete -->
@@ -281,7 +281,7 @@ Give the same premise to the tactic in a proof.
 
 ```wl
 TypeTheoryProof[ForAll[{Typed[f, Naturals -> Naturals]}, AllValuesBounded[f, 2] \[Implies] InitialValueBounded[f, 2]],
-    {TypeTheoryTactic["FindProof", {BoundAtZero}]}]
+    {TypeTheoryTactic["FindProof"[{BoundAtZero}]]}]
 ```
 
 <!-- => Proof complete -->

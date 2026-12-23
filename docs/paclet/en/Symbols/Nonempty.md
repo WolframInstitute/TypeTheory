@@ -108,7 +108,7 @@ proof = TypeTheoryProof[ForAll[{Typed[A, TypeUniverse[1]], Typed[h, Nonempty[A]]
 The pair of the element with itself:
 
 ```wl
-TypeTheoryTactic["Exact", "nonempty"["pair"[x, x]]][proof]
+TypeTheoryTactic["Exact"["nonempty"["pair"[x, x]]]][proof]
 ```
 
 <!-- => Proof complete -->

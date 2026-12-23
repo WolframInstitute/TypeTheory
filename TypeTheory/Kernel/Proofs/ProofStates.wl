@@ -26,37 +26,37 @@ left, since their solutions may mention those variables.
 
 The tactics:
 
-	"Introduce", x, ...     x : A |- B for a goal ForAll[{Typed[x, A]}, B] or A -> B, unfolding definitions to find it
-	"Exact", term           solves the goal with term
-	"Apply", term           solves the goal with term applied to as many new goals as its conclusion needs
+	"Introduce"[x, ...]     x : A |- B for a goal ForAll[{Typed[x, A]}, B] or A -> B, unfolding definitions to find it
+	"Exact"[term]           solves the goal with term
+	"Apply"[term]           solves the goal with term applied to as many new goals as its conclusion needs
 	"Reflexivity"           solves a goal a == b whose sides are definitionally equal, of Equal or of another type
 	                        of equations, such as an imported library's
-	"Induction", x          splits on the variable x of an inductive type: one goal per constructor, taking
+	"Induction"[x]          splits on the variable x of an inductive type: one goal per constructor, taking
 	                        the constructor's fields and an induction hypothesis per recursive field; the
 	                        indices of x's type must be variables, and hypotheses that depend on x or them
 	                        are generalized
-	"Cases", x              splits on x as "Induction" does, each goal taking the constructor's fields alone
-	"Induction", term       for a term that is no hypothesis, splits on a new variable that takes the place of
-	"Cases", term           every copy of the term in the goal; a proof is split though the goal has no copy of it
-	"Generalize", h, ...    moves the hypotheses h, ..., with those that depend on them, back into the goal
-	"Clear", h, ...         removes the hypotheses h, ..., which nothing left depends on: not the goal, another
+	"Cases"[x]              splits on x as "Induction" does, each goal taking the constructor's fields alone
+	"Induction"[term]       for a term that is no hypothesis, splits on a new variable that takes the place of
+	"Cases"[term]           every copy of the term in the goal; a proof is split though the goal has no copy of it
+	"Generalize"[h, ...]    moves the hypotheses h, ..., with those that depend on them, back into the goal
+	"Clear"[h, ...]         removes the hypotheses h, ..., which nothing left depends on: not the goal, another
 	                        hypothesis, nor the hole of a goal that may use them; the goal keeps its id and case. A
 	                        hypothesis is a name, the last one so named, or its position k in the goal's hypotheses,
 	                        counted from the last for a negative k, which names a hypothesis a later one shadows
 	"Constructor"           applies the first constructor of the goal's inductive type that applies
 	"Assumption"            solves the goal with a hypothesis of the same type
-	"Hole", annotation      closes the goal with a hole, a proof left to give, which the theorem declares (Holes.wl)
-	"Refine", term, goals   solves the goal with a core term whose holes are the goals listed, each with binders of its
+	"Hole"[annotation]      closes the goal with a hole, a proof left to give, which the theorem declares (Holes.wl)
+	"Refine"[term, goals]   solves the goal with a core term whose holes are the goals listed, each with binders of its
 	                        own, an id and a case, as a program translating a proof step by step gives them (refineGoal)
-	"Focus", id             puts the open goal listed with the id first; "Focus", k puts the kth open goal first, counted
+	"Focus"[id]             puts the open goal listed with the id first; "Focus"[k] puts the kth open goal first, counted
 	                        from the last for a negative k, so that a goal no "Refine" named can be chosen
-	"Rewrite", h            replaces the first instance in the goal of the left side of the equation h, and every
-	                        copy of it, by the right side; "Rewrite", h, "RightToLeft" replaces the right side;
+	"Rewrite"[h]            replaces the first instance in the goal of the left side of the equation h, and every
+	                        copy of it, by the right side; "Rewrite"[h, "RightToLeft"] replaces the right side;
 	                        with "At" -> k last, it rewrites the hypothesis k instead
-	"Change", statement     replaces the goal by a statement equal to it by computation
-	"Have", h, statement    makes the statement a goal of its own, to prove first, and the goal goes on with it as the
+	"Change"[statement]     replaces the goal by a statement equal to it by computation
+	"Have"[h, statement]    makes the statement a goal of its own, to prove first, and the goal goes on with it as the
 	                        hypothesis h
-	"RewriteRepeated", h, ...
+	"RewriteRepeated"[h, ...]
 	                        rewrites with the equations h, ... until none applies, as ReplaceRepeated does where
 	                        "Rewrite" is Replace, then closes an equation whose sides are equal by computation; a
 	                        definition among them unfolds where it computes; the equations may be given as a list
@@ -91,8 +91,8 @@ The tactics:
 	"FindProof"             introduces the goal's variables and hypotheses and proves the equation left from them and
 	                        from theorems and axioms of the environment that are equations for all values, selected by
 	                        SInE, by replaying a proof that THVMLink's TFindProof finds where it loads, else
-	                        FindEquationalProof (FindProof.wl); "FindProof", {name, ...} takes those premises, and
-	                        "FindProof", All every one; options Method, TimeConstraint and "MaxPremises" last. A goal
+	                        FindEquationalProof (FindProof.wl); "FindProof"[{name, ...}] takes those premises, and
+	                        "FindProof"[All] every one; options Method, TimeConstraint and "MaxPremises" last. A goal
 	                        that is no equation, or an equation the equational route does not prove, goes as TPTP to a
 	                        prover in the kernel's process, where there is one (THVMLink's FindProof program, another
 	                        process, is not run); each step of the prover's TSTP proof is proved again, or else the
@@ -102,13 +102,13 @@ The tactics:
 	                        to a positive factor, which Wolfram finds (SumsOfSquares.wl)
 	"Witness"               proves Exists[{Typed[x1, A1], ...}, p], each Ai the natural numbers or the integers, with
 	                        values that Wolfram finds, by FindInstance or among the smallest values, p of them proved
-	                        by "Decide" or left as the goal; "Witness", v1, ... takes the integers given, and
-	                        "Witness", t1, ... with terms takes them as the witnesses of the first variables of an
+	                        by "Decide" or left as the goal; "Witness"[v1, ...] takes the integers given, and
+	                        "Witness"[t1, ...] with terms takes them as the witnesses of the first variables of an
 	                        existential statement over any types
 	"Counterexample"        proves Not[ForAll[{Typed[x1, A1], ...}, p]] with values at which p fails that Wolfram
 	                        finds, the smallest first: the universal statement applied to them and to a proof of each
 	                        premise of p gives the conclusion of p there, which a proof of its negation refutes; the
-	                        premises and the negation are proved by "Decide" or left as goals; "Counterexample", v1, ...
+	                        premises and the negation are proved by "Decide" or left as goals; "Counterexample"[v1, ...]
 	                        takes the values given
 	Automatic               tries the tactics of a portfolio in turn until one closes the goal: "Assumption", "Decide",
 	                        "Counterexample", "Intuitionistic" and "Classical" on the goal as stated, then, its
@@ -166,44 +166,44 @@ TypeTheoryProof[statement, environment] starts the proof in the TypeTheoryEnviro
 TypeTheoryProof[TypeTheoryTerm[statement, environment]] does the same.\n\
 TypeTheoryProof[statement, {tactic1, tactic2, ...}], TypeTheoryProof[statement, environment, {tactic1, ...}] and \
 TypeTheoryProof[TypeTheoryTerm[statement, environment], {tactic1, ...}] apply the TypeTheoryTactic tactics in turn; in a list written out, \
-a tactic may be written \"name\" or \"name\"[arguments...] for TypeTheoryTactic[\"name\", arguments...], as in {\"Introduce\"[n], \"Reflexivity\"}.\n\
+a tactic may be written \"name\" or \"name\"[arguments...] for TypeTheoryTactic[\"name\"[arguments...]], as in {\"Introduce\"[n], \"Reflexivity\"}.\n\
 TypeTheoryProof[statement, Automatic] and TypeTheoryProof[statement, environment, Automatic] prove statement by TypeTheoryTactic[Automatic], \
 which tries the tactics of a portfolio in turn until one proves it; in a list of tactics, Automatic stands for TypeTheoryTactic[Automatic].\n\
 proof[\"Goals\"] gives the open goals as TypeTheoryTerm[RightTee[{Typed[x, type], ...}, goal], environment]; proof[\"Term\"] gives the proof term; \
 proof[\"Statement\"] gives the statement; proof[\"Environment\"] gives the environment. \
 The option \"UniverseParameters\" -> {u, ...} lists the universe parameters; Automatic takes the symbols and strings in universe levels in the order they appear."
-TypeTheoryTactic::usage = "TypeTheoryTactic[name, arguments...] is a tactic: TypeTheoryTactic[name, arguments...][proof] applies it to the first goal of the TypeTheoryProof proof, and gives proof itself where proof is a Failure. \
-Its arguments are held, and TypeTheoryTactic[name[arguments...]] is TypeTheoryTactic[name, arguments...].\n\
-TypeTheoryTactic[\"Introduce\", x, ...] introduces the variables or hypotheses of a universal statement or implication.\n\
-TypeTheoryTactic[\"Exact\", term] solves the goal with term.\n\
-TypeTheoryTactic[\"Apply\", term] solves the goal with term applied to new goals.\n\
-TypeTheoryTactic[\"Refine\", term, goals] solves the goal with a core term whose holes metavariable[k] are the goals listed, each <|\"Type\" -> type, \"Context\" -> binders, \"Id\" -> id, \"Case\" -> case|>, as a program translating a proof gives them.\n\
-TypeTheoryTactic[\"Focus\", id] puts the open goal listed with the id first.\n\
-TypeTheoryTactic[\"Focus\", k] puts the kth open goal first, counted from the last for a negative k.\n\
+TypeTheoryTactic::usage = "TypeTheoryTactic[name[arguments...]] represents a tactic with held arguments. TypeTheoryTactic[name] represents a tactic without arguments.\n\
+TypeTheoryTactic[operator] applies a Wolfram Language operator to an open proof when the tactic runs. The operator can give a TypeTheoryTerm, a tactic, a list of tactics, the updated proof or a Failure.\n\
+TypeTheoryTactic[\"Introduce\"[x, ...]] introduces the variables or hypotheses of a universal statement or implication.\n\
+TypeTheoryTactic[\"Exact\"[term]] solves the goal with term.\n\
+TypeTheoryTactic[\"Apply\"[term]] solves the goal with term applied to new goals.\n\
+TypeTheoryTactic[\"Refine\"[term, goals]] solves the goal with a core term whose holes metavariable[k] are the goals listed, each <|\"Type\" -> type, \"Context\" -> binders, \"Id\" -> id, \"Case\" -> case|>, as a program translating a proof gives them.\n\
+TypeTheoryTactic[\"Focus\"[id]] puts the open goal listed with the id first.\n\
+TypeTheoryTactic[\"Focus\"[k]] puts the kth open goal first, counted from the last for a negative k.\n\
 TypeTheoryTactic[\"Reflexivity\"] solves an equation whose sides are equal by computation.\n\
-TypeTheoryTactic[\"Induction\", x] splits on the variable x of an inductive type, one goal per constructor.\n\
-TypeTheoryTactic[\"Cases\", x] splits on x without induction hypotheses.\n\
-TypeTheoryTactic[\"Generalize\", h, ...] moves the hypotheses h, ..., and those that depend on them, back into the goal.\n\
-TypeTheoryTactic[\"Clear\", h, ...] removes the hypotheses h, ... from the goal, which nothing left depends on; each h is a name or a position among the goal's hypotheses.\n\
+TypeTheoryTactic[\"Induction\"[x]] splits on the variable x of an inductive type, one goal per constructor.\n\
+TypeTheoryTactic[\"Cases\"[x]] splits on x without induction hypotheses.\n\
+TypeTheoryTactic[\"Generalize\"[h, ...]] moves the hypotheses h, ..., and those that depend on them, back into the goal.\n\
+TypeTheoryTactic[\"Clear\"[h, ...]] removes the hypotheses h, ... from the goal, which nothing left depends on; each h is a name or a position among the goal's hypotheses.\n\
 TypeTheoryTactic[\"Constructor\"] applies the first constructor of the goal's inductive type that applies to it.\n\
 TypeTheoryTactic[\"Assumption\"] solves the goal with a hypothesis of the same type.\n\
-TypeTheoryTactic[\"Rewrite\", h] replaces an instance of the left side of the equation h in the goal by its right side; \
-TypeTheoryTactic[\"Rewrite\", h, \"RightToLeft\"] replaces the right side by the left.\n\
-TypeTheoryTactic[\"Rewrite\", h, \"At\" -> k] and TypeTheoryTactic[\"Rewrite\", h, \"RightToLeft\", \"At\" -> k] rewrite the hypothesis k instead of the goal.\n\
-TypeTheoryTactic[\"Change\", statement] replaces the goal by statement, which must be equal to it by computation.\n\
-TypeTheoryTactic[\"Have\", h, statement] makes statement a goal to prove first, and the goal goes on with it as the hypothesis h.\n\
-TypeTheoryTactic[\"RewriteRepeated\", h1, h2, ...] rewrites the goal with the equations until none applies, as ReplaceRepeated does where \"Rewrite\" is Replace, then closes it if its sides are equal by computation; \
+TypeTheoryTactic[\"Rewrite\"[h]] replaces an instance of the left side of the equation h in the goal by its right side; \
+TypeTheoryTactic[\"Rewrite\"[h, \"RightToLeft\"]] replaces the right side by the left.\n\
+TypeTheoryTactic[\"Rewrite\"[h, \"At\" -> k]] and TypeTheoryTactic[\"Rewrite\"[h, \"RightToLeft\", \"At\" -> k]] rewrite the hypothesis k instead of the goal.\n\
+TypeTheoryTactic[\"Change\"[statement]] replaces the goal by statement, which must be equal to it by computation.\n\
+TypeTheoryTactic[\"Have\"[h, statement]] makes statement a goal to prove first, and the goal goes on with it as the hypothesis h.\n\
+TypeTheoryTactic[\"RewriteRepeated\"[h1, h2, ...]] rewrites the goal with the equations until none applies, as ReplaceRepeated does where \"Rewrite\" is Replace, then closes it if its sides are equal by computation; \
 a definition among h1, h2, ... unfolds where it computes, as Join does on Prepend[l, x], with its recursive calls folded back; the equations may also be given as one list.\n\
 TypeTheoryTactic[\"Decide\"] proves a closed statement by computing its decision, the instance of Decidable that elaboration finds: \
 the prelude's decide == and <= of natural numbers, And, Or, Not, True and False, and an environment may declare more.\n\
 TypeTheoryTactic[\"FindInstance\"] proves Exists[{Typed[x1, Naturals], ...}, p] with witnesses that Wolfram's FindInstance finds, proving p of them by computing its decision.\n\
 TypeTheoryTactic[\"Witness\"] proves Exists[{Typed[x1, domain1], ...}, p], each domain the natural numbers or the integers, with values that Wolfram finds, \
 by ExtendedGCD for linear integer equations, by FindInstance or among the smallest values, proving p of them by computing its decision, or leaving it as the goal where the decision does not compute; \
-TypeTheoryTactic[\"Witness\", v1, ...] takes the integers v1, ... as the values.\n\
+TypeTheoryTactic[\"Witness\"[v1, ...]] takes the integers v1, ... as the values.\n\
 TypeTheoryTactic[\"Counterexample\"] proves Not[ForAll[{Typed[x1, domain1], ...}, p]], each domain the natural numbers or the integers, with values at which p fails \
 that Wolfram finds, the smallest first: the universal statement applied to them and to a proof of each premise of p gives the conclusion of p there, which a proof \
 of its negation refutes; the premises and the negation are proved by computing their decisions, or left as goals. \
-TypeTheoryTactic[\"Counterexample\", v1, ...] takes the integers v1, ... as the values.\n\
+TypeTheoryTactic[\"Counterexample\"[v1, ...]] takes the integers v1, ... as the values.\n\
 TypeTheoryTactic[\"Ring\"] proves an equation of natural numbers that holds in every commutative semiring, such as (a + b)^2 == a^2 + 2 a b + b^2, \
 and an equation of integers that holds in every commutative ring.\n\
 TypeTheoryTactic[\"PolynomialReduce\"] proves an equation of natural numbers from the equations among the hypotheses, by a polynomial combination of them that Wolfram finds.\n\
@@ -216,7 +216,7 @@ by replaying a proof that Wolfram's FindEquationalProof finds.\n\
 TypeTheoryTactic[\"FindProof\"] introduces the goal's variables and hypotheses and proves the equation left from the hypotheses and from premises, \
 theorems and axioms of the environment, that are equations of its type for all values of their variables, the premises selected for the goal by their \
 constants (SInE), by replaying a proof that a first-order prover finds: THVMLink's TFindProof where it is installed and loads, else Wolfram's FindEquationalProof. \
-TypeTheoryTactic[\"FindProof\", {name, ...}] takes the theorems and axioms name, ... as the premises, and TypeTheoryTactic[\"FindProof\", All] every one there is. \
+TypeTheoryTactic[\"FindProof\"[{name, ...}]] takes the theorems and axioms name, ... as the premises, and TypeTheoryTactic[\"FindProof\"[All]] every one there is. \
 Options: Method -> Automatic, \"TFindProof\" or \"FindEquationalProof\"; TimeConstraint -> 30, the prover's seconds; \"MaxPremises\" -> 16, the most premises selected. \
 A goal that is no equation, where THVMLink proves TPTP problems in the kernel's process (its ATP`$TPTPInProcess), goes to it as a TPTP problem with premises among the theorems, axioms \
 and definitions that state first-order formulas; each step of the prover's TSTP proof is proved again, or else the saturation proves the goal again from the premises the proof cites. \
@@ -265,15 +265,25 @@ SetAttributes[TypeTheoryProof, HoldAllComplete]
 SetAttributes[TypeTheoryTactic, HoldAllComplete]
 SetAttributes[TypeTheoryTactic, SequenceHold]
 
-(* a tactic may be written as its name applied to its arguments, held as TypeTheoryTactic holds them *)
-TypeTheoryTactic[name_String[arguments___]] := TypeTheoryTactic[name, arguments]
-TypeTheoryTactic[name_Symbol, arguments___] /; StringQ[name] := With[{evaluated = name}, TypeTheoryTactic[evaluated, arguments]]
+(* A built-in tactic is a held call. Resolve a variable containing a tactic name without
+   evaluating a user-defined function while a tactic is being constructed. *)
+TypeTheoryTactic[name_Symbol] /; MatchQ[OwnValues[name], {Verbatim[RuleDelayed][_, _String]}] :=
+	With[{evaluated = name}, TypeTheoryTactic[evaluated]]
 
-(* the name of a tactic and its arguments, held, which tactic[property] and Information[tactic, property] give alike *)
+TypeTheoryTactic[name_String[___]]["Name"] := name
+TypeTheoryTactic[_String[arguments___]]["Arguments"] := HoldComplete[arguments]
+TypeTheoryTactic[_String[___]]["Properties"] := {"Name", "Arguments"}
+TypeTheoryTactic /: Information[tactic : TypeTheoryTactic[_String[___]], property : "Name" | "Arguments" | "Properties"] := tactic[property]
+
+(* Older scripts and the inert records in saved environments store the name and arguments
+   separately. Display those records in the same notation as the calls in a notebook. *)
+TypeTheoryTactic[name_Symbol, arguments__] /; StringQ[name] := With[{evaluated = name}, TypeTheoryTactic[evaluated[arguments]]]
 TypeTheoryTactic[name : _String | Automatic, ___]["Name"] := name
 TypeTheoryTactic[_String | Automatic, arguments___]["Arguments"] := HoldComplete[arguments]
 TypeTheoryTactic[_String | Automatic, ___]["Properties"] := {"Name", "Arguments"}
 TypeTheoryTactic /: Information[tactic : TypeTheoryTactic[_String | Automatic, ___], property : "Name" | "Arguments" | "Properties"] := tactic[property]
+TypeTheoryTactic /: MakeBoxes[TypeTheoryTactic[name_String, arguments__], format : StandardForm | TraditionalForm] :=
+	MakeBoxes[TypeTheoryTactic[name[arguments]], format]
 
 
 (* A proof state holds an Association, and patterns such as TypeTheoryProof[_Association] must not start
@@ -302,16 +312,16 @@ preparedArgument[other_] := Replace[other, tactics_List :> Map[preparedTactic, t
    a symbol is read by its value *)
 SetAttributes[preparedTactic, HoldAllComplete]
 preparedTactic[name_String] /; tacticNameQ[name] := TypeTheoryTactic[name]
-preparedTactic[name_String[arguments___]] /; tacticNameQ[name] := TypeTheoryTactic[name, arguments]
+preparedTactic[call : name_String[___]] /; tacticNameQ[name] := TypeTheoryTactic[call]
 preparedTactic[Automatic] := TypeTheoryTactic[Automatic]
 preparedTactic[tactic_TypeTheoryTactic] := tactic
-preparedTactic[term : (_String | _String[___])] := TypeTheoryTactic["Exact", term]
+preparedTactic[term : (_String | _String[___])] := TypeTheoryTactic["Exact"[term]]
 preparedTactic[other_] := Replace[other, {
 	name_String /; tacticNameQ[name] :> TypeTheoryTactic[name],
-	name_String[arguments___] /; tacticNameQ[name] :> TypeTheoryTactic[name, arguments],
+	call : name_String[___] /; tacticNameQ[name] :> TypeTheoryTactic[call],
 	tactic_TypeTheoryTactic :> tactic,
 	Automatic :> TypeTheoryTactic[Automatic],
-	_ :> TypeTheoryTactic["Exact", other]
+	_ :> TypeTheoryTactic["Exact"[other]]
 }]
 
 (* the names of the tactics, as their definitions give them, alone or as alternatives, mode : "Induction" | "Cases", and
@@ -572,14 +582,54 @@ goalDisplay[data_, goal_] := Quiet @ catchKernelFailure[goalTerm[data, goal]]
    the cause, where the tactic left unevaluated around the Failure was no proof, and the Failure's message, which takes
    that expression as its parameter, held the inner Failure's template, whose slot the outer template filled again
    without end (exit 139 in W15) *)
-TypeTheoryTactic[_String | Automatic, ___][failure_Failure] := failure
+TypeTheoryTactic[_][failure_Failure] := failure
+TypeTheoryTactic[_String | Automatic, __][failure_Failure] := failure
 
-(* a tactic by its name, or Automatic, the portfolio; the proof it gives records it after the tactics of the proof it
-   was applied to, whatever the tactics that ran inside it recorded *)
-(tactic : TypeTheoryTactic[name : _String | Automatic, arguments___])[TypeTheoryProof[data_Association]] := catchKernelFailure @ Replace[data["Goals"], {
+(* Only primitive steps enter the replay log. Keep its original inert representation for
+   declarations, saved environments and readers that match the records structurally. *)
+TypeTheoryTactic[name_String[arguments___]][TypeTheoryProof[data_Association]] :=
+	applyNamedTactic[name, HoldComplete[arguments], data]
+TypeTheoryTactic[name : _String | Automatic, arguments___][TypeTheoryProof[data_Association]] :=
+	applyNamedTactic[name, HoldComplete[arguments], data]
+
+applyNamedTactic::usage = "applyNamedTactic[name, held, data] applies a built-in tactic with held arguments and records it for replay."
+applyNamedTactic[name_, HoldComplete[arguments___], data_] := catchKernelFailure @ Replace[data["Goals"], {
 	{} :> kernelFailure["NoGoals", "The proof has no open goals.", {}],
-	{goal_, ___} :> recordedTactic[withOpenGoals[data, proofState[runTactic[name, Hold[arguments], data, goal]]], Append[Lookup[data, "Tactics", {}], tactic]]
+	{goal_, ___} :> recordedTactic[
+		withOpenGoals[data, proofState[runTactic[name, Hold[arguments], data, goal]]],
+		Append[Lookup[data, "Tactics", {}], TypeTheoryTactic[name, arguments]]
+	]
 }]
+
+(* A Wolfram Language operator runs only on explicit application to an open proof.
+   It can inspect the goals and propose steps, or apply them itself. A failed
+   attempt leaves the original proof available to the next branch of a search. *)
+TypeTheoryTactic[operator : (_Symbol | _Symbol[___])][proof : TypeTheoryProof[data_Association]] /;
+	HoldComplete[operator] =!= HoldComplete[Automatic] := catchKernelFailure @ Replace[data["Goals"], {
+		{} :> kernelFailure["NoGoals", "The proof has no open goals.", {}],
+		{goal_, ___} :> customTacticResult[operator[proof], proof, data, goal]
+	}]
+
+customTacticResult::usage = "customTacticResult[result, proof, data, goal] runs the steps a custom tactic gives, or accepts a continuation of the same proof."
+customTacticResult[failure_Failure, _, _, _] := failure
+customTacticResult[term : TypeTheoryTerm[expression_, ___], proof_, data_, goal_] :=
+	If[termEnvironment[term] === data["Environment"],
+		TypeTheoryTactic["Exact"[expression]][proof],
+		tacticFailure["TacticEnvironmentMismatch", "The term proposed for the goal `1` belongs to another environment.", data, goal]
+	]
+customTacticResult[step_TypeTheoryTactic, proof_, _, _] := step[proof]
+customTacticResult[steps : {___TypeTheoryTactic}, proof_, _, _] := runTactics[proof, steps]
+customTacticResult[result : TypeTheoryProof[next_Association], _, data_, _] /;
+	And[
+		Lookup[next, "Root"] === data["Root"],
+		Lookup[next, "Environment"] === data["Environment"],
+		Lookup[next, "Statement"] === data["Statement"],
+		ListQ[Lookup[next, "Tactics"]],
+		Take[next["Tactics"], UpTo[Length[data["Tactics"]]]] === data["Tactics"]
+	] := result
+customTacticResult[_, _, data_, goal_] := tacticFailure[
+	"InvalidTacticResult", "A custom tactic for the goal `1` must give a term, a tactic, a list of tactics, a continuation of the proof or a Failure.", data, goal
+]
 
 recordedTactic[TypeTheoryProof[result_Association], tactics_List] := proofState[Append[result, "Tactics" -> tactics]]
 recordedTactic[other_, _] := other

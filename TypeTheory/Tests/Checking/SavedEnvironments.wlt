@@ -663,3 +663,38 @@ VerificationTest[
 	{{{True, False, False, False}, {True, False, False, False}}, True, 0},
 	TestID -> "A-saved-theorems-tactics-are-tactics-or-the-file-is-refused"
 ]
+
+(* A custom tactic leaves only built-in steps in a saved theorem. With the function gone, both formats give those steps
+   back with their arguments held, and the steps prove the statement again. *)
+VerificationTest[
+	Module[{dir = CreateDirectory[], reflexive, environment, files, results, statement = HoldComplete[ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n]]},
+		reflexive[proof_] := Replace[First[proof["Goals"]], {
+			HoldPattern[TypeTheoryTerm[RightTee[_, Equal[left_, _]], goalEnvironment_]] :> TypeTheoryTerm["equalityReflexivity"[left], goalEnvironment],
+			_ :> Failure["EquationExpected", <||>]
+		}];
+		environment = Append[prelude, TypeTheoryTheorem["operatorZeroRight", TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n], prelude, {"Introduce"[n], TypeTheoryTactic[reflexive]}]]];
+		files = Map[Function[name, FileNameJoin[{dir, name}]], {"operator.wxf", "operator.tte"}];
+		Map[Function[file, Export[file, environment]], files];
+		ClearAll[reflexive];
+		results = Block[{n = 8},
+			Map[
+				Function[file, With[{loaded = TypeTheoryEnvironment[File[file]]},
+					With[{steps = loaded["operatorZeroRight"]["Tactics"]},
+						{
+							Map[Function[step, step["Name"]], steps],
+							First[steps]["Arguments"],
+							steps === environment["operatorZeroRight"]["Tactics"],
+							Replace[statement, HoldComplete[held_] :> TypeTheoryProof[held, loaded, steps]["Goals"]],
+							Head[TypeTheoryCheck[loaded]]
+						}
+					]
+				]],
+				files
+			]
+		];
+		DeleteDirectory[dir, DeleteContents -> True];
+		results
+	],
+	ConstantArray[{{"Introduce", "Exact"}, HoldComplete[n], True, {}, Success}, 2],
+	TestID -> "A-theorem-proved-by-a-custom-tactic-replays-from-a-saved-file-without-the-function"
+]

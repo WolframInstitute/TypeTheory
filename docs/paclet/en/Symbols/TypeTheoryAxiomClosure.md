@@ -128,7 +128,7 @@ TypeTheoryAxiomClosure[TypeTheoryProof[2 + 2 == 4, {"Decide"}]]
 A proof of excluded middle for every proposition, by the theorem:
 
 ```wl
-classical = TypeTheoryProof[ForAll[{a}, a || ! a], {"Introduce"[a], TypeTheoryTactic["Apply", "excludedMiddle"]}]
+classical = TypeTheoryProof[ForAll[{a}, a || ! a], {"Introduce"[a], TypeTheoryTactic["Apply"["excludedMiddle"]]}]
 ```
 
 <!-- => Proof complete -->
