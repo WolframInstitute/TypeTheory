@@ -347,6 +347,76 @@ VerificationTest[
 	TestID -> "A-proof-in-a-list-of-declarations-runs-in-the-environment-built-so-far"
 ]
 
+(* The reference order is the order in the value, including the domains of binders and all three
+   parts of a let. Binder names and the name on a projection are not constant occurrences. *)
+VerificationTest[
+	With[
+		{
+			references = WolframInstitute`TypeTheory`Checking`Declarations`Private`termConstantReferences,
+			application = WolframInstitute`TypeTheory`PackageScope`application,
+			constantReference = WolframInstitute`TypeTheory`PackageScope`constantReference,
+			dependentFunctionType = WolframInstitute`TypeTheory`PackageScope`dependentFunctionType,
+			lambdaAbstraction = WolframInstitute`TypeTheory`PackageScope`lambdaAbstraction,
+			localDefinition = WolframInstitute`TypeTheory`PackageScope`localDefinition,
+			projection = WolframInstitute`TypeTheory`PackageScope`projection,
+			cubicalSystem = WolframInstitute`TypeTheory`PackageScope`cubicalSystem
+		},
+		Module[{domain, argument, letType, letValue, target, spine, binders},
+			domain = constantReference[HoldComplete["domain"], {}];
+			argument = constantReference[HoldComplete["argument"], {}];
+			letType = constantReference[HoldComplete["type"], {}];
+			letValue = constantReference[HoldComplete["value"], {}];
+			target = constantReference[HoldComplete["target"], {}];
+			spine = Nest[Function[tail, Construct[application, tail, argument]], domain, 2048];
+			binders = dependentFunctionType[HoldComplete["x"], domain,
+				lambdaAbstraction[HoldComplete["y"], argument,
+					localDefinition[HoldComplete["z"], letType, letValue,
+						projection[HoldComplete["structure"], 1, application[target, domain]]], "Explicit"], "Explicit"];
+			{references[binders], references[spine], references[cubicalSystem[{{target, argument}, {target, domain}}]]}
+		]
+	],
+	{
+		{HoldComplete["domain"], HoldComplete["argument"], HoldComplete["type"], HoldComplete["value"], HoldComplete["target"]},
+		{HoldComplete["domain"], HoldComplete["argument"]},
+		{HoldComplete["target"], HoldComplete["argument"], HoldComplete["domain"]}
+	},
+	TestID -> "Definition-references-keep-first-encounter-order-through-binders-lets-projections-and-deep-applications"
+]
+
+(* A shared subtree can occur on either side of the change to the explicit stack. The names
+   from the first visit keep their places, and a new walk starts with both sets empty. *)
+VerificationTest[
+	With[
+		{
+			references = WolframInstitute`TypeTheory`Checking`Declarations`Private`termConstantReferences,
+			application = WolframInstitute`TypeTheory`PackageScope`application,
+			constantReference = WolframInstitute`TypeTheory`PackageScope`constantReference,
+			projection = WolframInstitute`TypeTheory`PackageScope`projection,
+			cubicalSystem = WolframInstitute`TypeTheory`PackageScope`cubicalSystem
+		},
+		Module[{shared, early, late, nested, compare},
+			early = constantReference[HoldComplete["early"], {}];
+			late = constantReference[HoldComplete["late"], {}];
+			shared = application[constantReference[HoldComplete["first"], {}], constantReference[HoldComplete["second"], {}]];
+			nested[term_, count_] := Nest[Function[child, Construct[projection, HoldComplete["ignored"], 1, child]], term, count];
+			compare[count_] := With[{path = nested[cubicalSystem[{{early, shared}, {late, shared}}], count]},
+				{
+					references[application[shared, path]],
+					references[application[path, shared]],
+					references[shared]
+				}
+			];
+			compare /@ {30, 31, 32}
+		]
+	],
+	ConstantArray[{
+		{HoldComplete["first"], HoldComplete["second"], HoldComplete["early"], HoldComplete["late"]},
+		{HoldComplete["early"], HoldComplete["first"], HoldComplete["second"], HoldComplete["late"]},
+		{HoldComplete["first"], HoldComplete["second"]}
+	}, 3],
+	TestID -> "Shared-definition-references-keep-their-order-across-the-stack-boundary-in-either-direction"
+]
+
 (* deep shared-DAG core terms (2^40 tree nodes, 41 DAG nodes) compute exact definition heights in both deferred
    (coreRecordOf) and non-deferred (definitionHeight) paths, including cubicalSystem branches, and reject undeclared
    universe parameters in bare sorts, compound levels and constant references without expanding the DAG *)

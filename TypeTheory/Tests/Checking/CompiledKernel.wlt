@@ -391,6 +391,99 @@ VerificationTest[
 	TestID -> "Both-kernels-catch-a-forged-height-and-hint"
 ]
 
+(* An opaque definition never contributes the height of its value to a later definition. *)
+VerificationTest[
+	With[
+		{
+			nat = constantReference[HoldComplete[NonNegativeIntegers], {}],
+			zero = naturalLiteral[0],
+			baseRef = constantReference[HoldComplete["walkBase"], {}],
+			nextRef = constantReference[HoldComplete["walkNext"], {}],
+			hiddenRef = constantReference[HoldComplete["walkHidden"], {}]
+		},
+		With[{declarations = {
+			TypeTheoryDefinition["walkBase", Typed[zero, nat], "UniverseParameters" -> {}],
+			TypeTheoryDefinition["walkNext", Typed[baseRef, nat], "UniverseParameters" -> {}],
+			TypeTheoryDefinition["walkHidden", Typed[nextRef, nat], "UniverseParameters" -> {}, "Opaque" -> True],
+			TypeTheoryDefinition["walkAfter", Typed[hiddenRef, nat], "UniverseParameters" -> {}]
+		}},
+			With[{sequential = TypeTheoryEnvironment[prelude, declarations], batch = TypeTheoryEnvironment[prelude, declarations, Method -> compiledMethod]},
+				With[{records = First[batch]["Records"]},
+					{
+						records === First[sequential]["Records"],
+						records[HoldComplete["walkBase"]]["Height"],
+						records[HoldComplete["walkNext"]]["Height"],
+						KeyExistsQ[records[HoldComplete["walkHidden"]], "Height"],
+						records[HoldComplete["walkAfter"]]["Height"],
+						bothKernels[forge[batch, HoldComplete["walkNext"], Function[record, Association[record, "Height" -> 1]]]]
+					}
+				]
+			]
+		]
+	],
+	{True, 1, 2, False, 1, {"DeclarationMismatch", "DeclarationMismatch"}},
+	TestID -> "Definition-heights-stop-at-opaque-values-and-both-kernels-reject-a-forged-height"
+]
+
+(* The old stack and the bounded traversal must give the same six arrays, including their row order.
+   The first leaf of a parent follows any composite sibling. The two sides of the diamond share a
+   subtree that crosses the handoff to the stack. These artificial terms test packing only. *)
+VerificationTest[
+	With[
+		{
+			encode = compiledPrivate["environmentInput"],
+			stackRow = compiledPrivate["termRow"],
+			projection = WolframInstitute`TypeTheory`PackageScope`projection,
+			localDefinition = WolframInstitute`TypeTheory`PackageScope`localDefinition,
+			owner = HoldComplete[InductiveRecursor[Or]]
+		},
+		Module[{sameRows, diamond, mixed, alteredType, alteredRule},
+			sameRows[environment_] := Module[
+				{direct = encode[environment, 0, 0, 1], stack, calls = 0, fields = {"Nodes", "Levels", "Constants", "Flat", "Order", "Settings"}},
+				stack = Block[{
+					WolframInstitute`TypeTheory`Checking`CompiledKernel`Private`recursorRootRow = Function[term, calls++; stackRow[term]]
+				}, encode[environment, 0, 0, 1]];
+				calls > 0 && AssociationQ[direct] && AssociationQ[stack] && AllTrue[fields, Function[field,
+					Developer`PackedArrayQ[direct[field]] && direct[field] === stack[field]
+				]]
+			];
+			diamond = Nest[Function[child, Construct[application, child, child]], naturalLiteral[10301], 40];
+			mixed = localDefinition[HoldComplete["x"], naturalLiteral[10302],
+				application[naturalLiteral[10303], projection[HoldComplete[Or], 1, diamond]], diamond];
+			alteredType = forge[matrixEnvironment, owner, fieldForged["Type", Function[old, mixed]]];
+			alteredRule = forge[matrixEnvironment, owner, ruleForged[Function[old, mixed]]];
+			{sameRows[matrixEnvironment], sameRows[alteredType], sameRows[alteredRule]}
+		]
+	],
+	{True, True, True},
+	TestID -> "Recursor-types-and-rules-keep-all-six-packed-arrays-through-the-stack-handoff"
+]
+
+(* Neither a malformed composite nor an unknown projection can acquire a row. A well-formed
+   application with the wrong rule is encodable but fails the check of the declaration. *)
+VerificationTest[
+	With[
+		{
+			encode = compiledPrivate["environmentInput"],
+			projection = WolframInstitute`TypeTheory`PackageScope`projection,
+			owner = HoldComplete[InductiveRecursor[Or]]
+		},
+		Module[{malformed, unknown, altered},
+			malformed = forge[matrixEnvironment, owner, fieldForged["Type", Function[old, application[old]]]];
+			unknown = forge[matrixEnvironment, owner, ruleForged[Function[old, projection[HoldComplete["absent"], 1, old]]]];
+			altered = forge[matrixEnvironment, owner, ruleForged[Function[old, application[naturalLiteral[0], old]]]];
+			{
+				encode[malformed, 0, 0, 1] === None,
+				encode[unknown, 0, 0, 1] === None,
+				AssociationQ[encode[altered, 0, 0, 1]],
+				bothKernels[altered]
+			}
+		]
+	],
+	{True, True, True, {"DeclarationMismatch", "DeclarationMismatch"}},
+	TestID -> "Recursor-packing-declines-malformed-children-and-both-kernels-reject-a-changed-rule"
+]
+
 (* the compiled kernel takes a recursor as it is, and the inductive types are declared again after it *)
 VerificationTest[
 	bothKernels[forge[prelude, HoldComplete[InductiveRecursor[Or]], Function[record, Association[record, "EliminationUniverse" -> True]]]],
@@ -1104,6 +1197,44 @@ VerificationTest[
 	],
 	{{"EnvironmentChecked", "EnvironmentChecked"}, "TypeMismatch", "TypeMismatch"},
 	TestID -> "Both-kernels-leave-a-match-on-a-proposition-with-data-or-on-an-indexed-recursive-family-alone"
+]
+
+(* Check the thresholds without allocating large inputs. Force the two extreme table sizes on the
+   same small environment and check that a retry preserves the selected size. *)
+VerificationTest[
+	Module[
+		{
+			exponent = compiledPrivate["universeCacheExponent"], encode = compiledPrivate["environmentInput"],
+			check = compiledPrivate["compiledCheckWith"], settingsFor = compiledPrivate["compiledRunSettings"],
+			honest, forged, extended, sized, retryPreservesSize, checkProof
+		},
+		honest = encode[prelude, 0, 0, 1];
+		forged = encode[forge[prelude, HoldComplete["additionZeroLeft"], Function[record, Association[record, "Value" -> naturalLiteral[0]]]], 0, 0, 1];
+		extended = Developer`ToPackedArray[Join[ReplacePart[Normal[honest["Settings"]], 8 -> 21], {17, 500}]];
+		sized[input_, bits_] := Append[input, "Settings" -> Developer`ToPackedArray[ReplacePart[Normal[input["Settings"]], 8 -> bits]]];
+		checkProof[input_] := check[compiledPrivate["compiledKernelFunction"][], input, 1];
+		retryPreservesSize[input_, bits_] := Module[{calls = {}, retry, verdict},
+			retry[_, _, _, _, _, settings_] := (
+				AppendTo[calls, settings[[8]]];
+				If[Length[calls] == 1, {22, 1, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}]
+			);
+			verdict = check[retry, input, 1];
+			MatchQ[verdict, _Success] && calls === {bits, bits}
+		];
+		And[
+			exponent /@ {2^20, 2^20 + 1, 2^21, 2^21 + 1, 2^24} === {20, 21, 21, 22, 22},
+			honest["Settings"][[8]] === 20,
+			settingsFor[Append[honest, "Settings" -> extended]] === extended,
+			AllTrue[{20, 22}, Function[bits,
+				retryPreservesSize[sized[honest, bits], bits] && (! available || (
+					MatchQ[checkProof[sized[honest, bits]], Success["EnvironmentChecked", _]] &&
+					MatchQ[checkProof[sized[forged, bits]], Failure["TypeMismatch", _]]
+				))
+			]]
+		]
+	],
+	True,
+	TestID -> "Universe-cache-sizing-preserves-explicit-settings-retries-and-proof-checks"
 ]
 
 (* an eCapacity retry keeps Settings packed so programInputQ accepts the retried input instead of returning None,

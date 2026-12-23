@@ -774,26 +774,60 @@ definitionHeight[environment_, value_] := 1 + Max[0, Function[constant, Lookup[c
 	termConstantReferences[value]
 ]
 
-(* the constants referenced in a core term, each shared subterm visited once on a cons-list stack *)
-termConstantReferences[root_] := Block[
-	{seenTerms = <||>, foundConstants = <||>, termStack = {root, None}, currentSubterm},
+(* A definition can share a subtree between a short path and a long one. The direct walk
+   and the explicit stack share both sets for this value and finish each child before the next. *)
+$seenDefinitionTerms::usage = "$seenDefinitionTerms records the subterms visited in the current definition's value."
+$definitionConstants::usage = "$definitionConstants holds the distinct constant names in one definition's value in first-encounter order."
+termConstantReferences::usage = "termConstantReferences[term] gives the distinct held constant names referenced by the core term in order of first occurrence."
+termConstantReferences[root_] := Block[{$seenDefinitionTerms = <||>, $definitionConstants = <||>},
+	visitDefinitionPart[root, 0];
+	Keys[$definitionConstants]
+]
+
+visitDefinitionPart::usage = "visitDefinitionPart[term, depth] visits a subterm once, switching to the explicit stack on long paths."
+visitDefinitionPart[term_, depth_] := If[ depth >= 32,
+	visitDefinitionStack[term],
+	If[ ! KeyExistsQ[$seenDefinitionTerms, term],
+		$seenDefinitionTerms[term] = True;
+		visitDefinitionChildren[term, depth + 1]
+	]
+]
+
+visitDefinitionChildren::usage = "visitDefinitionChildren[term, depth] records a constant or visits the children of a core term in order."
+visitDefinitionChildren[constantReference[constant_, _], _] := ($definitionConstants[constant] = True)
+visitDefinitionChildren[application[function_, argument_], depth_] :=
+	(visitDefinitionPart[function, depth]; visitDefinitionPart[argument, depth])
+visitDefinitionChildren[(lambdaAbstraction | dependentFunctionType)[_, domain_, body_, _], depth_] :=
+	(visitDefinitionPart[domain, depth]; visitDefinitionPart[body, depth])
+visitDefinitionChildren[localDefinition[_, type_, value_, body_], depth_] :=
+	(visitDefinitionPart[type, depth]; visitDefinitionPart[value, depth]; visitDefinitionPart[body, depth])
+visitDefinitionChildren[projection[_, _, term_], depth_] := visitDefinitionPart[term, depth]
+visitDefinitionChildren[cubicalSystem[branches_List], depth_] :=
+	Scan[Function[branch, visitDefinitionPart[branch, depth]], Flatten[branches, 1]]
+visitDefinitionChildren[_, _] := Null
+
+(* A deep subtree is exhausted on this stack before the direct walk continues. *)
+definitionReferenceStack::usage = "definitionReferenceStack[term, stack] records a constant or pushes the children that contribute to a definition's height."
+definitionReferenceStack[constantReference[constant_, _], stack_] := ($definitionConstants[constant] = True; stack)
+definitionReferenceStack[application[function_, argument_], stack_] := {function, {argument, stack}}
+definitionReferenceStack[lambdaAbstraction[_, domain_, body_, _], stack_] := {domain, {body, stack}}
+definitionReferenceStack[dependentFunctionType[_, domain_, body_, _], stack_] := {domain, {body, stack}}
+definitionReferenceStack[localDefinition[_, type_, value_, body_], stack_] := {type, {value, {body, stack}}}
+definitionReferenceStack[projection[_, _, term_], stack_] := {term, stack}
+definitionReferenceStack[cubicalSystem[branches_List], stack_] :=
+	Fold[Function[{rest, branch}, {branch, rest}], stack, Reverse[Flatten[branches, 1]]]
+definitionReferenceStack[_, stack_] := stack
+
+visitDefinitionStack::usage = "visitDefinitionStack[root] visits a deep subtree in encounter order without further recursion."
+visitDefinitionStack[root_] := Block[{termStack = {root, None}, currentSubterm},
 	While[ termStack =!= None,
 		currentSubterm = First[termStack];
 		termStack = Last[termStack];
-		If[ ! KeyExistsQ[seenTerms, currentSubterm],
-			seenTerms[currentSubterm] = True;
-			termStack = Replace[currentSubterm, {
-				constantReference[constant_, _] :> (foundConstants[constant] = True; termStack),
-				application[function_, argument_] :> {function, {argument, termStack}},
-				(lambdaAbstraction | dependentFunctionType)[_, domain_, body_, _] :> {domain, {body, termStack}},
-				localDefinition[_, type_, value_, body_] :> {type, {value, {body, termStack}}},
-				projection[_, _, term_] :> {term, termStack},
-				cubicalSystem[branches_List] :> Fold[Function[{rest, branch}, {branch, rest}], termStack, Reverse[Flatten[branches, 1]]],
-				_ -> termStack
-			}]
+		If[ ! KeyExistsQ[$seenDefinitionTerms, currentSubterm],
+			$seenDefinitionTerms[currentSubterm] = True;
+			termStack = definitionReferenceStack[currentSubterm, termStack]
 		]
-	];
-	Keys[foundConstants]
+	]
 ]
 
 (* a theorem is a proposition, or under rules without Prop a type, and its proof is never unfolded *)

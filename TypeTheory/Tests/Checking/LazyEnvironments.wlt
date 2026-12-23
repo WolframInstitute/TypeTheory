@@ -72,6 +72,7 @@ rewriteTTEFile[srcFile_String, dstFile_String, transform_] := Module[
 	BinaryWrite[outStream, newMetaBytes];
 	newDirBytes = Lookup[newState, "RawSectionDirBytes", BinarySerialize[newSecDir, PerformanceGoal -> "Size"]];
 	newDirOff = StreamPosition[outStream];
+	If[TrueQ[Lookup[newState, "KeepLeafDigests", False]], newManifest["LeafBlocks"] = manifest["LeafBlocks"]];
 	newManifest["SectionDirectory"] = sym["sha256Bytes"][newDirBytes];
 	BinaryWrite[outStream, newDirBytes];
 	newManBytes = Lookup[newState, "RawManifestBytes", BinarySerialize[newManifest, PerformanceGoal -> "Size"]];
@@ -383,6 +384,240 @@ VerificationTest[
 	],
 	{True, True, True, True, 0, True},
 	TestID -> "Streaming-batch-writer-with-small-blocks-round-trips-and-matches-WXF-hash"
+]
+
+
+(* ::Section:: *)
+(*Blocks validated once, as they enter the cache*)
+
+
+(* A block whose digest is right and whose contents are not is refused, leaves no cache entry, and is read and refused
+   again on the next fetch through the same handle *)
+VerificationTest[
+	Module[{bad = tteFile["malformed_leaf_blocks"], loaded, source, attempt},
+		rewriteTTEFile[tteFile["streamed"], bad, Function[st,
+			Join[st, Association[MapIndexed[
+				Function[{entry, index},
+					{"Override", "LeafBlocks", First[index]} -> BinarySerialize[ReplacePart[BinaryDeserialize[Apply[st["ReadRaw"], entry]], 1 -> {"no leaf"}], PerformanceGoal -> "Size"]
+				],
+				st["SectionDirectory"]["LeafBlocks"]
+			]]]
+		]];
+		loaded = TypeTheoryEnvironment[File[bad]];
+		source = First[loaded]["LazySource"];
+		attempt = Function[With[{before = WolframInstitute`TypeTheory`PackageScope`$lazyBlockReadCount},
+			{
+				sym["catchKernelFailure"][sym["constantStatementRecord"][loaded, HoldComplete[TwoPlusTwo]]]["Tag"],
+				WolframInstitute`TypeTheory`PackageScope`$lazyBlockReadCount > before
+			}
+		]];
+		{Head[loaded], attempt[], attempt[], FreeQ[Keys[source["BlockCache"]], {"LeafBlocks", _}]}
+	],
+	{TypeTheoryEnvironment, {"SavedEnvironmentInvalid", True}, {"SavedEnvironmentInvalid", True}, True},
+	TestID -> "A-block-whose-digest-is-right-and-whose-contents-are-not-is-refused-on-every-read-and-never-cached"
+]
+
+(* A block's bytes must match its position in this file's manifest. Swap two blocks
+   while keeping the original digests. Both positions must be rejected. *)
+VerificationTest[
+	Module[{bad = tteFile["swapped_leaves"], source, read = WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`readLeafBlock},
+		rewriteTTEFile[tteFile["streamed"], bad, Function[state,
+			With[{ranges = state["SectionDirectory"]["LeafBlocks"]},
+				Join[state, <|
+					"KeepLeafDigests" -> True,
+					{"Override", "LeafBlocks", 1} -> Apply[state["ReadRaw"], First[Rest[ranges]]],
+					{"Override", "LeafBlocks", 2} -> Apply[state["ReadRaw"], First[ranges]]
+				|>]
+			]
+		]];
+		source = First[TypeTheoryEnvironment[File[bad]]]["LazySource"];
+		{
+			sym["catchKernelFailure"][read[source, 1]]["Tag"],
+			sym["catchKernelFailure"][read[source, 2]]["Tag"],
+			FreeQ[Keys[source["BlockCache"]], {"LeafBlocks", _}]
+		}
+	],
+	{"SavedEnvironmentInvalid", "SavedEnvironmentInvalid", True},
+	TestID -> "Reordered-leaf-blocks-are-rejected-at-both-positions-before-caching"
+]
+
+(* The digest in this file covers exactly the surviving bytes of the truncated
+   block. Deserialization must still fail, including on the next attempt. *)
+VerificationTest[
+	Module[{bad = tteFile["truncated_leaves"], source, read = WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`readLeafBlock},
+		rewriteTTEFile[tteFile["streamed"], bad, Function[state,
+			With[{bytes = Apply[state["ReadRaw"], First[state["SectionDirectory"]["LeafBlocks"]]]},
+				Append[state, {"Override", "LeafBlocks", 1} -> ByteArray[Take[Normal[bytes], 2]]]
+			]
+		]];
+		source = First[TypeTheoryEnvironment[File[bad]]]["LazySource"];
+		{
+			sym["catchKernelFailure"][read[source, 1]]["Tag"],
+			sym["catchKernelFailure"][read[source, 1]]["Tag"],
+			FreeQ[Keys[source["BlockCache"]], {"LeafBlocks", _}]
+		}
+	],
+	{"SavedEnvironmentInvalid", "SavedEnvironmentInvalid", True},
+	TestID -> "A-truncated-block-with-its-own-valid-digest-is-refused-twice"
+]
+
+(* A matching section and index in a different environment cannot reuse the
+   warmed block. Replay the donor's bytes under the recipient's manifest. *)
+VerificationTest[
+	Module[
+		{
+			file = tteFile["donor"], bad = tteFile["replayed_leaves"], donor, recipient, warm, bytes,
+			read = WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`readLeafBlock
+		},
+		Export[file, prelude, "Standalone" -> True];
+		donor = First[TypeTheoryEnvironment[File[file]]]["LazySource"];
+		warm = read[donor, 1];
+		bytes = Apply[Function[{offset, size}, ByteArray[Take[Normal[ReadByteArray[file]], {offset + 1, offset + size}]]],
+			First[donor["SectionDirectory"]["LeafBlocks"]]];
+		rewriteTTEFile[tteFile["streamed"], bad, Function[state,
+			Join[state, <|"KeepLeafDigests" -> True, {"Override", "LeafBlocks", 1} -> bytes|>]
+		]];
+		recipient = First[TypeTheoryEnvironment[File[bad]]]["LazySource"];
+		{
+			KeyExistsQ[donor["BlockCache"], {"LeafBlocks", 1}],
+			sym["catchKernelFailure"][read[recipient, 1]]["Tag"],
+			FreeQ[Keys[recipient["BlockCache"]], {"LeafBlocks", _}],
+			read[donor, 1] === warm
+		}
+	],
+	{True, "SavedEnvironmentInvalid", True, True},
+	TestID -> "Replaying-a-warm-block-in-another-environment-does-not-share-the-cache-or-its-digest"
+]
+
+(* An evicted block is read and validated again, and gives the same value *)
+VerificationTest[
+	Block[{WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`$lazyBlockCacheLimit = 4},
+		Module[
+			{
+				source = First[TypeTheoryEnvironment[File[tteFile["streamed"]]]]["LazySource"],
+				fetch = WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`fetchLeaf,
+				first, evicted, before, again
+			},
+			first = fetch[source, 1];
+			Scan[Function[leafId, fetch[source, leafId]], Range[9, 49, 8]];
+			evicted = ! KeyExistsQ[source["BlockCache"], {"LeafBlocks", 1}];
+			before = WolframInstitute`TypeTheory`PackageScope`$lazyBlockReadCount;
+			again = fetch[source, 1];
+			{
+				source["LeafCount"] >= 49, sym["leafTermQ"][first], evicted, again === first,
+				WolframInstitute`TypeTheory`PackageScope`$lazyBlockReadCount - before,
+				KeyExistsQ[source["BlockCache"], {"LeafBlocks", 1}], Length[source["BlockCache"]] <= 4
+			}
+		]
+	],
+	{True, True, True, True, 1, True, True},
+	TestID -> "An-evicted-block-is-read-and-validated-again-and-gives-the-same-value"
+]
+
+(* A label is tested for its role on every fetch, also from a cached block: a binder where a name is wanted, or a name
+   where a binder is, is refused *)
+VerificationTest[
+	Module[
+		{
+			source = First[TypeTheoryEnvironment[File[tteFile["streamed"]]]]["LazySource"],
+			fetch = WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`fetchLabel,
+			cachedQ, labels, binderId, nameId, warmedBinder, warmedName
+		},
+		cachedQ = Function[labelId, KeyExistsQ[source["BlockCache"], {"LabelBlocks", Quotient[labelId - 1, source["Header"]["LabelBlockSize"]] + 1}]];
+		labels = Map[Function[labelId, fetch[source, labelId, Function[True]]], Range[source["LabelCount"]]];
+		binderId = First[FirstPosition[labels, label_ /; sym["binderQ"][Unevaluated[label]], {0}, {1}, Heads -> False]];
+		nameId = First[FirstPosition[labels, label_ /; sym["nameQ"][Unevaluated[label]], {0}, {1}, Heads -> False]];
+		warmedBinder = sym["binderQ"][fetch[source, binderId, sym["binderQ"]]] && cachedQ[binderId];
+		warmedName = sym["nameQ"][fetch[source, nameId, sym["nameQ"]]] && cachedQ[nameId];
+		{
+			binderId > 0 && nameId > 0, warmedBinder,
+			sym["catchKernelFailure"][fetch[source, binderId, sym["nameQ"]]]["Tag"],
+			warmedName,
+			sym["catchKernelFailure"][fetch[source, nameId, sym["binderQ"]]]["Tag"]
+		}
+	],
+	{True, True, "SavedEnvironmentInvalid", True, "SavedEnvironmentInvalid"},
+	TestID -> "A-label-is-tested-for-its-role-on-every-fetch-also-from-a-cached-block"
+]
+
+(* A cached proof block does not open proof rows to a statement read *)
+VerificationTest[
+	Module[
+		{
+			source = First[TypeTheoryEnvironment[File[tteFile["streamed"]]]]["LazySource"],
+			fetchRow = WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`fetchNodeRow,
+			decode = WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`decodeLazyPart,
+			row
+		},
+		row = source["StmtNodeCount"] + 1;
+		{
+			source["ProofNodeCount"] > 0,
+			VectorQ[fetchRow[source, row, True], IntegerQ] && KeyExistsQ[source["BlockCache"], {"ProofNodeBlocks", 1}],
+			sym["catchKernelFailure"][fetchRow[source, row, False]]["Tag"],
+			sym["catchKernelFailure"][decode[source, row, False]]["Tag"]
+		}
+	],
+	{True, True, "SavedEnvironmentInvalid", "SavedEnvironmentInvalid"},
+	TestID -> "A-cached-proof-block-does-not-open-proof-rows-to-a-statement-read"
+]
+
+
+(* ::Section:: *)
+(*Depth of shared subterms*)
+
+
+(* Replace the first few rows of the small-block fixture, retaining its checked
+   leaves and recomputing the block digest. A negative reference names a leaf. *)
+nodeSource::usage = "nodeSource[name, rows] opens a new lazy source with rows at the start of its statement table."
+nodeSource[name_String, rows_List] := Module[{file = tteFile[name]},
+	rewriteTTEFile[tteFile["streamed"], file, Function[state,
+		With[{block = BinaryDeserialize[Apply[state["ReadRaw"], First[state["SectionDirectory"]["NodeBlocks"]]]]},
+			Append[state,
+				{"Override", "NodeBlocks", 1} -> BinarySerialize[Developer`ToPackedArray[Join[rows, Drop[block, Length[rows]]]], PerformanceGoal -> "Size"]
+			]
+		]
+	]];
+	First[TypeTheoryEnvironment[File[file]]]["LazySource"]
+]
+
+(* Row 2 has height two. In row 4 it occurs first at depth two, then
+   at depth three through row 3. Only the second path exceeds three. *)
+sharedRows = {
+	{1, -1, -1, 0, 0},
+	{1, 1, -1, 0, 0},
+	{1, 2, -1, 0, 0},
+	{1, 2, 3, 0, 0}
+}
+
+(* Bind the decoder's limit inside the catch so the evaluator keeps its usual stack. *)
+decodeAtLimit::usage = "decodeAtLimit[source, row, limit] reads a statement at a given node depth limit."
+decodeAtLimit[source_, row_, limit_] := sym["catchKernelFailure"][
+	Block[{WolframInstitute`TypeTheory`PackageScope`$kernelRecursionLimit = limit},
+		WolframInstitute`TypeTheory`Checking`LazyEnvironments`Private`decodeLazyPart[source, row, False]
+	]
+]
+
+VerificationTest[
+	With[{source = nodeSource["depth_limit", sharedRows]},
+		{
+			WolframInstitute`TypeTheory`PackageScope`$kernelRecursionLimit,
+			Head[decodeAtLimit[source, 3, 3]] === sym["application"],
+			decodeAtLimit[source, 3, 2]["Tag"]
+		}
+	],
+	{8000, True, "SavedEnvironmentInvalid"},
+	TestID -> "The-lazy-decoder-uses-the-kernel-limit-and-accepts-the-exact-node-depth"
+]
+
+VerificationTest[
+	With[{source = nodeSource["shared_depth", sharedRows]},
+		{
+			decodeAtLimit[source, 4, 3]["Tag"],
+			Head[decodeAtLimit[source, 4, 4]] === sym["application"]
+		}
+	],
+	{"SavedEnvironmentInvalid", True},
+	TestID -> "A-subtree-first-built-shallow-must-fit-the-deeper-path-in-the-same-root"
 ]
 
 

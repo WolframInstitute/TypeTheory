@@ -99,6 +99,7 @@ PackageScoped[kernelFailure]
 PackageScoped[throwFailure]
 PackageScoped[catchKernelFailure]
 PackageScoped[$kernelFailureTag]
+PackageScoped[$kernelRecursionLimit]
 
 
 (* ::Section:: *)
@@ -152,6 +153,7 @@ throwFailure::usage = "throwFailure[failure] throws failure, to be caught by cat
 catchKernelFailure::usage = "catchKernelFailure[expr] evaluates expr and gives its value, or the Failure a kernel function threw, or Failure[\"RecursionLimit\", ...] \
 if expr recursed past $kernelRecursionLimit."
 $kernelFailureTag::usage = "$kernelFailureTag is the tag kernel failures are thrown with."
+$kernelRecursionLimit::usage = "$kernelRecursionLimit bounds kernel recursion and the number of nodes on a path through a saved term."
 
 
 (* ::Section:: *)
