@@ -4,10 +4,10 @@
    A differential test of argument preparation from the pinned evaluator, evaluated by the host kernel.
    This does not load the evaluator, start its loop or evaluate any of the quoted examples. *)
 
-If[! MemberQ[{2, 3}, Length[$ScriptCommandLine]], Print["Expected the evaluator path and optionally a group from 0 to 5"]; Exit[2]]
+If[! MemberQ[{2, 3}, Length[$ScriptCommandLine]], Print["Expected the evaluator path and optionally a group from 0 to 6"]; Exit[2]]
 source = First[Rest[$ScriptCommandLine]]
 group = If[Length[$ScriptCommandLine] === 2, "All", Last[$ScriptCommandLine]]
-If[! MemberQ[{"All", "0", "1", "2", "3", "4", "5"}, group], Print["Invalid group"]; Exit[2]]
+If[! MemberQ[{"All", "0", "1", "2", "3", "4", "5", "6"}, group], Print["Invalid group"]; Exit[2]]
 If[! FileExistsQ[source] || FileHash[source, "SHA256", "HexString"] =!= "8d9664a7da73ddb7391b6ba4e249374ec6c06d872021510536a72a7d5ff238a3",
 	Print["Expected Evaluator.wl from 6cfe7982e04cee2c6569aac2dc000958a2e92cc3"]; Exit[2]]
 
@@ -18,17 +18,21 @@ Needs["WolframInstitute`TypeTheory`"]
 check::usage = "check[label, result] stops the check unless result is True."
 check[label_, result_] := If[! TrueQ[result], Print["FAIL ", label, " ", Short[result, 4]]; Exit[1]]
 
-environment = Get[FileNameJoin[{DirectoryName[$InputFileName], If[MemberQ[{"All", "5"}, group], "CallPreparation.wl", "ArgumentEvaluation.wl"]}]]
+environment = Get[FileNameJoin[{DirectoryName[$InputFileName], Switch[group, "All" | "6", "ListableThreading.wl", "5", "CallPreparation.wl", _, "ArgumentEvaluation.wl"]}]]
 If[Head[environment] =!= TypeTheoryEnvironment, Print["Failed to load model ", InputForm[Short[environment, 10]]]; Exit[1]]
 names = Complement[Keys[environment], Keys[TypeTheoryEnvironment["Prelude"]]]
 check["theorems", ContainsAll[names, {"argumentChoiceCorrect", "sequenceHoldPreservesArguments", "holdAllCompletePreservesArguments",
 	"spliceDirectSequence", "spliceSequencesCorrect", "completeHoldPreservesPreparation", "evaluateOverridesOrdinaryHold",
 	"writtenUnevaluatedIsMarked", "emptyEvaluateDisappears", "evaluatePairSplicesOnce"}]]
-If[MemberQ[{"All", "5"}, group],
+If[MemberQ[{"All", "5", "6"}, group],
 	check["later theorems", ContainsAll[names, {"writtenUnevaluatedIsRestored", "writtenUnevaluatedIsStripped", "unmarkedIsStripped", "unmarkedIsRestored",
 		"restoredHasNoMarker", "holdAllCompletePreservesSplice", "spliceIntoList", "spliceWherePatternMatches", "noSpliceIsUnchanged",
 		"spliceArgumentsCorrect", "withoutFlatUnchanged", "flattenEachJoin", "flattenSequenceCorrect", "nestedCallIsFlattened", "leavesStayFlat",
 		"writtenStaysFlat", "argumentStaysFlat", "flattenArgumentsIdempotent", "preparedCallIsFlat"}]]
+]
+If[MemberQ[{"All", "6"}, group],
+	check["threading theorems", ContainsAll[names, {"tabulateLength", "tabulateElement", "tabulateList", "listCallArguments", "equalLengthsThread",
+		"unequalLengthsStay", "threadedCallCount", "threadedCallElement", "oneListIsMapped", "listedSequence", "keptFollowThreadedList", "holdAllCompleteStopsThreading", "withoutListableNoThreading"}]]
 ]
 Do[check[name, TypeTheoryAxiomClosure[TypeTheoryTerm @@ {name, environment}] === <||>], {name, names}]
 Print[Length[names], " model declarations with empty axiom closures"]
@@ -235,6 +239,71 @@ If[MemberQ[{"All", "5"}, group],
 ]
 
 If[group === "5", Exit[0]]
+
+If[MemberQ[{"All", "6"}, group],
+	evaluatorBitListable::usage = "evaluatorBitListable[] represents Listable by bit six.";
+	evaluatorBitListable[] := 64;
+	evaluatorBitNonThreadable::usage = "evaluatorBitNonThreadable[] represents NonThreadable by bit seven.";
+	evaluatorBitNonThreadable[] := 128;
+	(* the attributes of the heads inside the arguments: resisting is NonThreadable and spreading is Listable *)
+	evaluatorHeadAttrBits::usage = "evaluatorHeadAttrBits[head] gives the attribute bits of a head of these examples.";
+	evaluatorHeadAttrBits[HoldComplete[resisting]] := 128;
+	evaluatorHeadAttrBits[HoldComplete[spreading]] := 64;
+	evaluatorHeadAttrBits[_HoldComplete] := 0;
+	evaluatorEvalHeldAtomQ[held_HoldComplete] := Length[held] === 1 && Depth[held] === 2;
+	Scan[ToExpression[StringRiffle[Take[lines, #], "\n"]] &,
+		{{146, 146}, {149, 152}, {162, 164}, {401, 409}, {412, 417}, {481, 482}, {485, 531}}];
+	check["threading source definitions", Map[Length, {DownValues[evaluatorEvalHeldCall], DownValues[evaluatorStripUnevalArg], DownValues[evaluatorNonThreadableQ],
+		DownValues[evaluatorListableThreadQ], DownValues[evaluatorListElementAt], DownValues[evaluatorThreadListable]}] === {1, 3, 1, 1, 2, 1}];
+	quoteOutcome::usage = "quoteOutcome[result] is the optional quoted call of the first part of the source's answer.";
+	quoteOutcome[None] := Typed["none", OptionType[Expressions]];
+	quoteOutcome[call_HoldComplete] := With[{quoted = quoteHeld[call]}, "some"[quoted]];
+	outcomes = {};
+	Do[
+		With[{inputs = List @@ Map[HoldComplete, example]},
+			With[{
+				answer = Quiet[If[evaluatorListableThreadQ[bits, inputs], evaluatorThreadListable[head, inputs], {None, False}], Thread::tdlen],
+				(* at most two arguments of an example resist, and the filler is none of them *)
+				resisting = PadRight[Map[quoteHeld, Select[Map[evaluatorStripUnevalArg, inputs], evaluatorNonThreadableQ]], 2, quoteHeld[HoldComplete[filler]]],
+				args = Typed[Evaluate[Map[quoteHeld, inputs]], {Expressions}], quoted = quoteHeld[head],
+				listable = flag[bits, 64], complete = flag[bits, 2], additive = If[head === HoldComplete[Plus], "true", "false"]
+			},
+				check[{"source answer", head, bits, example}, MatchQ[answer, {None, True | False} | {_HoldComplete, False}]];
+				With[{one = First[resisting], two = Last[resisting], outcome = quoteOutcome[First[answer]], differ = If[Last[answer], "true", "false"]},
+					check[{"threading", head, bits, example}, DefinitionallyEqualQ[
+						TypeTheoryTerm["threadStep"[Typed[candidate, Expressions] |-> "or"[SameQ[candidate, one], SameQ[candidate, two]], listable, complete, additive, quoted, args], environment],
+						TypeTheoryTerm[outcome, environment]]];
+					check[{"mismatch", head, bits, example}, DefinitionallyEqualQ[
+						TypeTheoryTerm["threadMismatchQ"[Typed[candidate, Expressions] |-> "or"[SameQ[candidate, one], SameQ[candidate, two]], listable, complete, additive, args], environment],
+						TypeTheoryTerm[differ, environment]]]
+				];
+				AppendTo[outcomes, {Head[First[answer]], Last[answer]}]
+			]
+		],
+		{setting, {{HoldComplete[f], 64}, {HoldComplete[Plus], 64}, {HoldComplete[f], 0}, {HoldComplete[f], 66}}},
+		{head, {First[setting]}}, {bits, {Last[setting]}},
+		{example, {
+			HoldComplete[], HoldComplete[a, b], HoldComplete[List, a], HoldComplete[{a, b}], HoldComplete[{}, a], HoldComplete[{}, {}],
+			HoldComplete[a, {b, c}, 3], HoldComplete[{a, b}, {c, d}], HoldComplete[{{a, b}, c}, {d, {e}}], HoldComplete[{a, b}, {c}], HoldComplete[{}, {a}, b],
+			HoldComplete[evaluatorUnevalMark[{a, b}], c], HoldComplete[evaluatorUnevalMark[a, b], {c, d}], HoldComplete[{evaluatorUnevalMark[a], b}, c],
+			HoldComplete[SparseArray[a], {b}], HoldComplete[Threaded[{a}], {b}], HoldComplete[{visits++, a}, visits++],
+			HoldComplete[resisting[a], {b, c}], HoldComplete[resisting[a], {b, c}, d], HoldComplete[{a, b}, resisting[c], {d, e}, spreading[1, resisting[2]]],
+			HoldComplete[resisting[a], {b, c}, {d}], HoldComplete[resisting[a], b, c], HoldComplete[spreading[a], {b}], HoldComplete[other[resisting[a]], {b, c}]
+		}}
+	];
+	check["every kind of outcome occurs", Sort[DeleteDuplicates[outcomes]] === Sort[{{HoldComplete, False}, {Symbol, False}, {Symbol, True}}]];
+	check["held input of threading", visits === 0];
+	(* the comparison can fail: a model that pairs the wrong elements is told apart *)
+	With[{args = Typed[Evaluate[Map[quoteHeld, {HoldComplete[{a, b}], HoldComplete[{c, d}]}]], {Expressions}],
+		crossed = quoteHeld[HoldComplete[{f[a, d], f[b, c]}]], quoted = quoteHeld[HoldComplete[f]]},
+		check["crossed elements are told apart", DefinitionallyEqualQ[
+			TypeTheoryTerm["threadStep"[Typed[candidate, Expressions] |-> "false", "true", "false", "false", quoted, args], environment],
+			TypeTheoryTerm["some"[crossed], environment]] === False]
+	];
+	Print[2 Length[outcomes], " comparisons of Listable threading passed, with outcomes ", Counts[outcomes]]
+]
+
+If[group === "6", Exit[0]]
 
 masks = If[group === "All", Range[0, 31], With[{start = 8 (FromDigits[group] - 1)}, Range[start, start + 7]]]
 Do[
