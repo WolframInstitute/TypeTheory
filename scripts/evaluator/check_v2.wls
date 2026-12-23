@@ -4,10 +4,10 @@
    A differential test of argument preparation from the pinned evaluator, evaluated by the host kernel.
    This does not load the evaluator, start its loop or evaluate any of the quoted examples. *)
 
-If[! MemberQ[{2, 3}, Length[$ScriptCommandLine]], Print["Expected the evaluator path and optionally a group from 0 to 4"]; Exit[2]]
+If[! MemberQ[{2, 3}, Length[$ScriptCommandLine]], Print["Expected the evaluator path and optionally a group from 0 to 5"]; Exit[2]]
 source = First[Rest[$ScriptCommandLine]]
 group = If[Length[$ScriptCommandLine] === 2, "All", Last[$ScriptCommandLine]]
-If[! MemberQ[{"All", "0", "1", "2", "3", "4"}, group], Print["Invalid group"]; Exit[2]]
+If[! MemberQ[{"All", "0", "1", "2", "3", "4", "5"}, group], Print["Invalid group"]; Exit[2]]
 If[! FileExistsQ[source] || FileHash[source, "SHA256", "HexString"] =!= "8d9664a7da73ddb7391b6ba4e249374ec6c06d872021510536a72a7d5ff238a3",
 	Print["Expected Evaluator.wl from 6cfe7982e04cee2c6569aac2dc000958a2e92cc3"]; Exit[2]]
 
@@ -18,12 +18,18 @@ Needs["WolframInstitute`TypeTheory`"]
 check::usage = "check[label, result] stops the check unless result is True."
 check[label_, result_] := If[! TrueQ[result], Print["FAIL ", label, " ", Short[result, 4]]; Exit[1]]
 
-environment = Get[FileNameJoin[{DirectoryName[$InputFileName], "ArgumentEvaluation.wl"}]]
+environment = Get[FileNameJoin[{DirectoryName[$InputFileName], If[MemberQ[{"All", "5"}, group], "CallPreparation.wl", "ArgumentEvaluation.wl"]}]]
 If[Head[environment] =!= TypeTheoryEnvironment, Print["Failed to load model ", InputForm[Short[environment, 10]]]; Exit[1]]
 names = Complement[Keys[environment], Keys[TypeTheoryEnvironment["Prelude"]]]
 check["theorems", ContainsAll[names, {"argumentChoiceCorrect", "sequenceHoldPreservesArguments", "holdAllCompletePreservesArguments",
 	"spliceDirectSequence", "spliceSequencesCorrect", "completeHoldPreservesPreparation", "evaluateOverridesOrdinaryHold",
 	"writtenUnevaluatedIsMarked", "emptyEvaluateDisappears", "evaluatePairSplicesOnce"}]]
+If[MemberQ[{"All", "5"}, group],
+	check["later theorems", ContainsAll[names, {"writtenUnevaluatedIsRestored", "writtenUnevaluatedIsStripped", "unmarkedIsStripped", "unmarkedIsRestored",
+		"restoredHasNoMarker", "holdAllCompletePreservesSplice", "spliceIntoList", "spliceWherePatternMatches", "noSpliceIsUnchanged",
+		"spliceArgumentsCorrect", "withoutFlatUnchanged", "flattenEachJoin", "flattenSequenceCorrect", "nestedCallIsFlattened", "leavesStayFlat",
+		"writtenStaysFlat", "argumentStaysFlat", "flattenArgumentsIdempotent", "preparedCallIsFlat"}]]
+]
 Do[check[name, TypeTheoryAxiomClosure[TypeTheoryTerm @@ {name, environment}] === <||>], {name, names}]
 Print[Length[names], " model declarations with empty axiom closures"]
 
@@ -128,6 +134,108 @@ calls = {
 	HoldComplete[Unevaluated[], Unevaluated[a], Unevaluated[a, b]], HoldComplete[Evaluate[Sequence[a, b]], Unevaluated[Sequence[c]]],
 	HoldComplete[Sequence[a, b], f[Evaluate[c]], other`Evaluate[d]], HoldComplete[visits++, Evaluate[visits++], Unevaluated[visits++]]
 }
+
+If[MemberQ[{"All", "5"}, group],
+	evaluatorBitFlat::usage = "evaluatorBitFlat[] represents Flat by bit five.";
+	evaluatorBitFlat[] := 32;
+	evaluatorMatchPatternQ::usage = "evaluatorMatchPatternQ[head, pattern, depth, limit] is the pattern test of Splice, here by the host.";
+	evaluatorMatchPatternQ[head_HoldComplete, HoldComplete[pattern_], _, _] := MatchQ[head, HoldComplete[pattern]];
+	(* The one function not taken from the source. Its AtomQ[Unevaluated[e]] lets the host splice a Splice[list, pattern]
+	   whose pattern matches AtomQ, so the pass stops at f[Splice[{a, b}, _]]. The depth of a held expression asks the same
+	   question and evaluates nothing. *)
+	evaluatorEvalHeldAtomQ::usage = "evaluatorEvalHeldAtomQ[held] is whether a held expression is an atom.";
+	evaluatorEvalHeldAtomQ[held_HoldComplete] := Length[held] === 1 && Depth[held] === 2;
+	Scan[ToExpression[StringRiffle[Take[lines, #], "\n"]] &, {{162, 164}, {167, 168}, {361, 378}, {381, 387}, {390, 398}}];
+	check["later source definitions", Map[Length, {DownValues[evaluatorStripUnevalArg], DownValues[evaluatorRestoreUnevalArg], DownValues[evaluatorSpliceArgs],
+		DownValues[evaluatorFlattenUnevalArgs], DownValues[evaluatorFlattenArgs]}] === {3, 2, 1, 1, 2}];
+	quoteAll::usage = "quoteAll[args] is the quoted list of a list of held arguments.";
+	quoteAll[args_List] := Typed[Evaluate[Map[quoteHeld, args]], {Expressions}];
+	compared = 0;
+	same::usage = "same[label, model, expected] checks that a held term of the model computes to the quoted result of the source.";
+	same[label_, HoldComplete[model_], HoldComplete[expected_]] := (
+		compared++;
+		check[label, DefinitionallyEqualQ[TypeTheoryTerm[model, environment], TypeTheoryTerm[expected, environment]]]
+	);
+
+	Do[
+		With[{item = quoteHeld[arg], stripped = quoteHeld[evaluatorStripUnevalArg[arg]], restored = quoteHeld[evaluatorRestoreUnevalArg[arg]]},
+			same[{"strip", arg}, HoldComplete["stripArgument"[item]], HoldComplete[stripped]];
+			same[{"restore", arg}, HoldComplete["restoreArgument"[item]], HoldComplete[restored]]
+		],
+		{arg, {
+			HoldComplete[evaluatorUnevalMark[]], HoldComplete[evaluatorUnevalMark[a]], HoldComplete[evaluatorUnevalMark[a, b, c]],
+			HoldComplete[evaluatorUnevalMark[evaluatorUnevalMark[a]]], HoldComplete[evaluatorUnevalMark[visits++]], HoldComplete[a],
+			HoldComplete[f[evaluatorUnevalMark[a]]], HoldComplete[Unevaluated[a]], HoldComplete[evaluatorUnevalMark]
+		}}
+	];
+
+	Print["Markers compared at ", Round[SessionTime[]], " s"];
+
+	Do[
+		With[{inputs = List @@ Map[HoldComplete, example]},
+			With[{args = quoteAll[inputs], expected = quoteAll[evaluatorSpliceArgs[head, bits, inputs, 0, 100]], quoted = quoteHeld[head],
+				blank = quoteHeld[HoldComplete[_]], complete = flag[bits, 2]},
+				same[{"Splice", head, bits, example},
+					HoldComplete["spliceArguments"[Typed[pattern, Expressions] |-> "or"[SameQ[pattern, blank], SameQ[pattern, quoted]], complete, quoted, args]],
+					HoldComplete[expected]]
+			]
+		],
+		{head, {HoldComplete[List], HoldComplete[f]}}, {bits, {0, 2}},
+		{example, {
+			HoldComplete[], HoldComplete[a, f[Splice[{b}]]], HoldComplete[Splice[{}], Splice[{a, b}], c], HoldComplete[Splice[{a, b}, _], c],
+			HoldComplete[Splice[{a, b}, f], Splice[{c}, List]], HoldComplete[Splice[], Splice[a], Splice[{a}, _, b], Splice], HoldComplete[Splice[f[a], _]],
+			HoldComplete[Splice[{Splice[{a}], Sequence[b, c]}, _]], HoldComplete[Splice[{visits++, evaluatorUnevalMark[a]}, _]], HoldComplete[evaluatorUnevalMark[Splice[{a}]]]
+		}}
+	];
+
+	Print["Splice compared at ", Round[SessionTime[]], " s"];
+
+	Do[
+		SetAttributes[f, attributes];
+		With[{inputs = List @@ Map[HoldComplete, example]},
+			With[{args = quoteAll[inputs], expected = quoteAll[evaluatorFlattenArgs[HoldComplete[f], bits, inputs]], quoted = quoteHeld[HoldComplete[f]], flat = flag[bits, 32]},
+				same[{"Flat", attributes, bits, example}, HoldComplete["flattenArguments"[flat, quoted, args]], HoldComplete[expected]]
+			]
+		];
+		ClearAttributes[f, attributes],
+		{setting, {{{}, 0}, {{}, 32}, {{Flat}, 32}, {{Flat, Orderless}, 32}, {{Flat, Orderless, OneIdentity}, 32}}},
+		{attributes, {First[setting]}}, {bits, {Last[setting]}},
+		{example, {
+			HoldComplete[], HoldComplete[a, f, g[f[a, b]]], HoldComplete[f[b, a], c], HoldComplete[f[f[c], f[], f[b, f[a]]], a], HoldComplete[f[a][b], g[a]],
+			HoldComplete[evaluatorUnevalMark[f[b, f[a, c]]], c], HoldComplete[evaluatorUnevalMark[], evaluatorUnevalMark[a], evaluatorUnevalMark[f[a], b]],
+			HoldComplete[f[evaluatorUnevalMark[f[b, a]], evaluatorUnevalMark[c]]], HoldComplete[evaluatorUnevalMark[f[evaluatorUnevalMark[f[a]], g[f[b]]]]],
+			HoldComplete[f[visits++, evaluatorUnevalMark[f[visits++]]]]
+		}}
+	];
+
+	Print["Flat compared at ", Round[SessionTime[]], " s"];
+
+	Do[
+		With[{inputs = List @@ Map[HoldComplete, example]},
+			With[{
+				args = quoteAll[inputs], quoted = quoteHeld[HoldComplete[f]], blank = quoteHeld[HoldComplete[_]], head = quoteHeld[HoldComplete[nestedResult]],
+				expected = quoteAll[evaluatorFlattenArgs[HoldComplete[f], bits, evaluatorSpliceArgs[HoldComplete[f], bits,
+					evaluatorSpliceSequences[bits, evaluatorEvalArgs[bits, inputs, 0, 100]], 0, 100]]],
+				keep = flag[bits, 1], complete = flag[bits, 2], all = flag[bits, 4], first = flag[bits, 8], rest = flag[bits, 16], flat = flag[bits, 32]
+			},
+				same[{"all passes", bits, example},
+					HoldComplete["prepareCall"[Typed[item, Expressions] |-> Construct[head, item], Typed[pattern, Expressions] |-> "or"[SameQ[pattern, blank], SameQ[pattern, quoted]],
+						complete, all, first, rest, keep, flat, quoted, args]],
+					HoldComplete[expected]]
+			]
+		],
+		{bits, {0, 4, 32, 36, 37, 38, 40, 48}},
+		{example, {
+			HoldComplete[f[a, b], Unevaluated[f[a, f[b]]], c], HoldComplete[Sequence[f[a], Splice[{b, c}, _]], Evaluate[a, f[b]]],
+			HoldComplete[Splice[{Unevaluated[f[a]], f[b]}, f], Unevaluated[a, b], f[Sequence[a, b]]]
+		}}
+	];
+	check["held input of the later passes", visits === 0];
+	Print[compared, " comparisons of the marker, Splice, Flat and all passes together passed"]
+]
+
+If[group === "5", Exit[0]]
+
 masks = If[group === "All", Range[0, 31], With[{start = 8 (FromDigits[group] - 1)}, Range[start, start + 7]]]
 Do[
 	If[example === HoldComplete[], Print["Testing mask ", bits, " at ", Round[SessionTime[]], " s"]];
