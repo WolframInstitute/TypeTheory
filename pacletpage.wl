@@ -69,17 +69,34 @@ loadPacletPage[] := Module[{directory = Environment["PACLETPAGE_DIR"], paclet},
 	If[ StringQ[directory],
 		If[! DirectoryQ[directory], Print["FATAL: PACLETPAGE_DIR is not a directory: ", directory]; Exit[1]];
 		PacletDirectoryLoad[directory];
-		Needs["WolframInstitute`PacletPage`"];
-		First[PacletFind["WolframInstitute/PacletPage"]]["Version"],
+		paclet = SelectFirst[PacletFind["WolframInstitute/PacletPage"], Function[item, ExpandFileName[item["Location"]] === ExpandFileName[directory]], None];
+		If[paclet === None, Print["FATAL: no PacletPage at ", directory]; Exit[1]],
 		paclet = First[PacletFind[{"WolframInstitute/PacletPage", $pacletPageVersion}], None];
 		If[ paclet === None,
 			Print["FATAL: PacletPage ", $pacletPageVersion, " is needed; this machine has ", Replace[Through[PacletFind["WolframInstitute/PacletPage"]["Version"]], {} -> "none"], ". Install it with"];
 			Print["    PacletInstall[ResourceObject[\"", $pacletPageResource, "\"]]"];
 			Print["or set PACLETPAGE_DIR to a PacletPage checkout."];
 			Exit[1]
-		];
-		Get[FileNameJoin[{paclet["Location"], "Kernel", "PacletPage.wl"}]];
-		paclet["Version"]
+		]
+	];
+	$loadedPacletPage = paclet["Location"];
+	Get[FileNameJoin[{$loadedPacletPage, "Kernel", "PacletPage.wl"}]];
+	paclet["Version"]
+]
+
+(* The original 0.4.0 landing page showed authoring controls on versioned resources.
+   Until the next pin use PACLETPAGE_DIR at PacletPage commit 17da52296144676d9de21e2de8ff9615c1a1770d. *)
+checkVersionHistory[] := With[{
+	page = FileNameJoin[{$loadedPacletPage, "Assets", "Web", "page.html"}],
+	script = FileNameJoin[{$loadedPacletPage, "Assets", "Web", "site.js"}]
+},
+	If[ ! MemberQ[Options[WolframInstitute`PacletPage`PublishPacletPage], "VersionHistory" -> _] ||
+		($pacletPageVersion === "0.4.0" && ! TrueQ[
+			FileHash[page, "SHA256", "HexString"] === "925763e64c7d7ad4ab9927ca1c4b3a9522d0a5f33261117dcba8cd1b60a1f40b" &&
+			FileHash[script, "SHA256", "HexString"] === "94e39805fd4f2db877c797fc030ffc44f66008b3acf4c4976fa6b52927ce9489"
+		]),
+		Print["FATAL: version history requires the corrected PacletPage landing page. Set PACLETPAGE_DIR to the checkout at 17da5229."];
+		Exit[1]
 	]
 ]
 

@@ -119,3 +119,89 @@ VerificationTest[
 	{"NoEquationalHypotheses", "EquationExpected"},
 	TestID -> "FindEquationalProof-needs-equational-hypotheses-and-an-equation"
 ]
+
+
+(* A saved certificate supplies the entire proof. Its assumptions are local hypotheses.
+   Applying the recorded tactics to its statement needs no search. *)
+VerificationTest[
+	Block[{f, e, a, object, proof, again},
+		object = FindEquationalProof[f[f[e, e], e] == e, ForAll[a, f[a, e] == a]];
+		proof = TypeTheoryProof[object];
+		again = With[{statement = proof["Statement"], tactics = proof["Tactics"]}, TypeTheoryProof[statement, tactics]];
+		{
+			proof["Goals"], proof["Tactics"], again["Goals"],
+			MatchQ[TypeTheoryCheck[TypeTheoryEnvironment[prelude, {TypeTheoryTheorem[TwiceRightIdentity, again]}]], _Success]
+		}
+	],
+	{
+		{},
+		{
+			TypeTheoryTactic["Introduce", "U", f, e, "law1"],
+			TypeTheoryTactic["Rewrite", "law1"[f[e, e]]],
+			TypeTheoryTactic["Rewrite", "law1"[e]]
+		},
+		{}, True
+	},
+	TestID -> "An-equational-certificate-replays-as-two-rewrites-without-search"
+]
+
+VerificationTest[
+	Block[{a, b, c, object, proof},
+		object = FindEquationalProof[a == c, {a == b, b == c}];
+		proof = TypeTheoryProof[object];
+		{
+			Function[tactic, tactic["Name"]] /@ proof["Tactics"],
+			With[{statement = proof["Statement"], tactics = proof["Tactics"]}, TypeTheoryProof[statement, tactics]["Goals"]]
+		}
+	],
+	{{"Introduce", "Have", "Exact", "Rewrite"}, {}},
+	TestID -> "Transitivity-reuses-the-derived-equation-as-a-local-lemma"
+]
+
+VerificationTest[
+	Block[{g, inv, e, x, a, b, c, object, proof},
+		object = FindEquationalProof[ForAll[x, g[e, x] == x], {
+			ForAll[{a, b, c}, g[a, g[b, c]] == g[g[a, b], c]],
+			ForAll[a, g[a, e] == a],
+			ForAll[a, g[a, inv[a]] == e]
+		}];
+		proof = TypeTheoryProof[object];
+		{
+			! FreeQ[proof["Tactics"], TypeTheoryTactic["Have", "criticalPair1", _]],
+			With[{statement = proof["Statement"], tactics = proof["Tactics"]}, TypeTheoryProof[statement, tactics]["Goals"]]
+		}
+	],
+	{True, {}},
+	TestID -> "Critical-pairs-of-the-group-laws-are-replayable-have-steps"
+]
+
+VerificationTest[
+	With[{proof = TypeTheoryProof[FindEquationalProof["Absorption", "BooleanAxioms"]]},
+		With[{statement = proof["Statement"], tactics = proof["Tactics"]}, TypeTheoryProof[statement, tactics]["Goals"]]
+	],
+	{},
+	TestID -> "A-right-side-of-a-rewrite-can-mention-a-fixed-parameter-of-the-goal"
+]
+
+VerificationTest[
+	Block[{a, b, c, object, changed, missing},
+		object = FindEquationalProof[a == c, {a == b, b == c}];
+		changed = ReplacePart[object, 3 -> {a == b}];
+		missing = ReplacePart[object, 2 -> (c == b)];
+		{FailureQ[TypeTheoryProof[changed]], FailureQ[TypeTheoryProof[missing]]}
+	],
+	{True, True},
+	TestID -> "Removing-an-axiom-or-changing-the-goal-invalidates-the-equational-certificate"
+]
+
+VerificationTest[
+	Block[{a, b, c, object, rows, missing, dangling},
+		object = FindEquationalProof[a == c, {a == b, b == c}];
+		rows = Last[object]["Proof"];
+		missing = ReplacePart[object, 4 -> Append[Last[object], "Proof" -> DeleteCases[rows, HoldPattern[{"Hypothesis", _} -> _]]]];
+		dangling = MapAt[Function[{"Hypothesis", 99}], object, {4, Key["Proof"], -1, 2, Key["Proof"], Key["Input"]}];
+		{MatchQ[TypeTheoryProof[missing], Failure["EquationalProof", _]], MatchQ[TypeTheoryProof[dangling], Failure["EquationalProof", _]]}
+	],
+	{True, True},
+	TestID -> "A-certificate-without-a-hypothesis-or-with-a-dangling-input-fails-without-messages"
+]

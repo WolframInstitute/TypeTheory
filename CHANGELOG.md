@@ -5,7 +5,19 @@ Each entry names the versions released in that week; releases are tagged `v<vers
 `git log v0.38.0..v0.39.0` gives the commits of one. An entry is a summary, not a list of commits: several
 commits and releases that build one feature are one line.
 
-## 2026-W51 (December 14 to 20), in progress
+## 2026-W52 (December 21 to 27), in progress
+
+Version 0.100.0.
+
+### Added
+
+- **Equational proof replay (0.100.0).** `TypeTheoryProof[object]` checks an equational `ProofObject` and records tactics that replay its derivation. `TypeTheoryFindProof[equation, laws]` accepts explicit laws as hypotheses. The kernel checks the resulting proof in the prelude.
+
+### Documentation
+
+- **Version history (0.100.0).** PacletPage saves the documentation and archive together for each release, starting with this one.
+
+## 2026-W51 (December 14 to 20)
 
 Versions 0.93.0, 0.94.0, 0.94.1, 0.95.0, 0.95.1, 0.95.2, 0.96.0, 0.97.0, 0.98.0 and 0.99.0.
 

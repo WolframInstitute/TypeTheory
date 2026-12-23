@@ -27,6 +27,9 @@ Get[FileNameJoin[{DirectoryName[$InputFileName], "pacletpage.wl"}]]
 
 dryRun = MemberQ[$ScriptCommandLine, "--dry-run"]
 
+pageVersion = loadPacletPage[]
+If[! dryRun, checkVersionHistory[]]
+
 With[{id = Environment["WOLFRAM_ID"], password = Environment["WOLFRAM_PASSWORD"]},
 	If[StringQ[id] && id =!= $WolframID, CloudDisconnect[]];
 	If[ ! TrueQ[$CloudConnected] && (StringQ[id] || ! dryRun),
@@ -34,7 +37,7 @@ With[{id = Environment["WOLFRAM_ID"], password = Environment["WOLFRAM_PASSWORD"]
 	]
 ]
 
-Print["PacletPage ", loadPacletPage[], If[dryRun, ", dry run", ", publishing as " <> ToString[$WolframID]]]
+Print["PacletPage ", pageVersion, If[dryRun, ", dry run", ", publishing as " <> ToString[$WolframID]]]
 
 If[ ! dryRun && $WolframID =!= $siteAccount,
 	Print["FATAL: publishing needs a kernel connected as ", $siteAccount, " (WOLFRAM_ID / WOLFRAM_PASSWORD); this one is connected as ", $WolframID, ". Nothing was built or published."];
@@ -49,6 +52,7 @@ If[MemberQ[$ScriptCommandLine, "--docs-built"], Print["documentation: as built b
 
 result = WolframInstitute`PacletPage`PublishPacletPage[$pacletDirectory, "TypeTheory",
 	"Build" -> False,
+	"VersionHistory" -> True,
 	"DryRun" -> dryRun,
 	"Account" -> $siteAccount,
 	"ResourceOptions" -> If[MemberQ[$ScriptCommandLine, "--republish"], Append[$resourceOptions, "Republish" -> True], $resourceOptions],

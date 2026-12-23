@@ -662,3 +662,40 @@ VerificationTest[
 	{"InvalidTimeConstraint", "ProverUnavailable", "EquationExpected"},
 	TestID -> "Specialization-preserves-invalid-time-and-explicit-method-failures"
 ]
+
+
+VerificationTest[
+	Block[{a, b, c, f, e, result, object},
+		result = TypeTheoryFindProof[f[f[e, e], e] == e, ForAll[a, f[a, e] == a]];
+		object = result["ProofObject"];
+		{
+			result["Prover"], result["Premises"], result["UsedPremises"], result["Proof"]["Goals"],
+			TypeTheoryProof[object]["Tactics"] === result["Proof"]["Tactics"],
+			TypeTheoryFindProof[f[f[e, e], e] == e, {ForAll[a, f[a, e] == a], b == c}]["UsedPremises"]
+		}
+	],
+	{"FindEquationalProof", {"law1"}, {"law1"}, {}, True, {"law1"}},
+	TestID -> "FindProof-accepts-a-law-or-list-of-laws-and-reports-used-hypotheses"
+]
+
+VerificationTest[
+	Block[{f, x, e, laws},
+		laws = {ForAll[x, f[x, e] == x]};
+		TypeTheoryFindProof[f[x, e] == x, laws, Method -> "FindEquationalProof"]["Proof"]["Goals"]
+	],
+	{},
+	TestID -> "A-parameter-in-the-goal-can-share-the-name-of-a-local-binder"
+]
+
+VerificationTest[
+	Block[{f, a, e, visits = 0},
+		f[_] := (visits++; e);
+		{
+			FailureQ[TypeTheoryFindProof[f[e] == e, ForAll[a, f[a] == a]]], visits,
+			FailureQ[TypeTheoryFindProof[a == e, a == e, TimeConstraint -> -1]],
+			FailureQ[TypeTheoryFindProof[a == e, a == e, Method -> "Unknown"]]
+		}
+	],
+	{True, 0, True, True},
+	TestID -> "Explicit-equational-laws-reject-evaluating-heads-and-invalid-options"
+]

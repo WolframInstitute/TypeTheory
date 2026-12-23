@@ -5,7 +5,7 @@ Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/ref/TypeTheoryProof
 Keywords: [proof, goals, tactics, interactive proof, proof state, induction, cases, proof term, statement, hypotheses, universe parameters, automatic proof, portfolio]
-SeeAlso: [TypeTheoryTactic, TypeTheoryTheorem, TypeTheoryHole, TypeTheoryProofTree, TypeTheoryEnvironment, TypeTheoryTerm, TypeTheoryFormalize]
+SeeAlso: [TypeTheoryTactic, TypeTheoryFindProof, ProofObject, TypeTheoryTheorem, TypeTheoryHole, TypeTheoryProofTree, TypeTheoryEnvironment, TypeTheoryTerm, TypeTheoryFormalize]
 RelatedGuides: [TypeTheory]
 RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 ---
@@ -22,7 +22,12 @@ RelatedTutorials: [TypeTheoryIntroduction, ProgramsAndProofs]
 
 <code>[TypeTheoryProof]()[*statement*, [Automatic]()]</code> and <code>[TypeTheoryProof]()[*statement*, *env*, [Automatic]()]</code> prove *statement* by <code>[TypeTheoryTactic]()[[Automatic]()]</code>, which tries the tactics of a portfolio in turn until one proves it.
 
+<code>[TypeTheoryProof]()[*object*]</code> checks an equational [ProofObject]() and gives a finished proof with its tactics.
+
 ## Details & Options
+
+- For one first-order equation, [TypeTheoryProof]() follows the steps of the object's `"ProofDataset"`. It uses the prelude and introduces the carrier, operations, parameters and laws as local hypotheses. Each operation has a single arity. A [ForAll]() in a law binds variables of the carrier type.
+- Derived equations become local lemmas with `"Have"`. The replay tries `"Rewrite"` for the chain leading to the conclusion. Where the certificate singles out one occurrence among several, equality congruence proves the change at that position. The replay can use `"Exact"` or a checked `"Refine"` for a proof term. Neither Lean nor a new proof search is required.
 
 - A proof holds a partial proof term with holes, its goals. A [TypeTheoryTactic]() works on the first goal and fills it with a term that may have new holes, the goals it leaves. A proof with no goals left is finished.
 - The arguments come in the order statement, environment, list of tactics, options. Any other order gives a [Failure]() tagged `"ProofArguments"`.
@@ -142,6 +147,44 @@ proved[ZeroRightIdentity]
 <!-- => theorem ZeroRightIdentity : ∀_n∶ℕ n + 0 == n -->
 
 ## Scope
+
+### Replaying an equational proof
+
+Save the proof of transitivity found from two equations.
+
+```wl
+certificate = FindEquationalProof[a == c, {a == b, b == c}]
+```
+
+<!-- => ProofObject[...] -->
+
+Check the saved steps in TypeTheory.
+
+```wl
+proof = TypeTheoryProof[certificate]
+```
+
+<!-- => Proof complete -->
+
+The substitution step supplies a local lemma. Its proof uses transitivity on the two hypotheses. Rewriting with the lemma finishes the proof.
+
+```wl
+proof["Tactics"]
+```
+
+<!-- => {TypeTheoryTactic["Introduce", "U", a, c, b, "law1", "law2"], TypeTheoryTactic["Have", "substitution1", a == c], TypeTheoryTactic["Exact", "equalityTransitivity"["law1", "law2"]], TypeTheoryTactic["Rewrite", "substitution1"]} -->
+
+Replay the tactics from the statement alone.
+
+```wl
+statement = proof["Statement"];
+tactics = proof["Tactics"];
+TypeTheoryProof[statement, tactics]
+```
+
+<!-- => Proof complete -->
+
+---
 
 ### Statements and Environments
 
