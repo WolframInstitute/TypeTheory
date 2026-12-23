@@ -1,7 +1,7 @@
 ---
 Template: TechNote
 Name: TensorKernels
-Title: 23. Proving Tensor Kernels Correct and Fast
+Title: 29. Proving Tensor Kernels Correct and Fast
 Context: WolframInstitute`TypeTheory`
 Paclet: WolframInstitute/TypeTheory
 URI: WolframInstitute/TypeTheory/tutorial/TensorKernels
@@ -20,7 +20,7 @@ The loop variables of a kernel count up from $0$, so its addresses are arithmeti
 SetTypeTheoryEnvironment["NumberTheory"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 532 constants -->
+<!-- => TypeTheoryEnvironment summary box: 932 constants -->
 
 Transposing a matrix of 4 rows and 8 columns, stored row after row, puts element $8 (i \bmod 4) + \lfloor i/4 \rfloor$ of the input at position $i$ of the result. The compiler splits the loop over $i$ into two loops, $i = a_0 \cdot 4 + a_1$ with $a_1 < 4$, and $\lfloor i/4 \rfloor$ becomes the quotient of $a_0 \cdot 4 + a_1$ by $4$, a function of the two loop variables:
 
@@ -53,7 +53,7 @@ Keep the proof as a theorem of the default environment:
 SetTypeTheoryEnvironment[{TypeTheoryTheorem["affineDivision", affineDivision]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 533 constants -->
+<!-- => TypeTheoryEnvironment summary box: 933 constants -->
 
 The environment states it:
 
@@ -69,7 +69,7 @@ The hypothesis does more than keep the divisor from $0$. With only a positive di
 TypeTheoryDetermine[ForAll[{Typed[x, Naturals], Typed[c, Naturals], Typed[y, Naturals]}, 0 < c \[Implies] Quotient[x c + y, c] == x]]
 ```
 
-<!-- => <|"Status" -> "Refuted", "Statement" -> ∀_x∶ℕ ∀_c∶ℕ ∀_y∶ℕ 0 < c ⇒ Quotient[x c + y, c] == x, "Proof" -> Proof complete, "Counterexample" -> <|"x" -> 0, "c" -> 1, "y" -> 1|>, "Witness" -> None, "Models" -> None, "Axioms" -> <||>, "Constructive" -> True, "ComputationallyDecidable" -> True, "Method" -> "InstanceSearch", "Details" -> <||>|> -->
+<!-- => <|"Status" -> "Refuted", "Statement" -> ∀_x∶ℕ ∀_c∶ℕ ∀_y∶ℕ 0 < c ⇒ Quotient[x c + y, c] == x, "Proof" -> Proof complete, "Counterexample" -> <|"x" -> 0, "c" -> 1, "y" -> 1|>, "Witness" -> None, "Models" -> None, "Axioms" -> <||>, "Constructive" -> True, "ComputationallyDecidable" -> False, "Method" -> "InstanceSearch", "Details" -> <||>|> -->
 
 With $c = 1$ and $y = 1$ the remainder is not below the divisor, and $(0 \cdot 1 + 1)/1$ is $1$, not $0$. TypeTheory's kernel decides the instance false, and the refutation is a theorem, the negation of the statement.
 
@@ -108,7 +108,7 @@ SetTypeTheoryEnvironment[{TypeTheoryInductiveType[IndexExpression, TypeUniverse[
 }]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 541 constants -->
+<!-- => TypeTheoryEnvironment summary box: 941 constants -->
 
 The value of an expression, where $g$ gives each loop variable its value, is a recursion over the expression that reads each constructor as its operation. The cases of the operations take the two operands and their values, `u` and `v`:
 
@@ -118,7 +118,7 @@ SetTypeTheoryEnvironment[{TypeTheoryDefinition[IndexValue, {Typed[g, Naturals ->
 		{a, b, u, v} |-> Quotient[u, v], {a, b, u, v} |-> Mod[u, v], e]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 542 constants -->
+<!-- => TypeTheoryEnvironment summary box: 942 constants -->
 
 It takes the values of the loop variables and an expression to a natural number:
 
@@ -158,7 +158,7 @@ SetTypeTheoryEnvironment[{TypeTheoryDefinition[IndexCost, e |->
 		{a, b, u, v} |-> u + v + 1, {a, b, u, v} |-> u + v + 1, e]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 543 constants -->
+<!-- => TypeTheoryEnvironment summary box: 943 constants -->
 
 The rewrite by `"affineDivision"` never costs more, whatever its operands are. The cost of the left side is three operations besides the costs of its operands, as `"Change"` states, and `"LinearArithmetic"` compares the two:
 
@@ -181,7 +181,7 @@ SetTypeTheoryEnvironment[{TypeTheoryDefinition[UsageTotal, {Typed[u, Naturals ->
 	InductiveRecursor[Naturals][Naturals &, 0, {k, r} |-> r + u[k], t]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 544 constants -->
+<!-- => TypeTheoryEnvironment summary box: 944 constants -->
 
 If no cycle uses more than $c$, then $t$ cycles use at most $c t$. The proof is by induction on $t$. At $0$ cycles both sides compute to $0$, as `"Change"` states. In the step to $k + 1$ cycles, `"Have"` bounds cycle $k$ and the cycles before it by the hypothesis `h`, the induction hypothesis `ih` bounds the total of the first $k$ cycles, and `"Change"` writes the total of $k + 1$ cycles as that total plus cycle $k$:
 
@@ -205,7 +205,7 @@ Keep the proof as a theorem, for the next one to use:
 SetTypeTheoryEnvironment[{TypeTheoryTheorem["capacityBound", capacityBound]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 545 constants -->
+<!-- => TypeTheoryEnvironment summary box: 945 constants -->
 
 The environment states it:
 
@@ -231,7 +231,7 @@ The same holds for each resource, operations and loads as well as stores, so the
 SetTypeTheoryEnvironment[{TypeTheoryTheorem["roofline", roofline]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 546 constants -->
+<!-- => TypeTheoryEnvironment summary box: 946 constants -->
 
 The environment states it:
 
@@ -269,7 +269,7 @@ The proofs are done, so make the prelude the default again:
 SetTypeTheoryEnvironment["Prelude"]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 276 constants -->
+<!-- => TypeTheoryEnvironment summary box: 278 constants -->
 
 ## Further Reading
 
