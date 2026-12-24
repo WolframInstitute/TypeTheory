@@ -81,12 +81,13 @@ TypeTheoryEnvironment[base, {
 		{Typed[nested, TypeSpecifier[Expressions -> Expressions]], Typed[all, Booleans], Typed[first, Booleans], Typed[rest, Booleans]} |->
 			"equalityReflexivity"[Typed[{}, {Expressions}]]
 	],
-	TypeTheoryTheorem["evaluatePairSplicesOnce",
+	(* The two results are spliced as well: either may be a Sequence itself. *)
+	TypeTheoryTheorem["evaluatePairSplices",
 		ForAll[{Typed[nested, TypeSpecifier[Expressions -> Expressions]], Typed[a, Expressions], Typed[b, Expressions]},
 			"prepareArguments"[nested, "false", "true", "false", "false", "false", {Construct["evaluateHead", a, b]}] ==
-				{nested[a], nested[b]}],
+				"spliceSequences"["false", "false", {nested[a], nested[b]}]],
 		{Typed[nested, TypeSpecifier[Expressions -> Expressions]], Typed[a, Expressions], Typed[b, Expressions]} |->
-			"equalityReflexivity"[{nested[a], nested[b]}]
+			"joinEmptyRight"["spliceSequences"["false", "false", {nested[a], nested[b]}]]
 	]
 }]
 ]
