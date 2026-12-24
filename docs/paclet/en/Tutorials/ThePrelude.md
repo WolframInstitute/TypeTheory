@@ -556,7 +556,7 @@ The prelude is small. The integers and the rationals are in environments of thei
 
 ## Theorems
 
-Every theorem of the prelude is a constant named by a string, as its constructors are, so no symbol of the paclet stands for it outside a term: `"equalityReflexivity"[2]` proves $2 = 2$, and `TypeTheoryTactic["Rewrite", "additionCommutativity"]` rewrites with a law. These are all of them, each with its statement, in the order the prelude declares them:
+Every theorem of the prelude is a constant named by a string, as its constructors are, so no symbol of the paclet stands for it outside a term: `"equalityReflexivity"[2]` proves $2 = 2$, and `TypeTheoryTactic["Rewrite"["additionCommutativity"]]` rewrites with a law. These are all of them, each with its statement, in the order the prelude declares them:
 
 ```wl
 Information[TypeTheoryEnvironment["Prelude"], "Theorems"]

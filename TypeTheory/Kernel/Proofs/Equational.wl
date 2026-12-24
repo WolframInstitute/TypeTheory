@@ -58,6 +58,7 @@ $equationalReport::usage = "$equationalReport is None, or, where a Block makes i
 \"ProofObject\", whatever the prover gives, and the tactic \"FindProof\" its \"Premises\"."
 recordEquationalReport::usage = "recordEquationalReport[key -> value, ...] adds the rules to $equationalReport where it is an Association."
 $wolframEquationalProver::usage = "$wolframEquationalProver is the prover equationalProof uses by default: Wolfram's FindEquationalProof for 30 seconds."
+equationalSymbol::usage = "equationalSymbol[name] gives a symbol for the prover that displays by its short name in a notebook."
 
 
 (* ::Section:: *)
@@ -123,6 +124,15 @@ recordEquationalReport[rules___Rule] := If[AssociationQ[$equationalReport], Asso
 (*Translation*)
 
 
+(* Only the heads and bound variables sent to the prover appear in the theorem and axioms of its ProofObject.
+   Keep the symbol itself behind its label so a copied expression cannot pick up a global symbol of the same name. *)
+equationalSymbol[name_String] := With[{symbol = Symbol["TypeTheoryEquational`" <> name]},
+	If[FormatValues[symbol] === {},
+		symbol /: MakeBoxes[symbol, StandardForm | TraditionalForm] := InterpretationBox[name, symbol]
+	];
+	symbol
+]
+
 (* <|"Head" -> proof, "Variables" -> {variable, ...}, "Axiom" -> ForAll[...]|>, the hypothesis a lemma for all values of
    its variables, its proof applied to them the proof of an instance: a hypothesis of the context by its id, or a theorem
    or axiom of the environment, HoldComplete[name], at no universe levels; None for one whose two sides are the same term,
@@ -141,7 +151,7 @@ axiomOf[head_, statement_, key_String, binderCount_Integer] := Module[{type = st
 		}],
 		binderCount
 	];
-	variables = Table[Symbol["TypeTheoryEquational`x" <> key <> "x" <> ToString[k]], {k, binderCount}];
+	variables = Table[equationalSymbol["x" <> key <> "x" <> ToString[k]], {k, binderCount}];
 	Replace[type, {
 		application[application[application[constantReference[HoldComplete[Equal], _], _], l_], r_] :> With[
 			{variableOf = AssociationThread[ids, variables]},
@@ -169,7 +179,7 @@ symbolOf[head_, variableOf_Association] := (
 	If[ ! FreeQ[head, freeVariable[Alternatives @@ Keys[variableOf]]] || looseBoundRange[head] > 0,
 		replayFailure["a hypothesis has a term that is not a head applied to terms"]
 	];
-	Lookup[$symbolOfHead, Key[head], With[{symbol = Symbol["TypeTheoryEquational`f" <> ToString[Length[$symbolOfHead] + 1]]},
+	Lookup[$symbolOfHead, Key[head], With[{symbol = equationalSymbol["f" <> ToString[Length[$symbolOfHead] + 1]]},
 		$symbolOfHead[head] = symbol;
 		$headOfSymbol[symbol] = head;
 		symbol

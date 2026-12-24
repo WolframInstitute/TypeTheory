@@ -83,6 +83,28 @@ VerificationTest[
 	TestID -> "FindProof-proves-from-environment-axioms"
 ]
 
+(* The expanded summary shows the theorem and its axioms. The short labels still denote the prover's own
+   symbols when copied, even where a notebook has assigned a value to a name like f1. *)
+VerificationTest[
+	Block[{f1 = 7},
+		With[{result = TypeTheoryFindProof[ForAll[{Typed[x, G]}, op[x, e] == x], groupAxioms, Method -> "FindEquationalProof"]},
+			With[{boxes = ToBoxes[result["ProofObject"], StandardForm]},
+				{
+					result["Proof"]["Goals"],
+					Head[result["ProofObject"]],
+					FreeQ[boxes, text_String /; StringContainsQ[text, "TypeTheoryEquational`"]],
+					! FreeQ[boxes, "f1"],
+					! FreeQ[boxes, "xc1x1"],
+					ToExpression[ToBoxes[TypeTheoryEquational`f1, StandardForm], StandardForm] === TypeTheoryEquational`f1,
+					ToExpression[ToBoxes[TypeTheoryEquational`xc1x1, StandardForm], StandardForm] === TypeTheoryEquational`xc1x1
+				}
+			]
+		]
+	],
+	{{}, ProofObject, True, True, True, True, True},
+	TestID -> "FindProof-displays-the-provers-symbols-without-their-context-and-preserves-their-identity"
+]
+
 VerificationTest[
 	With[
 		{

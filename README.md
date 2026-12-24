@@ -5,49 +5,55 @@ in the Wolfram Language. Terms are ordinary Wolfram Language expressions built f
 (`Function`, `Typed`, `ForAll`, `Implies`, `Equal`, `Plus`, ...). A small trusted kernel checks them,
 and tactics build proofs step by step in a notebook.
 
-> Status: **prototype.** The kernel, inductive families with generated recursors, structures with
-> projections, elaboration, a prelude of logic, equality, natural numbers, decisions and lists, and
-> eighteen tactics, four of them Wolfram oracles, work and are tested. It is pure Wolfram Language, with no native library underneath,
-> and it does not depend on Lean. LeanLink's `LeanToTypeTheory` and `TypeTheoryToLean` translate
-> declarations between Lean and TypeTheory; through them this kernel checks all of Lean's
-> `Init.Prelude`, 142 modules of Mathlib, from the logic of `Nonempty` to the complex numbers,
-> derivatives, logarithms and real powers, inner product spaces and the p-adic numbers, and the 11,167
-> constants under `Real.sqrt_nonneg`.
+The kernel checks the terms that elaboration, tactics and automated provers produce.
+For whole environments, it can also use a native library compiled from Wolfram Language.
+[LeanLink](https://www.wolframcloud.com/obj/wolframinstitute/LeanLink) is an optional bridge
+for translating declarations to and from Lean.
+
+See the [changelog](CHANGELOG.md) for released versions and work in progress.
 
 ## Loading
 
-Install the published paclet:
+Use Wolfram Language 15.0 or later. To install the published paclet and load it, run
 
 ```wolfram
 PacletInstall[ResourceObject["https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/TypeTheory"]]
 Needs["WolframInstitute`TypeTheory`"]
 ```
 
-Or from a checkout:
+To work from a checkout, start a fresh kernel and load the directory containing `PacletInfo.wl`.
 
 ```wolfram
 PacletDirectoryLoad["path/to/TypeTheory/TypeTheory"]
 Needs["WolframInstitute`TypeTheory`"]
 ```
 
-Loading takes about three and a half seconds, most of them building the prelude through the kernel.
+Reading Wolfram Language definitions with [TypeTheoryFormalize](docs/paclet/en/Symbols/TypeTheoryFormalize.md)
+requires a compiler paclet. TypeTheory prefers **Wolfram/Kernel** and falls back to
+**Wolfram/KernelCompiler** if only the earlier name is installed. To install the compiler, run
+
+```wolfram
+PacletInstall[ResourceObject["https://www.wolframcloud.com/obj/nikm/DeployedResources/Paclet/Wolfram/Kernel"]]
+```
 
 ## Documentation
 
-The [documentation site](https://www.wolframcloud.com/obj/wolframinstitute/TypeTheory) has a reference
-page for every symbol, a guide, and the tutorials *Getting Started with TypeTheory*, *The Prelude*,
-*Instances and Coercions*, *The Integers*, *The Rationals*, *Foundations*, *Erased and Affine Variables*, *Homotopy Type Theory*,
-*Cubical Type Theory*, *Mathlib in TypeTheory*, [*Mathematics Across Foundations*](docs/paclet/en/Tutorials/MathematicsAcrossFoundations.md)
-and [*Introduction to Quotients*](docs/paclet/en/Tutorials/IntroductionToQuotients.md). The pages are
-literate Markdown in [docs/paclet/en](docs/paclet/en), written to
-[docs/paclet/en/DOC_GUIDE.md](docs/paclet/en/DOC_GUIDE.md), and
-[PacletPage](https://www.wolframcloud.com/obj/wolframinstitute/PacletPage) builds and publishes them:
+The [documentation site](https://www.wolframcloud.com/obj/wolframinstitute/TypeTheory) covers
+the published paclet. For this checkout, start with the [guide](docs/paclet/en/Guides/TypeTheory.md)
+or browse the [tutorials](docs/paclet/en/Tutorials) and [symbol reference](docs/paclet/en/Symbols).
 
-```bash
-wolframscript -f build_docs.wls          # evaluate the pages into notebooks under TypeTheory/Documentation
-wolframscript -f release.wls --dry-run   # build and check the site and the paclet archive, deploying nothing
-wolframscript -f release.wls             # publish the site and the paclet, as wolframinstitute
-```
+- [Getting started](docs/paclet/en/Tutorials/TypeTheoryIntroduction.md) walks through a first proof.
+- [Elaboration](docs/paclet/en/Tutorials/Elaboration.md) shows how typed terms appear in a notebook.
+- [Programs and proofs](docs/paclet/en/Tutorials/ProgramsAndProofs.md) develops proofs about programs.
+- [Foundations](docs/paclet/en/Tutorials/Foundations.md) compares the rules an environment can follow. [Mathematics Across Foundations](docs/paclet/en/Tutorials/MathematicsAcrossFoundations.md) shows what each set of rules proves.
+- [Introduction to Quotients](docs/paclet/en/Tutorials/IntroductionToQuotients.md) builds types whose elements are equivalence classes.
+- [Automated analysis and discovery](docs/paclet/en/Tutorials/AutomatedAnalysisAndDiscovery.md) explores what follows from definitions and assumptions.
+
+The [documentation guide](docs/paclet/en/DOC_GUIDE.md) explains how to build the Markdown
+pages with [PacletPage](https://www.wolframcloud.com/obj/wolframinstitute/PacletPage)
+and check the evaluated notebooks. Run `wolframscript -f build_docs.wls` from the repository root.
+For release preparation, `wolframscript -f release.wls --dry-run` builds and checks the site
+and paclet archive without publishing them.
 
 ## A first session
 
@@ -78,11 +84,11 @@ A proof by induction, one tactic at a time:
 
 ```wolfram
 proof = TypeTheoryProof[ForAll[{Typed[n, Naturals]}, 0 + n == n]];
-proof = TypeTheoryTactic["Introduce", n][proof];
-proof = TypeTheoryTactic["Induction", n][proof];        (* goals 0 + 0 == 0 and 0 + n == n ⇒ 0 + (n + 1) == n + 1 *)
+proof = TypeTheoryTactic["Introduce"[n]][proof];
+proof = TypeTheoryTactic["Induction"[n]][proof];        (* goals 0 + 0 == 0 and 0 + n == n ⇒ 0 + (n + 1) == n + 1 *)
 proof = TypeTheoryTactic["Reflexivity"][proof];         (* 0 + 0 == 0 by computation *)
-proof = TypeTheoryTactic["Introduce", k, ih][proof];    (* ih : 0 + k == k *)
-proof = TypeTheoryTactic["Exact", "equalityCongruence"["successor", ih]][proof];
+proof = TypeTheoryTactic["Introduce"[k, ih]][proof];    (* ih : 0 + k == k *)
+proof = TypeTheoryTactic["Exact"["equalityCongruence"["successor", ih]]][proof];
 
 proved = TypeTheoryEnvironment[{TypeTheoryTheorem[ZeroLeftIdentity, proof]}];
 TypeTheoryCheck[TypeTheoryTerm[ZeroLeftIdentity[7], proved], TypeTheoryTerm[0 + 7 == 7]]
@@ -151,14 +157,19 @@ gives just the integer definition. `Normal[env]` gives the declarations, the
 prelude's included, written out exactly, so `TypeTheoryEnvironment[TypeTheoryEnvironment[], Normal[env]]`
 rebuilds it.
 
-An environment is a handle to a store: a symbol of its own whose DownValues hold the constants, the
-Wolfram Language's own way of storing definitions. The handle is small, so terms and proofs carry it. A
-store is never changed once built, and it lasts for the session.
+The [environment reference](docs/paclet/en/Symbols/TypeTheoryEnvironment.md) also covers
+`"NumberTheory"`, `"HigherOrderLogic"`, `"Machine"`, `"MachineReals"`, `"Wolfram23"` and `"ZFC"`.
+A release bundles checked library environments. A source checkout can build them from their declarations.
+
+Use `Export["proofs.wxf", env]` to save an environment or `Export["proofs.tte", env]` to
+load its declarations and proofs on demand. Read it with `TypeTheoryEnvironment[File["proofs.tte"]]`.
+Loading a compatible file skips replay. Use `TypeTheoryCheck[env]` to check the declarations again.
+The [TTE format notes](docs/notes/Format3.md) describe the blocks and their hashes.
 
 ### The integers
 
-`TypeTheoryEnvironment["Integers"]` is the prelude with the integers, built and checked the first time it
-is asked for: classes of pairs of natural numbers (a, b), standing for a - b, a quotient type. The
+`TypeTheoryEnvironment["Integers"]` extends the prelude with integers. An integer is a class
+of pairs of natural numbers (a, b) standing for a - b. The
 operations are lifted from pairs, and the laws of a commutative ring, `"integerAdditionCommutativity"`
 through `"integerDistributivity"`, are proved by the tactics themselves: `"Induction"` on each class,
 `"quotientSoundness"`, and `"Ring"` on the pairs. With those laws, `"Ring"` proves any identity of
@@ -254,19 +265,15 @@ WeakHeadNormalForm[TypeTheoryTerm[DecideProposition[2 < 3 && 4 != 5]]]          
 
 ## The prelude
 
-The prelude is the default environment, that of every term, proof and declaration list that names
-none, unless `SetTypeTheoryEnvironment` sets another. Each of its
-257 constants is checked by the kernel when the paclet loads. It is classical:
-the three axioms, propositional extensionality, the soundness of quotients and choice, are axioms,
-and function extensionality and the excluded middle are proved from them. It also declares the Wolfram
-Language's expressions, strings, sequences and matches, sums written `A | B`, failures, `A | Failure`
-with `Enclose` and `Confirm`, and associations, `<|k -> v|>`, whose `Lookup` gives `V | Missing`; its fourth axiom is `ExpressionEvaluate`, the expression an expression
-evaluates to, which the Wolfram Language computes. `TypeTheoryEnvironment["Constructive"]` is the prelude without the
-axioms and what is proved from them, to prove theorems without axioms or to assume others. The tutorial
-*The TypeTheory Prelude* on the documentation site goes through all of it. Its types and the functions
-written in terms are symbols; its constructors, theorems and axioms are constants named by strings, as
-`"equalityReflexivity"` and `"successor"`, so that no symbol of the paclet stands for them outside a term, and
-`Information[environment, "Theorems"]` lists the theorems with their statements.
+The [prelude](docs/paclet/en/Tutorials/ThePrelude.md) is the default environment unless
+`SetTypeTheoryEnvironment` selects another. Its classical logic assumes propositional
+extensionality, quotient soundness and choice. It proves function extensionality and the
+excluded middle from these assumptions. `TypeTheoryEnvironment["Constructive"]` leaves out
+the axioms and the declarations that depend on them.
+
+The prelude also models [Wolfram Language expressions](docs/paclet/en/Tutorials/TheWolframLanguage.md),
+strings, sequences, matches, failures and associations. It treats `ExpressionEvaluate` as an
+opaque axiom. Use `Information[env, "Theorems"]` to see the theorems and their statements.
 
 - **Logic:** `True` (`"trueIntroduction"`), `False` (`"falseElimination"`), `Not`, `And` (`"andIntroduction"`,
   `"andEliminationLeft"`, `"andEliminationRight"`), `Or` (`"orIntroductionLeft"`, `"orIntroductionRight"`),
@@ -344,36 +351,51 @@ theory to the calculus of inductive constructions with rewrite rules. Axioms are
 
 ## Tactics
 
-`TypeTheoryTactic[name, arguments...][proof]` works on the first goal of a `TypeTheoryProof`:
+A tactic takes a single specification: `TypeTheoryTactic["Introduce"[n]][proof]` works on the first goal of a
+`TypeTheoryProof`, and `TypeTheoryTactic["Reflexivity"][proof]` needs no arguments.
+See [TypeTheoryTactic](docs/paclet/en/Symbols/TypeTheoryTactic.md) for the arguments and examples.
 
-| Tactic | Effect |
+A custom tactic is a Wolfram Language function of a proof. This one matches the first goal
+and builds a term from the left side of the equation. The checker decides whether the term
+proves the goal.
+
+```wolfram
+fromLeft[p_] := Replace[First[p["Goals"]], {
+    HoldPattern[TypeTheoryTerm[RightTee[_, Equal[left_, _]], env_]] :>
+        TypeTheoryTerm["equalityReflexivity"[left], env],
+    _ :> Failure["EquationExpected", <||>]
+}];
+
+TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n + 0 == n], {
+    "Introduce"[n], TypeTheoryTactic[fromLeft]
+}]
+(* Proof complete *)
+```
+
+[Writing tactics in the Wolfram Language](docs/paclet/en/Symbols/TypeTheoryTactic.md#writing-tactics-in-the-wolfram-language)
+shows how to build a proof from a matching hypothesis, try another tactic on failure,
+and replay a generated script without the original function.
+
+| Task | Tactics |
 | --- | --- |
-| `"Introduce", x, ...` | moves the variables or hypotheses of a universal statement, implication or `Not` into the context |
-| `"Exact", term` | solves the goal with a term |
-| `"Apply", term` | solves the goal with a term applied to new goals, as many as its conclusion needs |
-| `"Reflexivity"` | solves `a == b` when the two sides are equal by computation |
-| `"Induction", x` | one goal per constructor of the type of `x`, with induction hypotheses; the indices of an inductive family must be variables, and the hypotheses that depend on `x` are generalized; on a class of a quotient, one goal for the class of an element |
-| `"Cases", x` | one goal per constructor of the type of `x`, without induction hypotheses |
-| `"Generalize", h, ...` | moves the hypotheses `h, ...`, with those that depend on them, back into the goal |
-| `"Constructor"` | applies the first constructor of the goal's inductive type that applies |
-| `"Assumption"` | solves the goal with a hypothesis |
-| `"Rewrite", h` | rewrites the goal with the equation `h`, left to right, or right to left with `"RightToLeft"`; `"At" -> k` rewrites the hypothesis `k` instead |
-| `"Change", statement` | replaces the goal by a statement equal to it by computation |
-| `"RewriteRepeated", h, ...` | rewrites with the equations until none applies, as `ReplaceRepeated` does where `"Rewrite"` is `Replace`, unfolds each definition among them where it computes, and closes an equation whose sides are equal by computation |
-| `"Decide"` | proves a closed statement by computing its decision, the instance of `Decidable` that elaboration finds: the prelude's decide `==` and `<=` of natural numbers and the connectives |
-| `"Ring"` | proves an equation of natural numbers that holds in every commutative semiring, by normal forms with proofs from the prelude's laws |
-| `"FindInstance"` | proves an existential statement over the natural numbers with witnesses that Wolfram's `FindInstance` finds |
-| `"Witness"` | proves an existential statement over the natural numbers or the integers with values that Wolfram finds, by `FindInstance` or smallest first, or with values given, the instance decided by computation |
-| `"Counterexample"` | proves the negation of a universal statement from values at which it fails that Wolfram finds, smallest first, or values given |
-| `"PolynomialReduce"` | proves an equation from the equations among the hypotheses, by a polynomial combination whose cofactors Wolfram finds |
-| `"LinearArithmetic"` | proves an inequality, an equation or `False` from the inequalities and equations among the hypotheses, by a linear combination whose multipliers Wolfram finds |
-| `"FindEquationalProof"` | proves an equation from equations for all values among the hypotheses, by replaying the proof Wolfram's `FindEquationalProof` finds |
-| `"SumOfSquares"` | proves an inequality of integers, or of natural numbers, in `TypeTheoryEnvironment["Integers"]` by a sum of squares that Wolfram finds, a positive multiple of the larger side less the smaller |
-| `Automatic` | tries a portfolio of the tactics in turn, on the goal as stated and with its variables and hypotheses introduced, until one closes the goal |
+| Introduce variables and manage hypotheses | `"Introduce"`, `"Have"`, `"Generalize"`, `"Clear"` |
+| Build a proof or split it into cases | `"Exact"`, `"Apply"`, `"Assumption"`, `"Constructor"`, `"Cases"`, `"Induction"` |
+| Work with partial proofs | `"Refine"`, `"Focus"`, `"Hole"` |
+| Compute and rewrite | `"Reflexivity"`, `"Change"`, `"Rewrite"`, `"RewriteRepeated"`, `"Decide"` |
+| Prove propositions | `"Intuitionistic"`, `"Classical"` |
+| Prove arithmetic identities and inequalities | `"Ring"`, `"PolynomialReduce"`, `"LinearArithmetic"`, `"NonlinearArithmetic"`, `"SumOfSquares"` |
+| Supply witnesses or refute a universal claim | `"FindInstance"`, `"Witness"`, `"Counterexample"` |
+| Search for proofs | `"FindEquationalProof"`, `"FindProof"`, `Automatic` |
 
-`TypeTheoryProof[statement, env, {tactic1, tactic2, ...}]` runs a list of tactics, and
-`TypeTheoryProof[statement, env, Automatic]` tries the portfolio. Nothing a tactic does
-is trusted: the finished term is checked by the kernel when the theorem is added to an environment.
+`TypeTheoryProof[statement, env, {tactic1, tactic2, ...}]` runs tactics in order.
+`TypeTheoryProof[statement, env, Automatic]` tries a portfolio of tactics.
+
+[`proof["CoreGoals"]`](docs/paclet/en/Symbols/TypeTheoryProof.md) gives programs
+the binders, types and identifiers of the open goals. `"Refine"` checks a partial
+term and opens a goal for each listed hole. `"Focus"` brings a goal to the front by identifier
+or position. `"Clear"` drops hypotheses only when the remaining context and goal do not depend on them.
+An explicit [`TypeTheoryHole`](docs/paclet/en/Symbols/TypeTheoryHole.md) in a declared theorem
+remains an assumption. Inspect `Information[term, "Holes"]` to find outstanding obligations.
 
 `"RewriteRepeated"` unfolds a definition by recursion where it computes, and folds
 its recursive calls back, so the laws of lists go through with induction and simplification alone:

@@ -145,6 +145,32 @@ VerificationTest[
 	TestID -> "An-equational-certificate-replays-as-two-rewrites-without-search"
 ]
 
+(* The recorded steps can also be written with the arguments on the tactic's name, as a notebook displays them. The
+   parameters have values here, which rebuilding and running the steps never evaluates. *)
+VerificationTest[
+	With[{proof = Block[{f, e, a}, TypeTheoryProof[FindEquationalProof[f[f[e, e], e] == e, ForAll[a, f[a, e] == a]]]]},
+		Block[{e = 7},
+			With[
+				{
+					statement = proof["Statement"],
+					steps = Map[
+						Function[tactic, With[{name = tactic["Name"]}, Replace[tactic["Arguments"], HoldComplete[arguments___] :> TypeTheoryTactic[name[arguments]]]]],
+						proof["Tactics"]
+					]
+				},
+				{
+					Map[Length, steps],
+					Map[ToBoxes, steps] === Map[ToBoxes, proof["Tactics"]],
+					Map[Function[step, step["Arguments"]], steps] === Map[Function[step, step["Arguments"]], proof["Tactics"]],
+					With[{again = TypeTheoryProof[statement, steps]}, {again["Goals"], again["Tactics"] === proof["Tactics"], again["Term"] === proof["Term"]}]
+				}
+			]
+		]
+	],
+	{{1, 1, 1}, True, True, {{}, True, True}},
+	TestID -> "A-replayed-certificate-runs-again-from-steps-with-arguments-on-the-name"
+]
+
 VerificationTest[
 	Block[{a, b, c, object, proof},
 		object = FindEquationalProof[a == c, {a == b, b == c}];

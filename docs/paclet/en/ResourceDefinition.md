@@ -59,7 +59,7 @@ Add a theorem to the prelude, checked by the kernel:
 arithmetic = TypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4, "equalityReflexivity"[4]]}]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 110 constants -->
+<!-- => TypeTheoryEnvironment summary box: 279 constants -->
 
 The theorem in it:
 
@@ -125,7 +125,7 @@ lists = TypeTheoryEnvironment[{
 }]
 ```
 
-<!-- => TypeTheoryEnvironment summary box: 114 constants -->
+<!-- => TypeTheoryEnvironment summary box: 283 constants -->
 
 The sum computes:
 
@@ -149,7 +149,7 @@ TypeTheoryCheck[TypeTheoryEnvironment[{TypeTheoryTheorem[TwoPlusTwo, 2 + 2 == 4,
 
 - Elaboration fills in implicit arguments by unification, extended to patterns, and finds instances of classes and coercions; it does not search for proofs, so a statement that needs one is proved with [TypeTheoryProof]() and its tactics.
 - The tactic `"Induction"` eliminates a variable of an indexed family only when the indices are distinct variables.
-- Elaboration, and the kernel that checks each declaration as it is made, run in Wolfram Language. <code>[TypeTheoryCheck]()[*env*]</code> checks a whole environment again with the compiled kernel, about a hundred times faster.
+- <code>[TypeTheoryCheck]()[*env*]</code> checks the declarations again. By default it uses the compiled kernel when the platform has a compatible library and the kernel supports the environment’s rules. Otherwise it uses the Wolfram Language checker. Use <code>[Method]() -> "Symbolic"</code> to request that checker explicitly.
 
 ## Author Notes
 

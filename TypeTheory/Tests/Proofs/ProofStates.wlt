@@ -30,8 +30,8 @@ VerificationTest[
 	TestID -> "A-proof-of-a-TypeTheoryTerm-takes-its-environment"
 ]
 
-(* in a list of tactics written out, "name" and "name"[arguments] stand for TypeTheoryTactic["name", arguments], whose
-   arguments stay held: n has a value here, which neither form evaluates *)
+(* A tactic holds one expression. Names with values stay unevaluated both in a proof script
+   and when a tactic is constructed on its own. *)
 VerificationTest[
 	Block[{n = 5, k = 6, ih = 7},
 		{
@@ -44,7 +44,7 @@ VerificationTest[
 			TypeTheoryProof[ForAll[{Typed[m, NonNegativeIntegers]}, m + 0 == m], {TypeTheoryTactic["Introduce"[m]], TypeTheoryTactic["Reflexivity"]}]["Goals"]
 		}
 	],
-	{{}, True, HoldForm[TypeTheoryTactic["Introduce", n, k]], {}, {}},
+	{{}, True, HoldForm[TypeTheoryTactic["Introduce"[n, k]]], {}, {}},
 	SameTest -> Function[{actual, expected}, MapAt[HoldForm, actual, 3] === expected],
 	TestID -> "A-tactic-is-written-as-its-name-applied-to-its-arguments"
 ]
@@ -95,6 +95,123 @@ VerificationTest[
 		True
 	},
 	TestID -> "A-proof-records-its-tactics-and-gives-its-properties-both-ways"
+]
+
+(* A call stays held across construction and inspection. Old replay records still have
+   the same inert representation, including in an environment saved before this syntax. *)
+VerificationTest[
+	Block[{n = 8, k = 10},
+		With[{step = TypeTheoryTactic["Introduce"[n, k]], initial = TypeTheoryProof[ForAll[{n, k}, n + k == k + n], prelude]},
+			{
+				Length[step],
+				HoldComplete @@ {step},
+				step["Name"],
+				Information[step, "Arguments"],
+				step["Properties"] === Information[step, "Properties"],
+				step[initial]["Tactics"],
+				ToBoxes[step] === ToBoxes[TypeTheoryTactic["Introduce", n, k]],
+				TypeTheoryTactic["Exact"["additionCommutativity"[n, k]]][step[initial]]["Goals"]
+			}
+		]
+	],
+	{1, HoldComplete[TypeTheoryTactic["Introduce"[n, k]]], "Introduce", HoldComplete[n, k], True, {TypeTheoryTactic["Introduce", n, k]}, True, {}},
+	TestID -> "A-tactic-call-keeps-its-arguments-on-the-held-name"
+]
+
+(* Programs that translate proofs build and match the records by position. A tactic with separate arguments stays as
+   written, and a step written with its arguments on the name leaves the same records in the proof, in the theorem and
+   in the declarations read back. *)
+VerificationTest[
+	Block[{term = 7, n = 8},
+		With[
+			{
+				separate = TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n], prelude, {TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Exact", "equalityReflexivity"[n]]}],
+				onName = TypeTheoryProof[ForAll[{Typed[n, NonNegativeIntegers]}, n + 0 == n], prelude, {TypeTheoryTactic["Introduce"[n]], TypeTheoryTactic["Exact"["equalityReflexivity"[n]]]}]
+			},
+			With[{theorems = TypeTheoryEnvironment[prelude, {TypeTheoryTheorem["zeroRight", onName]}]},
+				{
+					HoldComplete @@ {TypeTheoryTactic["Refine", term, {}, "Origin" -> "simp"]},
+					onName["Goals"],
+					onName["Tactics"],
+					onName["Tactics"] === separate["Tactics"],
+					theorems["zeroRight"]["Tactics"] === onName["Tactics"],
+					Cases[Normal[theorems], HoldPattern[TypeTheoryTheorem["zeroRight", __, "Tactics" -> tactics_]] :> (tactics === onName["Tactics"])]
+				}
+			]
+		]
+	],
+	{
+		HoldComplete[TypeTheoryTactic["Refine", term, {}, "Origin" -> "simp"]], {},
+		{TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Exact", "equalityReflexivity"[n]]}, True, True, {True}
+	},
+	TestID -> "A-step-with-its-arguments-on-the-name-leaves-the-records-that-translators-match"
+]
+
+VerificationTest[
+	Module[{byHypothesis, state, proved, steps, declarations},
+		byHypothesis[p_] := Replace[First[p["Goals"]], {
+			HoldPattern[TypeTheoryTerm[RightTee[{___, Typed[h_, proposition_]}, proposition_], _]] :>
+				TypeTheoryTactic["Exact"[h]],
+			_ :> Failure["NoMatch", <||>]
+		}];
+		state = TypeTheoryProof[ForAll[{Typed[n, Naturals]}, Implies[n == 0, n == 0]], prelude, {"Introduce"[n, h]}];
+		proved = TypeTheoryTactic[byHypothesis][state];
+		steps = proved["Tactics"];
+		declarations = Append[prelude, TypeTheoryTheorem[ByHypothesis, proved]];
+		{
+			proved["Goals"],
+			Map[Function[step, step["Name"]], steps],
+			FreeQ[steps, byHypothesis],
+			With[{statement = proved["Statement"]}, TypeTheoryProof[statement, steps]["Goals"]],
+			Head[declarations],
+			declarations[ByHypothesis]["Tactics"] === steps,
+			MatchQ[TypeTheoryTactic[byHypothesis][TypeTheoryProof[False, prelude]], Failure["NoMatch", _]]
+		}
+	],
+	{{}, {"Introduce", "Exact"}, True, {}, TypeTheoryEnvironment, True, True},
+	TestID -> "A-custom-tactic-matches-a-held-goal-and-only-its-built-in-steps-are-replayed"
+]
+
+VerificationTest[
+	Module[{introduce, calls = 0, step, applied, closed, failed, malformed, original},
+		introduce[count_][p_] := (calls++; ConstantArray[TypeTheoryTactic["Introduce"], count]);
+		step = TypeTheoryTactic[introduce[2]];
+		original = TypeTheoryProof[ForAll[{Typed[n, Naturals], Typed[m, Naturals]}, n + m == n + m], prelude];
+		applied = step[original];
+		closed = TypeTheoryTactic[Function[p, TypeTheoryTactic["Reflexivity"][p]]][applied];
+		failed = Failure["FirstFailure", <||>];
+		malformed = TypeTheoryTactic[Function[p, 42]][original];
+		{
+			closed["Goals"], Length[closed["Tactics"]],
+			step[failed] === failed,
+			MatchQ[step[closed], Failure["NoGoals", _]],
+			calls,
+			MatchQ[malformed, Failure["InvalidTacticResult", _]],
+			MatchQ[TypeTheoryTactic[Function[p, TypeTheoryProof[True, prelude]]][original], Failure["InvalidTacticResult", _]],
+			Length[original["Tactics"]]
+		}
+	],
+	{{}, 3, True, True, 1, True, True, 0},
+	TestID -> "A-parameterized-tactic-runs-once-only-on-an-open-proof-and-cannot-switch-the-statement"
+]
+
+VerificationTest[
+	Module[{closeEquation, solved},
+		closeEquation[p_] := Replace[First[p["Goals"]], {
+			HoldPattern[TypeTheoryTerm[RightTee[_, Equal[left_, _]], env_]] :> TypeTheoryTerm["equalityReflexivity"[left], env],
+			_ :> Failure["EquationExpected", <||>]
+		}];
+		solved = TypeTheoryProof[ForAll[{Typed[n, Naturals]}, n + 0 == n], prelude, {"Introduce"[n], TypeTheoryTactic[closeEquation]}];
+		{
+			solved["Goals"],
+			FailureQ[TypeTheoryProof[2 == 3, prelude, {TypeTheoryTactic[closeEquation]}]],
+			MatchQ[TypeTheoryProof[True, prelude, {TypeTheoryTactic[closeEquation]}], Failure["EquationExpected", _]],
+			Head[Append[prelude, TypeTheoryTheorem[ComputedRightIdentity, solved]]],
+			MatchQ[TypeTheoryTactic[Function[p, TypeTheoryTerm["trueIntroduction", "Constructive"]]][TypeTheoryProof[True, prelude]], Failure["TacticEnvironmentMismatch", _]]
+		}
+	],
+	{{}, True, True, TypeTheoryEnvironment, True},
+	TestID -> "A-proof-term-built-by-matching-the-left-side-must-have-the-goal-type"
 ]
 
 (* a tactic gives its name and its arguments, held, both ways *)
@@ -1178,7 +1295,7 @@ VerificationTest[
 			}]
 		},
 		{
-			MatchQ[rewritten["Goals"], {TypeTheoryTerm[_ ⊢ m * 1 + m == m + m, _]}],
+			MatchQ[rewritten["Goals"], {TypeTheoryTerm[_ \[RightTee] m * 1 + m == m + m, _]}],
 			TypeTheoryTactic["Rewrite", "multiplicationOneRight"[m]][rewritten]["Goals"],
 			First @ TypeTheoryProof[ForAll[{Typed[m, NonNegativeIntegers]}, m * 2 == m + m], {TypeTheoryTactic["Introduce", m], TypeTheoryTactic["Rewrite", "additionCommutativity"[m, 5]]}]
 		}
@@ -1193,7 +1310,7 @@ VerificationTest[
 VerificationTest[
 	With[{doubled = TypeTheoryEnvironment[{TypeTheoryDefinition[Doubled, Function[{Typed[n, NonNegativeIntegers]}, n + n]]}]},
 		{
-			MatchQ[TypeTheoryProof[(2 + 2) + 1 == 5, doubled, {TypeTheoryTactic["Rewrite", "additionCommutativity"[4, 1]]}]["Goals"], {TypeTheoryTerm[_ ⊢ 1 + 4 == 5, _]}],
+			MatchQ[TypeTheoryProof[(2 + 2) + 1 == 5, doubled, {TypeTheoryTactic["Rewrite", "additionCommutativity"[4, 1]]}]["Goals"], {TypeTheoryTerm[_ \[RightTee] 1 + 4 == 5, _]}],
 			First @ TypeTheoryProof[Doubled[2] + 1 == 5, doubled, {TypeTheoryTactic["Rewrite", "additionCommutativity"[4, 1]]}]
 		}
 	],
@@ -1560,7 +1677,7 @@ VerificationTest[
 		},
 		{
 			Length[stated["Goals"]],
-			MatchQ[First[stated["Goals"]], TypeTheoryTerm[_ ⊢ (m + n) + 0 == m + n, _]],
+			MatchQ[First[stated["Goals"]], TypeTheoryTerm[_ \[RightTee] (m + n) + 0 == m + n, _]],
 			MatchQ[Last[stated["Goals"]], TypeTheoryTerm[RightTee[{___, Typed[e, _]}, _], _]],
 			proved["Goals"],
 			Head[TypeTheoryEnvironment[prelude, {TypeTheoryTheorem["sumWithZero", proved]}]],

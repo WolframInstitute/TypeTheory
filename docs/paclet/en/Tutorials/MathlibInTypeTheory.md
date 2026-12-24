@@ -224,7 +224,7 @@ proof = TypeTheoryProof["DividesShift", {
 The first goal is `Nat.dvd_add_self_right` read from right to left, which `Iff.mpr` does. Its numbers are implicit, and unification finds them in the goal:
 
 ```wl
-proof = TypeTheoryTactic["Exact", "Iff.mpr"["Nat.dvd_add_self_right", h]][proof]
+proof = TypeTheoryTactic["Exact"["Iff.mpr"["Nat.dvd_add_self_right", h]]][proof]
 ```
 
 <!-- => Proof, 1 goal: a ∶ Nat, b ∶ Nat, h ∶ a | b ⊢ a | b + 2 a -->
@@ -232,7 +232,7 @@ proof = TypeTheoryTactic["Exact", "Iff.mpr"["Nat.dvd_add_self_right", h]][proof]
 A number that divides two numbers divides their sum, by `Nat.dvd_add`, and $a$ divides $2 a$ by `Nat.dvd_mul_left`:
 
 ```wl
-proof = TypeTheoryTactic["Exact", "Nat.dvd_add"[h, "Nat.dvd_mul_left"[a, 2]]][proof]
+proof = TypeTheoryTactic["Exact"["Nat.dvd_add"[h, "Nat.dvd_mul_left"[a, 2]]]][proof]
 ```
 
 <!-- => Proof complete -->

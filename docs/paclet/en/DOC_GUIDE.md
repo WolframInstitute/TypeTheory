@@ -11,8 +11,8 @@ LeanLink's documentation guide, which has the reasons behind each rule.
 
 ## Build and read back, always
 
-A page is done when it has been built and every output cell read back. Run the build with the `wl`
-CLI, not `wolframscript`:
+Build each changed page and read every output cell back. From the repository root, use
+`wolframscript` with Wolfram Language 15.0 or later.
 
 ```
 wolframscript -f build_docs.wls
@@ -21,7 +21,9 @@ wolframscript -f build_docs.wls
 The `<!-- => ... -->` hint after a cell is for authors only: the converter strips it, so nothing
 checks it against the real output. Probe each example against the paclet, then write the real result
 into the hint. A page is converted again only when its source or the paclet's code changed;
-`--no-cache` evaluates everything again.
+`--no-cache` evaluates everything again. For a smaller memory footprint, build each
+`--chunk i/n` in a fresh kernel, then run the full build to reuse the cached pages.
+The header of [build_docs.wls](../../../build_docs.wls) gives the complete loop.
 
 The build fails on a page that does not convert, and on a section that reads a name only an earlier
 section gave a value.
@@ -116,7 +118,7 @@ Terms, declarations and proofs display in two dimensions. A hint writes the disp
 ## Symbols are links
 
 Every symbol, built-in or TypeTheory's, is a link written `[TypeTheoryTerm]()`. A call is code and a
-link: <code>[TypeTheoryTactic]()["Introduce", *x*]</code>. Mathematics in prose is inline LaTeX, $n + 0 = n$ or
+link: <code>[TypeTheoryTactic]()["Introduce"[*x*]]</code>. Mathematics in prose is inline LaTeX, $n + 0 = n$ or
 $a^p \equiv a \pmod p$, never a code span such as `a^p`. Backticks are for code that is not a symbol: a tactic name
 (`"Induction"`), an option value, Wolfram Language input a reader would type. Argument names are in *italics*. A page that links a TypeTheory symbol without a page of its own gets one in the same pass.
 

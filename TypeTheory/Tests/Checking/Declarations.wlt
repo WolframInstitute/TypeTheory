@@ -599,3 +599,68 @@ VerificationTest[
 	{{TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Exact", sideEffect], TypeTheoryTactic["Ring"]}, 0, "InvalidOption"},
 	TestID -> "Tactics-given-by-hand-hold-their-arguments"
 ]
+
+(* A step copied from a notebook has its arguments on the name. The option keeps the same record for it as for the two
+   other forms, given directly, declared again from Normal, and read from either kind of file, and evaluates none of them. *)
+VerificationTest[
+	Module[{dir = CreateDirectory[], calls = 0, argument, environment, forms, again, reloaded, results},
+		argument := (calls++; 0);
+		environment = TypeTheoryEnvironment[prelude, {
+			TypeTheoryTheorem["onName", 1 == 1, "equalityReflexivity"[1], "Tactics" -> {TypeTheoryTactic["Introduce"[n]], TypeTheoryTactic["Exact"[argument]], TypeTheoryTactic["Rewrite"[h, "At" -> argument]], TypeTheoryTactic["Ring"[]]}],
+			TypeTheoryTheorem["separate", 1 == 1, "equalityReflexivity"[1], "Tactics" -> {TypeTheoryTactic["Introduce", n], TypeTheoryTactic["Exact", argument], TypeTheoryTactic["Rewrite", h, "At" -> argument], TypeTheoryTactic["Ring"]}],
+			TypeTheoryTheorem["bare", 1 == 1, "equalityReflexivity"[1], "Tactics" -> {"Introduce"[n], "Exact"[argument], "Rewrite"[h, "At" -> argument], "Ring"}]
+		}];
+		forms = Function[loaded, Map[Function[name, loaded[name]["Tactics"]], {"onName", "separate", "bare"}]];
+		again = TypeTheoryEnvironment[TypeTheoryEnvironment[], Normal[environment]];
+		reloaded = Map[
+			Function[name, With[{file = FileNameJoin[{dir, name}]}, Export[file, environment]; TypeTheoryEnvironment[File[file]]]],
+			{"tactics.wxf", "tactics.tte"}
+		];
+		results = Block[{n = 8, h = 9},
+			{
+				Map[Function[step, step["Name"]], First[forms[environment]]],
+				Map[Function[step, step["Arguments"]], First[forms[environment]]] ===
+					{HoldComplete[n], HoldComplete[argument], HoldComplete[h, "At" -> argument], HoldComplete[]},
+				Map[Function[loaded, SameQ @@ forms[loaded] && forms[loaded] === forms[environment]], {environment, again, Splice[reloaded]}],
+				calls
+			}
+		];
+		DeleteDirectory[dir, DeleteContents -> True];
+		results
+	],
+	{{"Introduce", "Exact", "Rewrite", "Ring"}, True, {True, True, True, True}, 0},
+	TestID -> "Tactics-with-their-arguments-on-the-name-are-kept-as-the-other-forms-are"
+]
+
+(* The option takes built-in steps only: no function, no name that is not an atomic string, nothing after a name that has
+   its arguments, and no second pair of brackets. Nothing in a value it refuses is evaluated. *)
+VerificationTest[
+	Module[{calls = 0, argument, operator, refused},
+		argument := (calls++; 0);
+		operator[_] := (calls++; TypeTheoryTactic["Reflexivity"]);
+		refused = Function[tactics,
+			First[TypeTheoryEnvironment[prelude, {TypeTheoryTheorem["refusedTactics", 1 == 1, "equalityReflexivity"[1], "Tactics" -> {tactics}]}]],
+			HoldAllComplete
+		];
+		{
+			refused[TypeTheoryTactic[operator]],
+			refused[TypeTheoryTactic[operator[argument]]],
+			refused[TypeTheoryTactic[Function[proof, argument]]],
+			refused[TypeTheoryTactic[String[argument][n]]],
+			refused[TypeTheoryTactic[1[n]]],
+			refused[TypeTheoryTactic[Automatic[n]]],
+			refused[TypeTheoryTactic["Introduce"[n], argument]],
+			refused[TypeTheoryTactic["Introduce"[n][argument]]],
+			calls
+		}
+	],
+	{Splice[ConstantArray["InvalidOption", 8]], 0},
+	TestID -> "Tactics-that-are-no-built-in-steps-are-refused-unevaluated"
+]
+
+(* The steps are data that checking never reads, in this form too *)
+VerificationTest[
+	First[TypeTheoryEnvironment[prelude, {TypeTheoryTheorem["forged", 1 == 2, "equalityReflexivity"[1], "Tactics" -> {TypeTheoryTactic["Exact"["equalityReflexivity"[1]]]}]}]],
+	"TypeMismatch",
+	TestID -> "Tactics-with-their-arguments-on-the-name-do-not-admit-a-forged-theorem"
+]
