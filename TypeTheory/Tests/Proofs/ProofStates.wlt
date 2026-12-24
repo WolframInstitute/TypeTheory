@@ -1295,7 +1295,7 @@ VerificationTest[
 			}]
 		},
 		{
-			MatchQ[rewritten["Goals"], {TypeTheoryTerm[_ ⊢ m * 1 + m == m + m, _]}],
+			MatchQ[rewritten["Goals"], {TypeTheoryTerm[_ \[RightTee] m * 1 + m == m + m, _]}],
 			TypeTheoryTactic["Rewrite", "multiplicationOneRight"[m]][rewritten]["Goals"],
 			First @ TypeTheoryProof[ForAll[{Typed[m, NonNegativeIntegers]}, m * 2 == m + m], {TypeTheoryTactic["Introduce", m], TypeTheoryTactic["Rewrite", "additionCommutativity"[m, 5]]}]
 		}
@@ -1310,7 +1310,7 @@ VerificationTest[
 VerificationTest[
 	With[{doubled = TypeTheoryEnvironment[{TypeTheoryDefinition[Doubled, Function[{Typed[n, NonNegativeIntegers]}, n + n]]}]},
 		{
-			MatchQ[TypeTheoryProof[(2 + 2) + 1 == 5, doubled, {TypeTheoryTactic["Rewrite", "additionCommutativity"[4, 1]]}]["Goals"], {TypeTheoryTerm[_ ⊢ 1 + 4 == 5, _]}],
+			MatchQ[TypeTheoryProof[(2 + 2) + 1 == 5, doubled, {TypeTheoryTactic["Rewrite", "additionCommutativity"[4, 1]]}]["Goals"], {TypeTheoryTerm[_ \[RightTee] 1 + 4 == 5, _]}],
 			First @ TypeTheoryProof[Doubled[2] + 1 == 5, doubled, {TypeTheoryTactic["Rewrite", "additionCommutativity"[4, 1]]}]
 		}
 	],
@@ -1677,7 +1677,7 @@ VerificationTest[
 		},
 		{
 			Length[stated["Goals"]],
-			MatchQ[First[stated["Goals"]], TypeTheoryTerm[_ ⊢ (m + n) + 0 == m + n, _]],
+			MatchQ[First[stated["Goals"]], TypeTheoryTerm[_ \[RightTee] (m + n) + 0 == m + n, _]],
 			MatchQ[Last[stated["Goals"]], TypeTheoryTerm[RightTee[{___, Typed[e, _]}, _], _]],
 			proved["Goals"],
 			Head[TypeTheoryEnvironment[prelude, {TypeTheoryTheorem["sumWithZero", proved]}]],
